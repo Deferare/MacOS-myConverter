@@ -15,9 +15,6 @@ extension ContentViewModel.MediaKind {
     }
 
     func cancelConversionTask(in viewModel: ContentViewModel) {
-        #if os(iOS)
-        EmbeddedFFmpegBridge.cancelCurrentCommand()
-        #endif
         guard let task = conversionTask(in: viewModel) else { return }
         task.cancel()
     }

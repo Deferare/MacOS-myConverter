@@ -50,7 +50,11 @@ extension VideoConversionEngine {
                     )
                 }
             }
-            PerformanceSignpost.end("VideoEncode", token: token, message: "ffmpeg")
+            PerformanceSignpost.end(
+                "VideoEncode",
+                token: token,
+                message: Task.isCancelled ? "cancelled" : "ffmpeg"
+            )
         } catch {
             PerformanceSignpost.end("VideoEncode", token: token, message: "failed")
             throw error

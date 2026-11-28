@@ -1,6 +1,8 @@
 import Foundation
 
 extension OutputPathUtilities {
+    nonisolated private static let maxUniqueCommitAttempts = 128
+
     nonisolated static func removeFileIfExists(at url: URL) throws {
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
@@ -17,36 +19,100 @@ extension OutputPathUtilities {
         )
     }
 
+    nonisolated static func isFileExistsError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSCocoaErrorDomain && nsError.code == CocoaError.fileWriteFileExists.rawValue {
+            return true
+        }
+        if nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(EEXIST) {
+            return true
+        }
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error {
+            return isFileExistsError(underlying)
+        }
+        return false
+    }
+
+    nonisolated static func nonDestructiveMoveOrCopy(
+        from sourceURL: URL,
+        to destinationURL: URL,
+        using fileManager: FileManager = .default
+    ) throws -> URL {
+        var candidateURL = uniqueNonCollidingDestinationURL(for: destinationURL)
+
+        for attempt in 0..<maxUniqueCommitAttempts {
+            do {
+                try fileManager.moveItem(at: sourceURL, to: candidateURL)
+                return candidateURL
+            } catch where isFileExistsError(error) && attempt + 1 < maxUniqueCommitAttempts {
+                candidateURL = uniqueNonCollidingDestinationURL(for: destinationURL)
+                continue
+            } catch {
+                // Cross-volume or move failure: stage via sibling temp copy first so destination is never damaged.
+                let directoryURL = candidateURL.deletingLastPathComponent()
+                let stagedTempURL = directoryURL.appendingPathComponent(
+                    hiddenWorkingFilename(for: candidateURL)
+                )
+                do {
+                    try fileManager.copyItem(at: sourceURL, to: stagedTempURL)
+                } catch {
+                    try? fileManager.removeItem(at: stagedTempURL)
+                    throw error
+                }
+
+                do {
+                    var finalTargetURL = uniqueNonCollidingDestinationURL(for: candidateURL)
+                    for renameAttempt in 0..<maxUniqueCommitAttempts {
+                        do {
+                            try fileManager.moveItem(at: stagedTempURL, to: finalTargetURL)
+                            try? fileManager.removeItem(at: sourceURL)
+                            return finalTargetURL
+                        } catch where isFileExistsError(error) && renameAttempt + 1 < maxUniqueCommitAttempts {
+                            finalTargetURL = uniqueNonCollidingDestinationURL(for: destinationURL)
+                            continue
+                        }
+                    }
+                    try? fileManager.removeItem(at: stagedTempURL)
+                    throw error
+                } catch {
+                    try? fileManager.removeItem(at: stagedTempURL)
+                    throw error
+                }
+            }
+        }
+
+        throw CocoaError(.fileWriteFileExists)
+    }
+
     nonisolated static func moveItemOrCopyFallback(
         from sourceURL: URL,
         to destinationURL: URL,
         using fileManager: FileManager = .default
     ) throws -> URL {
-        do {
-            try fileManager.moveItem(at: sourceURL, to: destinationURL)
-            return destinationURL
-        } catch {
-            try fileManager.copyItem(at: sourceURL, to: destinationURL)
-            try? fileManager.removeItem(at: sourceURL)
-            return destinationURL
-        }
+        try nonDestructiveMoveOrCopy(
+            from: sourceURL,
+            to: destinationURL,
+            using: fileManager
+        )
     }
 
     nonisolated static func saveConvertedOutput(from sourceURL: URL, to destinationURL: URL) throws -> URL {
-        if sourceURL.path == destinationURL.path {
+        let resolvedSource = sourceURL.resolvingSymlinksInPath().standardizedFileURL
+        let resolvedDestination = destinationURL.resolvingSymlinksInPath().standardizedFileURL
+        if resolvedSource == resolvedDestination {
             return destinationURL
         }
 
-        try removeFileIfExists(at: destinationURL)
-
         #if os(iOS)
+        let targetURL = uniqueNonCollidingDestinationURL(for: destinationURL)
         var coordinationError: NSError?
         var fileOperationError: Error?
+        var committedURL = targetURL
         let coordinator = NSFileCoordinator(filePresenter: nil)
 
-        coordinator.coordinate(writingItemAt: destinationURL, options: [], error: &coordinationError) { coordinatedDestinationURL in
+        coordinator.coordinate(writingItemAt: targetURL, options: [], error: &coordinationError) { coordinatedDestinationURL in
             do {
-                _ = try moveItemOrCopyFallback(
+                committedURL = try nonDestructiveMoveOrCopy(
                     from: sourceURL,
                     to: coordinatedDestinationURL
                 )
@@ -56,17 +122,17 @@ extension OutputPathUtilities {
         }
 
         if let coordinationError {
-            throw saveOutputError(at: destinationURL, coordinationError)
+            throw saveOutputError(at: targetURL, coordinationError)
         }
 
         if let fileOperationError {
-            throw saveOutputError(at: destinationURL, fileOperationError)
+            throw saveOutputError(at: targetURL, fileOperationError)
         }
 
-        return destinationURL
+        return committedURL
         #else
         do {
-            return try moveItemOrCopyFallback(from: sourceURL, to: destinationURL)
+            return try nonDestructiveMoveOrCopy(from: sourceURL, to: destinationURL)
         } catch {
             throw saveOutputError(at: destinationURL, error)
         }

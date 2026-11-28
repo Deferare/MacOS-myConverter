@@ -14,8 +14,11 @@ enum EmbeddedFFmpegBridge {
         outputLineHandler: (@Sendable (String) -> Void)?
     ) async throws -> FFmpegCommandResult {
         #if os(iOS) && MYCONVERTER_IOS_FFMPEG_BRIDGE
+        try Task.checkCancellation()
+        let executionID = UUID()
         let task = Task.detached(priority: .userInitiated) {
             try runCapturedCommand(
+                executionID: executionID,
                 arguments: arguments,
                 outputLineHandler: outputLineHandler
             )
@@ -24,7 +27,7 @@ enum EmbeddedFFmpegBridge {
         return try await withTaskCancellationHandler {
             try await task.value
         } onCancel: {
-            cancelCurrentCommand()
+            cancelCommand(executionID: executionID)
             task.cancel()
         }
         #else

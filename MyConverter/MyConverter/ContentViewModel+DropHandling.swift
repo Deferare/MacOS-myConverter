@@ -25,9 +25,9 @@ extension ContentViewModel {
 
         let group = DispatchGroup()
         let lock = NSLock()
-        var resolvedURLs: [URL] = []
+        let resolvedStorage = ResolvedDropURLStorage(count: fileProviders.count)
 
-        for provider in fileProviders {
+        for (index, provider) in fileProviders.enumerated() {
             group.enter()
             provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
                 defer { group.leave() }
@@ -44,22 +44,29 @@ extension ContentViewModel {
                 guard let finalURL else { return }
 
                 lock.lock()
-                resolvedURLs.append(finalURL)
+                resolvedStorage.urls[index] = finalURL
                 lock.unlock()
             }
         }
 
         group.notify(queue: .main) {
-            let accepted = ContentViewModelSupport.uniqueStandardizedURLs(resolvedURLs)
+            let orderedURLs = resolvedStorage.urls.compactMap { $0 }
+            let accepted = ContentViewModelSupport.uniqueStandardizedURLs(orderedURLs)
                 .filter(accept)
             guard !accepted.isEmpty else { return }
 
-            Task { @MainActor in
-                onResolvedURLs(accepted)
-            }
+            onResolvedURLs(accepted)
         }
 
         return true
+    }
+}
+
+private final class ResolvedDropURLStorage: @unchecked Sendable {
+    nonisolated(unsafe) var urls: [URL?]
+
+    nonisolated init(count: Int) {
+        self.urls = Array(repeating: nil, count: count)
     }
 }
 
@@ -68,11 +75,12 @@ extension ContentViewModel.MediaKind {
         providers: [NSItemProvider],
         in viewModel: ContentViewModel
     ) -> Bool {
-        viewModel.handleMediaDrop(
+        guard !isConverting(in: viewModel) else { return false }
+        return viewModel.handleMediaDrop(
             providers: providers,
             accept: acceptsInput(_:),
             applySelection: { [weak viewModel] urls in
-                guard let viewModel else { return }
+                guard let viewModel, !self.isConverting(in: viewModel) else { return }
                 self.applyImportedSources(urls, in: viewModel)
             }
         )

@@ -17,8 +17,13 @@ extension ContentViewModel.MediaKind {
             return
         }
 
+        let previousPrimarySourceID = snapshot.selectedSourceURLs.first.map(viewModel.sourceIdentifier(for:))
         assignSelection(reordered, in: viewModel)
-        refreshSelectionAfterPrimarySourceChange(reordered, in: viewModel)
+        refreshSelectionAfterPrimarySourceChange(
+            reordered,
+            previousPrimarySourceID: previousPrimarySourceID,
+            in: viewModel
+        )
     }
 }
 

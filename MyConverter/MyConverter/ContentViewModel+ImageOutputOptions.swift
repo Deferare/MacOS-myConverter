@@ -2,7 +2,7 @@ import Foundation
 
 extension ContentViewModel {
     var imageSourceIsAnimated: Bool {
-        imageRuntimeState.sourceFrameCount > 1
+        imageRuntimeState.anySourceIsAnimated || imageRuntimeState.sourceFrameCount > 1
     }
 
     var imageOutputFormatOptions: [ImageFormatOption] {

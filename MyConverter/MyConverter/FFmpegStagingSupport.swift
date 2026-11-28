@@ -2,13 +2,25 @@ import Foundation
 
 enum FFmpegStagingSupport {
     struct StagedInputLease: Sendable {
+        let id: UUID
         let cacheKey: String
         let stagedURL: URL
+
+        nonisolated init(
+            id: UUID = UUID(),
+            cacheKey: String,
+            stagedURL: URL
+        ) {
+            self.id = id
+            self.cacheKey = cacheKey
+            self.stagedURL = stagedURL
+        }
     }
 
     final class InFlightLease: @unchecked Sendable {
         nonisolated let group: DispatchGroup
         nonisolated(unsafe) var result: Result<StagedInputLease, Error>?
+        nonisolated(unsafe) var waiterCount = 0
 
         nonisolated init() {
             group = DispatchGroup()

@@ -50,7 +50,19 @@ extension ContentViewModel.MediaKind {
 
         cancelAnalysisTask(in: viewModel)
         setAnalyzing(true, in: viewModel)
-        setAnalysisTask(Task { [weak viewModel] in
+        let analysisTask = Task { [weak viewModel] in
+            var didCompleteResolution = false
+            defer {
+                if let viewModel, !didCompleteResolution, !Task.isCancelled {
+                    if self.selectedSourceIDs(in: viewModel) == expectedSourceIDs {
+                        self.setAnalyzing(false, in: viewModel)
+                    }
+                    self.setAnalysisTask(nil, in: viewModel)
+                } else if let viewModel, didCompleteResolution {
+                    self.setAnalysisTask(nil, in: viewModel)
+                }
+            }
+
             guard let viewModel else { return }
             if let resolvePreparedCapability,
                let (sourceURL, capability) = await resolvePreparedCapability(selection) {
@@ -80,6 +92,7 @@ extension ContentViewModel.MediaKind {
                     errorMessage: joinedErrors
                 )
 
+                didCompleteResolution = true
                 onFormatsResolved(resolvedFormats)
                 return
             }
@@ -130,7 +143,9 @@ extension ContentViewModel.MediaKind {
                 errorMessage: joinedErrors
             )
 
+            didCompleteResolution = true
             onFormatsResolved(resolvedFormats)
-        }, in: viewModel)
+        }
+        setAnalysisTask(analysisTask, in: viewModel)
     }
 }

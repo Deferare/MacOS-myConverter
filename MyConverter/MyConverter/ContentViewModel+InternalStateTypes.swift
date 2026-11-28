@@ -28,6 +28,7 @@ extension ContentViewModel {
         var videoSettingsBySourceID: [String: VideoConversionSettings] = [:]
         var imageSettingsBySourceID: [String: ImageConversionSettings] = [:]
         var audioSettingsBySourceID: [String: AudioConversionSettings] = [:]
+        var pendingStoredSettingsSourceIDByKind: [MediaKind: String] = [:]
         var isApplyingVideoSettings = false
         var isApplyingImageSettings = false
         var isApplyingAudioSettings = false
@@ -74,5 +75,21 @@ extension ContentViewModel {
         var pendingImageSettingsSaveTask: Task<Void, Never>?
         var pendingAudioSettingsSaveTask: Task<Void, Never>?
         var capabilityBootstrapTask: Task<Void, Never>?
+
+        nonisolated mutating func cancelAll() {
+            sourceAnalysisTask?.cancel()
+            conversionTask?.cancel()
+            imageSourceAnalysisTask?.cancel()
+            imageConversionTask?.cancel()
+            audioSourceAnalysisTask?.cancel()
+            audioConversionTask?.cancel()
+            pendingVideoSelectionAnalysisTask?.cancel()
+            pendingImageSelectionAnalysisTask?.cancel()
+            pendingAudioSelectionAnalysisTask?.cancel()
+            pendingVideoSettingsSaveTask?.cancel()
+            pendingImageSettingsSaveTask?.cancel()
+            pendingAudioSettingsSaveTask?.cancel()
+            capabilityBootstrapTask?.cancel()
+        }
     }
 }

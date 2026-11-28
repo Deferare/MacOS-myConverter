@@ -2,12 +2,24 @@
 import Foundation
 
 extension ProcessCommandRunner {
+    nonisolated private static let maximumLineBufferBytes = 65_536
+
+    private final class AsyncOutputBufferState: @unchecked Sendable {
+        nonisolated(unsafe) var accumulated = Data()
+        nonisolated(unsafe) var lineBuffer = Data()
+        nonisolated(unsafe) var terminationStatus: Int32 = -1
+        nonisolated(unsafe) var didFinishReading = false
+
+        nonisolated init() {}
+    }
+
     nonisolated static func runCommand(
         path: String,
         arguments: [String],
         maximumRetainedOutputBytes: Int = 262_144,
-        outputLineHandler: ((String) -> Void)? = nil
+        outputLineHandler: (@Sendable (String) -> Void)? = nil
     ) async throws -> (terminationStatus: Int32, output: String) {
+        try Task.checkCancellation()
         let cancellationController = ProcessCancellationController()
 
         return try await withTaskCancellationHandler {
@@ -15,79 +27,114 @@ extension ProcessCommandRunner {
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: path)
                 process.arguments = arguments
-                cancellationController.setProcess(process)
+                process.standardInput = FileHandle.nullDevice
+
+                guard cancellationController.registerProcessIfNotCancelled(process) else {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
 
                 let outputPipe = Pipe()
                 process.standardOutput = outputPipe
                 process.standardError = outputPipe
                 let outputHandle = outputPipe.fileHandleForReading
+                let writeHandle = outputPipe.fileHandleForWriting
                 let syncQueue = DispatchQueue(label: "myconverter.commandrunner.output")
-                var accumulated = Data()
-                var lineBuffer = Data()
+                let completionGroup = DispatchGroup()
+                completionGroup.enter() // EOF from pipe
+                completionGroup.enter() // process termination
+
+                let state = AsyncOutputBufferState()
 
                 outputHandle.readabilityHandler = { handle in
                     let data = handle.availableData
-                    guard !data.isEmpty else { return }
+                    if data.isEmpty {
+                        handle.readabilityHandler = nil
+                        syncQueue.async {
+                            guard !state.didFinishReading else { return }
+                            state.didFinishReading = true
+                            completionGroup.leave()
+                        }
+                        return
+                    }
 
                     syncQueue.async {
                         appendRetainedOutput(
-                            &accumulated,
+                            &state.accumulated,
                             chunk: data,
                             maximumRetainedOutputBytes: maximumRetainedOutputBytes
                         )
-                        lineBuffer.append(data)
-                        let lines = consumeCompleteLines(from: &lineBuffer)
-                        guard let outputLineHandler else { return }
-                        for line in lines {
-                            outputLineHandler(line)
+                        if let outputLineHandler {
+                            appendToLineBuffer(&state.lineBuffer, chunk: data)
+                            let lines = consumeCompleteLines(from: &state.lineBuffer)
+                            for line in lines {
+                                outputLineHandler(line)
+                            }
                         }
                     }
                 }
 
                 process.terminationHandler = { proc in
-                    outputHandle.readabilityHandler = nil
-                    let trailingData = outputHandle.readDataToEndOfFile()
-
+                    let status = proc.terminationStatus
                     syncQueue.async {
-                        if !trailingData.isEmpty {
-                            appendRetainedOutput(
-                                &accumulated,
-                                chunk: trailingData,
-                                maximumRetainedOutputBytes: maximumRetainedOutputBytes
-                            )
-                            lineBuffer.append(trailingData)
+                        state.terminationStatus = status
+                        completionGroup.leave()
+                    }
+                }
+
+                completionGroup.notify(queue: syncQueue) {
+                    outputHandle.readabilityHandler = nil
+                    if let outputLineHandler {
+                        let lines = consumeCompleteLines(from: &state.lineBuffer)
+                        for line in lines {
+                            outputLineHandler(line)
                         }
 
-                        let lines = consumeCompleteLines(from: &lineBuffer)
-                        if let outputLineHandler {
-                            for line in lines {
-                                outputLineHandler(line)
-                            }
-
-                            if !lineBuffer.isEmpty,
-                               let trailingLine = String(data: lineBuffer, encoding: .utf8)?
-                                .trimmingCharacters(in: .whitespacesAndNewlines),
-                               !trailingLine.isEmpty {
+                        if !state.lineBuffer.isEmpty {
+                            let trailingLine = String(decoding: state.lineBuffer, as: UTF8.self)
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !trailingLine.isEmpty {
                                 outputLineHandler(trailingLine)
                             }
                         }
-
-                        let output = String(decoding: accumulated, as: UTF8.self)
-                        cancellationController.clearProcess()
-                        continuation.resume(returning: (proc.terminationStatus, output))
                     }
+
+                    try? outputHandle.close()
+                    let output = String(decoding: state.accumulated, as: UTF8.self)
+                    cancellationController.clearProcess()
+                    continuation.resume(returning: (state.terminationStatus, output))
                 }
 
                 do {
                     try process.run()
+                    try? writeHandle.close()
+                    cancellationController.terminateIfCancelledAfterLaunch()
                 } catch {
                     outputHandle.readabilityHandler = nil
+                    try? writeHandle.close()
+                    try? outputHandle.close()
                     cancellationController.clearProcess()
                     continuation.resume(throwing: error)
                 }
             }
         } onCancel: {
             cancellationController.terminateIfNeeded()
+        }
+    }
+
+    nonisolated private static func appendToLineBuffer(
+        _ lineBuffer: inout Data,
+        chunk: Data
+    ) {
+        if chunk.count >= maximumLineBufferBytes {
+            lineBuffer = Data(chunk.suffix(maximumLineBufferBytes))
+            return
+        }
+
+        lineBuffer.append(chunk)
+        let overflow = lineBuffer.count - maximumLineBufferBytes
+        if overflow > 0 {
+            lineBuffer.removeSubrange(lineBuffer.startIndex..<(lineBuffer.startIndex + overflow))
         }
     }
 
@@ -115,16 +162,21 @@ extension ProcessCommandRunner {
 
     nonisolated private static func consumeCompleteLines(from buffer: inout Data) -> [String] {
         var lines: [String] = []
-        let newline = Data([0x0A])
+        let newline: UInt8 = 0x0A
+        var lineStart = buffer.startIndex
 
-        while let range = buffer.range(of: newline) {
-            let lineData = buffer.subdata(in: buffer.startIndex..<range.lowerBound)
-            let text = String(data: lineData, encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        while let newlineIndex = buffer[lineStart...].firstIndex(of: newline) {
+            let lineData = buffer[lineStart..<newlineIndex]
+            let text = String(decoding: lineData, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty {
                 lines.append(text)
             }
-            buffer.removeSubrange(buffer.startIndex..<range.upperBound)
+            lineStart = buffer.index(after: newlineIndex)
+        }
+
+        if lineStart > buffer.startIndex {
+            buffer.removeSubrange(buffer.startIndex..<lineStart)
         }
 
         return lines

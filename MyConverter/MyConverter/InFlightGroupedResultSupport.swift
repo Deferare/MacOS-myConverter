@@ -18,8 +18,14 @@ extension InFlightOperationSupport {
         throw missingResultError()
     }
 
+    private enum GroupedLookup<Value> {
+        case cached(Value)
+        case wait(InFlightGroupedResult<Value>)
+        case build(InFlightGroupedResult<Value>)
+    }
+
     nonisolated static func loadCachedGroupedValue<Value>(
-        cacheKey: String,
+        cacheKey _: String,
         on queue: DispatchQueue,
         cachedValue: () -> Value?,
         existingInFlight: () -> InFlightGroupedResult<Value>?,
@@ -28,42 +34,43 @@ extension InFlightOperationSupport {
         build: () throws -> Value,
         storeCachedValue: (Value) -> Void
     ) throws -> Value {
-        if let cached = queue.sync(execute: cachedValue) {
-            return cached
-        }
-
-        let (inFlight, shouldBuild) = queue.sync { () -> (InFlightGroupedResult<Value>, Bool) in
-            if let existing = existingInFlight() {
-                return (existing, false)
+        let lookup: GroupedLookup<Value> = queue.sync {
+            if let cached = cachedValue() {
+                return .cached(cached)
             }
-
+            if let existing = existingInFlight() {
+                return .wait(existing)
+            }
             let created = InFlightGroupedResult<Value>()
             storeInFlight(created)
-            return (created, true)
+            return .build(created)
         }
 
-        if !shouldBuild {
+        switch lookup {
+        case .cached(let cached):
+            return cached
+        case .wait(let inFlight):
             return try waitForGroupedResult(
                 inFlight,
                 cachedValue: { queue.sync(execute: cachedValue) },
                 missingResultError: missingResultError()
             )
-        }
-
-        do {
-            let resolved = try build()
-            finishGroupedResult(.success(resolved), in: inFlight, on: queue) { result in
-                if case .success(let resolved) = result {
-                    storeCachedValue(resolved)
+        case .build(let inFlight):
+            do {
+                let resolved = try build()
+                finishGroupedResult(.success(resolved), in: inFlight, on: queue) { result in
+                    if case .success(let resolved) = result {
+                        storeCachedValue(resolved)
+                    }
+                    storeInFlight(nil)
                 }
-                storeInFlight(nil)
+                return resolved
+            } catch {
+                finishGroupedResult(.failure(error), in: inFlight, on: queue) { _ in
+                    storeInFlight(nil)
+                }
+                throw error
             }
-            return resolved
-        } catch {
-            finishGroupedResult(.failure(error), in: inFlight, on: queue) { _ in
-                storeInFlight(nil)
-            }
-            throw error
         }
     }
 

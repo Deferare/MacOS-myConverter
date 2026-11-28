@@ -66,6 +66,8 @@ extension ContentViewModel.MediaKind {
     }
 
     func clearSelectedSource(in viewModel: ContentViewModel) {
+        guard !isConverting(in: viewModel) else { return }
+        viewModel.settingsState.pendingStoredSettingsSourceIDByKind[self] = nil
         clearPreparedSingleVideoSelection(in: viewModel)
         cancelSelectionAnalysis(in: viewModel)
         assignSelection([], in: viewModel)

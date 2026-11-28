@@ -4,13 +4,13 @@ extension InFlightOperationSupport {
     nonisolated static func awaitContinuation<Value>(
         _ inFlight: InFlightContinuation<Value>,
         on queue: DispatchQueue
-    ) async -> Value {
+    ) async -> InFlightContinuationResolution<Value> {
         await withCheckedContinuation { continuation in
-            var resolved: Value?
+            var resolved: InFlightContinuationResolution<Value>?
 
             queue.sync {
-                if let result = inFlight.result {
-                    resolved = result
+                if let resolution = inFlight.resolution {
+                    resolved = resolution
                 } else {
                     inFlight.continuations.append(continuation)
                 }
@@ -24,13 +24,13 @@ extension InFlightOperationSupport {
 
     @discardableResult
     nonisolated static func finishContinuation<Value>(
-        _ resolved: Value,
+        _ resolution: InFlightContinuationResolution<Value>,
         in inFlight: InFlightContinuation<Value>,
         on queue: DispatchQueue,
         updateState: () -> Void
     ) -> Value {
-        let continuations: [CheckedContinuation<Value, Never>] = queue.sync {
-            inFlight.result = resolved
+        let continuations: [CheckedContinuation<InFlightContinuationResolution<Value>, Never>] = queue.sync {
+            inFlight.resolution = resolution
             updateState()
             let continuations = inFlight.continuations
             inFlight.continuations.removeAll()
@@ -38,43 +38,70 @@ extension InFlightOperationSupport {
         }
 
         for continuation in continuations {
-            continuation.resume(returning: resolved)
+            continuation.resume(returning: resolution)
         }
 
-        return resolved
+        switch resolution {
+        case .value(let value), .cancelled(let value):
+            return value
+        }
+    }
+
+    private enum ContinuationLookup<Value> {
+        case cached(Value)
+        case wait(InFlightContinuation<Value>)
+        case build(InFlightContinuation<Value>)
     }
 
     nonisolated static func loadCachedAsyncValue<Value>(
-        cacheKey: String,
+        cacheKey _: String,
         on queue: DispatchQueue,
         cachedValue: () -> Value?,
         existingInFlight: () -> InFlightContinuation<Value>?,
         storeInFlight: (InFlightContinuation<Value>?) -> Void,
         build: () async -> Value,
+        shouldCache: (Value) -> Bool = { _ in true },
         storeCachedValue: (Value) -> Void
     ) async -> Value {
-        if let cached = queue.sync(execute: cachedValue) {
-            return cached
-        }
-
-        let (inFlight, shouldBuild) = queue.sync { () -> (InFlightContinuation<Value>, Bool) in
-            if let existing = existingInFlight() {
-                return (existing, false)
+        while true {
+            let lookup: ContinuationLookup<Value> = queue.sync {
+                if let cached = cachedValue() {
+                    return .cached(cached)
+                }
+                if let existing = existingInFlight() {
+                    return .wait(existing)
+                }
+                let created = InFlightContinuation<Value>()
+                storeInFlight(created)
+                return .build(created)
             }
 
-            let created = InFlightContinuation<Value>()
-            storeInFlight(created)
-            return (created, true)
-        }
-
-        if !shouldBuild {
-            return await awaitContinuation(inFlight, on: queue)
-        }
-
-        let resolved = await build()
-        return finishContinuation(resolved, in: inFlight, on: queue) {
-            storeCachedValue(resolved)
-            storeInFlight(nil)
+            switch lookup {
+            case .cached(let cached):
+                return cached
+            case .wait(let inFlight):
+                switch await awaitContinuation(inFlight, on: queue) {
+                case .value(let value):
+                    return value
+                case .cancelled(let fallback):
+                    if Task.isCancelled {
+                        return fallback
+                    }
+                    continue
+                }
+            case .build(let inFlight):
+                let resolved = await build()
+                let wasCancelled = Task.isCancelled
+                let resolution: InFlightContinuationResolution<Value> = wasCancelled
+                    ? .cancelled(resolved)
+                    : .value(resolved)
+                return finishContinuation(resolution, in: inFlight, on: queue) {
+                    if !wasCancelled && shouldCache(resolved) {
+                        storeCachedValue(resolved)
+                    }
+                    storeInFlight(nil)
+                }
+            }
         }
     }
 }

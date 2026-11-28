@@ -59,19 +59,32 @@ extension ContentViewModel {
             try Task.checkCancellation()
             onBatchIndexChanged(index + 1)
 
-            let result = try await processPreparedSourceConversion(
-                preparedSource,
-                batchEnvironment: batchEnvironment,
-                validate: validate,
-                runConversion: {
-                    try await runConversion(
-                        preparedSource,
-                        batchEnvironment,
-                        index,
-                        totalCount
-                    )
+            let result: PreparedSourceExecutionResult
+            do {
+                result = try await processPreparedSourceConversion(
+                    preparedSource,
+                    batchEnvironment: batchEnvironment,
+                    validate: validate,
+                    runConversion: {
+                        try await runConversion(
+                            preparedSource,
+                            batchEnvironment,
+                            index,
+                            totalCount
+                        )
+                    }
+                )
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch ConversionError.exportCancelled {
+                throw ConversionError.exportCancelled
+            } catch {
+                guard preparedSources.count > 1 else {
+                    throw error
                 }
-            )
+                let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                result = .skipped("\(preparedSource.sourceURL.lastPathComponent): \(message)")
+            }
 
             switch result {
             case let .skipped(skippedEntry):

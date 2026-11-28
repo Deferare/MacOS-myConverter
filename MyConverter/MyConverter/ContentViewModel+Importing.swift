@@ -14,21 +14,18 @@ extension ContentViewModel.MediaKind {
     }
 
     func applyImportedSources(_ urls: [URL], in viewModel: ContentViewModel) {
+        guard !isConverting(in: viewModel) else { return }
         let acceptedURLs = ContentViewModelSupport.uniqueStandardizedURLs(urls)
             .filter(acceptsInput(_:))
-        #if os(iOS)
-        let effectiveURLs = ContentViewModelSupport.uniqueStandardizedURLs(
-            urls.filter { !$0.hasDirectoryPath }
-        )
-        #else
-        let effectiveURLs = acceptedURLs
-        #endif
-        guard !effectiveURLs.isEmpty else { return }
+        guard !acceptedURLs.isEmpty else { return }
 
         let existingSelection = mediaStateSnapshot(in: viewModel).selectedSourceURLs
         let mergedSelection = ContentViewModelSupport.uniqueStandardizedURLs(
-            existingSelection + effectiveURLs
+            existingSelection + acceptedURLs
         )
+        guard mergedSelection.map(viewModel.sourceIdentifier(for:)) != existingSelection.map(viewModel.sourceIdentifier(for:)) else {
+            return
+        }
         applySelectedSources(mergedSelection, in: viewModel)
     }
 }

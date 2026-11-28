@@ -5,39 +5,46 @@ extension ContentViewModel {
         for sourceURL: URL
     ) async -> PreparedSingleVideoSelection? {
         let token = PerformanceSignpost.begin("SingleVideoPrepare", message: sourceURL.lastPathComponent)
-        let assetTrackProbe = await VideoConversionEngine.assetTrackProbe(for: sourceURL)
+        return await SecurityScopedResourceAccess.withAccess(to: sourceURL) {
+            let assetTrackProbe = await VideoConversionEngine.assetTrackProbe(for: sourceURL)
 
-        var stagedInputLease: FFmpegStagingSupport.StagedInputLease?
-        if !assetTrackProbe.isReadable, VideoConversionEngine.ffmpegRuntime() != nil {
-            stagedInputLease = try? FFmpegStagingSupport.acquireLease(
+            guard !Task.isCancelled else {
+                PerformanceSignpost.end("SingleVideoPrepare", token: token, message: "cancelled")
+                return nil
+            }
+
+            var stagedInputLease: FFmpegStagingSupport.StagedInputLease?
+            if !assetTrackProbe.isReadable, VideoConversionEngine.ffmpegRuntime() != nil {
+                stagedInputLease = try? FFmpegStagingSupport.acquireLease(
+                    for: sourceURL,
+                    makeError: { code, message in
+                        ConversionError.ffmpegFailed(code, message)
+                    }
+                )
+            }
+
+            let preparedSourceContext = await Self.prepareVideoSourceContext(
                 for: sourceURL,
-                makeError: { code, message in
-                    ConversionError.ffmpegFailed(code, message)
+                outputFileType: nil,
+                stagedInputLease: stagedInputLease,
+                assetTrackProbe: assetTrackProbe
+            )
+
+            guard !Task.isCancelled else {
+                if let stagedInputLease {
+                    FFmpegStagingSupport.releaseLease(stagedInputLease)
                 }
+                PerformanceSignpost.end("SingleVideoPrepare", token: token, message: "cancelled")
+                return nil
+            }
+
+            PerformanceSignpost.end("SingleVideoPrepare", token: token, message: sourceURL.lastPathComponent)
+            return PreparedSingleVideoSelection(
+                sourceID: ContentViewModelSupport.sourceIdentifier(for: sourceURL),
+                sourceURL: sourceURL,
+                preparedSourceContext: preparedSourceContext
             )
         }
-
-        let preparedSourceContext = await Self.prepareVideoSourceContext(
-            for: sourceURL,
-            outputFileType: nil,
-            stagedInputLease: stagedInputLease,
-            assetTrackProbe: assetTrackProbe
-        )
-
-        guard !Task.isCancelled else {
-            if let stagedInputLease {
-                FFmpegStagingSupport.releaseLease(stagedInputLease)
-            }
-            PerformanceSignpost.end("SingleVideoPrepare", token: token, message: "cancelled")
-            return nil
-        }
-
-        PerformanceSignpost.end("SingleVideoPrepare", token: token, message: sourceURL.lastPathComponent)
-        return PreparedSingleVideoSelection(
-            sourceID: ContentViewModelSupport.sourceIdentifier(for: sourceURL),
-            sourceURL: sourceURL,
-            preparedSourceContext: preparedSourceContext
-        )
     }
 
     func preparedSingleVideoSelection(for sourceURL: URL) -> PreparedSingleVideoSelection? {
@@ -51,32 +58,13 @@ extension ContentViewModel {
     }
 
     func storePreparedSingleVideoSelection(_ prepared: PreparedSingleVideoSelection) {
-        clearPreparedSingleVideoSelection(
-            excludingSourceID: prepared.sourceID,
-            excludingStagedInputLease: prepared.preparedSourceContext.stagedInputLease
-        )
+        clearPreparedSingleVideoSelection()
         selectionPreparationState.preparedSingleVideoSelection = prepared
     }
 
     func clearPreparedSingleVideoSelection() {
-        clearPreparedSingleVideoSelection(
-            excludingSourceID: nil,
-            excludingStagedInputLease: nil
-        )
-    }
-
-    func clearPreparedSingleVideoSelection(
-        excludingSourceID: String?,
-        excludingStagedInputLease: FFmpegStagingSupport.StagedInputLease?
-    ) {
         guard let prepared = selectionPreparationState.preparedSingleVideoSelection else { return }
-        guard prepared.sourceID != excludingSourceID ||
-                prepared.preparedSourceContext.stagedInputLease?.cacheKey != excludingStagedInputLease?.cacheKey else {
-            return
-        }
-
-        if let stagedInputLease = prepared.preparedSourceContext.stagedInputLease,
-           stagedInputLease.cacheKey != excludingStagedInputLease?.cacheKey {
+        if let stagedInputLease = prepared.preparedSourceContext.stagedInputLease {
             FFmpegStagingSupport.releaseLease(stagedInputLease)
         }
         selectionPreparationState.preparedSingleVideoSelection = nil
@@ -102,7 +90,7 @@ extension ContentViewModel {
         }
 
         guard let prepared else { return nil }
-        guard canRetainPreparedSingleVideoSelection(prepared) else {
+        guard !Task.isCancelled, canRetainPreparedSingleVideoSelection(prepared) else {
             if let stagedInputLease = prepared.preparedSourceContext.stagedInputLease {
                 FFmpegStagingSupport.releaseLease(stagedInputLease)
             }

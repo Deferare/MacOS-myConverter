@@ -103,7 +103,8 @@ struct IPadMediaConverterView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-            kind.handleDrop(providers: providers, in: viewModel)
+            guard !renderState.screenState.isConverting else { return false }
+            return kind.handleDrop(providers: providers, in: viewModel)
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.78), value: isDropTargeted)
     }
@@ -141,7 +142,8 @@ struct IPadMediaConverterView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-            kind.handleDrop(providers: providers, in: viewModel)
+            guard !renderState.screenState.isConverting else { return false }
+            return kind.handleDrop(providers: providers, in: viewModel)
         }
     }
 

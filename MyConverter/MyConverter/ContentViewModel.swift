@@ -44,20 +44,35 @@ final class ContentViewModel: ObservableObject {
     }
 
     struct ImportRequest: Equatable, Identifiable {
+        let id: UUID
         let kind: MediaKind
         let source: ImportSource
 
-        var id: String {
-            "\(kind.rawValue)-\(source.rawValue)"
+        init(id: UUID = UUID(), kind: MediaKind, source: ImportSource) {
+            self.id = id
+            self.kind = kind
+            self.source = source
         }
     }
 
     @Published var videoRuntimeState = VideoRuntimeState()
     @Published var imageRuntimeState = ImageRuntimeState()
     @Published var audioRuntimeState = AudioRuntimeState()
-    @Published var videoOptionsState = VideoOptionsState()
-    @Published var imageOptionsState = ImageOptionsState()
-    @Published var audioOptionsState = AudioOptionsState()
+    @Published var videoOptionsState = VideoOptionsState() {
+        didSet {
+            handleVideoOptionsDidChange(from: oldValue)
+        }
+    }
+    @Published var imageOptionsState = ImageOptionsState() {
+        didSet {
+            handleImageOptionsDidChange(from: oldValue)
+        }
+    }
+    @Published var audioOptionsState = AudioOptionsState() {
+        didSet {
+            handleAudioOptionsDidChange(from: oldValue)
+        }
+    }
 
     @Published var isImporting = false
     @Published var activeImportRequest: ImportRequest?
@@ -80,9 +95,61 @@ final class ContentViewModel: ObservableObject {
     }
 
     deinit {
-        let retained = securityScopeState.retainedByPath.values
-        for entry in retained where entry.shouldStopAccessing {
-            entry.url.stopAccessingSecurityScopedResource()
+        taskState.cancelAll()
+        if let stagedLease = selectionPreparationState.preparedSingleVideoSelection?.preparedSourceContext.stagedInputLease {
+            FFmpegStagingSupport.releaseLease(stagedLease)
         }
+        let retained = securityScopeState.retainedByPath.values
+        for entry in retained {
+            if entry.shouldStopAccessing {
+                entry.url.stopAccessingSecurityScopedResource()
+            }
+            Self.cleanupManagedTemporaryImportIfNeeded(for: entry.url)
+        }
+    }
+
+    private func handleVideoOptionsDidChange(from oldValue: VideoOptionsState) {
+        guard !settingsState.isApplyingVideoSettings else { return }
+        var oldWithoutDir = oldValue
+        oldWithoutDir.selectedOutputDirectoryURL = videoOptionsState.selectedOutputDirectoryURL
+        guard oldWithoutDir != videoOptionsState else { return }
+
+        settingsState.pendingStoredSettingsSourceIDByKind[.video] = nil
+        withSettingsApplicationFlag(\.settingsState.isApplyingVideoSettings) {
+            if oldValue.selectedOutputFormat != videoOptionsState.selectedOutputFormat {
+                refreshVideoCodecOptions()
+            } else if oldValue.selectedVideoEncoder != videoOptionsState.selectedVideoEncoder ||
+                        oldValue.selectedAudioEncoder != videoOptionsState.selectedAudioEncoder {
+                normalizeVideoOptionDependencies()
+            }
+        }
+        persistCurrentVideoSourceSettingsIfNeeded()
+    }
+
+    private func handleImageOptionsDidChange(from oldValue: ImageOptionsState) {
+        guard !settingsState.isApplyingImageSettings else { return }
+        var oldWithoutDir = oldValue
+        oldWithoutDir.selectedOutputDirectoryURL = imageOptionsState.selectedOutputDirectoryURL
+        guard oldWithoutDir != imageOptionsState else { return }
+
+        settingsState.pendingStoredSettingsSourceIDByKind[.image] = nil
+        persistCurrentImageSourceSettingsIfNeeded()
+    }
+
+    private func handleAudioOptionsDidChange(from oldValue: AudioOptionsState) {
+        guard !settingsState.isApplyingAudioSettings else { return }
+        var oldWithoutDir = oldValue
+        oldWithoutDir.selectedOutputDirectoryURL = audioOptionsState.selectedOutputDirectoryURL
+        guard oldWithoutDir != audioOptionsState else { return }
+
+        settingsState.pendingStoredSettingsSourceIDByKind[.audio] = nil
+        withSettingsApplicationFlag(\.settingsState.isApplyingAudioSettings) {
+            if oldValue.selectedOutputFormat != audioOptionsState.selectedOutputFormat {
+                refreshAudioCodecOptions()
+            } else if oldValue.selectedOutputEncoder != audioOptionsState.selectedOutputEncoder {
+                normalizeAudioOptionDependencies()
+            }
+        }
+        persistCurrentAudioSourceSettingsIfNeeded()
     }
 }

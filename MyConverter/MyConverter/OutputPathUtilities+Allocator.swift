@@ -3,6 +3,7 @@ import Foundation
 extension OutputPathUtilities {
     struct ReservedOutputAllocator {
         private let outputDirectory: URL
+        private let isCaseSensitive: Bool
         private let checksDirectoryContents: Bool
         private var reservedPaths: Set<String>
         private var nextSuffixByBaseKey: [String: Int]
@@ -11,21 +12,35 @@ extension OutputPathUtilities {
         init(
             outputDirectory: URL,
             reservedPaths: Set<String> = [],
-            checksDirectoryContents: Bool = true
+            checksDirectoryContents: Bool = true,
+            isCaseSensitive: Bool? = nil
         ) {
+            let resolvedCaseSensitivity = isCaseSensitive
+                ?? OutputPathUtilities.isCaseSensitiveVolume(at: outputDirectory)
+            let normalizedReservedPaths = Set(
+                reservedPaths.map {
+                    Self.canonicalPathKey(forPath: $0, isCaseSensitive: resolvedCaseSensitivity)
+                }
+            )
             self.outputDirectory = outputDirectory
+            self.isCaseSensitive = resolvedCaseSensitivity
             self.checksDirectoryContents = checksDirectoryContents
-            self.reservedPaths = reservedPaths
-            self.nextSuffixByBaseKey = Self.makeNextSuffixIndex(from: reservedPaths)
+            self.reservedPaths = normalizedReservedPaths
+            self.nextSuffixByBaseKey = Self.makeNextSuffixIndex(
+                from: normalizedReservedPaths,
+                isCaseSensitive: resolvedCaseSensitivity
+            )
         }
 
         nonisolated
         static func preloaded(for outputDirectory: URL) -> Self {
+            let isCaseSensitive = OutputPathUtilities.isCaseSensitiveVolume(at: outputDirectory)
             let preloadedReservedPaths = existingDirectoryEntryPaths(in: outputDirectory)
             return Self(
                 outputDirectory: outputDirectory,
                 reservedPaths: preloadedReservedPaths ?? [],
-                checksDirectoryContents: preloadedReservedPaths == nil
+                checksDirectoryContents: true,
+                isCaseSensitive: isCaseSensitive
             )
         }
 
@@ -38,7 +53,11 @@ extension OutputPathUtilities {
                 baseName: baseName,
                 fileExtension: fileExtension
             )
-            let baseKey = Self.baseKey(forBaseName: effectiveBaseName, fileExtension: ext)
+            let baseKey = Self.baseKey(
+                forBaseName: effectiveBaseName,
+                fileExtension: ext,
+                isCaseSensitive: isCaseSensitive
+            )
             var suffix = nextSuffixByBaseKey[baseKey] ?? 0
 
             while true {
@@ -63,22 +82,29 @@ extension OutputPathUtilities {
             baseKey: String,
             nextSuffix: Int
         ) -> Bool {
-            let standardizedPath = candidate.standardizedFileURL.path
-            guard !reservedPaths.contains(standardizedPath) else {
+            let canonicalPath = Self.canonicalPathKey(
+                for: candidate,
+                isCaseSensitive: isCaseSensitive
+            )
+            guard !reservedPaths.contains(canonicalPath) else {
                 return false
             }
 
             if checksDirectoryContents && FileManager.default.fileExists(atPath: candidate.path) {
+                reservedPaths.insert(canonicalPath)
                 return false
             }
 
-            reservedPaths.insert(standardizedPath)
+            reservedPaths.insert(canonicalPath)
             nextSuffixByBaseKey[baseKey] = max(nextSuffixByBaseKey[baseKey] ?? 0, nextSuffix)
             return true
         }
 
         nonisolated
-        private static func makeNextSuffixIndex(from reservedPaths: Set<String>) -> [String: Int] {
+        private static func makeNextSuffixIndex(
+            from reservedPaths: Set<String>,
+            isCaseSensitive: Bool
+        ) -> [String: Int] {
             var indexByBaseKey: [String: Int] = [:]
             indexByBaseKey.reserveCapacity(reservedPaths.count)
 
@@ -86,7 +112,11 @@ extension OutputPathUtilities {
                 let reservedURL = URL(fileURLWithPath: path)
                 let baseName = reservedURL.deletingPathExtension().lastPathComponent
                 let ext = reservedURL.pathExtension
-                let baseKey = baseKey(forBaseName: baseName, fileExtension: ext)
+                let baseKey = baseKey(
+                    forBaseName: baseName,
+                    fileExtension: ext,
+                    isCaseSensitive: isCaseSensitive
+                )
                 indexByBaseKey[baseKey] = max(indexByBaseKey[baseKey] ?? 0, 1)
             }
 
@@ -94,10 +124,30 @@ extension OutputPathUtilities {
         }
 
         nonisolated
-        private static func baseKey(forBaseName baseName: String, fileExtension: String) -> String {
-            let ext = fileExtension.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            return "\(baseName)|\(ext)"
+        private static func canonicalPathKey(for url: URL, isCaseSensitive: Bool) -> String {
+            canonicalPathKey(forPath: url.standardizedFileURL.path, isCaseSensitive: isCaseSensitive)
         }
+
+        nonisolated
+        private static func canonicalPathKey(forPath path: String, isCaseSensitive: Bool) -> String {
+            isCaseSensitive ? path : path.lowercased()
+        }
+
+        nonisolated
+        private static func baseKey(
+            forBaseName baseName: String,
+            fileExtension: String,
+            isCaseSensitive: Bool
+        ) -> String {
+            let normalizedBase = isCaseSensitive ? baseName : baseName.lowercased()
+            let ext = fileExtension.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return "\(normalizedBase)|\(ext)"
+        }
+    }
+
+    nonisolated static func isCaseSensitiveVolume(at directoryURL: URL) -> Bool {
+        let values = try? directoryURL.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+        return values?.volumeSupportsCaseSensitiveNames ?? false
     }
 
     nonisolated static func existingDirectoryEntryPaths(in directoryURL: URL) -> Set<String>? {
@@ -124,5 +174,21 @@ extension OutputPathUtilities {
             suffix: suffix.map { "_converted_\($0)" } ?? ""
         )
         return outputDirectory.appendingPathComponent(filename)
+    }
+
+    nonisolated static func uniqueNonCollidingDestinationURL(
+        for destinationURL: URL
+    ) -> URL {
+        guard FileManager.default.fileExists(atPath: destinationURL.path) else {
+            return destinationURL
+        }
+
+        let directoryURL = destinationURL.deletingLastPathComponent()
+        let baseName = sourceBaseName(for: destinationURL, fallback: "output")
+        var allocator = ReservedOutputAllocator.preloaded(for: directoryURL)
+        return allocator.reserveUniqueOutputURL(
+            forBaseName: baseName,
+            fileExtension: destinationURL.pathExtension
+        )
     }
 }

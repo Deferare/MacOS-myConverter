@@ -9,16 +9,24 @@ extension ProcessCommandRunner {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
 
         let outputPipe = Pipe()
         process.standardOutput = outputPipe
         process.standardError = outputPipe
+        let readHandle = outputPipe.fileHandleForReading
+        let writeHandle = outputPipe.fileHandleForWriting
+        defer {
+            try? readHandle.close()
+            try? writeHandle.close()
+        }
 
         do {
             try process.run()
+            try? writeHandle.close()
+            let outputData = (try? readHandle.readToEnd()) ?? Data()
             process.waitUntilExit()
-            let outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
-            let output = String(data: outputData, encoding: .utf8) ?? ""
+            let output = String(decoding: outputData, as: UTF8.self)
             return (process.terminationStatus, output)
         } catch {
             return (-1, error.localizedDescription)

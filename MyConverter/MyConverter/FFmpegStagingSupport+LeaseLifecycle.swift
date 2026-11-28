@@ -25,6 +25,7 @@ extension FFmpegStagingSupport {
             }
 
             if let existing = inFlightLeases[cacheKey] {
+                existing.waiterCount += 1
                 return .wait(existing)
             }
 
@@ -51,7 +52,10 @@ extension FFmpegStagingSupport {
 
     nonisolated static func releaseLease(_ lease: StagedInputLease) {
         let removalURL: URL? = leaseQueue.sync {
-            guard var active = activeLeases[lease.cacheKey] else { return nil }
+            guard var active = activeLeases[lease.cacheKey],
+                  active.lease.id == lease.id else {
+                return nil
+            }
             active.referenceCount -= 1
             if active.referenceCount > 0 {
                 activeLeases[lease.cacheKey] = active
@@ -95,30 +99,29 @@ extension FFmpegStagingSupport {
     }
 
     nonisolated static func makeCacheKey(for inputURL: URL) -> String {
-        OutputPathUtilities.fileFingerprint(for: inputURL)
+        SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
     }
 
     nonisolated static func waitForLease(
         _ inFlight: InFlightLease,
-        cacheKey: String,
+        cacheKey _: String,
         sourceURL: URL
     ) throws -> StagedInputLease {
         inFlight.group.wait()
 
-        return try leaseQueue.sync {
-            if var active = activeLeases[cacheKey] {
-                active.referenceCount += 1
-                activeLeases[cacheKey] = active
-                PerformanceSignpost.event("FFmpegStageReuse", message: sourceURL.lastPathComponent)
-                return active.lease
-            }
-
-            if let result = inFlight.result {
-                return try result.get()
-            }
-
-            throw makeInFlightResolutionError(for: sourceURL)
+        let resolvedResult: Result<StagedInputLease, Error>? = leaseQueue.sync {
+            inFlight.result
         }
+
+        if let resolvedResult {
+            let lease = try resolvedResult.get()
+            PerformanceSignpost.event("FFmpegStageReuse", message: sourceURL.lastPathComponent)
+            return lease
+        }
+
+        throw makeInFlightResolutionError(for: sourceURL)
     }
 
     nonisolated static func createLease(
@@ -141,7 +144,10 @@ extension FFmpegStagingSupport {
 
         leaseQueue.sync {
             if case let .success(lease) = result {
-                activeLeases[cacheKey] = ActiveLease(lease: lease, referenceCount: 1)
+                activeLeases[cacheKey] = ActiveLease(
+                    lease: lease,
+                    referenceCount: 1 + inFlight.waiterCount
+                )
             }
             inFlight.result = result
             inFlightLeases[cacheKey] = nil

@@ -53,8 +53,8 @@ extension VideoConversionEngine {
             try await operation()
             return nil
         } catch {
-            try rethrowIfExportCancelled(error)
             try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            try rethrowIfExportCancelled(error)
             return error
         }
     }

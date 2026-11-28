@@ -11,6 +11,7 @@ extension OutputPathUtilities {
     )
     nonisolated(unsafe) private static var fileFingerprintCache: [String: CachedFileFingerprint] = [:]
     nonisolated private static let fileFingerprintCacheTTL: UInt64 = 500_000_000
+    nonisolated private static let maxFingerprintCacheEntries = 2_048
 
     nonisolated static func fileFingerprint(for url: URL) -> String {
         let standardizedURL = url.standardizedFileURL
@@ -31,11 +32,16 @@ extension OutputPathUtilities {
         let modificationInterval = resourceValues?.contentModificationDate?.timeIntervalSinceReferenceDate ?? -1
         let fingerprint = "\(path)|\(fileSize)|\(modificationInterval)"
 
-        fileFingerprintCacheQueue.sync {
-            fileFingerprintCache[path] = CachedFileFingerprint(
-                value: fingerprint,
-                timestamp: now
-            )
+        if resourceValues != nil {
+            fileFingerprintCacheQueue.sync {
+                if fileFingerprintCache.count >= maxFingerprintCacheEntries {
+                    fileFingerprintCache.removeAll(keepingCapacity: true)
+                }
+                fileFingerprintCache[path] = CachedFileFingerprint(
+                    value: fingerprint,
+                    timestamp: now
+                )
+            }
         }
 
         return fingerprint

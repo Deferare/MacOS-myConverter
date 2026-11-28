@@ -22,8 +22,11 @@ extension ContentViewModel {
     }
 
     static func resetImageCompatibilityMetadata(_ viewModel: ContentViewModel) {
-        viewModel.updateState(\.imageRuntimeState, value: \.sourceFrameCount, to: 0)
-        viewModel.updateState(\.imageRuntimeState, value: \.sourceHasAlpha, to: false)
+        viewModel.updateState(\.imageRuntimeState) { state in
+            state.sourceFrameCount = 0
+            state.sourceHasAlpha = false
+            state.anySourceIsAnimated = false
+        }
     }
 
     static let videoStateDescriptor = MediaStateDescriptor(

@@ -44,32 +44,40 @@ extension ContentViewModel.MediaKind {
     }
 
     func applySelectedSources(_ urls: [URL], in viewModel: ContentViewModel) {
+        guard !isConverting(in: viewModel) else { return }
         let uniqueURLs = ContentViewModelSupport.uniqueStandardizedURLs(urls)
         guard let primaryURL = uniqueURLs.first else { return }
+        let primarySourceID = viewModel.sourceIdentifier(for: primaryURL)
 
         clearPreparedSingleVideoSelection(in: viewModel)
         cancelSelectionAnalysis(in: viewModel)
         assignSelection(uniqueURLs, in: viewModel)
         resetConversionOutputs(in: viewModel)
         resetSelectionCompatibilityState(in: viewModel)
+        viewModel.settingsState.pendingStoredSettingsSourceIDByKind[self] = primarySourceID
         applyStoredSourceSettings(
-            sourceID: viewModel.sourceIdentifier(for: primaryURL),
+            sourceID: primarySourceID,
             to: viewModel
         )
         scheduleSelectedSourceAnalysis(uniqueURLs, in: viewModel)
     }
 
-    func refreshSelectionAfterPrimarySourceChange(_ urls: [URL], in viewModel: ContentViewModel) {
+    func refreshSelectionAfterPrimarySourceChange(
+        _ urls: [URL],
+        previousPrimarySourceID: String?,
+        in viewModel: ContentViewModel
+    ) {
         guard let primaryURL = urls.first else { return }
 
         let primarySourceID = viewModel.sourceIdentifier(for: primaryURL)
-        guard sourceURL(in: viewModel).map(viewModel.sourceIdentifier(for:)) != primarySourceID else {
+        guard previousPrimarySourceID != primarySourceID else {
             return
         }
 
         clearPreparedSingleVideoSelection(in: viewModel)
         cancelSelectionAnalysis(in: viewModel)
         resetSelectionCompatibilityState(in: viewModel)
+        viewModel.settingsState.pendingStoredSettingsSourceIDByKind[self] = primarySourceID
         applyStoredSourceSettings(sourceID: primarySourceID, to: viewModel)
         scheduleSelectedSourceAnalysis(urls, in: viewModel)
     }

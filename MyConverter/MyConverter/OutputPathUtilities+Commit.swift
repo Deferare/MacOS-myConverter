@@ -43,8 +43,8 @@ extension OutputPathUtilities {
 
         let usesDestinationAdjacentRename =
             strategy == .destinationAdjacent &&
-            sourceURL.deletingLastPathComponent().standardizedFileURL ==
-            destinationURL.deletingLastPathComponent().standardizedFileURL
+            sourceURL.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL ==
+            destinationURL.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
 
         if usesDestinationAdjacentRename {
             return try commitDestinationAdjacentOutput(
@@ -90,24 +90,8 @@ extension OutputPathUtilities {
         to destinationURL: URL
     ) throws -> URL {
         let fileManager = FileManager.default
-        let originalExists = fileManager.fileExists(atPath: destinationURL.path)
-
-        if originalExists {
-            do {
-                let replaced = try fileManager.replaceItemAt(
-                    destinationURL,
-                    withItemAt: sourceURL,
-                    backupItemName: nil,
-                    options: [.usingNewMetadataOnly]
-                )
-                return replaced ?? destinationURL
-            } catch {
-                throw saveOutputError(at: destinationURL, error)
-            }
-        }
-
         do {
-            return try moveItemOrCopyFallback(
+            return try nonDestructiveMoveOrCopy(
                 from: sourceURL,
                 to: destinationURL,
                 using: fileManager

@@ -53,10 +53,23 @@ extension ContentViewModel {
                 )
             },
             runConversion: { preparedSource, environment, outputSettings, index, totalCount in
-                try await ImageConversionEngine.convert(
+                let fileOutputSettings: ImageOutputSettings
+                if let capabilities = environment.preparedImageCapabilities[preparedSource.sourceID] {
+                    fileOutputSettings = ImageOutputSettings(
+                        containerFormat: outputSettings.containerFormat,
+                        resolution: outputSettings.resolution,
+                        compressionQuality: outputSettings.compressionQuality,
+                        pngCompressionLevel: outputSettings.pngCompressionLevel,
+                        preserveAnimation: outputSettings.preserveAnimation,
+                        sourceIsAnimated: capabilities.frameCount > 1
+                    )
+                } else {
+                    fileOutputSettings = outputSettings
+                }
+                return try await ImageConversionEngine.convert(
                     inputURL: preparedSource.sourceURL,
                     outputURL: preparedSource.workingOutputURL,
-                    outputSettings: outputSettings,
+                    outputSettings: fileOutputSettings,
                     ffmpegContext: environment.imageFFmpegContext,
                     onProgress: MediaKind.image.batchProgressHandler(
                         in: self,

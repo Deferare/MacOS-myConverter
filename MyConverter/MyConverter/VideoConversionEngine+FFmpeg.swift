@@ -101,6 +101,8 @@ extension VideoConversionEngine {
         mapSpecifier: String,
         frameArguments: [String]
     ) async -> Bool {
+        guard !Task.isCancelled else { return false }
+
         let probeArguments = [
             "-map", mapSpecifier
         ] + frameArguments + [

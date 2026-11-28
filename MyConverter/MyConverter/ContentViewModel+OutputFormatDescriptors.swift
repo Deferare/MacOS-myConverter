@@ -5,6 +5,7 @@ extension ContentViewModel {
         let sourceURL: ReferenceWritableKeyPath<ContentViewModel, URL?>
         let availableFormats: ReferenceWritableKeyPath<ContentViewModel, [Format]>
         let selectedFormat: ReferenceWritableKeyPath<ContentViewModel, Format>
+        let applyingSettingsFlag: ReferenceWritableKeyPath<ContentViewModel, Bool>
         let placeholderFormats: () -> [Format]
         let formatNormalizedID: (Format) -> String
         let formatDisplayName: (Format) -> String
@@ -16,6 +17,7 @@ extension ContentViewModel {
         sourceURL: \.videoRuntimeState.media.sourceURL,
         availableFormats: \.videoRuntimeState.media.availableOutputFormats,
         selectedFormat: \.videoOptionsState.selectedOutputFormat,
+        applyingSettingsFlag: \.settingsState.isApplyingVideoSettings,
         placeholderFormats: { ContentViewModelSupport.placeholderVideoFormats() },
         formatNormalizedID: { $0.normalizedID },
         formatDisplayName: { $0.displayName },
@@ -27,6 +29,7 @@ extension ContentViewModel {
         sourceURL: \.imageRuntimeState.media.sourceURL,
         availableFormats: \.imageRuntimeState.media.availableOutputFormats,
         selectedFormat: \.imageOptionsState.selectedOutputFormat,
+        applyingSettingsFlag: \.settingsState.isApplyingImageSettings,
         placeholderFormats: { ContentViewModelSupport.placeholderImageFormats() },
         formatNormalizedID: { $0.normalizedID },
         formatDisplayName: { $0.displayName },
@@ -38,6 +41,7 @@ extension ContentViewModel {
         sourceURL: \.audioRuntimeState.media.sourceURL,
         availableFormats: \.audioRuntimeState.media.availableOutputFormats,
         selectedFormat: \.audioOptionsState.selectedOutputFormat,
+        applyingSettingsFlag: \.settingsState.isApplyingAudioSettings,
         placeholderFormats: { ContentViewModelSupport.placeholderAudioFormats() },
         formatNormalizedID: { $0.normalizedID },
         formatDisplayName: { $0.displayName },

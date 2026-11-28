@@ -40,7 +40,7 @@ extension ContentViewModel {
         )
     }
 
-    func buildImageOutputSettings() -> ImageOutputSettings {
+    func buildImageOutputSettings(sourceIsAnimated: Bool? = nil) -> ImageOutputSettings {
         return ImageOutputSettings(
             containerFormat: imageOptionsState.selectedOutputFormat,
             resolution: imageOptionsState.selectedResolution.dimensions,
@@ -53,7 +53,7 @@ extension ContentViewModel {
                 imageOptionsState.selectedPNGCompressionLevel.level
             ),
             preserveAnimation: imageOptionsState.preserveAnimation,
-            sourceIsAnimated: imageSourceIsAnimated
+            sourceIsAnimated: sourceIsAnimated ?? imageSourceIsAnimated
         )
     }
 

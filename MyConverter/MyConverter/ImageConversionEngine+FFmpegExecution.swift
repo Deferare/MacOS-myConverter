@@ -32,6 +32,9 @@ extension ImageConversionEngine {
             return outputURL
         } catch {
             try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            if error is CancellationError {
+                throw error
+            }
             if !allowFallbackOnFailure ||
                 (outputSettings.sourceIsAnimated && outputSettings.preserveAnimation && outputSettings.containerFormat.supportsAnimation) {
                 throw error

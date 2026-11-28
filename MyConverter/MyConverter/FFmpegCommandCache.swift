@@ -20,38 +20,46 @@ enum FFmpegCommandCache {
         arguments: [String]
     ) -> FFmpegCommandResult {
         let cacheKey = makeCacheKey(identity: runtime.cacheIdentity, arguments: arguments)
-        if let cached = cacheQueue.sync(execute: { cache[cacheKey] }) {
-            return cached
+
+        enum Lookup {
+            case cached(FFmpegCommandResult)
+            case wait(InFlightCommand)
+            case run(InFlightCommand)
         }
 
-        let (command, shouldRun) = cacheQueue.sync { () -> (InFlightCommand, Bool) in
-            if let existing = inFlight[cacheKey] {
-                return (existing, false)
+        let lookup = cacheQueue.sync { () -> Lookup in
+            if let cached = cache[cacheKey] {
+                return .cached(cached)
             }
-
+            if let existing = inFlight[cacheKey] {
+                return .wait(existing)
+            }
             let created = InFlightCommand()
             inFlight[cacheKey] = created
-            return (created, true)
+            return .run(created)
         }
 
-        if !shouldRun {
+        switch lookup {
+        case .cached(let cached):
+            return cached
+        case .wait(let command):
             command.group.wait()
-            if let result = command.result {
-                return result
+            let resolved = cacheQueue.sync { command.result }
+            return resolved ?? FFmpegCommandResult(terminationStatus: -1, output: "")
+        case .run(let command):
+            let result = runtime.runCommandSync(arguments: arguments)
+
+            cacheQueue.sync {
+                if result.terminationStatus == 0 {
+                    cache[cacheKey] = result
+                }
+                command.result = result
+                inFlight[cacheKey] = nil
+                command.group.leave()
             }
-            return FFmpegCommandResult(terminationStatus: -1, output: "")
+
+            return result
         }
-
-        let result = runtime.runCommandSync(arguments: arguments)
-
-        cacheQueue.sync {
-            cache[cacheKey] = result
-            command.result = result
-            inFlight[cacheKey] = nil
-            command.group.leave()
-        }
-
-        return result
     }
 
     nonisolated static func run(

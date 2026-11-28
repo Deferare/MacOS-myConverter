@@ -5,8 +5,9 @@ extension ContentViewModel {
         _ keyPath: ReferenceWritableKeyPath<ContentViewModel, Bool>,
         operation: () -> Void
     ) {
+        let previousValue = self[keyPath: keyPath]
         self[keyPath: keyPath] = true
-        defer { self[keyPath: keyPath] = false }
+        defer { self[keyPath: keyPath] = previousValue }
         operation()
     }
 
@@ -92,21 +93,23 @@ extension ContentViewModel {
             resolvedSelection = nil
         } else {
             let current = selectedOutputFormat(using: descriptor)
-            if formats.contains(where: {
+            if let matching = formats.first(where: {
                 descriptor.formatNormalizedID($0) == descriptor.formatNormalizedID(current)
             }) {
-                resolvedSelection = current
+                resolvedSelection = matching
             } else {
                 resolvedSelection = descriptor.preferredSelection(formats)
             }
         }
 
-        self[keyPath: descriptor.availableFormats] = formats
-        if let selected = resolvedSelection {
-            self[keyPath: descriptor.selectedFormat] = selected
-        }
+        withSettingsApplicationFlag(descriptor.applyingSettingsFlag) {
+            self[keyPath: descriptor.availableFormats] = formats
+            if let selected = resolvedSelection {
+                self[keyPath: descriptor.selectedFormat] = selected
+            }
 
-        postApply()
+            postApply()
+        }
     }
 
     func applyStoredOutputFormatSettings<Format>(
@@ -125,7 +128,7 @@ extension ContentViewModel {
                 self[keyPath: descriptor.selectedFormat] = matchingFormat
             }
             applyAdditionalSettings()
+            postApply()
         }
-        postApply()
     }
 }

@@ -10,9 +10,14 @@ final class InFlightGroupedResult<Value>: @unchecked Sendable {
     }
 }
 
+enum InFlightContinuationResolution<Value>: @unchecked Sendable {
+    case value(Value)
+    case cancelled(Value)
+}
+
 final class InFlightContinuation<Value>: @unchecked Sendable {
-    nonisolated(unsafe) var result: Value?
-    nonisolated(unsafe) var continuations: [CheckedContinuation<Value, Never>] = []
+    nonisolated(unsafe) var resolution: InFlightContinuationResolution<Value>?
+    nonisolated(unsafe) var continuations: [CheckedContinuation<InFlightContinuationResolution<Value>, Never>] = []
 
     nonisolated init() {}
 }

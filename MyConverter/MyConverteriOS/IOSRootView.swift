@@ -67,10 +67,22 @@ struct IOSRootView: View {
             IPadPhotoLibraryPicker(
                 kind: request.kind,
                 onComplete: { urls in
+                    guard viewModel.activeImportRequest?.id == request.id else {
+                        urls.forEach(ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for:))
+                        return
+                    }
                     request.kind.applyImportedSources(urls, in: viewModel)
+                    let retainedPaths = Set(
+                        request.kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+                            .map { $0.standardizedFileURL.path }
+                    )
+                    for url in urls where !retainedPaths.contains(url.standardizedFileURL.path) {
+                        ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+                    }
                     viewModel.finishActiveImportRequest()
                 },
                 onCancel: {
+                    guard viewModel.activeImportRequest?.id == request.id else { return }
                     viewModel.finishActiveImportRequest()
                 }
             )

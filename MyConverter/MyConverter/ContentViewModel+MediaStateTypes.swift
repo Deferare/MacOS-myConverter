@@ -46,6 +46,7 @@ extension ContentViewModel {
         )
         var sourceFrameCount = 0
         var sourceHasAlpha = false
+        var anySourceIsAnimated = false
     }
 
     struct AudioRuntimeState: Equatable {

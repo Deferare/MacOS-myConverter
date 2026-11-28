@@ -80,10 +80,12 @@ extension ContentViewModel {
         ) {
             preparedContext = preparedSelection.preparedSourceContext
         } else {
-            preparedContext = await Self.prepareVideoSourceContext(
-                for: preparedSource.sourceURL,
-                outputFileType: nil
-            )
+            preparedContext = await SecurityScopedResourceAccess.withAccess(to: preparedSource.sourceURL) {
+                await Self.prepareVideoSourceContext(
+                    for: preparedSource.sourceURL,
+                    outputFileType: nil
+                )
+            }
         }
 
         return Self.makeBatchExecutionEnvironment(

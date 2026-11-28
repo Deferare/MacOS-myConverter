@@ -95,7 +95,10 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
             .frame(maxWidth: 960)
             .frame(maxWidth: .infinity)
         }
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: onDrop)
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            guard !screenState.isConverting else { return false }
+            return onDrop(providers)
+        }
     }
 }
 #endif
