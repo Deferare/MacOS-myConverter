@@ -24,7 +24,7 @@ enum AudioEncoderOptionProfileCatalog {
             isAudioCompatible: { $0.allowsFFmpegAutomaticAudioCodec }
         ),
         .aac: Profile(
-            codecCandidates: ["aac"],
+            codecCandidates: ["aac_at", "aac"],
             supportsSampleRate: true,
             supportedSampleRates: allSampleRates,
             supportsAudioBitRate: true,
@@ -37,6 +37,27 @@ enum AudioEncoderOptionProfileCatalog {
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
                     muxers.contains("adts") ||
+                    muxers.contains("ipod") ||
+                    muxers.contains("mp4") ||
+                    muxers.contains("mov") ||
+                    muxers.contains("matroska")
+            }
+        ),
+        .alac: Profile(
+            codecCandidates: ["alac", "alac_at"],
+            supportsSampleRate: true,
+            supportedSampleRates: allSampleRates,
+            supportsAudioBitRate: false,
+            isVideoCompatible: { format in
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.contains("mov") ||
+                    muxers.contains("mp4") ||
+                    muxers.contains("matroska")
+            },
+            isAudioCompatible: { format in
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
                     muxers.contains("ipod") ||
                     muxers.contains("mp4") ||
                     muxers.contains("mov") ||

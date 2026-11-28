@@ -11,18 +11,22 @@ extension ContentViewModelSupport {
 
     private static func preferredAudioOutputEncoderOrder(for format: AudioFormatOption) -> [AudioEncoderOption] {
         switch format.fileExtension.lowercased() {
-        case "m4a", "aac":
+        case "m4a":
+            return [.aac, .alac, .mp3, .auto]
+        case "aac":
             return [.aac, .mp3, .auto]
         case "mp3":
             return [.mp3, .aac, .auto]
-        case "wav", "aiff", "aif", "caf":
+        case "caf":
+            return [.pcm, .alac, .mp3, .auto]
+        case "wav", "aiff", "aif":
             return [.pcm, .aac, .mp3, .auto]
         case "flac":
-            return [.flac, .aac, .mp3, .auto]
+            return [.flac, .alac, .aac, .mp3, .auto]
         case "opus", "ogg", "oga":
             return [.opus, .aac, .mp3, .auto]
         default:
-            return [.aac, .mp3, .auto]
+            return [.aac, .alac, .mp3, .auto]
         }
     }
 

@@ -66,6 +66,9 @@ extension ContentViewModel {
             if audioSettings.selectedMode != .auto {
                 return true
             }
+            if audioSettings.shouldShowSampleRateOption && audioSettings.selectedSampleRate != .original {
+                return true
+            }
             if audioSettings.shouldShowBitRateOption && audioSettings.selectedBitRate != .auto {
                 return true
             }

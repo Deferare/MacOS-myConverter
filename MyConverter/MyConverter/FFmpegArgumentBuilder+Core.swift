@@ -5,20 +5,10 @@ extension FFmpegArgumentBuilder {
         _ sampleRate: Int?,
         forAudioCodec audioCodec: String?
     ) -> Int? {
-        guard let sampleRate, sampleRate > 0 else { return nil }
-        guard let codec = audioCodec?.lowercased() else { return sampleRate }
-
-        if codec == "libopus" || codec == "opus" {
-            let validOpusRates = [8000, 12000, 16000, 24000, 48000]
-            return validOpusRates.contains(sampleRate) ? sampleRate : 48000
-        }
-
-        if codec == "ac3" || codec == "eac3" {
-            let validAC3Rates = [32000, 44100, 48000]
-            return validAC3Rates.contains(sampleRate) ? sampleRate : 48000
-        }
-
-        return sampleRate
+        FFmpegAudioEncodingSupport.normalizedSampleRate(
+            sampleRate,
+            forAudioCodec: audioCodec
+        )
     }
 
     nonisolated static func resolveMuxer(
@@ -42,21 +32,13 @@ extension FFmpegArgumentBuilder {
         channels: Int?,
         audioBitRateKbps: Int?
     ) {
-        if let audioCodec {
-            args.append(contentsOf: ["-c:a", audioCodec])
-        }
-
-        if let effectiveSampleRate = normalizedSampleRate(sampleRate, forAudioCodec: audioCodec) {
-            args.append(contentsOf: ["-ar", "\(effectiveSampleRate)"])
-        }
-
-        if let channels, channels > 0 {
-            args.append(contentsOf: ["-ac", "\(channels)"])
-        }
-
-        if let audioBitRateKbps, audioBitRateKbps > 0 {
-            args.append(contentsOf: ["-b:a", "\(audioBitRateKbps)k"])
-        }
+        FFmpegAudioEncodingSupport.appendSharedAudioEncodingArguments(
+            &args,
+            audioCodec: audioCodec,
+            sampleRate: sampleRate,
+            channels: channels,
+            audioBitRateKbps: audioBitRateKbps
+        )
     }
 
     nonisolated static func makeBaseArguments(inputURL: URL) -> [String] {

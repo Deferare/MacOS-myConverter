@@ -36,7 +36,7 @@ extension FFmpegArgumentBuilder {
         if settings.containerFormat.supportsAudioTrack {
             args.append(contentsOf: ["-map", "0:a:0?"])
         }
-        args.append("-sn")
+        args.append(contentsOf: ["-sn", "-map_metadata", "0"])
 
         if let videoCodec {
             args.append(contentsOf: ["-c:v", videoCodec])

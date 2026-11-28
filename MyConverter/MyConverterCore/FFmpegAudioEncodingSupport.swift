@@ -1,0 +1,199 @@
+import Foundation
+
+enum FFmpegAudioEncodingSupport {
+    nonisolated private static let kaiserResamplerBaseOptions =
+        "filter_type=kaiser:filter_size=64:phase_shift=10:cutoff=0.97"
+
+    nonisolated private static let attachedPictureCompatibleMuxers: Set<String> = [
+        "ipod",
+        "mp4",
+        "mov",
+        "mp3",
+        "flac",
+        "aiff",
+        "matroska"
+    ]
+
+    nonisolated private static let fastStartCompatibleAudioMuxers: Set<String> = [
+        "ipod",
+        "mp4",
+        "mov"
+    ]
+
+    nonisolated static func normalizedSampleRate(
+        _ sampleRate: Int?,
+        forAudioCodec audioCodec: String?
+    ) -> Int? {
+        guard let sampleRate, sampleRate > 0 else { return nil }
+        guard let codec = audioCodec?.lowercased() else { return sampleRate }
+
+        if codec == "libopus" || codec == "opus" {
+            let validOpusRates = [8000, 12000, 16000, 24000, 48000]
+            return validOpusRates.contains(sampleRate) ? sampleRate : 48000
+        }
+
+        if codec == "ac3" || codec == "eac3" {
+            let validAC3Rates = [32000, 44100, 48000]
+            return validAC3Rates.contains(sampleRate) ? sampleRate : 48000
+        }
+
+        if codec == "aac_at" {
+            let validCoreAudioAACRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000]
+            return validCoreAudioAACRates.contains(sampleRate) ? sampleRate : 48000
+        }
+
+        return sampleRate
+    }
+
+    nonisolated static func supportedSampleRatesConstraint(
+        forAudioCodec audioCodec: String?
+    ) -> String? {
+        guard let codec = audioCodec?.lowercased() else { return nil }
+        switch codec {
+        case "aac_at":
+            // CoreAudio AAC LC supports up to 48 kHz; keep 44.1/48 kHz untouched while clamping Hi-Res (88.2/96/192 kHz).
+            return "8000|11025|12000|16000|22050|24000|32000|44100|48000"
+        case "libopus", "opus":
+            return "8000|12000|16000|24000|48000"
+        case "ac3", "eac3":
+            return "32000|44100|48000"
+        default:
+            return nil
+        }
+    }
+
+    nonisolated static func makeAudioFilterExpression(
+        effectiveSampleRate: Int?,
+        audioCodec: String?
+    ) -> String? {
+        if let effectiveSampleRate, effectiveSampleRate > 0 {
+            return "aresample=\(effectiveSampleRate):\(kaiserResamplerBaseOptions)"
+        }
+
+        if let supportedRates = supportedSampleRatesConstraint(forAudioCodec: audioCodec) {
+            return "aresample=\(kaiserResamplerBaseOptions),aformat=sample_rates=\(supportedRates)"
+        }
+
+        return nil
+    }
+
+    nonisolated static func defaultQualityArguments(
+        forAudioCodec audioCodec: String?
+    ) -> [String] {
+        guard let codec = audioCodec?.lowercased() else { return [] }
+        switch codec {
+        case "aac_at":
+            // Activates Apple AudioToolbox True VBR at high/transparent quality (~192-256 kbps stereo).
+            return ["-q:a", "2"]
+        case "libmp3lame":
+            // Activates LAME V2 VBR (~190 kbps stereo) instead of 128 kbps CBR default.
+            return ["-q:a", "2"]
+        default:
+            return []
+        }
+    }
+
+    nonisolated static func muxerSupportsAttachedPicture(_ muxer: String?) -> Bool {
+        guard let normalized = muxer?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !normalized.isEmpty else {
+            return false
+        }
+        return attachedPictureCompatibleMuxers.contains(normalized)
+    }
+
+    nonisolated static func appendSharedAudioEncodingArguments(
+        _ args: inout [String],
+        audioCodec: String?,
+        sampleRate: Int?,
+        channels: Int?,
+        audioBitRateKbps: Int?
+    ) {
+        if let audioCodec {
+            args.append(contentsOf: ["-c:a", audioCodec])
+        }
+
+        let effectiveSampleRate = normalizedSampleRate(sampleRate, forAudioCodec: audioCodec)
+        if let filterExpression = makeAudioFilterExpression(
+            effectiveSampleRate: effectiveSampleRate,
+            audioCodec: audioCodec
+        ) {
+            args.append(contentsOf: ["-af", filterExpression])
+        }
+
+        if let effectiveSampleRate {
+            args.append(contentsOf: ["-ar", "\(effectiveSampleRate)"])
+        }
+
+        if let channels, channels > 0 {
+            args.append(contentsOf: ["-ac", "\(channels)"])
+        }
+
+        if let audioBitRateKbps, audioBitRateKbps > 0 {
+            args.append(contentsOf: ["-b:a", "\(audioBitRateKbps)k"])
+        } else {
+            args.append(contentsOf: defaultQualityArguments(forAudioCodec: audioCodec))
+        }
+    }
+
+    nonisolated static func buildAudioConversionArguments(
+        baseArguments: [String],
+        outputURL: URL,
+        audioCodec: String?,
+        sampleRate: Int?,
+        channels: Int?,
+        audioBitRateKbps: Int?,
+        resolvedMuxer: String?,
+        includeAttachedPicture: Bool = true
+    ) -> [String] {
+        var args = baseArguments
+        let shouldMapAttachedPicture =
+            includeAttachedPicture && muxerSupportsAttachedPicture(resolvedMuxer)
+
+        if shouldMapAttachedPicture {
+            // Map primary audio plus attached cover art only (0:v minus non-attached-pic 0:V),
+            // so extracting audio from a video file never copies the main video track.
+            args.append(contentsOf: [
+                "-sn",
+                "-map", "0:a:0",
+                "-map", "0:v:0?",
+                "-map", "-0:V?"
+            ])
+        } else {
+            args.append(contentsOf: ["-vn", "-sn", "-map", "0:a:0"])
+        }
+
+        args.append(contentsOf: ["-map_metadata", "0"])
+
+        appendSharedAudioEncodingArguments(
+            &args,
+            audioCodec: audioCodec,
+            sampleRate: sampleRate,
+            channels: channels,
+            audioBitRateKbps: audioBitRateKbps
+        )
+
+        if shouldMapAttachedPicture {
+            args.append(contentsOf: [
+                "-c:v", "copy",
+                "-disposition:v", "attached_pic"
+            ])
+        }
+
+        if let normalizedMuxer = resolvedMuxer?.lowercased() {
+            if normalizedMuxer == "mp3" {
+                args.append(contentsOf: ["-id3v2_version", "3"])
+            } else if normalizedMuxer == "aiff" {
+                args.append(contentsOf: ["-write_id3v2", "1"])
+            } else if fastStartCompatibleAudioMuxers.contains(normalizedMuxer) {
+                args.append(contentsOf: ["-movflags", "+faststart"])
+            }
+        }
+
+        if let resolvedMuxer {
+            args.append(contentsOf: ["-f", resolvedMuxer])
+        }
+        args.append(outputURL.path)
+
+        return args
+    }
+}

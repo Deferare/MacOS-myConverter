@@ -133,20 +133,44 @@ extension VideoConversionEngine {
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
-        let args = FFmpegArgumentBuilder.makeAudioArguments(
+        let attemptsAttachedPicture = FFmpegArgumentBuilder.canMapAttachedPicture(
+            for: outputSettings,
+            availableMuxers: availableMuxers
+        )
+        let primaryArgs = FFmpegArgumentBuilder.makeAudioArguments(
             inputURL: inputURL,
             outputURL: outputURL,
             settings: outputSettings,
             audioCodec: audioCodec,
-            availableMuxers: availableMuxers
+            availableMuxers: availableMuxers,
+            includeAttachedPicture: attemptsAttachedPicture
         )
 
-        let result = try await runFFmpegCommandWithProgress(
+        var result = try await runFFmpegCommandWithProgress(
             runtime: runtime,
-            arguments: args,
+            arguments: primaryArgs,
             inputDurationSeconds: inputDurationSeconds,
             onProgress: onProgress
         )
+
+        if result.terminationStatus != 0 && attemptsAttachedPicture {
+            // Retry without attached picture copy if source artwork uses an incompatible image codec.
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            let fallbackArgs = FFmpegArgumentBuilder.makeAudioArguments(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                settings: outputSettings,
+                audioCodec: audioCodec,
+                availableMuxers: availableMuxers,
+                includeAttachedPicture: false
+            )
+            result = try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: fallbackArgs,
+                inputDurationSeconds: inputDurationSeconds,
+                onProgress: onProgress
+            )
+        }
 
         guard result.terminationStatus == 0 else {
             let audioCodecLabel = audioCodec ?? "auto"

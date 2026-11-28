@@ -118,7 +118,7 @@ extension ContentViewModel {
         var customVideoBitRate = "5000"
         var selectedAudioEncoder: AudioEncoderOption = .aac
         var selectedAudioMode: AudioModeOption = .auto
-        var selectedSampleRate: SampleRateOption = .hz48000
+        var selectedSampleRate: SampleRateOption = .original
         var selectedAudioBitRate: AudioBitRateOption = .auto
         var selectedOutputDirectoryURL: URL?
     }
@@ -136,7 +136,7 @@ extension ContentViewModel {
         var selectedOutputFormat: AudioFormatOption = ContentViewModelSupport.defaultAudioFormat()
         var selectedOutputEncoder: AudioEncoderOption = .aac
         var selectedOutputMode: AudioModeOption = .auto
-        var selectedOutputSampleRate: SampleRateOption = .hz48000
+        var selectedOutputSampleRate: SampleRateOption = .original
         var selectedOutputBitRate: AudioBitRateOption = .auto
         var selectedOutputDirectoryURL: URL?
     }

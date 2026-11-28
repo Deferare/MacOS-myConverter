@@ -80,7 +80,9 @@ extension ContentViewModel {
             state.selectedAudioBitRate = .auto
         }
         if !state.selectedAudioEncoder.supportedSampleRates.contains(state.selectedSampleRate) {
-            state.selectedSampleRate = .hz48000
+            state.selectedSampleRate = state.selectedAudioEncoder.supportedSampleRates.contains(.original)
+                ? .original
+                : .hz48000
         }
     }
 
@@ -101,7 +103,9 @@ extension ContentViewModel {
             state.selectedOutputBitRate = .auto
         }
         if !state.selectedOutputEncoder.supportedSampleRates.contains(state.selectedOutputSampleRate) {
-            state.selectedOutputSampleRate = .hz48000
+            state.selectedOutputSampleRate = state.selectedOutputEncoder.supportedSampleRates.contains(.original)
+                ? .original
+                : .hz48000
         }
     }
 

@@ -1,6 +1,7 @@
 enum AudioEncoderOption: String, CaseIterable, Identifiable, Sendable {
     case auto = "Auto"
     case aac = "AAC"
+    case alac = "ALAC"
     case opus = "Opus"
     case mp3 = "MP3"
     case ac3 = "AC-3"

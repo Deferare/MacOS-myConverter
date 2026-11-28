@@ -1,0 +1,135 @@
+import Foundation
+import XCTest
+@testable import MyConverterCore
+
+final class AudioEncodingSupportTests: XCTestCase {
+    func testCoreAudioAACAutoSettingsUseTrueVBRAndSafeSampleRateNegotiation() {
+        let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.flac"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.m4a"),
+            audioCodec: "aac_at",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "ipod"
+        )
+
+        XCTAssertTrue(args.contains("-map_metadata"))
+        XCTAssertEqual(value(after: "-c:a", in: args), "aac_at")
+        XCTAssertEqual(value(after: "-q:a", in: args), "2")
+        XCTAssertNil(value(after: "-b:a", in: args))
+        XCTAssertNil(value(after: "-ar", in: args))
+        XCTAssertEqual(
+            value(after: "-af", in: args),
+            "aresample=filter_type=kaiser:filter_size=64:phase_shift=10:cutoff=0.97,aformat=sample_rates=8000|11025|12000|16000|22050|24000|32000|44100|48000"
+        )
+        XCTAssertEqual(value(after: "-movflags", in: args), "+faststart")
+        XCTAssertTrue(args.contains("0:v:0?"))
+        XCTAssertTrue(args.contains("-0:V?"))
+        XCTAssertEqual(value(after: "-c:v", in: args), "copy")
+        XCTAssertEqual(value(after: "-disposition:v", in: args), "attached_pic")
+    }
+
+    func testExplicitBitRateAndSampleRateOverrideAutoVBRWithKaiserResampler() {
+        let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.wav"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.mp3"),
+            audioCodec: "libmp3lame",
+            sampleRate: 44_100,
+            channels: 2,
+            audioBitRateKbps: 256,
+            resolvedMuxer: "mp3"
+        )
+
+        XCTAssertEqual(value(after: "-c:a", in: args), "libmp3lame")
+        XCTAssertEqual(
+            value(after: "-af", in: args),
+            "aresample=44100:filter_type=kaiser:filter_size=64:phase_shift=10:cutoff=0.97"
+        )
+        XCTAssertEqual(value(after: "-ar", in: args), "44100")
+        XCTAssertEqual(value(after: "-ac", in: args), "2")
+        XCTAssertEqual(value(after: "-b:a", in: args), "256k")
+        XCTAssertNil(value(after: "-q:a", in: args))
+        XCTAssertEqual(value(after: "-id3v2_version", in: args), "3")
+    }
+
+    func testLameAutoBitRateUsesV2VBRAndAttachedPicture() {
+        let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.flac"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.mp3"),
+            audioCodec: "libmp3lame",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "mp3"
+        )
+
+        XCTAssertEqual(value(after: "-q:a", in: args), "2")
+        XCTAssertNil(value(after: "-af", in: args))
+        XCTAssertEqual(value(after: "-id3v2_version", in: args), "3")
+        XCTAssertTrue(args.contains("0:v:0?"))
+    }
+
+    func testAudioOnlyMuxersAndFallbackDisableAttachedPictureWhilePreservingMetadata() {
+        for muxer in ["wav", "adts", "caf", "ogg", "opus"] {
+            let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+                baseArguments: ["-y", "-i", "/tmp/in.mp3"],
+                outputURL: URL(fileURLWithPath: "/tmp/out.\(muxer)"),
+                audioCodec: "pcm_s24le",
+                sampleRate: nil,
+                channels: nil,
+                audioBitRateKbps: nil,
+                resolvedMuxer: muxer
+            )
+            XCTAssertTrue(args.contains("-vn"), "Expected -vn for muxer \(muxer)")
+            XCTAssertFalse(args.contains("0:v:0?"), "Unexpected video map for muxer \(muxer)")
+            XCTAssertEqual(value(after: "-map_metadata", in: args), "0")
+        }
+
+        let retryFallbackArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.mka"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.m4a"),
+            audioCodec: "aac_at",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "ipod",
+            includeAttachedPicture: false
+        )
+        XCTAssertTrue(retryFallbackArgs.contains("-vn"))
+        XCTAssertFalse(retryFallbackArgs.contains("0:v:0?"))
+        XCTAssertEqual(value(after: "-movflags", in: retryFallbackArgs), "+faststart")
+    }
+
+    func testAIFFEnablesID3v2AndAttachedPicture() {
+        let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.flac"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.aiff"),
+            audioCodec: "pcm_s24be",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "aiff"
+        )
+
+        XCTAssertEqual(value(after: "-write_id3v2", in: args), "1")
+        XCTAssertTrue(args.contains("0:v:0?"))
+        XCTAssertEqual(value(after: "-disposition:v", in: args), "attached_pic")
+    }
+
+    func testNormalizedSampleRateClampsUnsupportedRatesPerCodec() {
+        XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "libopus"), 48_000)
+        XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(24_000, forAudioCodec: "libopus"), 24_000)
+        XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(16_000, forAudioCodec: "ac3"), 48_000)
+        XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "ac3"), 44_100)
+        XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(96_000, forAudioCodec: "aac_at"), 48_000)
+        XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "aac_at"), 44_100)
+    }
+
+    private func value(after flag: String, in arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else {
+            return nil
+        }
+        return arguments[index + 1]
+    }
+}

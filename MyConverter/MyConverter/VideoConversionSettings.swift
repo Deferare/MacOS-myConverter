@@ -10,7 +10,7 @@ struct VideoConversionSettings: Equatable {
     var customVideoBitRate: String = "5000"
     var audioEncoder: AudioEncoderOption = .aac
     var audioMode: AudioModeOption = .auto
-    var sampleRate: SampleRateOption = .hz48000
+    var sampleRate: SampleRateOption = .original
     var audioBitRate: AudioBitRateOption = .auto
 }
 
@@ -85,7 +85,7 @@ struct PersistedVideoConversionSettings: Codable {
             customVideoBitRate: customVideoBitRate,
             audioEncoder: restoredOption(audioEncoder, default: .aac),
             audioMode: restoredOption(audioMode, default: .auto),
-            sampleRate: restoredOption(sampleRate, default: .hz48000),
+            sampleRate: restoredOption(sampleRate, default: .original),
             audioBitRate: restoredOption(audioBitRate, default: .auto)
         )
     }
