@@ -33,6 +33,34 @@ extension ContentViewModel.MediaKind {
         }
     }
 
+    func recommendedBatchConcurrency(in viewModel: ContentViewModel) -> Int {
+        let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        switch self {
+        case .image:
+            #if os(macOS)
+            return min(max(2, cores / 2), 6)
+            #else
+            let usesAnimatedFFmpeg = viewModel.imageSourceIsAnimated
+                && viewModel.imageOptionsState.preserveAnimation
+                && viewModel.imageOptionsState.selectedOutputFormat.supportsAnimation
+            return usesAnimatedFFmpeg ? 1 : 2
+            #endif
+        case .audio:
+            #if os(macOS)
+            return min(max(2, cores / 2), 4)
+            #else
+            // In-process iOS FFmpeg serializes execution through a global lock.
+            return 1
+            #endif
+        case .video:
+            #if os(macOS)
+            return viewModel.videoOptionsState.selectedVideoEncoder.isStreamCopy ? 2 : 1
+            #else
+            return 1
+            #endif
+        }
+    }
+
     func executeBatchConversion(
         in viewModel: ContentViewModel,
         preparedSources: [PreparedSourceConversion],
@@ -50,6 +78,7 @@ extension ContentViewModel.MediaKind {
         onSourceProcessed: @escaping (URL) -> Void,
         onError: (Error) -> Void
     ) async {
+        let concurrency = recommendedBatchConcurrency(in: viewModel)
         setTotalBatchCount(preparedSources.count, in: viewModel)
         setCurrentBatchIndex(0, in: viewModel)
 
@@ -61,10 +90,19 @@ extension ContentViewModel.MediaKind {
             let skippedEntries = try await viewModel.runBatchConversionLoop(
                 preparedSources: preparedSources,
                 batchEnvironment: batchEnvironment,
+                maxConcurrency: concurrency,
                 validate: validate,
                 runConversion: runConversion,
                 onSavedOutput: onSavedOutput,
                 onSourceProcessed: onSourceProcessed,
+                onItemProgressCompleted: { index, totalCount in
+                    self.updateBatchProgress(
+                        in: viewModel,
+                        itemProgress: 1,
+                        index: index,
+                        totalCount: totalCount
+                    )
+                },
                 onBatchIndexChanged: { index in
                     self.setCurrentBatchIndex(index, in: viewModel)
                 }

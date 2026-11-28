@@ -49,13 +49,36 @@ extension ContentViewModel.MediaKind {
         totalCount: Int
     ) {
         guard isConverting(in: viewModel) else { return }
-        setProgress(
-            viewModel.normalizedBatchProgress(
-                itemProgress: itemProgress,
-                index: index,
-                totalCount: totalCount
-            ),
-            in: viewModel
-        )
+        let clampedItem = viewModel.clampedProgress(itemProgress)
+        let aggregatedProgress: Double
+
+        switch self {
+        case .video:
+            let previous = viewModel.videoRuntimeState.media.itemProgressByBatchIndex[index] ?? 0
+            viewModel.videoRuntimeState.media.itemProgressByBatchIndex[index] = max(previous, clampedItem)
+            let sum = viewModel.videoRuntimeState.media.itemProgressByBatchIndex.values.reduce(0, +)
+            aggregatedProgress = max(
+                viewModel.videoRuntimeState.media.conversionProgress,
+                sum / Double(max(totalCount, 1))
+            )
+        case .image:
+            let previous = viewModel.imageRuntimeState.media.itemProgressByBatchIndex[index] ?? 0
+            viewModel.imageRuntimeState.media.itemProgressByBatchIndex[index] = max(previous, clampedItem)
+            let sum = viewModel.imageRuntimeState.media.itemProgressByBatchIndex.values.reduce(0, +)
+            aggregatedProgress = max(
+                viewModel.imageRuntimeState.media.conversionProgress,
+                sum / Double(max(totalCount, 1))
+            )
+        case .audio:
+            let previous = viewModel.audioRuntimeState.media.itemProgressByBatchIndex[index] ?? 0
+            viewModel.audioRuntimeState.media.itemProgressByBatchIndex[index] = max(previous, clampedItem)
+            let sum = viewModel.audioRuntimeState.media.itemProgressByBatchIndex.values.reduce(0, +)
+            aggregatedProgress = max(
+                viewModel.audioRuntimeState.media.conversionProgress,
+                sum / Double(max(totalCount, 1))
+            )
+        }
+
+        setProgress(aggregatedProgress, in: viewModel)
     }
 }

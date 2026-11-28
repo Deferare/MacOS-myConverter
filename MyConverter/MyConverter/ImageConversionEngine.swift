@@ -47,19 +47,18 @@ enum ImageConversionEngine {
     nonisolated(unsafe) static var imageIODestinationTypeCache: Set<String>? = nil
     nonisolated(unsafe) static var imageIOAvailableFormatsCache: [ImageFormatOption]? = nil
     nonisolated static let sourceCapabilityCacheQueue = DispatchQueue(label: "myconverter.image.source.capability.cache")
-    nonisolated(unsafe) static var sourceCapabilitiesCache: [String: ImageSourceCapabilities] = [:]
-    nonisolated(unsafe) static var sourceCapabilitiesInFlight: [String: InFlightContinuation<ImageSourceCapabilities>] = [:]
     nonisolated private static let maxSourceCapabilitiesCacheEntries = 512
+    nonisolated(unsafe) static var sourceCapabilitiesCache = BoundedKeyedCache<ImageSourceCapabilities>(
+        maxEntries: maxSourceCapabilitiesCacheEntries
+    )
+    nonisolated(unsafe) static var sourceCapabilitiesInFlight: [String: InFlightContinuation<ImageSourceCapabilities>] = [:]
 
     nonisolated static func storeBoundedCacheValue<Value>(
         _ value: Value,
         forKey key: String,
-        in cache: inout [String: Value]
+        in cache: inout BoundedKeyedCache<Value>
     ) {
-        if cache.count >= maxSourceCapabilitiesCacheEntries && cache[key] == nil {
-            cache.removeAll(keepingCapacity: true)
-        }
-        cache[key] = value
+        cache.insert(value, forKey: key)
     }
 
     nonisolated static func ffmpegRuntime(

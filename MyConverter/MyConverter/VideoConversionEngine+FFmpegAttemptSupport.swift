@@ -34,6 +34,10 @@ extension VideoConversionEngine {
                 }
             ) {
                 lastError = error
+                if case let ConversionError.ffmpegFailed(_, detail) = error,
+                   FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: detail) {
+                    throw error
+                }
                 continue
             }
 

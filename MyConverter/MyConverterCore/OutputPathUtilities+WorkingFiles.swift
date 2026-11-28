@@ -1,9 +1,56 @@
 import Foundation
 
 extension OutputPathUtilities {
-    nonisolated static func stageInputURL(for sourceURL: URL) throws -> URL {
+    struct PreparedStagedInput: Sendable {
+        let url: URL
+        let ownsStagedFile: Bool
+
+        nonisolated init(url: URL, ownsStagedFile: Bool) {
+            self.url = url
+            self.ownsStagedFile = ownsStagedFile
+        }
+    }
+
+    nonisolated static func stagingDirectoryURL() -> URL {
+        workingDirectoryURL().appendingPathComponent("FFmpegInput", isDirectory: true)
+    }
+
+    nonisolated static func isManagedStagingFileURL(_ url: URL) -> Bool {
+        let dirPath = stagingDirectoryURL().resolvingSymlinksInPath().standardizedFileURL.path
+        let filePath = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let prefix = dirPath.hasSuffix("/") ? dirPath : (dirPath + "/")
+        return filePath.hasPrefix(prefix)
+    }
+
+    nonisolated static func canReadDirectlyWithoutStagingCopy(
+        _ resolvedSourceURL: URL,
+        using fileManager: FileManager = .default
+    ) -> Bool {
+        guard fileManager.isReadableFile(atPath: resolvedSourceURL.path) else {
+            return false
+        }
+
+        #if os(macOS)
+        if ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] == nil {
+            return true
+        }
+        let probe = ProcessCommandRunner.runCommandSync(
+            path: "/bin/test",
+            arguments: ["-r", resolvedSourceURL.path]
+        )
+        return probe.terminationStatus == 0
+        #else
+        // InProcessFFmpegRuntime executes inside the app process and shares its active file permissions.
+        return true
+        #endif
+    }
+
+    nonisolated static func prepareStagedInput(
+        for sourceURL: URL,
+        allowDirectCrossVolumeRead: Bool = true
+    ) throws -> PreparedStagedInput {
         let fileManager = FileManager.default
-        let stagingDirectory = workingDirectoryURL().appendingPathComponent("FFmpegInput", isDirectory: true)
+        let stagingDirectory = stagingDirectoryURL()
         do {
             try fileManager.createDirectory(
                 at: stagingDirectory,
@@ -31,18 +78,25 @@ extension OutputPathUtilities {
                 do {
                     // Hard links avoid copying large media files when the source is on the same volume.
                     try fileManager.linkItem(at: resolvedSourceURL, to: stagedURL)
+                    return PreparedStagedInput(url: stagedURL, ownsStagedFile: true)
                 } catch {
                     if fileManager.fileExists(atPath: stagedURL.path) {
                         try? fileManager.removeItem(at: stagedURL)
                     }
+                    // When on an external SSD, NAS, or separate volume (EXDEV), stream directly without
+                    // copying multi-GB media into internal temp storage whenever FFmpeg can read it directly.
+                    if allowDirectCrossVolumeRead &&
+                        canReadDirectlyWithoutStagingCopy(resolvedSourceURL, using: fileManager) {
+                        return PreparedStagedInput(url: resolvedSourceURL, ownsStagedFile: false)
+                    }
                     do {
                         try fileManager.copyItem(at: resolvedSourceURL, to: stagedURL)
+                        return PreparedStagedInput(url: stagedURL, ownsStagedFile: true)
                     } catch {
                         try? fileManager.removeItem(at: stagedURL)
                         throw error
                     }
                 }
-                return stagedURL
             }
         } catch {
             throw StagedInputError.stagingCopyFailed(
@@ -51,5 +105,9 @@ extension OutputPathUtilities {
                 message: error.localizedDescription
             )
         }
+    }
+
+    nonisolated static func stageInputURL(for sourceURL: URL) throws -> URL {
+        try prepareStagedInput(for: sourceURL, allowDirectCrossVolumeRead: false).url
     }
 }

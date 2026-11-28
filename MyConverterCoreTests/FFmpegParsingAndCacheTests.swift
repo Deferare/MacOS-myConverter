@@ -164,6 +164,42 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
         XCTAssertEqual(absoluteFromPath, "/custom/tools/ffmpeg")
     }
 
+    func testBoundedKeyedCacheEvictsLeastRecentlyUsedQuarterInsteadOfWipingAll() {
+        var cache = BoundedKeyedCache<Int>(maxEntries: 8)
+        for index in 1...8 {
+            cache.insert(index, forKey: "k\(index)")
+        }
+        // Touch k1 and k2 so k3 and k4 become the least recently used entries.
+        XCTAssertEqual(cache["k1"], 1)
+        XCTAssertEqual(cache["k2"], 2)
+
+        cache.insert(9, forKey: "k9")
+        XCTAssertEqual(cache.count, 7)
+        XCTAssertNil(cache.peek("k3"))
+        XCTAssertNil(cache.peek("k4"))
+        XCTAssertEqual(cache.peek("k1"), 1)
+        XCTAssertEqual(cache.peek("k2"), 2)
+        XCTAssertEqual(cache.peek("k9"), 9)
+    }
+
+    func testFFmpegAttemptErrorClassifierAbortsOnlyOnFatalIOErrors() {
+        XCTAssertTrue(
+            FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
+                errorDescription: "[v:h264_videotoolbox a:aac_at] No space left on device"
+            )
+        )
+        XCTAssertTrue(
+            FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
+                errorDescription: "Error opening input file /Volumes/SSD/broken.mkv"
+            )
+        )
+        XCTAssertFalse(
+            FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
+                errorDescription: "Error while opening encoder - maybe incorrect parameters"
+            )
+        )
+    }
+
     #if os(macOS)
     func testProcessCommandRunnerHandlesLaunchFailureAndSeparatesStreams() async throws {
         do {

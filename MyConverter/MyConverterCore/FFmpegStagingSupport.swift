@@ -5,15 +5,18 @@ enum FFmpegStagingSupport {
         let id: UUID
         let cacheKey: String
         let stagedURL: URL
+        let ownsStagedFile: Bool
 
         nonisolated init(
             id: UUID = UUID(),
             cacheKey: String,
-            stagedURL: URL
+            stagedURL: URL,
+            ownsStagedFile: Bool = true
         ) {
             self.id = id
             self.cacheKey = cacheKey
             self.stagedURL = stagedURL
+            self.ownsStagedFile = ownsStagedFile
         }
     }
 

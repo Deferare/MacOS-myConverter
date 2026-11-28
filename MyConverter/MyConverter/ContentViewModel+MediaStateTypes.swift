@@ -19,6 +19,7 @@ extension ContentViewModel {
         var isAnalyzingSource = false
         var isConverting = false
         var conversionProgress: Double = 0
+        var itemProgressByBatchIndex: [Int: Double] = [:]
         var currentBatchIndex = 0
         var totalBatchCount = 0
         var availableOutputFormats: [Format]
@@ -37,6 +38,7 @@ extension ContentViewModel {
             processedSourceIDs = []
             conversionErrorMessage = nil
             conversionProgress = 0
+            itemProgressByBatchIndex = [:]
         }
 
         mutating func appendConvertedOutput(_ outputURL: URL, sourceID: String) {
@@ -55,12 +57,14 @@ extension ContentViewModel {
 
         mutating func finishConversion() {
             isConverting = false
+            itemProgressByBatchIndex = [:]
             currentBatchIndex = 0
             totalBatchCount = 0
         }
 
         mutating func resetCancelledConversion() {
             conversionProgress = 0
+            itemProgressByBatchIndex = [:]
             conversionErrorMessage = nil
         }
 

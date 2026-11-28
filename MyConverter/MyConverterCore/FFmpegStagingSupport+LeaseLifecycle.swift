@@ -10,6 +10,7 @@ extension FFmpegStagingSupport {
     struct ActiveLease {
         let lease: StagedInputLease
         var referenceCount: Int
+        let retainedSecurityScopedURL: URL?
     }
 
     nonisolated static func acquireLease(
@@ -51,32 +52,40 @@ extension FFmpegStagingSupport {
     }
 
     nonisolated static func releaseLease(_ lease: StagedInputLease) {
-        let removalURL: URL? = leaseQueue.sync {
+        let releasedAction: (removalURL: URL?, retainedSecurityScopedURL: URL?) = leaseQueue.sync {
             guard var active = activeLeases[lease.cacheKey],
                   active.lease.id == lease.id else {
-                return nil
+                return (nil, nil)
             }
             active.referenceCount -= 1
             if active.referenceCount > 0 {
                 activeLeases[lease.cacheKey] = active
-                return nil
+                return (nil, nil)
             }
 
             activeLeases[lease.cacheKey] = nil
-            return active.lease.stagedURL
+            let removalURL = active.lease.ownsStagedFile ? active.lease.stagedURL : nil
+            return (removalURL, active.retainedSecurityScopedURL)
         }
 
-        guard let removalURL else { return }
+        if let securityScopedURL = releasedAction.retainedSecurityScopedURL {
+            securityScopedURL.stopAccessingSecurityScopedResource()
+        }
+
+        guard let removalURL = releasedAction.removalURL,
+              OutputPathUtilities.isManagedStagingFileURL(removalURL) else {
+            return
+        }
         try? OutputPathUtilities.removeFileIfExists(at: removalURL)
         PerformanceSignpost.event("FFmpegStageRelease", message: removalURL.lastPathComponent)
     }
 
-    nonisolated static func createStagedInputURL(
+    nonisolated static func createPreparedStagedInput(
         for inputURL: URL,
         makeError: (Int32, String) -> Error
-    ) throws -> URL {
+    ) throws -> OutputPathUtilities.PreparedStagedInput {
         do {
-            return try OutputPathUtilities.stageInputURL(for: inputURL)
+            return try OutputPathUtilities.prepareStagedInput(for: inputURL)
         } catch let stagingError as OutputPathUtilities.StagedInputError {
             switch stagingError {
             case .stagingDirectoryCreationFailed(let path, let message):
@@ -132,11 +141,23 @@ extension FFmpegStagingSupport {
     ) throws -> StagedInputLease {
         let token = PerformanceSignpost.begin("FFmpegStageInput", message: inputURL.lastPathComponent)
         let result: Result<StagedInputLease, Error>
+        var retainedSecurityScopedURL: URL?
         do {
-            let stagedURL = try createStagedInputURL(for: inputURL, makeError: makeError)
-            let lease = StagedInputLease(cacheKey: cacheKey, stagedURL: stagedURL)
+            let prepared = try createPreparedStagedInput(for: inputURL, makeError: makeError)
+            if !prepared.ownsStagedFile && inputURL.startAccessingSecurityScopedResource() {
+                retainedSecurityScopedURL = inputURL
+            }
+            let lease = StagedInputLease(
+                cacheKey: cacheKey,
+                stagedURL: prepared.url,
+                ownsStagedFile: prepared.ownsStagedFile
+            )
             result = .success(lease)
-            PerformanceSignpost.end("FFmpegStageInput", token: token, message: inputURL.lastPathComponent)
+            PerformanceSignpost.end(
+                "FFmpegStageInput",
+                token: token,
+                message: prepared.ownsStagedFile ? inputURL.lastPathComponent : "direct:\(inputURL.lastPathComponent)"
+            )
         } catch {
             result = .failure(error)
             PerformanceSignpost.end("FFmpegStageInput", token: token, message: "failed")
@@ -146,7 +167,8 @@ extension FFmpegStagingSupport {
             if case let .success(lease) = result {
                 activeLeases[cacheKey] = ActiveLease(
                     lease: lease,
-                    referenceCount: 1 + inFlight.waiterCount
+                    referenceCount: 1 + inFlight.waiterCount,
+                    retainedSecurityScopedURL: retainedSecurityScopedURL
                 )
             }
             inFlight.result = result

@@ -111,4 +111,27 @@ final class OutputPathUtilitiesTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: activeFile.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: staleSibling.path))
     }
+
+    func testDirectLeaseNeverDeletesUnmanagedSourceFileOnRelease() throws {
+        let externalLikeFile = tempDirectory.appendingPathComponent("external_movie.mkv")
+        try Data("precious-source-data".utf8).write(to: externalLikeFile)
+
+        XCTAssertFalse(OutputPathUtilities.isManagedStagingFileURL(externalLikeFile))
+
+        let directLease = FFmpegStagingSupport.StagedInputLease(
+            cacheKey: "direct-test-\(UUID().uuidString)",
+            stagedURL: externalLikeFile,
+            ownsStagedFile: false
+        )
+        FFmpegStagingSupport.leaseQueue.sync {
+            FFmpegStagingSupport.activeLeases[directLease.cacheKey] = FFmpegStagingSupport.ActiveLease(
+                lease: directLease,
+                referenceCount: 1,
+                retainedSecurityScopedURL: nil
+            )
+        }
+        FFmpegStagingSupport.releaseLease(directLease)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: externalLikeFile.path))
+    }
 }

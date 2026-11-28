@@ -14,15 +14,25 @@ enum VideoConversionEngine {
     nonisolated(unsafe) static var videoFormatAudioEncoderOptionsCache: [String: [AudioEncoderOption]] = [:]
     nonisolated(unsafe) static var audioFormatEncoderOptionsCache: [String: [AudioEncoderOption]] = [:]
     nonisolated static let exportPresetCompatibilityCacheQueue = DispatchQueue(label: "myconverter.video.exportpreset.cache")
-    nonisolated(unsafe) static var exportPresetCompatibilityCache: [String: [String]] = [:]
+    nonisolated(unsafe) static var exportPresetCompatibilityCache = BoundedKeyedCache<[String]>(
+        maxEntries: maxPerFileCacheEntries
+    )
     nonisolated(unsafe) static var exportPresetCompatibilityInFlight: [String: InFlightContinuation<[String]>] = [:]
-    nonisolated(unsafe) static var exportPresetAvailabilityCache: [String: Bool] = [:]
+    nonisolated(unsafe) static var exportPresetAvailabilityCache = BoundedKeyedCache<Bool>(
+        maxEntries: maxPerFileCacheEntries
+    )
     nonisolated(unsafe) static var exportPresetAvailabilityInFlight: [String: InFlightContinuation<Bool>] = [:]
     nonisolated static let sourceCapabilityCacheQueue = DispatchQueue(label: "myconverter.video.source.capability.cache")
     nonisolated private static let maxPerFileCacheEntries = 512
-    nonisolated(unsafe) static var videoSourceCapabilitiesCache: [String: VideoSourceCapabilities] = [:]
-    nonisolated(unsafe) static var audioSourceCapabilitiesCache: [String: AudioSourceCapabilities] = [:]
-    nonisolated(unsafe) static var assetTrackProbeCache: [String: AssetTrackProbe] = [:]
+    nonisolated(unsafe) static var videoSourceCapabilitiesCache = BoundedKeyedCache<VideoSourceCapabilities>(
+        maxEntries: maxPerFileCacheEntries
+    )
+    nonisolated(unsafe) static var audioSourceCapabilitiesCache = BoundedKeyedCache<AudioSourceCapabilities>(
+        maxEntries: maxPerFileCacheEntries
+    )
+    nonisolated(unsafe) static var assetTrackProbeCache = BoundedKeyedCache<AssetTrackProbe>(
+        maxEntries: maxPerFileCacheEntries
+    )
     nonisolated(unsafe) static var videoSourceCapabilitiesInFlight: [String: InFlightContinuation<VideoSourceCapabilities>] = [:]
     nonisolated(unsafe) static var audioSourceCapabilitiesInFlight: [String: InFlightContinuation<AudioSourceCapabilities>] = [:]
     nonisolated(unsafe) static var assetTrackProbeInFlight: [String: InFlightContinuation<AssetTrackProbe>] = [:]
@@ -30,12 +40,9 @@ enum VideoConversionEngine {
     nonisolated static func storeBoundedCacheValue<Value>(
         _ value: Value,
         forKey key: String,
-        in cache: inout [String: Value]
+        in cache: inout BoundedKeyedCache<Value>
     ) {
-        if cache.count >= maxPerFileCacheEntries && cache[key] == nil {
-            cache.removeAll(keepingCapacity: true)
-        }
-        cache[key] = value
+        cache.insert(value, forKey: key)
     }
     nonisolated static let preferredExportPresets = [
         AVAssetExportPresetPassthrough,
