@@ -4,6 +4,7 @@ enum CachedValueSupport {
     nonisolated static func resolve<Value>(
         readCached: () -> Value?,
         storeCached: (Value) -> Void,
+        shouldCache: (Value) -> Bool = { _ in true },
         build: () -> Value
     ) -> Value {
         if let cached = readCached() {
@@ -11,7 +12,9 @@ enum CachedValueSupport {
         }
 
         let resolved = build()
-        storeCached(resolved)
+        if shouldCache(resolved) {
+            storeCached(resolved)
+        }
         return resolved
     }
 }

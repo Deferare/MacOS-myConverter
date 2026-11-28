@@ -8,37 +8,145 @@ extension ImageConversionEngine {
         "com.microsoft.bmp"
     ]
 
-    nonisolated private static let orientationUnawareImageFormatIDs: Set<String> = [
+    nonisolated private static let eightBitOnlyImageFormatIDs: Set<String> = [
+        "public.jpeg",
         "com.microsoft.bmp",
         "com.compuserve.gif"
+    ]
+
+    nonisolated private static let exifOrientationAwareImageFormatIDs: Set<String> = [
+        "public.jpeg",
+        "public.heic",
+        "public.heif",
+        "public.tiff",
+        "org.webmproject.webp",
+        "public.avif",
+        "public.jpeg-xl"
     ]
 
     nonisolated static func convertSyncUsingImageIO(
         inputURL: URL,
         outputURL: URL,
-        outputSettings: ImageOutputSettings,
-        onProgress: @escaping ProgressHandler
+        outputSettings: ImageOutputSettings
     ) throws -> URL {
-        let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
-        defer {
-            PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
+        try autoreleasepool {
+            let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
+            defer {
+                PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
+            }
+
+            guard let outputUTTypeIdentifier = outputSettings.containerFormat.imageIOUTTypeIdentifier,
+                  imageIODestinationTypeIdentifiers().contains(outputUTTypeIdentifier.lowercased()) else {
+                throw ImageConversionError.unsupportedOutputFormat(outputSettings.containerFormat)
+            }
+
+            try OutputPathUtilities.removeFileIfExists(at: outputURL)
+            try Task.checkCancellation()
+
+            let sourceOptions: CFDictionary = [
+                kCGImageSourceShouldCache: false
+            ] as CFDictionary
+            guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, sourceOptions) else {
+                throw ImageConversionError.unreadableImage
+            }
+
+            guard CGImageSourceGetCount(source) > 0 else {
+                throw ImageConversionError.noFramesFound
+            }
+
+            let metadata = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+            let orientation = extractEXIFOrientation(from: metadata)
+            let formatID = outputSettings.containerFormat.normalizedID
+            let destinationIsOpaque = opaqueImageFormatIDs.contains(formatID)
+            let destinationIsEightBitOnly = eightBitOnlyImageFormatIDs.contains(formatID)
+            let forceBakeOrientation = !exifOrientationAwareImageFormatIDs.contains(formatID) && orientation != 1
+
+            let decoded = try decodeSourceImage(
+                from: source,
+                metadata: metadata,
+                orientation: orientation,
+                resolution: outputSettings.resolution
+            )
+            let sourceHasAlpha = imageHasAlpha(decoded.image)
+
+            try Task.checkCancellation()
+
+            let effectiveOrientation: UInt32 = decoded.orientationAlreadyApplied ? 1 : orientation
+            let (outputImage, didTransform) = try transformImageIfNeeded(
+                decoded.image,
+                orientation: effectiveOrientation,
+                resolution: decoded.alreadyDownscaled ? nil : outputSettings.resolution,
+                flattenAlphaToWhite: destinationIsOpaque && sourceHasAlpha,
+                forceBakeOrientation: !decoded.orientationAlreadyApplied && forceBakeOrientation,
+                capToEightBit: destinationIsEightBitOnly
+            )
+            let normalizedOrientation = decoded.orientationAlreadyApplied || didTransform
+            let didReRender = decoded.alreadyDownscaled || didTransform
+
+            try Task.checkCancellation()
+
+            guard let destination = CGImageDestinationCreateWithURL(
+                outputURL as CFURL,
+                outputUTTypeIdentifier as CFString,
+                1,
+                nil
+            ) else {
+                throw ImageConversionError.unsupportedOutputFormat(outputSettings.containerFormat)
+            }
+
+            var destinationProperties = sanitizedDestinationProperties(
+                from: metadata,
+                targetFormatID: formatID,
+                outputWidth: outputImage.width,
+                outputHeight: outputImage.height,
+                didNormalizeOrientation: normalizedOrientation,
+                didReRender: didReRender
+            )
+            if let quality = outputSettings.compressionQuality,
+               outputSettings.containerFormat.supportsCompressionQuality {
+                destinationProperties[kCGImageDestinationLossyCompressionQuality] = max(0, min(quality, 1))
+            }
+
+            CGImageDestinationAddImage(destination, outputImage, destinationProperties as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else {
+                throw ImageConversionError.encodingFailed
+            }
+
+            return outputURL
         }
+    }
 
-        guard let outputUTTypeIdentifier = outputSettings.containerFormat.imageIOUTTypeIdentifier,
-              imageIODestinationTypeIdentifiers().contains(outputUTTypeIdentifier.lowercased()) else {
-            throw ImageConversionError.unsupportedOutputFormat(outputSettings.containerFormat)
-        }
-
-        try OutputPathUtilities.removeFileIfExists(at: outputURL)
-        reportProgress(0, onProgress: onProgress)
-        try Task.checkCancellation()
-
-        guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, nil) else {
-            throw ImageConversionError.unreadableImage
-        }
-
-        guard CGImageSourceGetCount(source) > 0 else {
-            throw ImageConversionError.noFramesFound
+    nonisolated private static func decodeSourceImage(
+        from source: CGImageSource,
+        metadata: [CFString: Any]?,
+        orientation: UInt32,
+        resolution: (width: Int, height: Int)?
+    ) throws -> (image: CGImage, orientationAlreadyApplied: Bool, alreadyDownscaled: Bool) {
+        if let resolution,
+           let rawWidth = (metadata?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+           let rawHeight = (metadata?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+           rawWidth > 0,
+           rawHeight > 0 {
+            let oriented = orientedSize(width: rawWidth, height: rawHeight, orientation: orientation)
+            let maxW = CGFloat(max(1, resolution.width))
+            let maxH = CGFloat(max(1, resolution.height))
+            let scale = min(1.0, min(maxW / CGFloat(oriented.width), maxH / CGFloat(oriented.height)))
+            let targetWidth = max(Int((CGFloat(oriented.width) * scale).rounded()), 1)
+            let targetHeight = max(Int((CGFloat(oriented.height) * scale).rounded()), 1)
+            if targetWidth < oriented.width || targetHeight < oriented.height {
+                let maxPixelSize = max(targetWidth, targetHeight)
+                let thumbnailOptions: CFDictionary = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+                    kCGImageSourceShouldCacheImmediately: false,
+                    kCGImageSourceShouldCache: false
+                ] as CFDictionary
+                if let downsampled = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions) {
+                    let fitsBounds = downsampled.width <= resolution.width && downsampled.height <= resolution.height
+                    return (downsampled, true, fitsBounds)
+                }
+            }
         }
 
         let decodeOptions: CFDictionary = [
@@ -47,55 +155,7 @@ extension ImageConversionEngine {
         guard let image = CGImageSourceCreateImageAtIndex(source, 0, decodeOptions) else {
             throw ImageConversionError.unreadableImage
         }
-
-        let metadata = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        let orientation = extractEXIFOrientation(from: metadata)
-        let formatID = outputSettings.containerFormat.normalizedID
-        let destinationIsOpaque = opaqueImageFormatIDs.contains(formatID)
-        let sourceHasAlpha = imageHasAlpha(image)
-
-        reportProgress(0.25, onProgress: onProgress)
-        try Task.checkCancellation()
-
-        let (outputImage, normalizedOrientation) = try transformImageIfNeeded(
-            image,
-            orientation: orientation,
-            resolution: outputSettings.resolution,
-            flattenAlphaToWhite: destinationIsOpaque && sourceHasAlpha,
-            forceBakeOrientation: orientationUnawareImageFormatIDs.contains(formatID) && orientation != 1
-        )
-
-        reportProgress(0.6, onProgress: onProgress)
-        try Task.checkCancellation()
-
-        guard let destination = CGImageDestinationCreateWithURL(
-            outputURL as CFURL,
-            outputUTTypeIdentifier as CFString,
-            1,
-            nil
-        ) else {
-            throw ImageConversionError.unsupportedOutputFormat(outputSettings.containerFormat)
-        }
-
-        var destinationProperties = sanitizedDestinationProperties(
-            from: metadata,
-            targetFormatID: formatID,
-            outputWidth: outputImage.width,
-            outputHeight: outputImage.height,
-            didNormalizeOrientation: normalizedOrientation
-        )
-        if let quality = outputSettings.compressionQuality,
-           outputSettings.containerFormat.supportsCompressionQuality {
-            destinationProperties[kCGImageDestinationLossyCompressionQuality] = max(0, min(quality, 1))
-        }
-
-        CGImageDestinationAddImage(destination, outputImage, destinationProperties as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else {
-            throw ImageConversionError.encodingFailed
-        }
-
-        reportProgress(1, onProgress: onProgress)
-        return outputURL
+        return (image, false, false)
     }
 
     nonisolated private static func imageHasAlpha(_ image: CGImage) -> Bool {
@@ -145,7 +205,8 @@ extension ImageConversionEngine {
         orientation: UInt32,
         resolution: (width: Int, height: Int)?,
         flattenAlphaToWhite: Bool,
-        forceBakeOrientation: Bool
+        forceBakeOrientation: Bool,
+        capToEightBit: Bool
     ) throws -> (image: CGImage, didNormalizeOrientation: Bool) {
         let rawWidth = image.width
         let rawHeight = image.height
@@ -183,7 +244,8 @@ extension ImageConversionEngine {
             outputWidth: targetWidth,
             outputHeight: targetHeight,
             keepAlpha: keepAlpha,
-            fillWhiteBackground: flattenAlphaToWhite
+            fillWhiteBackground: flattenAlphaToWhite,
+            capToEightBit: capToEightBit
         )
         return (rendered, true)
     }
@@ -194,7 +256,8 @@ extension ImageConversionEngine {
         outputWidth: Int,
         outputHeight: Int,
         keepAlpha: Bool,
-        fillWhiteBackground: Bool
+        fillWhiteBackground: Bool,
+        capToEightBit: Bool
     ) throws -> CGImage {
         let preferredColorSpace: CGColorSpace
         if let sourceSpace = image.colorSpace,
@@ -208,10 +271,11 @@ extension ImageConversionEngine {
         }
 
         let alphaInfo: CGImageAlphaInfo = keepAlpha ? .premultipliedLast : .noneSkipLast
+        let preferredBitsPerComponent = (!capToEightBit && image.bitsPerComponent > 8) ? 16 : 8
         let context = makeBitmapContext(
             width: outputWidth,
             height: outputHeight,
-            bitsPerComponent: image.bitsPerComponent > 8 ? 16 : 8,
+            bitsPerComponent: preferredBitsPerComponent,
             colorSpace: preferredColorSpace,
             alphaInfo: alphaInfo
         ) ?? makeBitmapContext(
@@ -324,7 +388,8 @@ extension ImageConversionEngine {
         targetFormatID: String,
         outputWidth: Int,
         outputHeight: Int,
-        didNormalizeOrientation: Bool
+        didNormalizeOrientation: Bool,
+        didReRender: Bool
     ) -> [CFString: Any] {
         var properties = sourceMetadata ?? [:]
 
@@ -340,6 +405,13 @@ extension ImageConversionEngine {
         }
         if targetFormatID != "org.webmproject.webp" {
             properties.removeValue(forKey: kCGImagePropertyWebPDictionary)
+        }
+
+        if didReRender {
+            properties.removeValue(forKey: kCGImagePropertyHasAlpha)
+            properties.removeValue(forKey: kCGImagePropertyColorModel)
+            properties.removeValue(forKey: kCGImagePropertyDepth)
+            properties.removeValue(forKey: kCGImagePropertyProfileName)
         }
 
         properties[kCGImagePropertyPixelWidth] = outputWidth

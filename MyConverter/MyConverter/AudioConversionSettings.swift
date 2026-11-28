@@ -25,11 +25,12 @@ struct PersistedAudioConversionSettings: Codable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        outputFormat = try container.decodeRequiredString(forKey: .outputFormat)
-        audioEncoder = try container.decodeRequiredString(forKey: .audioEncoder)
-        audioMode = try container.decodeRequiredString(forKey: .audioMode)
-        sampleRate = try container.decodeRequiredString(forKey: .sampleRate)
-        audioBitRate = try container.decodeRequiredString(forKey: .audioBitRate)
+        let defaults = AudioConversionSettings()
+        outputFormat = try container.decodeString(forKey: .outputFormat, default: defaults.outputFormatID)
+        audioEncoder = try container.decodeString(forKey: .audioEncoder, default: defaults.audioEncoder.rawValue)
+        audioMode = try container.decodeString(forKey: .audioMode, default: defaults.audioMode.rawValue)
+        sampleRate = try container.decodeString(forKey: .sampleRate, default: defaults.sampleRate.rawValue)
+        audioBitRate = try container.decodeString(forKey: .audioBitRate, default: defaults.audioBitRate.rawValue)
     }
 
     init(from settings: AudioConversionSettings) {

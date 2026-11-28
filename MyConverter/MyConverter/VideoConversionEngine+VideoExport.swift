@@ -11,7 +11,9 @@ extension VideoConversionEngine {
         preparedSourceContext: PreparedSourceContext? = nil,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL {
+        try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
+        let effectiveDurationSeconds = inputDurationSeconds ?? preparedSourceContext?.assetTrackProbe.durationSeconds
         let outputFileType = outputSettings.containerFormat.avFileType
 
         if outputFileType == nil {
@@ -19,7 +21,7 @@ extension VideoConversionEngine {
                 inputURL: inputURL,
                 outputURL: outputURL,
                 outputSettings: outputSettings,
-                inputDurationSeconds: inputDurationSeconds,
+                inputDurationSeconds: effectiveDurationSeconds,
                 ffmpegContext: ffmpegContext,
                 stagedInputLease: preparedSourceContext?.stagedInputLease,
                 onProgress: onProgress
@@ -30,7 +32,7 @@ extension VideoConversionEngine {
             inputURL: inputURL,
             outputURL: outputURL,
             outputSettings: outputSettings,
-            inputDurationSeconds: inputDurationSeconds,
+            inputDurationSeconds: effectiveDurationSeconds,
             ffmpegContext: ffmpegContext,
             stagedInputLease: preparedSourceContext?.stagedInputLease,
             onProgress: onProgress
@@ -38,32 +40,23 @@ extension VideoConversionEngine {
             return converted
         }
 
+        // FFmpeg was either unavailable or did not support this container format; fall back to AVFoundation.
+        let ffmpegMissing = ffmpegContext == nil && !isFFmpegAvailable()
         let asset = AVURLAsset(url: inputURL)
         if let preparedSourceContext {
             guard preparedSourceContext.assetTrackProbe.isReadable else {
-                return try await attemptFFmpegConversionOrThrowUnavailable(
-                    inputURL: inputURL,
-                    outputURL: outputURL,
-                    outputSettings: outputSettings,
-                    inputDurationSeconds: inputDurationSeconds,
-                    ffmpegContext: ffmpegContext,
-                    stagedInputLease: preparedSourceContext.stagedInputLease,
-                    onProgress: onProgress
-                )
+                throw ffmpegMissing
+                    ? ConversionError.ffmpegUnavailable
+                    : ConversionError.unsupportedOutputType(outputSettings.containerFormat)
             }
         } else {
             do {
                 try await ensureAssetReadable(asset)
             } catch {
                 if isUnsupportedMediaFormatError(error) {
-                    return try await attemptFFmpegConversionOrThrowUnavailable(
-                        inputURL: inputURL,
-                        outputURL: outputURL,
-                        outputSettings: outputSettings,
-                        inputDurationSeconds: inputDurationSeconds,
-                        ffmpegContext: ffmpegContext,
-                        onProgress: onProgress
-                    )
+                    throw ffmpegMissing
+                        ? ConversionError.ffmpegUnavailable
+                        : ConversionError.unsupportedOutputType(outputSettings.containerFormat)
                 }
                 throw error
             }
@@ -85,18 +78,16 @@ extension VideoConversionEngine {
         }
 
         guard !candidatePresets.isEmpty else {
-            return try await attemptFFmpegConversionOrThrowUnavailable(
-                inputURL: inputURL,
-                outputURL: outputURL,
-                outputSettings: outputSettings,
-                inputDurationSeconds: inputDurationSeconds,
-                ffmpegContext: ffmpegContext,
-                onProgress: onProgress
-            )
+            throw ffmpegMissing
+                ? ConversionError.ffmpegUnavailable
+                : ConversionError.unsupportedOutputType(outputSettings.containerFormat)
         }
 
         var lastError: Error?
         for preset in candidatePresets {
+            try Task.checkCancellation()
+            try OutputPathUtilities.removeFileIfExists(at: outputURL)
+
             guard let session = AVAssetExportSession(asset: asset, presetName: preset) else {
                 lastError = ConversionError.cannotCreateExportSession(preset)
                 continue
@@ -125,6 +116,7 @@ extension VideoConversionEngine {
                     preset: preset
                 )
             } catch {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
                 try rethrowIfExportCancelled(error)
                 lastError = error
                 if isUnsupportedMediaFormatError(error) {
@@ -133,22 +125,8 @@ extension VideoConversionEngine {
             }
         }
 
-        if let lastError, shouldFallbackToFFmpeg(after: lastError) {
-            if let converted = try await attemptFFmpegConversion(
-                inputURL: inputURL,
-                outputURL: outputURL,
-                outputSettings: outputSettings,
-                inputDurationSeconds: inputDurationSeconds,
-                ffmpegContext: ffmpegContext,
-                stagedInputLease: preparedSourceContext?.stagedInputLease,
-                onProgress: onProgress
-            ) {
-                return converted
-            }
-
-            if isUnsupportedMediaFormatError(lastError) {
-                throw ConversionError.ffmpegUnavailable
-            }
+        if let lastError, isUnsupportedMediaFormatError(lastError), ffmpegMissing {
+            throw ConversionError.ffmpegUnavailable
         }
 
         throw lastError ?? ConversionError.unsupportedSource

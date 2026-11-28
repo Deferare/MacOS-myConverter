@@ -106,8 +106,16 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
 
     private init() {}
 
+    nonisolated private static func cacheKey(for url: URL, size: CGSize) -> String {
+        let path = url.standardizedFileURL.path
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let fileSize = values?.fileSize ?? -1
+        let modifiedEpochMs = Int64(((values?.contentModificationDate?.timeIntervalSince1970) ?? -1) * 1000)
+        return "\(path)|\(fileSize)|\(modifiedEpochMs)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"
+    }
+
     func makeThumbnail(for url: URL, size: CGSize) async -> CGImage? {
-        let key = "\(url.standardizedFileURL.path)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"
+        let key = Self.cacheKey(for: url, size: size)
         if let cached = cache.image(forKey: key) {
             return cached
         }

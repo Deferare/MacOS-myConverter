@@ -8,6 +8,12 @@ extension ImageConversionEngine {
         ffmpegContext: FFmpegExecutionContext? = nil,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL {
+        let resolvedInput = inputURL.resolvingSymlinksInPath().standardizedFileURL
+        let resolvedOutput = outputURL.resolvingSymlinksInPath().standardizedFileURL
+        if resolvedInput == resolvedOutput {
+            throw ImageConversionError.encodingFailed
+        }
+
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
         let requiresAnimatedOutput =
@@ -21,14 +27,14 @@ extension ImageConversionEngine {
         // to preserve EXIF metadata, Display P3 / ICC color profiles, orientation, and HDR bit depth.
         if !requiresAnimatedOutput && imageIOCanEncode && imageIOCanRead {
             do {
-                return try await throwingDetachedTaskValue(priority: .userInitiated) {
-                    try convertSyncUsingImageIO(
-                        inputURL: inputURL,
-                        outputURL: outputURL,
-                        outputSettings: outputSettings,
-                        onProgress: onProgress
-                    )
-                }
+                await onProgress(0)
+                let result = try convertSyncUsingImageIO(
+                    inputURL: inputURL,
+                    outputURL: outputURL,
+                    outputSettings: outputSettings
+                )
+                await onProgress(1)
+                return result
             } catch is CancellationError {
                 try? OutputPathUtilities.removeFileIfExists(at: outputURL)
                 throw CancellationError()
@@ -52,7 +58,7 @@ extension ImageConversionEngine {
             inputURL: inputURL,
             outputURL: outputURL,
             outputSettings: outputSettings,
-            allowFallbackOnFailure: !requiresAnimatedOutput && imageIOCanEncode && imageIOCanRead,
+            allowFallbackOnFailure: false,
             ffmpegContext: ffmpegContext,
             onProgress: onProgress
         ) {
@@ -67,13 +73,6 @@ extension ImageConversionEngine {
             throw ImageConversionError.unsupportedOutputFormat(outputSettings.containerFormat)
         }
 
-        return try await throwingDetachedTaskValue(priority: .userInitiated) {
-            try convertSyncUsingImageIO(
-                inputURL: inputURL,
-                outputURL: outputURL,
-                outputSettings: outputSettings,
-                onProgress: onProgress
-            )
-        }
+        throw ImageConversionError.unreadableImage
     }
 }

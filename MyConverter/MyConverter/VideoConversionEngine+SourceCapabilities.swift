@@ -21,7 +21,10 @@ extension VideoConversionEngine {
                     stagedInputLease: stagedInputLease
                 )
             },
-            storeCachedValue: { videoSourceCapabilitiesCache[cacheKey] = $0 }
+            shouldCache: { $0.errorMessage == nil },
+            storeCachedValue: {
+                storeBoundedCacheValue($0, forKey: cacheKey, in: &videoSourceCapabilitiesCache)
+            }
         )
     }
 
@@ -42,14 +45,12 @@ extension VideoConversionEngine {
                 )
             }
 
-            let asset = AVURLAsset(url: inputURL)
-            let avSupported = await supportedOutputFormatsWithAVFoundation(for: asset)
             if ffmpegAvailable {
-                return makeVideoCapabilities(
-                    availableOutputFormats: VideoFormatOption.deduplicatedAndSorted(defaultFormats + avSupported)
-                )
+                return makeVideoCapabilities(availableOutputFormats: defaultFormats)
             }
 
+            let asset = AVURLAsset(url: inputURL)
+            let avSupported = await supportedOutputFormatsWithAVFoundation(for: asset)
             if avSupported.isEmpty {
                 return makeVideoCapabilities(
                     availableOutputFormats: [],

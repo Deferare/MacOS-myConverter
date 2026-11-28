@@ -19,12 +19,24 @@ enum VideoConversionEngine {
     nonisolated(unsafe) static var exportPresetAvailabilityCache: [String: Bool] = [:]
     nonisolated(unsafe) static var exportPresetAvailabilityInFlight: [String: InFlightContinuation<Bool>] = [:]
     nonisolated static let sourceCapabilityCacheQueue = DispatchQueue(label: "myconverter.video.source.capability.cache")
+    nonisolated private static let maxPerFileCacheEntries = 512
     nonisolated(unsafe) static var videoSourceCapabilitiesCache: [String: VideoSourceCapabilities] = [:]
     nonisolated(unsafe) static var audioSourceCapabilitiesCache: [String: AudioSourceCapabilities] = [:]
     nonisolated(unsafe) static var assetTrackProbeCache: [String: AssetTrackProbe] = [:]
     nonisolated(unsafe) static var videoSourceCapabilitiesInFlight: [String: InFlightContinuation<VideoSourceCapabilities>] = [:]
     nonisolated(unsafe) static var audioSourceCapabilitiesInFlight: [String: InFlightContinuation<AudioSourceCapabilities>] = [:]
     nonisolated(unsafe) static var assetTrackProbeInFlight: [String: InFlightContinuation<AssetTrackProbe>] = [:]
+
+    nonisolated static func storeBoundedCacheValue<Value>(
+        _ value: Value,
+        forKey key: String,
+        in cache: inout [String: Value]
+    ) {
+        if cache.count >= maxPerFileCacheEntries && cache[key] == nil {
+            cache.removeAll(keepingCapacity: true)
+        }
+        cache[key] = value
+    }
     nonisolated static let preferredExportPresets = [
         AVAssetExportPresetPassthrough,
         AVAssetExportPresetHighestQuality,
@@ -43,6 +55,19 @@ enum VideoConversionEngine {
         let isReadable: Bool
         let hasVideoTrack: Bool
         let hasAudioTrack: Bool
+        let durationSeconds: Double?
+
+        nonisolated init(
+            isReadable: Bool,
+            hasVideoTrack: Bool,
+            hasAudioTrack: Bool,
+            durationSeconds: Double? = nil
+        ) {
+            self.isReadable = isReadable
+            self.hasVideoTrack = hasVideoTrack
+            self.hasAudioTrack = hasAudioTrack
+            self.durationSeconds = durationSeconds
+        }
     }
 
     nonisolated static func ffmpegRuntime(
@@ -51,8 +76,22 @@ enum VideoConversionEngine {
         runtimeProvider.makeRuntime()
     }
 
+    nonisolated static func ensureDistinctInputAndOutput(
+        inputURL: URL,
+        outputURL: URL
+    ) throws {
+        let resolvedInput = inputURL.resolvingSymlinksInPath().standardizedFileURL
+        let resolvedOutput = outputURL.resolvingSymlinksInPath().standardizedFileURL
+        if resolvedInput == resolvedOutput {
+            throw ConversionError.outputSaveFailed(
+                outputURL.path,
+                "Output path cannot overwrite the input file in place."
+            )
+        }
+    }
+
     nonisolated static func rethrowIfExportCancelled(_ error: Error) throws {
-        if error is CancellationError {
+        if Task.isCancelled || error is CancellationError {
             throw ConversionError.exportCancelled
         }
 

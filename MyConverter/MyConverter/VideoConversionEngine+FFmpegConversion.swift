@@ -45,9 +45,13 @@ extension VideoConversionEngine {
         stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
         onProgress: @escaping ProgressHandler
     ) async throws {
+        try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
         try await withStagedFFmpegInput(for: inputURL, stagedInputLease: stagedInputLease) { stagedInputURL in
-            let availableVideoCodecs = outputSettings.videoCodecCandidates.filter { introspection.videoEncoders.contains($0) }
+            let requestedVideoCodecs = outputSettings.videoCodecCandidates.isEmpty
+                ? defaultAutoVideoCodecCandidates(for: outputSettings.containerFormat, introspection: introspection)
+                : outputSettings.videoCodecCandidates
+            let availableVideoCodecs = requestedVideoCodecs.filter { introspection.videoEncoders.contains($0) }
             let videoCodecs = codecCandidates(
                 availableCodecs: availableVideoCodecs,
                 allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticVideoCodec
@@ -57,7 +61,10 @@ extension VideoConversionEngine {
             if !outputSettings.containerFormat.supportsAudioTrack {
                 audioCodecs = [nil]
             } else {
-                let availableAudioCodecs = outputSettings.audioCodecCandidates.filter { introspection.audioEncoders.contains($0) }
+                let requestedAudioCodecs = outputSettings.audioCodecCandidates.isEmpty
+                    ? defaultAutoAudioCodecCandidates(for: outputSettings.containerFormat, introspection: introspection)
+                    : outputSettings.audioCodecCandidates
+                let availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
                 audioCodecs = codecCandidates(
                     availableCodecs: availableAudioCodecs,
                     allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticAudioCodec
@@ -101,9 +108,13 @@ extension VideoConversionEngine {
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
+        try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
         try await withStagedFFmpegInput(for: inputURL) { stagedInputURL in
-            let availableAudioCodecs = outputSettings.audioCodecCandidates.filter { introspection.audioEncoders.contains($0) }
+            let requestedAudioCodecs = outputSettings.audioCodecCandidates.isEmpty
+                ? defaultAutoAudioCodecCandidates(for: outputSettings.containerFormat, introspection: introspection)
+                : outputSettings.audioCodecCandidates
+            let availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
             let audioCodecs = codecCandidates(
                 availableCodecs: availableAudioCodecs,
                 allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticAudioCodec
@@ -131,5 +142,63 @@ extension VideoConversionEngine {
                 fallbackErrorMessage: "No supported audio encoder found for selected format."
             )
         }
+    }
+
+    nonisolated private static func defaultAutoVideoCodecCandidates(
+        for format: VideoFormatOption,
+        introspection: FFmpegIntrospection
+    ) -> [String] {
+        guard !format.usesGIFPalettePipeline else { return [] }
+        let preferredOrder: [VideoEncoderOption] = [
+            .h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresCPU
+        ]
+        var seen = Set<String>()
+        var candidates: [String] = []
+        for option in preferredOrder where option.isCompatible(with: format) {
+            for codec in option.codecCandidates where introspection.videoEncoders.contains(codec) {
+                if seen.insert(codec).inserted {
+                    candidates.append(codec)
+                }
+            }
+        }
+        return candidates
+    }
+
+    nonisolated private static func defaultAutoAudioCodecCandidates(
+        for format: VideoFormatOption,
+        introspection: FFmpegIntrospection
+    ) -> [String] {
+        let preferredOrder: [AudioEncoderOption] = [
+            .aac, .opus, .mp3, .flac, .ac3, .pcm
+        ]
+        var seen = Set<String>()
+        var candidates: [String] = []
+        for option in preferredOrder where option.isCompatible(with: format) {
+            for codec in option.codecCandidates where introspection.audioEncoders.contains(codec) {
+                if seen.insert(codec).inserted {
+                    candidates.append(codec)
+                }
+            }
+        }
+        return candidates
+    }
+
+    nonisolated private static func defaultAutoAudioCodecCandidates(
+        for format: AudioFormatOption,
+        introspection: FFmpegIntrospection
+    ) -> [String] {
+        let preferredOrder: [AudioEncoderOption] = [
+            .aac, .opus, .mp3, .flac, .pcm, .ac3
+        ]
+        var seen = Set<String>()
+        var candidates: [String] = []
+        for option in preferredOrder where option.isCompatible(with: format) {
+            for codec in option.codecCandidates(for: format) where introspection.audioEncoders.contains(codec) {
+                if seen.insert(codec).inserted {
+                    candidates.append(codec)
+                }
+            }
+        }
+        return candidates
     }
 }

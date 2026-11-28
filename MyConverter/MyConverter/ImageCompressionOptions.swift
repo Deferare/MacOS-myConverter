@@ -28,6 +28,14 @@ enum ImageQualityOption: String, CaseIterable, Identifiable {
         return max(0, min(51, Int((18.0 + normalized * 33.0).rounded())))
     }
 
+    nonisolated static func ffmpegRav1eQP(fromPercent percent: Int) -> Int {
+        let clamped = max(1, min(percent, 100))
+        // librav1e quantizer range is 0..255 (lower is higher quality).
+        // Map 100% -> 50, 90% -> 71, 75% -> 102, 60% -> 133, 1% -> 255
+        let normalized = Double(100 - clamped) / 99.0
+        return max(0, min(255, Int((50.0 + normalized * 205.0).rounded())))
+    }
+
     nonisolated static func ffmpegWebPQuality(fromPercent percent: Int) -> Int {
         max(1, min(percent, 100))
     }

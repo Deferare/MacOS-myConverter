@@ -33,6 +33,17 @@ extension OutputPathUtilities {
         return false
     }
 
+    nonisolated static func isCrossVolumeError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(EXDEV) {
+            return true
+        }
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error {
+            return isCrossVolumeError(underlying)
+        }
+        return false
+    }
+
     nonisolated static func nonDestructiveMoveOrCopy(
         from sourceURL: URL,
         to destinationURL: URL,
@@ -44,11 +55,14 @@ extension OutputPathUtilities {
             do {
                 try fileManager.moveItem(at: sourceURL, to: candidateURL)
                 return candidateURL
-            } catch where isFileExistsError(error) && attempt + 1 < maxUniqueCommitAttempts {
+            } catch where isFileExistsError(error) {
+                guard attempt + 1 < maxUniqueCommitAttempts else {
+                    throw CocoaError(.fileWriteFileExists)
+                }
                 candidateURL = uniqueNonCollidingDestinationURL(for: destinationURL)
                 continue
-            } catch {
-                // Cross-volume or move failure: stage via sibling temp copy first so destination is never damaged.
+            } catch where isCrossVolumeError(error) {
+                // Cross-volume move: stage via sibling temp copy first so destination is never damaged.
                 let directoryURL = candidateURL.deletingLastPathComponent()
                 let stagedTempURL = directoryURL.appendingPathComponent(
                     hiddenWorkingFilename(for: candidateURL)
@@ -67,13 +81,16 @@ extension OutputPathUtilities {
                             try fileManager.moveItem(at: stagedTempURL, to: finalTargetURL)
                             try? fileManager.removeItem(at: sourceURL)
                             return finalTargetURL
-                        } catch where isFileExistsError(error) && renameAttempt + 1 < maxUniqueCommitAttempts {
+                        } catch where isFileExistsError(error) {
+                            guard renameAttempt + 1 < maxUniqueCommitAttempts else {
+                                throw CocoaError(.fileWriteFileExists)
+                            }
                             finalTargetURL = uniqueNonCollidingDestinationURL(for: destinationURL)
                             continue
                         }
                     }
                     try? fileManager.removeItem(at: stagedTempURL)
-                    throw error
+                    throw CocoaError(.fileWriteFileExists)
                 } catch {
                     try? fileManager.removeItem(at: stagedTempURL)
                     throw error

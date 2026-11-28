@@ -78,6 +78,10 @@ extension FFmpegParsingSupport {
                 collecting = true
                 buffer += String(trimmed[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
             } else {
+                // Stop if FFmpeg starts the next metadata header or AVOptions section.
+                if trimmed.contains(":") || trimmed.hasPrefix("-") {
+                    break
+                }
                 buffer += " " + trimmed
             }
 

@@ -108,18 +108,18 @@ extension ImageConversionEngine {
             if usesGIFPalette {
                 var filterParts: [String] = ["trim=end_frame=1"]
                 if let resolution = outputSettings.resolution {
-                    filterParts.append("scale=w=\(resolution.width):h=\(resolution.height):force_original_aspect_ratio=decrease:flags=lanczos")
+                    filterParts.append("scale=w='min(iw,\(resolution.width))':h='min(ih,\(resolution.height))':force_original_aspect_ratio=decrease:flags=lanczos")
                 }
                 let baseFilter = filterParts.joined(separator: ",")
                 let paletteFilter = "[0:v]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=full[p];[v1][p]paletteuse=dither=sierra2_4a"
                 args.append(contentsOf: ["-filter_complex", paletteFilter])
             } else if let resolution = outputSettings.resolution {
                 let scaleFilter = needsEvenDimensions
-                    ? "scale=w=\(resolution.width):h=\(resolution.height):force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
-                    : "scale=w=\(resolution.width):h=\(resolution.height):force_original_aspect_ratio=decrease:flags=lanczos"
+                    ? "scale=w='min(iw,\(resolution.width))':h='min(ih,\(resolution.height))':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
+                    : "scale=w='min(iw,\(resolution.width))':h='min(ih,\(resolution.height))':force_original_aspect_ratio=decrease:flags=lanczos"
                 args.append(contentsOf: ["-vf", scaleFilter])
             } else if needsEvenDimensions {
-                args.append(contentsOf: ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"])
+                args.append(contentsOf: ["-vf", "scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'"])
             }
 
             if !shouldPreserveAnimation {
@@ -147,7 +147,7 @@ extension ImageConversionEngine {
             args.append(outputURL.path)
 
             try Task.checkCancellation()
-            reportProgress(0.05, onProgress: onProgress)
+            await reportProgress(0.05, onProgress: onProgress)
             let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
             let result: FFmpegCommandResult
             do {
@@ -166,7 +166,7 @@ extension ImageConversionEngine {
                 throw ImageConversionError.ffmpegFailed(result.terminationStatus, result.output)
             }
 
-            reportProgress(1.0, onProgress: onProgress)
+            await reportProgress(1.0, onProgress: onProgress)
         }
     }
 
@@ -188,7 +188,7 @@ extension ImageConversionEngine {
         }
 
         let scaleFilter: String? = outputSettings.resolution.map { resolution in
-            "scale=w=\(resolution.width):h=\(resolution.height):force_original_aspect_ratio=decrease:flags=lanczos"
+            "scale=w='min(iw,\(resolution.width))':h='min(ih,\(resolution.height))':force_original_aspect_ratio=decrease:flags=lanczos"
         }
 
         let paletteFilter = scaleFilter.map { "\($0),palettegen=stats_mode=diff" }
@@ -223,7 +223,7 @@ extension ImageConversionEngine {
         encodeArgs.append(outputURL.path)
 
         try Task.checkCancellation()
-        reportProgress(0.05, onProgress: onProgress)
+        await reportProgress(0.05, onProgress: onProgress)
         let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
         do {
             let paletteResult = try await ffmpegContext.runtime.runCommand(
@@ -235,7 +235,7 @@ extension ImageConversionEngine {
                 throw ImageConversionError.ffmpegFailed(paletteResult.terminationStatus, paletteResult.output)
             }
 
-            reportProgress(0.5, onProgress: onProgress)
+            await reportProgress(0.5, onProgress: onProgress)
 
             let encodeResult = try await ffmpegContext.runtime.runCommand(
                 arguments: encodeArgs,
@@ -247,7 +247,7 @@ extension ImageConversionEngine {
             }
 
             PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
-            reportProgress(1.0, onProgress: onProgress)
+            await reportProgress(1.0, onProgress: onProgress)
         } catch {
             PerformanceSignpost.end("ImageEncode", token: token, message: "failed")
             throw error

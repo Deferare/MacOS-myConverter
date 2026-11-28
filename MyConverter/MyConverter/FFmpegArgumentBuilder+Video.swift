@@ -1,10 +1,18 @@
 import Foundation
 
 extension FFmpegArgumentBuilder {
-    nonisolated private static let proresCodecs: Set<String> = [
+    nonisolated private static let highBitDepthOrAlphaCapableCodecs: Set<String> = [
         "prores",
         "prores_aw",
-        "prores_ks"
+        "prores_ks",
+        "prores_videotoolbox",
+        "hevc_videotoolbox",
+        "libx265",
+        "libsvtav1",
+        "libaom-av1",
+        "librav1e",
+        "libvpx-vp9",
+        "vp9"
     ]
 
     nonisolated static func makeVideoArguments(
@@ -65,7 +73,7 @@ extension FFmpegArgumentBuilder {
 
     nonisolated private static func shouldForceYUV420P(videoCodec: String?) -> Bool {
         guard let codec = videoCodec?.lowercased() else { return true }
-        return !proresCodecs.contains(codec)
+        return !highBitDepthOrAlphaCapableCodecs.contains(codec)
     }
 
     nonisolated private static func appendVideoEncodingArguments(
@@ -75,12 +83,16 @@ extension FFmpegArgumentBuilder {
         requiresYUV420P: Bool
     ) {
         if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
+            let longEdge = max(dimensions.width, dimensions.height)
+            let shortEdge = min(dimensions.width, dimensions.height)
+            let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
+            let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
             let scaleFilter = requiresYUV420P
-                ? "scale=w=\(dimensions.width):h=\(dimensions.height):force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
-                : "scale=w=\(dimensions.width):h=\(dimensions.height):force_original_aspect_ratio=decrease:flags=lanczos"
+                ? "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
+                : "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos"
             args.append(contentsOf: ["-vf", scaleFilter])
         } else if requiresYUV420P {
-            args.append(contentsOf: ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"])
+            args.append(contentsOf: ["-vf", "scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'"])
         }
 
         if let fps = settings.frameRate, fps > 0 {
@@ -89,9 +101,17 @@ extension FFmpegArgumentBuilder {
 
         if let videoBitRate = settings.videoBitRateKbps, videoBitRate > 0 {
             args.append(contentsOf: ["-b:v", "\(videoBitRate)k"])
-        } else if let codec = videoCodec?.lowercased(), codec.hasSuffix("_videotoolbox") {
-            // VideoToolbox defaults to a very low bitrate when neither -b:v nor -q:v is specified.
-            args.append(contentsOf: ["-q:v", "65"])
+        } else if let codec = videoCodec?.lowercased() {
+            if codec.hasSuffix("_videotoolbox") {
+                // VideoToolbox defaults to a very low bitrate when neither -b:v nor -q:v is specified.
+                args.append(contentsOf: ["-q:v", "65"])
+            } else if codec == "libvpx-vp9" || codec == "vp9" {
+                args.append(contentsOf: ["-b:v", "0", "-crf", "30"])
+            } else if codec == "libvpx" || codec == "vp8" {
+                args.append(contentsOf: ["-crf", "10", "-b:v", "2M"])
+            } else if codec == "mpeg4" || codec == "mpeg2video" {
+                args.append(contentsOf: ["-q:v", "5"])
+            }
         }
 
         if settings.useHEVCTag && settings.containerFormat.supportsHEVCTag {

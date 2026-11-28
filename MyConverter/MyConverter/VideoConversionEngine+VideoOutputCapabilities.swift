@@ -8,23 +8,22 @@ extension VideoConversionEngine {
             return avFormats
         }
 
-        return CachedValueSupport.resolve(
-            readCached: { capabilityCacheQueue.sync(execute: { defaultVideoFormatsCache[runtime.cacheIdentity] }) },
-            storeCached: { resolved in
-                capabilityCacheQueue.sync {
-                    defaultVideoFormatsCache[runtime.cacheIdentity] = resolved
-                }
-            }
-        ) {
-            guard let introspection = ffmpegIntrospection(using: runtime) else {
-                return avFormats
-            }
-
-            let discovered = ffmpegDiscoveredFormats(from: introspection)
-            let candidates = VideoFormatOption.deduplicatedAndSorted(avFormats + VideoFormatOption.ffmpegKnownFormats + discovered)
-            let supportedFFmpegFormats = candidates.filter { isFFmpegFormatSupported($0, introspection: introspection) }
-            return VideoFormatOption.deduplicatedAndSorted(supportedFFmpegFormats + avFormats)
+        if let cached = capabilityCacheQueue.sync(execute: { defaultVideoFormatsCache[runtime.cacheIdentity] }) {
+            return cached
         }
+
+        guard let introspection = ffmpegIntrospection(using: runtime) else {
+            return avFormats
+        }
+
+        let discovered = ffmpegDiscoveredFormats(from: introspection)
+        let candidates = VideoFormatOption.deduplicatedAndSorted(avFormats + VideoFormatOption.ffmpegKnownFormats + discovered)
+        let supportedFFmpegFormats = candidates.filter { isFFmpegFormatSupported($0, introspection: introspection) }
+        let resolved = VideoFormatOption.deduplicatedAndSorted(supportedFFmpegFormats + avFormats)
+        capabilityCacheQueue.sync {
+            defaultVideoFormatsCache[runtime.cacheIdentity] = resolved
+        }
+        return resolved
     }
 
     nonisolated static func availableVideoEncoders(for format: VideoFormatOption) -> [VideoEncoderOption] {
@@ -37,26 +36,31 @@ extension VideoConversionEngine {
         }
 
         let cacheKey = makeCapabilityCacheKey(path: runtime.cacheIdentity, normalizedID: format.normalizedID)
-        return CachedValueSupport.resolve(
-            readCached: { capabilityCacheQueue.sync(execute: { videoEncoderOptionsCache[cacheKey] }) },
-            storeCached: { resolved in
-                capabilityCacheQueue.sync {
-                    videoEncoderOptionsCache[cacheKey] = resolved
-                }
-            }
-        ) {
-            guard let introspection = supportedIntrospection(using: runtime, for: format) else {
-                return automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
-            }
+        if let cached = capabilityCacheQueue.sync(execute: { videoEncoderOptionsCache[cacheKey] }) {
+            return cached
+        }
 
-            return availableEncoderOptions(
+        guard let introspection = ffmpegIntrospection(using: runtime) else {
+            return automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
+        }
+
+        let resolved: [VideoEncoderOption]
+        if isFFmpegFormatSupported(format, introspection: introspection) {
+            resolved = availableEncoderOptions(
                 availableEncoders: introspection.videoEncoders,
                 allowsAutomatic: format.allowsFFmpegAutomaticVideoCodec,
                 automaticOption: .auto,
                 isCompatible: { $0.isCompatible(with: format) },
                 codecCandidates: { $0.codecCandidates }
             )
+        } else {
+            resolved = automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
+
+        capabilityCacheQueue.sync {
+            videoEncoderOptionsCache[cacheKey] = resolved
+        }
+        return resolved
     }
 
     nonisolated static func availableAudioEncoders(for format: VideoFormatOption) -> [AudioEncoderOption] {
@@ -69,25 +73,30 @@ extension VideoConversionEngine {
         }
 
         let cacheKey = makeCapabilityCacheKey(path: runtime.cacheIdentity, normalizedID: format.normalizedID)
-        return CachedValueSupport.resolve(
-            readCached: { capabilityCacheQueue.sync(execute: { videoFormatAudioEncoderOptionsCache[cacheKey] }) },
-            storeCached: { resolved in
-                capabilityCacheQueue.sync {
-                    videoFormatAudioEncoderOptionsCache[cacheKey] = resolved
-                }
-            }
-        ) {
-            guard let introspection = supportedIntrospection(using: runtime, for: format) else {
-                return automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
-            }
+        if let cached = capabilityCacheQueue.sync(execute: { videoFormatAudioEncoderOptionsCache[cacheKey] }) {
+            return cached
+        }
 
-            return availableEncoderOptions(
+        guard let introspection = ffmpegIntrospection(using: runtime) else {
+            return automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
+        }
+
+        let resolved: [AudioEncoderOption]
+        if isFFmpegFormatSupported(format, introspection: introspection) {
+            resolved = availableEncoderOptions(
                 availableEncoders: introspection.audioEncoders,
                 allowsAutomatic: format.allowsFFmpegAutomaticAudioCodec,
                 automaticOption: .auto,
                 isCompatible: { $0.isCompatible(with: format) },
                 codecCandidates: { $0.codecCandidates }
             )
+        } else {
+            resolved = automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
+
+        capabilityCacheQueue.sync {
+            videoFormatAudioEncoderOptionsCache[cacheKey] = resolved
+        }
+        return resolved
     }
 }

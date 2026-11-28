@@ -25,14 +25,15 @@ struct PersistedImageConversionSettings: Codable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        outputFormat = try container.decodeRequiredString(forKey: .outputFormat)
-        resolution = try container.decodeRequiredString(forKey: .resolution)
-        quality = try container.decodeRequiredString(forKey: .quality)
+        let defaults = ImageConversionSettings()
+        outputFormat = try container.decodeString(forKey: .outputFormat, default: defaults.outputFormatID)
+        resolution = try container.decodeString(forKey: .resolution, default: defaults.resolution.rawValue)
+        quality = try container.decodeString(forKey: .quality, default: defaults.quality.rawValue)
         pngCompressionLevel = try container.decodeString(
             forKey: .pngCompressionLevel,
-            default: PNGCompressionLevelOption.balanced.rawValue
+            default: defaults.pngCompressionLevel.rawValue
         )
-        preserveAnimation = try container.decodeBool(forKey: .preserveAnimation, default: true)
+        preserveAnimation = try container.decodeBool(forKey: .preserveAnimation, default: defaults.preserveAnimation)
     }
 
     init(from settings: ImageConversionSettings) {

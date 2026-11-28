@@ -8,22 +8,21 @@ extension VideoConversionEngine {
             return knownFormats
         }
 
-        return CachedValueSupport.resolve(
-            readCached: { capabilityCacheQueue.sync(execute: { defaultAudioFormatsCache[runtime.cacheIdentity] }) },
-            storeCached: { resolved in
-                capabilityCacheQueue.sync {
-                    defaultAudioFormatsCache[runtime.cacheIdentity] = resolved
-                }
-            }
-        ) {
-            guard let introspection = ffmpegIntrospection(using: runtime) else {
-                return knownFormats
-            }
-
-            let discovered = ffmpegDiscoveredAudioFormats(from: introspection)
-            let candidates = AudioFormatOption.deduplicatedAndSorted(knownFormats + discovered)
-            return candidates.filter { isFFmpegAudioFormatSupported($0, introspection: introspection) }
+        if let cached = capabilityCacheQueue.sync(execute: { defaultAudioFormatsCache[runtime.cacheIdentity] }) {
+            return cached
         }
+
+        guard let introspection = ffmpegIntrospection(using: runtime) else {
+            return knownFormats
+        }
+
+        let discovered = ffmpegDiscoveredAudioFormats(from: introspection)
+        let candidates = AudioFormatOption.deduplicatedAndSorted(knownFormats + discovered)
+        let resolved = candidates.filter { isFFmpegAudioFormatSupported($0, introspection: introspection) }
+        capabilityCacheQueue.sync {
+            defaultAudioFormatsCache[runtime.cacheIdentity] = resolved
+        }
+        return resolved
     }
 
     nonisolated static func availableAudioEncoders(for format: AudioFormatOption) -> [AudioEncoderOption] {
@@ -32,25 +31,30 @@ extension VideoConversionEngine {
         }
 
         let cacheKey = makeCapabilityCacheKey(path: runtime.cacheIdentity, normalizedID: format.normalizedID)
-        return CachedValueSupport.resolve(
-            readCached: { capabilityCacheQueue.sync(execute: { audioFormatEncoderOptionsCache[cacheKey] }) },
-            storeCached: { resolved in
-                capabilityCacheQueue.sync {
-                    audioFormatEncoderOptionsCache[cacheKey] = resolved
-                }
-            }
-        ) {
-            guard let introspection = supportedIntrospection(using: runtime, for: format) else {
-                return []
-            }
+        if let cached = capabilityCacheQueue.sync(execute: { audioFormatEncoderOptionsCache[cacheKey] }) {
+            return cached
+        }
 
-            return availableEncoderOptions(
+        guard let introspection = ffmpegIntrospection(using: runtime) else {
+            return []
+        }
+
+        let resolved: [AudioEncoderOption]
+        if isFFmpegAudioFormatSupported(format, introspection: introspection) {
+            resolved = availableEncoderOptions(
                 availableEncoders: introspection.audioEncoders,
                 allowsAutomatic: format.allowsFFmpegAutomaticAudioCodec,
                 automaticOption: .auto,
                 isCompatible: { $0.isCompatible(with: format) },
                 codecCandidates: { $0.codecCandidates(for: format) }
             )
+        } else {
+            resolved = []
         }
+
+        capabilityCacheQueue.sync {
+            audioFormatEncoderOptionsCache[cacheKey] = resolved
+        }
+        return resolved
     }
 }

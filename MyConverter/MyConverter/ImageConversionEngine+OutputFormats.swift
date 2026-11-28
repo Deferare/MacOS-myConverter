@@ -16,29 +16,27 @@ extension ImageConversionEngine {
         }
 
         let cacheKey = runtime.cacheIdentity
-        return CachedValueSupport.resolve(
-            readCached: { outputFormatCacheQueue.sync(execute: { defaultOutputFormatsCache[cacheKey] }) },
-            storeCached: { resolved in
-                outputFormatCacheQueue.sync {
-                    defaultOutputFormatsCache[cacheKey] = resolved
-                }
-            }
-        ) {
-            guard let introspection = try? inspectFFmpeg(using: runtime) else {
-                return imageIOFormats
-            }
-
-            let discoveredFFmpegFormats = ffmpegDiscoveredFormats(from: introspection)
-            let candidates = ImageFormatOption.deduplicatedAndSorted(
-                imageIOFormats + ImageFormatOption.ffmpegKnownFormats + discoveredFFmpegFormats
-            )
-            let ffmpegFormats = detectFFmpegSupportedOutputFormats(
-                candidateFormats: candidates,
-                introspection: introspection
-            )
-
-            return mergedFormats(primary: ffmpegFormats, secondary: imageIOFormats)
+        if let cached = outputFormatCacheQueue.sync(execute: { defaultOutputFormatsCache[cacheKey] }) {
+            return cached
         }
+
+        guard let introspection = try? inspectFFmpeg(using: runtime) else {
+            return imageIOFormats
+        }
+
+        let discoveredFFmpegFormats = ffmpegDiscoveredFormats(from: introspection)
+        let candidates = ImageFormatOption.deduplicatedAndSorted(
+            imageIOFormats + ImageFormatOption.ffmpegKnownFormats + discoveredFFmpegFormats
+        )
+        let ffmpegFormats = detectFFmpegSupportedOutputFormats(
+            candidateFormats: candidates,
+            introspection: introspection
+        )
+        let resolved = mergedFormats(primary: ffmpegFormats, secondary: imageIOFormats)
+        outputFormatCacheQueue.sync {
+            defaultOutputFormatsCache[cacheKey] = resolved
+        }
+        return resolved
     }
 
     nonisolated private static func mergedFormats(

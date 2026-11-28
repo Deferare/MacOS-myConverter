@@ -31,7 +31,7 @@ enum AudioEncoderOptionProfileCatalog {
             isVideoCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    muxers.isDisjoint(with: ["webm", "ogg"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "ipod", "flv", "3gp", "avi", "mpegts", "mpeg"])
             },
             isAudioCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
@@ -73,7 +73,7 @@ enum AudioEncoderOptionProfileCatalog {
             isVideoCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    muxers.isDisjoint(with: ["webm", "ogg", "3gp", "ipod"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "flv", "avi", "mpegts", "mpeg"])
             },
             isAudioCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
@@ -90,7 +90,7 @@ enum AudioEncoderOptionProfileCatalog {
             isVideoCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    muxers.isDisjoint(with: ["webm", "ogg", "flv", "3gp"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "avi", "mpegts", "mpeg"])
             },
             isAudioCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)

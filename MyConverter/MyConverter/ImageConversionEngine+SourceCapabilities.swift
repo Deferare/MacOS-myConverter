@@ -15,7 +15,14 @@ extension ImageConversionEngine {
             build: {
                 sourceCapabilitiesSync(for: inputURL, runtime: runtime)
             },
-            storeCachedValue: { sourceCapabilitiesCache[cacheKey] = $0 }
+            shouldCache: { $0.errorMessage == nil },
+            storeCachedValue: {
+                ImageConversionEngine.storeBoundedCacheValue(
+                    $0,
+                    forKey: cacheKey,
+                    in: &sourceCapabilitiesCache
+                )
+            }
         )
     }
 
@@ -47,7 +54,8 @@ extension ImageConversionEngine {
         runtime: (any FFmpegRuntime)?
     ) -> ImageSourceCapabilities {
         let availableOutputFormats = defaultOutputFormats(using: runtime)
-        let source = CGImageSourceCreateWithURL(inputURL as CFURL, nil)
+        let sourceOptions: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
+        let source = CGImageSourceCreateWithURL(inputURL as CFURL, sourceOptions)
         let frameCount = source.map { CGImageSourceGetCount($0) } ?? 0
 
         guard let source, frameCount > 0 else {
@@ -172,25 +180,10 @@ extension ImageConversionEngine {
     }
 
     nonisolated private static func detectHasAlpha(in source: CGImageSource) -> Bool {
-        if let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-           let hasAlpha = properties[kCGImagePropertyHasAlpha] as? Bool {
-            return hasAlpha
-        }
-
-        let options: CFDictionary = [
-            kCGImageSourceShouldCache: false
-        ] as CFDictionary
-        guard let image = CGImageSourceCreateImageAtIndex(source, 0, options) else {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let hasAlpha = properties[kCGImagePropertyHasAlpha] as? Bool else {
             return false
         }
-
-        switch image.alphaInfo {
-        case .first, .last, .premultipliedFirst, .premultipliedLast, .alphaOnly:
-            return true
-        case .none, .noneSkipFirst, .noneSkipLast:
-            return false
-        @unknown default:
-            return false
-        }
+        return hasAlpha
     }
 }

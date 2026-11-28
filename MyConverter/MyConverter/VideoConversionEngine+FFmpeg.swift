@@ -14,6 +14,7 @@ extension VideoConversionEngine {
         runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider(),
         onProgress: @escaping ProgressHandler
     ) async throws -> URL {
+        try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
         guard let ffmpegContext = ffmpegContext ?? makeFFmpegExecutionContext(using: runtimeProvider) else {

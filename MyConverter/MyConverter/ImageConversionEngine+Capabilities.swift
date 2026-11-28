@@ -23,7 +23,8 @@ extension ImageConversionEngine {
     }
 
     nonisolated static func canReadWithImageIO(_ inputURL: URL) -> Bool {
-        guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, nil) else {
+        let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, options) else {
             return false
         }
         return CGImageSourceGetCount(source) > 0

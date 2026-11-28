@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import UIKit
+#endif
 
 extension ContentViewModel.MediaKind {
     func performMediaBatchConversion<OutputSettings: Sendable>(
@@ -93,6 +96,42 @@ extension ContentViewModel.MediaKind {
         }
 
         startState(batchContext.outputDirectoryURL, sourceSelection.shouldResumePartialBatch)
+
+        #if os(macOS)
+        let activityToken = ProcessInfo.processInfo.beginActivity(
+            options: [
+                .userInitiated,
+                .idleSystemSleepDisabled,
+                .automaticTerminationDisabled,
+                .suddenTerminationDisabled
+            ],
+            reason: "Converting media files"
+        )
+        defer {
+            ProcessInfo.processInfo.endActivity(activityToken)
+        }
+        #elseif os(iOS)
+        var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+        let kind = self
+        backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "MyConverterBatchConversion") { [weak viewModel] in
+            Task { @MainActor in
+                if let viewModel {
+                    kind.cancelConversion(in: viewModel)
+                }
+                if backgroundTaskID != .invalid {
+                    UIApplication.shared.endBackgroundTask(backgroundTaskID)
+                    backgroundTaskID = .invalid
+                }
+            }
+        }
+        defer {
+            if backgroundTaskID != .invalid {
+                UIApplication.shared.endBackgroundTask(backgroundTaskID)
+                backgroundTaskID = .invalid
+            }
+        }
+        #endif
+
         if batchContext.preparedSources.count == 1,
            let preparedSource = batchContext.preparedSources.first,
            let prepareSingleSourceEnvironment {

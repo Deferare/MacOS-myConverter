@@ -22,13 +22,14 @@ extension ContentViewModel {
                 )
             },
             runConversion: { preparedSource, environment, outputSettings, index, totalCount in
-                try await VideoConversionEngine.convert(
+                let preparedContext = environment.preparedVideoSources[preparedSource.sourceID]
+                return try await VideoConversionEngine.convert(
                     inputURL: preparedSource.sourceURL,
                     outputURL: preparedSource.workingOutputURL,
                     outputSettings: outputSettings,
-                    inputDurationSeconds: nil,
+                    inputDurationSeconds: preparedContext?.assetTrackProbe.durationSeconds,
                     ffmpegContext: environment.videoFFmpegContext,
-                    preparedSourceContext: environment.preparedVideoSources[preparedSource.sourceID],
+                    preparedSourceContext: preparedContext,
                     onProgress: MediaKind.video.batchProgressHandler(
                         in: self,
                         index: index,

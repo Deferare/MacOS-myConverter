@@ -18,21 +18,29 @@ extension OutputPathUtilities {
         }
 
         let baseName = sourceBaseName(for: sourceURL, fallback: "input")
-        var stagedURL = stagingDirectory.appendingPathComponent("\(baseName)_\(UUID().uuidString)")
-        if !sourceURL.pathExtension.isEmpty {
-            stagedURL.appendPathExtension(sourceURL.pathExtension)
-        }
+        let stagedFilename = generatedFilenameComponent(
+            baseName: baseName,
+            fileExtension: sourceURL.pathExtension,
+            suffix: "_\(UUID().uuidString)"
+        )
+        let stagedURL = stagingDirectory.appendingPathComponent(stagedFilename)
 
         do {
             return try SecurityScopedResourceAccess.withAccess(to: sourceURL) {
+                let resolvedSourceURL = sourceURL.resolvingSymlinksInPath()
                 do {
                     // Hard links avoid copying large media files when the source is on the same volume.
-                    try fileManager.linkItem(at: sourceURL, to: stagedURL)
+                    try fileManager.linkItem(at: resolvedSourceURL, to: stagedURL)
                 } catch {
                     if fileManager.fileExists(atPath: stagedURL.path) {
                         try? fileManager.removeItem(at: stagedURL)
                     }
-                    try fileManager.copyItem(at: sourceURL, to: stagedURL)
+                    do {
+                        try fileManager.copyItem(at: resolvedSourceURL, to: stagedURL)
+                    } catch {
+                        try? fileManager.removeItem(at: stagedURL)
+                        throw error
+                    }
                 }
                 return stagedURL
             }

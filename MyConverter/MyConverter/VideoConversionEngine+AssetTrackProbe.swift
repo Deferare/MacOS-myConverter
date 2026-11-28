@@ -13,7 +13,10 @@ extension VideoConversionEngine {
             build: {
                 await loadAssetTrackProbe(for: inputURL)
             },
-            storeCachedValue: { assetTrackProbeCache[cacheKey] = $0 }
+            shouldCache: { $0.isReadable },
+            storeCachedValue: {
+                storeBoundedCacheValue($0, forKey: cacheKey, in: &assetTrackProbeCache)
+            }
         )
     }
 
@@ -25,19 +28,21 @@ extension VideoConversionEngine {
         let asset = AVURLAsset(url: inputURL)
 
         do {
-            try await validatePlayableAsset(asset)
-            let videoTracks = try await asset.loadTracks(withMediaType: .video)
-            let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+            let (durationSeconds, tracks) = try await loadPlayableAssetSummary(asset)
+            let hasVideoTrack = tracks.contains { $0.mediaType == .video }
+            let hasAudioTrack = tracks.contains { $0.mediaType == .audio }
             return AssetTrackProbe(
                 isReadable: true,
-                hasVideoTrack: !videoTracks.isEmpty,
-                hasAudioTrack: !audioTracks.isEmpty
+                hasVideoTrack: hasVideoTrack,
+                hasAudioTrack: hasAudioTrack,
+                durationSeconds: durationSeconds
             )
         } catch {
             return AssetTrackProbe(
                 isReadable: false,
                 hasVideoTrack: false,
-                hasAudioTrack: false
+                hasAudioTrack: false,
+                durationSeconds: nil
             )
         }
     }

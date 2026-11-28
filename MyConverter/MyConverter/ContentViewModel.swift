@@ -94,7 +94,28 @@ final class ContentViewModel: ObservableObject {
         self.init(services: .makeDefault())
     }
 
-    deinit {
+    isolated deinit {
+        if taskState.pendingVideoSettingsSaveTask != nil {
+            Self.flushPersistedSettingsSync(
+                settingsBySourceID: settingsState.videoSettingsBySourceID,
+                mapToPersisted: PersistedVideoConversionSettings.init(from:),
+                storageKey: settingsState.videoStorageKey
+            )
+        }
+        if taskState.pendingImageSettingsSaveTask != nil {
+            Self.flushPersistedSettingsSync(
+                settingsBySourceID: settingsState.imageSettingsBySourceID,
+                mapToPersisted: PersistedImageConversionSettings.init(from:),
+                storageKey: settingsState.imageStorageKey
+            )
+        }
+        if taskState.pendingAudioSettingsSaveTask != nil {
+            Self.flushPersistedSettingsSync(
+                settingsBySourceID: settingsState.audioSettingsBySourceID,
+                mapToPersisted: PersistedAudioConversionSettings.init(from:),
+                storageKey: settingsState.audioStorageKey
+            )
+        }
         taskState.cancelAll()
         if let stagedLease = selectionPreparationState.preparedSingleVideoSelection?.preparedSourceContext.stagedInputLease {
             FFmpegStagingSupport.releaseLease(stagedLease)

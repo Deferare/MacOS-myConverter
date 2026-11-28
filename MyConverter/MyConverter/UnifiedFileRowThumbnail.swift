@@ -181,8 +181,12 @@ private enum UnifiedFileThumbnailGenerator {
         }
     }
 
+    nonisolated private static func thumbnailCacheKey(for url: URL) -> String {
+        OutputPathUtilities.fileFingerprint(for: url)
+    }
+
     nonisolated static func cachedThumbnail(for url: URL) -> NSImage? {
-        cache.object(forKey: url.path as NSString)
+        cache.object(forKey: thumbnailCacheKey(for: url) as NSString)
     }
 
     static func cachedFallbackIcon(for url: URL, size: CGSize) -> NSImage? {
@@ -205,7 +209,7 @@ private enum UnifiedFileThumbnailGenerator {
         for url: URL,
         size: CGSize
     ) async -> NSImage? {
-        let keyString = url.path
+        let keyString = thumbnailCacheKey(for: url)
         if let cachedImage = cache.object(forKey: keyString as NSString) {
             return cachedImage
         }

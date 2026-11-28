@@ -75,37 +75,35 @@ extension VideoConversionEngine {
         }
     }
 
+    nonisolated private static let excludedUtilityAndRawMuxers: Set<String> = [
+        "null", "ffmetadata", "rawvideo", "yuv4mpegpipe", "h264", "hevc", "m4v",
+        "mpeg1video", "mpeg2video", "mjpeg", "mpjpeg", "dv", "svcd", "vcd", "dvd",
+        "psp", "swf", "avm2", "image2", "image2pipe", "framecrc", "framemd5",
+        "hash", "md5", "crc", "streamhash", "uncodedframecrc", "tee", "segment",
+        "stream_segment", "ssegment", "hls", "dash", "rtp", "rtsp", "fifo",
+        "srt", "ass", "webvtt", "lrc", "ttml", "jacosub", "microdvd", "scc", "sup",
+        "avif", "webp", "apng", "ico", "fits"
+    ]
+
     nonisolated static func isLikelyVideoMuxer(_ descriptor: FFmpegMuxerDescriptor) -> Bool {
         let name = descriptor.name.lowercased()
-        let description = descriptor.description.lowercased()
+        guard !excludedUtilityAndRawMuxers.contains(name) else { return false }
 
         let explicitVideoMuxers: Set<String> = [
-            "3gp", "avi", "flv", "gif", "ipod", "matroska", "mov", "mp4", "mpeg", "mpegts", "ogg", "webm"
+            "3gp", "3g2", "avi", "flv", "f4v", "gif", "ipod", "matroska", "mov",
+            "mp4", "mpeg", "mpegts", "ogg", "ogv", "webm"
         ]
-        if explicitVideoMuxers.contains(name) {
-            return true
-        }
-
-        let keywords = [
-            "video", "quicktime", "matroska", "webm", "mpeg", "movie", "avi", "flv", "ogg", "gif", "animation"
-        ]
-        return keywords.contains(where: { description.contains($0) })
+        return explicitVideoMuxers.contains(name)
     }
 
     nonisolated static func isLikelyAudioMuxer(_ descriptor: FFmpegMuxerDescriptor) -> Bool {
         let name = descriptor.name.lowercased()
-        let description = descriptor.description.lowercased()
+        guard !excludedUtilityAndRawMuxers.contains(name) else { return false }
 
         let explicitAudioMuxers: Set<String> = [
-            "aac", "ac3", "adts", "aiff", "caf", "flac", "ipod", "matroska", "mp3", "ogg", "opus", "wav"
+            "aac", "ac3", "adts", "aiff", "caf", "eac3", "flac", "ipod",
+            "matroska", "mp3", "ogg", "oga", "opus", "wav", "webm"
         ]
-        if explicitAudioMuxers.contains(name) {
-            return true
-        }
-
-        let keywords = [
-            "audio", "sound", "aac", "mp3", "wave", "wav", "flac", "opus", "ogg", "aiff", "caf"
-        ]
-        return keywords.contains(where: { description.contains($0) })
+        return explicitAudioMuxers.contains(name)
     }
 }

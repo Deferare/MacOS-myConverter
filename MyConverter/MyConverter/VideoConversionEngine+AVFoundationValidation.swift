@@ -33,20 +33,26 @@ extension VideoConversionEngine {
     }
 
     nonisolated static func ensureAssetReadable(_ asset: AVURLAsset) async throws {
-        try await validatePlayableAsset(asset)
-        let videoTracks = try await asset.loadTracks(withMediaType: .video)
-        let audioTracks = try await asset.loadTracks(withMediaType: .audio)
-        let hasMediaTrack = !(videoTracks.isEmpty && audioTracks.isEmpty)
+        let (_, tracks) = try await loadPlayableAssetSummary(asset)
+        let hasMediaTrack = tracks.contains { $0.mediaType == .video || $0.mediaType == .audio }
         if !hasMediaTrack {
             throw ConversionError.noTracksFound
         }
     }
 
-    nonisolated static func validatePlayableAsset(_ asset: AVURLAsset) async throws {
-        let isPlayable = try await asset.load(.isPlayable)
-        _ = try await asset.load(.duration)
+    nonisolated static func loadPlayableAssetSummary(
+        _ asset: AVURLAsset
+    ) async throws -> (durationSeconds: Double?, tracks: [AVAssetTrack]) {
+        let (isPlayable, duration, tracks) = try await asset.load(.isPlayable, .duration, .tracks)
         guard isPlayable else {
             throw ConversionError.unreadableAsset
         }
+        let seconds = CMTimeGetSeconds(duration)
+        let validDuration = (seconds.isFinite && seconds > 0) ? seconds : nil
+        return (validDuration, tracks)
+    }
+
+    nonisolated static func validatePlayableAsset(_ asset: AVURLAsset) async throws {
+        _ = try await loadPlayableAssetSummary(asset)
     }
 }

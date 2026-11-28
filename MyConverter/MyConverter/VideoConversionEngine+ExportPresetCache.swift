@@ -48,8 +48,8 @@ extension VideoConversionEngine {
                 }
             },
             storeCachedValue: { presets in
-                exportPresetCompatibilityCache[cacheKey] = presets
-                exportPresetAvailabilityCache[cacheKey] = !presets.isEmpty
+                storeBoundedCacheValue(presets, forKey: cacheKey, in: &exportPresetCompatibilityCache)
+                storeBoundedCacheValue(!presets.isEmpty, forKey: cacheKey, in: &exportPresetAvailabilityCache)
             }
         )
     }
@@ -94,7 +94,7 @@ extension VideoConversionEngine {
                 return false
             },
             storeCachedValue: { isCompatible in
-                exportPresetAvailabilityCache[cacheKey] = isCompatible
+                storeBoundedCacheValue(isCompatible, forKey: cacheKey, in: &exportPresetAvailabilityCache)
             }
         )
     }

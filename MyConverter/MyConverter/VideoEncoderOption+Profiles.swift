@@ -22,7 +22,7 @@ enum VideoEncoderOptionProfileCatalog {
             isCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    muxers.isDisjoint(with: ["webm", "ogg", "flv", "3gp", "avi", "ipod"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "mpegts"])
             }
         ),
         .h265GPU: Profile(
@@ -32,7 +32,7 @@ enum VideoEncoderOptionProfileCatalog {
             isCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    muxers.isDisjoint(with: ["webm", "ogg", "flv", "3gp", "avi", "ipod"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "mpegts"])
             }
         ),
         .h264CPU: Profile(
@@ -42,7 +42,7 @@ enum VideoEncoderOptionProfileCatalog {
             isCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    muxers.isDisjoint(with: ["webm", "ogg"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "ipod", "flv", "3gp", "avi", "mpegts", "mpeg"])
             }
         ),
         .h264GPU: Profile(
@@ -52,7 +52,7 @@ enum VideoEncoderOptionProfileCatalog {
             isCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    muxers.isDisjoint(with: ["webm", "ogg"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "ipod", "flv", "3gp", "avi", "mpegts", "mpeg"])
             }
         ),
         .av1CPU: Profile(
@@ -100,7 +100,7 @@ enum VideoEncoderOptionProfileCatalog {
             isCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    muxers.isDisjoint(with: ["webm", "ogg", "flv"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "ipod", "3gp", "avi", "mpegts"])
             }
         ),
         .mpeg2CPU: Profile(

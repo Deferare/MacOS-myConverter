@@ -43,20 +43,21 @@ struct PersistedVideoConversionSettings: Codable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        outputFormat = try container.decodeRequiredString(forKey: .outputFormat)
-        videoEncoder = try container.decodeRequiredString(forKey: .videoEncoder)
-        resolution = try container.decodeRequiredString(forKey: .resolution)
-        frameRate = try container.decodeRequiredString(forKey: .frameRate)
+        let defaults = VideoConversionSettings()
+        outputFormat = try container.decodeString(forKey: .outputFormat, default: defaults.outputFormatID)
+        videoEncoder = try container.decodeString(forKey: .videoEncoder, default: defaults.videoEncoder.rawValue)
+        resolution = try container.decodeString(forKey: .resolution, default: defaults.resolution.rawValue)
+        frameRate = try container.decodeString(forKey: .frameRate, default: defaults.frameRate.rawValue)
         gifPlaybackSpeed = try container.decodeString(
             forKey: .gifPlaybackSpeed,
-            default: GIFPlaybackSpeedOption.x1_5.rawValue
+            default: defaults.gifPlaybackSpeed.rawValue
         )
-        videoBitRate = try container.decodeRequiredString(forKey: .videoBitRate)
-        customVideoBitRate = try container.decodeRequiredString(forKey: .customVideoBitRate)
-        audioEncoder = try container.decodeRequiredString(forKey: .audioEncoder)
-        audioMode = try container.decodeRequiredString(forKey: .audioMode)
-        sampleRate = try container.decodeRequiredString(forKey: .sampleRate)
-        audioBitRate = try container.decodeRequiredString(forKey: .audioBitRate)
+        videoBitRate = try container.decodeString(forKey: .videoBitRate, default: defaults.videoBitRate.rawValue)
+        customVideoBitRate = try container.decodeString(forKey: .customVideoBitRate, default: defaults.customVideoBitRate)
+        audioEncoder = try container.decodeString(forKey: .audioEncoder, default: defaults.audioEncoder.rawValue)
+        audioMode = try container.decodeString(forKey: .audioMode, default: defaults.audioMode.rawValue)
+        sampleRate = try container.decodeString(forKey: .sampleRate, default: defaults.sampleRate.rawValue)
+        audioBitRate = try container.decodeString(forKey: .audioBitRate, default: defaults.audioBitRate.rawValue)
     }
 
     init(from settings: VideoConversionSettings) {

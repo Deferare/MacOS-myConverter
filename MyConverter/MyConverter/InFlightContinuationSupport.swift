@@ -99,7 +99,9 @@ extension InFlightOperationSupport {
                     if !wasCancelled && shouldCache(resolved) {
                         storeCachedValue(resolved)
                     }
-                    storeInFlight(nil)
+                    if existingInFlight() === inFlight {
+                        storeInFlight(nil)
+                    }
                 }
             }
         }

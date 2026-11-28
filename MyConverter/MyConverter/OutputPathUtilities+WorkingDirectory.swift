@@ -1,8 +1,14 @@
 import Foundation
 
 extension OutputPathUtilities {
+    nonisolated private static let currentLaunchSessionDirectoryName = "session-\(UUID().uuidString)"
+
+    nonisolated private static let cachedWorkingRootDirectoryURL: URL = {
+        resolveWorkingRootDirectoryURL()
+    }()
+
     nonisolated private static let cachedWorkingDirectoryURL: URL = {
-        resolveWorkingDirectoryURL()
+        resolveCurrentSessionWorkingDirectoryURL()
     }()
 
     nonisolated static func workingDirectoryURL() -> URL {
@@ -10,10 +16,24 @@ extension OutputPathUtilities {
         if ensureDirectoryExists(cached) {
             return cached
         }
-        return resolveWorkingDirectoryURL()
+        return resolveCurrentSessionWorkingDirectoryURL()
     }
 
-    nonisolated private static func resolveWorkingDirectoryURL() -> URL {
+    nonisolated private static func resolveCurrentSessionWorkingDirectoryURL() -> URL {
+        let root = cachedWorkingRootDirectoryURL
+        _ = ensureDirectoryExists(root)
+        let sessionDirectory = root.appendingPathComponent(
+            currentLaunchSessionDirectoryName,
+            isDirectory: true
+        )
+        if ensureDirectoryExists(sessionDirectory) {
+            markExcludedFromBackup(sessionDirectory)
+            return sessionDirectory
+        }
+        return root
+    }
+
+    nonisolated private static func resolveWorkingRootDirectoryURL() -> URL {
         let fileManager = FileManager.default
 
         if let appSupportDirectory = try? fileManager.url(
@@ -48,18 +68,20 @@ extension OutputPathUtilities {
     }
 
     nonisolated static func cleanupOrphanedWorkingFiles() {
-        let directory = workingDirectoryURL()
-        markExcludedFromBackup(directory)
+        let rootDirectory = cachedWorkingRootDirectoryURL
+        guard ensureDirectoryExists(rootDirectory) else { return }
+        markExcludedFromBackup(rootDirectory)
+
         let fileManager = FileManager.default
         guard let entries = try? fileManager.contentsOfDirectory(
-            at: directory,
+            at: rootDirectory,
             includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
+            options: []
         ) else {
             return
         }
 
-        for entry in entries {
+        for entry in entries where entry.lastPathComponent != currentLaunchSessionDirectoryName {
             try? fileManager.removeItem(at: entry)
         }
     }

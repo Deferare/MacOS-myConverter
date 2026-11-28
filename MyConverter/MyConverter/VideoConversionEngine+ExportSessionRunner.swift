@@ -35,10 +35,15 @@ extension VideoConversionEngine {
 
         do {
             try await session.export(to: outputURL, as: outputFileType)
+            progressTask.cancel()
+            await progressTask.value
             PerformanceSignpost.end("VideoEncode", token: token, message: preset)
             await onProgress(1)
         } catch {
-            if error is CancellationError {
+            progressTask.cancel()
+            await progressTask.value
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            if error is CancellationError || Task.isCancelled {
                 PerformanceSignpost.end("VideoEncode", token: token, message: "cancelled")
             } else {
                 PerformanceSignpost.end("VideoEncode", token: token, message: "failed")

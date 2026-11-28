@@ -13,7 +13,10 @@ extension VideoConversionEngine {
             build: {
                 await resolveAudioSourceCapabilities(for: inputURL, runtime: runtime)
             },
-            storeCachedValue: { audioSourceCapabilitiesCache[cacheKey] = $0 }
+            shouldCache: { $0.errorMessage == nil },
+            storeCachedValue: {
+                storeBoundedCacheValue($0, forKey: cacheKey, in: &audioSourceCapabilitiesCache)
+            }
         )
     }
 

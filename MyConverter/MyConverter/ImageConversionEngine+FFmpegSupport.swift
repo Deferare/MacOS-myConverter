@@ -52,12 +52,20 @@ extension ImageConversionEngine {
                 if selectedCodec == "hevc_videotoolbox" {
                     args.append(contentsOf: ["-q:v", "\(max(1, min(qualityPercent, 100)))"])
                 } else if selectedCodec == "librav1e" {
-                    args.append(contentsOf: ["-qp", "\(ImageQualityOption.ffmpegCRF(fromPercent: qualityPercent))"])
+                    args.append(contentsOf: ["-qp", "\(ImageQualityOption.ffmpegRav1eQP(fromPercent: qualityPercent))"])
                 } else {
                     args.append(contentsOf: ["-crf", "\(ImageQualityOption.ffmpegCRF(fromPercent: qualityPercent))"])
                     if selectedCodec == "libaom-av1" {
-                        args.append(contentsOf: ["-b:v", "0"])
+                        args.append(contentsOf: ["-b:v", "0", "-cpu-used", "4"])
+                        if !shouldPreserveAnimation {
+                            args.append(contentsOf: ["-still-picture", "1"])
+                        }
                     }
+                }
+            } else if selectedCodec == "libaom-av1" {
+                args.append(contentsOf: ["-cpu-used", "4"])
+                if !shouldPreserveAnimation {
+                    args.append(contentsOf: ["-still-picture", "1"])
                 }
             }
             args.append(contentsOf: ["-pix_fmt", "yuv420p"])
@@ -72,10 +80,8 @@ extension ImageConversionEngine {
         }
     }
 
-    nonisolated static func reportProgress(_ progress: Double, onProgress: @escaping ProgressHandler) {
+    nonisolated static func reportProgress(_ progress: Double, onProgress: @escaping ProgressHandler) async {
         let clamped = min(max(progress, 0), 1)
-        Task {
-            await onProgress(clamped)
-        }
+        await onProgress(clamped)
     }
 }

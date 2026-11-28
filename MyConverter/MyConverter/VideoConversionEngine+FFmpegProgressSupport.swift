@@ -1,6 +1,75 @@
 import Foundation
 
 extension VideoConversionEngine {
+    private final class FFmpegProgressTracker: @unchecked Sendable {
+        private let queue = DispatchQueue(label: "myconverter.ffmpeg.progress.state")
+        private let validSpeedMultiplier: Double
+        private let continuation: AsyncStream<Double>.Continuation
+        nonisolated(unsafe) private var effectiveDuration: Double?
+        nonisolated(unsafe) private var lastReportedProgress = 0.0
+        nonisolated(unsafe) private var lastReportTime: UInt64 = DispatchTime.now().uptimeNanoseconds
+
+        nonisolated init(
+            inputDurationSeconds: Double?,
+            playbackSpeedMultiplier: Double?,
+            continuation: AsyncStream<Double>.Continuation
+        ) {
+            let speed = (playbackSpeedMultiplier.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }) ?? 1.0
+            self.validSpeedMultiplier = speed
+            self.continuation = continuation
+            if let duration = inputDurationSeconds, duration.isFinite, duration > 0 {
+                self.effectiveDuration = duration / speed
+            } else {
+                self.effectiveDuration = nil
+            }
+        }
+
+        nonisolated func processOutputLine(_ line: String) {
+            queue.sync {
+                if effectiveDuration == nil,
+                   let parsedDuration = VideoConversionEngine.parseFFmpegDurationSeconds(from: line),
+                   parsedDuration.isFinite,
+                   parsedDuration > 0 {
+                    effectiveDuration = parsedDuration / validSpeedMultiplier
+                }
+
+                if line == "progress=end" {
+                    emitProgressLocked(0.99, force: true)
+                    return
+                }
+
+                guard
+                    let outTimeSeconds = VideoConversionEngine.parseFFmpegOutTimeSeconds(from: line),
+                    outTimeSeconds.isFinite,
+                    outTimeSeconds >= 0,
+                    let duration = effectiveDuration,
+                    duration.isFinite,
+                    duration > 0
+                else {
+                    return
+                }
+
+                emitProgressLocked(min(outTimeSeconds / duration, 0.99), force: false)
+            }
+        }
+
+        nonisolated private func emitProgressLocked(_ progress: Double, force: Bool) {
+            let clamped = min(max(progress, 0), 1)
+            if clamped <= lastReportedProgress {
+                return
+            }
+
+            let now = DispatchTime.now().uptimeNanoseconds
+            let intervalElapsed = now >= lastReportTime + 33_000_000
+            let stepAdvanced = clamped - lastReportedProgress >= 0.002
+            guard force || stepAdvanced || intervalElapsed else { return }
+
+            lastReportedProgress = clamped
+            lastReportTime = now
+            continuation.yield(clamped)
+        }
+    }
+
     nonisolated static func runFFmpegCommandWithProgress(
         runtime: any FFmpegRuntime,
         arguments: [String],
@@ -12,68 +81,39 @@ extension VideoConversionEngine {
         await onProgress(0)
 
         let token = PerformanceSignpost.begin("VideoEncode", message: runtime.displayName)
-        let progressStateQueue = DispatchQueue(label: "myconverter.ffmpeg.progress.state")
-        let validSpeedMultiplier: Double = {
-            guard let speed = playbackSpeedMultiplier, speed.isFinite, speed > 0 else {
-                return 1.0
+        let (progressStream, progressContinuation) = AsyncStream<Double>.makeStream(
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        let progressConsumer = Task {
+            for await value in progressStream {
+                if Task.isCancelled {
+                    break
+                }
+                await onProgress(value)
             }
-            return speed
-        }()
-        var effectiveDuration: Double? = {
-            guard let duration = inputDurationSeconds, duration.isFinite, duration > 0 else {
-                return nil
-            }
-            return duration / validSpeedMultiplier
-        }()
-        var lastReportedProgress = 0.0
-        var lastReportTime: UInt64 = DispatchTime.now().uptimeNanoseconds
+        }
+        let tracker = FFmpegProgressTracker(
+            inputDurationSeconds: inputDurationSeconds,
+            playbackSpeedMultiplier: playbackSpeedMultiplier,
+            continuation: progressContinuation
+        )
+
         let result: FFmpegCommandResult
         do {
             result = try await runtime.runCommand(arguments: arguments) { line in
-                progressStateQueue.sync {
-                    if effectiveDuration == nil,
-                       let parsedDuration = parseFFmpegDurationSeconds(from: line),
-                       parsedDuration.isFinite,
-                       parsedDuration > 0 {
-                        effectiveDuration = parsedDuration / validSpeedMultiplier
-                    }
-
-                    if line == "progress=end" {
-                        enqueueProgressUpdate(
-                            progress: 1,
-                            lastReportedProgress: &lastReportedProgress,
-                            lastReportTime: &lastReportTime,
-                            onProgress: onProgress
-                        )
-                        return
-                    }
-
-                    guard
-                        let outTimeSeconds = parseFFmpegOutTimeSeconds(from: line),
-                        outTimeSeconds.isFinite,
-                        outTimeSeconds >= 0,
-                        let duration = effectiveDuration,
-                        duration.isFinite,
-                        duration > 0
-                    else {
-                        return
-                    }
-
-                    let ratio = outTimeSeconds / duration
-                    enqueueProgressUpdate(
-                        progress: ratio,
-                        lastReportedProgress: &lastReportedProgress,
-                        lastReportTime: &lastReportTime,
-                        onProgress: onProgress
-                    )
-                }
+                tracker.processOutputLine(line)
             }
+            progressContinuation.finish()
+            await progressConsumer.value
             PerformanceSignpost.end(
                 "VideoEncode",
                 token: token,
                 message: Task.isCancelled ? "cancelled" : "ffmpeg"
             )
         } catch {
+            progressContinuation.finish()
+            progressConsumer.cancel()
+            await progressConsumer.value
             PerformanceSignpost.end(
                 "VideoEncode",
                 token: token,
@@ -83,30 +123,6 @@ extension VideoConversionEngine {
         }
         try Task.checkCancellation()
         return result
-    }
-
-    nonisolated static func enqueueProgressUpdate(
-        progress: Double,
-        lastReportedProgress: inout Double,
-        lastReportTime: inout UInt64,
-        onProgress: @escaping ProgressHandler
-    ) {
-        let clamped = min(max(progress, 0), 1)
-        if clamped < 1, clamped <= lastReportedProgress {
-            return
-        }
-
-        let now = DispatchTime.now().uptimeNanoseconds
-        let intervalElapsed = now >= lastReportTime + 33_000_000
-        let stepAdvanced = clamped - lastReportedProgress >= 0.002
-        let shouldEmit = clamped >= 1 || stepAdvanced || intervalElapsed
-        guard shouldEmit else { return }
-
-        lastReportedProgress = clamped
-        lastReportTime = now
-        Task {
-            await onProgress(clamped)
-        }
     }
 
     nonisolated static func parseFFmpegDurationSeconds(from line: String) -> Double? {
@@ -146,11 +162,15 @@ extension VideoConversionEngine {
         let normalized = timestamp
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: ",", with: ".")
+        guard !normalized.hasPrefix("-") else { return nil }
         let components = normalized.split(separator: ":")
         guard components.count == 3 else { return nil }
         guard let hours = Double(components[0]),
               let minutes = Double(components[1]),
-              let seconds = Double(components[2]) else {
+              let seconds = Double(components[2]),
+              hours >= 0,
+              minutes >= 0,
+              seconds >= 0 else {
             return nil
         }
         return (hours * 3600) + (minutes * 60) + seconds

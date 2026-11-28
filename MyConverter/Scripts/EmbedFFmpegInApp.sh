@@ -38,6 +38,10 @@ if [ -z "${FFMPEG_SOURCE}" ] && command -v ffmpeg >/dev/null 2>&1; then
 fi
 
 if [ -z "${FFMPEG_SOURCE}" ]; then
+  if [ "${CONFIGURATION:-Debug}" = "Release" ]; then
+    echo "error: No ffmpeg binary found for Release build. Looked for Tools/ffmpeg/ffmpeg near SRCROOT and PATH/system locations."
+    exit 1
+  fi
   echo "warning: No ffmpeg binary found. Looked for Tools/ffmpeg/ffmpeg near SRCROOT and PATH/system locations."
   exit 0
 fi
@@ -87,9 +91,9 @@ if [ "${CODE_SIGNING_ALLOWED:-NO}" = "YES" ] && [ -n "${EXPANDED_CODE_SIGN_IDENT
 </plist>
 EOF
 
-  /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" --entitlements "${ENTITLEMENTS_TMP}" "${FFMPEG_DESTINATION}"
+  /usr/bin/codesign --force --options runtime --timestamp --sign "${EXPANDED_CODE_SIGN_IDENTITY}" --entitlements "${ENTITLEMENTS_TMP}" "${FFMPEG_DESTINATION}"
   rm -f "${ENTITLEMENTS_TMP}"
-  echo "Signed ffmpeg with app sandbox entitlement."
+  echo "Signed ffmpeg with Hardened Runtime and app sandbox entitlement."
 fi
 
 if [ "${DEBUG_INFORMATION_FORMAT:-}" = "dwarf-with-dsym" ] && command -v dsymutil >/dev/null 2>&1; then

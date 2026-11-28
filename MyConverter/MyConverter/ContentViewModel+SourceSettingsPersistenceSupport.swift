@@ -13,6 +13,7 @@ extension ContentViewModel {
         let bitRate: AudioBitRateOption
     }
 
+    static let maxPersistedSourceSettingsEntries = 200
     static let videoSourceSettingsStorageKey = PersistedSettingsState().videoStorageKey
     static let imageSourceSettingsStorageKey = PersistedSettingsState().imageStorageKey
     static let audioSourceSettingsStorageKey = PersistedSettingsState().audioStorageKey
@@ -113,8 +114,30 @@ extension ContentViewModel {
         guard settingsBySourceID[sourceID] != updatedSettings else { return }
 
         settingsBySourceID[sourceID] = updatedSettings
+        if settingsBySourceID.count > Self.maxPersistedSourceSettingsEntries {
+            let overflow = settingsBySourceID.count - Self.maxPersistedSourceSettingsEntries
+            let removableKeys = settingsBySourceID.keys
+                .filter { $0 != sourceID }
+                .sorted()
+                .prefix(overflow)
+            for key in removableKeys {
+                settingsBySourceID.removeValue(forKey: key)
+            }
+        }
         self[keyPath: settingsKeyPath] = settingsBySourceID
         savePersistedSettings()
+    }
+
+    static func flushPersistedSettingsSync<Settings, Persisted: Encodable>(
+        settingsBySourceID: [String: Settings],
+        mapToPersisted: (Settings) -> Persisted,
+        storageKey: String
+    ) {
+        guard !settingsBySourceID.isEmpty else { return }
+        let persisted = settingsBySourceID.mapValues(mapToPersisted)
+        if let data = try? JSONEncoder().encode(persisted) {
+            UserDefaults.standard.set(data, forKey: storageKey)
+        }
     }
 
     func savePersistedSourceSettings<Settings: Equatable, Persisted: Encodable>(
