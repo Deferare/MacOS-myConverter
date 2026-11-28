@@ -3,14 +3,16 @@ import SwiftUI
 struct ConverterControlBackground: View {
     let isDisabled: Bool
     @Environment(\.converterSettingMetrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let base: Color = colorScheme == .dark ? .white : .primary
         RoundedRectangle(cornerRadius: metrics.controlCornerRadius, style: .continuous)
             .fill(
                 LinearGradient(
                     colors: [
-                        .white.opacity(isDisabled ? 0.03 : 0.09),
-                        .white.opacity(isDisabled ? 0.02 : 0.05)
+                        base.opacity(isDisabled ? 0.03 : (colorScheme == .dark ? 0.09 : 0.07)),
+                        base.opacity(isDisabled ? 0.02 : (colorScheme == .dark ? 0.05 : 0.04))
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
@@ -18,15 +20,17 @@ struct ConverterControlBackground: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: metrics.controlCornerRadius, style: .continuous)
-                    .stroke(.white.opacity(isDisabled ? 0.05 : 0.12), lineWidth: 1)
+                    .stroke(base.opacity(isDisabled ? 0.05 : (colorScheme == .dark ? 0.12 : 0.14)), lineWidth: 1)
             )
     }
 }
 
 private struct ConverterRowDivider: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         Rectangle()
-            .fill(.white.opacity(0.08))
+            .fill((colorScheme == .dark ? Color.white : Color.primary).opacity(colorScheme == .dark ? 0.08 : 0.10))
             .frame(height: 1)
     }
 }

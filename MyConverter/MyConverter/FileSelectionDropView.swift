@@ -4,15 +4,20 @@ import SwiftUI
 struct ConverterInputAreaBackground: View {
     let isDropTargeted: Bool
     let usesDashedBorder: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     private let cornerRadius: CGFloat = 24
+
+    private var surfaceBaseColor: Color {
+        colorScheme == .dark ? .white : .primary
+    }
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius)
             .fill(
                 LinearGradient(
                     colors: [
-                        isDropTargeted ? Color.accentColor.opacity(0.10) : .white.opacity(0.05),
+                        isDropTargeted ? Color.accentColor.opacity(0.10) : surfaceBaseColor.opacity(0.05),
                         isDropTargeted ? Color.accentColor.opacity(0.03) : .clear
                     ],
                     startPoint: .topLeading,
@@ -28,7 +33,7 @@ struct ConverterInputAreaBackground: View {
             .overlay {
                 if isDropTargeted {
                     RoundedRectangle(cornerRadius: cornerRadius)
-                        .stroke(.white.opacity(0.10), lineWidth: 1)
+                        .stroke(surfaceBaseColor.opacity(0.10), lineWidth: 1)
                 }
             }
     }
@@ -39,9 +44,22 @@ struct DropFileView: View {
     let placeholder: String
     let fileDropAreaHeight: CGFloat
     let action: () -> Void
+    @State private var hasPushedPointingCursor = false
 
     private var decorativeGlass: Glass {
         Glass.regular.interactive(false)
+    }
+
+    private func setPointingCursor(_ active: Bool) {
+        if active {
+            guard !hasPushedPointingCursor else { return }
+            NSCursor.pointingHand.push()
+            hasPushedPointingCursor = true
+        } else {
+            guard hasPushedPointingCursor else { return }
+            NSCursor.pop()
+            hasPushedPointingCursor = false
+        }
     }
 
     var body: some View {
@@ -87,11 +105,10 @@ struct DropFileView: View {
             action()
         }
         .onHover { isHovering in
-            if isHovering {
-                NSCursor.pointingHand.push()
-            } else {
-                NSCursor.pop()
-            }
+            setPointingCursor(isHovering)
+        }
+        .onDisappear {
+            setPointingCursor(false)
         }
         .scaleEffect(isDropTargeted ? 1.005 : 1.0)
         .animation(.spring(response: 0.35, dampingFraction: 0.7), value: isDropTargeted)

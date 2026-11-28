@@ -26,19 +26,22 @@ extension ContentViewModel {
                 )
             }
 
+            let workingOutputURL = preparedSource.workingOutputURL
             defer {
-                BatchConversionSupport.cleanupWorkingOutputIfNeeded(
-                    preparedSource.workingOutputURL
-                )
+                Task.detached(priority: .utility) {
+                    BatchConversionSupport.cleanupWorkingOutputIfNeeded(workingOutputURL)
+                }
             }
 
             let output = try await runConversion()
             try Task.checkCancellation()
 
-            let savedURL = try BatchConversionSupport.savePreparedConvertedOutput(
-                from: output,
-                preparedSource: preparedSource
-            )
+            let savedURL = try await throwingDetachedTaskValue(priority: .userInitiated) {
+                try BatchConversionSupport.savePreparedConvertedOutput(
+                    from: output,
+                    preparedSource: preparedSource
+                )
+            }
             return .saved(savedURL)
         }
     }

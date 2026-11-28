@@ -89,6 +89,14 @@ struct UnifiedFileListView: View {
         .frame(height: layout.populatedListHeight)
         .background(ConverterInputAreaBackground(isDropTargeted: isDropTargeted, usesDashedBorder: false))
         .clipShape(RoundedRectangle(cornerRadius: 24))
+        .onChange(of: state.isConverting) { _, isConverting in
+            if isConverting {
+                draggedSelectedFileURL = nil
+            }
+        }
+        .onDisappear {
+            draggedSelectedFileURL = nil
+        }
     }
 
     private func makeRowDescriptors() -> [UnifiedFileListRowDescriptor] {

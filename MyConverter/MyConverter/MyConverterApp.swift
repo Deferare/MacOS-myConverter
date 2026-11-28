@@ -9,6 +9,12 @@ import SwiftUI
 
 @main
 struct MyConverterApp: App {
+    init() {
+        Task.detached(priority: .utility) {
+            OutputPathUtilities.cleanupOrphanedWorkingFiles()
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

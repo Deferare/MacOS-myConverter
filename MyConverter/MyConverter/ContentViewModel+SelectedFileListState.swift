@@ -15,6 +15,7 @@ extension ContentViewModel {
         let isConverting: Bool
         let currentBatchIndex: Int
         let currentItemProgress: Double
+        private let currentConvertingSourceID: String?
 
         init(
             selectedURLs: [URL],
@@ -30,6 +31,13 @@ extension ContentViewModel {
             self.isConverting = isConverting
             self.currentBatchIndex = currentBatchIndex
             self.currentItemProgress = currentItemProgress
+            self.currentConvertingSourceID = Self.resolveCurrentConvertingSourceID(
+                selectedURLs: selectedURLs,
+                outputURLsBySourceID: outputURLsBySourceID,
+                processedSourceIDs: processedSourceIDs,
+                isConverting: isConverting,
+                currentBatchIndex: currentBatchIndex
+            )
         }
 
         func rowStatus(for url: URL) -> RowStatus {
@@ -52,25 +60,34 @@ extension ContentViewModel {
             return .pending
         }
 
-        private var currentConvertingSourceID: String? {
+        private static func resolveCurrentConvertingSourceID(
+            selectedURLs: [URL],
+            outputURLsBySourceID: [String: URL],
+            processedSourceIDs: Set<String>,
+            isConverting: Bool,
+            currentBatchIndex: Int
+        ) -> String? {
             guard isConverting, currentBatchIndex > 0 else {
                 return nil
             }
 
+            let targetRemainingIndex = currentBatchIndex - 1
             let completedBeforeCurrentRunSourceIDs = Set(outputURLsBySourceID.keys)
                 .subtracting(processedSourceIDs)
-            let activeBatchSourceURLs = selectedURLs.filter { sourceURL in
-                !completedBeforeCurrentRunSourceIDs.contains(
-                    ContentViewModelSupport.sourceIdentifier(for: sourceURL)
-                )
+
+            var activeIndex = 0
+            for sourceURL in selectedURLs {
+                let sourceID = ContentViewModelSupport.sourceIdentifier(for: sourceURL)
+                guard !completedBeforeCurrentRunSourceIDs.contains(sourceID) else {
+                    continue
+                }
+                if activeIndex == targetRemainingIndex {
+                    return sourceID
+                }
+                activeIndex += 1
             }
 
-            let remainingIndex = currentBatchIndex - 1
-            guard activeBatchSourceURLs.indices.contains(remainingIndex) else {
-                return nil
-            }
-
-            return ContentViewModelSupport.sourceIdentifier(for: activeBatchSourceURLs[remainingIndex])
+            return nil
         }
 
         init(snapshot: ContentViewModel.MediaStateSnapshot) {

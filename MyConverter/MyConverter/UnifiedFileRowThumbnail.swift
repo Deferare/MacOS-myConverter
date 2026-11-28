@@ -2,6 +2,7 @@
 import AppKit
 import QuickLookThumbnailing
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct UnifiedFileRowThumbnailView: View {
     let sourceURL: URL
@@ -9,6 +10,7 @@ struct UnifiedFileRowThumbnailView: View {
     let cornerRadius: CGFloat
     let borderOpacity: CGFloat
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var thumbnailImage: NSImage?
 
     init(
@@ -22,8 +24,21 @@ struct UnifiedFileRowThumbnailView: View {
         self.cornerRadius = cornerRadius
         self.borderOpacity = borderOpacity
         _thumbnailImage = State(
-            initialValue: UnifiedFileThumbnailGenerator.fallbackIcon(for: sourceURL, size: size)
+            initialValue: UnifiedFileThumbnailGenerator.cachedThumbnail(for: sourceURL)
+                ?? UnifiedFileThumbnailGenerator.cachedFallbackIcon(for: sourceURL, size: size)
         )
+    }
+
+    private var strokeColor: Color {
+        colorScheme == .dark
+            ? .white.opacity(borderOpacity)
+            : .primary.opacity(borderOpacity)
+    }
+
+    private var placeholderFillColor: Color {
+        colorScheme == .dark
+            ? .white.opacity(0.05)
+            : .primary.opacity(0.06)
     }
 
     var body: some View {
@@ -48,17 +63,17 @@ struct UnifiedFileRowThumbnailView: View {
                 cornerRadius: cornerRadius,
                 style: .continuous
             )
-            .stroke(.white.opacity(borderOpacity), lineWidth: 1)
+            .stroke(strokeColor, lineWidth: 1)
         )
         .task(id: sourceURL.path) {
-            loadThumbnail()
+            await loadThumbnail()
         }
     }
 
     private var placeholderThumbnail: some View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(.white.opacity(0.05))
+                .fill(placeholderFillColor)
 
             Image(systemName: "doc")
                 .font(.caption.weight(.semibold))
@@ -66,37 +81,85 @@ struct UnifiedFileRowThumbnailView: View {
         }
     }
 
-    private func loadThumbnail() {
+    private func loadThumbnail() async {
         if let cachedThumbnail = UnifiedFileThumbnailGenerator.cachedThumbnail(for: sourceURL) {
             thumbnailImage = cachedThumbnail
             return
         }
 
-        let sourcePath = sourceURL.path
-        UnifiedFileThumbnailGenerator.generateThumbnail(for: sourceURL, size: size) { image in
-            guard sourceURL.path == sourcePath else { return }
-            thumbnailImage = image
+        if let icon = UnifiedFileThumbnailGenerator.cachedFallbackIcon(for: sourceURL, size: size) {
+            thumbnailImage = icon
+        }
+
+        if let generated = await UnifiedFileThumbnailGenerator.generateThumbnail(
+            for: sourceURL,
+            size: size
+        ) {
+            guard !Task.isCancelled else { return }
+            thumbnailImage = generated
         }
     }
 }
 
 private enum UnifiedFileThumbnailGenerator {
-    private static let cache = NSCache<NSString, NSImage>()
+    nonisolated(unsafe) private static let cache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 120
+        cache.totalCostLimit = 24 * 1024 * 1024
+        return cache
+    }()
 
-    static func cachedThumbnail(for url: URL) -> NSImage? {
-        cache.object(forKey: cacheKey(for: url))
+    nonisolated(unsafe) private static let fallbackIconCache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 64
+        return cache
+    }()
+
+    private final class ContinuationGuard: @unchecked Sendable {
+        private let lock = NSLock()
+        nonisolated(unsafe) private var didResume = false
+
+        nonisolated init() {}
+
+        nonisolated func claimResume() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !didResume else { return false }
+            didResume = true
+            return true
+        }
+    }
+
+    nonisolated static func cachedThumbnail(for url: URL) -> NSImage? {
+        cache.object(forKey: url.path as NSString)
+    }
+
+    static func cachedFallbackIcon(for url: URL, size: CGSize) -> NSImage? {
+        let ext = url.pathExtension.lowercased()
+        let key = "\(ext)|\(Int(size.width))x\(Int(size.height))" as NSString
+        if let cached = fallbackIconCache.object(forKey: key) {
+            return cached
+        }
+
+        let contentType = ext.isEmpty
+            ? UTType.data
+            : (UTType(filenameExtension: ext) ?? .data)
+        let image = NSWorkspace.shared.icon(for: contentType)
+        image.size = NSSize(width: size.width, height: size.height)
+        fallbackIconCache.setObject(image, forKey: key)
+        return image
     }
 
     static func generateThumbnail(
         for url: URL,
-        size: CGSize,
-        completion: @escaping (NSImage) -> Void
-    ) {
-        let cacheKey = cacheKey(for: url)
-        if let cachedImage = cache.object(forKey: cacheKey) {
-            completion(cachedImage)
-            return
+        size: CGSize
+    ) async -> NSImage? {
+        let keyString = url.path
+        if let cachedImage = cache.object(forKey: keyString as NSString) {
+            return cachedImage
         }
+
+        guard !Task.isCancelled else { return nil }
 
         let pointSize = NSSize(width: size.width, height: size.height)
         let scale = NSScreen.main?.backingScaleFactor ?? 2
@@ -107,37 +170,29 @@ private enum UnifiedFileThumbnailGenerator {
             representationTypes: .thumbnail
         )
         let shouldStopAccessing = url.startAccessingSecurityScopedResource()
+        let resumeGuard = ContinuationGuard()
 
-        QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { representation, _ in
-            defer {
-                if shouldStopAccessing {
-                    url.stopAccessingSecurityScopedResource()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<NSImage?, Never>) in
+                QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { representation, _ in
+                    if shouldStopAccessing {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                    guard resumeGuard.claimResume() else { return }
+
+                    if let cgImage = representation?.cgImage {
+                        let image = NSImage(cgImage: cgImage, size: pointSize)
+                        let cost = max(1, cgImage.bytesPerRow * cgImage.height)
+                        cache.setObject(image, forKey: keyString as NSString, cost: cost)
+                        continuation.resume(returning: image)
+                    } else {
+                        continuation.resume(returning: nil)
+                    }
                 }
             }
-
-            let image: NSImage
-            if let cgImage = representation?.cgImage {
-                image = NSImage(cgImage: cgImage, size: pointSize)
-            } else {
-                image = fallbackIcon(for: url, size: size)
-            }
-
-            cache.setObject(image, forKey: cacheKey)
-
-            DispatchQueue.main.async {
-                completion(image)
-            }
+        } onCancel: {
+            QLThumbnailGenerator.shared.cancel(request)
         }
-    }
-
-    static func fallbackIcon(for url: URL, size: CGSize) -> NSImage {
-        let image = NSWorkspace.shared.icon(forFile: url.path)
-        image.size = NSSize(width: size.width, height: size.height)
-        return image
-    }
-
-    private static func cacheKey(for url: URL) -> NSString {
-        url.path as NSString
     }
 }
 #endif

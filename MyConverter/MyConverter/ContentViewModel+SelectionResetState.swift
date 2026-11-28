@@ -2,11 +2,14 @@ import Foundation
 
 extension ContentViewModel.MediaKind {
     func resetConversionOutputs(in viewModel: ContentViewModel) {
-        setConvertedURL(nil, in: viewModel)
-        setConvertedURLs([], in: viewModel)
-        setConvertedOutputURLsBySourceID([:], in: viewModel)
-        setProcessedSourceIDs([], in: viewModel)
-        setConversionErrorMessage(nil, in: viewModel)
+        switch self {
+        case .video:
+            viewModel.updateState(\.videoRuntimeState) { $0.media.resetConversionOutputs() }
+        case .image:
+            viewModel.updateState(\.imageRuntimeState) { $0.media.resetConversionOutputs() }
+        case .audio:
+            viewModel.updateState(\.audioRuntimeState) { $0.media.resetConversionOutputs() }
+        }
     }
 
     func resetCompatibilityState(
@@ -17,11 +20,20 @@ extension ContentViewModel.MediaKind {
             resetCompatibilityMetadata(in: viewModel)
         }
 
-        setCompatibilityMessages(
-            warningMessage: nil,
-            errorMessage: nil,
-            in: viewModel
-        )
+        switch self {
+        case .video:
+            viewModel.updateState(\.videoRuntimeState) {
+                $0.media.setCompatibilityMessages(warning: nil, error: nil)
+            }
+        case .image:
+            viewModel.updateState(\.imageRuntimeState) {
+                $0.media.setCompatibilityMessages(warning: nil, error: nil)
+            }
+        case .audio:
+            viewModel.updateState(\.audioRuntimeState) {
+                $0.media.setCompatibilityMessages(warning: nil, error: nil)
+            }
+        }
     }
 
     func resetSelectionCompatibilityState(in viewModel: ContentViewModel) {
@@ -32,11 +44,20 @@ extension ContentViewModel.MediaKind {
         in viewModel: ContentViewModel,
         resetBatchState: Bool
     ) {
-        setAnalyzing(false, in: viewModel)
-
-        guard resetBatchState else { return }
-        setCurrentBatchIndex(0, in: viewModel)
-        setTotalBatchCount(0, in: viewModel)
+        switch self {
+        case .video:
+            viewModel.updateState(\.videoRuntimeState) {
+                $0.media.clearActivityState(resetBatchState: resetBatchState)
+            }
+        case .image:
+            viewModel.updateState(\.imageRuntimeState) {
+                $0.media.clearActivityState(resetBatchState: resetBatchState)
+            }
+        case .audio:
+            viewModel.updateState(\.audioRuntimeState) {
+                $0.media.clearActivityState(resetBatchState: resetBatchState)
+            }
+        }
     }
 
     func restoreIdleState(

@@ -5,21 +5,23 @@ import UniformTypeIdentifiers
 
 struct ConverterPanelCard<Content: View>: View {
     let content: Content
+    @Environment(\.colorScheme) private var colorScheme
 
     init(@ViewBuilder content: () -> Content) {
         self.content = content()
     }
 
     var body: some View {
+        let base: Color = colorScheme == .dark ? .white : .primary
         content
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(.white.opacity(0.05))
+                    .fill(base.opacity(colorScheme == .dark ? 0.05 : 0.04))
                     .overlay(
                         RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .stroke(.white.opacity(0.10), lineWidth: 1)
+                            .stroke(base.opacity(colorScheme == .dark ? 0.10 : 0.12), lineWidth: 1)
                     )
             )
     }

@@ -6,8 +6,14 @@ struct IPadMediaConverterView: View {
     let kind: ContentViewModel.MediaKind
     @ObservedObject var viewModel: ContentViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isDropTargeted = false
     @State private var draggedSelectedFileURL: URL?
+
+    private var panelBorderColor: Color {
+        (colorScheme == .dark ? Color.white : Color.primary)
+            .opacity(colorScheme == .dark ? 0.10 : 0.12)
+    }
 
     private var renderState: ContentViewModel.ConverterRenderState {
         kind.converterRenderState(in: viewModel)
@@ -99,7 +105,7 @@ struct IPadMediaConverterView: View {
         .background(IPadMediaConverterPanelBackground(tint: kind.liquidGlassTint))
         .overlay(
             RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
-                .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : .white.opacity(0.10), lineWidth: isDropTargeted ? 2 : 1)
+                .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : panelBorderColor, lineWidth: isDropTargeted ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
@@ -138,7 +144,7 @@ struct IPadMediaConverterView: View {
         .background(IPadMediaConverterPanelBackground(tint: kind.liquidGlassTint))
         .overlay(
             RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
-                .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : .white.opacity(0.10), lineWidth: isDropTargeted ? 2 : 1)
+                .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : panelBorderColor, lineWidth: isDropTargeted ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
@@ -168,7 +174,7 @@ struct IPadMediaConverterView: View {
         .background(IPadMediaConverterPanelBackground(tint: kind.liquidGlassTint))
         .overlay(
             RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
-                .stroke(.white.opacity(0.10), lineWidth: 1)
+                .stroke(panelBorderColor, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
         .converterSettingMetrics(settingMetrics)

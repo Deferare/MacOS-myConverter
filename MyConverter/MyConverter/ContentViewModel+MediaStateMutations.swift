@@ -5,15 +5,20 @@ extension ContentViewModel.MediaKind {
         in viewModel: ContentViewModel,
         preserveCompletedOutputs: Bool = false
     ) {
-        setConverting(true, in: viewModel)
-        if !preserveCompletedOutputs {
-            setConvertedURL(nil, in: viewModel)
-            setConvertedURLs([], in: viewModel)
-            setConvertedOutputURLsBySourceID([:], in: viewModel)
+        switch self {
+        case .video:
+            viewModel.updateState(\.videoRuntimeState) {
+                $0.media.prepareForConversionStart(preserveCompletedOutputs: preserveCompletedOutputs)
+            }
+        case .image:
+            viewModel.updateState(\.imageRuntimeState) {
+                $0.media.prepareForConversionStart(preserveCompletedOutputs: preserveCompletedOutputs)
+            }
+        case .audio:
+            viewModel.updateState(\.audioRuntimeState) {
+                $0.media.prepareForConversionStart(preserveCompletedOutputs: preserveCompletedOutputs)
+            }
         }
-        setProcessedSourceIDs([], in: viewModel)
-        setConversionErrorMessage(nil, in: viewModel)
-        setProgress(0, in: viewModel)
     }
 
     func appendConvertedOutput(
@@ -22,15 +27,31 @@ extension ContentViewModel.MediaKind {
         in viewModel: ContentViewModel
     ) {
         let sourceID = viewModel.sourceIdentifier(for: sourceURL)
-        setConvertedURL(outputURL, in: viewModel)
+        switch self {
+        case .video:
+            viewModel.updateState(\.videoRuntimeState) {
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+            }
+        case .image:
+            viewModel.updateState(\.imageRuntimeState) {
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+            }
+        case .audio:
+            viewModel.updateState(\.audioRuntimeState) {
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+            }
+        }
+    }
 
-        var convertedURLs = convertedURLs(in: viewModel)
-        convertedURLs.append(outputURL)
-        setConvertedURLs(convertedURLs, in: viewModel)
-
-        var convertedOutputURLsBySourceID = convertedOutputURLsBySourceID(in: viewModel)
-        convertedOutputURLsBySourceID[sourceID] = outputURL
-        setConvertedOutputURLsBySourceID(convertedOutputURLsBySourceID, in: viewModel)
+    func finishConversionState(in viewModel: ContentViewModel) {
+        switch self {
+        case .video:
+            viewModel.updateState(\.videoRuntimeState) { $0.media.finishConversion() }
+        case .image:
+            viewModel.updateState(\.imageRuntimeState) { $0.media.finishConversion() }
+        case .audio:
+            viewModel.updateState(\.audioRuntimeState) { $0.media.finishConversion() }
+        }
     }
 
     func markProcessedSource(_ sourceURL: URL, in viewModel: ContentViewModel) {

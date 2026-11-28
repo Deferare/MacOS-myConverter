@@ -6,8 +6,10 @@ struct IPadFileRowSourceSection: View {
     let url: URL
     let order: Int
     let thumbnailProvider: any ThumbnailProvider
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let base: Color = colorScheme == .dark ? .white : .primary
         HStack(spacing: IPadFileRowStyle.Metrics.titleSpacing) {
             Text("\(order)")
                 .font(.system(.caption2, design: .monospaced).weight(.semibold))
@@ -16,10 +18,10 @@ struct IPadFileRowSourceSection: View {
                 .padding(.vertical, IPadFileRowStyle.Metrics.badgeVerticalPadding)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(.white.opacity(0.06))
+                        .fill(base.opacity(0.06))
                         .overlay(
                             Capsule(style: .continuous)
-                                .stroke(.white.opacity(0.08), lineWidth: 1)
+                                .stroke(base.opacity(colorScheme == .dark ? 0.08 : 0.12), lineWidth: 1)
                         )
                 )
                 .fixedSize(horizontal: true, vertical: false)
@@ -95,7 +97,12 @@ struct IPadThumbnailView: View {
     let url: URL
     let provider: any ThumbnailProvider
     let fallbackSystemImage: String
+    @Environment(\.colorScheme) private var colorScheme
     @State private var cgImage: CGImage?
+
+    private var surfaceBase: Color {
+        colorScheme == .dark ? .white : .primary
+    }
 
     var body: some View {
         Group {
@@ -116,7 +123,7 @@ struct IPadThumbnailView: View {
                 cornerRadius: IPadFileRowStyle.Metrics.thumbnailCornerRadius,
                 style: .continuous
             )
-            .fill(.white.opacity(0.05))
+            .fill(surfaceBase.opacity(0.05))
         )
         .clipShape(
             RoundedRectangle(
@@ -129,14 +136,14 @@ struct IPadThumbnailView: View {
                 cornerRadius: IPadFileRowStyle.Metrics.thumbnailCornerRadius,
                 style: .continuous
             )
-            .stroke(.white.opacity(IPadFileRowStyle.Metrics.thumbnailBorderOpacity), lineWidth: 1)
+            .stroke(surfaceBase.opacity(IPadFileRowStyle.Metrics.thumbnailBorderOpacity), lineWidth: 1)
         )
         .task(id: url) {
             cgImage = await provider.makeThumbnail(
                 for: url,
                 size: CGSize(
-                    width: IPadFileRowStyle.Metrics.thumbnailWidth * 2,
-                    height: IPadFileRowStyle.Metrics.thumbnailHeight * 2
+                    width: IPadFileRowStyle.Metrics.thumbnailWidth,
+                    height: IPadFileRowStyle.Metrics.thumbnailHeight
                 )
             )
         }
@@ -148,7 +155,7 @@ struct IPadThumbnailView: View {
                 cornerRadius: IPadFileRowStyle.Metrics.thumbnailCornerRadius,
                 style: .continuous
             )
-            .fill(.white.opacity(0.05))
+            .fill(surfaceBase.opacity(0.05))
 
             Image(systemName: fallbackSystemImage)
                 .font(.caption.weight(.semibold))

@@ -4,7 +4,10 @@ import SwiftUI
 @main
 struct MyConverteriPadApp: App {
     init() {
-        ContentViewModel.cleanupOrphanedTemporaryImports()
+        Task.detached(priority: .utility) {
+            OutputPathUtilities.cleanupOrphanedWorkingFiles()
+            ContentViewModel.cleanupOrphanedTemporaryImports()
+        }
     }
 
     var body: some Scene {

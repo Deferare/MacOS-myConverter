@@ -8,6 +8,7 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
     let showsDivider: Bool
     let label: (Option) -> String
     @Environment(\.converterSettingMetrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
 
     init(
         _ title: String,
@@ -63,7 +64,10 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
 
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(isDisabled ? 0.42 : 0.68))
+                        .foregroundStyle(
+                            (colorScheme == .dark ? Color.white : Color.primary)
+                                .opacity(isDisabled ? 0.42 : 0.68)
+                        )
                 }
                 .padding(.horizontal, metrics.controlHorizontalPadding)
                 .padding(.vertical, metrics.controlVerticalPadding)

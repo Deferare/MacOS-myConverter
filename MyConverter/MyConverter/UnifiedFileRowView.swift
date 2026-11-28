@@ -4,6 +4,7 @@ struct UnifiedFileRowView: View, Equatable {
     let sourceURL: URL
     let order: Int
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
+    @Environment(\.colorScheme) private var colorScheme
     @State private var displayedCompletedOutputURL: URL?
     @State private var completionAccessoryRevealTask: Task<Void, Never>?
 
@@ -68,6 +69,12 @@ struct UnifiedFileRowView: View, Equatable {
         .background(UnifiedFileRowBackground())
         .animation(visibilityTransitionAnimation, value: rowStatus.showsProgressBar)
         .animation(visibilityTransitionAnimation, value: showsCompletedActions)
+        .onAppear {
+            if let outputURL = rowStatus.completedOutputURL,
+               displayedCompletedOutputURL != outputURL {
+                showCompletedActionsImmediately(for: outputURL)
+            }
+        }
         .onDisappear {
             cancelCompletionAccessoryReveal()
         }
@@ -109,15 +116,15 @@ struct UnifiedFileRowView: View, Equatable {
     }
 
     private var actionLabelColor: Color {
-        .white.opacity(0.82)
+        colorScheme == .dark ? .white.opacity(0.82) : .primary.opacity(0.85)
     }
 
     private var actionButtonFillColor: Color {
-        .white.opacity(0.08)
+        colorScheme == .dark ? .white.opacity(0.08) : .primary.opacity(0.07)
     }
 
     private var actionButtonBorderColor: Color {
-        .white.opacity(0.06)
+        colorScheme == .dark ? .white.opacity(0.06) : .primary.opacity(0.12)
     }
 
     private func cancelCompletionAccessoryReveal() {

@@ -88,10 +88,15 @@ extension ContentViewModel {
             }
         }
 
+        let runtimeProvider = services.ffmpegRuntimeProvider
+        let ffmpegContext = await detachedTaskValue(priority: .userInitiated) {
+            VideoConversionEngine.makeFFmpegExecutionContext(
+                using: runtimeProvider
+            )
+        }
+
         return Self.makeBatchExecutionEnvironment(
-            videoFFmpegContext: VideoConversionEngine.makeFFmpegExecutionContext(
-                using: services.ffmpegRuntimeProvider
-            ),
+            videoFFmpegContext: ffmpegContext,
             preparedVideoSources: [preparedSource.sourceID: preparedContext]
         )
     }

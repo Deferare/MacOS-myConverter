@@ -13,7 +13,14 @@ extension ImageConversionEngine {
                 -1,
                 "FFmpeg introspection did not produce a result."
             ),
-            build: { try buildFFmpegIntrospection(using: runtime) },
+            build: {
+                try FFmpegParsingSupport.loadOrBuildIntrospection(
+                    scope: "image",
+                    runtime: runtime
+                ) {
+                    try buildFFmpegIntrospection(using: runtime)
+                }
+            },
             storeCachedValue: { introspectionCache[cacheKey] = $0 }
         )
     }

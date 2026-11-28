@@ -2,8 +2,14 @@ import Foundation
 
 extension ContentViewModel.MediaKind {
     func resetCancelledConversionState(in viewModel: ContentViewModel) {
-        setProgress(0, in: viewModel)
-        setConversionErrorMessage(nil, in: viewModel)
+        switch self {
+        case .video:
+            viewModel.updateState(\.videoRuntimeState) { $0.media.resetCancelledConversion() }
+        case .image:
+            viewModel.updateState(\.imageRuntimeState) { $0.media.resetCancelledConversion() }
+        case .audio:
+            viewModel.updateState(\.audioRuntimeState) { $0.media.resetCancelledConversion() }
+        }
     }
 
     func performManagedConversionExecution(
@@ -14,9 +20,7 @@ extension ContentViewModel.MediaKind {
     ) async {
         do {
             defer {
-                setConverting(false, in: viewModel)
-                setCurrentBatchIndex(0, in: viewModel)
-                setTotalBatchCount(0, in: viewModel)
+                finishConversionState(in: viewModel)
             }
             try Task.checkCancellation()
             try await operation()

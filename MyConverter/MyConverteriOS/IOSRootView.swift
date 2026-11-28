@@ -29,25 +29,13 @@ struct IOSRootView: View {
     }
 
     var body: some View {
-        IOSLayoutReader { layout in
-            Group {
-                switch layout {
-                case .compact:
-                    IOSCompactRootContent(
-                        viewModel: viewModel,
-                        selectedTab: $selectedTab
-                    )
-                case .regular:
-                    IOSRegularRootContent(
-                        viewModel: viewModel,
-                        selectedTab: $selectedTab
-                    )
-                }
-            }
-            .task(id: selectedTab) {
-                if let kind = selectedTab.mediaKind {
-                    kind.scheduleCapabilityBootstrap(in: viewModel)
-                }
+        IOSRegularRootContent(
+            viewModel: viewModel,
+            selectedTab: $selectedTab
+        )
+        .task(id: selectedTab) {
+            if let kind = selectedTab.mediaKind {
+                kind.scheduleCapabilityBootstrap(in: viewModel)
             }
         }
         .fileImporter(

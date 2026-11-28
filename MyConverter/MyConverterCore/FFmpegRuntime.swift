@@ -5,7 +5,7 @@ struct FFmpegCommandResult: Sendable {
     let output: String
 }
 
-struct FFmpegIntrospection: Sendable {
+nonisolated struct FFmpegIntrospection: Sendable, Codable {
     let videoEncoders: Set<String>
     let audioEncoders: Set<String>
     let muxers: Set<String>
@@ -29,7 +29,7 @@ protocol FFmpegRuntime: Sendable {
     nonisolated func runCommandSync(arguments: [String]) -> FFmpegCommandResult
 }
 
-protocol FFmpegRuntimeProviding {
+protocol FFmpegRuntimeProviding: Sendable {
     nonisolated func makeRuntime() -> (any FFmpegRuntime)?
 }
 

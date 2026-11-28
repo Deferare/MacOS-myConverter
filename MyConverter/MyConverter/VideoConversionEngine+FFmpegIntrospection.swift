@@ -13,7 +13,14 @@ extension VideoConversionEngine {
                 -1,
                 "FFmpeg introspection did not produce a result."
             ),
-            build: { try buildFFmpegIntrospection(using: runtime) },
+            build: {
+                try FFmpegParsingSupport.loadOrBuildIntrospection(
+                    scope: "video",
+                    runtime: runtime
+                ) {
+                    try buildFFmpegIntrospection(using: runtime)
+                }
+            },
             storeCachedValue: { ffmpegIntrospectionCache[cacheKey] = $0 }
         )
     }

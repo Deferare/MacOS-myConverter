@@ -89,12 +89,15 @@ struct UnifiedFileRowStatusIndicator: View {
 }
 
 struct UnifiedFileRowBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let base: Color = colorScheme == .dark ? .white : .primary
         RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(.white.opacity(0.06))
+            .fill(base.opacity(colorScheme == .dark ? 0.06 : 0.05))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(.white.opacity(0.10), lineWidth: 1)
+                    .stroke(base.opacity(colorScheme == .dark ? 0.10 : 0.12), lineWidth: 1)
             )
     }
 }

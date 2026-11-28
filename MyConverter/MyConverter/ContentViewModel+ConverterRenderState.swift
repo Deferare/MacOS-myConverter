@@ -68,7 +68,7 @@ extension ContentViewModel {
         ) {
             let selectedFileCount = snapshot.selectedFileCount
             let convertedCount = snapshot.convertedURLs.count
-            let resolvedStatusMessage = Self.resolvedStatusMessage(
+            let resolvedStatus = Self.resolvedStatus(
                 selectedFileCount: selectedFileCount,
                 convertedCount: convertedCount,
                 isConverting: snapshot.isConverting,
@@ -83,28 +83,29 @@ extension ContentViewModel {
             )
             inputHeaderState = ConverterInputHeaderState(
                 snapshot: snapshot,
-                statusMessage: resolvedStatusMessage,
-                statusLevel: status.level,
+                statusMessage: resolvedStatus.message,
+                statusLevel: resolvedStatus.level,
                 progressText: snapshot.progressText
             )
             selectedFileListState = SelectedFileListState(snapshot: snapshot)
         }
 
-        private static func resolvedStatusMessage(
+        private static func resolvedStatus(
             selectedFileCount: Int,
             convertedCount: Int,
             isConverting: Bool,
             status: (message: String, level: ConversionStatusLevel)
-        ) -> String {
+        ) -> (message: String, level: ConversionStatusLevel) {
             if selectedFileCount == 0 {
-                return "Import files to begin."
+                return ("Import files to begin.", .normal)
             }
 
             if convertedCount > 0 && !isConverting && status.level != .error {
-                return convertedCount == 1 ? "Conversion complete." : "\(convertedCount) files converted."
+                let message = convertedCount == 1 ? "Conversion complete." : "\(convertedCount) files converted."
+                return (message, .normal)
             }
 
-            return status.message
+            return status
         }
     }
 }

@@ -26,6 +26,56 @@ extension ContentViewModel {
         init(availableOutputFormats: [Format]) {
             self.availableOutputFormats = availableOutputFormats
         }
+
+        mutating func prepareForConversionStart(preserveCompletedOutputs: Bool) {
+            isConverting = true
+            if !preserveCompletedOutputs {
+                convertedURL = nil
+                convertedURLs = []
+                convertedOutputURLsBySourceID = [:]
+            }
+            processedSourceIDs = []
+            conversionErrorMessage = nil
+            conversionProgress = 0
+        }
+
+        mutating func appendConvertedOutput(_ outputURL: URL, sourceID: String) {
+            convertedURL = outputURL
+            convertedURLs.append(outputURL)
+            convertedOutputURLsBySourceID[sourceID] = outputURL
+        }
+
+        mutating func resetConversionOutputs() {
+            convertedURL = nil
+            convertedURLs = []
+            convertedOutputURLsBySourceID = [:]
+            processedSourceIDs = []
+            conversionErrorMessage = nil
+        }
+
+        mutating func finishConversion() {
+            isConverting = false
+            currentBatchIndex = 0
+            totalBatchCount = 0
+        }
+
+        mutating func resetCancelledConversion() {
+            conversionProgress = 0
+            conversionErrorMessage = nil
+        }
+
+        mutating func setCompatibilityMessages(warning: String?, error: String?) {
+            sourceCompatibilityWarningMessage = warning
+            sourceCompatibilityErrorMessage = error
+        }
+
+        mutating func clearActivityState(resetBatchState: Bool) {
+            isAnalyzingSource = false
+            if resetBatchState {
+                currentBatchIndex = 0
+                totalBatchCount = 0
+            }
+        }
     }
 
     struct VideoRuntimeState: Equatable {

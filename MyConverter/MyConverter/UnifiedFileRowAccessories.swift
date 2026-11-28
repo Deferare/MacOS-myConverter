@@ -65,13 +65,24 @@ struct UnifiedFileRowStatusPlaceholderView: View {
 }
 
 struct HoverScaleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HoverScaleButtonBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed
+        )
+    }
+}
+
+private struct HoverScaleButtonBody<Label: View>: View {
+    let label: Label
+    let isPressed: Bool
     @State private var isHovered = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : (isHovered ? 1.04 : 1.0))
+    var body: some View {
+        label
+            .scaleEffect(isPressed ? 0.94 : (isHovered ? 1.04 : 1.0))
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHovered)
-            .animation(.spring(response: 0.2, dampingFraction: 0.8), value: configuration.isPressed)
+            .animation(.spring(response: 0.2, dampingFraction: 0.8), value: isPressed)
             .onHover { hovering in
                 withAnimation {
                     isHovered = hovering

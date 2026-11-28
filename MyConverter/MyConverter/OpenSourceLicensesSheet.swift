@@ -16,16 +16,18 @@ struct OpenSourceLicensesSheet: View {
                         ]
                     )
 
+                    #if os(iOS)
                     Divider()
 
                     licenseSection(
                         title: "FFmpeg-iOS",
-                        description: "The iPad app uses the FFmpeg-iOS and FFmpeg-iOS-Support packages to invoke FFmpeg in-process.",
+                        description: "The iPad and iPhone app uses the FFmpeg-iOS and FFmpeg-iOS-Support packages to invoke FFmpeg in-process.",
                         links: [
                             ("FFmpeg-iOS Package", "https://github.com/kewlbear/FFmpeg-iOS"),
                             ("FFmpeg-iOS-Support Package", "https://github.com/kewlbear/FFmpeg-iOS-Support")
                         ]
                     )
+                    #endif
 
                     Divider()
 

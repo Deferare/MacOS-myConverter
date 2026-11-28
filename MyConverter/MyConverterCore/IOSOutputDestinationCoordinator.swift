@@ -26,13 +26,25 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
             asCopy: false
         )
         picker.delegate = self
+        picker.presentationController?.delegate = self
         picker.allowsMultipleSelection = false
         picker.directoryURL = suggestedDirectory
 
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
-            presenter.present(picker, animated: true)
+            presenter.present(picker, animated: true) { [weak self, weak presenter, weak picker] in
+                guard let self, let picker else { return }
+                if presenter?.presentedViewController !== picker && picker.presentingViewController == nil {
+                    self.finish(with: nil)
+                }
+            }
         }
+    }
+
+    private func finish(with handle: OutputDestinationHandle?) {
+        let pending = continuation
+        continuation = nil
+        pending?.resume(returning: handle)
     }
 
     private func topViewController() -> UIViewController? {
@@ -45,11 +57,10 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
     }
 }
 
-extension IOSOutputDestinationCoordinator: UIDocumentPickerDelegate {
+extension IOSOutputDestinationCoordinator: UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         controller.dismiss(animated: true)
-        continuation?.resume(returning: nil)
-        continuation = nil
+        finish(with: nil)
     }
 
     func documentPicker(
@@ -58,8 +69,11 @@ extension IOSOutputDestinationCoordinator: UIDocumentPickerDelegate {
     ) {
         controller.dismiss(animated: true)
         let handle = urls.first.map { OutputDestinationHandle(url: $0) }
-        continuation?.resume(returning: handle)
-        continuation = nil
+        finish(with: handle)
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        finish(with: nil)
     }
 }
 

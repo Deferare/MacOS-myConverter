@@ -26,10 +26,12 @@ struct IPadMediaConverterBackground: View {
 
 struct IPadMediaConverterPanelBackground: View {
     let tint: Color
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let base: Color = colorScheme == .dark ? .white : .primary
         RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
-            .fill(.white.opacity(0.05))
+            .fill(base.opacity(colorScheme == .dark ? 0.05 : 0.04))
             .overlay {
                 RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
                     .fill(
@@ -48,15 +50,17 @@ struct IPadMediaConverterPanelBackground: View {
 
 struct IPadEmptySettingsPanel: View {
     let settingMetrics: ConverterSettingMetrics
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let base: Color = colorScheme == .dark ? .white : .primary
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 14) {
                 ZStack {
                     Circle()
-                        .fill(.white.opacity(0.08))
+                        .fill(base.opacity(0.08))
                     Circle()
-                        .stroke(.white.opacity(0.08), lineWidth: 1)
+                        .stroke(base.opacity(colorScheme == .dark ? 0.08 : 0.12), lineWidth: 1)
                     Image(systemName: "slider.horizontal.3")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -77,7 +81,7 @@ struct IPadEmptySettingsPanel: View {
         .background(IPadMediaConverterPanelBackground(tint: .clear))
         .overlay(
             RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
-                .stroke(.white.opacity(0.10), lineWidth: 1)
+                .stroke(base.opacity(colorScheme == .dark ? 0.10 : 0.12), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
         .converterSettingMetrics(settingMetrics)
