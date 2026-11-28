@@ -48,8 +48,28 @@ extension VideoConversionEngine {
         try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
         try await withStagedFFmpegInput(for: inputURL, stagedInputLease: stagedInputLease) { stagedInputURL in
+            let sourceMetadata: FFmpegSourceStreamMetadata?
+            if outputSettings.containerFormat.usesGIFPalettePipeline {
+                sourceMetadata = nil
+            } else {
+                sourceMetadata = await probeSourceStreamMetadata(
+                    runtime: runtime,
+                    inputURL: stagedInputURL
+                )
+            }
+
+            let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+                preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+                required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+                availableMuxers: introspection.muxers
+            )
+
+            let autoFallbackVideoCodecs = defaultAutoVideoCodecCandidates(
+                for: outputSettings.containerFormat,
+                introspection: introspection
+            )
             let requestedVideoCodecs = outputSettings.videoCodecCandidates.isEmpty
-                ? defaultAutoVideoCodecCandidates(for: outputSettings.containerFormat, introspection: introspection)
+                ? autoFallbackVideoCodecs
                 : outputSettings.videoCodecCandidates
             let availableVideoCodecs = requestedVideoCodecs.filter { introspection.videoEncoders.contains($0) }
             let videoCodecs = codecCandidates(
@@ -78,18 +98,68 @@ extension VideoConversionEngine {
                 throw ConversionError.ffmpegFailed(-1, "No supported audio encoder found for selected format.")
             }
 
+            var candidatePairs: [(video: String?, audio: String?)] = []
+            if outputSettings.prefersStreamCopy,
+               FFmpegVideoEncodingSupport.canStreamCopyVideo(
+                   sourceCodec: sourceMetadata?.videoCodec,
+                   toMuxer: resolvedMuxer
+               ) {
+                let allowsAudioCopy = outputSettings.containerFormat.supportsAudioTrack
+                    && outputSettings.audioCodecCandidates.isEmpty
+                    && outputSettings.audioChannels == nil
+                    && outputSettings.sampleRate == nil
+                    && outputSettings.audioBitRateKbps == nil
+                    && FFmpegVideoEncodingSupport.canStreamCopyAudio(
+                        sourceCodec: sourceMetadata?.audioCodec,
+                        toMuxer: resolvedMuxer
+                    )
+                if allowsAudioCopy {
+                    candidatePairs.append((video: "copy", audio: "copy"))
+                }
+                for audioCodec in audioCodecs {
+                    candidatePairs.append((video: "copy", audio: audioCodec))
+                }
+            }
+            candidatePairs.append(contentsOf: codecPairs(videoCodecs: videoCodecs, audioCodecs: audioCodecs))
+
             try await performFFmpegAttempts(
-                codecPairs: codecPairs(videoCodecs: videoCodecs, audioCodecs: audioCodecs),
+                codecPairs: candidatePairs,
                 outputURL: outputURL,
                 operation: { videoCodec, audioCodec in
+                    let effectiveSettings: VideoOutputSettings
+                    if videoCodec == "copy" {
+                        effectiveSettings = outputSettings
+                    } else if outputSettings.prefersStreamCopy,
+                              let firstTranscodeCodec = videoCodec,
+                              firstTranscodeCodec == "hevc_videotoolbox" || firstTranscodeCodec == "libx265" {
+                        effectiveSettings = VideoOutputSettings(
+                            containerFormat: outputSettings.containerFormat,
+                            videoCodecCandidates: outputSettings.videoCodecCandidates,
+                            prefersStreamCopy: false,
+                            useHEVCTag: true,
+                            resolution: outputSettings.resolution,
+                            frameRate: outputSettings.frameRate,
+                            gifPlaybackSpeed: outputSettings.gifPlaybackSpeed,
+                            videoQuality: outputSettings.videoQuality,
+                            videoBitRateKbps: outputSettings.videoBitRateKbps,
+                            audioCodecCandidates: outputSettings.audioCodecCandidates,
+                            audioChannels: outputSettings.audioChannels,
+                            sampleRate: outputSettings.sampleRate,
+                            audioBitRateKbps: outputSettings.audioBitRateKbps
+                        )
+                    } else {
+                        effectiveSettings = outputSettings
+                    }
+
                     try await runFFmpeg(
                         runtime: runtime,
                         inputURL: stagedInputURL,
                         outputURL: outputURL,
-                        outputSettings: outputSettings,
+                        outputSettings: effectiveSettings,
                         videoCodec: videoCodec,
                         audioCodec: audioCodec,
                         availableMuxers: introspection.muxers,
+                        sourceMetadata: sourceMetadata,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: onProgress
                     )
@@ -150,7 +220,7 @@ extension VideoConversionEngine {
     ) -> [String] {
         guard !format.usesGIFPalettePipeline else { return [] }
         let preferredOrder: [VideoEncoderOption] = [
-            .h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresCPU
+            .h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU
         ]
         var seen = Set<String>()
         var candidates: [String] = []

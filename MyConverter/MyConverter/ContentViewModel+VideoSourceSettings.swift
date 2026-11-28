@@ -11,6 +11,7 @@ extension ContentViewModel {
             resolution: selection.selectedResolution,
             frameRate: selection.selectedFrameRate,
             gifPlaybackSpeed: selection.selectedGIFPlaybackSpeed,
+            videoQuality: selection.selectedVideoQuality,
             videoBitRate: selection.selectedVideoBitRate,
             customVideoBitRate: selection.customVideoBitRate,
             audioEncoder: audioSettings.encoder,
@@ -28,6 +29,7 @@ extension ContentViewModel {
         viewModel.videoOptionsState.selectedResolution = settings.resolution
         viewModel.videoOptionsState.selectedFrameRate = settings.frameRate
         viewModel.videoOptionsState.selectedGIFPlaybackSpeed = settings.gifPlaybackSpeed
+        viewModel.videoOptionsState.selectedVideoQuality = settings.videoQuality
         viewModel.videoOptionsState.selectedVideoBitRate = settings.videoBitRate
         viewModel.videoOptionsState.customVideoBitRate = settings.customVideoBitRate
         applyStoredAudioEncodingSettings(

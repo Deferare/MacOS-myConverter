@@ -6,6 +6,7 @@ struct VideoConversionSettings: Equatable {
     var resolution: ResolutionOption = .original
     var frameRate: FrameRateOption = .original
     var gifPlaybackSpeed: GIFPlaybackSpeedOption = .x1_5
+    var videoQuality: VideoQualityPreset = .high
     var videoBitRate: VideoBitRateOption = .auto
     var customVideoBitRate: String = "5000"
     var audioEncoder: AudioEncoderOption = .aac
@@ -20,6 +21,7 @@ struct PersistedVideoConversionSettings: Codable {
     var resolution: String
     var frameRate: String
     var gifPlaybackSpeed: String
+    var videoQuality: String
     var videoBitRate: String
     var customVideoBitRate: String
     var audioEncoder: String
@@ -33,6 +35,7 @@ struct PersistedVideoConversionSettings: Codable {
         case resolution
         case frameRate
         case gifPlaybackSpeed
+        case videoQuality
         case videoBitRate
         case customVideoBitRate
         case audioEncoder
@@ -52,6 +55,7 @@ struct PersistedVideoConversionSettings: Codable {
             forKey: .gifPlaybackSpeed,
             default: defaults.gifPlaybackSpeed.rawValue
         )
+        videoQuality = try container.decodeString(forKey: .videoQuality, default: defaults.videoQuality.rawValue)
         videoBitRate = try container.decodeString(forKey: .videoBitRate, default: defaults.videoBitRate.rawValue)
         customVideoBitRate = try container.decodeString(forKey: .customVideoBitRate, default: defaults.customVideoBitRate)
         audioEncoder = try container.decodeString(forKey: .audioEncoder, default: defaults.audioEncoder.rawValue)
@@ -66,6 +70,7 @@ struct PersistedVideoConversionSettings: Codable {
         resolution = settings.resolution.rawValue
         frameRate = settings.frameRate.rawValue
         gifPlaybackSpeed = settings.gifPlaybackSpeed.rawValue
+        videoQuality = settings.videoQuality.rawValue
         videoBitRate = settings.videoBitRate.rawValue
         customVideoBitRate = settings.customVideoBitRate
         audioEncoder = settings.audioEncoder.rawValue
@@ -81,6 +86,7 @@ struct PersistedVideoConversionSettings: Codable {
             resolution: restoredOption(resolution, default: .original),
             frameRate: restoredOption(frameRate, default: .original),
             gifPlaybackSpeed: restoredOption(gifPlaybackSpeed, default: .x1_5),
+            videoQuality: restoredOption(videoQuality, default: .high),
             videoBitRate: restoredOption(videoBitRate, default: .auto),
             customVideoBitRate: customVideoBitRate,
             audioEncoder: restoredOption(audioEncoder, default: .aac),

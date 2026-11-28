@@ -1,6 +1,24 @@
 import Foundation
 
 extension VideoConversionEngine {
+    nonisolated static func probeSourceStreamMetadata(
+        runtime: any FFmpegRuntime,
+        inputURL: URL
+    ) async -> FFmpegSourceStreamMetadata? {
+        guard !Task.isCancelled else { return nil }
+        guard let result = try? await runtime.runCommand(
+            arguments: ["-hide_banner", "-i", inputURL.path],
+            outputLineHandler: nil
+        ) else {
+            return nil
+        }
+        let parsed = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: result.output)
+        if parsed.videoCodec == nil && parsed.audioCodec == nil {
+            return nil
+        }
+        return parsed
+    }
+
     nonisolated static func runFFmpeg(
         runtime: any FFmpegRuntime,
         inputURL: URL,
@@ -9,6 +27,7 @@ extension VideoConversionEngine {
         videoCodec: String?,
         audioCodec: String?,
         availableMuxers: Set<String>? = nil,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
@@ -26,22 +45,50 @@ extension VideoConversionEngine {
             return
         }
 
+        let requiresToneMapFallbackCheck = videoCodec?.lowercased() != "copy"
+            && sourceMetadata?.isHDR == true
+            && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
+
         let args = FFmpegArgumentBuilder.makeVideoArguments(
             inputURL: inputURL,
             outputURL: outputURL,
             settings: outputSettings,
             videoCodec: videoCodec,
             audioCodec: audioCodec,
-            availableMuxers: availableMuxers
+            availableMuxers: availableMuxers,
+            sourceMetadata: sourceMetadata,
+            allowVideoToolboxToneMap: true
         )
 
-        let result = try await runFFmpegCommandWithProgress(
+        var result = try await runFFmpegCommandWithProgress(
             runtime: runtime,
             arguments: args,
             inputDurationSeconds: inputDurationSeconds,
             playbackSpeedMultiplier: nil,
             onProgress: onProgress
         )
+
+        if result.terminationStatus != 0 && requiresToneMapFallbackCheck {
+            // Fall back cleanly if the current FFmpeg build does not provide VideoToolbox scale_vt.
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            let fallbackArgs = FFmpegArgumentBuilder.makeVideoArguments(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                settings: outputSettings,
+                videoCodec: videoCodec,
+                audioCodec: audioCodec,
+                availableMuxers: availableMuxers,
+                sourceMetadata: sourceMetadata,
+                allowVideoToolboxToneMap: false
+            )
+            result = try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: fallbackArgs,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: nil,
+                onProgress: onProgress
+            )
+        }
 
         guard result.terminationStatus == 0 else {
             let videoCodecLabel = videoCodec ?? "auto"

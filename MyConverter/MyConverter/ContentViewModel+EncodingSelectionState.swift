@@ -19,13 +19,16 @@ extension ContentViewModel {
         let selectedResolution: ResolutionOption
         let selectedFrameRate: FrameRateOption
         let selectedGIFPlaybackSpeed: GIFPlaybackSpeedOption
+        let selectedVideoQuality: VideoQualityPreset
         let selectedVideoBitRate: VideoBitRateOption
         let customVideoBitRate: String
         let audioSettings: AudioEncodingSelectionState
         let outputFormatOptions: [VideoFormatOption]
         let videoEncoderOptions: [VideoEncoderOption]
         let shouldShowVideoEncoderOption: Bool
+        let shouldShowVideoTransformOptions: Bool
         let shouldShowGIFPlaybackSpeedOption: Bool
+        let shouldShowVideoQualityOption: Bool
         let shouldShowVideoBitRateOption: Bool
 
         var shouldShowAudioSettings: Bool {
@@ -49,6 +52,9 @@ extension ContentViewModel {
                 return true
             }
             if selectedVideoEncoder != .auto {
+                return true
+            }
+            if selectedVideoQuality != .high {
                 return true
             }
             if selectedResolution != .original || selectedFrameRate != .original {
@@ -159,12 +165,19 @@ extension ContentViewModel {
             includesAutoOption: options.selectedOutputFormat.avFileType != nil
         )
 
+        let isStreamCopy = options.selectedVideoEncoder.isStreamCopy
+        let shouldShowBitRate = !isStreamCopy && options.selectedVideoEncoder.supportsVideoBitRate
+        let shouldShowQuality = !isStreamCopy
+            && !options.selectedOutputFormat.usesGIFPalettePipeline
+            && (!shouldShowBitRate || options.selectedVideoBitRate == .auto)
+
         return VideoEncodingSelectionState(
             selectedOutputFormat: options.selectedOutputFormat,
             selectedVideoEncoder: options.selectedVideoEncoder,
             selectedResolution: options.selectedResolution,
             selectedFrameRate: options.selectedFrameRate,
             selectedGIFPlaybackSpeed: options.selectedGIFPlaybackSpeed,
+            selectedVideoQuality: options.selectedVideoQuality,
             selectedVideoBitRate: options.selectedVideoBitRate,
             customVideoBitRate: options.customVideoBitRate,
             audioSettings: audioSettings,
@@ -172,8 +185,10 @@ extension ContentViewModel {
             videoEncoderOptions: videoEncoderOptions,
             shouldShowVideoEncoderOption: options.selectedOutputFormat.supportsVideoEncoderSelection
                 && videoEncoderOptions.count > 1,
+            shouldShowVideoTransformOptions: !isStreamCopy,
             shouldShowGIFPlaybackSpeedOption: options.selectedOutputFormat.usesGIFPalettePipeline,
-            shouldShowVideoBitRateOption: options.selectedVideoEncoder.supportsVideoBitRate
+            shouldShowVideoQualityOption: shouldShowQuality,
+            shouldShowVideoBitRateOption: shouldShowBitRate
         )
     }
 

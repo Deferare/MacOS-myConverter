@@ -114,6 +114,7 @@ extension ContentViewModel {
         var selectedResolution: ResolutionOption = .original
         var selectedFrameRate: FrameRateOption = .original
         var selectedGIFPlaybackSpeed: GIFPlaybackSpeedOption = .x1_5
+        var selectedVideoQuality: VideoQualityPreset = .high
         var selectedVideoBitRate: VideoBitRateOption = .auto
         var customVideoBitRate = "5000"
         var selectedAudioEncoder: AudioEncoderOption = .aac

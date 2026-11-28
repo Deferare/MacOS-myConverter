@@ -21,18 +21,27 @@ extension ContentViewModel {
     func buildVideoOutputSettings() throws -> VideoOutputSettings {
         let selection = videoEncodingSelectionState
         let audioSettings = resolvedAudioEncodingSettings(selection.audioSettings)
+        let isStreamCopy = selection.selectedVideoEncoder.isStreamCopy
 
         return VideoOutputSettings(
             containerFormat: selection.selectedOutputFormat,
             videoCodecCandidates: selection.selectedVideoEncoder.codecCandidates,
+            prefersStreamCopy: isStreamCopy,
             useHEVCTag: selection.selectedVideoEncoder.usesHEVCCodec,
-            resolution: selection.selectedResolution.dimensions,
-            frameRate: selection.selectedFrameRate.fps,
+            resolution: optionalValue(
+                when: selection.shouldShowVideoTransformOptions,
+                selection.selectedResolution.dimensions
+            ),
+            frameRate: optionalValue(
+                when: selection.shouldShowVideoTransformOptions,
+                selection.selectedFrameRate.fps
+            ),
             gifPlaybackSpeed: optionalValue(
                 when: selection.shouldShowGIFPlaybackSpeedOption,
                 selection.selectedGIFPlaybackSpeed.multiplier
             ),
-            videoBitRateKbps: try resolvedVideoBitRateKbps(),
+            videoQuality: selection.selectedVideoQuality,
+            videoBitRateKbps: isStreamCopy ? nil : try resolvedVideoBitRateKbps(),
             audioCodecCandidates: audioSettings.codecCandidates,
             audioChannels: audioSettings.channels,
             sampleRate: audioSettings.sampleRate,

@@ -21,7 +21,9 @@ extension FFmpegArgumentBuilder {
         settings: VideoOutputSettings,
         videoCodec: String?,
         audioCodec: String?,
-        availableMuxers: Set<String>? = nil
+        availableMuxers: Set<String>? = nil,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        allowVideoToolboxToneMap: Bool = true
     ) -> [String] {
         if settings.containerFormat.usesGIFPalettePipeline {
             return makeGIFArguments(
@@ -31,7 +33,35 @@ extension FFmpegArgumentBuilder {
             )
         }
 
-        var args = makeBaseArguments(inputURL: inputURL)
+        let resolvedMuxer = resolveMuxer(
+            preferred: settings.containerFormat.preferredFFmpegMuxer,
+            required: settings.containerFormat.ffmpegRequiredMuxers,
+            availableMuxers: availableMuxers
+        )
+        let isVideoStreamCopy = videoCodec?.lowercased() == "copy"
+        let isAudioStreamCopy = audioCodec?.lowercased() == "copy"
+        let sourceIsHDR = sourceMetadata?.isHDR == true
+        let preservesHDR = !isVideoStreamCopy
+            && sourceIsHDR
+            && FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
+        let usesToneMapToSDR = !isVideoStreamCopy
+            && sourceIsHDR
+            && !preservesHDR
+            && allowVideoToolboxToneMap
+
+        var args: [String] = [
+            "-y",
+            "-progress", "pipe:1",
+            "-nostats"
+        ]
+        if usesToneMapToSDR {
+            args.append(contentsOf: [
+                "-init_hw_device", "videotoolbox=vt",
+                "-filter_hw_device", "vt"
+            ])
+        }
+        args.append(contentsOf: ["-i", inputURL.path])
+
         args.append(contentsOf: ["-map", "0:V:0"])
         if settings.containerFormat.supportsAudioTrack {
             args.append(contentsOf: ["-map", "0:a:0?"])
@@ -42,26 +72,58 @@ extension FFmpegArgumentBuilder {
             args.append(contentsOf: ["-c:v", videoCodec])
         }
 
-        let requiresYUV420P = shouldForceYUV420P(videoCodec: videoCodec)
-        appendVideoEncodingArguments(
-            &args,
-            settings: settings,
-            videoCodec: videoCodec,
-            requiresYUV420P: requiresYUV420P
-        )
-        appendVideoAudioEncodingArguments(&args, settings: settings, audioCodec: audioCodec)
-
-        if requiresYUV420P {
-            args.append(contentsOf: ["-pix_fmt", "yuv420p"])
+        if isVideoStreamCopy {
+            if settings.containerFormat.supportsHEVCTag &&
+                FFmpegVideoEncodingSupport.shouldApplyHEVCTagForStreamCopy(
+                    sourceVideoCodec: sourceMetadata?.videoCodec,
+                    resolvedMuxer: resolvedMuxer
+                ) {
+                args.append(contentsOf: ["-tag:v", "hvc1"])
+            }
+        } else {
+            let requiresYUV420P = shouldForceYUV420P(videoCodec: videoCodec)
+            appendVideoEncodingArguments(
+                &args,
+                settings: settings,
+                videoCodec: videoCodec,
+                requiresYUV420P: requiresYUV420P,
+                sourceMetadata: sourceMetadata,
+                preservesHDR: preservesHDR,
+                usesToneMapToSDR: usesToneMapToSDR
+            )
         }
+
+        if isAudioStreamCopy {
+            if !settings.containerFormat.supportsAudioTrack {
+                args.append("-an")
+            } else {
+                args.append(contentsOf: ["-c:a", "copy"])
+            }
+        } else {
+            appendVideoAudioEncodingArguments(&args, settings: settings, audioCodec: audioCodec)
+        }
+
+        if !isVideoStreamCopy {
+            if preservesHDR {
+                if let hdrPixFmt = FFmpegVideoEncodingSupport.tenBitHDRPixelFormat(forVideoCodec: videoCodec) {
+                    args.append(contentsOf: ["-pix_fmt", hdrPixFmt])
+                }
+                appendHDRColorMetadataArguments(&args, sourceMetadata: sourceMetadata)
+            } else if usesToneMapToSDR {
+                args.append(contentsOf: [
+                    "-pix_fmt", "yuv420p",
+                    "-color_primaries", "bt709",
+                    "-color_trc", "bt709",
+                    "-colorspace", "bt709"
+                ])
+            } else if shouldForceYUV420P(videoCodec: videoCodec) {
+                args.append(contentsOf: ["-pix_fmt", "yuv420p"])
+            }
+        }
+
         if settings.containerFormat.supportsFastStart {
             args.append(contentsOf: ["-movflags", "+faststart"])
         }
-        let resolvedMuxer = resolveMuxer(
-            preferred: settings.containerFormat.preferredFFmpegMuxer,
-            required: settings.containerFormat.ffmpegRequiredMuxers,
-            availableMuxers: availableMuxers
-        )
         appendMuxerAndOutputArguments(
             &args,
             preferredMuxer: resolvedMuxer,
@@ -76,13 +138,36 @@ extension FFmpegArgumentBuilder {
         return !highBitDepthOrAlphaCapableCodecs.contains(codec)
     }
 
+    nonisolated private static func appendHDRColorMetadataArguments(
+        _ args: inout [String],
+        sourceMetadata: FFmpegSourceStreamMetadata?
+    ) {
+        let primaries = sourceMetadata?.colorPrimaries ?? "bt2020"
+        let transfer = sourceMetadata?.colorTransfer ?? "arib-std-b67"
+        let matrix = sourceMetadata?.colorSpace ?? "bt2020nc"
+        args.append(contentsOf: [
+            "-color_primaries", primaries,
+            "-color_trc", transfer,
+            "-colorspace", matrix
+        ])
+    }
+
     nonisolated private static func appendVideoEncodingArguments(
         _ args: inout [String],
         settings: VideoOutputSettings,
         videoCodec: String?,
-        requiresYUV420P: Bool
+        requiresYUV420P: Bool,
+        sourceMetadata: FFmpegSourceStreamMetadata?,
+        preservesHDR: Bool,
+        usesToneMapToSDR: Bool
     ) {
-        if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
+        if usesToneMapToSDR {
+            let toneMapFilter = FFmpegVideoEncodingSupport.makeVideoToolboxToneMapFilter(
+                sourceMetadata: sourceMetadata,
+                targetResolution: settings.resolution
+            )
+            args.append(contentsOf: ["-vf", toneMapFilter])
+        } else if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
             let longEdge = max(dimensions.width, dimensions.height)
             let shortEdge = min(dimensions.width, dimensions.height)
             let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
@@ -91,7 +176,7 @@ extension FFmpegArgumentBuilder {
                 ? "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
                 : "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos"
             args.append(contentsOf: ["-vf", scaleFilter])
-        } else if requiresYUV420P {
+        } else if requiresYUV420P && sourceMetadata?.hasEvenDimensions != true {
             args.append(contentsOf: ["-vf", "scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'"])
         }
 
@@ -101,19 +186,20 @@ extension FFmpegArgumentBuilder {
 
         if let videoBitRate = settings.videoBitRateKbps, videoBitRate > 0 {
             args.append(contentsOf: ["-b:v", "\(videoBitRate)k"])
-        } else if let codec = videoCodec?.lowercased() {
-            if codec.hasSuffix("_videotoolbox") {
-                // VideoToolbox defaults to a very low bitrate when neither -b:v nor -q:v is specified.
-                args.append(contentsOf: ["-q:v", "65"])
-            } else if codec == "libvpx-vp9" || codec == "vp9" {
-                args.append(contentsOf: ["-b:v", "0", "-crf", "30"])
-            } else if codec == "libvpx" || codec == "vp8" {
-                args.append(contentsOf: ["-crf", "10", "-b:v", "2M"])
-            } else if codec == "libsvtav1" {
-                args.append(contentsOf: ["-crf", "30", "-preset", "6"])
-            } else if codec == "mpeg4" || codec == "mpeg2video" {
-                args.append(contentsOf: ["-q:v", "5"])
-            }
+            args.append(
+                contentsOf: FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                    forVideoCodec: videoCodec,
+                    preserveTenBitHDR: preservesHDR
+                )
+            )
+        } else {
+            args.append(
+                contentsOf: FFmpegVideoEncodingSupport.qualityArguments(
+                    forVideoCodec: videoCodec,
+                    preset: settings.videoQuality,
+                    preserveTenBitHDR: preservesHDR
+                )
+            )
         }
 
         if settings.useHEVCTag && settings.containerFormat.supportsHEVCTag {
@@ -171,8 +257,8 @@ extension FFmpegArgumentBuilder {
     ) -> [String] {
         let baseFilter = makeGIFBaseFilter(settings: settings)
         let complexFilter = baseFilter.map {
-            "[0:V:0]\($0)[v];[v][1:v]paletteuse=dither=sierra2_4a"
-        } ?? "[0:V:0][1:v]paletteuse=dither=sierra2_4a"
+            "[0:V:0]\($0)[v];[v][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
+        } ?? "[0:V:0][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 
         var args = makeBaseArguments(inputURL: inputURL)
         args.append(contentsOf: [
@@ -210,7 +296,7 @@ extension FFmpegArgumentBuilder {
         settings: VideoOutputSettings
     ) -> [String] {
         let baseFilter = makeGIFBaseFilter(settings: settings) ?? "null"
-        let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a"
+        let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 
         var args = makeBaseArguments(inputURL: inputURL)
         args.append(contentsOf: [

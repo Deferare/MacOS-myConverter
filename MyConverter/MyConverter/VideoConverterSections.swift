@@ -16,10 +16,13 @@ struct VideoConverterFormSectionView: View, Equatable {
     var body: some View {
         let _ = PerformanceSignpost.event("VideoFormRender")
         let settings = state.settings
+        let showsTransform = settings.shouldShowVideoTransformOptions
         let showsPlaybackSpeed = settings.shouldShowGIFPlaybackSpeedOption
+        let showsVideoQuality = settings.shouldShowVideoQualityOption
         let showsVideoBitRate = settings.shouldShowVideoBitRateOption
         let showsCustomVideoBitRate = showsVideoBitRate && settings.selectedVideoBitRate == .custom
         let showsAudioSettings = settings.shouldShowAudioSettings
+        let showsRemuxHint = settings.selectedVideoEncoder.isStreamCopy
 
         ConverterFormSections(
             isConverting: state.isConverting
@@ -39,32 +42,44 @@ struct VideoConverterFormSectionView: View, Equatable {
                     selection: viewModel.binding(to: \.videoOptionsState.selectedVideoEncoder),
                     options: settings.videoEncoderOptions,
                     disabledWhenEmpty: true,
-                    showsDivider: true,
+                    showsDivider: showsTransform || showsPlaybackSpeed || showsVideoQuality || showsVideoBitRate || showsAudioSettings || showsRemuxHint,
                     label: { $0.rawValue }
                 )
             }
 
-            MenuPicker(
-                "Resolution",
-                selection: viewModel.binding(to: \.videoOptionsState.selectedResolution),
-                options: Array(ResolutionOption.allCases),
-                showsDivider: true,
-                label: { $0.rawValue }
-            )
+            if showsTransform {
+                MenuPicker(
+                    "Resolution",
+                    selection: viewModel.binding(to: \.videoOptionsState.selectedResolution),
+                    options: Array(ResolutionOption.allCases),
+                    showsDivider: true,
+                    label: { $0.rawValue }
+                )
 
-            MenuPicker(
-                "Frame Rate",
-                selection: viewModel.binding(to: \.videoOptionsState.selectedFrameRate),
-                options: Array(FrameRateOption.allCases),
-                showsDivider: showsPlaybackSpeed || showsVideoBitRate || showsCustomVideoBitRate || showsAudioSettings,
-                label: { $0.rawValue }
-            )
+                MenuPicker(
+                    "Frame Rate",
+                    selection: viewModel.binding(to: \.videoOptionsState.selectedFrameRate),
+                    options: Array(FrameRateOption.allCases),
+                    showsDivider: showsPlaybackSpeed || showsVideoQuality || showsVideoBitRate || showsCustomVideoBitRate || showsAudioSettings,
+                    label: { $0.rawValue }
+                )
+            }
 
             if settings.shouldShowGIFPlaybackSpeedOption {
                 MenuPicker(
                     "Playback Speed",
                     selection: viewModel.binding(to: \.videoOptionsState.selectedGIFPlaybackSpeed),
                     options: Array(GIFPlaybackSpeedOption.allCases),
+                    showsDivider: showsVideoQuality || showsVideoBitRate || showsCustomVideoBitRate || showsAudioSettings,
+                    label: { $0.rawValue }
+                )
+            }
+
+            if showsVideoQuality {
+                MenuPicker(
+                    "Video Quality",
+                    selection: viewModel.binding(to: \.videoOptionsState.selectedVideoQuality),
+                    options: Array(VideoQualityPreset.allCases),
                     showsDivider: showsVideoBitRate || showsCustomVideoBitRate || showsAudioSettings,
                     label: { $0.rawValue }
                 )
@@ -106,7 +121,14 @@ struct VideoConverterFormSectionView: View, Equatable {
                     sampleRateOptions: settings.audioSettings.sampleRateOptions,
                     showSampleRate: settings.audioSettings.shouldShowSampleRateOption,
                     showBitRate: settings.audioSettings.shouldShowBitRateOption,
-                    showsDividerOnLastRow: false
+                    showsDividerOnLastRow: showsRemuxHint
+                )
+            }
+
+            if showsRemuxHint {
+                ConverterSettingsHint(
+                    text: "Copies compatible video streams losslessly without re-encoding; automatically transcodes incompatible streams.",
+                    showsDivider: false
                 )
             }
         }

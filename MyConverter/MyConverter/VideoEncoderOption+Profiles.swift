@@ -15,6 +15,14 @@ enum VideoEncoderOptionProfileCatalog {
                 format.allowsFFmpegAutomaticVideoCodec || format.avFileType != nil
             }
         ),
+        .remux: Profile(
+            codecCandidates: [],
+            usesHEVCCodec: false,
+            supportsVideoBitRate: false,
+            isCompatible: { format in
+                format.supportsVideoEncoderSelection && !format.usesGIFPalettePipeline
+            }
+        ),
         .h265CPU: Profile(
             codecCandidates: ["libx265"],
             usesHEVCCodec: true,
@@ -113,6 +121,17 @@ enum VideoEncoderOptionProfileCatalog {
                 return muxers.isEmpty ||
                     muxers.contains("mpegts") ||
                     muxers.contains("mpeg")
+            }
+        ),
+        .proresGPU: Profile(
+            codecCandidates: ["prores_videotoolbox"],
+            usesHEVCCodec: false,
+            supportsVideoBitRate: false,
+            isCompatible: { format in
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.contains("mov") ||
+                    muxers.contains("matroska")
             }
         ),
         .proresCPU: Profile(
