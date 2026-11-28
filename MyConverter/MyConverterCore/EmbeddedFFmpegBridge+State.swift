@@ -6,9 +6,11 @@ import Foundation
 extension EmbeddedFFmpegBridge {
     struct BridgeExecutionState: Sendable {
         var activeExecutionID: UUID?
+        var activeWasCancelled = false
         var executionThreadRawValue: UInt?
         var inputWriteDescriptor: Int32 = -1
         var hasInstalledSignalHandler = false
+        var pendingExecutionIDs: Set<UUID> = []
         var cancelledExecutionIDs: Set<UUID> = []
     }
 
@@ -28,6 +30,21 @@ extension EmbeddedFFmpegBridge {
         }
     }
 
+    nonisolated static func registerPendingExecution(_ executionID: UUID) {
+        updateExecutionState { state in
+            state.pendingExecutionIDs.insert(executionID)
+        }
+    }
+
+    nonisolated static func isExecutionCancelled(_ executionID: UUID) -> Bool {
+        stateQueue.sync {
+            if executionState.activeExecutionID == executionID {
+                return executionState.activeWasCancelled
+            }
+            return executionState.cancelledExecutionIDs.contains(executionID)
+        }
+    }
+
     nonisolated static func executionThread(
         from rawValue: UInt?
     ) -> pthread_t? {
@@ -41,12 +58,17 @@ extension EmbeddedFFmpegBridge {
     nonisolated static func cancelCommand(executionID: UUID?) {
         stateQueue.sync {
             if let executionID {
-                guard executionState.activeExecutionID == executionID else {
-                    executionState.cancelledExecutionIDs.insert(executionID)
+                if executionState.activeExecutionID == executionID {
+                    executionState.activeWasCancelled = true
+                } else {
+                    if executionState.pendingExecutionIDs.contains(executionID) {
+                        executionState.cancelledExecutionIDs.insert(executionID)
+                    }
                     return
                 }
             } else {
                 guard executionState.activeExecutionID != nil else { return }
+                executionState.activeWasCancelled = true
             }
 
             let inputWriteDescriptor = executionState.inputWriteDescriptor

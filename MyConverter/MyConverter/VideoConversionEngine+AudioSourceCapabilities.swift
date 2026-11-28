@@ -1,7 +1,7 @@
 import Foundation
 
 extension VideoConversionEngine {
-    static func sourceCapabilitiesForAudio(for inputURL: URL) async -> AudioSourceCapabilities {
+    @concurrent static func sourceCapabilitiesForAudio(for inputURL: URL) async -> AudioSourceCapabilities {
         let runtime = ffmpegRuntime()
         let cacheKey = makeSourceCapabilityCacheKey(for: inputURL, runtimeIdentity: runtime?.cacheIdentity)
         return await InFlightOperationSupport.loadCachedAsyncValue(
@@ -11,15 +11,13 @@ extension VideoConversionEngine {
             existingInFlight: { audioSourceCapabilitiesInFlight[cacheKey] },
             storeInFlight: { audioSourceCapabilitiesInFlight[cacheKey] = $0 },
             build: {
-                await detachedTaskValue(priority: .userInitiated) {
-                    await resolveAudioSourceCapabilities(for: inputURL, runtime: runtime)
-                }
+                await resolveAudioSourceCapabilities(for: inputURL, runtime: runtime)
             },
             storeCachedValue: { audioSourceCapabilitiesCache[cacheKey] = $0 }
         )
     }
 
-    static func resolveAudioSourceCapabilities(
+    nonisolated static func resolveAudioSourceCapabilities(
         for inputURL: URL,
         runtime: (any FFmpegRuntime)?
     ) async -> AudioSourceCapabilities {

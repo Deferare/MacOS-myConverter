@@ -9,6 +9,8 @@ extension ProcessCommandRunner {
         nonisolated(unsafe) var lineBuffer = Data()
         nonisolated(unsafe) var terminationStatus: Int32 = -1
         nonisolated(unsafe) var didFinishReading = false
+        nonisolated(unsafe) var didTerminate = false
+        nonisolated(unsafe) var didResume = false
 
         nonisolated init() {}
     }
@@ -40,11 +42,41 @@ extension ProcessCommandRunner {
                 let outputHandle = outputPipe.fileHandleForReading
                 let writeHandle = outputPipe.fileHandleForWriting
                 let syncQueue = DispatchQueue(label: "myconverter.commandrunner.output")
-                let completionGroup = DispatchGroup()
-                completionGroup.enter() // EOF from pipe
-                completionGroup.enter() // process termination
-
                 let state = AsyncOutputBufferState()
+
+                let finishIfReady: @Sendable () -> Void = {
+                    guard state.didFinishReading, state.didTerminate, !state.didResume else {
+                        return
+                    }
+                    state.didResume = true
+                    outputHandle.readabilityHandler = nil
+                    process.terminationHandler = nil
+
+                    let wasCancelled = cancellationController.wasCancelled
+                    if !wasCancelled, let outputLineHandler {
+                        let lines = consumeCompleteLines(from: &state.lineBuffer)
+                        for line in lines {
+                            outputLineHandler(line)
+                        }
+
+                        if !state.lineBuffer.isEmpty {
+                            let trailingLine = String(decoding: state.lineBuffer, as: UTF8.self)
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !trailingLine.isEmpty {
+                                outputLineHandler(trailingLine)
+                            }
+                        }
+                    }
+
+                    try? outputHandle.close()
+                    cancellationController.clearProcess()
+                    if wasCancelled {
+                        continuation.resume(throwing: CancellationError())
+                    } else {
+                        let output = String(decoding: state.accumulated, as: UTF8.self)
+                        continuation.resume(returning: (state.terminationStatus, output))
+                    }
+                }
 
                 outputHandle.readabilityHandler = { handle in
                     let data = handle.availableData
@@ -53,12 +85,13 @@ extension ProcessCommandRunner {
                         syncQueue.async {
                             guard !state.didFinishReading else { return }
                             state.didFinishReading = true
-                            completionGroup.leave()
+                            finishIfReady()
                         }
                         return
                     }
 
                     syncQueue.async {
+                        guard !state.didResume, !cancellationController.wasCancelled else { return }
                         appendRetainedOutput(
                             &state.accumulated,
                             chunk: data,
@@ -77,36 +110,10 @@ extension ProcessCommandRunner {
                 process.terminationHandler = { proc in
                     let status = proc.terminationStatus
                     syncQueue.async {
+                        guard !state.didTerminate else { return }
                         state.terminationStatus = status
-                        completionGroup.leave()
-                    }
-                }
-
-                completionGroup.notify(queue: syncQueue) {
-                    outputHandle.readabilityHandler = nil
-                    if let outputLineHandler {
-                        let lines = consumeCompleteLines(from: &state.lineBuffer)
-                        for line in lines {
-                            outputLineHandler(line)
-                        }
-
-                        if !state.lineBuffer.isEmpty {
-                            let trailingLine = String(decoding: state.lineBuffer, as: UTF8.self)
-                                .trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !trailingLine.isEmpty {
-                                outputLineHandler(trailingLine)
-                            }
-                        }
-                    }
-
-                    try? outputHandle.close()
-                    let wasCancelled = cancellationController.wasCancelled
-                    cancellationController.clearProcess()
-                    if wasCancelled {
-                        continuation.resume(throwing: CancellationError())
-                    } else {
-                        let output = String(decoding: state.accumulated, as: UTF8.self)
-                        continuation.resume(returning: (state.terminationStatus, output))
+                        state.didTerminate = true
+                        finishIfReady()
                     }
                 }
 
@@ -116,10 +123,15 @@ extension ProcessCommandRunner {
                     cancellationController.terminateIfCancelledAfterLaunch()
                 } catch {
                     outputHandle.readabilityHandler = nil
+                    process.terminationHandler = nil
                     try? writeHandle.close()
                     try? outputHandle.close()
                     cancellationController.clearProcess()
-                    continuation.resume(throwing: error)
+                    syncQueue.async {
+                        guard !state.didResume else { return }
+                        state.didResume = true
+                        continuation.resume(throwing: error)
+                    }
                 }
             }
         } onCancel: {

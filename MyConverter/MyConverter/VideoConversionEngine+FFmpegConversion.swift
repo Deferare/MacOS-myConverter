@@ -1,7 +1,7 @@
 import Foundation
 
 extension VideoConversionEngine {
-    static func convertWithFFmpegIfAvailable(
+    nonisolated static func convertWithFFmpegIfAvailable(
         inputURL: URL,
         outputURL: URL,
         outputSettings: VideoOutputSettings,
@@ -35,7 +35,7 @@ extension VideoConversionEngine {
         return true
     }
 
-    static func convertWithFFmpeg(
+    nonisolated static func convertWithFFmpeg(
         introspection: FFmpegIntrospection,
         runtime: any FFmpegRuntime,
         inputURL: URL,
@@ -92,7 +92,7 @@ extension VideoConversionEngine {
         }
     }
 
-    static func convertAudioWithFFmpeg(
+    nonisolated static func convertAudioWithFFmpeg(
         introspection: FFmpegIntrospection,
         runtime: any FFmpegRuntime,
         inputURL: URL,

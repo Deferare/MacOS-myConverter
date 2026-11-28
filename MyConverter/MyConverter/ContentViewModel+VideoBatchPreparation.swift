@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 extension ContentViewModel {
-    nonisolated static func prepareVideoSourceContext(
+    @concurrent static func prepareVideoSourceContext(
         for sourceURL: URL,
         outputFileType: AVFileType?,
         stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
@@ -43,7 +43,7 @@ extension ContentViewModel {
         )
     }
 
-    nonisolated static func prepareVideoBatchExecutionEnvironment(
+    @concurrent static func prepareVideoBatchExecutionEnvironment(
         preparedSources: [PreparedSourceConversion],
         outputSettings: VideoOutputSettings,
         runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()

@@ -38,7 +38,7 @@ extension ContentViewModel {
         }
     }
 
-    nonisolated static func aggregateSourceCapabilities<Capability: Sendable, Format: Sendable>(
+    @concurrent static func aggregateSourceCapabilities<Capability: Sendable, Format: Sendable>(
         for selection: [URL],
         fetchCapabilities: @escaping @Sendable (URL) async -> Capability,
         availableFormats: @escaping @Sendable (Capability) -> [Format],

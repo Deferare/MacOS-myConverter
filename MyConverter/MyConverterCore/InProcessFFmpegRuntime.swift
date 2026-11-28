@@ -16,6 +16,7 @@ enum EmbeddedFFmpegBridge {
         #if os(iOS) && MYCONVERTER_IOS_FFMPEG_BRIDGE
         try Task.checkCancellation()
         let executionID = UUID()
+        registerPendingExecution(executionID)
         let task = Task.detached(priority: .userInitiated) {
             try runCapturedCommand(
                 executionID: executionID,

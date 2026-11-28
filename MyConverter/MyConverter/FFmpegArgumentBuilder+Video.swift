@@ -118,11 +118,53 @@ extension FFmpegArgumentBuilder {
         )
     }
 
-    nonisolated private static func makeGIFArguments(
+    nonisolated static func makeGIFPaletteGenerationArguments(
         inputURL: URL,
+        paletteURL: URL,
+        settings: VideoOutputSettings
+    ) -> [String] {
+        let baseFilter = makeGIFBaseFilter(settings: settings)
+        let paletteFilter = baseFilter.map { "\($0),palettegen=stats_mode=diff" }
+            ?? "palettegen=stats_mode=diff"
+
+        var args = makeBaseArguments(inputURL: inputURL)
+        args.append(contentsOf: [
+            "-map", "0:V:0",
+            "-an",
+            "-sn",
+            "-vf", paletteFilter,
+            "-frames:v", "1",
+            "-update", "1",
+            "-f", "image2",
+            paletteURL.path
+        ])
+        return args
+    }
+
+    nonisolated static func makeGIFPaletteUseArguments(
+        inputURL: URL,
+        paletteURL: URL,
         outputURL: URL,
         settings: VideoOutputSettings
     ) -> [String] {
+        let baseFilter = makeGIFBaseFilter(settings: settings)
+        let complexFilter = baseFilter.map {
+            "[0:V:0]\($0)[v];[v][1:v]paletteuse=dither=sierra2_4a"
+        } ?? "[0:V:0][1:v]paletteuse=dither=sierra2_4a"
+
+        var args = makeBaseArguments(inputURL: inputURL)
+        args.append(contentsOf: [
+            "-i", paletteURL.path,
+            "-an",
+            "-sn",
+            "-filter_complex", complexFilter,
+            "-loop", "0"
+        ])
+        appendMuxerAndOutputArguments(&args, preferredMuxer: "gif", outputURL: outputURL)
+        return args
+    }
+
+    nonisolated private static func makeGIFBaseFilter(settings: VideoOutputSettings) -> String? {
         var filterParts: [String] = []
         if let speed = settings.gifPlaybackSpeed,
            speed.isFinite,
@@ -137,7 +179,15 @@ extension FFmpegArgumentBuilder {
             filterParts.append("scale=\(dimensions.width):\(dimensions.height):force_original_aspect_ratio=decrease:flags=lanczos")
         }
 
-        let baseFilter = filterParts.isEmpty ? "null" : filterParts.joined(separator: ",")
+        return filterParts.isEmpty ? nil : filterParts.joined(separator: ",")
+    }
+
+    nonisolated private static func makeGIFArguments(
+        inputURL: URL,
+        outputURL: URL,
+        settings: VideoOutputSettings
+    ) -> [String] {
+        let baseFilter = makeGIFBaseFilter(settings: settings) ?? "null"
         let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a"
 
         var args = makeBaseArguments(inputURL: inputURL)

@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 
 extension ImageConversionEngine {
-    nonisolated static func sourceCapabilities(for inputURL: URL) async -> ImageSourceCapabilities {
+    @concurrent static func sourceCapabilities(for inputURL: URL) async -> ImageSourceCapabilities {
         let runtime = ffmpegRuntime()
         let cacheKey = makeSourceCapabilityCacheKey(for: inputURL, runtime: runtime)
         return await InFlightOperationSupport.loadCachedAsyncValue(
@@ -13,9 +13,7 @@ extension ImageConversionEngine {
             existingInFlight: { sourceCapabilitiesInFlight[cacheKey] },
             storeInFlight: { sourceCapabilitiesInFlight[cacheKey] = $0 },
             build: {
-                await detachedTaskValue(priority: .userInitiated) {
-                    sourceCapabilitiesSync(for: inputURL, runtime: runtime)
-                }
+                sourceCapabilitiesSync(for: inputURL, runtime: runtime)
             },
             storeCachedValue: { sourceCapabilitiesCache[cacheKey] = $0 }
         )

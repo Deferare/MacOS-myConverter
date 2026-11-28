@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 extension VideoConversionEngine {
-    static func export(
+    nonisolated static func export(
         _ session: AVAssetExportSession,
         to outputURL: URL,
         as outputFileType: AVFileType,

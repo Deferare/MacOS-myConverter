@@ -1,7 +1,7 @@
 import Foundation
 
 extension VideoConversionEngine {
-    static func runFFmpegCommandWithProgress(
+    nonisolated static func runFFmpegCommandWithProgress(
         runtime: any FFmpegRuntime,
         arguments: [String],
         inputDurationSeconds: Double?,

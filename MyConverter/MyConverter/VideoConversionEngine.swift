@@ -51,7 +51,7 @@ enum VideoConversionEngine {
         runtimeProvider.makeRuntime()
     }
 
-    static func rethrowIfExportCancelled(_ error: Error) throws {
+    nonisolated static func rethrowIfExportCancelled(_ error: Error) throws {
         if error is CancellationError {
             throw ConversionError.exportCancelled
         }

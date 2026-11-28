@@ -1,7 +1,7 @@
 import Foundation
 
 extension ImageConversionEngine {
-    nonisolated static func convert(
+    @concurrent static func convert(
         inputURL: URL,
         outputURL: URL,
         outputSettings: ImageOutputSettings,

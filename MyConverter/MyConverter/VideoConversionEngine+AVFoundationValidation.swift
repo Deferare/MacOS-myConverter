@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 extension VideoConversionEngine {
-    static func supportedOutputFormatsWithAVFoundation(for asset: AVURLAsset) async -> [VideoFormatOption] {
+    nonisolated static func supportedOutputFormatsWithAVFoundation(for asset: AVURLAsset) async -> [VideoFormatOption] {
         await withTaskGroup(
             of: (Int, VideoFormatOption)?.self,
             returning: [VideoFormatOption].self
@@ -32,7 +32,7 @@ extension VideoConversionEngine {
         }
     }
 
-    static func ensureAssetReadable(_ asset: AVURLAsset) async throws {
+    nonisolated static func ensureAssetReadable(_ asset: AVURLAsset) async throws {
         try await validatePlayableAsset(asset)
         let videoTracks = try await asset.loadTracks(withMediaType: .video)
         let audioTracks = try await asset.loadTracks(withMediaType: .audio)
@@ -42,7 +42,7 @@ extension VideoConversionEngine {
         }
     }
 
-    static func validatePlayableAsset(_ asset: AVURLAsset) async throws {
+    nonisolated static func validatePlayableAsset(_ asset: AVURLAsset) async throws {
         let isPlayable = try await asset.load(.isPlayable)
         _ = try await asset.load(.duration)
         guard isPlayable else {

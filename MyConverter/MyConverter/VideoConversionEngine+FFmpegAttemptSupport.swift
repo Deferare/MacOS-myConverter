@@ -1,7 +1,7 @@
 import Foundation
 
 extension VideoConversionEngine {
-    static func withStagedFFmpegInput<T>(
+    nonisolated static func withStagedFFmpegInput<T>(
         for inputURL: URL,
         stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
         operation: (URL) async throws -> T
@@ -19,7 +19,7 @@ extension VideoConversionEngine {
         )
     }
 
-    static func performFFmpegAttempts(
+    nonisolated static func performFFmpegAttempts(
         codecPairs: [(video: String?, audio: String?)],
         outputURL: URL,
         operation: (String?, String?) async throws -> Void,
@@ -43,7 +43,7 @@ extension VideoConversionEngine {
         throw lastError ?? ConversionError.ffmpegFailed(-1, fallbackErrorMessage)
     }
 
-    static func attemptFFmpegOperation(
+    nonisolated static func attemptFFmpegOperation(
         outputURL: URL,
         operation: () async throws -> Void
     ) async throws -> Error? {

@@ -306,11 +306,9 @@ extension ImageConversionEngine {
             context.translateBy(x: 0, y: outputHeight)
             context.rotate(by: -.pi / 2)
             return CGSize(width: outputHeight, height: outputWidth)
-        case 7: // Transverse
-            context.translateBy(x: outputWidth, y: 0)
-            context.rotate(by: .pi / 2)
-            context.translateBy(x: outputHeight, y: 0)
-            context.scaleBy(x: -1, y: 1)
+        case 7: // Transverse: reflect across anti-diagonal ((x, y) -> (y, x))
+            context.scaleBy(x: 1, y: -1)
+            context.rotate(by: -.pi / 2)
             return CGSize(width: outputHeight, height: outputWidth)
         case 8: // Rotate 90 CCW
             context.translateBy(x: outputWidth, y: 0)

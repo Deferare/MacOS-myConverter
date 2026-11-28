@@ -1,7 +1,7 @@
 import Foundation
 
 extension VideoConversionEngine {
-    static func runFFmpeg(
+    nonisolated static func runFFmpeg(
         runtime: any FFmpegRuntime,
         inputURL: URL,
         outputURL: URL,
@@ -12,6 +12,20 @@ extension VideoConversionEngine {
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
+        if outputSettings.containerFormat.usesGIFPalettePipeline {
+            try await runTwoPassGIF(
+                runtime: runtime,
+                inputURL: inputURL,
+                outputURL: outputURL,
+                outputSettings: outputSettings,
+                videoCodec: videoCodec,
+                audioCodec: audioCodec,
+                inputDurationSeconds: inputDurationSeconds,
+                onProgress: onProgress
+            )
+            return
+        }
+
         let args = FFmpegArgumentBuilder.makeVideoArguments(
             inputURL: inputURL,
             outputURL: outputURL,
@@ -21,15 +35,11 @@ extension VideoConversionEngine {
             availableMuxers: availableMuxers
         )
 
-        let playbackSpeed = outputSettings.containerFormat.usesGIFPalettePipeline
-            ? outputSettings.gifPlaybackSpeed
-            : nil
-
         let result = try await runFFmpegCommandWithProgress(
             runtime: runtime,
             arguments: args,
             inputDurationSeconds: inputDurationSeconds,
-            playbackSpeedMultiplier: playbackSpeed,
+            playbackSpeedMultiplier: nil,
             onProgress: onProgress
         )
 
@@ -45,7 +55,75 @@ extension VideoConversionEngine {
         await onProgress(1)
     }
 
-    static func runFFmpeg(
+    nonisolated private static func runTwoPassGIF(
+        runtime: any FFmpegRuntime,
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: VideoOutputSettings,
+        videoCodec: String?,
+        audioCodec: String?,
+        inputDurationSeconds: Double?,
+        onProgress: @escaping ProgressHandler
+    ) async throws {
+        let paletteURL = OutputPathUtilities.temporaryOutputURL(
+            for: inputURL,
+            fileExtension: "png"
+        )
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: paletteURL)
+        }
+
+        let playbackSpeed = outputSettings.gifPlaybackSpeed
+        let videoCodecLabel = videoCodec ?? "auto"
+        let audioCodecLabel = audioCodec ?? "auto"
+
+        let paletteArgs = FFmpegArgumentBuilder.makeGIFPaletteGenerationArguments(
+            inputURL: inputURL,
+            paletteURL: paletteURL,
+            settings: outputSettings
+        )
+        let paletteResult = try await runFFmpegCommandWithProgress(
+            runtime: runtime,
+            arguments: paletteArgs,
+            inputDurationSeconds: inputDurationSeconds,
+            playbackSpeedMultiplier: playbackSpeed
+        ) { progress in
+            await onProgress(progress * 0.5)
+        }
+
+        guard paletteResult.terminationStatus == 0 else {
+            throw ConversionError.ffmpegFailed(
+                paletteResult.terminationStatus,
+                "[v:\(videoCodecLabel) a:\(audioCodecLabel) gif-pass1] \(paletteResult.output)"
+            )
+        }
+
+        let encodeArgs = FFmpegArgumentBuilder.makeGIFPaletteUseArguments(
+            inputURL: inputURL,
+            paletteURL: paletteURL,
+            outputURL: outputURL,
+            settings: outputSettings
+        )
+        let encodeResult = try await runFFmpegCommandWithProgress(
+            runtime: runtime,
+            arguments: encodeArgs,
+            inputDurationSeconds: inputDurationSeconds,
+            playbackSpeedMultiplier: playbackSpeed
+        ) { progress in
+            await onProgress(0.5 + (progress * 0.5))
+        }
+
+        guard encodeResult.terminationStatus == 0 else {
+            throw ConversionError.ffmpegFailed(
+                encodeResult.terminationStatus,
+                "[v:\(videoCodecLabel) a:\(audioCodecLabel) gif-pass2] \(encodeResult.output)"
+            )
+        }
+
+        await onProgress(1)
+    }
+
+    nonisolated static func runFFmpeg(
         ffmpegPath: String,
         inputURL: URL,
         outputURL: URL,
@@ -67,7 +145,7 @@ extension VideoConversionEngine {
         )
     }
 
-    static func runAudioFFmpeg(
+    nonisolated static func runAudioFFmpeg(
         runtime: any FFmpegRuntime,
         inputURL: URL,
         outputURL: URL,
@@ -103,7 +181,7 @@ extension VideoConversionEngine {
         await onProgress(1)
     }
 
-    static func runAudioFFmpeg(
+    nonisolated static func runAudioFFmpeg(
         ffmpegPath: String,
         inputURL: URL,
         outputURL: URL,

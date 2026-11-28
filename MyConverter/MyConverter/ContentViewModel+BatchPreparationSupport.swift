@@ -3,7 +3,7 @@ import Foundation
 extension ContentViewModel {
     nonisolated private static let maxConcurrentPreparationTasks = 4
 
-    nonisolated static func collectPreparedSourceValues<Value: Sendable>(
+    @concurrent static func collectPreparedSourceValues<Value: Sendable>(
         from preparedSources: [PreparedSourceConversion],
         buildValue: @escaping @Sendable (PreparedSourceConversion) async -> Value
     ) async -> [String: Value] {
@@ -43,7 +43,7 @@ extension ContentViewModel {
         }
     }
 
-    nonisolated static func prepareBatchExecutionEnvironment<Value: Sendable>(
+    @concurrent static func prepareBatchExecutionEnvironment<Value: Sendable>(
         preparedSources: [PreparedSourceConversion],
         runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider(),
         makeFFmpegContext: @escaping @Sendable (any FFmpegRuntimeProviding) -> FFmpegExecutionContext?,

@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 extension VideoConversionEngine {
-    static func shouldFallbackToFFmpeg(after error: Error) -> Bool {
+    nonisolated static func shouldFallbackToFFmpeg(after error: Error) -> Bool {
         if let conversionError = error as? ConversionError {
             switch conversionError {
             case .invalidCustomVideoBitRate,
@@ -34,7 +34,7 @@ extension VideoConversionEngine {
         return false
     }
 
-    static func isUnsupportedMediaFormatError(_ error: Error) -> Bool {
+    nonisolated static func isUnsupportedMediaFormatError(_ error: Error) -> Bool {
         if let conversionError = error as? ConversionError {
             if case let .exportFailed(underlying: underlying, _) = conversionError {
                 if let underlying {

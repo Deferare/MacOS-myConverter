@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 extension VideoConversionEngine {
-    static func assetTrackProbe(for inputURL: URL) async -> AssetTrackProbe {
+    @concurrent static func assetTrackProbe(for inputURL: URL) async -> AssetTrackProbe {
         let cacheKey = assetTrackProbeCacheKey(for: inputURL)
         return await InFlightOperationSupport.loadCachedAsyncValue(
             cacheKey: cacheKey,
@@ -11,19 +11,17 @@ extension VideoConversionEngine {
             existingInFlight: { assetTrackProbeInFlight[cacheKey] },
             storeInFlight: { assetTrackProbeInFlight[cacheKey] = $0 },
             build: {
-                await detachedTaskValue(priority: .userInitiated) {
-                    await loadAssetTrackProbe(for: inputURL)
-                }
+                await loadAssetTrackProbe(for: inputURL)
             },
             storeCachedValue: { assetTrackProbeCache[cacheKey] = $0 }
         )
     }
 
-    private static func assetTrackProbeCacheKey(for inputURL: URL) -> String {
+    nonisolated private static func assetTrackProbeCacheKey(for inputURL: URL) -> String {
         OutputPathUtilities.fileFingerprint(for: inputURL)
     }
 
-    private static func loadAssetTrackProbe(for inputURL: URL) async -> AssetTrackProbe {
+    nonisolated private static func loadAssetTrackProbe(for inputURL: URL) async -> AssetTrackProbe {
         let asset = AVURLAsset(url: inputURL)
 
         do {

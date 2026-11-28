@@ -1,6 +1,6 @@
 import Foundation
 
-func awaitDetachedTaskValue<T: Sendable>(_ task: Task<T, Never>) async -> T {
+nonisolated func awaitDetachedTaskValue<T: Sendable>(_ task: Task<T, Never>) async -> T {
     await withTaskCancellationHandler {
         await task.value
     } onCancel: {
@@ -8,7 +8,7 @@ func awaitDetachedTaskValue<T: Sendable>(_ task: Task<T, Never>) async -> T {
     }
 }
 
-func awaitThrowingDetachedTaskValue<T: Sendable>(_ task: Task<T, Error>) async throws -> T {
+nonisolated func awaitThrowingDetachedTaskValue<T: Sendable>(_ task: Task<T, Error>) async throws -> T {
     try await withTaskCancellationHandler {
         try await task.value
     } onCancel: {
@@ -16,7 +16,7 @@ func awaitThrowingDetachedTaskValue<T: Sendable>(_ task: Task<T, Error>) async t
     }
 }
 
-func detachedTaskValue<T: Sendable>(
+nonisolated func detachedTaskValue<T: Sendable>(
     priority: TaskPriority? = nil,
     operation: @escaping @Sendable () async -> T
 ) async -> T {
@@ -26,7 +26,7 @@ func detachedTaskValue<T: Sendable>(
     return await awaitDetachedTaskValue(task)
 }
 
-func throwingDetachedTaskValue<T: Sendable>(
+nonisolated func throwingDetachedTaskValue<T: Sendable>(
     priority: TaskPriority? = nil,
     operation: @escaping @Sendable () async throws -> T
 ) async throws -> T {

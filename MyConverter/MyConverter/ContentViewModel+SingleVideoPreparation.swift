@@ -1,7 +1,7 @@
 import Foundation
 
 extension ContentViewModel {
-    nonisolated static func buildPreparedSingleVideoSelection(
+    @concurrent static func buildPreparedSingleVideoSelection(
         for sourceURL: URL
     ) async -> PreparedSingleVideoSelection? {
         let token = PerformanceSignpost.begin("SingleVideoPrepare", message: sourceURL.lastPathComponent)

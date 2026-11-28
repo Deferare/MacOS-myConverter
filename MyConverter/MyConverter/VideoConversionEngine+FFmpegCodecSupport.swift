@@ -1,7 +1,7 @@
 import Foundation
 
 extension VideoConversionEngine {
-    static func codecCandidates(
+    nonisolated static func codecCandidates(
         availableCodecs: [String],
         allowAutomatic: Bool
     ) -> [String?] {
@@ -11,7 +11,7 @@ extension VideoConversionEngine {
         return availableCodecs.map(Optional.init)
     }
 
-    static func codecPairs(
+    nonisolated static func codecPairs(
         videoCodecs: [String?],
         audioCodecs: [String?]
     ) -> [(video: String?, audio: String?)] {
@@ -27,7 +27,7 @@ extension VideoConversionEngine {
         return pairs
     }
 
-    static func audioCodecPairs(_ audioCodecs: [String?]) -> [(video: String?, audio: String?)] {
+    nonisolated static func audioCodecPairs(_ audioCodecs: [String?]) -> [(video: String?, audio: String?)] {
         audioCodecs.map { (video: nil, audio: $0) }
     }
 }

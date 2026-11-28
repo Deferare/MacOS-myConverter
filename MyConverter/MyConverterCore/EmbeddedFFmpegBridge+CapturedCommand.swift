@@ -4,6 +4,13 @@ import FFmpegSupport
 import Foundation
 
 extension EmbeddedFFmpegBridge {
+    private final class CapturedOutputState: @unchecked Sendable {
+        nonisolated(unsafe) var accumulated = Data()
+        nonisolated(unsafe) var lineBuffer = Data()
+
+        nonisolated init() {}
+    }
+
     nonisolated static func runCapturedCommand(
         executionID: UUID = UUID(),
         arguments: [String],
@@ -14,10 +21,12 @@ extension EmbeddedFFmpegBridge {
             updateExecutionState { state in
                 if state.activeExecutionID == executionID {
                     state.activeExecutionID = nil
+                    state.activeWasCancelled = false
                     state.executionThreadRawValue = nil
                     state.inputWriteDescriptor = -1
                     state.hasInstalledSignalHandler = false
                 }
+                state.pendingExecutionIDs.remove(executionID)
                 state.cancelledExecutionIDs.remove(executionID)
             }
             executionLock.unlock()
@@ -56,6 +65,7 @@ extension EmbeddedFFmpegBridge {
         if currentFlags >= 0 {
             _ = fcntl(inputWriteDescriptor, F_SETFL, currentFlags | O_NONBLOCK)
         }
+        _ = fcntl(inputWriteDescriptor, F_SETNOSIGPIPE, 1)
 
         var pipeDescriptors = [Int32](repeating: 0, count: 2)
         guard pipe(&pipeDescriptors) == 0 else {
@@ -88,8 +98,7 @@ extension EmbeddedFFmpegBridge {
             throw FFmpegRuntimeError.unavailable("Failed to duplicate output descriptors.")
         }
 
-        var accumulated = Data()
-        var lineBuffer = Data()
+        let outputState = CapturedOutputState()
         let readerGroup = DispatchGroup()
         readerGroup.enter()
 
@@ -104,22 +113,33 @@ extension EmbeddedFFmpegBridge {
                 let bytesRead = read(readDescriptor, &buffer, buffer.count)
                 if bytesRead > 0 {
                     let data = Data(buffer.prefix(Int(bytesRead)))
-                    accumulated.append(data)
-                    lineBuffer.append(data)
-
-                    let lines = consumeCompleteLines(from: &lineBuffer)
-                    guard let outputLineHandler else { continue }
-                    for line in lines {
-                        outputLineHandler(line)
+                    appendBounded(
+                        &outputState.accumulated,
+                        chunk: data,
+                        maximumBytes: maximumRetainedOutputBytes
+                    )
+                    if let outputLineHandler, !isExecutionCancelled(executionID) {
+                        appendBounded(
+                            &outputState.lineBuffer,
+                            chunk: data,
+                            maximumBytes: maximumLineBufferBytes
+                        )
+                        let lines = consumeCompleteLines(from: &outputState.lineBuffer)
+                        for line in lines {
+                            outputLineHandler(line)
+                        }
                     }
+                } else if bytesRead < 0 && errno == EINTR {
+                    continue
                 } else {
                     break
                 }
             }
 
             if let outputLineHandler,
-               !lineBuffer.isEmpty {
-                let trailingLine = String(decoding: lineBuffer, as: UTF8.self)
+               !isExecutionCancelled(executionID),
+               !outputState.lineBuffer.isEmpty {
+                let trailingLine = String(decoding: outputState.lineBuffer, as: UTF8.self)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trailingLine.isEmpty {
                     outputLineHandler(trailingLine)
@@ -135,10 +155,12 @@ extension EmbeddedFFmpegBridge {
 
         let currentThreadRawValue = UInt(bitPattern: pthread_self())
         let cancelledBeforeStart = updateExecutionState { state -> Bool in
+            state.pendingExecutionIDs.remove(executionID)
             if state.cancelledExecutionIDs.remove(executionID) != nil {
                 return true
             }
             state.activeExecutionID = executionID
+            state.activeWasCancelled = false
             state.executionThreadRawValue = currentThreadRawValue
             state.inputWriteDescriptor = inputWriteDescriptor
             state.hasInstalledSignalHandler = termInit != nil
@@ -153,13 +175,15 @@ extension EmbeddedFFmpegBridge {
         }
 
         fflush(nil)
-        updateExecutionState { state in
-            if state.activeExecutionID == executionID {
-                state.activeExecutionID = nil
-                state.executionThreadRawValue = nil
-                state.inputWriteDescriptor = -1
-                state.hasInstalledSignalHandler = false
-            }
+        let wasCancelledDuringRun = updateExecutionState { state -> Bool in
+            guard state.activeExecutionID == executionID else { return false }
+            let cancelled = state.activeWasCancelled
+            state.activeExecutionID = nil
+            state.activeWasCancelled = false
+            state.executionThreadRawValue = nil
+            state.inputWriteDescriptor = -1
+            state.hasInstalledSignalHandler = false
+            return cancelled
         }
         dup2(savedStdin, STDIN_FILENO)
         dup2(savedStdout, STDOUT_FILENO)
@@ -175,13 +199,13 @@ extension EmbeddedFFmpegBridge {
             stdinInteractionPointer?.pointee = previousStdinInteraction
         }
 
-        if cancelledBeforeStart {
+        if cancelledBeforeStart || wasCancelledDuringRun {
             throw CancellationError()
         }
 
         return FFmpegCommandResult(
             terminationStatus: Int32(status),
-            output: String(decoding: accumulated, as: UTF8.self)
+            output: String(decoding: outputState.accumulated, as: UTF8.self)
         )
     }
 }

@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 extension VideoConversionEngine {
-    static func compatibleExportPresets(
+    @concurrent static func compatibleExportPresets(
         for asset: AVURLAsset,
         preferredPresets: [String],
         outputFileType: AVFileType
@@ -54,7 +54,7 @@ extension VideoConversionEngine {
         )
     }
 
-    static func hasCompatibleExportPreset(
+    @concurrent static func hasCompatibleExportPreset(
         for asset: AVURLAsset,
         preferredPresets: [String],
         outputFileType: AVFileType
@@ -99,7 +99,7 @@ extension VideoConversionEngine {
         )
     }
 
-    static func exportPresetCompatibilityCacheKey(
+    nonisolated static func exportPresetCompatibilityCacheKey(
         for inputURL: URL,
         preferredPresets: [String] = VideoConversionEngine.preferredExportPresets,
         outputFileType: AVFileType

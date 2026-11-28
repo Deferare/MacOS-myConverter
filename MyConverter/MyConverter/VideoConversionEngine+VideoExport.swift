@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 extension VideoConversionEngine {
-    static func convert(
+    @concurrent static func convert(
         inputURL: URL,
         outputURL: URL,
         outputSettings: VideoOutputSettings,

@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 extension VideoConversionEngine {
-    static func sourceCapabilities(
+    @concurrent static func sourceCapabilities(
         for inputURL: URL,
         stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil
     ) async -> VideoSourceCapabilities {
@@ -15,19 +15,17 @@ extension VideoConversionEngine {
             existingInFlight: { videoSourceCapabilitiesInFlight[cacheKey] },
             storeInFlight: { videoSourceCapabilitiesInFlight[cacheKey] = $0 },
             build: {
-                await detachedTaskValue(priority: .userInitiated) {
-                    await resolveVideoSourceCapabilities(
-                        for: inputURL,
-                        runtime: runtime,
-                        stagedInputLease: stagedInputLease
-                    )
-                }
+                await resolveVideoSourceCapabilities(
+                    for: inputURL,
+                    runtime: runtime,
+                    stagedInputLease: stagedInputLease
+                )
             },
             storeCachedValue: { videoSourceCapabilitiesCache[cacheKey] = $0 }
         )
     }
 
-    static func resolveVideoSourceCapabilities(
+    nonisolated static func resolveVideoSourceCapabilities(
         for inputURL: URL,
         runtime: (any FFmpegRuntime)?,
         stagedInputLease: FFmpegStagingSupport.StagedInputLease?

@@ -5,7 +5,7 @@ extension VideoConversionEngine {
         ffmpegRuntime() != nil
     }
 
-    static func convertAudio(
+    @concurrent static func convertAudio(
         inputURL: URL,
         outputURL: URL,
         outputSettings: AudioOutputSettings,
@@ -39,7 +39,7 @@ extension VideoConversionEngine {
         return outputURL
     }
 
-    static func attemptFFmpegConversionOrThrowUnavailable(
+    nonisolated static func attemptFFmpegConversionOrThrowUnavailable(
         inputURL: URL,
         outputURL: URL,
         outputSettings: VideoOutputSettings,
@@ -62,7 +62,7 @@ extension VideoConversionEngine {
         throw ConversionError.ffmpegUnavailable
     }
 
-    static func attemptFFmpegConversion(
+    nonisolated static func attemptFFmpegConversion(
         inputURL: URL,
         outputURL: URL,
         outputSettings: VideoOutputSettings,
@@ -94,7 +94,7 @@ extension VideoConversionEngine {
         )
     }
 
-    static func ffmpegCanReadMappedStream(
+    nonisolated static func ffmpegCanReadMappedStream(
         runtime: any FFmpegRuntime,
         inputURL: URL,
         stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
@@ -138,7 +138,7 @@ extension VideoConversionEngine {
         )) ?? false
     }
 
-    static func ffmpegCanReadMappedStream(
+    nonisolated static func ffmpegCanReadMappedStream(
         ffmpegPath: String,
         inputURL: URL,
         stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
