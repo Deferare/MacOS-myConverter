@@ -86,6 +86,29 @@ enum AudioEncoderOptionProfileCatalog {
                     muxers.contains("webm")
             }
         ),
+        .vorbis: Profile(
+            codecCandidates: ["libvorbis"],
+            supportsSampleRate: true,
+            supportedSampleRates: allSampleRates,
+            supportsAudioBitRate: true,
+            isVideoCompatible: { format in
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.contains("webm") ||
+                    muxers.contains("matroska") ||
+                    muxers.contains("ogg")
+            },
+            isAudioCompatible: { format in
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                if muxers.contains("opus") {
+                    return false
+                }
+                return muxers.isEmpty ||
+                    muxers.contains("ogg") ||
+                    muxers.contains("matroska") ||
+                    muxers.contains("webm")
+            }
+        ),
         .mp3: Profile(
             codecCandidates: ["libmp3lame", "mp3"],
             supportsSampleRate: true,

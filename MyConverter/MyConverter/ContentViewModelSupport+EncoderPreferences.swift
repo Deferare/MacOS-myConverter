@@ -23,8 +23,10 @@ extension ContentViewModelSupport {
             return [.pcm, .aac, .mp3, .auto]
         case "flac":
             return [.flac, .alac, .aac, .mp3, .auto]
-        case "opus", "ogg", "oga":
+        case "opus":
             return [.opus, .aac, .mp3, .auto]
+        case "ogg", "oga":
+            return [.opus, .vorbis, .flac, .auto]
         default:
             return [.aac, .alac, .mp3, .auto]
         }

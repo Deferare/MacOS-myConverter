@@ -90,7 +90,8 @@ enum VideoEncoderOptionProfileCatalog {
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
                     muxers.contains("webm") ||
-                    muxers.contains("matroska")
+                    muxers.contains("matroska") ||
+                    muxers.contains("ogg")
             }
         ),
         .mpeg4CPU: Profile(

@@ -109,6 +109,8 @@ extension FFmpegArgumentBuilder {
                 args.append(contentsOf: ["-b:v", "0", "-crf", "30"])
             } else if codec == "libvpx" || codec == "vp8" {
                 args.append(contentsOf: ["-crf", "10", "-b:v", "2M"])
+            } else if codec == "libsvtav1" {
+                args.append(contentsOf: ["-crf", "30", "-preset", "6"])
             } else if codec == "mpeg4" || codec == "mpeg2video" {
                 args.append(contentsOf: ["-q:v", "5"])
             }

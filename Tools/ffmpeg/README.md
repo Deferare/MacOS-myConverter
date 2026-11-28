@@ -8,10 +8,10 @@ Notes:
 
 - Keep the filename exactly `ffmpeg`.
 - Ensure it has execute permission (`chmod +x Tools/ffmpeg/ffmpeg`).
-- The current binary is `ffmpeg 7.1` for `arm64`.
-- The project now targets an LGPL-only FFmpeg profile (no `--enable-gpl`).
+- The binary is `ffmpeg 7.1` for `arm64` targeting macOS 14.0+.
+- The project targets a strict LGPL + permissive BSD static profile (no `--enable-gpl`, no third-party `.dylib` dependencies).
 
-## Rebuild (LGPL-only)
+## Rebuild (LGPL + BSD Static Profile)
 
 Use the helper script:
 
@@ -25,30 +25,27 @@ Optional version override:
 Tools/ffmpeg/build_ffmpeg_lgpl.sh 7.1
 ```
 
-Optional MP3 encoder build:
+By default (`ENABLE_MP3_ENCODER=1`, `ENABLE_BSD_CODECS=1`), the script downloads and builds static archives from source (bootstrapping temporary build tools inside a clean scratch directory if `cmake`, `meson`, `ninja`, or `pkg-config` are not installed on the host) and links them into `Tools/ffmpeg/ffmpeg`:
 
-```sh
-ENABLE_MP3_ENCODER=1 Tools/ffmpeg/build_ffmpeg_lgpl.sh
-```
-
-When `ENABLE_MP3_ENCODER=1` is set, the script downloads and builds static `libmp3lame`
-from source, then links it into FFmpeg.
+- `libmp3lame` (LGPL v2+) — MP3 encoding
+- `libogg` & `libvorbis` (BSD-3-Clause) — Ogg / Vorbis audio encoding
+- `libopus` (BSD-3-Clause) — Opus audio encoding
+- `libwebp` (BSD-3-Clause) — static & animated WebP (`libwebp`, `libwebp_anim`)
+- `libvpx` (BSD-3-Clause) — WebM / Matroska VP8 & VP9 (8/10-bit) encoding
+- `dav1d` (BSD-2-Clause) — fast software AV1 video & AVIF decoding on all Macs (including M1/M2)
+- `SVT-AV1` (BSD-2-Clause) — AV1 video & AVIF encoding (`libsvtav1`)
+- Apple system frameworks (`VideoToolbox`, `AudioToolbox`, `AVFoundation`, `CoreImage`)
 
 The script replaces `Tools/ffmpeg/ffmpeg` and validates:
 
 - `-version` does not contain `--enable-gpl`
 - `-L` reports `GNU Lesser General Public License`
-- GPL-only codec libraries are excluded in this baseline profile
-
-Codec note:
-
-- This baseline build does not bundle external codec libraries (for example `libx264`, `libx265`, `libmp3lame`).
-- MP3 conversion requires an FFmpeg build that includes an MP3 encoder (`libmp3lame` or `mp3`).
-- The app introspects available encoders at runtime, so unsupported encoder options may be hidden automatically.
+- `otool -L` links exclusively against macOS `/System/Library/` and `/usr/lib/` libraries
+- Required static encoders and decoders (`libmp3lame`, `libopus`, `libvorbis`, `libwebp`, `libwebp_anim`, `libvpx`, `libvpx-vp9`, `libsvtav1`, `libdav1d`) are present
 
 ## Build-time GPL guard
 
-`MyConverter/Scripts/EmbedFFmpegInApp.sh` now refuses to embed a GPL FFmpeg binary by default.
+`MyConverter/Scripts/EmbedFFmpegInApp.sh` refuses to embed a GPL FFmpeg binary by default.
 
 To bypass intentionally (not recommended for App Store release), set:
 

@@ -3,6 +3,7 @@ enum AudioEncoderOption: String, CaseIterable, Identifiable, Sendable {
     case aac = "AAC"
     case alac = "ALAC"
     case opus = "Opus"
+    case vorbis = "Vorbis"
     case mp3 = "MP3"
     case ac3 = "AC-3"
     case flac = "FLAC"

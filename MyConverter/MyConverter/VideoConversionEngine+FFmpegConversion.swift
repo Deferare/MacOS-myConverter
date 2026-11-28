@@ -169,7 +169,7 @@ extension VideoConversionEngine {
         introspection: FFmpegIntrospection
     ) -> [String] {
         let preferredOrder: [AudioEncoderOption] = [
-            .aac, .opus, .mp3, .flac, .alac, .ac3, .pcm
+            .aac, .opus, .vorbis, .mp3, .flac, .alac, .ac3, .pcm
         ]
         var seen = Set<String>()
         var candidates: [String] = []
@@ -188,7 +188,7 @@ extension VideoConversionEngine {
         introspection: FFmpegIntrospection
     ) -> [String] {
         let preferredOrder: [AudioEncoderOption] = [
-            .aac, .opus, .mp3, .flac, .alac, .pcm, .ac3
+            .aac, .opus, .vorbis, .mp3, .flac, .alac, .pcm, .ac3
         ]
         var seen = Set<String>()
         var candidates: [String] = []

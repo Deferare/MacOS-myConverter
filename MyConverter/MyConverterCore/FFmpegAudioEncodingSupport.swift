@@ -88,6 +88,9 @@ enum FFmpegAudioEncodingSupport {
         case "libmp3lame":
             // Activates LAME V2 VBR (~190 kbps stereo) instead of 128 kbps CBR default.
             return ["-q:a", "2"]
+        case "libvorbis":
+            // Vorbis quality 5 (~160 kbps VBR stereo).
+            return ["-q:a", "5"]
         default:
             return []
         }

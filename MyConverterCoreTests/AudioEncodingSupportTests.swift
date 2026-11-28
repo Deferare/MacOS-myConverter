@@ -124,6 +124,7 @@ final class AudioEncodingSupportTests: XCTestCase {
         XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "ac3"), 44_100)
         XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(96_000, forAudioCodec: "aac_at"), 48_000)
         XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "aac_at"), 44_100)
+        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libvorbis"), ["-q:a", "5"])
     }
 
     private func value(after flag: String, in arguments: [String]) -> String? {
