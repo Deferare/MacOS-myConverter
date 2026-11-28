@@ -7,6 +7,25 @@ struct ImageOutputSettings: Sendable {
     let pngCompressionLevel: Int?
     let preserveAnimation: Bool
     let sourceIsAnimated: Bool
+    let sourceHasAlpha: Bool
+
+    nonisolated init(
+        containerFormat: ImageFormatOption,
+        resolution: (width: Int, height: Int)?,
+        compressionQuality: Double?,
+        pngCompressionLevel: Int?,
+        preserveAnimation: Bool,
+        sourceIsAnimated: Bool,
+        sourceHasAlpha: Bool = false
+    ) {
+        self.containerFormat = containerFormat
+        self.resolution = resolution
+        self.compressionQuality = compressionQuality
+        self.pngCompressionLevel = pngCompressionLevel
+        self.preserveAnimation = preserveAnimation
+        self.sourceIsAnimated = sourceIsAnimated
+        self.sourceHasAlpha = sourceHasAlpha
+    }
 }
 
 struct ImageSourceCapabilities: Sendable {

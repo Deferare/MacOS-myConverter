@@ -62,7 +62,8 @@ extension ContentViewModel {
                         compressionQuality: outputSettings.compressionQuality,
                         pngCompressionLevel: outputSettings.pngCompressionLevel,
                         preserveAnimation: outputSettings.preserveAnimation,
-                        sourceIsAnimated: capabilities.frameCount > 1
+                        sourceIsAnimated: capabilities.frameCount > 1,
+                        sourceHasAlpha: capabilities.hasAlpha
                     )
                 } else {
                     fileOutputSettings = outputSettings

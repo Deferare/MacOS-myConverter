@@ -25,7 +25,12 @@ extension ImageConversionEngine {
 
         if formatID == "public.png" {
             if let compressionLevel = outputSettings.pngCompressionLevel {
-                args.append(contentsOf: ["-compression_level", "\(max(0, min(compressionLevel, 9)))"])
+                let clamped = max(0, min(compressionLevel, 9))
+                let predictor = ImageConversionCoreSupport.ffmpegPNGPredictor(forLevel: clamped)
+                args.append(contentsOf: [
+                    "-compression_level", "\(clamped)",
+                    "-pred", predictor
+                ])
             }
             return
         }
@@ -43,6 +48,9 @@ extension ImageConversionEngine {
         if ["public.jpeg", "public.jpeg-2000"].contains(formatID) {
             if outputSettings.compressionQuality != nil {
                 args.append(contentsOf: ["-q:v", "\(ImageQualityOption.ffmpegQScale(fromPercent: qualityPercent))"])
+                if formatID == "public.jpeg" && qualityPercent >= 90 {
+                    args.append(contentsOf: ["-pix_fmt", "yuvj444p"])
+                }
             }
             return
         }
@@ -68,7 +76,12 @@ extension ImageConversionEngine {
                     args.append(contentsOf: ["-still-picture", "1"])
                 }
             }
-            args.append(contentsOf: ["-pix_fmt", "yuv420p"])
+            let pixelFormat = ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(
+                selectedCodec: selectedCodec,
+                qualityPercent: qualityPercent,
+                sourceHasAlpha: outputSettings.sourceHasAlpha
+            )
+            args.append(contentsOf: ["-pix_fmt", pixelFormat])
             if formatID == "public.heic" {
                 args.append(contentsOf: ["-tag:v", "hvc1"])
             }

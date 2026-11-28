@@ -53,7 +53,8 @@ extension ContentViewModel {
                 imageOptionsState.selectedPNGCompressionLevel.level
             ),
             preserveAnimation: imageOptionsState.preserveAnimation,
-            sourceIsAnimated: sourceIsAnimated ?? imageSourceIsAnimated
+            sourceIsAnimated: sourceIsAnimated ?? imageSourceIsAnimated,
+            sourceHasAlpha: imageRuntimeState.sourceHasAlpha
         )
     }
 

@@ -108,15 +108,21 @@ extension ImageConversionEngine {
             if usesGIFPalette {
                 var filterParts: [String] = ["trim=end_frame=1"]
                 if let resolution = outputSettings.resolution {
-                    filterParts.append("scale=w='min(iw,\(resolution.width))':h='min(ih,\(resolution.height))':force_original_aspect_ratio=decrease:flags=lanczos")
+                    filterParts.append(
+                        ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                            resolution: resolution,
+                            needsEvenDimensions: false
+                        )
+                    )
                 }
                 let baseFilter = filterParts.joined(separator: ",")
                 let paletteFilter = "[0:v]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=full[p];[v1][p]paletteuse=dither=sierra2_4a"
                 args.append(contentsOf: ["-filter_complex", paletteFilter])
             } else if let resolution = outputSettings.resolution {
-                let scaleFilter = needsEvenDimensions
-                    ? "scale=w='min(iw,\(resolution.width))':h='min(ih,\(resolution.height))':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
-                    : "scale=w='min(iw,\(resolution.width))':h='min(ih,\(resolution.height))':force_original_aspect_ratio=decrease:flags=lanczos"
+                let scaleFilter = ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                    resolution: resolution,
+                    needsEvenDimensions: needsEvenDimensions
+                )
                 args.append(contentsOf: ["-vf", scaleFilter])
             } else if needsEvenDimensions {
                 args.append(contentsOf: ["-vf", "scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'"])
@@ -188,7 +194,10 @@ extension ImageConversionEngine {
         }
 
         let scaleFilter: String? = outputSettings.resolution.map { resolution in
-            "scale=w='min(iw,\(resolution.width))':h='min(ih,\(resolution.height))':force_original_aspect_ratio=decrease:flags=lanczos"
+            ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                resolution: resolution,
+                needsEvenDimensions: false
+            )
         }
 
         let paletteFilter = scaleFilter.map { "\($0),palettegen=stats_mode=diff" }
