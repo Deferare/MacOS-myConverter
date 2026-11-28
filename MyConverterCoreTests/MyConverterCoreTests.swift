@@ -7,7 +7,7 @@ final class MyConverterCoreTests: XCTestCase {
         let handle = OutputDestinationHandle(url: rawURL)
 
         XCTAssertEqual(handle.kind, .folder)
-        XCTAssertEqual(handle.url, rawURL)
+        XCTAssertEqual(handle.url, rawURL.standardizedFileURL)
         XCTAssertNil(handle.bookmarkData)
     }
 

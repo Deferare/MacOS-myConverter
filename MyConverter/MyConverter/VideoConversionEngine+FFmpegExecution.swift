@@ -123,28 +123,6 @@ extension VideoConversionEngine {
         await onProgress(1)
     }
 
-    nonisolated static func runFFmpeg(
-        ffmpegPath: String,
-        inputURL: URL,
-        outputURL: URL,
-        outputSettings: VideoOutputSettings,
-        videoCodec: String?,
-        audioCodec: String?,
-        inputDurationSeconds: Double?,
-        onProgress: @escaping ProgressHandler
-    ) async throws {
-        try await runFFmpeg(
-            runtime: ProcessFFmpegRuntime(path: ffmpegPath),
-            inputURL: inputURL,
-            outputURL: outputURL,
-            outputSettings: outputSettings,
-            videoCodec: videoCodec,
-            audioCodec: audioCodec,
-            inputDurationSeconds: inputDurationSeconds,
-            onProgress: onProgress
-        )
-    }
-
     nonisolated static func runAudioFFmpeg(
         runtime: any FFmpegRuntime,
         inputURL: URL,
@@ -179,25 +157,5 @@ extension VideoConversionEngine {
         }
 
         await onProgress(1)
-    }
-
-    nonisolated static func runAudioFFmpeg(
-        ffmpegPath: String,
-        inputURL: URL,
-        outputURL: URL,
-        outputSettings: AudioOutputSettings,
-        audioCodec: String?,
-        inputDurationSeconds: Double?,
-        onProgress: @escaping ProgressHandler
-    ) async throws {
-        try await runAudioFFmpeg(
-            runtime: ProcessFFmpegRuntime(path: ffmpegPath),
-            inputURL: inputURL,
-            outputURL: outputURL,
-            outputSettings: outputSettings,
-            audioCodec: audioCodec,
-            inputDurationSeconds: inputDurationSeconds,
-            onProgress: onProgress
-        )
     }
 }

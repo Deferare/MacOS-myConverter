@@ -32,7 +32,7 @@ extension EmbeddedFFmpegBridge {
 
     nonisolated static func registerPendingExecution(_ executionID: UUID) {
         updateExecutionState { state in
-            state.pendingExecutionIDs.insert(executionID)
+            _ = state.pendingExecutionIDs.insert(executionID)
         }
     }
 

@@ -41,7 +41,22 @@ enum FFmpegBinaryLocator {
         return resolved
     }
 
+    nonisolated static var isRunningInAppSandbox: Bool {
+        ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
+    }
+
     nonisolated private static func resolvePath() -> String? {
+        resolvePath(
+            isSandboxed: isRunningInAppSandbox,
+            environmentPath: ProcessInfo.processInfo.environment["PATH"]
+        )
+    }
+
+    nonisolated static func resolvePath(
+        isSandboxed: Bool,
+        environmentPath: String?,
+        isExecutableFile: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> String? {
         var candidates: [String] = []
 
         if let bundled = Bundle.main.path(forResource: "ffmpeg", ofType: nil) {
@@ -56,20 +71,24 @@ enum FFmpegBinaryLocator {
             candidates.append("\(executableDir)/bin/ffmpeg")
         }
 
-        candidates.append(contentsOf: [
-            "/opt/homebrew/bin/ffmpeg",
-            "/usr/local/bin/ffmpeg",
-            "/usr/bin/ffmpeg"
-        ])
+        if !isSandboxed {
+            candidates.append(contentsOf: [
+                "/opt/homebrew/bin/ffmpeg",
+                "/usr/local/bin/ffmpeg",
+                "/usr/bin/ffmpeg"
+            ])
+        }
 
-        if let fixed = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
+        if let fixed = candidates.first(where: isExecutableFile) {
             return fixed
         }
 
-        if let path = ProcessInfo.processInfo.environment["PATH"] {
+        if !isSandboxed, let path = environmentPath {
             for directory in path.split(separator: ":") {
-                let candidate = "\(directory)/ffmpeg"
-                if FileManager.default.isExecutableFile(atPath: candidate) {
+                let dirPath = String(directory)
+                guard dirPath.hasPrefix("/") else { continue }
+                let candidate = "\(dirPath)/ffmpeg"
+                if isExecutableFile(candidate) {
                     return candidate
                 }
             }

@@ -1,8 +1,10 @@
 import Foundation
 
 extension VideoConversionEngine {
-    nonisolated static func isFFmpegAvailable() -> Bool {
-        ffmpegRuntime() != nil
+    nonisolated static func isFFmpegAvailable(
+        using runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> Bool {
+        ffmpegRuntime(using: runtimeProvider) != nil
     }
 
     @concurrent static func convertAudio(
@@ -137,21 +139,5 @@ extension VideoConversionEngine {
             },
             operation: runProbe
         )) ?? false
-    }
-
-    nonisolated static func ffmpegCanReadMappedStream(
-        ffmpegPath: String,
-        inputURL: URL,
-        stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
-        mapSpecifier: String,
-        frameArguments: [String]
-    ) async -> Bool {
-        await ffmpegCanReadMappedStream(
-            runtime: ProcessFFmpegRuntime(path: ffmpegPath),
-            inputURL: inputURL,
-            stagedInputLease: stagedInputLease,
-            mapSpecifier: mapSpecifier,
-            frameArguments: frameArguments
-        )
     }
 }

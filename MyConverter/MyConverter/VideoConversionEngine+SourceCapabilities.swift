@@ -4,9 +4,10 @@ import Foundation
 extension VideoConversionEngine {
     @concurrent static func sourceCapabilities(
         for inputURL: URL,
-        stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil
+        stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
     ) async -> VideoSourceCapabilities {
-        let runtime = ffmpegRuntime()
+        let runtime = ffmpegRuntime(using: runtimeProvider)
         let cacheKey = makeSourceCapabilityCacheKey(for: inputURL, runtimeIdentity: runtime?.cacheIdentity)
         return await InFlightOperationSupport.loadCachedAsyncValue(
             cacheKey: cacheKey,

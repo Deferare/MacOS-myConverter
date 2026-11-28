@@ -13,6 +13,8 @@ final class MacOutputDestinationCoordinator: OutputDestinationCoordinator {
         outputLabel: String,
         fileCount: Int
     ) async -> OutputDestinationHandle? {
+        guard !Task.isCancelled else { return nil }
+
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
@@ -25,11 +27,26 @@ final class MacOutputDestinationCoordinator: OutputDestinationCoordinator {
             ? "Select the folder where converted \(outputLabel.lowercased()) files will be saved. Converted outputs are saved only to this folder using the original file names."
             : "Select the folder where the converted \(outputLabel.lowercased()) file will be saved. The converted file is saved to this folder using the original file name."
 
-        guard panel.runModal() == .OK, let url = panel.url else {
-            return nil
-        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard !Task.isCancelled else {
+                    continuation.resume(returning: nil)
+                    return
+                }
 
-        return OutputDestinationHandle(url: url)
+                panel.begin { response in
+                    guard response == .OK, let url = panel.url else {
+                        continuation.resume(returning: nil)
+                        return
+                    }
+                    continuation.resume(returning: OutputDestinationHandle(url: url))
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in
+                panel.cancel(nil)
+            }
+        }
     }
 }
 #endif

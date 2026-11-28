@@ -49,76 +49,82 @@ extension ContentViewModel {
         var isInitialized = false
         var aggregated = AggregatedSourceCapabilities<Capability, Format>()
         let maxConcurrentAnalyses = max(1, min(4, ProcessInfo.processInfo.activeProcessorCount))
+        let indexedResults = await withTaskGroup(
+            of: IndexedCapabilityResult<Capability>?.self,
+            returning: [IndexedCapabilityResult<Capability>].self
+        ) { group in
+            var nextIndex = 0
 
-        for batchStart in stride(from: 0, to: selection.count, by: maxConcurrentAnalyses) {
-            guard !Task.isCancelled else { return nil }
-            let batchEnd = min(batchStart + maxConcurrentAnalyses, selection.count)
-            let batch = Array(selection[batchStart..<batchEnd])
-
-            let results = await withTaskGroup(
-                of: IndexedCapabilityResult<Capability>?.self,
-                returning: [IndexedCapabilityResult<Capability>].self
-            ) { group in
-                for (offset, source) in batch.enumerated() {
-                    let index = batchStart + offset
-                    group.addTask {
-                        guard !Task.isCancelled else { return nil }
-                        let capability = await SecurityScopedResourceAccess.withAccess(to: source) {
-                            await fetchCapabilities(source)
-                        }
-                        guard !Task.isCancelled else { return nil }
-                        return IndexedCapabilityResult(
-                            index: index,
-                            source: source,
-                            capability: capability
-                        )
+            func enqueueNext() {
+                guard !Task.isCancelled, nextIndex < selection.count else { return }
+                let index = nextIndex
+                let source = selection[index]
+                nextIndex += 1
+                group.addTask {
+                    guard !Task.isCancelled else { return nil }
+                    let capability = await SecurityScopedResourceAccess.withAccess(to: source) {
+                        await fetchCapabilities(source)
                     }
-                }
-
-                var batchResults: [IndexedCapabilityResult<Capability>] = []
-                for await result in group {
-                    guard let result else { continue }
-                    batchResults.append(result)
-                }
-
-                return batchResults.sorted { $0.index < $1.index }
-            }
-
-            for result in results {
-                aggregated.orderedResults.append(result)
-                let source = result.source
-                let capabilities = result.capability
-
-                let formats = availableFormats(capabilities)
-                if isInitialized {
-                    aggregated.commonFormats = intersect(aggregated.commonFormats, formats)
-                } else {
-                    aggregated.commonFormats = formats
-                    isInitialized = true
-                }
-
-                if let warning = warningMessage(capabilities) {
-                    aggregated.warnings.append(
-                        ContentViewModelSupport.labeledCapabilityMessage(
-                            warning,
-                            for: source,
-                            totalCount: selection.count
-                        )
-                    )
-                }
-                if let error = errorMessage(capabilities) {
-                    aggregated.errors.append(
-                        ContentViewModelSupport.labeledCapabilityMessage(
-                            error,
-                            for: source,
-                            totalCount: selection.count
-                        )
+                    guard !Task.isCancelled else { return nil }
+                    return IndexedCapabilityResult(
+                        index: index,
+                        source: source,
+                        capability: capability
                     )
                 }
             }
+
+            for _ in 0..<min(maxConcurrentAnalyses, selection.count) {
+                enqueueNext()
+            }
+
+            var results: [IndexedCapabilityResult<Capability>] = []
+            results.reserveCapacity(selection.count)
+            for await result in group {
+                if let result {
+                    results.append(result)
+                }
+                enqueueNext()
+            }
+
+            return results.sorted { $0.index < $1.index }
         }
 
         guard !Task.isCancelled else { return nil }
+
+        for result in indexedResults {
+            aggregated.orderedResults.append(result)
+            let source = result.source
+            let capabilities = result.capability
+
+            let formats = availableFormats(capabilities)
+            if isInitialized {
+                aggregated.commonFormats = intersect(aggregated.commonFormats, formats)
+            } else {
+                aggregated.commonFormats = formats
+                isInitialized = true
+            }
+
+            if let warning = warningMessage(capabilities) {
+                aggregated.warnings.append(
+                    ContentViewModelSupport.labeledCapabilityMessage(
+                        warning,
+                        for: source,
+                        totalCount: selection.count
+                    )
+                )
+            }
+            if let error = errorMessage(capabilities) {
+                aggregated.errors.append(
+                    ContentViewModelSupport.labeledCapabilityMessage(
+                        error,
+                        for: source,
+                        totalCount: selection.count
+                    )
+                )
+            }
+        }
+
         return aggregated
     }
 }

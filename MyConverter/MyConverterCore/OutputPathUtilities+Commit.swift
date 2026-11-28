@@ -1,9 +1,39 @@
 import Foundation
 
 extension OutputPathUtilities {
+    nonisolated static func canWriteDestinationAdjacentFiles(
+        in outputDirectoryURL: URL
+    ) -> Bool {
+        #if os(iOS)
+        return false
+        #else
+        guard ensureDirectoryExists(outputDirectoryURL) else {
+            return false
+        }
+
+        let probeURL = outputDirectoryURL.appendingPathComponent(
+            ".myconverter-probe-\(UUID().uuidString)"
+        )
+        do {
+            let created = FileManager.default.createFile(
+                atPath: probeURL.path,
+                contents: Data(),
+                attributes: nil
+            )
+            guard created else { return false }
+            try removeFileIfExists(at: probeURL)
+            return true
+        } catch {
+            try? removeFileIfExists(at: probeURL)
+            return false
+        }
+        #endif
+    }
+
     nonisolated static func prepareWorkingOutput(
         for sourceURL: URL,
-        destinationURL: URL
+        destinationURL: URL,
+        canUseDestinationAdjacent: Bool? = nil
     ) -> PreparedWorkingOutput {
         #if os(iOS)
         return PreparedWorkingOutput(
@@ -14,7 +44,18 @@ extension OutputPathUtilities {
             strategy: .workingDirectoryFallback
         )
         #else
-        if let destinationAdjacent = destinationAdjacentTemporaryOutputURL(for: destinationURL) {
+        if let canUseDestinationAdjacent {
+            if canUseDestinationAdjacent {
+                let outputDirectoryURL = destinationURL.deletingLastPathComponent()
+                let tempURL = outputDirectoryURL.appendingPathComponent(
+                    hiddenWorkingFilename(for: destinationURL)
+                )
+                return PreparedWorkingOutput(
+                    url: tempURL,
+                    strategy: .destinationAdjacent
+                )
+            }
+        } else if let destinationAdjacent = destinationAdjacentTemporaryOutputURL(for: destinationURL) {
             return PreparedWorkingOutput(
                 url: destinationAdjacent,
                 strategy: .destinationAdjacent

@@ -2,7 +2,8 @@ import Foundation
 
 extension ContentViewModel {
     @concurrent static func buildPreparedSingleVideoSelection(
-        for sourceURL: URL
+        for sourceURL: URL,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
     ) async -> PreparedSingleVideoSelection? {
         let token = PerformanceSignpost.begin("SingleVideoPrepare", message: sourceURL.lastPathComponent)
         return await SecurityScopedResourceAccess.withAccess(to: sourceURL) {
@@ -14,7 +15,7 @@ extension ContentViewModel {
             }
 
             var stagedInputLease: FFmpegStagingSupport.StagedInputLease?
-            if !assetTrackProbe.isReadable, VideoConversionEngine.ffmpegRuntime() != nil {
+            if !assetTrackProbe.isReadable, VideoConversionEngine.ffmpegRuntime(using: runtimeProvider) != nil {
                 stagedInputLease = try? FFmpegStagingSupport.acquireLease(
                     for: sourceURL,
                     makeError: { code, message in
@@ -85,8 +86,12 @@ extension ContentViewModel {
             return prepared
         }
 
+        let runtimeProvider = services.ffmpegRuntimeProvider
         let prepared = await detachedTaskValue(priority: .userInitiated) {
-            await Self.buildPreparedSingleVideoSelection(for: sourceURL)
+            await Self.buildPreparedSingleVideoSelection(
+                for: sourceURL,
+                runtimeProvider: runtimeProvider
+            )
         }
 
         guard let prepared else { return nil }

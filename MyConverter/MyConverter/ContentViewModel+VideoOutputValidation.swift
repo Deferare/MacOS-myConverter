@@ -3,7 +3,7 @@ import Foundation
 extension ContentViewModel {
     func videoFFmpegRequirementMessage() -> String? {
         guard videoEncodingSelectionState.requiresFFmpeg,
-              !VideoConversionEngine.isFFmpegAvailable() else {
+              !VideoConversionEngine.isFFmpegAvailable(using: services.ffmpegRuntimeProvider) else {
             return nil
         }
 
@@ -55,7 +55,12 @@ extension ContentViewModel {
                 using: Self.videoOutputFormatDescriptor
             ),
             unavailableMessage: "Selected container is not available for this source.",
-            fetchCapabilities: { await VideoConversionEngine.sourceCapabilities(for: $0) },
+            fetchCapabilities: { [runtimeProvider = services.ffmpegRuntimeProvider] in
+                await VideoConversionEngine.sourceCapabilities(
+                    for: $0,
+                    runtimeProvider: runtimeProvider
+                )
+            },
             availableFormats: { $0.availableOutputFormats },
             errorMessage: { $0.errorMessage },
             formatNormalizedID: Self.videoOutputFormatDescriptor.formatNormalizedID

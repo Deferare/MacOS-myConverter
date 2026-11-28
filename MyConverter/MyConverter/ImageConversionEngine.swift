@@ -49,8 +49,10 @@ enum ImageConversionEngine {
         runtimeProvider.makeRuntime()
     }
 
-    nonisolated static func isFFmpegAvailable() -> Bool {
-        ffmpegRuntime() != nil
+    nonisolated static func isFFmpegAvailable(
+        using runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> Bool {
+        ffmpegRuntime(using: runtimeProvider) != nil
     }
 }
 

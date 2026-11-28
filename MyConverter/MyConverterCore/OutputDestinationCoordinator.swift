@@ -9,13 +9,13 @@ struct OutputDestinationHandle: Equatable, Sendable {
     let url: URL
     let bookmarkData: Data?
 
-    init(
+    nonisolated init(
         kind: Kind = .folder,
         url: URL,
         bookmarkData: Data? = nil
     ) {
         self.kind = kind
-        self.url = url
+        self.url = url.standardizedFileURL
         self.bookmarkData = bookmarkData
     }
 }

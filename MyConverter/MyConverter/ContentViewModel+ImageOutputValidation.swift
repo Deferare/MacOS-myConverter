@@ -5,7 +5,7 @@ extension ContentViewModel {
         guard isAnimated,
               imageOptionsState.preserveAnimation,
               imageOptionsState.selectedOutputFormat.supportsAnimation,
-              !ImageConversionEngine.isFFmpegAvailable() else {
+              !ImageConversionEngine.isFFmpegAvailable(using: services.ffmpegRuntimeProvider) else {
             return nil
         }
 
@@ -17,7 +17,7 @@ extension ContentViewModel {
             imageSourceIsAnimated && !imageOptionsState.selectedOutputFormat.supportsAnimation
                 ? "This format exports only the first frame for animated sources."
                 : nil,
-            shouldShowPreserveAnimationOption && !ImageConversionEngine.isFFmpegAvailable()
+            shouldShowPreserveAnimationOption && !ImageConversionEngine.isFFmpegAvailable(using: services.ffmpegRuntimeProvider)
                 ? "ffmpeg is required to preserve animation."
                 : nil
         )
@@ -40,7 +40,12 @@ extension ContentViewModel {
                 using: Self.imageOutputFormatDescriptor
             ),
             unavailableMessage: "Selected output format is not available for this source.",
-            fetchCapabilities: { await ImageConversionEngine.sourceCapabilities(for: $0) },
+            fetchCapabilities: { [runtimeProvider = services.ffmpegRuntimeProvider] in
+                await ImageConversionEngine.sourceCapabilities(
+                    for: $0,
+                    runtimeProvider: runtimeProvider
+                )
+            },
             availableFormats: { $0.availableOutputFormats },
             errorMessage: { $0.errorMessage },
             formatNormalizedID: Self.imageOutputFormatDescriptor.formatNormalizedID,

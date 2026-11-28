@@ -1,12 +1,6 @@
 import Foundation
 
 enum BatchConversionSupport {
-    struct PreparedBatchDirectoryAccess {
-        let destinationURLsBySourceID: [String: URL]
-        let batchDirectoryURL: URL?
-        let shouldStopAccessing: Bool
-    }
-
     static func skippedFilesSummary(prefix: String, entries: [String]) -> String? {
         guard !entries.isEmpty else { return nil }
         return ([prefix] + entries).joined(separator: "\n")
@@ -43,6 +37,9 @@ enum BatchConversionSupport {
                 destinationURL
         }
 
+        let canUseDestinationAdjacent = OutputPathUtilities.canWriteDestinationAdjacentFiles(
+            in: outputDirectoryURL
+        )
         let preparedSources = sourceURLs.compactMap { sourceURL -> PreparedSourceConversion? in
             let sourceID = ContentViewModelSupport.sourceIdentifier(for: sourceURL)
             guard let destinationURL = destinationURLsBySourceID[sourceID] else {
@@ -51,7 +48,8 @@ enum BatchConversionSupport {
 
             let preparedWorkingOutput = OutputPathUtilities.prepareWorkingOutput(
                 for: sourceURL,
-                destinationURL: destinationURL
+                destinationURL: destinationURL,
+                canUseDestinationAdjacent: canUseDestinationAdjacent
             )
 
             return PreparedSourceConversion(

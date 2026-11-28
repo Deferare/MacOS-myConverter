@@ -62,13 +62,6 @@ enum FFmpegCommandCache {
         }
     }
 
-    nonisolated static func run(
-        path: String,
-        arguments: [String]
-    ) -> FFmpegCommandResult {
-        run(runtime: ProcessFFmpegRuntime(path: path), arguments: arguments)
-    }
-
     nonisolated private static func makeCacheKey(identity: String, arguments: [String]) -> String {
         let separator = "\u{1F}"
         return ([identity] + arguments).joined(separator: separator)
