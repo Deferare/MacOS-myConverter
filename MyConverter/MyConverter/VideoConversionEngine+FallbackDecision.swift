@@ -8,7 +8,10 @@ extension VideoConversionEngine {
             case .invalidCustomVideoBitRate,
                     .exportCancelled,
                     .ffmpegUnavailable,
-                    .ffmpegFailed:
+                    .ffmpegFailed,
+                    .outputSaveFailed,
+                    .noTracksFound,
+                    .noVideoTrackFound:
                 return false
             default:
                 return true
@@ -60,8 +63,9 @@ extension VideoConversionEngine {
                 return true
             }
 
-            if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error {
-                return isUnsupportedMediaFormatError(underlying)
+            if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error,
+               isUnsupportedMediaFormatError(underlying) {
+                return true
             }
 
             if let dependencies = nsError.userInfo["AVErrorFailedDependenciesKey"] as? [Any],

@@ -21,4 +21,11 @@ extension ImageConversionEngine {
         }
         return imageIODestinationTypeIdentifiers().contains(identifier)
     }
+
+    nonisolated static func canReadWithImageIO(_ inputURL: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, nil) else {
+            return false
+        }
+        return CGImageSourceGetCount(source) > 0
+    }
 }

@@ -2,15 +2,21 @@ enum AudioEncoderOptionProfileCatalog {
     struct Profile: Sendable {
         let codecCandidates: [String]
         let supportsSampleRate: Bool
+        let supportedSampleRates: [SampleRateOption]
         let supportsAudioBitRate: Bool
         let isVideoCompatible: @Sendable (VideoFormatOption) -> Bool
         let isAudioCompatible: @Sendable (AudioFormatOption) -> Bool
     }
 
+    nonisolated private static let allSampleRates = Array(SampleRateOption.allCases)
+    nonisolated private static let opusSampleRates: [SampleRateOption] = [.original, .hz48000, .hz16000]
+    nonisolated private static let ac3SampleRates: [SampleRateOption] = [.original, .hz48000, .hz44100, .hz32000]
+
     nonisolated static let profiles: [AudioEncoderOption: Profile] = [
         .auto: Profile(
             codecCandidates: [],
             supportsSampleRate: false,
+            supportedSampleRates: allSampleRates,
             supportsAudioBitRate: false,
             isVideoCompatible: { format in
                 format.allowsFFmpegAutomaticAudioCodec || format.avFileType != nil
@@ -20,10 +26,12 @@ enum AudioEncoderOptionProfileCatalog {
         .aac: Profile(
             codecCandidates: ["aac"],
             supportsSampleRate: true,
+            supportedSampleRates: allSampleRates,
             supportsAudioBitRate: true,
             isVideoCompatible: { format in
-                Set(format.ffmpegRequiredMuxers).isEmpty ||
-                    Set(format.ffmpegRequiredMuxers).isDisjoint(with: ["webm", "ogg"])
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.isDisjoint(with: ["webm", "ogg"])
             },
             isAudioCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
@@ -32,12 +40,14 @@ enum AudioEncoderOptionProfileCatalog {
                     muxers.contains("ipod") ||
                     muxers.contains("mp4") ||
                     muxers.contains("mov") ||
+                    muxers.contains("caf") ||
                     muxers.contains("matroska")
             }
         ),
         .opus: Profile(
-            codecCandidates: ["libopus", "opus"],
+            codecCandidates: ["libopus"],
             supportsSampleRate: true,
+            supportedSampleRates: opusSampleRates,
             supportsAudioBitRate: true,
             isVideoCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
@@ -58,10 +68,12 @@ enum AudioEncoderOptionProfileCatalog {
         .mp3: Profile(
             codecCandidates: ["libmp3lame", "mp3"],
             supportsSampleRate: true,
+            supportedSampleRates: allSampleRates,
             supportsAudioBitRate: true,
             isVideoCompatible: { format in
-                Set(format.ffmpegRequiredMuxers).isEmpty ||
-                    Set(format.ffmpegRequiredMuxers).isDisjoint(with: ["webm"])
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.isDisjoint(with: ["webm", "ogg", "3gp", "ipod"])
             },
             isAudioCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
@@ -73,10 +85,12 @@ enum AudioEncoderOptionProfileCatalog {
         .ac3: Profile(
             codecCandidates: ["ac3", "eac3"],
             supportsSampleRate: true,
+            supportedSampleRates: ac3SampleRates,
             supportsAudioBitRate: true,
             isVideoCompatible: { format in
-                Set(format.ffmpegRequiredMuxers).isEmpty ||
-                    Set(format.ffmpegRequiredMuxers).isDisjoint(with: ["webm", "ogg"])
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.isDisjoint(with: ["webm", "ogg", "flv", "3gp"])
             },
             isAudioCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
@@ -90,6 +104,7 @@ enum AudioEncoderOptionProfileCatalog {
         .flac: Profile(
             codecCandidates: ["flac"],
             supportsSampleRate: true,
+            supportedSampleRates: allSampleRates,
             supportsAudioBitRate: false,
             isVideoCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
@@ -99,6 +114,9 @@ enum AudioEncoderOptionProfileCatalog {
             },
             isAudioCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
+                if muxers.contains("opus") {
+                    return false
+                }
                 return muxers.isEmpty ||
                     muxers.contains("flac") ||
                     muxers.contains("ogg") ||
@@ -108,6 +126,7 @@ enum AudioEncoderOptionProfileCatalog {
         .pcm: Profile(
             codecCandidates: ["pcm_s24le", "pcm_s16le", "pcm_s32le"],
             supportsSampleRate: true,
+            supportedSampleRates: allSampleRates,
             supportsAudioBitRate: false,
             isVideoCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)

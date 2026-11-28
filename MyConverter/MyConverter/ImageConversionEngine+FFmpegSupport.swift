@@ -16,7 +16,9 @@ extension ImageConversionEngine {
 
     nonisolated static func appendFFmpegFormatArguments(
         _ args: inout [String],
-        outputSettings: ImageOutputSettings
+        outputSettings: ImageOutputSettings,
+        selectedCodec: String? = nil,
+        shouldPreserveAnimation: Bool = false
     ) {
         let formatID = outputSettings.containerFormat.normalizedID
         let qualityPercent = Int(((outputSettings.compressionQuality ?? 1.0) * 100).rounded())
@@ -28,7 +30,17 @@ extension ImageConversionEngine {
             return
         }
 
-        if ["public.jpeg", "public.jpeg-2000", "org.webmproject.webp"].contains(formatID) {
+        if formatID == "org.webmproject.webp" {
+            if outputSettings.compressionQuality != nil {
+                args.append(contentsOf: ["-quality", "\(ImageQualityOption.ffmpegWebPQuality(fromPercent: qualityPercent))"])
+            }
+            if shouldPreserveAnimation {
+                args.append(contentsOf: ["-loop", "0"])
+            }
+            return
+        }
+
+        if ["public.jpeg", "public.jpeg-2000"].contains(formatID) {
             if outputSettings.compressionQuality != nil {
                 args.append(contentsOf: ["-q:v", "\(ImageQualityOption.ffmpegQScale(fromPercent: qualityPercent))"])
             }
@@ -37,7 +49,16 @@ extension ImageConversionEngine {
 
         if ["public.heic", "public.avif"].contains(formatID) {
             if outputSettings.compressionQuality != nil {
-                args.append(contentsOf: ["-crf", "\(ImageQualityOption.ffmpegCRF(fromPercent: qualityPercent))"])
+                if selectedCodec == "hevc_videotoolbox" {
+                    args.append(contentsOf: ["-q:v", "\(max(1, min(qualityPercent, 100)))"])
+                } else if selectedCodec == "librav1e" {
+                    args.append(contentsOf: ["-qp", "\(ImageQualityOption.ffmpegCRF(fromPercent: qualityPercent))"])
+                } else {
+                    args.append(contentsOf: ["-crf", "\(ImageQualityOption.ffmpegCRF(fromPercent: qualityPercent))"])
+                    if selectedCodec == "libaom-av1" {
+                        args.append(contentsOf: ["-b:v", "0"])
+                    }
+                }
             }
             args.append(contentsOf: ["-pix_fmt", "yuv420p"])
             if formatID == "public.heic" {
@@ -46,9 +67,7 @@ extension ImageConversionEngine {
             return
         }
 
-        if formatID == "com.compuserve.gif",
-           outputSettings.sourceIsAnimated,
-           outputSettings.preserveAnimation {
+        if formatID == "com.compuserve.gif", shouldPreserveAnimation {
             args.append(contentsOf: ["-loop", "0"])
         }
     }

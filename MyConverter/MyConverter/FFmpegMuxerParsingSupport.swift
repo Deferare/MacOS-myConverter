@@ -11,18 +11,37 @@ extension FFmpegParsingSupport {
         lowercaseDescription: Bool
     ) -> [FFmpegMuxerDescriptor] {
         var descriptors: [FFmpegMuxerDescriptor] = []
+        let lines = output.split(separator: "\n", omittingEmptySubsequences: false)
+        let containsSeparator = lines.contains {
+            let trimmed = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.count >= 2 && trimmed.allSatisfy({ $0 == "-" })
+        }
+        var hasPassedSeparator = false
 
-        for line in output.split(separator: "\n", omittingEmptySubsequences: false) {
+        for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
+
+            if containsSeparator && !hasPassedSeparator {
+                if trimmed.count >= 2 && trimmed.allSatisfy({ $0 == "-" }) {
+                    hasPassedSeparator = true
+                }
+                continue
+            }
 
             let parts = trimmed.split(maxSplits: 2, whereSeparator: { $0.isWhitespace })
             guard parts.count >= 2 else { continue }
 
             let flags = String(parts[0])
-            guard flags.contains("E") else { continue }
+            guard flags.count <= 3,
+                  flags.contains("E"),
+                  flags.allSatisfy({ $0 == "D" || $0 == "E" || $0 == "." }) else {
+                continue
+            }
 
             let nameField = String(parts[1])
+            guard nameField != "=" else { continue }
+
             var description = parts.count == 3
                 ? String(parts[2]).trimmingCharacters(in: .whitespacesAndNewlines)
                 : ""
@@ -33,7 +52,7 @@ extension FFmpegParsingSupport {
             let names = nameField
                 .split(separator: ",")
                 .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-                .filter { !$0.isEmpty }
+                .filter { !$0.isEmpty && $0 != "=" }
 
             for name in names {
                 descriptors.append(FFmpegMuxerDescriptor(name: name, description: description))
@@ -134,7 +153,8 @@ extension FFmpegParsingSupport {
     ) -> [Format] {
         var formats: [Format] = []
 
-        for (muxer, extensions) in introspection.muxerExtensions {
+        for muxer in introspection.muxerExtensions.keys.sorted() {
+            guard let extensions = introspection.muxerExtensions[muxer] else { continue }
             for fileExtension in extensions where includeExtension(fileExtension) {
                 formats.append(makeFormat(fileExtension, muxer))
             }

@@ -79,6 +79,9 @@ extension ContentViewModel {
         if !state.selectedAudioEncoder.supportsAudioBitRate {
             state.selectedAudioBitRate = .auto
         }
+        if !state.selectedAudioEncoder.supportedSampleRates.contains(state.selectedSampleRate) {
+            state.selectedSampleRate = .hz48000
+        }
     }
 
     func normalizeAudioOutputDependencies(
@@ -96,6 +99,9 @@ extension ContentViewModel {
         )
         if !state.selectedOutputEncoder.supportsAudioBitRate {
             state.selectedOutputBitRate = .auto
+        }
+        if !state.selectedOutputEncoder.supportedSampleRates.contains(state.selectedOutputSampleRate) {
+            state.selectedOutputSampleRate = .hz48000
         }
     }
 

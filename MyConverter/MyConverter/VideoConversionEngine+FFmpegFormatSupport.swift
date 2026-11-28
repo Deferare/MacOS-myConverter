@@ -46,12 +46,15 @@ extension VideoConversionEngine {
         AudioEncoderOption.allCases.contains { option in
             guard option != .auto else { return false }
             guard option.isCompatible(with: format) else { return false }
-            return option.codecCandidates.contains(where: { introspection.audioEncoders.contains($0) })
+            return option.codecCandidates(for: format).contains(where: { introspection.audioEncoders.contains($0) })
         }
     }
 
     nonisolated static func hasCompatibleVideoEncoder(_ format: VideoFormatOption, introspection: FFmpegIntrospection) -> Bool {
         if !format.supportsVideoEncoderSelection {
+            if format.usesGIFPalettePipeline {
+                return introspection.videoEncoders.contains("gif")
+            }
             return format.allowsFFmpegAutomaticVideoCodec
         }
 

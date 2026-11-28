@@ -19,8 +19,10 @@ extension FormatOptionUtilities {
     }
 
     nonisolated static func normalizedFileExtension(_ fileExtension: String) -> String {
-        var normalized = fileExtension.lowercased()
-        if normalized.hasPrefix(".") {
+        var normalized = fileExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        while normalized.hasPrefix(".") {
             normalized.removeFirst()
         }
 

@@ -49,7 +49,7 @@ extension VideoConversionEngine {
                 allowsAutomatic: format.allowsFFmpegAutomaticAudioCodec,
                 automaticOption: .auto,
                 isCompatible: { $0.isCompatible(with: format) },
-                codecCandidates: { $0.codecCandidates }
+                codecCandidates: { $0.codecCandidates(for: format) }
             )
         }
     }

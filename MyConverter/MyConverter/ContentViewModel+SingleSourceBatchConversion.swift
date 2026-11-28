@@ -38,6 +38,7 @@ extension ContentViewModel.MediaKind {
                 preparedSource,
                 outputSettings
             )
+            try Task.checkCancellation()
 
             let result = try await viewModel.processPreparedSourceConversion(
                 preparedSource,

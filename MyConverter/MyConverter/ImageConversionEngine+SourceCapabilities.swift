@@ -49,12 +49,33 @@ extension ImageConversionEngine {
         runtime: (any FFmpegRuntime)?
     ) -> ImageSourceCapabilities {
         let availableOutputFormats = defaultOutputFormats(using: runtime)
+        let source = CGImageSourceCreateWithURL(inputURL as CFURL, nil)
+        let frameCount = source.map { CGImageSourceGetCount($0) } ?? 0
 
-        guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, nil) else {
+        guard let source, frameCount > 0 else {
             if let runtime,
                ffmpegCanDecodeSource(runtime: runtime, inputURL: inputURL) {
+                let ffmpegOnlyFormats: [ImageFormatOption]
+                if let introspection = try? inspectFFmpeg(using: runtime) {
+                    ffmpegOnlyFormats = availableOutputFormats.filter {
+                        isFFmpegFormatSupported($0, introspection: introspection)
+                    }
+                } else {
+                    ffmpegOnlyFormats = []
+                }
+
+                guard !ffmpegOnlyFormats.isEmpty else {
+                    return makeSourceCapabilities(
+                        availableOutputFormats: [],
+                        warningMessage: nil,
+                        errorMessage: "No ffmpeg-supported output format is available for this source.",
+                        frameCount: 0,
+                        hasAlpha: false
+                    )
+                }
+
                 return makeSourceCapabilities(
-                    availableOutputFormats: availableOutputFormats,
+                    availableOutputFormats: ffmpegOnlyFormats,
                     warningMessage: "Image metadata could not be read by ImageIO. Conversion will rely on ffmpeg.",
                     errorMessage: nil,
                     frameCount: 1,
@@ -65,18 +86,9 @@ extension ImageConversionEngine {
             return makeSourceCapabilities(
                 availableOutputFormats: [],
                 warningMessage: nil,
-                errorMessage: "Could not parse input image file.",
-                frameCount: 0,
-                hasAlpha: false
-            )
-        }
-
-        let frameCount = CGImageSourceGetCount(source)
-        guard frameCount > 0 else {
-            return makeSourceCapabilities(
-                availableOutputFormats: [],
-                warningMessage: nil,
-                errorMessage: "No image frame found in source file.",
+                errorMessage: source == nil
+                    ? "Could not parse input image file."
+                    : "No image frame found in source file.",
                 frameCount: 0,
                 hasAlpha: false
             )
@@ -94,8 +106,11 @@ extension ImageConversionEngine {
             )
         }
 
+        let isAnimated = isAnimatedImageSource(source, frameCount: frameCount)
+        let effectiveFrameCount = isAnimated ? frameCount : 1
+
         var warnings: [String] = []
-        if frameCount > 1 {
+        if isAnimated {
             warnings.append("Animated image detected.")
             if runtime == nil {
                 warnings.append("ffmpeg is unavailable, so only the first frame can be exported.")
@@ -106,9 +121,56 @@ extension ImageConversionEngine {
             availableOutputFormats: availableOutputFormats,
             warningMessage: warnings.isEmpty ? nil : warnings.joined(separator: " "),
             errorMessage: nil,
-            frameCount: frameCount,
+            frameCount: effectiveFrameCount,
             hasAlpha: hasAlpha
         )
+    }
+
+    nonisolated private static func isAnimatedImageSource(
+        _ source: CGImageSource,
+        frameCount: Int
+    ) -> Bool {
+        guard frameCount > 1 else { return false }
+
+        // Multi-page TIFF and multi-resolution ICO/ICNS have >1 images but are not animations.
+        if let sourceType = (CGImageSourceGetType(source) as String?)?.lowercased() {
+            let staticMultiImageTypes: Set<String> = [
+                "public.tiff",
+                "com.microsoft.ico",
+                "com.apple.icns",
+                "com.adobe.pdf"
+            ]
+            if staticMultiImageTypes.contains(sourceType) {
+                return false
+            }
+        }
+
+        let animatedDictionaries: [(CFString, [CFString])] = [
+            (kCGImagePropertyGIFDictionary, [kCGImagePropertyGIFDelayTime, kCGImagePropertyGIFUnclampedDelayTime]),
+            (kCGImagePropertyPNGDictionary, [kCGImagePropertyAPNGDelayTime, kCGImagePropertyAPNGUnclampedDelayTime]),
+            (kCGImagePropertyWebPDictionary, [kCGImagePropertyWebPDelayTime, kCGImagePropertyWebPUnclampedDelayTime]),
+            (kCGImagePropertyHEICSDictionary, [kCGImagePropertyHEICSDelayTime, kCGImagePropertyHEICSUnclampedDelayTime])
+        ]
+
+        let sampleLimit = min(frameCount, 3)
+        for index in 0..<sampleLimit {
+            guard let props = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] else {
+                continue
+            }
+            for (dictKey, delayKeys) in animatedDictionaries {
+                if let dict = props[dictKey] as? [CFString: Any],
+                   delayKeys.contains(where: { (dict[$0] as? Double ?? 0) > 0 }) {
+                    return true
+                }
+            }
+        }
+
+        if let sourceType = (CGImageSourceGetType(source) as String?)?.lowercased(),
+           ["com.compuserve.gif", "org.webmproject.webp", "public.heics"].contains(sourceType) {
+            return true
+        }
+
+        return false
     }
 
     nonisolated private static func detectHasAlpha(in source: CGImageSource) -> Bool {

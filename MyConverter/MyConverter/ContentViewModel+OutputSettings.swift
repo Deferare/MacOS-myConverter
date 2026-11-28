@@ -58,11 +58,14 @@ extension ContentViewModel {
     }
 
     func buildAudioOutputSettings() -> AudioOutputSettings {
-        let audioSettings = resolvedAudioEncodingSettings(audioOutputEncodingSelectionState)
+        let format = audioOptionsState.selectedOutputFormat
+        let selection = audioOutputEncodingSelectionState
+        let audioSettings = resolvedAudioEncodingSettings(selection)
+        let formatCodecCandidates = selection.selectedEncoder.codecCandidates(for: format)
 
         return AudioOutputSettings(
-            containerFormat: audioOptionsState.selectedOutputFormat,
-            audioCodecCandidates: audioSettings.codecCandidates,
+            containerFormat: format,
+            audioCodecCandidates: formatCodecCandidates,
             audioChannels: audioSettings.channels,
             sampleRate: audioSettings.sampleRate,
             audioBitRateKbps: audioSettings.bitRateKbps

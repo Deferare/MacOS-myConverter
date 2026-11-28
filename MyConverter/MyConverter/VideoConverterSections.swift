@@ -103,6 +103,7 @@ struct VideoConverterFormSectionView: View, Equatable {
                     modeSelection: viewModel.binding(to: \.videoOptionsState.selectedAudioMode),
                     sampleRateSelection: viewModel.binding(to: \.videoOptionsState.selectedSampleRate),
                     bitRateSelection: viewModel.binding(to: \.videoOptionsState.selectedAudioBitRate),
+                    sampleRateOptions: settings.audioSettings.sampleRateOptions,
                     showSampleRate: settings.audioSettings.shouldShowSampleRateOption,
                     showBitRate: settings.audioSettings.shouldShowBitRateOption,
                     showsDividerOnLastRow: false

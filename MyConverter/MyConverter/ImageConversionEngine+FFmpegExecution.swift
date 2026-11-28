@@ -51,7 +51,20 @@ extension ImageConversionEngine {
         onProgress: @escaping ProgressHandler
     ) async throws {
         try await withStagedFFmpegInput(inputURL) { stagedInputURL in
-            let selectedCodec = outputSettings.containerFormat.ffmpegEncoderCandidates.first(where: {
+            let formatID = outputSettings.containerFormat.normalizedID
+            let shouldPreserveAnimation =
+                outputSettings.sourceIsAnimated &&
+                outputSettings.preserveAnimation &&
+                outputSettings.containerFormat.supportsAnimation
+
+            let encoderCandidates: [String]
+            if shouldPreserveAnimation && formatID == "org.webmproject.webp" {
+                encoderCandidates = ["libwebp_anim"] + outputSettings.containerFormat.ffmpegEncoderCandidates.filter { $0 != "libwebp_anim" }
+            } else {
+                encoderCandidates = outputSettings.containerFormat.ffmpegEncoderCandidates
+            }
+
+            let selectedCodec = encoderCandidates.first(where: {
                 ffmpegContext.introspection.videoEncoders.contains($0)
             })
 
@@ -61,10 +74,11 @@ extension ImageConversionEngine {
                 throw ImageConversionError.ffmpegUnsupportedFormat(outputSettings.containerFormat)
             }
 
-            if !outputSettings.containerFormat.ffmpegRequiredMuxers.isEmpty &&
-                !outputSettings.containerFormat.ffmpegRequiredMuxers.contains(where: {
-                    ffmpegContext.introspection.muxers.contains($0)
-                }) {
+            let resolvedMuxer = resolveImageMuxer(
+                for: outputSettings.containerFormat,
+                availableMuxers: ffmpegContext.introspection.muxers
+            )
+            if !outputSettings.containerFormat.ffmpegRequiredMuxers.isEmpty && resolvedMuxer == nil {
                 throw ImageConversionError.ffmpegUnsupportedFormat(outputSettings.containerFormat)
             }
 
@@ -75,28 +89,46 @@ extension ImageConversionEngine {
                 "-i", stagedInputURL.path
             ]
 
-            if let resolution = outputSettings.resolution {
-                let scaleFilter = "scale=w=\(resolution.width):h=\(resolution.height):force_original_aspect_ratio=decrease"
-                args.append(contentsOf: ["-vf", scaleFilter])
-            }
+            let usesGIFPalette = formatID == "com.compuserve.gif"
+            let needsEvenDimensions = ["public.heic", "public.avif"].contains(formatID)
 
-            let shouldPreserveAnimation =
-                outputSettings.sourceIsAnimated &&
-                outputSettings.preserveAnimation &&
-                outputSettings.containerFormat.supportsAnimation
+            if usesGIFPalette {
+                var filterParts: [String] = []
+                if let resolution = outputSettings.resolution {
+                    filterParts.append("scale=w=\(resolution.width):h=\(resolution.height):force_original_aspect_ratio=decrease:flags=lanczos")
+                }
+                let baseFilter = filterParts.isEmpty ? "null" : filterParts.joined(separator: ",")
+                let paletteFilter = "[0:v]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a"
+                args.append(contentsOf: ["-filter_complex", paletteFilter])
+            } else if let resolution = outputSettings.resolution {
+                let scaleFilter = needsEvenDimensions
+                    ? "scale=w=\(resolution.width):h=\(resolution.height):force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
+                    : "scale=w=\(resolution.width):h=\(resolution.height):force_original_aspect_ratio=decrease:flags=lanczos"
+                args.append(contentsOf: ["-vf", scaleFilter])
+            } else if needsEvenDimensions {
+                args.append(contentsOf: ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"])
+            }
 
             if !shouldPreserveAnimation {
                 args.append(contentsOf: ["-frames:v", "1"])
             }
 
-            if let selectedCodec {
+            if let selectedCodec, !usesGIFPalette {
                 args.append(contentsOf: ["-c:v", selectedCodec])
             }
-            appendFFmpegFormatArguments(&args, outputSettings: outputSettings)
+            appendFFmpegFormatArguments(
+                &args,
+                outputSettings: outputSettings,
+                selectedCodec: selectedCodec,
+                shouldPreserveAnimation: shouldPreserveAnimation
+            )
 
-            if let preferredMuxer = outputSettings.containerFormat.preferredFFmpegMuxer,
-               ffmpegContext.introspection.muxers.contains(preferredMuxer) {
-                args.append(contentsOf: ["-f", preferredMuxer])
+            if !shouldPreserveAnimation && resolvedMuxer == "image2" {
+                args.append(contentsOf: ["-update", "1"])
+            }
+
+            if let resolvedMuxer {
+                args.append(contentsOf: ["-f", resolvedMuxer])
             }
 
             args.append(outputURL.path)
@@ -123,6 +155,16 @@ extension ImageConversionEngine {
 
             reportProgress(1.0, onProgress: onProgress)
         }
+    }
+
+    nonisolated private static func resolveImageMuxer(
+        for format: ImageFormatOption,
+        availableMuxers: Set<String>
+    ) -> String? {
+        if let preferred = format.preferredFFmpegMuxer, availableMuxers.contains(preferred) {
+            return preferred
+        }
+        return format.ffmpegRequiredMuxers.first(where: { availableMuxers.contains($0) })
     }
 
     nonisolated static func makeFFmpegExecutionContext(

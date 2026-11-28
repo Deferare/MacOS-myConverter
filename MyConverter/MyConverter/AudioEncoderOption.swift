@@ -13,6 +13,18 @@ enum AudioEncoderOption: String, CaseIterable, Identifiable, Sendable {
         profile.codecCandidates
     }
 
+    nonisolated func codecCandidates(for format: AudioFormatOption) -> [String] {
+        if self == .pcm,
+           format.preferredFFmpegMuxer == "aiff" || format.ffmpegRequiredMuxers.contains("aiff") {
+            return ["pcm_s24be", "pcm_s16be", "pcm_s32be"]
+        }
+        return profile.codecCandidates
+    }
+
+    nonisolated var supportedSampleRates: [SampleRateOption] {
+        profile.supportedSampleRates
+    }
+
     nonisolated var supportsSampleRate: Bool {
         profile.supportsSampleRate
     }

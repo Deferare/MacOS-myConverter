@@ -18,17 +18,32 @@ enum FFmpegParsingSupport {
         mediaFlag: Character
     ) -> Set<String> {
         var encoders = Set<String>()
+        var hasPassedSeparator = false
+        let lines = output.split(separator: "\n")
+        let containsSeparator = lines.contains {
+            let trimmed = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.count >= 6 && trimmed.allSatisfy({ $0 == "-" })
+        }
 
-        for line in output.split(separator: "\n") {
+        for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
+
+            if containsSeparator && !hasPassedSeparator {
+                if trimmed.count >= 6 && trimmed.allSatisfy({ $0 == "-" }) {
+                    hasPassedSeparator = true
+                }
+                continue
+            }
 
             let parts = trimmed.split(whereSeparator: { $0.isWhitespace })
             guard parts.count >= 2 else { continue }
 
             let flags = String(parts[0])
             guard flags.count >= 6, flags.first == mediaFlag else { continue }
-            encoders.insert(String(parts[1]))
+            let name = String(parts[1])
+            guard name != "=" else { continue }
+            encoders.insert(name)
         }
 
         return encoders

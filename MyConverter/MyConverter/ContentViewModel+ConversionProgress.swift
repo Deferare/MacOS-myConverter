@@ -48,6 +48,7 @@ extension ContentViewModel.MediaKind {
         index: Int,
         totalCount: Int
     ) {
+        guard isConverting(in: viewModel) else { return }
         setProgress(
             viewModel.normalizedBatchProgress(
                 itemProgress: itemProgress,

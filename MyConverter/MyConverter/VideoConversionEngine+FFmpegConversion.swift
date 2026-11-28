@@ -82,6 +82,7 @@ extension VideoConversionEngine {
                         outputSettings: outputSettings,
                         videoCodec: videoCodec,
                         audioCodec: audioCodec,
+                        availableMuxers: introspection.muxers,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: onProgress
                     )
@@ -122,6 +123,7 @@ extension VideoConversionEngine {
                         outputURL: outputURL,
                         outputSettings: outputSettings,
                         audioCodec: audioCodec,
+                        availableMuxers: introspection.muxers,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: onProgress
                     )

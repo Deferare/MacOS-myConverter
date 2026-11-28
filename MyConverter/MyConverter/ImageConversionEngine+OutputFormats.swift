@@ -52,6 +52,7 @@ extension ImageConversionEngine {
         ImageFormatOption.deduplicatedAndSorted(
             FFmpegParsingSupport.discoveredFormats(
                 from: introspection,
+                includeExtension: ImageFormatOption.isLikelyImageFileExtension(_:),
                 makeFormat: ImageFormatOption.fromFFmpegExtension(_:muxer:)
             )
         )

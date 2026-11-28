@@ -4,6 +4,7 @@ struct AudioModeAndRatePickers: View {
     @Binding var modeSelection: AudioModeOption
     @Binding var sampleRateSelection: SampleRateOption
     @Binding var bitRateSelection: AudioBitRateOption
+    var sampleRateOptions: [SampleRateOption] = Array(SampleRateOption.allCases)
     let showSampleRate: Bool
     let showBitRate: Bool
     var showsDividerOnLastRow = true
@@ -21,7 +22,7 @@ struct AudioModeAndRatePickers: View {
             MenuPicker(
                 "Sample Rate",
                 selection: $sampleRateSelection,
-                options: Array(SampleRateOption.allCases),
+                options: sampleRateOptions,
                 showsDivider: showBitRate || showsDividerOnLastRow,
                 label: { $0.rawValue }
             )

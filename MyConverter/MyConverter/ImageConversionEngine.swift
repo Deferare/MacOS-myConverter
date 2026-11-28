@@ -121,7 +121,19 @@ enum ImageConversionError: LocalizedError {
         .ffmpegUnavailableForAnimatedOutput: { _ in
             "Animated output requires ffmpeg support for this format."
         },
-        .ffmpegFailed: { _ in "FFmpeg image conversion failed." },
+        .ffmpegFailed: { error in
+            guard case let .ffmpegFailed(status, detail) = error else {
+                return "FFmpeg image conversion failed."
+            }
+            let summaryLine = detail
+                .split(separator: "\n")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .last(where: { !$0.isEmpty })
+            if let summaryLine {
+                return "FFmpeg image conversion failed (exit \(status)): \(summaryLine)"
+            }
+            return "FFmpeg image conversion failed (exit \(status))."
+        },
         .encodingFailed: { _ in "Failed to encode image with selected settings." }
     ]
 

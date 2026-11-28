@@ -100,9 +100,14 @@ extension ProcessCommandRunner {
                     }
 
                     try? outputHandle.close()
-                    let output = String(decoding: state.accumulated, as: UTF8.self)
+                    let wasCancelled = cancellationController.wasCancelled
                     cancellationController.clearProcess()
-                    continuation.resume(returning: (state.terminationStatus, output))
+                    if wasCancelled {
+                        continuation.resume(throwing: CancellationError())
+                    } else {
+                        let output = String(decoding: state.accumulated, as: UTF8.self)
+                        continuation.resume(returning: (state.terminationStatus, output))
+                    }
                 }
 
                 do {

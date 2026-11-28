@@ -8,6 +8,7 @@ extension VideoConversionEngine {
         outputSettings: VideoOutputSettings,
         videoCodec: String?,
         audioCodec: String?,
+        availableMuxers: Set<String>? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
@@ -16,13 +17,19 @@ extension VideoConversionEngine {
             outputURL: outputURL,
             settings: outputSettings,
             videoCodec: videoCodec,
-            audioCodec: audioCodec
+            audioCodec: audioCodec,
+            availableMuxers: availableMuxers
         )
+
+        let playbackSpeed = outputSettings.containerFormat.usesGIFPalettePipeline
+            ? outputSettings.gifPlaybackSpeed
+            : nil
 
         let result = try await runFFmpegCommandWithProgress(
             runtime: runtime,
             arguments: args,
             inputDurationSeconds: inputDurationSeconds,
+            playbackSpeedMultiplier: playbackSpeed,
             onProgress: onProgress
         )
 
@@ -66,6 +73,7 @@ extension VideoConversionEngine {
         outputURL: URL,
         outputSettings: AudioOutputSettings,
         audioCodec: String?,
+        availableMuxers: Set<String>? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
@@ -73,7 +81,8 @@ extension VideoConversionEngine {
             inputURL: inputURL,
             outputURL: outputURL,
             settings: outputSettings,
-            audioCodec: audioCodec
+            audioCodec: audioCodec,
+            availableMuxers: availableMuxers
         )
 
         let result = try await runFFmpegCommandWithProgress(

@@ -14,16 +14,28 @@ enum AudioModeOption: String, CaseIterable, Identifiable {
     var channelCount: Int? { Self.channelCounts[self] ?? nil }
 }
 
-enum SampleRateOption: String, CaseIterable, Identifiable {
+enum SampleRateOption: String, CaseIterable, Identifiable, Sendable {
+    case original = "Original"
     case hz48000 = "48000 HZ"
     case hz44100 = "44100 HZ"
     case hz32000 = "32000 HZ"
     case hz16000 = "16000 HZ"
 
-    var id: String { rawValue }
+    nonisolated var id: String { rawValue }
 
-    var hertz: Int {
-        optionalParsedLeadingInteger(in: rawValue, isEnabled: true) ?? 0
+    nonisolated var hertz: Int? {
+        switch self {
+        case .original:
+            return nil
+        case .hz48000:
+            return 48_000
+        case .hz44100:
+            return 44_100
+        case .hz32000:
+            return 32_000
+        case .hz16000:
+            return 16_000
+        }
     }
 }
 

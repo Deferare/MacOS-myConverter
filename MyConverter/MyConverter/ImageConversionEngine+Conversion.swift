@@ -15,12 +15,44 @@ extension ImageConversionEngine {
             outputSettings.preserveAnimation &&
             outputSettings.containerFormat.supportsAnimation
         let imageIOCanEncode = canEncodeWithImageIO(outputSettings.containerFormat)
+        let imageIOCanRead = canReadWithImageIO(inputURL)
+
+        // Prefer ImageIO for static images when both decode and encode are natively supported
+        // to preserve EXIF metadata, Display P3 / ICC color profiles, orientation, and HDR bit depth.
+        if !requiresAnimatedOutput && imageIOCanEncode && imageIOCanRead {
+            do {
+                return try await throwingDetachedTaskValue(priority: .userInitiated) {
+                    try convertSyncUsingImageIO(
+                        inputURL: inputURL,
+                        outputURL: outputURL,
+                        outputSettings: outputSettings,
+                        onProgress: onProgress
+                    )
+                }
+            } catch is CancellationError {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                throw CancellationError()
+            } catch {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                if let ffmpegOutput = try await attemptFFmpegConversion(
+                    inputURL: inputURL,
+                    outputURL: outputURL,
+                    outputSettings: outputSettings,
+                    allowFallbackOnFailure: false,
+                    ffmpegContext: ffmpegContext,
+                    onProgress: onProgress
+                ) {
+                    return ffmpegOutput
+                }
+                throw error
+            }
+        }
 
         if let ffmpegOutput = try await attemptFFmpegConversion(
             inputURL: inputURL,
             outputURL: outputURL,
             outputSettings: outputSettings,
-            allowFallbackOnFailure: imageIOCanEncode,
+            allowFallbackOnFailure: !requiresAnimatedOutput && imageIOCanEncode && imageIOCanRead,
             ffmpegContext: ffmpegContext,
             onProgress: onProgress
         ) {

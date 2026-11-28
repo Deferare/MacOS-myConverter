@@ -67,7 +67,7 @@ extension VideoConversionEngine {
                 runtime: runtime,
                 inputURL: inputURL,
                 stagedInputLease: stagedInputLease,
-                mapSpecifier: "0:v:0",
+                mapSpecifier: "0:V:0",
                 frameArguments: ["-frames:v", "1"]
             )
 

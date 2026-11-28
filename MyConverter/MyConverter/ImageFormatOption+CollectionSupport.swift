@@ -13,16 +13,16 @@ extension ImageFormatOption {
     nonisolated func merged(with other: ImageFormatOption) -> ImageFormatOption {
         ImageFormatOption(
             id: id,
-            displayName: displayName.count >= other.displayName.count ? displayName : other.displayName,
+            displayName: displayName.isEmpty ? other.displayName : displayName,
             fileExtension: fileExtension,
             imageIOUTTypeIdentifier: imageIOUTTypeIdentifier ?? other.imageIOUTTypeIdentifier,
             supportsCompressionQuality: supportsCompressionQuality || other.supportsCompressionQuality,
             supportsAnimation: supportsAnimation || other.supportsAnimation,
             supportsPNGCompressionLevel: supportsPNGCompressionLevel || other.supportsPNGCompressionLevel,
-            ffmpegEncoderCandidates: FormatOptionUtilities.uniqueNonEmptyStrings(
+            ffmpegEncoderCandidates: FormatOptionUtilities.uniqueLowercasedTrimmedStrings(
                 ffmpegEncoderCandidates + other.ffmpegEncoderCandidates
             ),
-            ffmpegRequiredMuxers: FormatOptionUtilities.uniqueNonEmptyStrings(
+            ffmpegRequiredMuxers: FormatOptionUtilities.uniqueLowercasedTrimmedStrings(
                 ffmpegRequiredMuxers + other.ffmpegRequiredMuxers
             ),
             preferredFFmpegMuxer: preferredFFmpegMuxer ?? other.preferredFFmpegMuxer,

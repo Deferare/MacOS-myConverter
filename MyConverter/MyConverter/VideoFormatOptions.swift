@@ -141,7 +141,7 @@ struct VideoFormatOption: Identifiable, Hashable, Sendable {
             ),
             preferredFFmpegMuxer: preferredFFmpegMuxer ?? other.preferredFFmpegMuxer,
             allowsFFmpegAutomaticVideoCodec: allowsFFmpegAutomaticVideoCodec || other.allowsFFmpegAutomaticVideoCodec,
-            allowsFFmpegAutomaticAudioCodec: allowsFFmpegAutomaticAudioCodec || other.allowsFFmpegAutomaticAudioCodec
+            allowsFFmpegAutomaticAudioCodec: supportsAudioTrack && other.supportsAudioTrack && (allowsFFmpegAutomaticAudioCodec || other.allowsFFmpegAutomaticAudioCodec)
         )
     }
 

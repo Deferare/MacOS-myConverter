@@ -16,47 +16,54 @@ enum VideoEncoderOptionProfileCatalog {
             }
         ),
         .h265CPU: Profile(
-            codecCandidates: ["libx265", "hevc", "h265"],
+            codecCandidates: ["libx265"],
             usesHEVCCodec: true,
             supportsVideoBitRate: true,
             isCompatible: { format in
-                Set(format.ffmpegRequiredMuxers).isEmpty ||
-                    Set(format.ffmpegRequiredMuxers).isDisjoint(with: ["webm", "ogg", "flv"])
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.isDisjoint(with: ["webm", "ogg", "flv", "3gp", "avi", "ipod"])
             }
         ),
         .h265GPU: Profile(
-            codecCandidates: ["hevc_videotoolbox", "hevc", "libx265", "h265"],
+            codecCandidates: ["hevc_videotoolbox"],
             usesHEVCCodec: true,
             supportsVideoBitRate: true,
             isCompatible: { format in
-                Set(format.ffmpegRequiredMuxers).isEmpty ||
-                    Set(format.ffmpegRequiredMuxers).isDisjoint(with: ["webm", "ogg", "flv"])
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.isDisjoint(with: ["webm", "ogg", "flv", "3gp", "avi", "ipod"])
             }
         ),
         .h264CPU: Profile(
-            codecCandidates: ["libx264", "h264", "mpeg4"],
-            usesHEVCCodec: false,
-            supportsVideoBitRate: true,
-            isCompatible: { format in
-                Set(format.ffmpegRequiredMuxers).isEmpty ||
-                    Set(format.ffmpegRequiredMuxers).isDisjoint(with: ["webm", "ogg"])
-            }
-        ),
-        .h264GPU: Profile(
-            codecCandidates: ["h264_videotoolbox", "h264", "libx264", "mpeg4"],
-            usesHEVCCodec: false,
-            supportsVideoBitRate: true,
-            isCompatible: { format in
-                Set(format.ffmpegRequiredMuxers).isEmpty ||
-                    Set(format.ffmpegRequiredMuxers).isDisjoint(with: ["webm", "ogg"])
-            }
-        ),
-        .av1CPU: Profile(
-            codecCandidates: ["libsvtav1", "libaom-av1", "rav1e", "av1"],
+            codecCandidates: ["libx264"],
             usesHEVCCodec: false,
             supportsVideoBitRate: true,
             isCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.isDisjoint(with: ["webm", "ogg"])
+            }
+        ),
+        .h264GPU: Profile(
+            codecCandidates: ["h264_videotoolbox"],
+            usesHEVCCodec: false,
+            supportsVideoBitRate: true,
+            isCompatible: { format in
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.isDisjoint(with: ["webm", "ogg"])
+            }
+        ),
+        .av1CPU: Profile(
+            codecCandidates: ["libsvtav1", "libaom-av1", "librav1e"],
+            usesHEVCCodec: false,
+            supportsVideoBitRate: true,
+            isCompatible: { format in
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                if muxers.contains("ipod") {
+                    return false
+                }
                 return muxers.isEmpty ||
                     muxers.contains("webm") ||
                     muxers.contains("matroska") ||
@@ -91,8 +98,9 @@ enum VideoEncoderOptionProfileCatalog {
             usesHEVCCodec: false,
             supportsVideoBitRate: true,
             isCompatible: { format in
-                Set(format.ffmpegRequiredMuxers).isEmpty ||
-                    Set(format.ffmpegRequiredMuxers).isDisjoint(with: ["webm", "ogg"])
+                let muxers = Set(format.ffmpegRequiredMuxers)
+                return muxers.isEmpty ||
+                    muxers.isDisjoint(with: ["webm", "ogg", "flv"])
             }
         ),
         .mpeg2CPU: Profile(

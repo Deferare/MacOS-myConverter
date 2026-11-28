@@ -94,7 +94,7 @@ struct ContentView: View {
                 kind.clearSelectedSource(in: viewModel)
             },
             onPrimaryAction: {
-                if renderState.screenState.isConverting {
+                if kind.isConverting(in: viewModel) {
                     kind.cancelConversion(in: viewModel)
                 } else {
                     kind.startConversion(in: viewModel)

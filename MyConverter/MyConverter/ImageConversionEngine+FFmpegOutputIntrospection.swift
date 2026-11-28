@@ -57,6 +57,19 @@ extension ImageConversionEngine {
         let name = descriptor.name.lowercased()
         let description = descriptor.description.lowercased()
 
+        let excludedStreamMuxers: Set<String> = [
+            "image2pipe",
+            "mjpeg",
+            "mpjpeg",
+            "smjpeg",
+            "rawvideo",
+            "yuv4mpegpipe",
+            "singlejpeg"
+        ]
+        if excludedStreamMuxers.contains(name) {
+            return false
+        }
+
         let explicitNames: Set<String> = [
             "image2",
             "gif",
@@ -70,6 +83,10 @@ extension ImageConversionEngine {
         ]
         if explicitNames.contains(name) {
             return true
+        }
+
+        if description.contains("pipe") || description.contains("multipart") || description.contains("raw ") {
+            return false
         }
 
         let keywords = [

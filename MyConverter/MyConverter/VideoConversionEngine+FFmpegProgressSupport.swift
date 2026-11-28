@@ -5,6 +5,7 @@ extension VideoConversionEngine {
         runtime: any FFmpegRuntime,
         arguments: [String],
         inputDurationSeconds: Double?,
+        playbackSpeedMultiplier: Double? = nil,
         onProgress: @escaping ProgressHandler
     ) async throws -> FFmpegCommandResult {
         try Task.checkCancellation()
@@ -12,15 +13,29 @@ extension VideoConversionEngine {
 
         let token = PerformanceSignpost.begin("VideoEncode", message: runtime.displayName)
         let progressStateQueue = DispatchQueue(label: "myconverter.ffmpeg.progress.state")
-        var effectiveDuration = inputDurationSeconds
+        let validSpeedMultiplier: Double = {
+            guard let speed = playbackSpeedMultiplier, speed.isFinite, speed > 0 else {
+                return 1.0
+            }
+            return speed
+        }()
+        var effectiveDuration: Double? = {
+            guard let duration = inputDurationSeconds, duration.isFinite, duration > 0 else {
+                return nil
+            }
+            return duration / validSpeedMultiplier
+        }()
         var lastReportedProgress = 0.0
         var lastReportTime: UInt64 = DispatchTime.now().uptimeNanoseconds
         let result: FFmpegCommandResult
         do {
             result = try await runtime.runCommand(arguments: arguments) { line in
                 progressStateQueue.sync {
-                    if effectiveDuration == nil {
-                        effectiveDuration = parseFFmpegDurationSeconds(from: line)
+                    if effectiveDuration == nil,
+                       let parsedDuration = parseFFmpegDurationSeconds(from: line),
+                       parsedDuration.isFinite,
+                       parsedDuration > 0 {
+                        effectiveDuration = parsedDuration / validSpeedMultiplier
                     }
 
                     if line == "progress=end" {
@@ -35,7 +50,10 @@ extension VideoConversionEngine {
 
                     guard
                         let outTimeSeconds = parseFFmpegOutTimeSeconds(from: line),
+                        outTimeSeconds.isFinite,
+                        outTimeSeconds >= 0,
                         let duration = effectiveDuration,
+                        duration.isFinite,
                         duration > 0
                     else {
                         return
@@ -56,7 +74,11 @@ extension VideoConversionEngine {
                 message: Task.isCancelled ? "cancelled" : "ffmpeg"
             )
         } catch {
-            PerformanceSignpost.end("VideoEncode", token: token, message: "failed")
+            PerformanceSignpost.end(
+                "VideoEncode",
+                token: token,
+                message: (error is CancellationError || Task.isCancelled) ? "cancelled" : "failed"
+            )
             throw error
         }
         try Task.checkCancellation()
@@ -116,7 +138,7 @@ extension VideoConversionEngine {
     nonisolated static func parseFFmpegProgressTimeValue(from line: String, key: String) -> Double? {
         guard line.hasPrefix(key) else { return nil }
         let raw = String(line.dropFirst(key.count))
-        guard let value = Double(raw) else { return nil }
+        guard let value = Double(raw), value.isFinite, value >= 0 else { return nil }
         return value / 1_000_000
     }
 

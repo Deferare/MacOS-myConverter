@@ -38,7 +38,9 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: false,
             supportsAnimation: false,
             supportsPNGCompressionLevel: true,
-            ffmpegEncoderCandidates: ["png"]
+            ffmpegEncoderCandidates: ["png"],
+            ffmpegRequiredMuxers: ["image2"],
+            preferredFFmpegMuxer: "image2"
         )
         add(
             identifier: "public.jpeg",
@@ -47,7 +49,9 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: true,
             supportsAnimation: false,
             supportsPNGCompressionLevel: false,
-            ffmpegEncoderCandidates: ["mjpeg", "jpeg"]
+            ffmpegEncoderCandidates: ["mjpeg"],
+            ffmpegRequiredMuxers: ["image2"],
+            preferredFFmpegMuxer: "image2"
         )
         add(
             identifier: "public.heic",
@@ -56,7 +60,7 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: true,
             supportsAnimation: false,
             supportsPNGCompressionLevel: false,
-            ffmpegEncoderCandidates: ["hevc_videotoolbox", "hevc", "libx265"],
+            ffmpegEncoderCandidates: ["hevc_videotoolbox", "libx265"],
             ffmpegRequiredMuxers: ["heif", "heic"],
             preferredFFmpegMuxer: "heif"
         )
@@ -67,7 +71,9 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: false,
             supportsAnimation: true,
             supportsPNGCompressionLevel: false,
-            ffmpegEncoderCandidates: ["gif"]
+            ffmpegEncoderCandidates: ["gif"],
+            ffmpegRequiredMuxers: ["gif"],
+            preferredFFmpegMuxer: "gif"
         )
         add(
             identifier: "public.jpeg-2000",
@@ -76,7 +82,9 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: true,
             supportsAnimation: false,
             supportsPNGCompressionLevel: false,
-            ffmpegEncoderCandidates: ["jpeg2000"]
+            ffmpegEncoderCandidates: ["libopenjpeg", "jpeg2000"],
+            ffmpegRequiredMuxers: ["image2"],
+            preferredFFmpegMuxer: "image2"
         )
         add(
             identifier: "org.webmproject.webp",
@@ -85,7 +93,7 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: true,
             supportsAnimation: true,
             supportsPNGCompressionLevel: false,
-            ffmpegEncoderCandidates: ["libwebp", "webp"],
+            ffmpegEncoderCandidates: ["libwebp", "libwebp_anim"],
             ffmpegRequiredMuxers: ["webp"],
             preferredFFmpegMuxer: "webp"
         )
@@ -96,7 +104,7 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: true,
             supportsAnimation: false,
             supportsPNGCompressionLevel: false,
-            ffmpegEncoderCandidates: ["libaom-av1", "svtav1", "rav1e", "av1"],
+            ffmpegEncoderCandidates: ["libaom-av1", "libsvtav1", "librav1e"],
             ffmpegRequiredMuxers: ["avif"],
             preferredFFmpegMuxer: "avif"
         )
@@ -107,7 +115,9 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: false,
             supportsAnimation: false,
             supportsPNGCompressionLevel: false,
-            ffmpegEncoderCandidates: ["tiff"]
+            ffmpegEncoderCandidates: ["tiff"],
+            ffmpegRequiredMuxers: ["image2"],
+            preferredFFmpegMuxer: "image2"
         )
         add(
             identifier: "com.microsoft.bmp",
@@ -116,7 +126,9 @@ extension ImageFormatCatalog {
             supportsCompressionQuality: false,
             supportsAnimation: false,
             supportsPNGCompressionLevel: false,
-            ffmpegEncoderCandidates: ["bmp"]
+            ffmpegEncoderCandidates: ["bmp"],
+            ffmpegRequiredMuxers: ["image2"],
+            preferredFFmpegMuxer: "image2"
         )
 
         return map

@@ -41,6 +41,7 @@ struct AudioConverterFormSectionView: View, Equatable {
                 modeSelection: viewModel.binding(to: \.audioOptionsState.selectedOutputMode),
                 sampleRateSelection: viewModel.binding(to: \.audioOptionsState.selectedOutputSampleRate),
                 bitRateSelection: viewModel.binding(to: \.audioOptionsState.selectedOutputBitRate),
+                sampleRateOptions: state.audioSettings.sampleRateOptions,
                 showSampleRate: state.audioSettings.shouldShowSampleRateOption,
                 showBitRate: state.audioSettings.shouldShowBitRateOption,
                 showsDividerOnLastRow: state.hintMessage != nil

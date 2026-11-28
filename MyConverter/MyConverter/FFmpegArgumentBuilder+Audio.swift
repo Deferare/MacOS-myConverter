@@ -1,14 +1,15 @@
 import Foundation
 
 extension FFmpegArgumentBuilder {
-    static func makeAudioArguments(
+    nonisolated static func makeAudioArguments(
         inputURL: URL,
         outputURL: URL,
         settings: AudioOutputSettings,
-        audioCodec: String?
+        audioCodec: String?,
+        availableMuxers: Set<String>? = nil
     ) -> [String] {
         var args = makeBaseArguments(inputURL: inputURL)
-        args.append("-vn")
+        args.append(contentsOf: ["-vn", "-sn", "-map", "0:a:0"])
 
         appendSharedAudioEncodingArguments(
             &args,
@@ -18,9 +19,14 @@ extension FFmpegArgumentBuilder {
             audioBitRateKbps: settings.audioBitRateKbps
         )
 
+        let resolvedMuxer = resolveMuxer(
+            preferred: settings.containerFormat.preferredFFmpegMuxer,
+            required: settings.containerFormat.ffmpegRequiredMuxers,
+            availableMuxers: availableMuxers
+        )
         appendMuxerAndOutputArguments(
             &args,
-            preferredMuxer: settings.containerFormat.preferredFFmpegMuxer,
+            preferredMuxer: resolvedMuxer,
             outputURL: outputURL
         )
 

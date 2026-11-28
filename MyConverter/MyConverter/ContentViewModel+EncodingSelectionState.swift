@@ -8,6 +8,7 @@ extension ContentViewModel {
         let selectedSampleRate: SampleRateOption
         let selectedBitRate: AudioBitRateOption
         let encoderOptions: [AudioEncoderOption]
+        let sampleRateOptions: [SampleRateOption]
         let shouldShowSampleRateOption: Bool
         let shouldShowBitRateOption: Bool
     }
@@ -123,6 +124,7 @@ extension ContentViewModel {
             selectedSampleRate: options.selectedSampleRate,
             selectedBitRate: options.selectedAudioBitRate,
             encoderOptions: conditionalValues(when: isEnabled, videoAudioEncoderSelectionOptions),
+            sampleRateOptions: options.selectedAudioEncoder.supportedSampleRates,
             shouldShowSampleRateOption: isEnabled && options.selectedAudioEncoder.supportsSampleRate,
             shouldShowBitRateOption: isEnabled && options.selectedAudioEncoder.supportsAudioBitRate
         )
@@ -136,6 +138,7 @@ extension ContentViewModel {
             selectedSampleRate: audioOptionsState.selectedOutputSampleRate,
             selectedBitRate: audioOptionsState.selectedOutputBitRate,
             encoderOptions: audioOutputEncoderSelectionOptions,
+            sampleRateOptions: audioOptionsState.selectedOutputEncoder.supportedSampleRates,
             shouldShowSampleRateOption: audioOptionsState.selectedOutputEncoder.supportsSampleRate,
             shouldShowBitRateOption: audioOptionsState.selectedOutputEncoder.supportsAudioBitRate
         )

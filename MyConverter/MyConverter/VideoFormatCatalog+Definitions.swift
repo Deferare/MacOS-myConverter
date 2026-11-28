@@ -51,7 +51,7 @@ extension VideoFormatCatalog {
             displayName: "MOV",
             fileExtension: "mov",
             avFileTypeIdentifier: AVFileType.mov.rawValue,
-            supportsFastStart: false,
+            supportsFastStart: true,
             supportsHEVCTag: true,
             ffmpegRequiredMuxers: ["mov"],
             preferredFFmpegMuxer: "mov"

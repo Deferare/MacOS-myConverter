@@ -1,12 +1,19 @@
 import Foundation
 
 extension FFmpegArgumentBuilder {
-    static func makeVideoArguments(
+    nonisolated private static let proresCodecs: Set<String> = [
+        "prores",
+        "prores_aw",
+        "prores_ks"
+    ]
+
+    nonisolated static func makeVideoArguments(
         inputURL: URL,
         outputURL: URL,
         settings: VideoOutputSettings,
         videoCodec: String?,
-        audioCodec: String?
+        audioCodec: String?,
+        availableMuxers: Set<String>? = nil
     ) -> [String] {
         if settings.containerFormat.usesGIFPalettePipeline {
             return makeGIFArguments(
@@ -17,41 +24,74 @@ extension FFmpegArgumentBuilder {
         }
 
         var args = makeBaseArguments(inputURL: inputURL)
+        args.append(contentsOf: ["-map", "0:V:0"])
+        if settings.containerFormat.supportsAudioTrack {
+            args.append(contentsOf: ["-map", "0:a:0?"])
+        }
+        args.append("-sn")
 
         if let videoCodec {
             args.append(contentsOf: ["-c:v", videoCodec])
         }
 
-        appendVideoEncodingArguments(&args, settings: settings)
+        let requiresYUV420P = shouldForceYUV420P(videoCodec: videoCodec)
+        appendVideoEncodingArguments(
+            &args,
+            settings: settings,
+            videoCodec: videoCodec,
+            requiresYUV420P: requiresYUV420P
+        )
         appendVideoAudioEncodingArguments(&args, settings: settings, audioCodec: audioCodec)
 
-        args.append(contentsOf: ["-pix_fmt", "yuv420p"])
+        if requiresYUV420P {
+            args.append(contentsOf: ["-pix_fmt", "yuv420p"])
+        }
         if settings.containerFormat.supportsFastStart {
             args.append(contentsOf: ["-movflags", "+faststart"])
         }
+        let resolvedMuxer = resolveMuxer(
+            preferred: settings.containerFormat.preferredFFmpegMuxer,
+            required: settings.containerFormat.ffmpegRequiredMuxers,
+            availableMuxers: availableMuxers
+        )
         appendMuxerAndOutputArguments(
             &args,
-            preferredMuxer: settings.containerFormat.preferredFFmpegMuxer,
+            preferredMuxer: resolvedMuxer,
             outputURL: outputURL
         )
 
         return args
     }
 
-    private static func appendVideoEncodingArguments(
+    nonisolated private static func shouldForceYUV420P(videoCodec: String?) -> Bool {
+        guard let codec = videoCodec?.lowercased() else { return true }
+        return !proresCodecs.contains(codec)
+    }
+
+    nonisolated private static func appendVideoEncodingArguments(
         _ args: inout [String],
-        settings: VideoOutputSettings
+        settings: VideoOutputSettings,
+        videoCodec: String?,
+        requiresYUV420P: Bool
     ) {
-        if let dimensions = settings.resolution {
-            args.append(contentsOf: ["-vf", "scale=\(dimensions.width):\(dimensions.height)"])
+        if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
+            let scaleFilter = requiresYUV420P
+                ? "scale=w=\(dimensions.width):h=\(dimensions.height):force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
+                : "scale=w=\(dimensions.width):h=\(dimensions.height):force_original_aspect_ratio=decrease:flags=lanczos"
+            args.append(contentsOf: ["-vf", scaleFilter])
+        } else if requiresYUV420P {
+            args.append(contentsOf: ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"])
         }
 
-        if let fps = settings.frameRate {
+        if let fps = settings.frameRate, fps > 0 {
             args.append(contentsOf: ["-r", "\(fps)"])
         }
 
-        if let videoBitRate = settings.videoBitRateKbps {
+        if let videoBitRate = settings.videoBitRateKbps, videoBitRate > 0 {
             args.append(contentsOf: ["-b:v", "\(videoBitRate)k"])
+        } else if let codec = videoCodec?.lowercased(), codec.hasSuffix("_videotoolbox") {
+            // VideoToolbox defaults to a very low bitrate when neither -b:v nor -q:v is specified.
+            args.append(contentsOf: ["-q:v", "65"])
         }
 
         if settings.useHEVCTag && settings.containerFormat.supportsHEVCTag {
@@ -59,7 +99,7 @@ extension FFmpegArgumentBuilder {
         }
     }
 
-    private static func appendVideoAudioEncodingArguments(
+    nonisolated private static func appendVideoAudioEncodingArguments(
         _ args: inout [String],
         settings: VideoOutputSettings,
         audioCodec: String?
@@ -78,7 +118,7 @@ extension FFmpegArgumentBuilder {
         )
     }
 
-    private static func makeGIFArguments(
+    nonisolated private static func makeGIFArguments(
         inputURL: URL,
         outputURL: URL,
         settings: VideoOutputSettings
@@ -88,21 +128,22 @@ extension FFmpegArgumentBuilder {
            speed.isFinite,
            speed > 0,
            abs(speed - 1.0) > 0.0001 {
-            filterParts.append("setpts=PTS/\(speed)")
+            filterParts.append("setpts=(PTS-STARTPTS)/\(speed)")
         }
         if let fps = settings.frameRate {
             filterParts.append("fps=\(max(1, fps))")
         }
-        if let dimensions = settings.resolution {
+        if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
             filterParts.append("scale=\(dimensions.width):\(dimensions.height):force_original_aspect_ratio=decrease:flags=lanczos")
         }
 
         let baseFilter = filterParts.isEmpty ? "null" : filterParts.joined(separator: ",")
-        let complexFilter = "[0:v]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a"
+        let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a"
 
         var args = makeBaseArguments(inputURL: inputURL)
         args.append(contentsOf: [
             "-an",
+            "-sn",
             "-filter_complex", complexFilter,
             "-loop", "0"
         ])
