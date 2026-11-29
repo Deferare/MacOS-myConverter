@@ -164,6 +164,18 @@ final class AudioEncodingSupportTests: XCTestCase {
             value(after: "-af", in: resampledArgs),
             "aresample=44100:filter_type=kaiser:filter_size=64:phase_shift=10:cutoff=0.97:dither_method=triangular"
         )
+
+        let alreadySixteenBitArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in16.wav"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.aiff"),
+            audioCodec: "pcm_s16be",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "aiff",
+            sourceSampleFormat: "s16"
+        )
+        XCTAssertNil(value(after: "-af", in: alreadySixteenBitArgs))
     }
 
     func testAudioStreamCopyCompatibilityAndCleanCopyArguments() {

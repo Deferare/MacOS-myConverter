@@ -115,7 +115,8 @@ extension FFmpegArgumentBuilder {
                 &args,
                 settings: settings,
                 audioCodec: audioCodec,
-                sourceChannelCount: sourceMetadata?.audioChannelCount
+                sourceChannelCount: sourceMetadata?.audioChannelCount,
+                sourceSampleFormat: sourceMetadata?.audioSampleFormat
             )
         }
 
@@ -272,7 +273,8 @@ extension FFmpegArgumentBuilder {
         _ args: inout [String],
         settings: VideoOutputSettings,
         audioCodec: String?,
-        sourceChannelCount: Int?
+        sourceChannelCount: Int?,
+        sourceSampleFormat: String?
     ) {
         if !settings.containerFormat.supportsAudioTrack {
             args.append("-an")
@@ -285,7 +287,8 @@ extension FFmpegArgumentBuilder {
             sampleRate: settings.sampleRate,
             channels: settings.audioChannels,
             audioBitRateKbps: settings.audioBitRateKbps,
-            sourceChannelCount: sourceChannelCount
+            sourceChannelCount: sourceChannelCount,
+            sourceSampleFormat: sourceSampleFormat
         )
     }
 

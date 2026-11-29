@@ -267,6 +267,7 @@ extension VideoConversionEngine {
                         audioCodec: audioCodec,
                         availableMuxers: introspection.muxers,
                         sourceChannelCount: sourceMetadata?.audioChannelCount,
+                        sourceSampleFormat: sourceMetadata?.audioSampleFormat,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: onProgress
                     )

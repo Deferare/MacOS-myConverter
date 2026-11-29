@@ -131,7 +131,7 @@ extension ContentViewModel {
     struct ImageOptionsState: Equatable {
         var selectedOutputFormat = ImageFormatOption.fromImageIOTypeIdentifier("public.png")
         var selectedResolution: ResolutionOption = .original
-        var selectedQuality: ImageQualityOption = .high
+        var selectedQuality: ImageQualityOption = .best
         var selectedPNGCompressionLevel: PNGCompressionLevelOption = .balanced
         var preserveAnimation = true
         var selectedOutputDirectoryURL: URL?

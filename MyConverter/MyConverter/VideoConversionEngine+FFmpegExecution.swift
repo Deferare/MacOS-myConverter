@@ -197,6 +197,7 @@ extension VideoConversionEngine {
         audioCodec: String?,
         availableMuxers: Set<String>? = nil,
         sourceChannelCount: Int? = nil,
+        sourceSampleFormat: String? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
@@ -211,7 +212,8 @@ extension VideoConversionEngine {
             audioCodec: audioCodec,
             availableMuxers: availableMuxers,
             includeAttachedPicture: attemptsAttachedPicture,
-            sourceChannelCount: sourceChannelCount
+            sourceChannelCount: sourceChannelCount,
+            sourceSampleFormat: sourceSampleFormat
         )
 
         var result = try await runFFmpegCommandWithProgress(
@@ -231,7 +233,8 @@ extension VideoConversionEngine {
                 audioCodec: audioCodec,
                 availableMuxers: availableMuxers,
                 includeAttachedPicture: false,
-                sourceChannelCount: sourceChannelCount
+                sourceChannelCount: sourceChannelCount,
+                sourceSampleFormat: sourceSampleFormat
             )
             result = try await runFFmpegCommandWithProgress(
                 runtime: runtime,

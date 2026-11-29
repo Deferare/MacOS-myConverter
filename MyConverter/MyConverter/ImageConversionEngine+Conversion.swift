@@ -1,6 +1,41 @@
 import Foundation
+import ImageIO
 
 extension ImageConversionEngine {
+    nonisolated private static func canPassthroughSourceImage(
+        inputURL: URL,
+        outputSettings: ImageOutputSettings
+    ) -> Bool {
+        guard outputSettings.resolution == nil else { return false }
+        guard !outputSettings.containerFormat.supportsPNGCompressionLevel else { return false }
+        if outputSettings.containerFormat.supportsCompressionQuality {
+            guard (outputSettings.compressionQuality ?? 0) >= 0.999 else { return false }
+        }
+        if outputSettings.sourceIsAnimated && !outputSettings.preserveAnimation {
+            return false
+        }
+
+        let targetFormatID = outputSettings.containerFormat.normalizedID
+        let sourceOptions: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
+        if let source = CGImageSourceCreateWithURL(inputURL as CFURL, sourceOptions),
+           let sourceType = (CGImageSourceGetType(source) as String?)?.lowercased() {
+            return sourceType == targetFormatID
+        }
+
+        let normalizedSourceExt = inputURL.pathExtension.lowercased()
+        let normalizedTargetExt = outputSettings.containerFormat.fileExtension.lowercased()
+        if normalizedSourceExt == normalizedTargetExt {
+            return true
+        }
+        if (normalizedSourceExt == "jpeg" && normalizedTargetExt == "jpg")
+            || (normalizedSourceExt == "jpg" && normalizedTargetExt == "jpeg")
+            || (normalizedSourceExt == "tif" && normalizedTargetExt == "tiff")
+            || (normalizedSourceExt == "tiff" && normalizedTargetExt == "tif") {
+            return true
+        }
+        return false
+    }
+
     @concurrent static func convert(
         inputURL: URL,
         outputURL: URL,
@@ -15,6 +50,14 @@ extension ImageConversionEngine {
         }
 
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
+
+        if canPassthroughSourceImage(inputURL: inputURL, outputSettings: outputSettings) {
+            try Task.checkCancellation()
+            await onProgress(0)
+            try FileManager.default.copyItem(at: inputURL, to: outputURL)
+            await onProgress(1)
+            return outputURL
+        }
 
         let requiresAnimatedOutput =
             outputSettings.sourceIsAnimated &&

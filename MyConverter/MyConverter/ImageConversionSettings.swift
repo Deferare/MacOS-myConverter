@@ -3,7 +3,7 @@ import Foundation
 struct ImageConversionSettings: Equatable {
     var outputFormatID: String = "public.png"
     var resolution: ResolutionOption = .original
-    var quality: ImageQualityOption = .high
+    var quality: ImageQualityOption = .best
     var pngCompressionLevel: PNGCompressionLevelOption = .balanced
     var preserveAnimation: Bool = true
 }
@@ -48,7 +48,7 @@ struct PersistedImageConversionSettings: Codable {
         ImageConversionSettings(
             outputFormatID: outputFormat,
             resolution: restoredOption(resolution, default: .original),
-            quality: restoredOption(quality, default: .high),
+            quality: restoredOption(quality, default: .best),
             pngCompressionLevel: restoredOption(pngCompressionLevel, default: .balanced),
             preserveAnimation: preserveAnimation
         )

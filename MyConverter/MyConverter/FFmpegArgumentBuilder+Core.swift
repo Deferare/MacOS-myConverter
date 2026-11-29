@@ -31,7 +31,8 @@ extension FFmpegArgumentBuilder {
         sampleRate: Int?,
         channels: Int?,
         audioBitRateKbps: Int?,
-        sourceChannelCount: Int? = nil
+        sourceChannelCount: Int? = nil,
+        sourceSampleFormat: String? = nil
     ) {
         FFmpegAudioEncodingSupport.appendSharedAudioEncodingArguments(
             &args,
@@ -39,7 +40,8 @@ extension FFmpegArgumentBuilder {
             sampleRate: sampleRate,
             channels: channels,
             audioBitRateKbps: audioBitRateKbps,
-            sourceChannelCount: sourceChannelCount
+            sourceChannelCount: sourceChannelCount,
+            sourceSampleFormat: sourceSampleFormat
         )
     }
 

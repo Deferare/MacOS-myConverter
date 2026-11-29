@@ -20,7 +20,8 @@ extension FFmpegArgumentBuilder {
         audioCodec: String?,
         availableMuxers: Set<String>? = nil,
         includeAttachedPicture: Bool = true,
-        sourceChannelCount: Int? = nil
+        sourceChannelCount: Int? = nil,
+        sourceSampleFormat: String? = nil
     ) -> [String] {
         let resolvedMuxer = resolveMuxer(
             preferred: settings.containerFormat.preferredFFmpegMuxer,
@@ -36,7 +37,8 @@ extension FFmpegArgumentBuilder {
             audioBitRateKbps: settings.audioBitRateKbps,
             resolvedMuxer: resolvedMuxer,
             includeAttachedPicture: includeAttachedPicture,
-            sourceChannelCount: sourceChannelCount
+            sourceChannelCount: sourceChannelCount,
+            sourceSampleFormat: sourceSampleFormat
         )
     }
 }

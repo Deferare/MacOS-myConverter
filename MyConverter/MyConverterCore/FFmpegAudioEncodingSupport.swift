@@ -67,11 +67,20 @@ enum FFmpegAudioEncodingSupport {
         "pcm_s16be"
     ]
 
+    nonisolated private static func isAlreadySixteenBitOrLower(_ sampleFormat: String?) -> Bool {
+        guard let normalized = sampleFormat?.lowercased(), !normalized.isEmpty else {
+            return false
+        }
+        return normalized == "s16" || normalized == "s16p" || normalized == "u8" || normalized == "u8p"
+    }
+
     nonisolated static func makeAudioFilterExpression(
         effectiveSampleRate: Int?,
-        audioCodec: String?
+        audioCodec: String?,
+        sourceSampleFormat: String? = nil
     ) -> String? {
-        let usesSixteenBitDither = audioCodec.map { sixteenBitPCMCodecs.contains($0.lowercased()) } ?? false
+        let targetsSixteenBitPCM = audioCodec.map { sixteenBitPCMCodecs.contains($0.lowercased()) } ?? false
+        let usesSixteenBitDither = targetsSixteenBitPCM && !isAlreadySixteenBitOrLower(sourceSampleFormat)
         let ditherSuffix = usesSixteenBitDither ? ":dither_method=triangular" : ""
 
         if let effectiveSampleRate, effectiveSampleRate > 0 {
@@ -253,7 +262,8 @@ enum FFmpegAudioEncodingSupport {
         sampleRate: Int?,
         channels: Int?,
         audioBitRateKbps: Int?,
-        sourceChannelCount: Int? = nil
+        sourceChannelCount: Int? = nil,
+        sourceSampleFormat: String? = nil
     ) {
         if audioCodec?.lowercased() == "copy" {
             args.append(contentsOf: ["-c:a", "copy"])
@@ -267,7 +277,8 @@ enum FFmpegAudioEncodingSupport {
         let effectiveSampleRate = normalizedSampleRate(sampleRate, forAudioCodec: audioCodec)
         if let filterExpression = makeAudioFilterExpression(
             effectiveSampleRate: effectiveSampleRate,
-            audioCodec: audioCodec
+            audioCodec: audioCodec,
+            sourceSampleFormat: sourceSampleFormat
         ) {
             args.append(contentsOf: ["-af", filterExpression])
         }
@@ -302,7 +313,8 @@ enum FFmpegAudioEncodingSupport {
         audioBitRateKbps: Int?,
         resolvedMuxer: String?,
         includeAttachedPicture: Bool = true,
-        sourceChannelCount: Int? = nil
+        sourceChannelCount: Int? = nil,
+        sourceSampleFormat: String? = nil
     ) -> [String] {
         var args = baseArguments
         let shouldMapAttachedPicture =
@@ -329,7 +341,8 @@ enum FFmpegAudioEncodingSupport {
             sampleRate: sampleRate,
             channels: channels,
             audioBitRateKbps: audioBitRateKbps,
-            sourceChannelCount: sourceChannelCount
+            sourceChannelCount: sourceChannelCount,
+            sourceSampleFormat: sourceSampleFormat
         )
 
         if shouldMapAttachedPicture {
