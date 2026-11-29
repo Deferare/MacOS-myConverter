@@ -36,7 +36,11 @@ extension ImageConversionEngine {
         }
 
         if formatID == "org.webmproject.webp" {
+            args.append(contentsOf: ["-compression_level", "6"])
             if outputSettings.compressionQuality != nil {
+                if qualityPercent >= 100 {
+                    args.append(contentsOf: ["-lossless", "1"])
+                }
                 args.append(contentsOf: ["-quality", "\(ImageQualityOption.ffmpegWebPQuality(fromPercent: qualityPercent))"])
             }
             if shouldPreserveAnimation {
@@ -68,6 +72,8 @@ extension ImageConversionEngine {
                         if !shouldPreserveAnimation {
                             args.append(contentsOf: ["-still-picture", "1"])
                         }
+                    } else if selectedCodec == "libsvtav1" {
+                        args.append(contentsOf: ["-preset", "6", "-svtav1-params", "tune=0"])
                     }
                 }
             } else if selectedCodec == "libaom-av1" {
@@ -75,13 +81,21 @@ extension ImageConversionEngine {
                 if !shouldPreserveAnimation {
                     args.append(contentsOf: ["-still-picture", "1"])
                 }
+            } else if selectedCodec == "libsvtav1" {
+                args.append(contentsOf: ["-preset", "6", "-svtav1-params", "tune=0"])
             }
             let pixelFormat = ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(
                 selectedCodec: selectedCodec,
                 qualityPercent: qualityPercent,
                 sourceHasAlpha: outputSettings.sourceHasAlpha
             )
-            args.append(contentsOf: ["-pix_fmt", pixelFormat])
+            args.append(contentsOf: [
+                "-pix_fmt", pixelFormat,
+                "-color_range", "pc",
+                "-colorspace", "bt709",
+                "-color_primaries", "bt709",
+                "-color_trc", "iec61966-2-1"
+            ])
             if formatID == "public.heic" {
                 args.append(contentsOf: ["-tag:v", "hvc1"])
             }

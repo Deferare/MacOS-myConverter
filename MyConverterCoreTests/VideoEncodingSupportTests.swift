@@ -85,6 +85,20 @@ final class VideoEncodingSupportTests: XCTestCase {
             ),
             ["-crf", "26", "-preset", "6"]
         )
+        XCTAssertEqual(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "libvpx-vp9",
+                preset: .high
+            ),
+            ["-b:v", "0", "-crf", "26", "-row-mt", "1", "-cpu-used", "2"]
+        )
+        XCTAssertEqual(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libvpx-vp9",
+                preserveTenBitHDR: false
+            ),
+            ["-row-mt", "1", "-cpu-used", "2"]
+        )
     }
 
     func testVideoToolboxToneMapFilterRespectsPortraitAndEvenDimensions() {

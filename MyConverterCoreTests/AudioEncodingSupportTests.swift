@@ -125,6 +125,39 @@ final class AudioEncodingSupportTests: XCTestCase {
         XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(96_000, forAudioCodec: "aac_at"), 48_000)
         XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "aac_at"), 44_100)
         XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libvorbis"), ["-q:a", "5"])
+        XCTAssertEqual(
+            FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libopus"),
+            ["-vbr", "on", "-compression_level", "10", "-b:a", "160k"]
+        )
+        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "aac"), ["-b:a", "192k"])
+        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "ac3"), ["-b:a", "384k"])
+    }
+
+    func testSixteenBitPCMEnablesTriangularDithering() {
+        let noResampleArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.flac"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.wav"),
+            audioCodec: "pcm_s16le",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "wav"
+        )
+        XCTAssertEqual(value(after: "-af", in: noResampleArgs), "aresample=dither_method=triangular")
+
+        let resampledArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.flac"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.wav"),
+            audioCodec: "pcm_s16le",
+            sampleRate: 44_100,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "wav"
+        )
+        XCTAssertEqual(
+            value(after: "-af", in: resampledArgs),
+            "aresample=44100:filter_type=kaiser:filter_size=64:phase_shift=10:cutoff=0.97:dither_method=triangular"
+        )
     }
 
     private func value(after flag: String, in arguments: [String]) -> String? {

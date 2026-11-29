@@ -62,16 +62,28 @@ enum FFmpegAudioEncodingSupport {
         }
     }
 
+    nonisolated private static let sixteenBitPCMCodecs: Set<String> = [
+        "pcm_s16le",
+        "pcm_s16be"
+    ]
+
     nonisolated static func makeAudioFilterExpression(
         effectiveSampleRate: Int?,
         audioCodec: String?
     ) -> String? {
+        let usesSixteenBitDither = audioCodec.map { sixteenBitPCMCodecs.contains($0.lowercased()) } ?? false
+        let ditherSuffix = usesSixteenBitDither ? ":dither_method=triangular" : ""
+
         if let effectiveSampleRate, effectiveSampleRate > 0 {
-            return "aresample=\(effectiveSampleRate):\(kaiserResamplerBaseOptions)"
+            return "aresample=\(effectiveSampleRate):\(kaiserResamplerBaseOptions)\(ditherSuffix)"
         }
 
         if let supportedRates = supportedSampleRatesConstraint(forAudioCodec: audioCodec) {
-            return "aresample=\(kaiserResamplerBaseOptions),aformat=sample_rates=\(supportedRates)"
+            return "aresample=\(kaiserResamplerBaseOptions)\(ditherSuffix),aformat=sample_rates=\(supportedRates)"
+        }
+
+        if usesSixteenBitDither {
+            return "aresample=dither_method=triangular"
         }
 
         return nil
@@ -85,12 +97,18 @@ enum FFmpegAudioEncodingSupport {
         case "aac_at":
             // Activates Apple AudioToolbox True VBR at high/transparent quality (~192-256 kbps stereo).
             return ["-q:a", "2"]
+        case "aac":
+            return ["-b:a", "192k"]
         case "libmp3lame":
             // Activates LAME V2 VBR (~190 kbps stereo) instead of 128 kbps CBR default.
             return ["-q:a", "2"]
+        case "libopus", "opus":
+            return ["-vbr", "on", "-compression_level", "10", "-b:a", "160k"]
         case "libvorbis":
             // Vorbis quality 5 (~160 kbps VBR stereo).
             return ["-q:a", "5"]
+        case "ac3", "eac3":
+            return ["-b:a", "384k"]
         default:
             return []
         }

@@ -18,7 +18,10 @@ enum ImageQualityOption: String, CaseIterable, Identifiable {
 
     nonisolated static func ffmpegQScale(fromPercent percent: Int) -> Int {
         let clamped = max(1, min(percent, 100))
-        return max(2, min(31, 32 - Int((Double(clamped) / 100.0) * 30.0)))
+        // MJPEG q:v is perceptually non-linear: 100% -> 2, 90% -> 3, 75% -> 5, 60% -> 9, 1% -> 31.
+        let normalized = Double(100 - clamped) / 99.0
+        let curved = pow(normalized, 1.6)
+        return max(2, min(31, Int((2.0 + curved * 29.0).rounded())))
     }
 
     nonisolated static func ffmpegCRF(fromPercent percent: Int) -> Int {

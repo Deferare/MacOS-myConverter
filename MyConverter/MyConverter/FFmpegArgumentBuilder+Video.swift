@@ -116,8 +116,11 @@ extension FFmpegArgumentBuilder {
                     "-color_trc", "bt709",
                     "-colorspace", "bt709"
                 ])
-            } else if shouldForceYUV420P(videoCodec: videoCodec) {
-                args.append(contentsOf: ["-pix_fmt", "yuv420p"])
+            } else {
+                if shouldForceYUV420P(videoCodec: videoCodec) {
+                    args.append(contentsOf: ["-pix_fmt", "yuv420p"])
+                }
+                appendSDRColorMetadataArguments(&args, sourceMetadata: sourceMetadata)
             }
         }
 
@@ -152,6 +155,22 @@ extension FFmpegArgumentBuilder {
         ])
     }
 
+    nonisolated private static func appendSDRColorMetadataArguments(
+        _ args: inout [String],
+        sourceMetadata: FFmpegSourceStreamMetadata?
+    ) {
+        guard let sourceMetadata else { return }
+        if let primaries = sourceMetadata.colorPrimaries {
+            args.append(contentsOf: ["-color_primaries", primaries])
+        }
+        if let transfer = sourceMetadata.colorTransfer {
+            args.append(contentsOf: ["-color_trc", transfer])
+        }
+        if let matrix = sourceMetadata.colorSpace {
+            args.append(contentsOf: ["-colorspace", matrix])
+        }
+    }
+
     nonisolated private static func appendVideoEncodingArguments(
         _ args: inout [String],
         settings: VideoOutputSettings,
@@ -161,12 +180,14 @@ extension FFmpegArgumentBuilder {
         preservesHDR: Bool,
         usesToneMapToSDR: Bool
     ) {
+        var filterParts: [String] = []
         if usesToneMapToSDR {
-            let toneMapFilter = FFmpegVideoEncodingSupport.makeVideoToolboxToneMapFilter(
-                sourceMetadata: sourceMetadata,
-                targetResolution: settings.resolution
+            filterParts.append(
+                FFmpegVideoEncodingSupport.makeVideoToolboxToneMapFilter(
+                    sourceMetadata: sourceMetadata,
+                    targetResolution: settings.resolution
+                )
             )
-            args.append(contentsOf: ["-vf", toneMapFilter])
         } else if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
             let longEdge = max(dimensions.width, dimensions.height)
             let shortEdge = min(dimensions.width, dimensions.height)
@@ -175,13 +196,17 @@ extension FFmpegArgumentBuilder {
             let scaleFilter = requiresYUV420P
                 ? "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
                 : "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos"
-            args.append(contentsOf: ["-vf", scaleFilter])
+            filterParts.append(scaleFilter)
         } else if requiresYUV420P && sourceMetadata?.hasEvenDimensions != true {
-            args.append(contentsOf: ["-vf", "scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'"])
+            filterParts.append("scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'")
         }
 
         if let fps = settings.frameRate, fps > 0 {
-            args.append(contentsOf: ["-r", "\(fps)"])
+            filterParts.append("fps=\(fps)")
+        }
+
+        if !filterParts.isEmpty {
+            args.append(contentsOf: ["-vf", filterParts.joined(separator: ",")])
         }
 
         if let videoBitRate = settings.videoBitRateKbps, videoBitRate > 0 {
@@ -284,7 +309,11 @@ extension FFmpegArgumentBuilder {
             filterParts.append("fps=\(max(1, fps))")
         }
         if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
-            filterParts.append("scale=\(dimensions.width):\(dimensions.height):force_original_aspect_ratio=decrease:flags=lanczos")
+            let longEdge = max(dimensions.width, dimensions.height)
+            let shortEdge = min(dimensions.width, dimensions.height)
+            let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
+            let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
+            filterParts.append("scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos")
         }
 
         return filterParts.isEmpty ? nil : filterParts.joined(separator: ",")

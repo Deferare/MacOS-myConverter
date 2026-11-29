@@ -148,6 +148,20 @@ enum ImageConversionCoreSupport {
         return CGColorSpace(name: CGColorSpace.sRGB)
     }
 
+    nonisolated private static func linearWorkingColorSpace(for colorSpace: CGColorSpace) -> CGColorSpace? {
+        guard let name = colorSpace.name else { return nil }
+        switch name {
+        case CGColorSpace.displayP3:
+            return CGColorSpace(name: CGColorSpace.linearDisplayP3)
+        case CGColorSpace.sRGB:
+            return CGColorSpace(name: CGColorSpace.linearSRGB)
+        case CGColorSpace.itur_2020:
+            return CGColorSpace(name: CGColorSpace.linearITUR_2020)
+        default:
+            return nil
+        }
+    }
+
     nonisolated static func scaleCGImageWithLanczos(
         _ image: CGImage,
         width: Int,
@@ -159,6 +173,29 @@ enum ImageConversionCoreSupport {
         guard let colorSpace = preferredWorkingColorSpace(for: image) else { return nil }
 
         let useSixteenBit = !capToEightBit && image.bitsPerComponent > 8
+        let outputBitsPerComponent = useSixteenBit ? 16 : 8
+
+        // Perform Lanczos 5x5 resampling in 16-bit linear light when resizing to avoid gamma darkening
+        // and chroma shift along high-contrast edges, then convert back to the working color space.
+        if (image.width != width || image.height != height),
+           let linearSpace = linearWorkingColorSpace(for: colorSpace),
+           let linearScaled = performVImageLanczosScale(
+               image,
+               width: width,
+               height: height,
+               bitsPerComponent: 16,
+               colorSpace: linearSpace,
+               keepAlpha: keepAlpha
+           ),
+           let outputImage = convertCGImageColorSpace(
+               linearScaled,
+               bitsPerComponent: outputBitsPerComponent,
+               colorSpace: colorSpace,
+               keepAlpha: keepAlpha
+           ) {
+            return outputImage
+        }
+
         if useSixteenBit,
            let scaled16 = performVImageLanczosScale(
                image,
@@ -179,6 +216,57 @@ enum ImageConversionCoreSupport {
             colorSpace: colorSpace,
             keepAlpha: keepAlpha
         )
+    }
+
+    nonisolated private static func convertCGImageColorSpace(
+        _ image: CGImage,
+        bitsPerComponent: Int,
+        colorSpace: CGColorSpace,
+        keepAlpha: Bool
+    ) -> CGImage? {
+        let alphaInfo: CGImageAlphaInfo = keepAlpha ? .premultipliedLast : .noneSkipLast
+        let byteOrder: UInt32 = bitsPerComponent == 16
+            ? CGImageByteOrderInfo.order16Host.rawValue
+            : CGImageByteOrderInfo.order32Big.rawValue
+        let bitmapInfo = CGBitmapInfo(rawValue: alphaInfo.rawValue | byteOrder)
+        let bitsPerPixel = bitsPerComponent * 4
+
+        var format = vImage_CGImageFormat(
+            bitsPerComponent: UInt32(bitsPerComponent),
+            bitsPerPixel: UInt32(bitsPerPixel),
+            colorSpace: Unmanaged.passUnretained(colorSpace),
+            bitmapInfo: bitmapInfo,
+            version: 0,
+            decode: nil,
+            renderingIntent: .defaultIntent
+        )
+
+        var buffer = vImage_Buffer()
+        let initError = vImageBuffer_InitWithCGImage(
+            &buffer,
+            &format,
+            nil,
+            image,
+            vImage_Flags(kvImageNoFlags)
+        )
+        guard initError == kvImageNoError else {
+            return nil
+        }
+        defer {
+            free(buffer.data)
+        }
+
+        var createError = kvImageNoError
+        let converted = vImageCreateCGImageFromBuffer(
+            &buffer,
+            &format,
+            nil,
+            nil,
+            vImage_Flags(kvImageNoFlags),
+            &createError
+        )
+        guard createError == kvImageNoError else { return nil }
+        return converted?.takeRetainedValue()
     }
 
     nonisolated private static func performVImageLanczosScale(

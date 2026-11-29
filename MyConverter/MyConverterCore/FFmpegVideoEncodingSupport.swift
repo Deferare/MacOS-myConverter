@@ -301,10 +301,10 @@ enum FFmpegVideoEncodingSupport {
             }
         case "libvpx-vp9", "vp9":
             switch preset {
-            case .best: return ["-b:v", "0", "-crf", "20"]
-            case .high: return ["-b:v", "0", "-crf", "26"]
-            case .balanced: return ["-b:v", "0", "-crf", "32"]
-            case .compact: return ["-b:v", "0", "-crf", "37"]
+            case .best: return ["-b:v", "0", "-crf", "20", "-row-mt", "1", "-cpu-used", "1"]
+            case .high: return ["-b:v", "0", "-crf", "26", "-row-mt", "1", "-cpu-used", "2"]
+            case .balanced: return ["-b:v", "0", "-crf", "32", "-row-mt", "1", "-cpu-used", "3"]
+            case .compact: return ["-b:v", "0", "-crf", "37", "-row-mt", "1", "-cpu-used", "4"]
             }
         case "libvpx", "vp8":
             switch preset {
@@ -344,6 +344,9 @@ enum FFmpegVideoEncodingSupport {
         preserveTenBitHDR: Bool
     ) -> [String] {
         guard let codec = videoCodec?.lowercased() else { return [] }
+        if codec == "libvpx-vp9" || codec == "vp9" {
+            return ["-row-mt", "1", "-cpu-used", "2"]
+        }
         guard codec.hasSuffix("_videotoolbox") else { return [] }
         var flags = ["-allow_sw", "1"]
         if codec == "h264_videotoolbox" {

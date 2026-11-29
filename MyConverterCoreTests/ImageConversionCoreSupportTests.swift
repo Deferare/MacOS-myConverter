@@ -108,6 +108,54 @@ final class ImageConversionCoreSupportTests: XCTestCase {
         XCTAssertEqual(cappedEightBit.bitsPerComponent, 8)
     }
 
+    func testLinearLightResizingAvoidsGammaDarkeningOnHighContrastCheckerboard() throws {
+        let srgb = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let size = 64
+        var pixels = [UInt8](repeating: 255, count: size * size * 4)
+        for y in 0..<size {
+            for x in 0..<size {
+                let isWhite = ((x + y) % 2) == 0
+                let v: UInt8 = isWhite ? 255 : 0
+                let idx = (y * size + x) * 4
+                pixels[idx] = v
+                pixels[idx + 1] = v
+                pixels[idx + 2] = v
+                pixels[idx + 3] = 255
+            }
+        }
+        let provider = try XCTUnwrap(CGDataProvider(data: Data(pixels) as CFData))
+        let checkerboard = try XCTUnwrap(
+            CGImage(
+                width: size,
+                height: size,
+                bitsPerComponent: 8,
+                bitsPerPixel: 32,
+                bytesPerRow: size * 4,
+                space: srgb,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                provider: provider,
+                decode: nil,
+                shouldInterpolate: false,
+                intent: .defaultIntent
+            )
+        )
+
+        let downscaled = try XCTUnwrap(
+            ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                checkerboard,
+                width: 16,
+                height: 16,
+                keepAlpha: false,
+                capToEightBit: true
+            )
+        )
+        let data = try XCTUnwrap(downscaled.dataProvider?.data) as Data
+        // Center pixel of 50% white / 50% black checkerboard in linear light is ~0.5 linear -> ~188 sRGB (vs ~128 gamma-darkened).
+        let centerIdx = (8 * downscaled.bytesPerRow) + (8 * 4)
+        let r = data[centerIdx]
+        XCTAssertGreaterThan(r, 170, "Expected linear-light midpoint (~188) without gamma darkening, got \(r)")
+    }
+
     func testCopySupportedGainMapsPreservesHDRGainMapAcrossHEICToJPEG() throws {
         let srgb = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try XCTUnwrap(
