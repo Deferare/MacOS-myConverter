@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 enum OutputPathUtilities {
     struct PreparedWorkingOutput: Sendable {
@@ -170,15 +171,12 @@ extension OutputPathUtilities {
 // MARK: - FileFingerprint
 
 extension OutputPathUtilities {
-    private struct CachedFileFingerprint {
+    private struct CachedFileFingerprint: Sendable {
         let value: String
         let timestamp: UInt64
     }
 
-    nonisolated private static let fileFingerprintCacheQueue = DispatchQueue(
-        label: "myconverter.file.fingerprint.cache"
-    )
-    nonisolated(unsafe) private static var fileFingerprintCache: [String: CachedFileFingerprint] = [:]
+    nonisolated private static let fileFingerprintCache = Mutex<[String: CachedFileFingerprint]>([:])
     nonisolated private static let fileFingerprintCacheTTL: UInt64 = 500_000_000
     nonisolated private static let maxFingerprintCacheEntries = 2_048
 
@@ -187,7 +185,7 @@ extension OutputPathUtilities {
         let path = standardizedURL.path
         let now = DispatchTime.now().uptimeNanoseconds
 
-        if let cached = fileFingerprintCacheQueue.sync(execute: { fileFingerprintCache[path] }) {
+        if let cached = fileFingerprintCache.withLock({ $0[path] }) {
             let age = now >= cached.timestamp ? now - cached.timestamp : 0
             if age < fileFingerprintCacheTTL {
                 return cached.value
@@ -202,11 +200,11 @@ extension OutputPathUtilities {
         let fingerprint = "\(path)|\(fileSize)|\(modificationInterval)"
 
         if resourceValues != nil {
-            fileFingerprintCacheQueue.sync {
-                if fileFingerprintCache.count >= maxFingerprintCacheEntries {
-                    fileFingerprintCache.removeAll(keepingCapacity: true)
+            fileFingerprintCache.withLock { cache in
+                if cache.count >= maxFingerprintCacheEntries {
+                    cache.removeAll(keepingCapacity: true)
                 }
-                fileFingerprintCache[path] = CachedFileFingerprint(
+                cache[path] = CachedFileFingerprint(
                     value: fingerprint,
                     timestamp: now
                 )

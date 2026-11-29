@@ -1,32 +1,28 @@
 #if os(macOS)
 import Darwin
 import Foundation
+import Synchronization
 
 enum ProcessCommandRunner {
-    private final class ActiveProcessRegistry: @unchecked Sendable {
+    private final class ActiveProcessRegistry: Sendable {
         nonisolated static let shared = ActiveProcessRegistry()
 
-        private let queue = DispatchQueue(label: "myconverter.commandrunner.active.registry")
-        nonisolated(unsafe) private var controllersByID: [UUID: ProcessCancellationController] = [:]
+        private let controllersByID = Mutex<[UUID: ProcessCancellationController]>([:])
 
         nonisolated private init() {}
 
         nonisolated func register(_ controller: ProcessCancellationController) -> UUID {
             let id = UUID()
-            queue.sync {
-                controllersByID[id] = controller
-            }
+            controllersByID.withLock { $0[id] = controller }
             return id
         }
 
         nonisolated func unregister(_ id: UUID) {
-            queue.sync {
-                controllersByID[id] = nil
-            }
+            controllersByID.withLock { $0[id] = nil }
         }
 
         nonisolated func terminateAll() {
-            let controllers = queue.sync { Array(controllersByID.values) }
+            let controllers = controllersByID.withLock { Array($0.values) }
             for controller in controllers {
                 controller.terminateIfNeeded()
             }
@@ -37,59 +33,65 @@ enum ProcessCommandRunner {
         ActiveProcessRegistry.shared.terminateAll()
     }
 
-    final class ProcessCancellationController: @unchecked Sendable {
-        private let queue = DispatchQueue(label: "myconverter.commandrunner.process")
-        nonisolated(unsafe) private var process: Process?
-        nonisolated(unsafe) private var registryID: UUID?
-        nonisolated(unsafe) private var isCancelled = false
-        nonisolated(unsafe) private var forceKillWorkItem: DispatchWorkItem?
+    final class ProcessCancellationController: Sendable {
+        nonisolated private struct State: @unchecked Sendable {
+            var process: Process?
+            var registryID: UUID?
+            var isCancelled = false
+            var forceKillWorkItem: DispatchWorkItem?
+        }
+
+        private let state = Mutex(State())
         nonisolated private static let forceKillGraceNanoseconds: UInt64 = 350_000_000
 
         nonisolated init() {}
 
         deinit {
-            if let registryID {
+            if let registryID = state.withLock({ $0.registryID }) {
                 ActiveProcessRegistry.shared.unregister(registryID)
             }
         }
 
         nonisolated var wasCancelled: Bool {
-            queue.sync { isCancelled }
+            state.withLock { $0.isCancelled }
         }
 
         nonisolated func registerProcessIfNotCancelled(_ process: Process) -> Bool {
-            let registered = queue.sync { () -> Bool in
-                guard !isCancelled else { return false }
-                self.process = process
+            let registered = state.withLock { current -> Bool in
+                guard !current.isCancelled else { return false }
+                current.process = process
                 return true
             }
             if registered {
                 let id = ActiveProcessRegistry.shared.register(self)
-                queue.sync {
-                    if self.process === process {
-                        self.registryID = id
-                    } else {
-                        ActiveProcessRegistry.shared.unregister(id)
+                let shouldUnregister = state.withLock { current -> Bool in
+                    if current.process === process {
+                        current.registryID = id
+                        return false
                     }
+                    return true
+                }
+                if shouldUnregister {
+                    ActiveProcessRegistry.shared.unregister(id)
                 }
             }
             return registered
         }
 
         nonisolated func terminateIfCancelledAfterLaunch() {
-            queue.sync {
-                guard isCancelled else { return }
-                terminateLocked()
+            state.withLock { current in
+                guard current.isCancelled else { return }
+                terminateLocked(&current)
             }
         }
 
         nonisolated func clearProcess() {
-            let removedID = queue.sync { () -> UUID? in
-                forceKillWorkItem?.cancel()
-                forceKillWorkItem = nil
-                process = nil
-                let id = registryID
-                registryID = nil
+            let removedID = state.withLock { current -> UUID? in
+                current.forceKillWorkItem?.cancel()
+                current.forceKillWorkItem = nil
+                current.process = nil
+                let id = current.registryID
+                current.registryID = nil
                 return id
             }
             if let removedID {
@@ -98,28 +100,28 @@ enum ProcessCommandRunner {
         }
 
         nonisolated func terminateIfNeeded() {
-            queue.sync {
-                isCancelled = true
-                terminateLocked()
+            state.withLock { current in
+                current.isCancelled = true
+                terminateLocked(&current)
             }
         }
 
-        nonisolated private func terminateLocked() {
-            guard let targetProcess = process, targetProcess.isRunning else { return }
+        nonisolated private func terminateLocked(_ current: inout State) {
+            guard let targetProcess = current.process, targetProcess.isRunning else { return }
             targetProcess.terminate()
 
-            guard forceKillWorkItem == nil else { return }
+            guard current.forceKillWorkItem == nil else { return }
             let workItem = DispatchWorkItem { [weak self, weak targetProcess] in
                 guard let self, let targetProcess else { return }
-                self.queue.sync {
-                    guard self.process === targetProcess, targetProcess.isRunning else { return }
+                self.state.withLock { lockedState in
+                    guard lockedState.process === targetProcess, targetProcess.isRunning else { return }
                     let pid = targetProcess.processIdentifier
                     if pid > 0 {
                         _ = Darwin.kill(pid, SIGKILL)
                     }
                 }
             }
-            forceKillWorkItem = workItem
+            current.forceKillWorkItem = workItem
             DispatchQueue.global(qos: .userInitiated).asyncAfter(
                 deadline: .now() + .nanoseconds(Int(Self.forceKillGraceNanoseconds)),
                 execute: workItem

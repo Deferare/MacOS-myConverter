@@ -1,13 +1,17 @@
 import Foundation
+import Synchronization
 
 extension VideoConversionEngine {
-    private final class FFmpegProgressTracker: @unchecked Sendable {
-        private let queue = DispatchQueue(label: "myconverter.ffmpeg.progress.state")
+    private final class FFmpegProgressTracker: Sendable {
+        private struct ProgressState: Sendable {
+            var effectiveDuration: Double?
+            var lastReportedProgress = 0.0
+            var lastReportTime: UInt64 = DispatchTime.now().uptimeNanoseconds
+        }
+
+        private let state: Mutex<ProgressState>
         private let validSpeedMultiplier: Double
         private let continuation: AsyncStream<Double>.Continuation
-        nonisolated(unsafe) private var effectiveDuration: Double?
-        nonisolated(unsafe) private var lastReportedProgress = 0.0
-        nonisolated(unsafe) private var lastReportTime: UInt64 = DispatchTime.now().uptimeNanoseconds
 
         nonisolated init(
             inputDurationSeconds: Double?,
@@ -17,56 +21,65 @@ extension VideoConversionEngine {
             let speed = (playbackSpeedMultiplier.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }) ?? 1.0
             self.validSpeedMultiplier = speed
             self.continuation = continuation
+            let effectiveDuration: Double?
             if let duration = inputDurationSeconds, duration.isFinite, duration > 0 {
-                self.effectiveDuration = duration / speed
+                effectiveDuration = duration / speed
             } else {
-                self.effectiveDuration = nil
+                effectiveDuration = nil
             }
+            self.state = Mutex(ProgressState(effectiveDuration: effectiveDuration))
         }
 
         nonisolated func processOutputLine(_ line: String) {
-            queue.sync {
-                if effectiveDuration == nil,
+            let emittedProgress: Double? = state.withLock { current in
+                if current.effectiveDuration == nil,
                    let parsedDuration = VideoConversionEngine.parseFFmpegDurationSeconds(from: line),
                    parsedDuration.isFinite,
                    parsedDuration > 0 {
-                    effectiveDuration = parsedDuration / validSpeedMultiplier
+                    current.effectiveDuration = parsedDuration / validSpeedMultiplier
                 }
 
                 if line == "progress=end" {
-                    emitProgressLocked(0.99, force: true)
-                    return
+                    return nextEmittedProgress(0.99, force: true, state: &current)
                 }
 
                 guard
                     let outTimeSeconds = VideoConversionEngine.parseFFmpegOutTimeSeconds(from: line),
                     outTimeSeconds.isFinite,
                     outTimeSeconds >= 0,
-                    let duration = effectiveDuration,
+                    let duration = current.effectiveDuration,
                     duration.isFinite,
                     duration > 0
                 else {
-                    return
+                    return nil
                 }
 
-                emitProgressLocked(min(outTimeSeconds / duration, 0.99), force: false)
+                return nextEmittedProgress(min(outTimeSeconds / duration, 0.99), force: false, state: &current)
+            }
+
+            if let emittedProgress {
+                continuation.yield(emittedProgress)
             }
         }
 
-        nonisolated private func emitProgressLocked(_ progress: Double, force: Bool) {
+        nonisolated private func nextEmittedProgress(
+            _ progress: Double,
+            force: Bool,
+            state current: inout ProgressState
+        ) -> Double? {
             let clamped = min(max(progress, 0), 1)
-            if clamped <= lastReportedProgress {
-                return
+            if clamped <= current.lastReportedProgress {
+                return nil
             }
 
             let now = DispatchTime.now().uptimeNanoseconds
-            let intervalElapsed = now >= lastReportTime + 33_000_000
-            let stepAdvanced = clamped - lastReportedProgress >= 0.002
-            guard force || stepAdvanced || intervalElapsed else { return }
+            let intervalElapsed = now >= current.lastReportTime + 33_000_000
+            let stepAdvanced = clamped - current.lastReportedProgress >= 0.002
+            guard force || stepAdvanced || intervalElapsed else { return nil }
 
-            lastReportedProgress = clamped
-            lastReportTime = now
-            continuation.yield(clamped)
+            current.lastReportedProgress = clamped
+            current.lastReportTime = now
+            return clamped
         }
     }
 

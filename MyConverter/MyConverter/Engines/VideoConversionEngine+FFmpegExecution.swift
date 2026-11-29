@@ -1,11 +1,10 @@
 import Foundation
+import Synchronization
 
 extension VideoConversionEngine {
-    nonisolated private static let sourceMetadataCacheQueue = DispatchQueue(
-        label: "myconverter.ffmpeg.source.metadata.cache"
-    )
-    nonisolated(unsafe) private static var sourceMetadataCache =
+    nonisolated private static let sourceMetadataCache = Mutex(
         BoundedKeyedCache<FFmpegSourceStreamMetadata>(maxEntries: 256)
+    )
 
     nonisolated static func probeSourceStreamMetadata(
         runtime: any FFmpegRuntime,
@@ -13,7 +12,7 @@ extension VideoConversionEngine {
     ) async -> FFmpegSourceStreamMetadata? {
         guard !Task.isCancelled else { return nil }
         let cacheKey = "\(runtime.cacheIdentity)\u{1F}\(OutputPathUtilities.fileFingerprint(for: inputURL))"
-        if let cached = sourceMetadataCacheQueue.sync(execute: { sourceMetadataCache[cacheKey] }) {
+        if let cached = sourceMetadataCache.withLock({ $0[cacheKey] }) {
             return cached
         }
 
@@ -27,9 +26,7 @@ extension VideoConversionEngine {
         if parsed.videoCodec == nil && parsed.audioCodec == nil {
             return nil
         }
-        sourceMetadataCacheQueue.sync {
-            sourceMetadataCache[cacheKey] = parsed
-        }
+        sourceMetadataCache.withLock { $0[cacheKey] = parsed }
         return parsed
     }
 

@@ -1,17 +1,19 @@
 import Foundation
+import Synchronization
 
 enum FFmpegBinaryLocator {
-    nonisolated private static let cacheQueue = DispatchQueue(label: "myconverter.ffmpeg.path.cache")
-    nonisolated(unsafe) private static var cachedPath: String?? = nil
-    nonisolated(unsafe) private static var lookupTime: UInt64 = 0
+    private struct PathCacheState: Sendable {
+        var cachedPath: String?? = nil
+        var lookupTime: UInt64 = 0
+    }
+
+    nonisolated private static let cacheState = Mutex(PathCacheState())
     nonisolated private static let pathCacheTTL: UInt64 = 30_000_000_000
     nonisolated private static let nilCacheTTL: UInt64 = 30_000_000_000
 
     nonisolated static func findPath() -> String? {
         let now = DispatchTime.now().uptimeNanoseconds
-        let cacheSnapshot = cacheQueue.sync {
-            (cachedPath, lookupTime)
-        }
+        let cacheSnapshot = cacheState.withLock { ($0.cachedPath, $0.lookupTime) }
 
         if let cached = cacheSnapshot.0 {
             let cacheAge = now >= cacheSnapshot.1 ? now - cacheSnapshot.1 : 0
@@ -21,9 +23,7 @@ enum FFmpegBinaryLocator {
                     return path
                 }
                 if FileManager.default.isExecutableFile(atPath: path) {
-                    cacheQueue.sync {
-                        lookupTime = now
-                    }
+                    cacheState.withLock { $0.lookupTime = now }
                     return path
                 }
             }
@@ -34,9 +34,9 @@ enum FFmpegBinaryLocator {
         }
 
         let resolved = resolvePath()
-        cacheQueue.sync {
-            cachedPath = resolved
-            lookupTime = now
+        cacheState.withLock { current in
+            current.cachedPath = resolved
+            current.lookupTime = now
         }
         return resolved
     }
