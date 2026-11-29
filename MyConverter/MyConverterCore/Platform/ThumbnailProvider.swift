@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import CoreGraphics
 import Foundation
 import QuickLookThumbnailing
@@ -115,13 +118,14 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
     private init() {}
 
     nonisolated private static func cacheKey(for url: URL, size: CGSize) -> String {
-        let path = url.standardizedFileURL.path
-        let values = SecurityScopedResourceAccess.withAccess(to: url) {
-            try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: url) {
+            OutputPathUtilities.fileFingerprint(for: url)
         }
-        let fileSize = values?.fileSize ?? -1
-        let modifiedEpochMs = Int64(((values?.contentModificationDate?.timeIntervalSince1970) ?? -1) * 1000)
-        return "\(path)|\(fileSize)|\(modifiedEpochMs)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"
+        return "\(fingerprint)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"
+    }
+
+    nonisolated func cachedThumbnail(for url: URL, size: CGSize) -> CGImage? {
+        cache.image(forKey: Self.cacheKey(for: url, size: size))
     }
 
     func makeThumbnail(for url: URL, size: CGSize) async -> CGImage? {
@@ -132,10 +136,15 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
 
         guard !Task.isCancelled else { return nil }
 
+        #if os(macOS)
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        #else
+        let scale: CGFloat = 2
+        #endif
         let request = QLThumbnailGenerator.Request(
             fileAt: url,
             size: size,
-            scale: 2,
+            scale: scale,
             representationTypes: .thumbnail
         )
         let shouldStopAccessing = url.startAccessingSecurityScopedResource()
