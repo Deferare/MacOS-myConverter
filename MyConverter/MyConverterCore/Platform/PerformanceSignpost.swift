@@ -1,40 +1,40 @@
 import Foundation
 #if DEBUG
-import os.signpost
+import OSLog
 #endif
 
 enum PerformanceSignpost {
 #if DEBUG
-    nonisolated private static let log = OSLog(
+    nonisolated private static let signposter = OSSignposter(
         subsystem: Bundle.main.bundleIdentifier ?? "MyConverter",
         category: "Performance"
     )
 
-    typealias IntervalToken = OSSignpostID
+    typealias IntervalToken = OSSignpostIntervalState
 
     nonisolated static func event(_ name: StaticString, message: String = "") {
+        let id = signposter.makeSignpostID()
         if message.isEmpty {
-            os_signpost(.event, log: log, name: name)
+            signposter.emitEvent(name, id: id)
         } else {
-            os_signpost(.event, log: log, name: name, "%{public}s", message)
+            signposter.emitEvent(name, id: id, "\(message, privacy: .public)")
         }
     }
 
     nonisolated static func begin(_ name: StaticString, message: String = "") -> IntervalToken {
-        let token = OSSignpostID(log: log)
+        let id = signposter.makeSignpostID()
         if message.isEmpty {
-            os_signpost(.begin, log: log, name: name, signpostID: token)
+            return signposter.beginInterval(name, id: id)
         } else {
-            os_signpost(.begin, log: log, name: name, signpostID: token, "%{public}s", message)
+            return signposter.beginInterval(name, id: id, "\(message, privacy: .public)")
         }
-        return token
     }
 
     nonisolated static func end(_ name: StaticString, token: IntervalToken, message: String = "") {
         if message.isEmpty {
-            os_signpost(.end, log: log, name: name, signpostID: token)
+            signposter.endInterval(name, token)
         } else {
-            os_signpost(.end, log: log, name: name, signpostID: token, "%{public}s", message)
+            signposter.endInterval(name, token, "\(message, privacy: .public)")
         }
     }
 #else

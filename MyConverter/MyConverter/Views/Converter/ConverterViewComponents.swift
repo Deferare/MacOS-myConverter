@@ -42,7 +42,7 @@ struct MediaConverterDetailView<FormSections: View>: View {
     @Binding var isDropTargeted: Bool
     @Binding var draggedSelectedFileURL: URL?
     let fileDropAreaHeight: CGFloat
-    let onDrop: ([NSItemProvider]) -> Bool
+    let onDrop: ([URL]) -> Bool
     let onImport: () -> Void
     let onReorder: (_ draggedURL: URL, _ targetURL: URL) -> Void
     let onClear: () -> Void
@@ -60,7 +60,7 @@ struct MediaConverterDetailView<FormSections: View>: View {
         isDropTargeted: Binding<Bool>,
         draggedSelectedFileURL: Binding<URL?>,
         fileDropAreaHeight: CGFloat,
-        onDrop: @escaping ([NSItemProvider]) -> Bool,
+        onDrop: @escaping ([URL]) -> Bool,
         onImport: @escaping () -> Void,
         onReorder: @escaping (_ draggedURL: URL, _ targetURL: URL) -> Void,
         onClear: @escaping () -> Void,

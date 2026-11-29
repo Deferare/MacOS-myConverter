@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 struct FFmpegMuxerDescriptor: Sendable {
     let name: String
@@ -122,22 +123,17 @@ extension FFmpegParsingSupport {
         let introspection: FFmpegIntrospection
     }
 
-    private final class LockedMuxerExtensionMap: @unchecked Sendable {
-        private let lock = NSLock()
-        nonisolated(unsafe) private var storage: [String: [String]] = [:]
+    private final class LockedMuxerExtensionMap: Sendable {
+        private let storage = Mutex<[String: [String]]>([:])
 
         nonisolated init() {}
 
         nonisolated func set(_ extensions: [String], forMuxer name: String) {
-            lock.lock()
-            storage[name] = extensions
-            lock.unlock()
+            storage.withLock { $0[name] = extensions }
         }
 
         nonisolated func snapshot() -> [String: [String]] {
-            lock.lock()
-            defer { lock.unlock() }
-            return storage
+            storage.withLock { $0 }
         }
     }
 

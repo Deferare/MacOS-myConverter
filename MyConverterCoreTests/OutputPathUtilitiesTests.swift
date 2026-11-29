@@ -1,25 +1,23 @@
 import Foundation
-import XCTest
+import Testing
 @testable import MyConverterCore
 
-final class OutputPathUtilitiesTests: XCTestCase {
-    private var tempDirectory: URL!
+@Suite("OutputPathUtilities")
+final class OutputPathUtilitiesTests {
+    private let tempDirectory: URL
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    init() throws {
         tempDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("MyConverterCoreTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
-        if let tempDirectory {
-            try? FileManager.default.removeItem(at: tempDirectory)
-        }
-        try super.tearDownWithError()
+    deinit {
+        try? FileManager.default.removeItem(at: tempDirectory)
     }
 
-    func testGeneratedFilenameComponentRespectsUTF8ByteLimit() {
+    @Test
+    func generatedFilenameComponentRespectsUTF8ByteLimit() {
         let longKoreanName = String(repeating: "가나다라마바사아자차", count: 20)
         let generated = OutputPathUtilities.generatedFilenameComponent(
             baseName: longKoreanName,
@@ -27,11 +25,12 @@ final class OutputPathUtilitiesTests: XCTestCase {
             suffix: "_converted_1"
         )
 
-        XCTAssertTrue(generated.hasSuffix("_converted_1.mp4"))
-        XCTAssertLessThanOrEqual(generated.utf8.count, 255)
+        #expect(generated.hasSuffix("_converted_1.mp4"))
+        #expect(generated.utf8.count <= 255)
     }
 
-    func testReservedOutputAllocatorAvoidsCaseInsensitiveCollisions() {
+    @Test
+    func reservedOutputAllocatorAvoidsCaseInsensitiveCollisions() {
         var allocator = OutputPathUtilities.ReservedOutputAllocator(
             outputDirectory: tempDirectory,
             checksDirectoryContents: false,
@@ -42,12 +41,13 @@ final class OutputPathUtilitiesTests: XCTestCase {
         let second = allocator.reserveUniqueOutputURL(forBaseName: "photo", fileExtension: "MP4")
         let third = allocator.reserveUniqueOutputURL(forBaseName: "PHOTO", fileExtension: "mp4")
 
-        XCTAssertEqual(first.lastPathComponent, "Photo.mp4")
-        XCTAssertEqual(second.lastPathComponent, "photo_converted_1.MP4")
-        XCTAssertEqual(third.lastPathComponent, "PHOTO_converted_2.mp4")
+        #expect(first.lastPathComponent == "Photo.mp4")
+        #expect(second.lastPathComponent == "photo_converted_1.MP4")
+        #expect(third.lastPathComponent == "PHOTO_converted_2.mp4")
     }
 
-    func testNonDestructiveMoveOrCopyPreservesExistingFile() throws {
+    @Test
+    func nonDestructiveMoveOrCopyPreservesExistingFile() throws {
         let existing = tempDirectory.appendingPathComponent("clip.mp4")
         let source = tempDirectory.appendingPathComponent(".working-clip.mp4")
         try Data("original".utf8).write(to: existing)
@@ -58,13 +58,14 @@ final class OutputPathUtilitiesTests: XCTestCase {
             to: existing
         )
 
-        XCTAssertNotEqual(committed.standardizedFileURL, existing.standardizedFileURL)
-        XCTAssertEqual(try Data(contentsOf: existing), Data("original".utf8))
-        XCTAssertEqual(try Data(contentsOf: committed), Data("converted".utf8))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+        #expect(committed.standardizedFileURL != existing.standardizedFileURL)
+        #expect(try Data(contentsOf: existing) == Data("original".utf8))
+        #expect(try Data(contentsOf: committed) == Data("converted".utf8))
+        #expect(!FileManager.default.fileExists(atPath: source.path))
     }
 
-    func testStageInputResolvesRelativeSymlinkAndReferenceCountsLease() throws {
+    @Test
+    func stageInputResolvesRelativeSymlinkAndReferenceCountsLease() throws {
         let mediaDir = tempDirectory.appendingPathComponent("Media", isDirectory: true)
         let linksDir = tempDirectory.appendingPathComponent("Links", isDirectory: true)
         try FileManager.default.createDirectory(at: mediaDir, withIntermediateDirectories: true)
@@ -86,17 +87,18 @@ final class OutputPathUtilitiesTests: XCTestCase {
         let lease1 = try FFmpegStagingSupport.acquireLease(for: relativeSymlink, makeError: makeError)
         let lease2 = try FFmpegStagingSupport.acquireLease(for: relativeSymlink, makeError: makeError)
 
-        XCTAssertEqual(lease1.stagedURL, lease2.stagedURL)
-        XCTAssertEqual(try Data(contentsOf: lease1.stagedURL), payload)
+        #expect(lease1.stagedURL == lease2.stagedURL)
+        #expect(try Data(contentsOf: lease1.stagedURL) == payload)
 
         FFmpegStagingSupport.releaseLease(lease1)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: lease1.stagedURL.path))
+        #expect(FileManager.default.fileExists(atPath: lease1.stagedURL.path))
 
         FFmpegStagingSupport.releaseLease(lease2)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: lease1.stagedURL.path))
+        #expect(!FileManager.default.fileExists(atPath: lease1.stagedURL.path))
     }
 
-    func testCleanupOrphanedWorkingFilesPreservesCurrentSession() throws {
+    @Test
+    func cleanupOrphanedWorkingFilesPreservesCurrentSession() throws {
         let currentSessionDir = OutputPathUtilities.workingDirectoryURL()
         let activeFile = currentSessionDir.appendingPathComponent("active-test-\(UUID().uuidString).tmp")
         try Data("active".utf8).write(to: activeFile)
@@ -108,15 +110,16 @@ final class OutputPathUtilitiesTests: XCTestCase {
 
         OutputPathUtilities.cleanupOrphanedWorkingFiles()
 
-        XCTAssertTrue(FileManager.default.fileExists(atPath: activeFile.path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: staleSibling.path))
+        #expect(FileManager.default.fileExists(atPath: activeFile.path))
+        #expect(!FileManager.default.fileExists(atPath: staleSibling.path))
     }
 
-    func testDirectLeaseNeverDeletesUnmanagedSourceFileOnRelease() throws {
+    @Test
+    func directLeaseNeverDeletesUnmanagedSourceFileOnRelease() throws {
         let externalLikeFile = tempDirectory.appendingPathComponent("external_movie.mkv")
         try Data("precious-source-data".utf8).write(to: externalLikeFile)
 
-        XCTAssertFalse(OutputPathUtilities.isManagedStagingFileURL(externalLikeFile))
+        #expect(!OutputPathUtilities.isManagedStagingFileURL(externalLikeFile))
 
         let directLease = FFmpegStagingSupport.StagedInputLease(
             cacheKey: "direct-test-\(UUID().uuidString)",
@@ -132,6 +135,6 @@ final class OutputPathUtilitiesTests: XCTestCase {
         }
         FFmpegStagingSupport.releaseLease(directLease)
 
-        XCTAssertTrue(FileManager.default.fileExists(atPath: externalLikeFile.path))
+        #expect(FileManager.default.fileExists(atPath: externalLikeFile.path))
     }
 }

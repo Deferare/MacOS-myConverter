@@ -1,22 +1,27 @@
-import XCTest
+import Foundation
+import Testing
 @testable import MyConverterCore
 
-final class MyConverterCoreTests: XCTestCase {
-    func testOutputDestinationHandleStandardizesURL() {
+@Suite("MyConverterCore")
+struct MyConverterCoreTests {
+    @Test
+    func outputDestinationHandleStandardizesURL() {
         let rawURL = URL(fileURLWithPath: "/tmp/../tmp/example")
         let handle = OutputDestinationHandle(url: rawURL)
 
-        XCTAssertEqual(handle.kind, .folder)
-        XCTAssertEqual(handle.url, rawURL.standardizedFileURL)
-        XCTAssertNil(handle.bookmarkData)
+        #expect(handle.kind == .folder)
+        #expect(handle.url == rawURL.standardizedFileURL)
+        #expect(handle.bookmarkData == nil)
     }
 
-    func testUnavailableFFmpegErrorDescriptionPreservesMessage() {
+    @Test
+    func unavailableFFmpegErrorDescriptionPreservesMessage() {
         let error = FFmpegRuntimeError.unavailable("bridge unavailable")
-        XCTAssertEqual(error.errorDescription, "bridge unavailable")
+        #expect(error.errorDescription == "bridge unavailable")
     }
 
-    func testInProcessRuntimeProviderDefaultsToUnavailableBridge() {
-        XCTAssertNil(InProcessFFmpegRuntime.makeIfAvailable())
+    @Test
+    func inProcessRuntimeProviderDefaultsToUnavailableBridge() {
+        #expect(InProcessFFmpegRuntime.makeIfAvailable() == nil)
     }
 }

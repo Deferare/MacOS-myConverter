@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AudioConverterFormSectionView: View, Equatable {
     let state: ContentViewModel.AudioFormPresentationState
-    private let viewModel: ContentViewModel
+    @Bindable private var viewModel: ContentViewModel
 
     init(viewModel: ContentViewModel) {
         self.viewModel = viewModel
@@ -21,7 +21,7 @@ struct AudioConverterFormSectionView: View, Equatable {
         ) {
             MenuPicker(
                 "Output Format",
-                selection: viewModel.binding(to: \.audioOptionsState.selectedOutputFormat),
+                selection: $viewModel.audioOptionsState.selectedOutputFormat,
                 options: state.outputFormatOptions,
                 disabledWhenEmpty: true,
                 showsDivider: true,
@@ -30,7 +30,7 @@ struct AudioConverterFormSectionView: View, Equatable {
 
             MenuPicker(
                 "Audio Encoder",
-                selection: viewModel.binding(to: \.audioOptionsState.selectedOutputEncoder),
+                selection: $viewModel.audioOptionsState.selectedOutputEncoder,
                 options: state.audioSettings.encoderOptions,
                 disabledWhenEmpty: true,
                 showsDivider: true,
@@ -38,9 +38,9 @@ struct AudioConverterFormSectionView: View, Equatable {
             )
 
             AudioModeAndRatePickers(
-                modeSelection: viewModel.binding(to: \.audioOptionsState.selectedOutputMode),
-                sampleRateSelection: viewModel.binding(to: \.audioOptionsState.selectedOutputSampleRate),
-                bitRateSelection: viewModel.binding(to: \.audioOptionsState.selectedOutputBitRate),
+                modeSelection: $viewModel.audioOptionsState.selectedOutputMode,
+                sampleRateSelection: $viewModel.audioOptionsState.selectedOutputSampleRate,
+                bitRateSelection: $viewModel.audioOptionsState.selectedOutputBitRate,
                 sampleRateOptions: state.audioSettings.sampleRateOptions,
                 showSampleRate: state.audioSettings.shouldShowSampleRateOption,
                 showBitRate: state.audioSettings.shouldShowBitRateOption,

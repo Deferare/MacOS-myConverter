@@ -56,22 +56,6 @@ extension ContentViewModel {
         }
     }
 
-    func binding<Value>(
-        get: @escaping @MainActor @Sendable () -> Value,
-        set: @escaping @MainActor @Sendable (Value) -> Void
-    ) -> Binding<Value> {
-        Binding(get: get, set: set)
-    }
-
-    func binding<Value>(
-        to keyPath: ReferenceWritableKeyPath<ContentViewModel, Value>
-    ) -> Binding<Value> {
-        binding(
-            get: { self[keyPath: keyPath] },
-            set: { self[keyPath: keyPath] = $0 }
-        )
-    }
-
 }
 
 // MARK: - ConverterRenderState

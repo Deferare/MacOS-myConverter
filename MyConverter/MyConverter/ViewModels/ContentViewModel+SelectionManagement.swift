@@ -7,7 +7,7 @@ extension ConverterTab {
 }
 
 extension ContentViewModel {
-    private static let selectionAnalysisDebounceNanoseconds: UInt64 = 200_000_000
+    private static let selectionAnalysisDebounceDelay: Duration = .milliseconds(200)
 
     func cancelTask(_ task: inout Task<Void, Never>?) {
         task?.cancel()
@@ -37,7 +37,7 @@ extension ContentViewModel.MediaKind {
         applyPlaceholderCapabilities(to: viewModel)
         viewModel.scheduleDebouncedTask(
             pendingSelectionAnalysisTaskKeyPath,
-            delayNanoseconds: ContentViewModel.selectionAnalysisDebounceNanoseconds
+            delay: ContentViewModel.selectionAnalysisDebounceDelay
         ) { viewModel in
             self.analyzeSelectedSources(selection, in: viewModel)
         }

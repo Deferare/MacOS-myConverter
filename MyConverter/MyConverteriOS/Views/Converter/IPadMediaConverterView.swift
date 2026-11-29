@@ -108,9 +108,11 @@ struct IPadMediaConverterView: View {
                 .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : panelBorderColor, lineWidth: isDropTargeted ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+        .dropDestination(for: URL.self) { urls, _ in
             guard !renderState.screenState.isConverting else { return false }
-            return kind.handleDrop(providers: providers, in: viewModel)
+            return kind.handleDroppedURLs(urls, in: viewModel)
+        } isTargeted: { targeted in
+            isDropTargeted = targeted
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.78), value: isDropTargeted)
     }
@@ -147,9 +149,11 @@ struct IPadMediaConverterView: View {
                 .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : panelBorderColor, lineWidth: isDropTargeted ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+        .dropDestination(for: URL.self) { urls, _ in
             guard !renderState.screenState.isConverting else { return false }
-            return kind.handleDrop(providers: providers, in: viewModel)
+            return kind.handleDroppedURLs(urls, in: viewModel)
+        } isTargeted: { targeted in
+            isDropTargeted = targeted
         }
     }
 

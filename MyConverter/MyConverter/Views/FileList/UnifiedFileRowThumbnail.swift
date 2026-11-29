@@ -2,6 +2,7 @@
 import AppKit
 import QuickLookThumbnailing
 import SwiftUI
+import Synchronization
 import UniformTypeIdentifiers
 
 struct UnifiedFileRowThumbnailView: View {
@@ -115,13 +116,16 @@ private enum UnifiedFileThumbnailGenerator {
         return cache
     }()
 
-    private final class ThumbnailRequestState: @unchecked Sendable {
-        private let lock = NSLock()
+    private final class ThumbnailRequestState: Sendable {
+        private struct State: @unchecked Sendable {
+            var continuation: CheckedContinuation<NSImage?, Never>?
+            var isCancelled = false
+            var didFinish = false
+        }
+
+        private let state = Mutex(State())
         private let url: URL
         private let shouldStopAccessing: Bool
-        nonisolated(unsafe) private var continuation: CheckedContinuation<NSImage?, Never>?
-        nonisolated(unsafe) private var isCancelled = false
-        nonisolated(unsafe) private var didFinish = false
 
         nonisolated init(url: URL, shouldStopAccessing: Bool) {
             self.url = url
@@ -129,50 +133,54 @@ private enum UnifiedFileThumbnailGenerator {
         }
 
         nonisolated func register(_ continuation: CheckedContinuation<NSImage?, Never>) -> Bool {
-            lock.lock()
-            if didFinish || isCancelled {
-                let shouldCleanup = !didFinish
-                didFinish = true
-                lock.unlock()
-                if shouldCleanup && shouldStopAccessing {
+            let outcome = state.withLock { current -> (registered: Bool, shouldCleanup: Bool) in
+                if current.didFinish || current.isCancelled {
+                    let shouldCleanup = !current.didFinish
+                    current.didFinish = true
+                    return (false, shouldCleanup)
+                }
+                current.continuation = continuation
+                return (true, false)
+            }
+
+            if !outcome.registered {
+                if outcome.shouldCleanup && shouldStopAccessing {
                     url.stopAccessingSecurityScopedResource()
                 }
                 continuation.resume(returning: nil)
                 return false
             }
-            self.continuation = continuation
-            lock.unlock()
             return true
         }
 
         nonisolated func complete(with image: NSImage?, onCommit: () -> Void = {}) {
-            lock.lock()
-            guard !didFinish else {
-                lock.unlock()
-                return
+            let pending = state.withLock { current -> (didTransition: Bool, continuation: CheckedContinuation<NSImage?, Never>?) in
+                guard !current.didFinish else { return (false, nil) }
+                current.didFinish = true
+                let pending = current.continuation
+                current.continuation = nil
+                return (true, pending)
             }
-            didFinish = true
-            let pending = continuation
-            continuation = nil
-            lock.unlock()
+            guard pending.didTransition else { return }
 
             if shouldStopAccessing {
                 url.stopAccessingSecurityScopedResource()
             }
             onCommit()
-            pending?.resume(returning: image)
+            pending.continuation?.resume(returning: image)
         }
 
         nonisolated func cancel() {
-            lock.lock()
-            isCancelled = true
-            guard !didFinish, let pending = continuation else {
-                lock.unlock()
-                return
+            let pending = state.withLock { current -> CheckedContinuation<NSImage?, Never>? in
+                current.isCancelled = true
+                guard !current.didFinish, let pending = current.continuation else {
+                    return nil
+                }
+                current.didFinish = true
+                current.continuation = nil
+                return pending
             }
-            didFinish = true
-            continuation = nil
-            lock.unlock()
+            guard let pending else { return }
 
             if shouldStopAccessing {
                 url.stopAccessingSecurityScopedResource()

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct VideoConverterFormSectionView: View, Equatable {
     let state: ContentViewModel.VideoFormPresentationState
-    private let viewModel: ContentViewModel
+    @Bindable private var viewModel: ContentViewModel
 
     init(viewModel: ContentViewModel) {
         self.viewModel = viewModel
@@ -28,7 +28,7 @@ struct VideoConverterFormSectionView: View, Equatable {
         ) {
             MenuPicker(
                 "Output Format",
-                selection: viewModel.binding(to: \.videoOptionsState.selectedOutputFormat),
+                selection: $viewModel.videoOptionsState.selectedOutputFormat,
                 options: settings.outputFormatOptions,
                 disabledWhenEmpty: true,
                 showsDivider: true,
@@ -38,7 +38,7 @@ struct VideoConverterFormSectionView: View, Equatable {
             if settings.shouldShowVideoEncoderOption {
                 MenuPicker(
                     "Video Encoder",
-                    selection: viewModel.binding(to: \.videoOptionsState.selectedVideoEncoder),
+                    selection: $viewModel.videoOptionsState.selectedVideoEncoder,
                     options: settings.videoEncoderOptions,
                     disabledWhenEmpty: true,
                     showsDivider: showsTransform || showsPlaybackSpeed || showsVideoQuality || showsVideoBitRate || showsAudioSettings,
@@ -49,7 +49,7 @@ struct VideoConverterFormSectionView: View, Equatable {
             if showsTransform {
                 MenuPicker(
                     "Resolution",
-                    selection: viewModel.binding(to: \.videoOptionsState.selectedResolution),
+                    selection: $viewModel.videoOptionsState.selectedResolution,
                     options: Array(ResolutionOption.allCases),
                     showsDivider: true,
                     label: { $0.rawValue }
@@ -57,7 +57,7 @@ struct VideoConverterFormSectionView: View, Equatable {
 
                 MenuPicker(
                     "Frame Rate",
-                    selection: viewModel.binding(to: \.videoOptionsState.selectedFrameRate),
+                    selection: $viewModel.videoOptionsState.selectedFrameRate,
                     options: Array(FrameRateOption.allCases),
                     showsDivider: showsPlaybackSpeed || showsVideoQuality || showsVideoBitRate || showsCustomVideoBitRate || showsAudioSettings,
                     label: { $0.rawValue }
@@ -67,7 +67,7 @@ struct VideoConverterFormSectionView: View, Equatable {
             if settings.shouldShowGIFPlaybackSpeedOption {
                 MenuPicker(
                     "Playback Speed",
-                    selection: viewModel.binding(to: \.videoOptionsState.selectedGIFPlaybackSpeed),
+                    selection: $viewModel.videoOptionsState.selectedGIFPlaybackSpeed,
                     options: Array(GIFPlaybackSpeedOption.allCases),
                     showsDivider: showsVideoQuality || showsVideoBitRate || showsCustomVideoBitRate || showsAudioSettings,
                     label: { $0.rawValue }
@@ -77,7 +77,7 @@ struct VideoConverterFormSectionView: View, Equatable {
             if showsVideoQuality {
                 MenuPicker(
                     "Video Quality",
-                    selection: viewModel.binding(to: \.videoOptionsState.selectedVideoQuality),
+                    selection: $viewModel.videoOptionsState.selectedVideoQuality,
                     options: Array(VideoQualityPreset.allCases),
                     showsDivider: showsVideoBitRate || showsCustomVideoBitRate || showsAudioSettings,
                     label: { $0.rawValue }
@@ -87,7 +87,7 @@ struct VideoConverterFormSectionView: View, Equatable {
             if settings.shouldShowVideoBitRateOption {
                 MenuPicker(
                     "Video Bit Rate",
-                    selection: viewModel.binding(to: \.videoOptionsState.selectedVideoBitRate),
+                    selection: $viewModel.videoOptionsState.selectedVideoBitRate,
                     options: Array(VideoBitRateOption.allCases),
                     showsDivider: showsCustomVideoBitRate || showsAudioSettings,
                     label: { $0.rawValue }
@@ -99,14 +99,14 @@ struct VideoConverterFormSectionView: View, Equatable {
                     "Custom Video Bit Rate",
                     prompt: "Custom Kbps (e.g. 5000)",
                     showsDivider: showsAudioSettings,
-                    text: viewModel.binding(to: \.videoOptionsState.customVideoBitRate)
+                    text: $viewModel.videoOptionsState.customVideoBitRate
                 )
             }
 
             if settings.shouldShowAudioSettings {
                 MenuPicker(
                     "Audio Encoder",
-                    selection: viewModel.binding(to: \.videoOptionsState.selectedAudioEncoder),
+                    selection: $viewModel.videoOptionsState.selectedAudioEncoder,
                     options: settings.audioSettings.encoderOptions,
                     disabledWhenEmpty: true,
                     showsDivider: true,
@@ -114,9 +114,9 @@ struct VideoConverterFormSectionView: View, Equatable {
                 )
 
                 AudioModeAndRatePickers(
-                    modeSelection: viewModel.binding(to: \.videoOptionsState.selectedAudioMode),
-                    sampleRateSelection: viewModel.binding(to: \.videoOptionsState.selectedSampleRate),
-                    bitRateSelection: viewModel.binding(to: \.videoOptionsState.selectedAudioBitRate),
+                    modeSelection: $viewModel.videoOptionsState.selectedAudioMode,
+                    sampleRateSelection: $viewModel.videoOptionsState.selectedSampleRate,
+                    bitRateSelection: $viewModel.videoOptionsState.selectedAudioBitRate,
                     sampleRateOptions: settings.audioSettings.sampleRateOptions,
                     showSampleRate: settings.audioSettings.shouldShowSampleRateOption,
                     showBitRate: settings.audioSettings.shouldShowBitRateOption,

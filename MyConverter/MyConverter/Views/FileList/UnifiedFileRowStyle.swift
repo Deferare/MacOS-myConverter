@@ -17,7 +17,7 @@ enum UnifiedFileRowStyle {
         static let completedActionHeight: CGFloat = 30
         static let statusIndicatorWidth: CGFloat = 36
         static let completionAccessoryOffset: CGFloat = 12
-        static let completionAccessoryRevealDelayNanoseconds: UInt64 = 180_000_000
+        static let completionAccessoryRevealDelay: Duration = .milliseconds(180)
         static let visibilityTransitionAnimation = Animation.spring(response: 0.24, dampingFraction: 0.86)
         static let progressAnimationDuration: Double = 0.06
     }

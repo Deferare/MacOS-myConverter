@@ -1,8 +1,9 @@
 import Foundation
-import XCTest
+import Testing
 @testable import MyConverterCore
 
-final class ConcurrencyAndCachingSupportTests: XCTestCase {
+@Suite("ConcurrencyAndCachingSupport")
+struct ConcurrencyAndCachingSupportTests {
     private enum SampleError: Error, Equatable {
         case missing
         case buildFailed
@@ -18,7 +19,8 @@ final class ConcurrencyAndCachingSupportTests: XCTestCase {
         nonisolated init() {}
     }
 
-    func testLoadCachedGroupedValueDeduplicatesConcurrentBuilds() {
+    @Test
+    func loadCachedGroupedValueDeduplicatesConcurrentBuilds() {
         let queue = DispatchQueue(label: "test.grouped.cache")
         let resultsQueue = DispatchQueue(label: "test.grouped.results")
         let state = GroupedState()
@@ -55,17 +57,18 @@ final class ConcurrencyAndCachingSupportTests: XCTestCase {
         allowFinish.signal()
         concurrentGroup.wait()
 
-        XCTAssertEqual(state.buildCount, 1)
-        XCTAssertEqual(state.results, ["resolved", "resolved"])
-        XCTAssertEqual(state.cached, "resolved")
-        XCTAssertNil(state.inFlight)
+        #expect(state.buildCount == 1)
+        #expect(state.results == ["resolved", "resolved"])
+        #expect(state.cached == "resolved")
+        #expect(state.inFlight == nil)
     }
 
-    func testLoadCachedGroupedValuePropagatesFailureWithoutCaching() {
+    @Test
+    func loadCachedGroupedValuePropagatesFailureWithoutCaching() {
         let queue = DispatchQueue(label: "test.grouped.failure")
         let state = GroupedState()
 
-        XCTAssertThrowsError(
+        #expect(throws: SampleError.buildFailed) {
             try InFlightOperationSupport.loadCachedGroupedValue(
                 cacheKey: "failing-key",
                 on: queue,
@@ -79,16 +82,15 @@ final class ConcurrencyAndCachingSupportTests: XCTestCase {
                 },
                 storeCachedValue: { state.cached = $0 }
             )
-        ) { error in
-            XCTAssertEqual(error as? SampleError, .buildFailed)
         }
 
-        XCTAssertEqual(state.buildCount, 1)
-        XCTAssertNil(state.cached)
-        XCTAssertNil(state.inFlight)
+        #expect(state.buildCount == 1)
+        #expect(state.cached == nil)
+        #expect(state.inFlight == nil)
     }
 
-    func testFFmpegStagingSupportReusesAndReleasesLeasesCleanly() throws {
+    @Test
+    func ffmpegStagingSupportReusesAndReleasesLeasesCleanly() throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("FFmpegStagingSupportTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
@@ -104,16 +106,16 @@ final class ConcurrencyAndCachingSupportTests: XCTestCase {
             SampleError.stagingFailed(code, message)
         }
 
-        XCTAssertEqual(leaseA.id, leaseB.id)
-        XCTAssertEqual(leaseA.stagedURL, leaseB.stagedURL)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
+        #expect(leaseA.id == leaseB.id)
+        #expect(leaseA.stagedURL == leaseB.stagedURL)
+        #expect(FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
 
         FFmpegStagingSupport.releaseLease(leaseA)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
+        #expect(FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
 
         FFmpegStagingSupport.releaseLease(leaseB)
         if leaseA.ownsStagedFile && OutputPathUtilities.isManagedStagingFileURL(leaseA.stagedURL) {
-            XCTAssertFalse(FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
+            #expect(!FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
         }
     }
 }

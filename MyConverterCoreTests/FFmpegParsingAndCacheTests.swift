@@ -1,9 +1,12 @@
 import Foundation
-import XCTest
+import Synchronization
+import Testing
 @testable import MyConverterCore
 
-final class FFmpegParsingAndCacheTests: XCTestCase {
-    func testParseEncodersFiltersMediaFlag() {
+@Suite("FFmpegParsingAndCache")
+struct FFmpegParsingAndCacheTests {
+    @Test
+    func parseEncodersFiltersMediaFlag() {
         let sample = """
          Encoders:
          V..... = Video
@@ -18,11 +21,12 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
         let videoEncoders = FFmpegParsingSupport.parseEncoders(from: sample, mediaFlag: "V")
         let audioEncoders = FFmpegParsingSupport.parseEncoders(from: sample, mediaFlag: "A")
 
-        XCTAssertEqual(videoEncoders, ["h264_videotoolbox", "hevc_videotoolbox"])
-        XCTAssertEqual(audioEncoders, ["aac", "libmp3lame"])
+        #expect(videoEncoders == ["h264_videotoolbox", "hevc_videotoolbox"])
+        #expect(audioEncoders == ["aac", "libmp3lame"])
     }
 
-    func testParseMuxerDescriptorsAndExtensionsStopsBeforeNextHeader() {
+    @Test
+    func parseMuxerDescriptorsAndExtensionsStopsBeforeNextHeader() {
         let muxersSample = """
          File formats:
           E = Muxing supported
@@ -34,7 +38,7 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
             from: muxersSample,
             lowercaseDescription: true
         )
-        XCTAssertEqual(descriptors.map(\.name), ["mov", "mp4", "m4a", "3gp", "matroska"])
+        #expect(descriptors.map(\.name) == ["mov", "mp4", "m4a", "3gp", "matroska"])
 
         let helpSample = """
         Muxer mp4 [MP4 (MPEG-4 Part 14)]:
@@ -46,10 +50,11 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
             from: helpSample,
             maxTokenLength: nil
         )
-        XCTAssertEqual(extensions, ["mp4", "m4v"])
+        #expect(extensions == ["mp4", "m4v"])
     }
 
-    func testCachedValueSupportRespectsShouldCachePredicate() {
+    @Test
+    func cachedValueSupportRespectsShouldCachePredicate() {
         var cached: String?
         var buildCount = 0
 
@@ -62,9 +67,9 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
                 return "fallback"
             }
         )
-        XCTAssertEqual(first, "fallback")
-        XCTAssertNil(cached)
-        XCTAssertEqual(buildCount, 1)
+        #expect(first == "fallback")
+        #expect(cached == nil)
+        #expect(buildCount == 1)
 
         let second = CachedValueSupport.resolve(
             readCached: { cached },
@@ -75,9 +80,9 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
                 return "resolved"
             }
         )
-        XCTAssertEqual(second, "resolved")
-        XCTAssertEqual(cached, "resolved")
-        XCTAssertEqual(buildCount, 2)
+        #expect(second == "resolved")
+        #expect(cached == "resolved")
+        #expect(buildCount == 2)
 
         let third = CachedValueSupport.resolve(
             readCached: { cached },
@@ -88,20 +93,20 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
                 return "should-not-run"
             }
         )
-        XCTAssertEqual(third, "resolved")
-        XCTAssertEqual(buildCount, 2)
+        #expect(third == "resolved")
+        #expect(buildCount == 2)
     }
 
-    func testInFlightContinuationDeduplicatesConcurrentCalls() async {
-        final class Counter: @unchecked Sendable {
-            private let lock = NSLock()
-            nonisolated(unsafe) var value = 0
+    @Test
+    func inFlightContinuationDeduplicatesConcurrentCalls() async {
+        final class Counter: Sendable {
+            private let value = Mutex(0)
             nonisolated init() {}
             nonisolated func increment() -> Int {
-                lock.lock()
-                defer { lock.unlock() }
-                value += 1
-                return value
+                value.withLock { current in
+                    current += 1
+                    return current
+                }
             }
         }
 
@@ -117,7 +122,7 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
             existingInFlight: { inFlight["k"] },
             storeInFlight: { inFlight["k"] = $0 },
             build: {
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                try? await Task.sleep(for: .milliseconds(50))
                 return counter.increment()
             },
             storeCachedValue: { cache["k"] = $0 }
@@ -130,103 +135,104 @@ final class FFmpegParsingAndCacheTests: XCTestCase {
             existingInFlight: { inFlight["k"] },
             storeInFlight: { inFlight["k"] = $0 },
             build: {
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                try? await Task.sleep(for: .milliseconds(50))
                 return counter.increment()
             },
             storeCachedValue: { cache["k"] = $0 }
         )
 
         let results = await (first, second)
-        XCTAssertEqual(results.0, 1)
-        XCTAssertEqual(results.1, 1)
+        #expect(results.0 == 1)
+        #expect(results.1 == 1)
     }
 
-    func testFFmpegBinaryLocatorSandboxAndRelativePathHardening() {
+    @Test
+    func ffmpegBinaryLocatorSandboxAndRelativePathHardening() {
         let sandboxed = FFmpegBinaryLocator.resolvePath(
             isSandboxed: true,
             environmentPath: "/custom/bin:./relative",
             isExecutableFile: { $0 == "/opt/homebrew/bin/ffmpeg" || $0 == "/custom/bin/ffmpeg" }
         )
-        XCTAssertNil(sandboxed)
+        #expect(sandboxed == nil)
 
         let relativeOnly = FFmpegBinaryLocator.resolvePath(
             isSandboxed: false,
             environmentPath: ".:relative/dir",
             isExecutableFile: { $0 == "./ffmpeg" || $0 == "relative/dir/ffmpeg" }
         )
-        XCTAssertNil(relativeOnly)
+        #expect(relativeOnly == nil)
 
         let absoluteFromPath = FFmpegBinaryLocator.resolvePath(
             isSandboxed: false,
             environmentPath: ".:/custom/tools",
             isExecutableFile: { $0 == "/custom/tools/ffmpeg" }
         )
-        XCTAssertEqual(absoluteFromPath, "/custom/tools/ffmpeg")
+        #expect(absoluteFromPath == "/custom/tools/ffmpeg")
     }
 
-    func testBoundedKeyedCacheEvictsLeastRecentlyUsedQuarterInsteadOfWipingAll() {
+    @Test
+    func boundedKeyedCacheEvictsLeastRecentlyUsedQuarterInsteadOfWipingAll() {
         var cache = BoundedKeyedCache<Int>(maxEntries: 8)
         for index in 1...8 {
             cache.insert(index, forKey: "k\(index)")
         }
         // Touch k1 and k2 so k3 and k4 become the least recently used entries.
-        XCTAssertEqual(cache["k1"], 1)
-        XCTAssertEqual(cache["k2"], 2)
+        #expect(cache["k1"] == 1)
+        #expect(cache["k2"] == 2)
 
         cache.insert(9, forKey: "k9")
-        XCTAssertEqual(cache.count, 7)
-        XCTAssertNil(cache.peek("k3"))
-        XCTAssertNil(cache.peek("k4"))
-        XCTAssertEqual(cache.peek("k1"), 1)
-        XCTAssertEqual(cache.peek("k2"), 2)
-        XCTAssertEqual(cache.peek("k9"), 9)
+        #expect(cache.count == 7)
+        #expect(cache.peek("k3") == nil)
+        #expect(cache.peek("k4") == nil)
+        #expect(cache.peek("k1") == 1)
+        #expect(cache.peek("k2") == 2)
+        #expect(cache.peek("k9") == 9)
     }
 
-    func testFFmpegAttemptErrorClassifierAbortsOnlyOnFatalIOErrors() {
-        XCTAssertTrue(
+    @Test
+    func ffmpegAttemptErrorClassifierAbortsOnlyOnFatalIOErrors() {
+        #expect(
             FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
                 errorDescription: "[v:h264_videotoolbox a:aac_at] No space left on device"
             )
         )
-        XCTAssertTrue(
+        #expect(
             FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
                 errorDescription: "Error opening input file /Volumes/SSD/broken.mkv"
             )
         )
-        XCTAssertFalse(
-            FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
+        #expect(
+            !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
                 errorDescription: "Error while opening encoder - maybe incorrect parameters"
             )
         )
     }
 
     #if os(macOS)
-    func testProcessCommandRunnerHandlesLaunchFailureAndSeparatesStreams() async throws {
-        do {
+    @Test
+    func processCommandRunnerHandlesLaunchFailureAndSeparatesStreams() async throws {
+        await #expect(throws: (any Error).self) {
             _ = try await ProcessCommandRunner.runCommand(
                 path: "/nonexistent/myconverter-missing-binary",
                 arguments: []
             )
-            XCTFail("Expected launch error for nonexistent binary")
-        } catch {
-            // Expected error; must not trap on unbalanced DispatchGroup.
         }
 
         let success = try await ProcessCommandRunner.runCommand(
             path: "/bin/sh",
             arguments: ["-c", "echo stdout-ok; echo stderr-noise 1>&2; exit 0"]
         )
-        XCTAssertEqual(success.terminationStatus, 0)
-        XCTAssertTrue(success.output.contains("stdout-ok"))
-        XCTAssertFalse(success.output.contains("stderr-noise"))
+        #expect(success.terminationStatus == 0)
+        #expect(success.output.contains("stdout-ok"))
+        #expect(!success.output.contains("stderr-noise"))
 
         let failure = try await ProcessCommandRunner.runCommand(
             path: "/bin/sh",
             arguments: ["-c", "echo progress-spam; echo real-stderr-error 1>&2; exit 1"]
         )
-        XCTAssertEqual(failure.terminationStatus, 1)
-        XCTAssertTrue(failure.output.contains("real-stderr-error"))
-        XCTAssertFalse(failure.output.contains("progress-spam"))
+        #expect(failure.terminationStatus == 1)
+        #expect(failure.output.contains("real-stderr-error"))
+        #expect(!failure.output.contains("progress-spam"))
     }
     #endif
 }

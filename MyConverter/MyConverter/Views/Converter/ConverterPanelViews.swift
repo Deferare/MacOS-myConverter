@@ -53,14 +53,14 @@ struct ConverterSettingsPlaceholder: View {
 struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
     let screenState: ContentViewModel.ConverterScreenState
     @Binding var isDropTargeted: Bool
-    let onDrop: ([NSItemProvider]) -> Bool
+    let onDrop: ([URL]) -> Bool
     let inputArea: InputArea
     let formSections: FormSections
 
     init(
         screenState: ContentViewModel.ConverterScreenState,
         isDropTargeted: Binding<Bool>,
-        onDrop: @escaping ([NSItemProvider]) -> Bool,
+        onDrop: @escaping ([URL]) -> Bool,
         @ViewBuilder inputArea: () -> InputArea,
         @ViewBuilder formSections: () -> FormSections
     ) {
@@ -97,9 +97,11 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
             .frame(maxWidth: 960)
             .frame(maxWidth: .infinity)
         }
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+        .dropDestination(for: URL.self) { urls, _ in
             guard !screenState.isConverting else { return false }
-            return onDrop(providers)
+            return onDrop(urls)
+        } isTargeted: { targeted in
+            isDropTargeted = targeted
         }
     }
 }

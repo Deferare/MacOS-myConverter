@@ -81,8 +81,8 @@ struct ContentView: View {
             isDropTargeted: dropTargetBinding(for: kind),
             draggedSelectedFileURL: $draggedSelectedFileURL,
             fileDropAreaHeight: fileDropAreaHeight,
-            onDrop: { providers in
-                kind.handleDrop(providers: providers, in: viewModel)
+            onDrop: { urls in
+                kind.handleDroppedURLs(urls, in: viewModel)
             },
             onImport: {
                 kind.requestFileImport(in: viewModel)

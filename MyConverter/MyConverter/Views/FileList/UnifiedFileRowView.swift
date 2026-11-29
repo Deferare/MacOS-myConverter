@@ -145,7 +145,7 @@ struct UnifiedFileRowView: View, Equatable {
             }
 
             try? await Task.sleep(
-                nanoseconds: UnifiedFileRowStyle.Metrics.completionAccessoryRevealDelayNanoseconds
+                for: UnifiedFileRowStyle.Metrics.completionAccessoryRevealDelay
             )
             guard !Task.isCancelled else { return }
             guard rowStatus.completedOutputURL == outputURL else { return }

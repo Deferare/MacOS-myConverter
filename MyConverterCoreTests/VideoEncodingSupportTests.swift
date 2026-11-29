@@ -1,9 +1,11 @@
 import Foundation
-import XCTest
+import Testing
 @testable import MyConverterCore
 
-final class VideoEncodingSupportTests: XCTestCase {
-    func testParseSourceStreamMetadataExtractsHDRColorInfoAndSkipsAttachedPictures() {
+@Suite("VideoEncodingSupport")
+struct VideoEncodingSupportTests {
+    @Test
+    func parseSourceStreamMetadataExtractsHDRColorInfoAndSkipsAttachedPictures() {
         let sampleProbe = """
         Input #0, matroska,webm, from '/tmp/sample.mkv':
           Stream #0:0: Video: mjpeg (Baseline), yuvj420p(pc, bt470bg/unknown/unknown), 600x600, 90k tbr (attached pic)
@@ -12,103 +14,99 @@ final class VideoEncodingSupportTests: XCTestCase {
         """
 
         let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: sampleProbe)
-        XCTAssertEqual(metadata.videoCodec, "hevc")
-        XCTAssertEqual(metadata.audioCodec, "eac3")
-        XCTAssertEqual(metadata.audioSampleFormat, "fltp")
-        XCTAssertEqual(metadata.audioChannelCount, 6)
-        XCTAssertEqual(metadata.pixelFormat, "yuv420p10le")
-        XCTAssertTrue(metadata.isTenBit)
-        XCTAssertEqual(metadata.colorRange, "tv")
-        XCTAssertEqual(metadata.colorSpace, "bt2020nc")
-        XCTAssertEqual(metadata.colorPrimaries, "bt2020")
-        XCTAssertEqual(metadata.colorTransfer, "arib-std-b67")
-        XCTAssertEqual(metadata.width, 3840)
-        XCTAssertEqual(metadata.height, 2160)
-        XCTAssertTrue(metadata.isHDR)
-        XCTAssertTrue(metadata.hasEvenDimensions)
+        #expect(metadata.videoCodec == "hevc")
+        #expect(metadata.audioCodec == "eac3")
+        #expect(metadata.audioSampleFormat == "fltp")
+        #expect(metadata.audioChannelCount == 6)
+        #expect(metadata.pixelFormat == "yuv420p10le")
+        #expect(metadata.isTenBit)
+        #expect(metadata.colorRange == "tv")
+        #expect(metadata.colorSpace == "bt2020nc")
+        #expect(metadata.colorPrimaries == "bt2020")
+        #expect(metadata.colorTransfer == "arib-std-b67")
+        #expect(metadata.width == 3840)
+        #expect(metadata.height == 2160)
+        #expect(metadata.isHDR)
+        #expect(metadata.hasEvenDimensions)
     }
 
-    func testStreamCopyCompatibilityAndHEVCTagging() {
-        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "hevc", toMuxer: "mp4"))
-        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "prores", toMuxer: "mov"))
-        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "mp4"))
-        XCTAssertFalse(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp8", toMuxer: "mp4"))
-        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "webm"))
+    @Test
+    func streamCopyCompatibilityAndHEVCTagging() {
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "hevc", toMuxer: "mp4"))
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "prores", toMuxer: "mov"))
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "mp4"))
+        #expect(!FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp8", toMuxer: "mp4"))
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "webm"))
 
-        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "eac3", toMuxer: "mp4"))
-        XCTAssertFalse(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "dts", toMuxer: "mp4"))
-        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "opus", toMuxer: "webm"))
-        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "aac", toMuxer: "3gp"))
-        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "mjpeg", toMuxer: "mov"))
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "eac3", toMuxer: "mp4"))
+        #expect(!FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "dts", toMuxer: "mp4"))
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "opus", toMuxer: "webm"))
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "aac", toMuxer: "3gp"))
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "mjpeg", toMuxer: "mov"))
 
-        XCTAssertTrue(
+        #expect(
             FFmpegVideoEncodingSupport.shouldApplyHEVCTagForStreamCopy(
                 sourceVideoCodec: "hevc",
                 resolvedMuxer: "mp4"
             )
         )
-        XCTAssertFalse(
-            FFmpegVideoEncodingSupport.shouldApplyHEVCTagForStreamCopy(
+        #expect(
+            !FFmpegVideoEncodingSupport.shouldApplyHEVCTagForStreamCopy(
                 sourceVideoCodec: "h264",
                 resolvedMuxer: "mp4"
             )
         )
     }
 
-    func testQualityPresetsMapPerEncoderAndHDRProfile() {
-        XCTAssertEqual(
+    @Test
+    func qualityPresetsMapPerEncoderAndHDRProfile() {
+        #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "h264_videotoolbox",
                 preset: .best
-            ),
-            ["-allow_sw", "1", "-q:v", "88", "-profile:v", "high"]
+            ) == ["-allow_sw", "1", "-q:v", "88", "-profile:v", "high"]
         )
-        XCTAssertEqual(
+        #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "hevc_videotoolbox",
                 preset: .high,
                 preserveTenBitHDR: true
-            ),
-            ["-allow_sw", "1", "-q:v", "78", "-profile:v", "main10"]
+            ) == ["-allow_sw", "1", "-q:v", "78", "-profile:v", "main10"]
         )
-        XCTAssertEqual(
+        #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "prores_videotoolbox",
                 preset: .best
-            ),
-            ["-allow_sw", "1", "-profile:v", "hq"]
+            ) == ["-allow_sw", "1", "-profile:v", "hq"]
         )
-        XCTAssertEqual(
+        #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "prores_ks",
                 preset: .compact
-            ),
-            ["-profile:v", "1"]
+            ) == ["-profile:v", "1"]
         )
-        XCTAssertEqual(
+        #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "libsvtav1",
                 preset: .high
-            ),
-            ["-crf", "22", "-preset", "6"]
+            ) == ["-crf", "22", "-preset", "6"]
         )
-        XCTAssertEqual(
+        #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "libvpx-vp9",
                 preset: .high
-            ),
-            ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
+            ) == ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
         )
-        XCTAssertEqual(
+        #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "libvpx-vp9",
                 preserveTenBitHDR: false
-            ),
-            ["-row-mt", "1", "-cpu-used", "2"]
+            ) == ["-row-mt", "1", "-cpu-used", "2"]
         )
     }
 
-    func testVideoToolboxToneMapFilterRespectsPortraitAndEvenDimensions() {
+    @Test
+    func videoToolboxToneMapFilterRespectsPortraitAndEvenDimensions() {
         let portraitHDR = FFmpegSourceStreamMetadata(
             videoCodec: "hevc",
             audioCodec: "aac",
@@ -124,18 +122,18 @@ final class VideoEncodingSupportTests: XCTestCase {
             sourceMetadata: portraitHDR,
             targetResolution: (width: 1920, height: 1080)
         )
-        XCTAssertEqual(
-            filter,
-            "format=p010le,hwupload,scale_vt=w=1080:h=1920:color_matrix=bt709:color_primaries=bt709:color_transfer=bt709,hwdownload,format=p010le,format=yuv420p"
+        #expect(
+            filter ==
+                "format=p010le,hwupload,scale_vt=w=1080:h=1920:color_matrix=bt709:color_primaries=bt709:color_transfer=bt709,hwdownload,format=p010le,format=yuv420p"
         )
 
         let softwareFilter = FFmpegVideoEncodingSupport.makeSoftwareToneMapFilter(
             sourceMetadata: portraitHDR,
             targetResolution: (width: 1920, height: 1080)
         )
-        XCTAssertEqual(
-            softwareFilter,
-            "scale=w=1080:h=1920:flags=lanczos,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+        #expect(
+            softwareFilter ==
+                "scale=w=1080:h=1920:flags=lanczos,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
         )
     }
 }

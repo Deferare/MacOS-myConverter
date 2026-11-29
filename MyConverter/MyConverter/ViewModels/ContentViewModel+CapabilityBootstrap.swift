@@ -208,13 +208,13 @@ extension ContentViewModel {
 
 extension ContentViewModel {
     func makeScheduledMainActorTask(
-        delayNanoseconds: UInt64?,
+        delay: Duration?,
         action: @escaping @MainActor (ContentViewModel) -> Void
     ) -> Task<Void, Never> {
         Task { @MainActor [weak self] in
-            if let delayNanoseconds {
+            if let delay {
                 do {
-                    try await Task.sleep(nanoseconds: delayNanoseconds)
+                    try await Task.sleep(for: delay)
                 } catch {
                     return
                 }
@@ -229,12 +229,12 @@ extension ContentViewModel {
 
     func replaceScheduledTask(
         _ taskKeyPath: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>,
-        delayNanoseconds: UInt64?,
+        delay: Duration?,
         action: @escaping @MainActor (ContentViewModel) -> Void
     ) {
         self[keyPath: taskKeyPath]?.cancel()
         self[keyPath: taskKeyPath] = makeScheduledMainActorTask(
-            delayNanoseconds: delayNanoseconds,
+            delay: delay,
             action: action
         )
     }
@@ -243,14 +243,14 @@ extension ContentViewModel {
         _ taskKeyPath: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>,
         action: @escaping @MainActor (ContentViewModel) -> Void
     ) {
-        replaceScheduledTask(taskKeyPath, delayNanoseconds: nil, action: action)
+        replaceScheduledTask(taskKeyPath, delay: nil, action: action)
     }
 
     func scheduleDebouncedTask(
         _ taskKeyPath: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>,
-        delayNanoseconds: UInt64 = 250_000_000,
+        delay: Duration = .milliseconds(250),
         action: @escaping @MainActor (ContentViewModel) -> Void
     ) {
-        replaceScheduledTask(taskKeyPath, delayNanoseconds: delayNanoseconds, action: action)
+        replaceScheduledTask(taskKeyPath, delay: delay, action: action)
     }
 }

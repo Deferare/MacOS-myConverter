@@ -1,16 +1,17 @@
 import SwiftUI
 
 extension ContentViewModel.MediaKind {
-    private static let formSectionContentByKind: [Self: @MainActor (ContentViewModel) -> AnyView] = [
-        .video: { AnyView(VideoConverterFormSectionView(viewModel: $0).equatable()) },
-        .image: { AnyView(ImageConverterFormSectionView(viewModel: $0).equatable()) },
-        .audio: { AnyView(AudioConverterFormSectionView(viewModel: $0).equatable()) }
-    ]
-
+    @ViewBuilder
     @MainActor
-    func formSectionContent(viewModel: ContentViewModel) -> AnyView {
-        Self.formSectionContentByKind[self]?(viewModel)
-            ?? AnyView(VideoConverterFormSectionView(viewModel: viewModel).equatable())
+    func formSectionContent(viewModel: ContentViewModel) -> some View {
+        switch self {
+        case .video:
+            VideoConverterFormSectionView(viewModel: viewModel).equatable()
+        case .image:
+            ImageConverterFormSectionView(viewModel: viewModel).equatable()
+        case .audio:
+            AudioConverterFormSectionView(viewModel: viewModel).equatable()
+        }
     }
 }
 
