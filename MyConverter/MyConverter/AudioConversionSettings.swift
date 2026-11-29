@@ -2,7 +2,7 @@ import Foundation
 
 struct AudioConversionSettings: Equatable {
     var outputFormatID: String = ContentViewModelSettingsDefaults.defaultAudioFormatID
-    var audioEncoder: AudioEncoderOption = .aac
+    var audioEncoder: AudioEncoderOption = .auto
     var audioMode: AudioModeOption = .auto
     var sampleRate: SampleRateOption = .original
     var audioBitRate: AudioBitRateOption = .auto
@@ -44,7 +44,7 @@ struct PersistedAudioConversionSettings: Codable {
     var restoredSettings: AudioConversionSettings {
         AudioConversionSettings(
             outputFormatID: outputFormat,
-            audioEncoder: restoredOption(audioEncoder, default: .aac),
+            audioEncoder: restoredOption(audioEncoder, default: .auto),
             audioMode: restoredOption(audioMode, default: .auto),
             sampleRate: restoredOption(sampleRate, default: .original),
             audioBitRate: restoredOption(audioBitRate, default: .auto)

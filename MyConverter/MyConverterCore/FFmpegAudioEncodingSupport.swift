@@ -191,6 +191,8 @@ enum FFmpegAudioEncodingSupport {
     nonisolated private static let losslessAudioCodecs: Set<String> = [
         "flac",
         "alac",
+        "truehd",
+        "mlp",
         "wavpack",
         "ape",
         "tta"

@@ -1,6 +1,6 @@
 enum ContentViewModelSupport {
     private static let cachedFallbackVideoFormat = VideoFormatOption.fromFFmpegExtension("mp4", muxer: "mp4")
-    private static let placeholderVideoEncoderCandidates: [VideoEncoderOption] = [.auto, .remux, .h264GPU, .h264CPU, .mpeg4CPU]
+    private static let placeholderVideoEncoderCandidates: [VideoEncoderOption] = [.auto, .h264GPU, .h264CPU, .mpeg4CPU]
     private static let placeholderAudioEncoderCandidates: [AudioEncoderOption] = [.auto, .aac, .mp3]
     private static let cachedPlaceholderVideoFormats: [VideoFormatOption] = {
         let formats = VideoFormatOption.deduplicatedAndSorted(VideoFormatOption.avFoundationDefaultFormats)

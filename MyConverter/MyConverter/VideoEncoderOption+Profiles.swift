@@ -15,14 +15,6 @@ enum VideoEncoderOptionProfileCatalog {
                 format.allowsFFmpegAutomaticVideoCodec || format.avFileType != nil
             }
         ),
-        .remux: Profile(
-            codecCandidates: [],
-            usesHEVCCodec: false,
-            supportsVideoBitRate: false,
-            isCompatible: { format in
-                format.supportsVideoEncoderSelection && !format.usesGIFPalettePipeline
-            }
-        ),
         .h265CPU: Profile(
             codecCandidates: ["libx265"],
             usesHEVCCodec: true,

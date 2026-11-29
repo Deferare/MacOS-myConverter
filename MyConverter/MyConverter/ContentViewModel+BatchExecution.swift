@@ -53,11 +53,7 @@ extension ContentViewModel.MediaKind {
             return 1
             #endif
         case .video:
-            #if os(macOS)
-            return viewModel.videoOptionsState.selectedVideoEncoder.isStreamCopy ? 2 : 1
-            #else
             return 1
-            #endif
         }
     }
 

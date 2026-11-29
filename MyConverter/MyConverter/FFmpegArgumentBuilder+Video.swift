@@ -172,6 +172,9 @@ extension FFmpegArgumentBuilder {
             "-color_trc", transfer,
             "-colorspace", matrix
         ])
+        if let range = sourceMetadata?.colorRange {
+            args.append(contentsOf: ["-color_range", range])
+        }
     }
 
     nonisolated private static func appendSDRColorMetadataArguments(
@@ -187,6 +190,9 @@ extension FFmpegArgumentBuilder {
         }
         if let matrix = sourceMetadata.colorSpace {
             args.append(contentsOf: ["-colorspace", matrix])
+        }
+        if let range = sourceMetadata.colorRange {
+            args.append(contentsOf: ["-color_range", range])
         }
     }
 

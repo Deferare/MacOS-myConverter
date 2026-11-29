@@ -165,10 +165,8 @@ extension ContentViewModel {
             includesAutoOption: options.selectedOutputFormat.avFileType != nil
         )
 
-        let isStreamCopy = options.selectedVideoEncoder.isStreamCopy
-        let shouldShowBitRate = !isStreamCopy && options.selectedVideoEncoder.supportsVideoBitRate
-        let shouldShowQuality = !isStreamCopy
-            && !options.selectedOutputFormat.usesGIFPalettePipeline
+        let shouldShowBitRate = options.selectedVideoEncoder.supportsVideoBitRate
+        let shouldShowQuality = !options.selectedOutputFormat.usesGIFPalettePipeline
             && (!shouldShowBitRate || options.selectedVideoBitRate == .auto)
 
         return VideoEncodingSelectionState(
@@ -185,7 +183,7 @@ extension ContentViewModel {
             videoEncoderOptions: videoEncoderOptions,
             shouldShowVideoEncoderOption: options.selectedOutputFormat.supportsVideoEncoderSelection
                 && videoEncoderOptions.count > 1,
-            shouldShowVideoTransformOptions: !isStreamCopy,
+            shouldShowVideoTransformOptions: true,
             shouldShowGIFPlaybackSpeedOption: options.selectedOutputFormat.usesGIFPalettePipeline,
             shouldShowVideoQualityOption: shouldShowQuality,
             shouldShowVideoBitRateOption: shouldShowBitRate

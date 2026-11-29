@@ -18,6 +18,7 @@ final class VideoEncodingSupportTests: XCTestCase {
         XCTAssertEqual(metadata.audioChannelCount, 6)
         XCTAssertEqual(metadata.pixelFormat, "yuv420p10le")
         XCTAssertTrue(metadata.isTenBit)
+        XCTAssertEqual(metadata.colorRange, "tv")
         XCTAssertEqual(metadata.colorSpace, "bt2020nc")
         XCTAssertEqual(metadata.colorPrimaries, "bt2020")
         XCTAssertEqual(metadata.colorTransfer, "arib-std-b67")
@@ -30,7 +31,8 @@ final class VideoEncodingSupportTests: XCTestCase {
     func testStreamCopyCompatibilityAndHEVCTagging() {
         XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "hevc", toMuxer: "mp4"))
         XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "prores", toMuxer: "mov"))
-        XCTAssertFalse(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "mp4"))
+        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "mp4"))
+        XCTAssertFalse(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp8", toMuxer: "mp4"))
         XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "webm"))
 
         XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "eac3", toMuxer: "mp4"))

@@ -46,18 +46,13 @@ extension VideoConversionEngine {
 
         let resolved: [VideoEncoderOption]
         if isFFmpegFormatSupported(format, introspection: introspection) {
-            var options: [VideoEncoderOption] = availableEncoderOptions(
+            resolved = availableEncoderOptions(
                 availableEncoders: introspection.videoEncoders,
                 allowsAutomatic: format.allowsFFmpegAutomaticVideoCodec,
                 automaticOption: .auto,
                 isCompatible: { $0.isCompatible(with: format) },
                 codecCandidates: { $0.codecCandidates }
             )
-            if VideoEncoderOption.remux.isCompatible(with: format), !options.contains(.remux) {
-                let insertIndex = options.first == .auto ? 1 : 0
-                options.insert(.remux, at: min(insertIndex, options.count))
-            }
-            resolved = options
         } else {
             resolved = automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }

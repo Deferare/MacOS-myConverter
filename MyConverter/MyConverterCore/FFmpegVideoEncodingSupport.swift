@@ -15,6 +15,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let audioSampleFormat: String?
     let audioChannelCount: Int?
     let pixelFormat: String?
+    let colorRange: String?
     let colorSpace: String?
     let colorPrimaries: String?
     let colorTransfer: String?
@@ -27,6 +28,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         audioSampleFormat: String? = nil,
         audioChannelCount: Int? = nil,
         pixelFormat: String? = nil,
+        colorRange: String? = nil,
         colorSpace: String? = nil,
         colorPrimaries: String? = nil,
         colorTransfer: String? = nil,
@@ -38,6 +40,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.audioSampleFormat = audioSampleFormat
         self.audioChannelCount = audioChannelCount
         self.pixelFormat = pixelFormat
+        self.colorRange = colorRange
         self.colorSpace = colorSpace
         self.colorPrimaries = colorPrimaries
         self.colorTransfer = colorTransfer
@@ -86,6 +89,7 @@ enum FFmpegVideoEncodingSupport {
         var audioSampleFormat: String?
         var audioChannelCount: Int?
         var pixelFormat: String?
+        var colorRange: String?
         var colorSpace: String?
         var colorPrimaries: String?
         var colorTransfer: String?
@@ -116,7 +120,10 @@ enum FFmpegVideoEncodingSupport {
                             .split(separator: ",")
                             .map { $0.trimmingCharacters(in: .whitespaces) }
                         for part in colorParts {
-                            if part.contains("/") {
+                            let lowerPart = part.lowercased()
+                            if lowerPart == "tv" || lowerPart == "pc" {
+                                colorRange = lowerPart
+                            } else if part.contains("/") {
                                 let slashTokens = part.split(separator: "/").map {
                                     $0.trimmingCharacters(in: .whitespaces).lowercased()
                                 }
@@ -129,10 +136,9 @@ enum FFmpegVideoEncodingSupport {
                                 if slashTokens.count >= 3, slashTokens[2] != "unknown" {
                                     colorTransfer = slashTokens[2]
                                 }
-                            } else if ["bt709", "bt2020nc", "bt2020c", "smpte170m", "bt470bg"].contains(part.lowercased()) {
-                                let normalized = part.lowercased()
-                                colorSpace = normalized
-                                if normalized == "bt709" {
+                            } else if ["bt709", "bt2020nc", "bt2020c", "smpte170m", "bt470bg"].contains(lowerPart) {
+                                colorSpace = lowerPart
+                                if lowerPart == "bt709" {
                                     colorPrimaries = "bt709"
                                     colorTransfer = "bt709"
                                 }
@@ -173,6 +179,7 @@ enum FFmpegVideoEncodingSupport {
             audioSampleFormat: audioSampleFormat,
             audioChannelCount: audioChannelCount,
             pixelFormat: pixelFormat,
+            colorRange: colorRange,
             colorSpace: colorSpace,
             colorPrimaries: colorPrimaries,
             colorTransfer: colorTransfer,
@@ -192,7 +199,7 @@ enum FFmpegVideoEncodingSupport {
 
         switch muxer {
         case "mp4":
-            return ["h264", "hevc", "av1", "mpeg4"].contains(codec)
+            return ["h264", "hevc", "av1", "vp9", "mpeg4"].contains(codec)
         case "mov":
             return ["h264", "hevc", "prores", "mpeg4"].contains(codec)
         case "ipod":

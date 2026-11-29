@@ -114,14 +114,14 @@ extension ContentViewModel {
 
     struct VideoOptionsState: Equatable {
         var selectedOutputFormat: VideoFormatOption = ContentViewModelSupport.defaultVideoFormat()
-        var selectedVideoEncoder: VideoEncoderOption = .h264GPU
+        var selectedVideoEncoder: VideoEncoderOption = .auto
         var selectedResolution: ResolutionOption = .original
         var selectedFrameRate: FrameRateOption = .original
         var selectedGIFPlaybackSpeed: GIFPlaybackSpeedOption = .x1_5
         var selectedVideoQuality: VideoQualityPreset = .high
         var selectedVideoBitRate: VideoBitRateOption = .auto
         var customVideoBitRate = "5000"
-        var selectedAudioEncoder: AudioEncoderOption = .aac
+        var selectedAudioEncoder: AudioEncoderOption = .auto
         var selectedAudioMode: AudioModeOption = .auto
         var selectedSampleRate: SampleRateOption = .original
         var selectedAudioBitRate: AudioBitRateOption = .auto
@@ -139,7 +139,7 @@ extension ContentViewModel {
 
     struct AudioOptionsState: Equatable {
         var selectedOutputFormat: AudioFormatOption = ContentViewModelSupport.defaultAudioFormat()
-        var selectedOutputEncoder: AudioEncoderOption = .aac
+        var selectedOutputEncoder: AudioEncoderOption = .auto
         var selectedOutputMode: AudioModeOption = .auto
         var selectedOutputSampleRate: SampleRateOption = .original
         var selectedOutputBitRate: AudioBitRateOption = .auto

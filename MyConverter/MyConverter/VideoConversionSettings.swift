@@ -2,14 +2,14 @@ import Foundation
 
 struct VideoConversionSettings: Equatable {
     var outputFormatID: String = ContentViewModelSettingsDefaults.defaultVideoFormatID
-    var videoEncoder: VideoEncoderOption = .h264GPU
+    var videoEncoder: VideoEncoderOption = .auto
     var resolution: ResolutionOption = .original
     var frameRate: FrameRateOption = .original
     var gifPlaybackSpeed: GIFPlaybackSpeedOption = .x1_5
     var videoQuality: VideoQualityPreset = .high
     var videoBitRate: VideoBitRateOption = .auto
     var customVideoBitRate: String = "5000"
-    var audioEncoder: AudioEncoderOption = .aac
+    var audioEncoder: AudioEncoderOption = .auto
     var audioMode: AudioModeOption = .auto
     var sampleRate: SampleRateOption = .original
     var audioBitRate: AudioBitRateOption = .auto
@@ -82,14 +82,14 @@ struct PersistedVideoConversionSettings: Codable {
     var restoredSettings: VideoConversionSettings {
         VideoConversionSettings(
             outputFormatID: outputFormat,
-            videoEncoder: restoredOption(videoEncoder, default: .h264GPU),
+            videoEncoder: restoredOption(videoEncoder, default: .auto),
             resolution: restoredOption(resolution, default: .original),
             frameRate: restoredOption(frameRate, default: .original),
             gifPlaybackSpeed: restoredOption(gifPlaybackSpeed, default: .x1_5),
             videoQuality: restoredOption(videoQuality, default: .high),
             videoBitRate: restoredOption(videoBitRate, default: .auto),
             customVideoBitRate: customVideoBitRate,
-            audioEncoder: restoredOption(audioEncoder, default: .aac),
+            audioEncoder: restoredOption(audioEncoder, default: .auto),
             audioMode: restoredOption(audioMode, default: .auto),
             sampleRate: restoredOption(sampleRate, default: .original),
             audioBitRate: restoredOption(audioBitRate, default: .auto)

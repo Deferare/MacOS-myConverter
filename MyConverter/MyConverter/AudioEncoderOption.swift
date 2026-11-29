@@ -1,6 +1,5 @@
 enum AudioEncoderOption: String, CaseIterable, Identifiable, Sendable {
     case auto = "Auto"
-    case remux = "Remux(Lossless)"
     case aac = "AAC"
     case alac = "ALAC"
     case opus = "Opus"
@@ -11,10 +10,6 @@ enum AudioEncoderOption: String, CaseIterable, Identifiable, Sendable {
     case pcm = "PCM"
 
     nonisolated var id: String { rawValue }
-
-    nonisolated var isStreamCopy: Bool {
-        self == .remux
-    }
 
     nonisolated var codecCandidates: [String] {
         profile.codecCandidates

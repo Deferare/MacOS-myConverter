@@ -1,6 +1,5 @@
 enum VideoEncoderOption: String, CaseIterable, Identifiable, Sendable {
     case auto = "Auto"
-    case remux = "Remux(Lossless)"
     case h265CPU = "H.265(CPU)"
     case h265GPU = "H.265(GPU)"
     case h264CPU = "H.264(CPU)"
@@ -14,10 +13,6 @@ enum VideoEncoderOption: String, CaseIterable, Identifiable, Sendable {
     case proresCPU = "ProRes(CPU)"
 
     nonisolated var id: String { rawValue }
-
-    nonisolated var isStreamCopy: Bool {
-        self == .remux
-    }
 
     nonisolated var codecCandidates: [String] {
         profile.codecCandidates

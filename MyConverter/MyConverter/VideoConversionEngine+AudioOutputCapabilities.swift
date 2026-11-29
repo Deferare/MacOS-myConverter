@@ -41,18 +41,13 @@ extension VideoConversionEngine {
 
         let resolved: [AudioEncoderOption]
         if isFFmpegAudioFormatSupported(format, introspection: introspection) {
-            var options: [AudioEncoderOption] = availableEncoderOptions(
+            resolved = availableEncoderOptions(
                 availableEncoders: introspection.audioEncoders,
                 allowsAutomatic: format.allowsFFmpegAutomaticAudioCodec,
                 automaticOption: .auto,
                 isCompatible: { $0.isCompatible(with: format) },
                 codecCandidates: { $0.codecCandidates(for: format) }
             )
-            if AudioEncoderOption.remux.isCompatible(with: format), !options.contains(.remux) {
-                let insertIndex = options.first == .auto ? 1 : 0
-                options.insert(.remux, at: min(insertIndex, options.count))
-            }
-            resolved = options
         } else {
             resolved = []
         }

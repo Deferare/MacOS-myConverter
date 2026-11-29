@@ -21,12 +21,10 @@ extension ContentViewModel {
     func buildVideoOutputSettings() throws -> VideoOutputSettings {
         let selection = videoEncodingSelectionState
         let audioSettings = resolvedAudioEncodingSettings(selection.audioSettings)
-        let isStreamCopy = selection.selectedVideoEncoder.isStreamCopy
 
         return VideoOutputSettings(
             containerFormat: selection.selectedOutputFormat,
             videoCodecCandidates: selection.selectedVideoEncoder.codecCandidates,
-            prefersStreamCopy: isStreamCopy,
             useHEVCTag: selection.selectedVideoEncoder.usesHEVCCodec,
             resolution: optionalValue(
                 when: selection.shouldShowVideoTransformOptions,
@@ -41,7 +39,7 @@ extension ContentViewModel {
                 selection.selectedGIFPlaybackSpeed.multiplier
             ),
             videoQuality: selection.selectedVideoQuality,
-            videoBitRateKbps: isStreamCopy ? nil : try resolvedVideoBitRateKbps(),
+            videoBitRateKbps: try resolvedVideoBitRateKbps(),
             audioCodecCandidates: audioSettings.codecCandidates,
             audioChannels: audioSettings.channels,
             sampleRate: audioSettings.sampleRate,
@@ -71,16 +69,14 @@ extension ContentViewModel {
         let format = audioOptionsState.selectedOutputFormat
         let selection = audioOutputEncodingSelectionState
         let audioSettings = resolvedAudioEncodingSettings(selection)
-        let isStreamCopy = selection.selectedEncoder.isStreamCopy
         let formatCodecCandidates = selection.selectedEncoder.codecCandidates(for: format)
 
         return AudioOutputSettings(
             containerFormat: format,
             audioCodecCandidates: formatCodecCandidates,
-            prefersStreamCopy: isStreamCopy,
-            audioChannels: isStreamCopy ? nil : audioSettings.channels,
-            sampleRate: isStreamCopy ? nil : audioSettings.sampleRate,
-            audioBitRateKbps: isStreamCopy ? nil : audioSettings.bitRateKbps
+            audioChannels: audioSettings.channels,
+            sampleRate: audioSettings.sampleRate,
+            audioBitRateKbps: audioSettings.bitRateKbps
         )
     }
 }

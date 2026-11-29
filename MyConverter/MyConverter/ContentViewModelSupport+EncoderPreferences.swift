@@ -12,32 +12,32 @@ extension ContentViewModelSupport {
     private static func preferredAudioOutputEncoderOrder(for format: AudioFormatOption) -> [AudioEncoderOption] {
         switch format.fileExtension.lowercased() {
         case "m4a":
-            return [.aac, .alac, .mp3, .auto]
+            return [.auto, .aac, .alac, .mp3]
         case "aac":
-            return [.aac, .mp3, .auto]
+            return [.auto, .aac, .mp3]
         case "mp3":
-            return [.mp3, .aac, .auto]
+            return [.auto, .mp3, .aac]
         case "caf":
-            return [.pcm, .alac, .mp3, .auto]
+            return [.auto, .pcm, .alac, .mp3]
         case "wav", "aiff", "aif":
-            return [.pcm, .aac, .mp3, .auto]
+            return [.auto, .pcm, .aac, .mp3]
         case "flac":
-            return [.flac, .alac, .aac, .mp3, .auto]
+            return [.auto, .flac, .alac, .aac, .mp3]
         case "opus":
-            return [.opus, .aac, .mp3, .auto]
+            return [.auto, .opus, .aac, .mp3]
         case "ogg", "oga":
-            return [.opus, .vorbis, .flac, .auto]
+            return [.auto, .opus, .vorbis, .flac]
         default:
-            return [.aac, .alac, .mp3, .auto]
+            return [.auto, .aac, .alac, .mp3]
         }
     }
 
     static func preferredVideoEncoder(from options: [VideoEncoderOption]) -> VideoEncoderOption? {
-        firstPreferredOption(in: options, preferredOrder: [.h264GPU, .h264CPU, .auto])
+        firstPreferredOption(in: options, preferredOrder: [.auto, .h264GPU, .h264CPU])
     }
 
     static func preferredAudioEncoder(from options: [AudioEncoderOption]) -> AudioEncoderOption? {
-        firstPreferredOption(in: options, preferredOrder: [.aac, .auto])
+        firstPreferredOption(in: options, preferredOrder: [.auto, .aac])
     }
 
     static func preferredAudioOutputEncoder(

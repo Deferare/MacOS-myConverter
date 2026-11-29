@@ -228,6 +228,7 @@ final class AudioEncodingSupportTests: XCTestCase {
             wavCandidates
         )
         XCTAssertTrue(FFmpegAudioEncodingSupport.isLosslessAudioCodec("flac"))
+        XCTAssertTrue(FFmpegAudioEncodingSupport.isLosslessAudioCodec("truehd"))
         XCTAssertTrue(FFmpegAudioEncodingSupport.isLosslessAudioCodec("pcm_s24le"))
         XCTAssertFalse(FFmpegAudioEncodingSupport.isLosslessAudioCodec("aac"))
     }

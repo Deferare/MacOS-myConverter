@@ -22,7 +22,6 @@ struct VideoConverterFormSectionView: View, Equatable {
         let showsVideoBitRate = settings.shouldShowVideoBitRateOption
         let showsCustomVideoBitRate = showsVideoBitRate && settings.selectedVideoBitRate == .custom
         let showsAudioSettings = settings.shouldShowAudioSettings
-        let showsRemuxHint = settings.selectedVideoEncoder.isStreamCopy
 
         ConverterFormSections(
             isConverting: state.isConverting
@@ -42,7 +41,7 @@ struct VideoConverterFormSectionView: View, Equatable {
                     selection: viewModel.binding(to: \.videoOptionsState.selectedVideoEncoder),
                     options: settings.videoEncoderOptions,
                     disabledWhenEmpty: true,
-                    showsDivider: showsTransform || showsPlaybackSpeed || showsVideoQuality || showsVideoBitRate || showsAudioSettings || showsRemuxHint,
+                    showsDivider: showsTransform || showsPlaybackSpeed || showsVideoQuality || showsVideoBitRate || showsAudioSettings,
                     label: { $0.rawValue }
                 )
             }
@@ -121,14 +120,7 @@ struct VideoConverterFormSectionView: View, Equatable {
                     sampleRateOptions: settings.audioSettings.sampleRateOptions,
                     showSampleRate: settings.audioSettings.shouldShowSampleRateOption,
                     showBitRate: settings.audioSettings.shouldShowBitRateOption,
-                    showsDividerOnLastRow: showsRemuxHint
-                )
-            }
-
-            if showsRemuxHint {
-                ConverterSettingsHint(
-                    text: "Copies compatible video streams losslessly without re-encoding; automatically transcodes incompatible streams.",
-                    showsDivider: false
+                    showsDividerOnLastRow: false
                 )
             }
         }
