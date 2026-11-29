@@ -230,7 +230,10 @@ enum FFmpegAudioEncodingSupport {
 
         let sampleFormat = sourceSampleFormat?.lowercased() ?? ""
         let targetBitPrefix: String?
-        if sampleFormat == "s16" || sampleFormat == "s16p" || sampleFormat == "u8" || sampleFormat == "u8p"
+        if codec.hasPrefix("pcm_f32") || codec.hasPrefix("pcm_f64")
+            || ((sampleFormat == "flt" || sampleFormat == "fltp" || sampleFormat == "dbl" || sampleFormat == "dblp") && codec.hasPrefix("pcm_")) {
+            targetBitPrefix = "pcm_f32"
+        } else if sampleFormat == "s16" || sampleFormat == "s16p" || sampleFormat == "u8" || sampleFormat == "u8p"
             || codec.hasPrefix("pcm_s16") || codec.hasPrefix("pcm_u8") {
             targetBitPrefix = "pcm_s16"
         } else if sampleFormat == "s24" || sampleFormat == "s24p" || codec.hasPrefix("pcm_s24") {
@@ -238,7 +241,7 @@ enum FFmpegAudioEncodingSupport {
         } else if sampleFormat == "s32" || sampleFormat == "s32p"
             || sampleFormat == "flt" || sampleFormat == "fltp"
             || sampleFormat == "dbl" || sampleFormat == "dblp"
-            || codec.hasPrefix("pcm_s32") || codec.hasPrefix("pcm_f32") || codec.hasPrefix("pcm_f64") {
+            || codec.hasPrefix("pcm_s32") {
             targetBitPrefix = "pcm_s32"
         } else {
             targetBitPrefix = nil

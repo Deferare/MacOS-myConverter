@@ -239,6 +239,14 @@ final class AudioEncodingSupportTests: XCTestCase {
             ),
             wavCandidates
         )
+        XCTAssertEqual(
+            FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                from: ["pcm_s24le", "pcm_s16le", "pcm_s32le", "pcm_f32le"],
+                sourceAudioCodec: "pcm_f32le",
+                sourceSampleFormat: "flt"
+            ),
+            ["pcm_f32le", "pcm_s24le", "pcm_s16le", "pcm_s32le"]
+        )
         XCTAssertTrue(FFmpegAudioEncodingSupport.isLosslessAudioCodec("flac"))
         XCTAssertTrue(FFmpegAudioEncodingSupport.isLosslessAudioCodec("truehd"))
         XCTAssertTrue(FFmpegAudioEncodingSupport.isLosslessAudioCodec("pcm_s24le"))

@@ -38,6 +38,8 @@ final class VideoEncodingSupportTests: XCTestCase {
         XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "eac3", toMuxer: "mp4"))
         XCTAssertFalse(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "dts", toMuxer: "mp4"))
         XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "opus", toMuxer: "webm"))
+        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "aac", toMuxer: "3gp"))
+        XCTAssertTrue(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "mjpeg", toMuxer: "mov"))
 
         XCTAssertTrue(
             FFmpegVideoEncodingSupport.shouldApplyHEVCTagForStreamCopy(

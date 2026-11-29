@@ -168,7 +168,7 @@ enum AudioEncoderOptionProfileCatalog {
             }
         ),
         .pcm: Profile(
-            codecCandidates: ["pcm_s24le", "pcm_s16le", "pcm_s32le"],
+            codecCandidates: ["pcm_s24le", "pcm_s16le", "pcm_s32le", "pcm_f32le"],
             supportsSampleRate: true,
             supportedSampleRates: allSampleRates,
             supportsAudioBitRate: false,

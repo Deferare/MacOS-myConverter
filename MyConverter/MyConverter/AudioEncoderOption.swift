@@ -18,7 +18,7 @@ enum AudioEncoderOption: String, CaseIterable, Identifiable, Sendable {
     nonisolated func codecCandidates(for format: AudioFormatOption) -> [String] {
         if self == .pcm,
            format.preferredFFmpegMuxer == "aiff" || format.ffmpegRequiredMuxers.contains("aiff") {
-            return ["pcm_s24be", "pcm_s16be", "pcm_s32be"]
+            return ["pcm_s24be", "pcm_s16be", "pcm_s32be", "pcm_f32be"]
         }
         return profile.codecCandidates
     }

@@ -199,9 +199,9 @@ enum FFmpegVideoEncodingSupport {
 
         switch muxer {
         case "mp4":
-            return ["h264", "hevc", "av1", "vp9", "mpeg4"].contains(codec)
+            return ["h264", "hevc", "av1", "vp9", "mpeg4", "mpeg2video"].contains(codec)
         case "mov":
-            return ["h264", "hevc", "prores", "mpeg4"].contains(codec)
+            return ["h264", "hevc", "prores", "mpeg4", "mjpeg", "mpeg2video"].contains(codec)
         case "ipod":
             return ["h264", "mpeg4"].contains(codec)
         case "matroska":
@@ -213,7 +213,7 @@ enum FFmpegVideoEncodingSupport {
         case "flv":
             return codec == "h264"
         case "avi":
-            return ["h264", "mpeg4"].contains(codec)
+            return ["h264", "mpeg4", "mjpeg", "mpeg2video"].contains(codec)
         case "3gp":
             return ["h264", "mpeg4", "h263"].contains(codec)
         case "ogg":
@@ -249,6 +249,8 @@ enum FFmpegVideoEncodingSupport {
             return ["aac", "mp3"].contains(codec)
         case "avi":
             return ["mp3", "ac3"].contains(codec) || codec.hasPrefix("pcm_")
+        case "3gp":
+            return ["aac", "amr_nb", "amr_wb"].contains(codec)
         case "ogg":
             return ["opus", "vorbis", "flac"].contains(codec)
         default:
