@@ -299,6 +299,10 @@ extension ContentViewModel.MediaKind {
             ProcessInfo.processInfo.endActivity(activityToken)
         }
         #elseif os(iOS)
+        viewModel.acquireIdleTimerDisable()
+        defer {
+            viewModel.releaseIdleTimerDisable()
+        }
         var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
         let kind = self
         backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "MyConverterBatchConversion") { [weak viewModel] in

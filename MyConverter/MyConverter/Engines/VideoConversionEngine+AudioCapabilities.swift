@@ -1,8 +1,11 @@
 import Foundation
 
 extension VideoConversionEngine {
-    @concurrent static func sourceCapabilitiesForAudio(for inputURL: URL) async -> AudioSourceCapabilities {
-        let runtime = ffmpegRuntime()
+    @concurrent static func sourceCapabilitiesForAudio(
+        for inputURL: URL,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) async -> AudioSourceCapabilities {
+        let runtime = ffmpegRuntime(using: runtimeProvider)
         let cacheKey = makeSourceCapabilityCacheKey(for: inputURL, runtimeIdentity: runtime?.cacheIdentity)
         return await InFlightOperationSupport.loadCachedAsyncValue(
             cacheKey: cacheKey,
@@ -31,7 +34,7 @@ extension VideoConversionEngine {
             )
         }
 
-        let defaultFormats = defaultAudioOutputFormats()
+        let defaultFormats = defaultAudioOutputFormats(using: runtime)
         guard !defaultFormats.isEmpty else {
             return makeAudioCapabilities(
                 availableOutputFormats: [],
@@ -72,10 +75,12 @@ extension VideoConversionEngine {
 // MARK: - AudioOutputCapabilities
 
 extension VideoConversionEngine {
-    nonisolated static func defaultAudioOutputFormats() -> [AudioFormatOption] {
+    nonisolated static func defaultAudioOutputFormats(
+        using providedRuntime: (any FFmpegRuntime)? = nil
+    ) -> [AudioFormatOption] {
         let knownFormats = AudioFormatOption.ffmpegKnownFormats
 
-        guard let runtime = ffmpegRuntime() else {
+        guard let runtime = providedRuntime ?? ffmpegRuntime() else {
             return knownFormats
         }
 

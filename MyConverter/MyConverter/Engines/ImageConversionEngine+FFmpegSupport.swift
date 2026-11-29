@@ -62,7 +62,12 @@ extension ImageConversionEngine {
         if ["public.heic", "public.avif"].contains(formatID) {
             if outputSettings.compressionQuality != nil {
                 if selectedCodec == "hevc_videotoolbox" {
+                    #if os(iOS)
+                    let bitrateMbps = max(2, Int((Double(max(1, min(qualityPercent, 100))) * 0.25).rounded()))
+                    args.append(contentsOf: ["-b:v", "\(bitrateMbps)M"])
+                    #else
                     args.append(contentsOf: ["-q:v", "\(max(1, min(qualityPercent, 100)))"])
+                    #endif
                 } else if selectedCodec == "librav1e" {
                     args.append(contentsOf: ["-qp", "\(ImageQualityOption.ffmpegRav1eQP(fromPercent: qualityPercent))"])
                 } else {
