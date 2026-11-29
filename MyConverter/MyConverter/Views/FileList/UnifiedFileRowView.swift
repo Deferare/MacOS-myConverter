@@ -61,6 +61,8 @@ struct UnifiedFileRowView: View, Equatable {
                     .frame(height: UnifiedFileRowStyle.Metrics.progressBarHeight)
                     .animation(progressAnimation, value: rowStatus.progressValue)
                     .transition(progressTransition)
+                    .accessibilityLabel(Text("Conversion progress"))
+                    .accessibilityValue(Text("\(max(0, min(Int((rowStatus.progressValue * 100).rounded()), 100)))%"))
             }
         }
         .padding(.horizontal, UnifiedFileRowStyle.Metrics.rowHorizontalPadding)

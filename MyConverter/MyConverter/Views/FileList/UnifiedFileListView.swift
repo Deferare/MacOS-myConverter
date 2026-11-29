@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 struct UnifiedFileListView: View {
     let state: ContentViewModel.SelectedFileListState
-    let dropPlaceholder: String
+    let dropPlaceholder: LocalizedStringKey
     let fileDropAreaHeight: CGFloat
     let isDropTargeted: Bool
     let inputHeaderState: ContentViewModel.ConverterInputHeaderState

@@ -211,7 +211,7 @@ extension ContentViewModel {
             return nil
         }
 
-        return "Selected output settings require ffmpeg. Install ffmpeg or reset advanced options to Auto/Original."
+        return String(localized: "Selected output settings require ffmpeg. Install ffmpeg or reset advanced options to Auto/Original.")
     }
 
     func customVideoBitRateValidationMessage() -> String? {
@@ -222,7 +222,7 @@ extension ContentViewModel {
             return nil
         }
 
-        return "Please enter an integer greater than 1 for Custom Bitrate (Kbps)."
+        return String(localized: "Please enter an integer greater than 1 for Custom Bitrate (Kbps).")
     }
 
     func videoValidationMessage() -> String? {
@@ -232,14 +232,14 @@ extension ContentViewModel {
         ) ?? MediaKind.video.outputSettingsValidationMessage(
             in: self,
             formatDescriptor: Self.videoOutputFormatDescriptor,
-            unavailableMessage: "Selected container is not available for this source."
+            unavailableMessage: String(localized: "Selected container is not available for this source.")
         ) {
             let selection = videoEncodingSelectionState
             return firstNonEmptyMessage(
-                unavailableSelectedOptionMessage(
+                unavailableOptionMessage(
                     selection.selectedVideoEncoder,
                     in: selection.videoEncoderOptions,
-                    named: "video encoder"
+                    message: String(localized: "Selected video encoder is not available for this format.")
                 ),
                 selection.audioSettings.isEnabled
                     ? unavailableSelectedAudioEncoderMessage(selection.audioSettings)
@@ -258,7 +258,7 @@ extension ContentViewModel {
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.videoOutputFormatDescriptor
             ),
-            unavailableMessage: "Selected container is not available for this source.",
+            unavailableMessage: String(localized: "Selected container is not available for this source."),
             fetchCapabilities: { [runtimeProvider = services.ffmpegRuntimeProvider] in
                 await VideoConversionEngine.sourceCapabilities(
                     for: $0,
@@ -288,7 +288,7 @@ extension ContentViewModel {
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.videoOutputFormatDescriptor
             ),
-            unavailableMessage: "Selected container is not available for this source.",
+            unavailableMessage: String(localized: "Selected container is not available for this source."),
             availableFormats: { $0.availableOutputFormats },
             errorMessage: { $0.errorMessage },
             formatNormalizedID: { $0.normalizedID }
@@ -308,23 +308,11 @@ extension ContentViewModel {
         return message
     }
 
-    func unavailableSelectedOptionMessage<Option: Equatable>(
-        _ selectedOption: Option,
-        in availableOptions: [Option],
-        named optionName: String
-    ) -> String? {
-        unavailableOptionMessage(
-            selectedOption,
-            in: availableOptions,
-            message: "Selected \(optionName) is not available for this format."
-        )
-    }
-
     func unavailableSelectedAudioEncoderMessage(_ selection: AudioEncodingSelectionState) -> String? {
-        unavailableSelectedOptionMessage(
+        unavailableOptionMessage(
             selection.selectedEncoder,
             in: selection.encoderOptions,
-            named: "audio encoder"
+            message: String(localized: "Selected audio encoder is not available for this format.")
         )
     }
 
@@ -336,7 +324,7 @@ extension ContentViewModel {
         MediaKind.audio.outputSettingsValidationMessage(
             in: self,
             formatDescriptor: Self.audioOutputFormatDescriptor,
-            unavailableMessage: "Selected output format is not available for this source."
+            unavailableMessage: String(localized: "Selected output format is not available for this source.")
         ) {
             unavailableSelectedAudioEncoderMessage(audioOutputEncodingSelectionState)
         }
@@ -348,7 +336,7 @@ extension ContentViewModel {
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.audioOutputFormatDescriptor
             ),
-            unavailableMessage: "Selected output format is not available for this source.",
+            unavailableMessage: String(localized: "Selected output format is not available for this source."),
             fetchCapabilities: { await VideoConversionEngine.sourceCapabilitiesForAudio(for: $0) },
             availableFormats: { $0.availableOutputFormats },
             errorMessage: { $0.errorMessage },
@@ -369,7 +357,7 @@ extension ContentViewModel {
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.audioOutputFormatDescriptor
             ),
-            unavailableMessage: "Selected output format is not available for this source.",
+            unavailableMessage: String(localized: "Selected output format is not available for this source."),
             availableFormats: { $0.availableOutputFormats },
             errorMessage: { $0.errorMessage },
             formatNormalizedID: { $0.normalizedID }
@@ -388,16 +376,16 @@ extension ContentViewModel {
             return nil
         }
 
-        return "Animated output requires ffmpeg for the selected format."
+        return String(localized: "Animated output requires ffmpeg for the selected format.")
     }
 
     func imageHintMessage() -> String? {
         firstNonEmptyMessage(
             imageSourceIsAnimated && !imageOptionsState.selectedOutputFormat.supportsAnimation
-                ? "This format exports only the first frame for animated sources."
+                ? String(localized: "This format exports only the first frame for animated sources.")
                 : nil,
             shouldShowPreserveAnimationOption && !ImageConversionEngine.isFFmpegAvailable(using: services.ffmpegRuntimeProvider)
-                ? "ffmpeg is required to preserve animation."
+                ? String(localized: "ffmpeg is required to preserve animation.")
                 : nil
         )
     }
@@ -406,7 +394,7 @@ extension ContentViewModel {
         MediaKind.image.outputSettingsValidationMessage(
             in: self,
             formatDescriptor: Self.imageOutputFormatDescriptor,
-            unavailableMessage: "Selected output format is not available for this source."
+            unavailableMessage: String(localized: "Selected output format is not available for this source.")
         ) {
             imageAnimationExportValidationMessage(isAnimated: imageSourceIsAnimated)
         }
@@ -418,7 +406,7 @@ extension ContentViewModel {
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.imageOutputFormatDescriptor
             ),
-            unavailableMessage: "Selected output format is not available for this source.",
+            unavailableMessage: String(localized: "Selected output format is not available for this source."),
             fetchCapabilities: { [runtimeProvider = services.ffmpegRuntimeProvider] in
                 await ImageConversionEngine.sourceCapabilities(
                     for: $0,
@@ -447,7 +435,7 @@ extension ContentViewModel {
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.imageOutputFormatDescriptor
             ),
-            unavailableMessage: "Selected output format is not available for this source.",
+            unavailableMessage: String(localized: "Selected output format is not available for this source."),
             availableFormats: { $0.availableOutputFormats },
             errorMessage: { $0.errorMessage },
             formatNormalizedID: { $0.normalizedID },

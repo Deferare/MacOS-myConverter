@@ -24,7 +24,7 @@ struct MediaSettingsFormContent: View {
         OutputFolderSelectionRow(
             pathText: kind.selectedOutputDirectoryURL(in: viewModel).map {
                 viewModel.abbreviatedOutputDirectoryPath($0)
-            } ?? "No folder selected",
+            } ?? String(localized: "No folder selected"),
             hasSelection: kind.hasSelectedOutputDirectory(in: viewModel),
             tint: kind.liquidGlassTint,
             isDisabled: isConverting,

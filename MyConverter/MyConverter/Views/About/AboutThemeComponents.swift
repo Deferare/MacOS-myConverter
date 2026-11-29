@@ -30,8 +30,8 @@ struct AboutPanelCard<Content: View>: View {
 }
 
 struct AboutSectionHeader: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     let systemImage: String
 
     var body: some View {
@@ -55,12 +55,14 @@ struct AboutSectionHeader: View {
             .foregroundStyle(.secondary)
             .frame(width: 44, height: 44)
             .glassEffect(.regular.interactive(false), in: Circle())
+            .accessibilityHidden(true)
     }
 
     private var sectionText: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
 
             Text(subtitle)
                 .font(.subheadline)
@@ -80,7 +82,7 @@ struct AboutSectionDivider: View {
 }
 
 struct AboutMetadataRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: String
     let systemImage: String
     var trailingSystemImage: String? = nil
@@ -109,10 +111,12 @@ struct AboutMetadataRow: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, AboutThemeMetrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private func rowIcon(symbolName: String) -> some View {
@@ -128,6 +132,7 @@ struct AboutMetadataRow: View {
                             .stroke(.white.opacity(0.20), lineWidth: 1)
                     )
             )
+            .accessibilityHidden(true)
     }
 }
 

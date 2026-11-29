@@ -23,6 +23,7 @@ struct UnifiedFileRowCompletedActionsView: View {
             }
             .buttonStyle(HoverScaleButtonStyle())
             .help("Show in Finder")
+            .accessibilityHint(Text("Reveals the converted file in Finder."))
 
             Button {
                 NSWorkspace.shared.open(url)
@@ -35,6 +36,7 @@ struct UnifiedFileRowCompletedActionsView: View {
                     .background(actionButtonBackground)
             }
             .buttonStyle(HoverScaleButtonStyle())
+            .accessibilityHint(Text("Opens the converted file in its default app."))
         }
         .fixedSize(horizontal: true, vertical: false)
     }
@@ -50,7 +52,7 @@ struct UnifiedFileRowCompletedActionsView: View {
 }
 
 struct UnifiedFileRowStatusPlaceholderView: View {
-    let title: String
+    let title: LocalizedStringKey
     let color: Color
 
     var body: some View {

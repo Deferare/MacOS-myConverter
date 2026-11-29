@@ -32,6 +32,7 @@ struct IPadFileRowSourceSection: View {
                 fallbackSystemImage: kind.sidebarSystemImage
             )
             .fixedSize()
+            .accessibilityHidden(true)
 
             Text(url.lastPathComponent)
                 .font(.subheadline.weight(.semibold))
@@ -40,6 +41,7 @@ struct IPadFileRowSourceSection: View {
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -65,7 +67,7 @@ struct IPadFileRowOutputSection: View {
         }
     }
 
-    private func statusPill(title: String, color: Color) -> some View {
+    private func statusPill(title: LocalizedStringKey, color: Color) -> some View {
         Text(title)
             .font(.caption.weight(.medium))
             .foregroundStyle(color)
@@ -90,6 +92,7 @@ struct IPadFileRowStatusIndicator: View {
             .font(.callout.weight(.semibold))
             .foregroundStyle(rowStatus.statusAppearance.color)
             .frame(width: IPadFileRowStyle.Metrics.statusIndicatorWidth)
+            .accessibilityLabel(rowStatus.accessibilityLabel)
     }
 }
 

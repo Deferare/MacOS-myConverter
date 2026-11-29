@@ -38,6 +38,7 @@ struct IPadAboutHeroSection: View {
         }
         .frame(width: IPadAboutThemeMetrics.heroIconSize, height: IPadAboutThemeMetrics.heroIconSize)
         .shadow(color: .black.opacity(0.16), radius: 24, y: 12)
+        .accessibilityHidden(true)
     }
 
     private var fallbackHeroIcon: some View {

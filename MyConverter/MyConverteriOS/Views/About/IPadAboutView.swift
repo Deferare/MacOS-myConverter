@@ -42,10 +42,10 @@ struct IPadAboutView: View {
     private var appVersionText: String {
         guard let shortVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               !shortVersion.isEmpty else {
-            return "Version"
+            return String(localized: "Version")
         }
 
-        return "Version \(shortVersion)"
+        return String(localized: "Version \(shortVersion)")
     }
 }
 #endif

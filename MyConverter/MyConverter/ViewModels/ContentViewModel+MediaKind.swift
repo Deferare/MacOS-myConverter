@@ -8,11 +8,25 @@ extension ContentViewModel {
         case audio
 
         var sidebarTitle: String {
-            rawValue.capitalized
+            switch self {
+            case .video:
+                return String(localized: "Video")
+            case .image:
+                return String(localized: "Image")
+            case .audio:
+                return String(localized: "Audio")
+            }
         }
 
         var converterTitle: String {
-            "Convert \(sidebarTitle)"
+            switch self {
+            case .video:
+                return String(localized: "Convert Video")
+            case .image:
+                return String(localized: "Convert Image")
+            case .audio:
+                return String(localized: "Convert Audio")
+            }
         }
     }
 }

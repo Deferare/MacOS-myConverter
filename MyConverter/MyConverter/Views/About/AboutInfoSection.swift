@@ -32,6 +32,7 @@ struct AboutInfoSection: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityHint(Text("Opens your default mail app."))
 
                     AboutSectionDivider()
 
@@ -48,13 +49,14 @@ struct AboutInfoSection: View {
                     } label: {
                         AboutMetadataRow(
                             title: "Open Source Licenses",
-                            value: "View bundled acknowledgements and license text.",
+                            value: String(localized: "View bundled acknowledgements and license text."),
                             systemImage: "doc.text.magnifyingglass",
                             trailingSystemImage: "chevron.right"
                         )
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityHint(Text("Shows bundled open source software licenses."))
                 }
             }
         }

@@ -47,13 +47,13 @@ extension View {
 }
 
 struct ConverterSettingRow<Control: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let control: Control
     let showsDivider: Bool
     @Environment(\.converterSettingMetrics) private var metrics
 
     init(
-        _ title: String,
+        _ title: LocalizedStringKey,
         showsDivider: Bool = true,
         @ViewBuilder control: () -> Control
     ) {
@@ -107,6 +107,7 @@ struct ConverterSettingsHint: View {
             Image(systemName: "info.circle")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
 
             Text(text)
                 .font(.caption)
@@ -116,6 +117,7 @@ struct ConverterSettingsHint: View {
         .padding(.horizontal, metrics.rowHorizontalPadding)
         .padding(.vertical, metrics.hintVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
         .overlay(alignment: .bottom) {
             if showsDivider {
                 ConverterRowDivider()

@@ -7,10 +7,15 @@ struct UnifiedFileListHeaderView: View {
     let isDropTargeted: Bool
 
     var body: some View {
+        let dropHintKey: LocalizedStringKey = isDropTargeted
+            ? "Release to add files"
+            : "Drag to reorder or drop more files here."
+
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Text("Files")
                     .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
 
                 Spacer()
             }
@@ -25,7 +30,7 @@ struct UnifiedFileListHeaderView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 } else {
-                    Text(isDropTargeted ? "Release to add files" : "Drag to reorder or drop more files here.")
+                    Text(dropHintKey)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -38,6 +43,7 @@ struct UnifiedFileListHeaderView: View {
             Circle()
                 .fill(inputHeaderState.statusLevel.color)
                 .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
 
             Text(inputHeaderState.statusMessage)
                 .font(.subheadline)
@@ -45,6 +51,7 @@ struct UnifiedFileListHeaderView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 #endif

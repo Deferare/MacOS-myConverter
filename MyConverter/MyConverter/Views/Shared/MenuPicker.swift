@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct MenuPicker<Option: Identifiable & Hashable>: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var selection: Option
     let options: [Option]
     let disabledWhenEmpty: Bool
@@ -11,7 +11,7 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
     @Environment(\.colorScheme) private var colorScheme
 
     init(
-        _ title: String,
+        _ title: LocalizedStringKey,
         selection: Binding<Option>,
         options: [Option],
         disabledWhenEmpty: Bool = false,
@@ -46,6 +46,7 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
                             if option == selection {
                                 Image(systemName: "checkmark")
                                     .font(.caption.weight(.bold))
+                                    .accessibilityHidden(true)
                             }
 
                             Text(label(option))
@@ -68,6 +69,7 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
                             (colorScheme == .dark ? Color.white : Color.primary)
                                 .opacity(isDisabled ? 0.42 : 0.68)
                         )
+                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, metrics.controlHorizontalPadding)
                 .padding(.vertical, metrics.controlVerticalPadding)

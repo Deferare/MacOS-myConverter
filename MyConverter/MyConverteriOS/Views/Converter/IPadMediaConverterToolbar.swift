@@ -34,10 +34,13 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if !screenState.isConverting {
                     Button(action: onClear) {
-                        Image(systemName: "trash")
+                        Label("Clear Files", systemImage: "trash")
+                            .labelStyle(.iconOnly)
                             .foregroundStyle(utilityTint)
                     }
                     .disabled(selectedURLs.isEmpty)
+                    .accessibilityLabel(Text("Clear Files"))
+                    .accessibilityHint(Text("Removes all files from the conversion queue."))
 
                     importControl
                 }
@@ -49,6 +52,13 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
                 .buttonStyle(.borderedProminent)
                 .tint(actionTint)
                 .disabled(!screenState.isConverting && !screenState.canConvert)
+                .accessibilityHint(
+                    Text(
+                        screenState.isConverting
+                            ? LocalizedStringKey("Stops the current conversion.")
+                            : LocalizedStringKey("Starts converting the queued files.")
+                    )
+                )
             }
         }
     }

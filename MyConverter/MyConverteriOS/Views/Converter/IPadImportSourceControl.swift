@@ -68,6 +68,7 @@ struct IPadImportTriggerCircle: View {
             Image(systemName: isDropTargeted ? "arrow.down" : "plus")
                 .font(.system(size: 25, weight: .bold))
                 .foregroundStyle(.white.opacity(0.96))
+                .accessibilityHidden(true)
         }
         .frame(width: 140, height: 140)
         .scaleEffect(isDropTargeted ? 1.03 : 1.0)

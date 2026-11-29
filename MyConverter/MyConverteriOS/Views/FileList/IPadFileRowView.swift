@@ -28,6 +28,8 @@ struct IPadFileRow: View {
                     .tint(rowStatus.statusAppearance.color)
                     .frame(height: IPadFileRowStyle.Metrics.progressBarHeight)
                     .transition(IPadFileRowStyle.progressTransition)
+                    .accessibilityLabel(Text("Conversion progress"))
+                    .accessibilityValue(Text("\(max(0, min(Int((rowStatus.progressValue * 100).rounded()), 100)))%"))
             }
         }
         .padding(.horizontal, IPadFileRowStyle.Metrics.rowHorizontalPadding)

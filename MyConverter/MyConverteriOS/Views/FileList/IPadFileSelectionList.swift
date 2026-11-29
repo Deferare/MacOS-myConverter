@@ -80,15 +80,21 @@ struct IPadFileSelectionList: View {
     }
 
     private var headerBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let dropHintKey: LocalizedStringKey = isDropTargeted
+            ? "Release to add files"
+            : "Drag to reorder or drop more files here."
+
+        return VStack(alignment: .leading, spacing: 6) {
             Text("Files")
                 .font(.headline.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
 
             HStack(alignment: .center, spacing: 12) {
                 HStack(spacing: 8) {
                     Circle()
                         .fill(statusColor)
                         .frame(width: 10, height: 10)
+                        .accessibilityHidden(true)
 
                     Text(inputHeaderState.statusMessage)
                         .font(.subheadline)
@@ -96,6 +102,7 @@ struct IPadFileSelectionList: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
+                .accessibilityElement(children: .combine)
 
                 Spacer()
 
@@ -104,7 +111,7 @@ struct IPadFileSelectionList: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 } else {
-                    Text(isDropTargeted ? "Release to add files" : "Drag to reorder or drop more files here.")
+                    Text(dropHintKey)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

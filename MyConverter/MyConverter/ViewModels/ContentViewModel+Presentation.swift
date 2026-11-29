@@ -89,9 +89,9 @@ extension ContentViewModel {
             showsSettings = selectedFileCount > 0
             showsResults = convertedCount > 0
             destinationHint = kind.selectedOutputDirectoryURL(in: viewModel).map {
-                "Selected output folder: \(viewModel.abbreviatedOutputDirectoryPath($0))"
-            } ?? "Select an output folder in Conversion Settings, or choose one after you press Start."
-            primaryActionTitle = snapshot.isConverting ? "Cancel" : "Start"
+                String(localized: "Selected output folder: \(viewModel.abbreviatedOutputDirectoryPath($0))")
+            } ?? String(localized: "Select an output folder in Conversion Settings, or choose one after you press Start.")
+            primaryActionTitle = snapshot.isConverting ? String(localized: "Cancel") : String(localized: "Start")
         }
     }
 
@@ -157,11 +157,13 @@ extension ContentViewModel {
             status: (message: String, level: ConversionStatusLevel)
         ) -> (message: String, level: ConversionStatusLevel) {
             if selectedFileCount == 0 {
-                return ("Import files to begin.", .normal)
+                return (String(localized: "Import files to begin."), .normal)
             }
 
             if convertedCount > 0 && !isConverting && status.level != .error {
-                let message = convertedCount == 1 ? "Conversion complete." : "\(convertedCount) files converted."
+                let message = convertedCount == 1
+                    ? String(localized: "Conversion complete.")
+                    : String(localized: "\(convertedCount) files converted.")
                 return (message, .normal)
             }
 

@@ -13,7 +13,7 @@ enum ConverterTab: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
-    var title: String { mediaKind?.sidebarTitle ?? "About" }
+    var title: String { mediaKind?.sidebarTitle ?? String(localized: "About") }
 
     var systemImage: String { mediaKind?.sidebarSystemImage ?? "info.circle" }
 
@@ -40,14 +40,16 @@ final class ContentViewModel {
         case files
         case photoLibrary
 
-        private static let buttonTitles: [Self: String] = [
-            .files: "Files",
-            .photoLibrary: "Photo Library"
-        ]
-
         var id: String { rawValue }
 
-        var buttonTitle: String { Self.buttonTitles[self] ?? rawValue.capitalized }
+        var buttonTitle: String {
+            switch self {
+            case .files:
+                return String(localized: "Files")
+            case .photoLibrary:
+                return String(localized: "Photo Library")
+            }
+        }
     }
 
     struct ImportRequest: Equatable, Identifiable {

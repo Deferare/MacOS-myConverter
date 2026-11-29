@@ -64,6 +64,7 @@ struct AboutDetailView: View {
             .aspectRatio(contentMode: .fit)
             .frame(width: 120, height: 120)
             .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
+            .accessibilityHidden(true)
     }
 
     private var heroDetails: some View {
@@ -107,9 +108,9 @@ struct AboutDetailView: View {
     private var appVersionText: String {
         guard let shortVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               !shortVersion.isEmpty else {
-            return "Version"
+            return String(localized: "Version")
         }
-        return "Version \(shortVersion)"
+        return String(localized: "Version \(shortVersion)")
     }
 
     private var appIconImage: Image {

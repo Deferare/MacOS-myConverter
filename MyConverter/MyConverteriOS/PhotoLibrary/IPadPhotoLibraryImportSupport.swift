@@ -1,14 +1,11 @@
 #if os(iOS)
 import Foundation
 import PhotosUI
+import Synchronization
 import UniformTypeIdentifiers
 
-private final class ResolvedPhotoImportStorage: @unchecked Sendable {
-    nonisolated(unsafe) var urls: [URL?]
-
-    nonisolated init(count: Int) {
-        self.urls = Array(repeating: nil, count: count)
-    }
+private nonisolated struct UncheckedSendableItemProvider: @unchecked Sendable {
+    let provider: NSItemProvider
 }
 
 extension IPadPhotoLibraryPicker {
@@ -27,8 +24,7 @@ extension IPadPhotoLibraryPicker {
         completion: @escaping @MainActor ([URL]) -> Void
     ) {
         let group = DispatchGroup()
-        let lock = NSLock()
-        let storage = ResolvedPhotoImportStorage(count: results.count)
+        let resolvedURLs = Mutex<[URL?]>(Array(repeating: nil, count: results.count))
         let isVideoKind = kind == .video
         let fallbackExtension = kind.temporaryImportFallbackFileExtension
 
@@ -36,31 +32,34 @@ extension IPadPhotoLibraryPicker {
             group.enter()
             let provider = result.itemProvider
             let typeIdentifier = preferredTypeIdentifier(for: provider)
+            let sendableProvider = UncheckedSendableItemProvider(provider: provider)
             Self.resolveTemporaryURL(
-                from: provider,
+                from: sendableProvider,
                 typeIdentifier: typeIdentifier,
                 isVideoKind: isVideoKind,
                 fallbackExtension: fallbackExtension
             ) { url in
                 if let url {
-                    lock.lock()
-                    storage.urls[index] = url
-                    lock.unlock()
+                    resolvedURLs.withLock { urls in
+                        urls[index] = url
+                    }
                 }
                 group.leave()
             }
         }
 
         group.notify(queue: .main) {
-            let resolvedURLs = storage.urls.compactMap { $0 }
+            let urls = resolvedURLs.withLock { urls in
+                urls.compactMap { $0 }
+            }
             Task { @MainActor in
-                completion(resolvedURLs)
+                completion(urls)
             }
         }
     }
 
     nonisolated private static func resolveTemporaryURL(
-        from provider: NSItemProvider,
+        from itemProvider: UncheckedSendableItemProvider,
         typeIdentifier: String?,
         isVideoKind: Bool,
         fallbackExtension: String,
@@ -71,9 +70,9 @@ extension IPadPhotoLibraryPicker {
             return
         }
 
-        let suggestedName = provider.suggestedName
+        let suggestedName = itemProvider.provider.suggestedName
         copyFileRepresentation(
-            from: provider,
+            from: itemProvider.provider,
             typeIdentifier: typeIdentifier,
             suggestedName: suggestedName,
             fallbackExtension: fallbackExtension
@@ -84,7 +83,7 @@ extension IPadPhotoLibraryPicker {
             }
 
             copyInPlaceFileRepresentation(
-                from: provider,
+                from: itemProvider.provider,
                 typeIdentifier: typeIdentifier,
                 suggestedName: suggestedName,
                 fallbackExtension: fallbackExtension
@@ -101,7 +100,7 @@ extension IPadPhotoLibraryPicker {
                 }
 
                 copyDataRepresentation(
-                    from: provider,
+                    from: itemProvider.provider,
                     typeIdentifier: typeIdentifier,
                     suggestedName: suggestedName,
                     fallbackExtension: fallbackExtension,

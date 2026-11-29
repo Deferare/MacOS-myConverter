@@ -41,7 +41,7 @@ struct ConverterInputAreaBackground: View {
 
 struct DropFileView: View {
     let isDropTargeted: Bool
-    let placeholder: String
+    let placeholder: LocalizedStringKey
     let fileDropAreaHeight: CGFloat
     let action: () -> Void
     @State private var hasPushedPointingCursor = false
@@ -63,6 +63,11 @@ struct DropFileView: View {
     }
 
     var body: some View {
+        let titleKey: LocalizedStringKey = isDropTargeted ? "Drop to Import" : placeholder
+        let subtitleKey: LocalizedStringKey = isDropTargeted
+            ? "Release to add the files to this queue"
+            : "Drop files here or click anywhere in this area to browse."
+
         VStack(spacing: 16) {
             Image(systemName: isDropTargeted ? "arrow.down.circle.fill" : "plus.circle.fill")
                 .font(.system(size: 34, weight: .semibold))
@@ -71,13 +76,14 @@ struct DropFileView: View {
                 .padding(24)
                 .glassEffect(decorativeGlass, in: Circle())
                 .scaleEffect(isDropTargeted ? 1.08 : 1.0)
+                .accessibilityHidden(true)
 
             VStack(spacing: 10) {
-                Text(isDropTargeted ? "Drop to Import" : placeholder)
+                Text(titleKey)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.primary)
 
-                Text(isDropTargeted ? "Release to add the files to this queue" : "Drop files here or click anywhere in this area to browse.")
+                Text(subtitleKey)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -101,6 +107,7 @@ struct DropFileView: View {
         .onTapGesture(perform: action)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text("Click to browse for files to convert."))
         .accessibilityAction {
             action()
         }

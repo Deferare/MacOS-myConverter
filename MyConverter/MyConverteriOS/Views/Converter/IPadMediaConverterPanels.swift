@@ -66,10 +66,12 @@ struct IPadEmptySettingsPanel: View {
                         .foregroundStyle(.secondary)
                 }
                 .frame(width: 64, height: 64)
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Conversion Settings")
                         .font(IPadMediaConverterStyle.sectionTitleFont)
+                        .accessibilityAddTraits(.isHeader)
                     Text("Import files to unlock compatible conversion settings.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

@@ -1,0 +1,1078 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld" : {
+
+    },
+    "%lld files converted." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 파일 변환 완료."
+          }
+        }
+      }
+    },
+    "%lld%%" : {
+
+    },
+    "About" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정보"
+          }
+        }
+      }
+    },
+    "Add Files" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 추가"
+          }
+        }
+      }
+    },
+    "Analyzing source compatibility..." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소스 호환성 분석 중..."
+          }
+        }
+      }
+    },
+    "Animated output requires ffmpeg for the selected format." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 포맷으로 애니메이션을 출력하려면 ffmpeg가 필요합니다."
+          }
+        }
+      }
+    },
+    "AOMedia SVT-AV1" : {
+
+    },
+    "App" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱"
+          }
+        }
+      }
+    },
+    "Audio" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오"
+          }
+        }
+      }
+    },
+    "Audio Bit Rate" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 비트레이트"
+          }
+        }
+      }
+    },
+    "Audio Encoder" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 인코더"
+          }
+        }
+      }
+    },
+    "Audio Mode" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 모드"
+          }
+        }
+      }
+    },
+    "Built for fast local media conversion" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "빠른 로컬 미디어 변환을 위해 제작됨"
+          }
+        }
+      }
+    },
+    "Built with SwiftUI & FFmpeg" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SwiftUI 및 FFmpeg로 제작"
+          }
+        }
+      }
+    },
+    "Bundled Audio & Video Codec Libraries" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함된 오디오 및 비디오 코덱 라이브러리"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취소"
+          }
+        }
+      }
+    },
+    "Change" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변경"
+          }
+        }
+      }
+    },
+    "Change Output Folder" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력 폴더 변경"
+          }
+        }
+      }
+    },
+    "Choose" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택"
+          }
+        }
+      }
+    },
+    "Choose media files to import." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가져올 미디어 파일을 선택합니다."
+          }
+        }
+      }
+    },
+    "Choose Output Folder" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력 폴더 선택"
+          }
+        }
+      }
+    },
+    "Clear Files" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 비우기"
+          }
+        }
+      }
+    },
+    "Click to browse for files to convert." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클릭하여 변환할 파일을 선택하세요."
+          }
+        }
+      }
+    },
+    "Completed" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료됨"
+          }
+        }
+      }
+    },
+    "Contact" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연락처"
+          }
+        }
+      }
+    },
+    "Conversion complete." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환이 완료되었습니다."
+          }
+        }
+      }
+    },
+    "Conversion in progress..." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 중..."
+          }
+        }
+      }
+    },
+    "Conversion progress" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 진행률"
+          }
+        }
+      }
+    },
+    "Conversion Settings" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 설정"
+          }
+        }
+      }
+    },
+    "Convert Audio" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 변환"
+          }
+        }
+      }
+    },
+    "Convert Image" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 변환"
+          }
+        }
+      }
+    },
+    "Convert Video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 변환"
+          }
+        }
+      }
+    },
+    "Converting file %lld/%lld..." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 변환 중 (%lld/%lld)..."
+          }
+        }
+      }
+    },
+    "Converting, %lld%%" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 중, %lld%%"
+          }
+        }
+      }
+    },
+    "Custom Kbps (e.g. 5000)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 지정 Kbps (예: 5000)"
+          }
+        }
+      }
+    },
+    "Custom Video Bit Rate" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 지정 비디오 비트레이트"
+          }
+        }
+      }
+    },
+    "Developer" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개발자"
+          }
+        }
+      }
+    },
+    "Developer details, contact, and licensing information." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개발자 정보, 연락처 및 라이선스 안내"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료"
+          }
+        }
+      }
+    },
+    "Drag to reorder or drop more files here." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "드래그하여 순서를 바꾸거나 파일을 더 놓으세요."
+          }
+        }
+      }
+    },
+    "Drop Files Here" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기에 파일을 놓으세요"
+          }
+        }
+      }
+    },
+    "Drop files here or click anywhere in this area to browse." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일을 여기로 끌어다 놓거나 이 영역을 클릭해 선택하세요."
+          }
+        }
+      }
+    },
+    "Drop files here or tap the button above to browse." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일을 여기로 끌어다 놓거나 위 버튼을 탭해 선택하세요."
+          }
+        }
+      }
+    },
+    "Drop to Import" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "놓아서 가져오기"
+          }
+        }
+      }
+    },
+    "FFmpeg" : {
+
+    },
+    "ffmpeg is required to preserve animation." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "애니메이션을 유지하려면 ffmpeg가 필요합니다."
+          }
+        }
+      }
+    },
+    "FFmpeg Project" : {
+
+    },
+    "FFmpeg-iOS" : {
+
+    },
+    "FFmpeg-iOS Package" : {
+
+    },
+    "FFmpeg-iOS-Support Package" : {
+
+    },
+    "Files" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일"
+          }
+        }
+      }
+    },
+    "Frame Rate" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프레임률"
+          }
+        }
+      }
+    },
+    "GNU LGPL v2.1 Text" : {
+
+    },
+    "Image" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지"
+          }
+        }
+      }
+    },
+    "Import files to begin." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작하려면 파일을 가져오세요."
+          }
+        }
+      }
+    },
+    "Import files to unlock compatible conversion settings." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일을 가져오면 호환되는 변환 설정이 표시됩니다."
+          }
+        }
+      }
+    },
+    "LAME Project (LGPL)" : {
+
+    },
+    "License" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이선스"
+          }
+        }
+      }
+    },
+    "License: GNU Lesser General Public License v2.1 or later." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이선스: GNU 약소 일반 공중 사용 허가서(LGPL) v2.1 이상."
+          }
+        }
+      }
+    },
+    "Licenses: GNU LGPL v2+ (LAME) and BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이선스: GNU LGPL v2+(LAME) 및 BSD 2-Clause / 3-Clause(Xiph, WebM, VideoLAN, AOMedia)."
+          }
+        }
+      }
+    },
+    "Media" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미디어"
+          }
+        }
+      }
+    },
+    "MyConverter" : {
+
+    },
+    "No folder selected" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택된 폴더 없음"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열기"
+          }
+        }
+      }
+    },
+    "Open Source Licenses" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오픈소스 라이선스"
+          }
+        }
+      }
+    },
+    "Opens a file picker to add media files." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미디어 파일을 추가할 파일 선택기를 엽니다."
+          }
+        }
+      }
+    },
+    "Opens the converted file in its default app." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환된 파일을 기본 앱으로 엽니다."
+          }
+        }
+      }
+    },
+    "Opens your default mail app." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 메일 앱을 엽니다."
+          }
+        }
+      }
+    },
+    "Output Folder" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력 폴더"
+          }
+        }
+      }
+    },
+    "Output Format" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력 포맷"
+          }
+        }
+      }
+    },
+    "Pending" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대기 중"
+          }
+        }
+      }
+    },
+    "Personal Media Tool" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인용 미디어 변환 도구"
+          }
+        }
+      }
+    },
+    "Photo Library" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 보관함"
+          }
+        }
+      }
+    },
+    "Playback Speed" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재생 속도"
+          }
+        }
+      }
+    },
+    "Please enter an integer greater than 1 for Custom Bitrate (Kbps)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 지정 비트레이트(Kbps)에 1보다 큰 정수를 입력하세요."
+          }
+        }
+      }
+    },
+    "PNG Compression" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG 압축"
+          }
+        }
+      }
+    },
+    "Preserve Animation" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "애니메이션 유지"
+          }
+        }
+      }
+    },
+    "Quality" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품질"
+          }
+        }
+      }
+    },
+    "Ready" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "준비됨"
+          }
+        }
+      }
+    },
+    "Release to add files" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "놓아서 파일 추가"
+          }
+        }
+      }
+    },
+    "Release to add the files to this queue" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "놓으면 변환 대기열에 파일이 추가됩니다"
+          }
+        }
+      }
+    },
+    "Release to add the files to this queue." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "놓으면 변환 대기열에 파일이 추가됩니다."
+          }
+        }
+      }
+    },
+    "Removes all files from the conversion queue." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 대기열에서 모든 파일을 제거합니다."
+          }
+        }
+      }
+    },
+    "Resolution" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해상도"
+          }
+        }
+      }
+    },
+    "Reveals the converted file in Finder." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환된 파일을 Finder에서 표시합니다."
+          }
+        }
+      }
+    },
+    "Sample Rate" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "샘플 레이트"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장됨"
+          }
+        }
+      }
+    },
+    "Select an output folder in Conversion Settings, or choose one after you press Start." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 설정에서 출력 폴더를 선택하거나, 시작을 누른 뒤 선택하세요."
+          }
+        }
+      }
+    },
+    "Selected audio encoder is not available for this format." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 오디오 인코더는 이 포맷에서 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Selected container is not available for this source." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 컨테이너는 이 소스에서 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Selected output folder: %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택된 출력 폴더: %@"
+          }
+        }
+      }
+    },
+    "Selected output format is not available for this source." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 출력 포맷은 이 소스에서 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Selected output settings require ffmpeg. Install ffmpeg or reset advanced options to Auto/Original." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 출력 설정에는 ffmpeg가 필요합니다. ffmpeg를 설치하거나 고급 옵션을 Auto/Original로 되돌리세요."
+          }
+        }
+      }
+    },
+    "Selected video encoder is not available for this format." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 비디오 인코더는 이 포맷에서 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Selects the destination folder for converted files." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환된 파일을 저장할 폴더를 선택합니다."
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder에서 보기"
+          }
+        }
+      }
+    },
+    "Shows bundled open source software licenses." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함된 오픈소스 소프트웨어 라이선스를 표시합니다."
+          }
+        }
+      }
+    },
+    "Skipped" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "건너뜀"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작"
+          }
+        }
+      }
+    },
+    "Starts converting the queued files." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대기열의 파일 변환을 시작합니다."
+          }
+        }
+      }
+    },
+    "Stops the current conversion." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 진행 중인 변환을 중지합니다."
+          }
+        }
+      }
+    },
+    "The bundled ffmpeg binary is validated during build to reject GPL-enabled configurations." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함된 ffmpeg 바이너리는 빌드 과정에서 GPL 활성화 구성을 차단하도록 검증됩니다."
+          }
+        }
+      }
+    },
+    "The iPad and iPhone app uses the FFmpeg-iOS and FFmpeg-iOS-Support packages to invoke FFmpeg in-process." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad 및 iPhone 앱은 FFmpeg를 인프로세스로 호출하기 위해 FFmpeg-iOS 및 FFmpeg-iOS-Support 패키지를 사용합니다."
+          }
+        }
+      }
+    },
+    "The macOS FFmpeg binary statically links LAME (libmp3lame) under LGPL v2+, and BSD-licensed codec libraries including libopus, libogg, libvorbis, libwebp, libvpx, dav1d, and SVT-AV1." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS용 FFmpeg 바이너리는 LGPL v2+ 라이선스의 LAME(libmp3lame)과 BSD 라이선스 코덱 라이브러리(libopus, libogg, libvorbis, libwebp, libvpx, dav1d, SVT-AV1)를 정적 링크합니다."
+          }
+        }
+      }
+    },
+    "This app bundles an LGPL-only FFmpeg 7.1 build with permissive static codec libraries." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱은 LGPL 전용 FFmpeg 7.1 빌드와 허용적 라이선스의 정적 코덱 라이브러리를 포함합니다."
+          }
+        }
+      }
+    },
+    "This format exports only the first frame for animated sources." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 포맷은 애니메이션 소스에서 첫 번째 프레임만 내보냅니다."
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버전"
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버전 %@"
+          }
+        }
+      }
+    },
+    "Video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오"
+          }
+        }
+      }
+    },
+    "Video Bit Rate" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 비트레이트"
+          }
+        }
+      }
+    },
+    "Video Encoder" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 인코더"
+          }
+        }
+      }
+    },
+    "Video Quality" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 품질"
+          }
+        }
+      }
+    },
+    "VideoLAN dav1d" : {
+
+    },
+    "View bundled acknowledgements and license text." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함된 오픈소스 고지 및 라이선스 전문 보기"
+          }
+        }
+      }
+    },
+    "WebM Project (libvpx, libwebp)" : {
+
+    },
+    "Xiph.Org Foundation (Opus, Ogg, Vorbis)" : {
+
+    }
+  },
+  "version" : "1.0"
+}

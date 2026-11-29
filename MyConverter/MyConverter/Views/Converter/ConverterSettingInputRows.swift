@@ -1,15 +1,15 @@
 import SwiftUI
 
 struct ConverterTextFieldRow: View {
-    let title: String
-    let prompt: String
+    let title: LocalizedStringKey
+    let prompt: LocalizedStringKey
     let showsDivider: Bool
     @Binding var text: String
     @Environment(\.converterSettingMetrics) private var metrics
 
     init(
-        _ title: String,
-        prompt: String,
+        _ title: LocalizedStringKey,
+        prompt: LocalizedStringKey,
         showsDivider: Bool = true,
         text: Binding<String>
     ) {
@@ -29,6 +29,7 @@ struct ConverterTextFieldRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(ConverterControlBackground(isDisabled: false))
                 .converterControlFrame(using: metrics)
+                .accessibilityLabel(Text(title))
         }
     }
 }
@@ -76,6 +77,7 @@ struct OutputFolderSelectionRow: View {
                                 .stroke(.white.opacity(0.06), lineWidth: 1)
                         )
                 )
+                .accessibilityHidden(true)
 
             Text(pathText)
                 .font(.subheadline.weight(hasSelection ? .semibold : .medium))
@@ -85,11 +87,19 @@ struct OutputFolderSelectionRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Output Folder"))
+        .accessibilityValue(Text(pathText))
     }
 
     private var chooseButton: some View {
-        Button(action: onChoose) {
-            Text(hasSelection ? "Change" : "Choose")
+        let buttonTitle: LocalizedStringKey = hasSelection ? "Change" : "Choose"
+        let accessibilityLabel: LocalizedStringKey = hasSelection
+            ? "Change Output Folder"
+            : "Choose Output Folder"
+
+        return Button(action: onChoose) {
+            Text(buttonTitle)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(tint)
                 .padding(.horizontal, metrics.chooseButtonHorizontalPadding)
@@ -105,16 +115,18 @@ struct OutputFolderSelectionRow: View {
         }
         .buttonStyle(.plain)
         .frame(maxWidth: metrics.stacksControlsVertically ? .infinity : nil, alignment: .leading)
+        .accessibilityLabel(Text(accessibilityLabel))
+        .accessibilityHint(Text("Selects the destination folder for converted files."))
     }
 }
 
 struct ConverterToggleRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let showsDivider: Bool
     @Binding var isOn: Bool
 
     init(
-        _ title: String,
+        _ title: LocalizedStringKey,
         showsDivider: Bool = true,
         isOn: Binding<Bool>
     ) {

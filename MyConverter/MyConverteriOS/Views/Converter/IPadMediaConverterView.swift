@@ -66,9 +66,12 @@ struct IPadMediaConverterView: View {
                 },
                 importControl: {
                     importSourceControl {
-                        Image(systemName: "plus")
+                        Label("Add Files", systemImage: "plus")
+                            .labelStyle(.iconOnly)
                             .foregroundStyle(toolbarUtilityTint)
                     }
+                    .accessibilityLabel(Text("Add Files"))
+                    .accessibilityHint(Text("Choose media files to import."))
                 }
             )
         }
@@ -76,7 +79,12 @@ struct IPadMediaConverterView: View {
     }
 
     private var emptyInputSection: some View {
-        VStack(spacing: 18) {
+        let titleKey: LocalizedStringKey = isDropTargeted ? "Drop to Import" : "Drop Files Here"
+        let subtitleKey: LocalizedStringKey = isDropTargeted
+            ? "Release to add the files to this queue."
+            : "Drop files here or tap the button above to browse."
+
+        return VStack(spacing: 18) {
             importSourceControl {
                 IPadImportTriggerCircle(
                     tint: kind.liquidGlassTint,
@@ -84,16 +92,14 @@ struct IPadMediaConverterView: View {
                 )
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("Add Files"))
+            .accessibilityHint(Text("Choose media files to import."))
 
             VStack(spacing: 8) {
-                Text(isDropTargeted ? "Drop to Import" : "Drop Files Here")
+                Text(titleKey)
                     .font(.system(size: 23, weight: .bold, design: .rounded))
 
-                Text(
-                    isDropTargeted
-                        ? "Release to add the files to this queue."
-                        : "Drop files here or tap the button above to browse."
-                )
+                Text(subtitleKey)
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

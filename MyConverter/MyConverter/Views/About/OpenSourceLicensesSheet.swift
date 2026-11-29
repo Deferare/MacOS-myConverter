@@ -78,14 +78,15 @@ struct OpenSourceLicensesSheet: View {
 
     @ViewBuilder
     private func licenseSection(
-        title: String,
-        description: String,
-        licenseSummary: String,
-        links: [(label: String, urlString: String)]
+        title: LocalizedStringKey,
+        description: LocalizedStringKey,
+        licenseSummary: LocalizedStringKey,
+        links: [(label: LocalizedStringKey, urlString: String)]
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
 
             Text(description)
                 .font(.body)

@@ -276,13 +276,13 @@ extension ContentViewModel.MediaStateSnapshot {
         if isConverting {
             if totalBatchCount > 1 {
                 let current = max(1, currentBatchIndex)
-                return ("Converting file \(current)/\(totalBatchCount)...", .normal)
+                return (String(localized: "Converting file \(current)/\(totalBatchCount)..."), .normal)
             }
-            return ("Conversion in progress...", .normal)
+            return (String(localized: "Conversion in progress..."), .normal)
         }
 
         if isAnalyzing {
-            return ("Analyzing source compatibility...", .normal)
+            return (String(localized: "Analyzing source compatibility..."), .normal)
         }
 
         if let conversionErrorMessage, !conversionErrorMessage.isEmpty {
@@ -301,7 +301,7 @@ extension ContentViewModel.MediaStateSnapshot {
             return (hintMessage, .warning)
         }
 
-        return ("Ready", .normal)
+        return (String(localized: "Ready"), .normal)
     }
 
     var progressText: String {

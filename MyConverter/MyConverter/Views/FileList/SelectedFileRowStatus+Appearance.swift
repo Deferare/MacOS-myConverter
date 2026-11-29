@@ -97,4 +97,18 @@ extension ContentViewModel.SelectedFileListState.RowStatus {
     var statusAppearance: SelectedFileRowStatusAppearance {
         kind.appearance
     }
+
+    var accessibilityLabel: String {
+        switch self {
+        case .pending:
+            return String(localized: "Pending")
+        case .converting(let progress):
+            let percent = max(0, min(Int((progress * 100).rounded()), 100))
+            return String(localized: "Converting, \(percent)%")
+        case .completed:
+            return String(localized: "Completed")
+        case .skipped:
+            return String(localized: "Skipped")
+        }
+    }
 }

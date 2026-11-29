@@ -26,11 +26,13 @@ struct MediaConverterToolbarContent: ToolbarContent {
                     }
                     .tint(utilityTint)
                     .help("Clear Files")
+                    .accessibilityHint(Text("Removes all files from the conversion queue."))
 
                     Button("Add Files", systemImage: "plus") {
                         onImport()
                     }
                     .tint(utilityTint)
+                    .accessibilityHint(Text("Opens a file picker to add media files."))
                 }
 
                 Button(action: onPrimaryAction) {
@@ -40,6 +42,13 @@ struct MediaConverterToolbarContent: ToolbarContent {
                 .buttonStyle(.borderedProminent)
                 .tint(kind.liquidGlassTint)
                 .disabled(!screenState.isConverting && !screenState.canConvert)
+                .accessibilityHint(
+                    Text(
+                        screenState.isConverting
+                            ? LocalizedStringKey("Stops the current conversion.")
+                            : LocalizedStringKey("Starts converting the queued files.")
+                    )
+                )
             }
         }
     }

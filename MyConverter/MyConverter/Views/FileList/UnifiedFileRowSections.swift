@@ -27,6 +27,7 @@ struct UnifiedFileRowSourceSection: View {
                 borderOpacity: UnifiedFileRowStyle.Metrics.thumbnailBorderOpacity
             )
             .fixedSize()
+            .accessibilityHidden(true)
 
             Text(sourceURL.lastPathComponent)
                 .font(.subheadline.weight(.semibold))
@@ -35,6 +36,7 @@ struct UnifiedFileRowSourceSection: View {
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -85,6 +87,7 @@ struct UnifiedFileRowStatusIndicator: View {
             .font(.callout.weight(.semibold))
             .foregroundStyle(rowStatus.statusAppearance.color)
             .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
+            .accessibilityLabel(rowStatus.accessibilityLabel)
     }
 }
 

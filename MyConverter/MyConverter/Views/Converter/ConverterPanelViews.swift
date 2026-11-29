@@ -36,10 +36,12 @@ struct ConverterSettingsPlaceholder: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 42, height: 42)
                     .glassEffect(.regular.interactive(false), in: Circle())
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Conversion Settings")
                         .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
 
                     Text("Import files to unlock compatible conversion settings.")
                         .font(.subheadline)
@@ -81,6 +83,7 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
                         VStack(alignment: .leading, spacing: 18) {
                             Text("Conversion Settings")
                                 .font(.headline)
+                                .accessibilityAddTraits(.isHeader)
 
                             VStack(spacing: 14) {
                                 formSections
