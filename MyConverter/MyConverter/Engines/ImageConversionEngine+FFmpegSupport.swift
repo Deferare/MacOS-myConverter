@@ -38,10 +38,12 @@ extension ImageConversionEngine {
         if formatID == "org.webmproject.webp" {
             args.append(contentsOf: ["-compression_level", "6"])
             if outputSettings.compressionQuality != nil {
-                if qualityPercent >= 100 {
-                    args.append(contentsOf: ["-lossless", "1"])
-                }
-                args.append(contentsOf: ["-quality", "\(ImageQualityOption.ffmpegWebPQuality(fromPercent: qualityPercent))"])
+                // Keep Best (100%) in high-fidelity lossy mode rather than forcing `-lossless 1`,
+                // which inflates lossy JPEG/GIF inputs by 5-8x.
+                let webpQuality = qualityPercent >= 100
+                    ? 92
+                    : ImageQualityOption.ffmpegWebPQuality(fromPercent: qualityPercent)
+                args.append(contentsOf: ["-quality", "\(webpQuality)"])
             }
             if shouldPreserveAnimation {
                 args.append(contentsOf: ["-loop", "0"])
@@ -66,7 +68,10 @@ extension ImageConversionEngine {
                     let bitrateMbps = max(2, Int((Double(max(1, min(qualityPercent, 100))) * 0.25).rounded()))
                     args.append(contentsOf: ["-b:v", "\(bitrateMbps)M"])
                     #else
-                    args.append(contentsOf: ["-q:v", "\(max(1, min(qualityPercent, 100)))"])
+                    // Map 1..100% into VideoToolbox's practical 38..75 range to avoid -q:v 100 bloat.
+                    let clampedPercent = Double(max(1, min(qualityPercent, 100)))
+                    let vtQuality = Int((38.0 + (clampedPercent / 100.0) * 37.0).rounded())
+                    args.append(contentsOf: ["-q:v", "\(vtQuality)"])
                     #endif
                 } else if selectedCodec == "librav1e" {
                     args.append(contentsOf: ["-qp", "\(ImageQualityOption.ffmpegRav1eQP(fromPercent: qualityPercent))"])
@@ -94,12 +99,10 @@ extension ImageConversionEngine {
                 qualityPercent: qualityPercent,
                 sourceHasAlpha: outputSettings.sourceHasAlpha
             )
+            // Preserve source color primaries/transfer (e.g. Display P3) instead of overriding to bt709.
             args.append(contentsOf: [
                 "-pix_fmt", pixelFormat,
-                "-color_range", "pc",
-                "-colorspace", "bt709",
-                "-color_primaries", "bt709",
-                "-color_trc", "iec61966-2-1"
+                "-color_range", "pc"
             ])
             if formatID == "public.heic" {
                 args.append(contentsOf: ["-tag:v", "hvc1"])

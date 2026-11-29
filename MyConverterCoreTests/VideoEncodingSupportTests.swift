@@ -34,11 +34,13 @@ struct VideoEncodingSupportTests {
     func streamCopyCompatibilityAndHEVCTagging() {
         #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "hevc", toMuxer: "mp4"))
         #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "prores", toMuxer: "mov"))
-        #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "mp4"))
+        #expect(!FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "mp4"))
         #expect(!FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp8", toMuxer: "mp4"))
         #expect(FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "vp9", toMuxer: "webm"))
 
         #expect(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "eac3", toMuxer: "mp4"))
+        #expect(!FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "opus", toMuxer: "mp4"))
+        #expect(!FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "flac", toMuxer: "mp4"))
         #expect(!FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "dts", toMuxer: "mp4"))
         #expect(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "opus", toMuxer: "webm"))
         #expect(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: "aac", toMuxer: "3gp"))
@@ -134,6 +136,34 @@ struct VideoEncodingSupportTests {
             sourceMetadata: highBitRateMaster
         )
         #expect(masterFlags == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "main"])
+    }
+
+    @Test
+    func parseSourceStreamMetadataFallsBackToContainerBitRateAndDetectsAlpha() {
+        let mkvProbe = """
+        Input #0, matroska,webm, from '/tmp/sample.mkv':
+          Duration: 00:05:00.00, start: 0.000000, bitrate: 10200 kb/s
+          Stream #0:0: Video: vp9 (Profile 0), yuva420p(tv, bt709), 3840x2160, 30 fps
+          Stream #0:1: Audio: opus, 48000 Hz, stereo, fltp, 160 kb/s
+        """
+        let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: mkvProbe)
+        #expect(metadata.videoBitRateKbps == 10_040)
+        #expect(metadata.audioBitRateKbps == 160)
+        #expect(metadata.hasAlpha)
+        #expect(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "prores_videotoolbox",
+                preset: .high,
+                sourceMetadata: metadata
+            ) == ["-allow_sw", "1", "-profile:v", "4444"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "prores_ks",
+                preset: .high,
+                sourceMetadata: metadata
+            ) == ["-profile:v", "4"]
+        )
     }
 
     @Test

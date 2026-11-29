@@ -69,9 +69,55 @@ struct AudioEncodingSupportTests {
         )
 
         #expect(value(after: "-q:a", in: args) == "0")
-        #expect(value(after: "-af", in: args) == nil)
+        #expect(
+            value(after: "-af", in: args) ==
+                "aresample=filter_type=kaiser:filter_size=64:phase_shift=10:cutoff=0.97,aformat=sample_rates=8000|11025|12000|16000|22050|24000|32000|44100|48000"
+        )
         #expect(value(after: "-id3v2_version", in: args) == "3")
         #expect(args.contains("0:v:0?"))
+    }
+
+    @Test
+    func mp3AndAC3ClampUnsupportedChannelsSampleRatesAndLowBitRateSources() {
+        #expect(FFmpegAudioEncodingSupport.normalizedSampleRate(96_000, forAudioCodec: "libmp3lame") == 48_000)
+        let surroundToMP3 = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.mkv"],
+            outputURL: URL(filePath: "/tmp/out.mp3", directoryHint: .notDirectory),
+            audioCodec: "libmp3lame",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "mp3",
+            sourceChannelCount: 6
+        )
+        #expect(value(after: "-ac", in: surroundToMP3) == "2")
+
+        let eightChToAC3 = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.mkv"],
+            outputURL: URL(filePath: "/tmp/out.ac3", directoryHint: .notDirectory),
+            audioCodec: "ac3",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "ac3",
+            sourceChannelCount: 8
+        )
+        #expect(value(after: "-ac", in: eightChToAC3) == "6")
+
+        let voiceMemoToMP3 = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/voice.m4a"],
+            outputURL: URL(filePath: "/tmp/voice.mp3", directoryHint: .notDirectory),
+            audioCodec: "libmp3lame",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "mp3",
+            sourceChannelCount: 1,
+            sourceAudioBitRateKbps: 64,
+            sourceAudioCodec: "aac"
+        )
+        #expect(value(after: "-b:a", in: voiceMemoToMP3) == "80k")
+        #expect(value(after: "-q:a", in: voiceMemoToMP3) == nil)
     }
 
     @Test(arguments: ["wav", "adts", "caf", "ogg", "opus"])

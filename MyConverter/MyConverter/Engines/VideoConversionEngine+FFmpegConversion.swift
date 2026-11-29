@@ -48,15 +48,10 @@ extension VideoConversionEngine {
         try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
         try await withStagedFFmpegInput(for: inputURL, stagedInputLease: stagedInputLease) { stagedInputURL in
-            let sourceMetadata: FFmpegSourceStreamMetadata?
-            if outputSettings.containerFormat.usesGIFPalettePipeline {
-                sourceMetadata = nil
-            } else {
-                sourceMetadata = await probeSourceStreamMetadata(
-                    runtime: runtime,
-                    inputURL: stagedInputURL
-                )
-            }
+            let sourceMetadata = await probeSourceStreamMetadata(
+                runtime: runtime,
+                inputURL: stagedInputURL
+            )
 
             let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
                 preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
@@ -310,6 +305,8 @@ extension VideoConversionEngine {
                         availableMuxers: introspection.muxers,
                         sourceChannelCount: sourceMetadata?.audioChannelCount,
                         sourceSampleFormat: sourceMetadata?.audioSampleFormat,
+                        sourceAudioBitRateKbps: sourceMetadata?.audioBitRateKbps,
+                        sourceAudioCodec: sourceMetadata?.audioCodec,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: onProgress
                     )

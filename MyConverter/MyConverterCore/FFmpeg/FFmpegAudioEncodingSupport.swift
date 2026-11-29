@@ -37,9 +37,9 @@ enum FFmpegAudioEncodingSupport {
             return validAC3Rates.contains(sampleRate) ? sampleRate : 48000
         }
 
-        if codec == "aac_at" {
-            let validCoreAudioAACRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000]
-            return validCoreAudioAACRates.contains(sampleRate) ? sampleRate : 48000
+        if codec == "aac_at" || codec == "libmp3lame" || codec == "mp3" {
+            let validStandardRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000]
+            return validStandardRates.contains(sampleRate) ? sampleRate : 48000
         }
 
         return sampleRate
@@ -50,8 +50,8 @@ enum FFmpegAudioEncodingSupport {
     ) -> String? {
         guard let codec = audioCodec?.lowercased() else { return nil }
         switch codec {
-        case "aac_at":
-            // CoreAudio AAC LC supports up to 48 kHz; keep 44.1/48 kHz untouched while clamping Hi-Res (88.2/96/192 kHz).
+        case "aac_at", "libmp3lame", "mp3":
+            // CoreAudio AAC LC and MP3 support up to 48 kHz; keep <=48 kHz untouched while clamping Hi-Res (88.2/96/192 kHz).
             return "8000|11025|12000|16000|22050|24000|32000|44100|48000"
         case "libopus", "opus":
             return "8000|12000|16000|24000|48000"
@@ -60,6 +60,38 @@ enum FFmpegAudioEncodingSupport {
         default:
             return nil
         }
+    }
+
+    nonisolated static func clampedChannelCount(
+        _ requestedChannels: Int?,
+        forAudioCodec audioCodec: String?,
+        sourceChannelCount: Int? = nil
+    ) -> Int? {
+        guard let codec = audioCodec?.lowercased() else {
+            return (requestedChannels ?? 0) > 0 ? requestedChannels : nil
+        }
+        let maxChannels: Int?
+        switch codec {
+        case "libmp3lame", "mp3":
+            maxChannels = 2
+        case "ac3":
+            maxChannels = 6
+        default:
+            maxChannels = nil
+        }
+
+        if let requestedChannels, requestedChannels > 0 {
+            if let maxChannels {
+                return min(requestedChannels, maxChannels)
+            }
+            return requestedChannels
+        }
+
+        if let maxChannels, let sourceChannelCount, sourceChannelCount > maxChannels {
+            return maxChannels
+        }
+
+        return nil
     }
 
     nonisolated private static let sixteenBitPCMCodecs: Set<String> = [
@@ -100,45 +132,75 @@ enum FFmpegAudioEncodingSupport {
 
     nonisolated static func defaultQualityArguments(
         forAudioCodec audioCodec: String?,
-        channelCount: Int? = nil
+        channelCount: Int? = nil,
+        sourceAudioBitRateKbps: Double? = nil,
+        sourceAudioCodec: String? = nil
     ) -> [String] {
         guard let codec = audioCodec?.lowercased() else { return [] }
         let effectiveChannels = channelCount ?? 2
+        let cappedLossyBitRateKbps: Int?
+        if let sourceAudioBitRateKbps,
+           sourceAudioBitRateKbps.isFinite,
+           sourceAudioBitRateKbps > 0,
+           !isLosslessAudioCodec(sourceAudioCodec) {
+            let lowThreshold = effectiveChannels <= 1 ? 128.0 : 192.0
+            if sourceAudioBitRateKbps <= lowThreshold {
+                let floorKbps = effectiveChannels <= 1 ? 64.0 : 96.0
+                cappedLossyBitRateKbps = Int(max(floorKbps, (sourceAudioBitRateKbps * 1.25).rounded()))
+            } else {
+                cappedLossyBitRateKbps = nil
+            }
+        } else {
+            cappedLossyBitRateKbps = nil
+        }
+
         switch codec {
         case "aac_at":
+            if let cappedLossyBitRateKbps {
+                return ["-b:a", "\(min(cappedLossyBitRateKbps, 256))k"]
+            }
             // Activates Apple AudioToolbox True VBR at perceptually transparent quality (~256+ kbps stereo; scales automatically with channels).
             return ["-q:a", "1"]
         case "aac":
-            let bitrate: String
+            let defaultKbps: Int
             if effectiveChannels <= 1 {
-                bitrate = "192k"
+                defaultKbps = 192
             } else if effectiveChannels <= 2 {
-                bitrate = "320k"
+                defaultKbps = 320
             } else {
-                bitrate = "512k"
+                defaultKbps = 512
             }
-            return ["-b:a", bitrate]
+            let bitrate = cappedLossyBitRateKbps.map { min($0, defaultKbps) } ?? defaultKbps
+            return ["-b:a", "\(bitrate)k"]
         case "libmp3lame":
+            if let cappedLossyBitRateKbps {
+                return ["-b:a", "\(min(cappedLossyBitRateKbps, 256))k"]
+            }
             // Activates LAME V0 VBR (~245 kbps stereo), the highest VBR quality tier in LAME.
             return ["-q:a", "0"]
         case "libopus", "opus":
-            let bitrate: String
+            let defaultKbps: Int
             if effectiveChannels <= 1 {
-                bitrate = "160k"
+                defaultKbps = 160
             } else if effectiveChannels <= 2 {
-                bitrate = "256k"
+                defaultKbps = 256
             } else if effectiveChannels <= 6 {
-                bitrate = "448k"
+                defaultKbps = 448
             } else {
-                bitrate = "512k"
+                defaultKbps = 512
             }
-            return ["-vbr", "on", "-compression_level", "10", "-b:a", bitrate]
+            let bitrate = cappedLossyBitRateKbps.map { min($0, defaultKbps) } ?? defaultKbps
+            return ["-vbr", "on", "-compression_level", "10", "-b:a", "\(bitrate)k"]
         case "libvorbis":
+            if let cappedLossyBitRateKbps {
+                return ["-b:a", "\(min(cappedLossyBitRateKbps, 256))k"]
+            }
             // Vorbis quality 8 (~256 kbps VBR stereo; scales automatically with channels).
             return ["-q:a", "8"]
         case "ac3", "eac3":
-            let bitrate = effectiveChannels >= 3 ? "640k" : "384k"
-            return ["-b:a", bitrate]
+            let defaultKbps = effectiveChannels >= 3 ? 640 : 384
+            let bitrate = cappedLossyBitRateKbps.map { min($0, defaultKbps) } ?? defaultKbps
+            return ["-b:a", "\(bitrate)k"]
         default:
             return []
         }
@@ -163,7 +225,7 @@ enum FFmpegAudioEncodingSupport {
 
         switch muxer {
         case "mp4":
-            return ["aac", "alac", "mp3", "ac3", "eac3", "flac", "opus"].contains(codec)
+            return ["aac", "alac", "mp3", "ac3", "eac3"].contains(codec)
         case "ipod":
             return ["aac", "alac"].contains(codec)
         case "mov":
@@ -266,7 +328,9 @@ enum FFmpegAudioEncodingSupport {
         channels: Int?,
         audioBitRateKbps: Int?,
         sourceChannelCount: Int? = nil,
-        sourceSampleFormat: String? = nil
+        sourceSampleFormat: String? = nil,
+        sourceAudioBitRateKbps: Double? = nil,
+        sourceAudioCodec: String? = nil
     ) {
         if audioCodec?.lowercased() == "copy" {
             args.append(contentsOf: ["-c:a", "copy"])
@@ -290,18 +354,25 @@ enum FFmpegAudioEncodingSupport {
             args.append(contentsOf: ["-ar", "\(effectiveSampleRate)"])
         }
 
-        if let channels, channels > 0 {
-            args.append(contentsOf: ["-ac", "\(channels)"])
+        let resolvedChannels = clampedChannelCount(
+            channels,
+            forAudioCodec: audioCodec,
+            sourceChannelCount: sourceChannelCount
+        )
+        if let resolvedChannels {
+            args.append(contentsOf: ["-ac", "\(resolvedChannels)"])
         }
 
         if let audioBitRateKbps, audioBitRateKbps > 0 {
             args.append(contentsOf: ["-b:a", "\(audioBitRateKbps)k"])
         } else {
-            let effectiveChannelCount = (channels != nil && (channels ?? 0) > 0) ? channels : sourceChannelCount
+            let effectiveChannelCount = resolvedChannels ?? sourceChannelCount
             args.append(
                 contentsOf: defaultQualityArguments(
                     forAudioCodec: audioCodec,
-                    channelCount: effectiveChannelCount
+                    channelCount: effectiveChannelCount,
+                    sourceAudioBitRateKbps: sourceAudioBitRateKbps,
+                    sourceAudioCodec: sourceAudioCodec
                 )
             )
         }
@@ -317,7 +388,9 @@ enum FFmpegAudioEncodingSupport {
         resolvedMuxer: String?,
         includeAttachedPicture: Bool = true,
         sourceChannelCount: Int? = nil,
-        sourceSampleFormat: String? = nil
+        sourceSampleFormat: String? = nil,
+        sourceAudioBitRateKbps: Double? = nil,
+        sourceAudioCodec: String? = nil
     ) -> [String] {
         var args = baseArguments
         let shouldMapAttachedPicture =
@@ -345,7 +418,9 @@ enum FFmpegAudioEncodingSupport {
             channels: channels,
             audioBitRateKbps: audioBitRateKbps,
             sourceChannelCount: sourceChannelCount,
-            sourceSampleFormat: sourceSampleFormat
+            sourceSampleFormat: sourceSampleFormat,
+            sourceAudioBitRateKbps: sourceAudioBitRateKbps,
+            sourceAudioCodec: sourceAudioCodec
         )
 
         if shouldMapAttachedPicture {

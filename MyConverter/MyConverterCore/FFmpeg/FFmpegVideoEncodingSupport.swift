@@ -14,6 +14,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let audioCodec: String?
     let audioSampleFormat: String?
     let audioChannelCount: Int?
+    let audioBitRateKbps: Double?
     let pixelFormat: String?
     let colorRange: String?
     let colorSpace: String?
@@ -29,6 +30,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         audioCodec: String? = nil,
         audioSampleFormat: String? = nil,
         audioChannelCount: Int? = nil,
+        audioBitRateKbps: Double? = nil,
         pixelFormat: String? = nil,
         colorRange: String? = nil,
         colorSpace: String? = nil,
@@ -43,6 +45,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.audioCodec = audioCodec
         self.audioSampleFormat = audioSampleFormat
         self.audioChannelCount = audioChannelCount
+        self.audioBitRateKbps = audioBitRateKbps
         self.pixelFormat = pixelFormat
         self.colorRange = colorRange
         self.colorSpace = colorSpace
@@ -64,6 +67,13 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         return pix.contains("10le") || pix.contains("10be") || pix.contains("p010")
             || pix.contains("12le") || pix.contains("12be") || pix.contains("p012")
             || pix.contains("16le") || pix.contains("16be")
+    }
+
+    nonisolated var hasAlpha: Bool {
+        guard let pix = pixelFormat?.lowercased() else { return false }
+        return pix.contains("yuva") || pix.contains("rgba") || pix.contains("bgra")
+            || pix.contains("argb") || pix.contains("abgr") || pix.contains("gbrap")
+            || pix.contains("ayuv") || pix.hasPrefix("ya8") || pix.hasPrefix("ya16")
     }
 
     nonisolated var hasEvenDimensions: Bool {
@@ -94,6 +104,7 @@ enum FFmpegVideoEncodingSupport {
         var audioCodec: String?
         var audioSampleFormat: String?
         var audioChannelCount: Int?
+        var audioBitRateKbps: Double?
         var pixelFormat: String?
         var colorRange: String?
         var colorSpace: String?
@@ -103,10 +114,18 @@ enum FFmpegVideoEncodingSupport {
         var height: Int?
         var frameRate: Double?
         var videoBitRateKbps: Double?
+        var containerBitRateKbps: Double?
 
         let lines = probeOutput.split(whereSeparator: \.isNewline)
         for rawLine in lines {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if containerBitRateKbps == nil, line.hasPrefix("Duration:"),
+               let bitrateRange = line.range(of: "bitrate:") {
+                let detail = String(line[bitrateRange.upperBound...]).trimmingCharacters(in: .whitespaces)
+                if let kbps = parseBitRateKbpsToken(in: detail) {
+                    containerBitRateKbps = kbps
+                }
+            }
             guard line.contains("Stream #") else { continue }
             if line.localizedCaseInsensitiveContains("(attached pic)") {
                 continue
@@ -183,7 +202,18 @@ enum FFmpegVideoEncodingSupport {
                         audioSampleFormat = parsedSample
                     }
                 }
+                for segment in segments.dropFirst(2) {
+                    if audioBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
+                        audioBitRateKbps = kbps
+                    }
+                }
             }
+        }
+
+        // MKV/WebM streams often omit per-stream video bitrate; fall back to container bitrate minus audio.
+        if videoBitRateKbps == nil, videoCodec != nil, let containerBitRateKbps {
+            let estimatedAudioKbps = audioBitRateKbps ?? (audioCodec != nil ? 192.0 : 0.0)
+            videoBitRateKbps = max(100.0, containerBitRateKbps - estimatedAudioKbps)
         }
 
         return FFmpegSourceStreamMetadata(
@@ -191,6 +221,7 @@ enum FFmpegVideoEncodingSupport {
             audioCodec: audioCodec,
             audioSampleFormat: audioSampleFormat,
             audioChannelCount: audioChannelCount,
+            audioBitRateKbps: audioBitRateKbps,
             pixelFormat: pixelFormat,
             colorRange: colorRange,
             colorSpace: colorSpace,
@@ -214,7 +245,8 @@ enum FFmpegVideoEncodingSupport {
 
         switch muxer {
         case "mp4":
-            return ["h264", "hevc", "av1", "vp9", "mpeg4", "mpeg2video"].contains(codec)
+            // Exclude VP9 from MP4 stream copy so WebM->MP4 transcodes to Apple-playable H.264/HEVC.
+            return ["h264", "hevc", "av1", "mpeg4", "mpeg2video"].contains(codec)
         case "mov":
             return ["h264", "hevc", "prores", "mpeg4", "mjpeg", "mpeg2video"].contains(codec)
         case "ipod":
@@ -249,7 +281,8 @@ enum FFmpegVideoEncodingSupport {
 
         switch muxer {
         case "mp4":
-            return ["aac", "alac", "mp3", "ac3", "eac3", "flac", "opus"].contains(codec)
+            // Keep MP4 stream copy restricted to Apple QuickTime/iOS-compatible audio codecs.
+            return ["aac", "alac", "mp3", "ac3", "eac3"].contains(codec)
         case "mov":
             return ["aac", "alac", "mp3", "ac3", "eac3"].contains(codec) || codec.hasPrefix("pcm_")
         case "ipod":
@@ -423,10 +456,14 @@ enum FFmpegVideoEncodingSupport {
 
         if codec == "prores_videotoolbox" {
             let profile: String
-            switch preset {
-            case .best: profile = "hq"
-            case .high, .balanced: profile = "standard"
-            case .compact: profile = "lt"
+            if sourceMetadata?.hasAlpha == true {
+                profile = "4444"
+            } else {
+                switch preset {
+                case .best: profile = "hq"
+                case .high, .balanced: profile = "standard"
+                case .compact: profile = "lt"
+                }
             }
             #if os(iOS)
             return ["-profile:v", profile]
@@ -437,10 +474,14 @@ enum FFmpegVideoEncodingSupport {
 
         if codec == "prores_ks" || codec == "prores_aw" || codec == "prores" {
             let profileIndex: String
-            switch preset {
-            case .best: profileIndex = "3"
-            case .high, .balanced: profileIndex = "2"
-            case .compact: profileIndex = "1"
+            if sourceMetadata?.hasAlpha == true {
+                profileIndex = "4"
+            } else {
+                switch preset {
+                case .best: profileIndex = "3"
+                case .high, .balanced: profileIndex = "2"
+                case .compact: profileIndex = "1"
+                }
             }
             return ["-profile:v", profileIndex]
         }

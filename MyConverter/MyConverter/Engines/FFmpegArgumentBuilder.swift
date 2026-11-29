@@ -36,7 +36,9 @@ extension FFmpegArgumentBuilder {
         channels: Int?,
         audioBitRateKbps: Int?,
         sourceChannelCount: Int? = nil,
-        sourceSampleFormat: String? = nil
+        sourceSampleFormat: String? = nil,
+        sourceAudioBitRateKbps: Double? = nil,
+        sourceAudioCodec: String? = nil
     ) {
         FFmpegAudioEncodingSupport.appendSharedAudioEncodingArguments(
             &args,
@@ -45,7 +47,9 @@ extension FFmpegArgumentBuilder {
             channels: channels,
             audioBitRateKbps: audioBitRateKbps,
             sourceChannelCount: sourceChannelCount,
-            sourceSampleFormat: sourceSampleFormat
+            sourceSampleFormat: sourceSampleFormat,
+            sourceAudioBitRateKbps: sourceAudioBitRateKbps,
+            sourceAudioCodec: sourceAudioCodec
         )
     }
 
@@ -98,7 +102,9 @@ extension FFmpegArgumentBuilder {
         availableMuxers: Set<String>? = nil,
         includeAttachedPicture: Bool = true,
         sourceChannelCount: Int? = nil,
-        sourceSampleFormat: String? = nil
+        sourceSampleFormat: String? = nil,
+        sourceAudioBitRateKbps: Double? = nil,
+        sourceAudioCodec: String? = nil
     ) -> [String] {
         let resolvedMuxer = resolveMuxer(
             preferred: settings.containerFormat.preferredFFmpegMuxer,
@@ -115,7 +121,9 @@ extension FFmpegArgumentBuilder {
             resolvedMuxer: resolvedMuxer,
             includeAttachedPicture: includeAttachedPicture,
             sourceChannelCount: sourceChannelCount,
-            sourceSampleFormat: sourceSampleFormat
+            sourceSampleFormat: sourceSampleFormat,
+            sourceAudioBitRateKbps: sourceAudioBitRateKbps,
+            sourceAudioCodec: sourceAudioCodec
         )
     }
 }

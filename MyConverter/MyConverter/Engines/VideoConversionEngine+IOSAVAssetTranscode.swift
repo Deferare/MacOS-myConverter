@@ -99,12 +99,13 @@ extension VideoConversionEngine {
 
         let preservesHDR = sourceIsHDR && videoCodecType == .hevc
         let preservesTenBit = sourceIsTenBit && videoCodecType == .hevc
+        let needsHDRToSDRToneMap = sourceIsHDR && !preservesHDR
         let targetFPS = outputSettings.frameRate.flatMap { $0 > 0 ? $0 : nil }
         let sourceFPS: Double? = nominalFrameRate > 0 ? Double(nominalFrameRate) : nil
         let effectiveFPS = Double(targetFPS ?? 0) > 0
             ? Double(targetFPS!)
             : (sourceFPS ?? 30.0)
-        let usesVideoComposition = targetFPS != nil
+        let usesVideoComposition = targetFPS != nil || needsHDRToSDRToneMap
 
         let orientedSize = computeOrientedSize(
             naturalSize: naturalSize,
@@ -172,13 +173,19 @@ extension VideoConversionEngine {
         ]
 
         let videoReaderOutput: AVAssetReaderOutput
-        if let targetFPS {
+        if usesVideoComposition {
             let composition = AVMutableVideoComposition()
-            composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(targetFPS))
+            let compositionFPS = targetFPS ?? max(1, Int(effectiveFPS.rounded()))
+            composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(compositionFPS))
             composition.renderSize = CGSize(
                 width: encodedDimensions.width,
                 height: encodedDimensions.height
             )
+            if needsHDRToSDRToneMap {
+                composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+                composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+                composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+            }
 
             let instruction = AVMutableVideoCompositionInstruction()
             let fullDuration = (try? await asset.load(.duration)) ?? CMTime(

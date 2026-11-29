@@ -35,7 +35,8 @@ extension FFmpegArgumentBuilder {
             return makeGIFArguments(
                 inputURL: inputURL,
                 outputURL: outputURL,
-                settings: settings
+                settings: settings,
+                sourceMetadata: sourceMetadata
             )
         }
 
@@ -75,9 +76,14 @@ extension FFmpegArgumentBuilder {
 
         args.append(contentsOf: ["-map", "0:V:0"])
         if settings.containerFormat.supportsAudioTrack {
-            args.append(contentsOf: ["-map", "0:a:0?"])
+            args.append(contentsOf: ["-map", "0:a?"])
         }
-        args.append(contentsOf: ["-sn", "-map_metadata", "0"])
+        if resolvedMuxer?.lowercased() == "matroska" {
+            args.append(contentsOf: ["-map", "0:s?", "-c:s", "copy"])
+        } else {
+            args.append("-sn")
+        }
+        args.append(contentsOf: ["-map_metadata", "0"])
 
         if let videoCodec {
             args.append(contentsOf: ["-c:v", videoCodec])
@@ -119,12 +125,23 @@ extension FFmpegArgumentBuilder {
                 settings: settings,
                 audioCodec: audioCodec,
                 sourceChannelCount: sourceMetadata?.audioChannelCount,
-                sourceSampleFormat: sourceMetadata?.audioSampleFormat
+                sourceSampleFormat: sourceMetadata?.audioSampleFormat,
+                sourceAudioBitRateKbps: sourceMetadata?.audioBitRateKbps,
+                sourceAudioCodec: sourceMetadata?.audioCodec
             )
         }
 
         if !isVideoStreamCopy {
-            if preservesHDR {
+            let normalizedVideoCodec = videoCodec?.lowercased()
+            let preservesProResAlpha = sourceMetadata?.hasAlpha == true
+                && (normalizedVideoCodec == "prores_videotoolbox"
+                    || normalizedVideoCodec == "prores_ks"
+                    || normalizedVideoCodec == "prores_aw"
+                    || normalizedVideoCodec == "prores")
+            if preservesProResAlpha {
+                let alphaPixFmt = normalizedVideoCodec == "prores_videotoolbox" ? "bgra" : "yuva444p10le"
+                args.append(contentsOf: ["-pix_fmt", alphaPixFmt])
+            } else if preservesHDR {
                 if let hdrPixFmt = FFmpegVideoEncodingSupport.tenBitHDRPixelFormat(forVideoCodec: videoCodec) {
                     args.append(contentsOf: ["-pix_fmt", hdrPixFmt])
                 }
@@ -305,7 +322,9 @@ extension FFmpegArgumentBuilder {
         settings: VideoOutputSettings,
         audioCodec: String?,
         sourceChannelCount: Int?,
-        sourceSampleFormat: String?
+        sourceSampleFormat: String?,
+        sourceAudioBitRateKbps: Double?,
+        sourceAudioCodec: String?
     ) {
         if !settings.containerFormat.supportsAudioTrack {
             args.append("-an")
@@ -319,16 +338,19 @@ extension FFmpegArgumentBuilder {
             channels: settings.audioChannels,
             audioBitRateKbps: settings.audioBitRateKbps,
             sourceChannelCount: sourceChannelCount,
-            sourceSampleFormat: sourceSampleFormat
+            sourceSampleFormat: sourceSampleFormat,
+            sourceAudioBitRateKbps: sourceAudioBitRateKbps,
+            sourceAudioCodec: sourceAudioCodec
         )
     }
 
     nonisolated static func makeGIFPaletteGenerationArguments(
         inputURL: URL,
         paletteURL: URL,
-        settings: VideoOutputSettings
+        settings: VideoOutputSettings,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil
     ) -> [String] {
-        let baseFilter = makeGIFBaseFilter(settings: settings)
+        let baseFilter = makeGIFBaseFilter(settings: settings, sourceMetadata: sourceMetadata)
         let paletteFilter = baseFilter.map { "\($0),palettegen=stats_mode=diff" }
             ?? "palettegen=stats_mode=diff"
 
@@ -350,9 +372,10 @@ extension FFmpegArgumentBuilder {
         inputURL: URL,
         paletteURL: URL,
         outputURL: URL,
-        settings: VideoOutputSettings
+        settings: VideoOutputSettings,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil
     ) -> [String] {
-        let baseFilter = makeGIFBaseFilter(settings: settings)
+        let baseFilter = makeGIFBaseFilter(settings: settings, sourceMetadata: sourceMetadata)
         let complexFilter = baseFilter.map {
             "[0:V:0]\($0)[v];[v][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
         } ?? "[0:V:0][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
@@ -369,7 +392,10 @@ extension FFmpegArgumentBuilder {
         return args
     }
 
-    nonisolated private static func makeGIFBaseFilter(settings: VideoOutputSettings) -> String? {
+    nonisolated private static func makeGIFBaseFilter(
+        settings: VideoOutputSettings,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil
+    ) -> String? {
         var filterParts: [String] = []
         if let speed = settings.gifPlaybackSpeed,
            speed.isFinite,
@@ -378,11 +404,15 @@ extension FFmpegArgumentBuilder {
             filterParts.append("setpts=(PTS-STARTPTS)/\(speed)")
         }
         if let fps = settings.frameRate {
-            filterParts.append("fps=\(max(1, fps))")
+            filterParts.append("fps=\(max(1, min(fps, 50)))")
+        } else if (sourceMetadata?.frameRate ?? 30.0) > 20.0 {
+            // GIF frame delays use 10ms ticks and degrade above ~20fps; cap Original high-FPS sources.
+            filterParts.append("fps=20")
         }
-        if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
-            let longEdge = max(dimensions.width, dimensions.height)
-            let shortEdge = min(dimensions.width, dimensions.height)
+        let resolvedDimensions = settings.resolution ?? (width: 1280, height: 1280)
+        if resolvedDimensions.width > 0, resolvedDimensions.height > 0 {
+            let longEdge = max(resolvedDimensions.width, resolvedDimensions.height)
+            let shortEdge = min(resolvedDimensions.width, resolvedDimensions.height)
             let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
             let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
             filterParts.append("scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos")
@@ -394,9 +424,10 @@ extension FFmpegArgumentBuilder {
     nonisolated private static func makeGIFArguments(
         inputURL: URL,
         outputURL: URL,
-        settings: VideoOutputSettings
+        settings: VideoOutputSettings,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil
     ) -> [String] {
-        let baseFilter = makeGIFBaseFilter(settings: settings) ?? "null"
+        let baseFilter = makeGIFBaseFilter(settings: settings, sourceMetadata: sourceMetadata) ?? "null"
         let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 
         var args = makeBaseArguments(inputURL: inputURL)

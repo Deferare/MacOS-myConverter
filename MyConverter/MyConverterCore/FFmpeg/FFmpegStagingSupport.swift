@@ -44,7 +44,7 @@ enum FFmpegStagingSupport {
         makeError: (Int32, String) -> Error,
         operation: (URL) async throws -> T
     ) async throws -> T {
-        let lease = try acquireLease(for: inputURL, makeError: makeError)
+        let lease = try await acquireLeaseAsync(for: inputURL, makeError: makeError)
         defer {
             releaseLease(lease)
         }
@@ -77,6 +77,44 @@ extension FFmpegStagingSupport {
         let lease: StagedInputLease
         var referenceCount: Int
         let retainedSecurityScopedURL: URL?
+    }
+
+    nonisolated static func acquireLeaseAsync(
+        for inputURL: URL,
+        makeError: (Int32, String) -> Error
+    ) async throws -> StagedInputLease {
+        let cacheKey = makeCacheKey(for: inputURL)
+        let acquisition = leaseStore.withLock { store -> LeaseAcquisition in
+            if var active = store.activeLeases[cacheKey] {
+                active.referenceCount += 1
+                store.activeLeases[cacheKey] = active
+                return .active(active.lease)
+            }
+
+            if let existing = store.inFlightLeases[cacheKey] {
+                existing.waiterCount += 1
+                return .wait(existing)
+            }
+
+            let created = InFlightLease()
+            store.inFlightLeases[cacheKey] = created
+            return .create(created)
+        }
+
+        switch acquisition {
+        case .active(let lease):
+            PerformanceSignpost.event("FFmpegStageReuse", message: inputURL.lastPathComponent)
+            return lease
+        case .wait(let inFlight):
+            return try await waitForLeaseAsync(inFlight, cacheKey: cacheKey, sourceURL: inputURL)
+        case .create(let inFlight):
+            return try createLease(
+                inFlight,
+                cacheKey: cacheKey,
+                inputURL: inputURL,
+                makeError: makeError
+            )
+        }
     }
 
     nonisolated static func acquireLease(
@@ -171,6 +209,31 @@ extension FFmpegStagingSupport {
     nonisolated static func makeCacheKey(for inputURL: URL) -> String {
         SecurityScopedResourceAccess.withAccess(to: inputURL) {
             OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
+    }
+
+    nonisolated static func waitForLeaseAsync(
+        _ inFlight: InFlightLease,
+        cacheKey _: String,
+        sourceURL: URL
+    ) async throws -> StagedInputLease {
+        try await withCheckedThrowingContinuation { continuation in
+            inFlight.group.notify(queue: DispatchQueue.global(qos: .userInitiated)) {
+                let resolvedResult: Result<StagedInputLease, Error>? = leaseStore.withLock { _ in
+                    inFlight.result
+                }
+                if let resolvedResult {
+                    switch resolvedResult {
+                    case .success(let lease):
+                        PerformanceSignpost.event("FFmpegStageReuse", message: sourceURL.lastPathComponent)
+                        continuation.resume(returning: lease)
+                    case .failure(let error):
+                        continuation.resume(throwing: error)
+                    }
+                } else {
+                    continuation.resume(throwing: makeInFlightResolutionError(for: sourceURL))
+                }
+            }
         }
     }
 
