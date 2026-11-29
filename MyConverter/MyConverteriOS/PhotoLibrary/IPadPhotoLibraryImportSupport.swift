@@ -25,7 +25,7 @@ extension IPadPhotoLibraryPicker {
     ) {
         let group = DispatchGroup()
         let resolvedURLs = Mutex<[URL?]>(Array(repeating: nil, count: results.count))
-        let isVideoKind = kind == .video
+        let isVideoKind = kind == .video || kind == .audio
         let fallbackExtension = kind.temporaryImportFallbackFileExtension
 
         for (index, result) in results.enumerated() {

@@ -274,10 +274,15 @@ extension ContentViewModel.MediaKind {
             preferredImportTypes: { mkvType in
                 [.audio, .movie, .video, .audiovisualContent, mkvType].compactMap { $0 }
             },
-            availableImportSources: [.files],
-            photoLibraryFilter: .none,
-            preferredPhotoLibraryItemTypeIdentifiers: [UTType.audio.identifier],
-            temporaryImportFallbackFileExtension: "m4a"
+            availableImportSources: [.files, .photoLibrary],
+            photoLibraryFilter: .videos,
+            preferredPhotoLibraryItemTypeIdentifiers: [
+                UTType.movie.identifier,
+                UTType.video.identifier,
+                UTType.audiovisualContent.identifier,
+                UTType.audio.identifier
+            ],
+            temporaryImportFallbackFileExtension: "mov"
         )
     ]
 
