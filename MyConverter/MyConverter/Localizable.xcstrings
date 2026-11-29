@@ -5228,48 +5228,48 @@
         }
       }
     },
-    "Licenses: GNU LGPL v2+ (LAME) and BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia)." : {
+    "Licenses: GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia), and WTFPL (zimg)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lizenzen: GNU LGPL v2+ (LAME) und BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia)."
+            "value" : "Lizenzen: GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia) und WTFPL (zimg)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Licencias: GNU LGPL v2+ (LAME) y BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia)."
+            "value" : "Licencias: GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia) y WTFPL (zimg)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Licences : GNU LGPL v2+ (LAME) et BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia)."
+            "value" : "Licences : GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia) et WTFPL (zimg)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ライセンス: GNU LGPL v2+ (LAME) および BSD 2-Clause / 3-Clause (Xiph、WebM、VideoLAN、AOMedia)。"
+            "value" : "ライセンス: GNU LGPL v2+ (LAME)、BSD 2-Clause / 3-Clause (Xiph、WebM、VideoLAN、AOMedia)、および WTFPL (zimg)。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "라이선스: GNU LGPL v2+(LAME) 및 BSD 2-Clause / 3-Clause(Xiph, WebM, VideoLAN, AOMedia)."
+            "value" : "라이선스: GNU LGPL v2+(LAME), BSD 2-Clause / 3-Clause(Xiph, WebM, VideoLAN, AOMedia) 및 WTFPL(zimg)."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "许可证：GNU LGPL v2+ (LAME) 与 BSD 2-Clause / 3-Clause (Xiph、WebM、VideoLAN、AOMedia)。"
+            "value" : "许可证：GNU LGPL v2+ (LAME)、BSD 2-Clause / 3-Clause (Xiph、WebM、VideoLAN、AOMedia) 与 WTFPL (zimg)。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授權條款：GNU LGPL v2+ (LAME) 與 BSD 2-Clause / 3-Clause (Xiph、WebM、VideoLAN、AOMedia)。"
+            "value" : "授權條款：GNU LGPL v2+ (LAME)、BSD 2-Clause / 3-Clause (Xiph、WebM、VideoLAN、AOMedia) 與 WTFPL (zimg)。"
           }
         }
       }
@@ -8334,48 +8334,48 @@
         }
       }
     },
-    "The macOS FFmpeg binary statically links LAME (libmp3lame) under LGPL v2+, and BSD-licensed codec libraries including libopus, libogg, libvorbis, libwebp, libvpx, dav1d, and SVT-AV1." : {
+    "The macOS FFmpeg binary statically links LAME (libmp3lame) under LGPL v2+, BSD-licensed codec libraries including libopus, libogg, libvorbis, libwebp, libvpx, dav1d, and SVT-AV1, and zimg (WTFPL)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die macOS-FFmpeg-Binärdatei bindet LAME (libmp3lame) unter LGPL v2+ sowie BSD-lizenzierte Codec-Bibliotheken wie libopus, libogg, libvorbis, libwebp, libvpx, dav1d und SVT-AV1 statisch ein."
+            "value" : "Die macOS-FFmpeg-Binärdatei bindet LAME (libmp3lame) unter LGPL v2+, BSD-lizenzierte Codec-Bibliotheken wie libopus, libogg, libvorbis, libwebp, libvpx, dav1d und SVT-AV1 sowie zimg (WTFPL) statisch ein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El binario de FFmpeg para macOS enlaza estáticamente LAME (libmp3lame) bajo LGPL v2+ y bibliotecas de códecs con licencia BSD, incluidas libopus, libogg, libvorbis, libwebp, libvpx, dav1d y SVT-AV1."
+            "value" : "El binario de FFmpeg para macOS enlaza estáticamente LAME (libmp3lame) bajo LGPL v2+, bibliotecas de códecs con licencia BSD (libopus, libogg, libvorbis, libwebp, libvpx, dav1d y SVT-AV1) y zimg (WTFPL)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le binaire FFmpeg pour macOS lie statiquement LAME (libmp3lame) sous LGPL v2+ ainsi que des bibliothèques de codecs sous licence BSD, notamment libopus, libogg, libvorbis, libwebp, libvpx, dav1d et SVT-AV1."
+            "value" : "Le binaire FFmpeg pour macOS lie statiquement LAME (libmp3lame) sous LGPL v2+, des bibliothèques de codecs sous licence BSD (libopus, libogg, libvorbis, libwebp, libvpx, dav1d et SVT-AV1) ainsi que zimg (WTFPL)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS版FFmpegバイナリは、LGPL v2+のLAME (libmp3lame) およびBSDライセンスのコーデックライブラリ（libopus、libogg、libvorbis、libwebp、libvpx、dav1d、SVT-AV1）を静的リンクしています。"
+            "value" : "macOS版FFmpegバイナリは、LGPL v2+のLAME (libmp3lame)、BSDライセンスのコーデックライブラリ（libopus、libogg、libvorbis、libwebp、libvpx、dav1d、SVT-AV1）、およびzimg (WTFPL) を静的リンクしています。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS용 FFmpeg 바이너리는 LGPL v2+ 라이선스의 LAME(libmp3lame)과 BSD 라이선스 코덱 라이브러리(libopus, libogg, libvorbis, libwebp, libvpx, dav1d, SVT-AV1)를 정적 링크합니다."
+            "value" : "macOS용 FFmpeg 바이너리는 LGPL v2+ 라이선스의 LAME(libmp3lame), BSD 라이선스 코덱 라이브러리(libopus, libogg, libvorbis, libwebp, libvpx, dav1d, SVT-AV1) 및 zimg(WTFPL)를 정적 링크합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 版 FFmpeg 二进制文件静态链接了 LGPL v2+ 许可的 LAME (libmp3lame) 以及 BSD 许可的编解码器库（libopus、libogg、libvorbis、libwebp、libvpx、dav1d 和 SVT-AV1）。"
+            "value" : "macOS 版 FFmpeg 二进制文件静态链接了 LGPL v2+ 许可的 LAME (libmp3lame)、BSD 许可的编解码器库（libopus、libogg、libvorbis、libwebp、libvpx、dav1d 和 SVT-AV1）以及 zimg (WTFPL)。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 版 FFmpeg 二進位檔案靜態連結了 LGPL v2+ 授權的 LAME (libmp3lame) 以及 BSD 授權的編解碼器函式庫（libopus、libogg、libvorbis、libwebp、libvpx、dav1d 與 SVT-AV1）。"
+            "value" : "macOS 版 FFmpeg 二進位檔案靜態連結了 LGPL v2+ 授權的 LAME (libmp3lame)、BSD 授權的編解碼器函式庫（libopus、libogg、libvorbis、libwebp、libvpx、dav1d 與 SVT-AV1）以及 zimg (WTFPL)。"
           }
         }
       }
@@ -9081,6 +9081,9 @@
           }
         }
       }
+    },
+    "zimg (WTFPL)" : {
+
     }
   },
   "version" : "1.0"

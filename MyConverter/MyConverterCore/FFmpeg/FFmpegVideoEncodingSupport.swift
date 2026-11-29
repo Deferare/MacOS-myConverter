@@ -585,10 +585,10 @@ enum FFmpegVideoEncodingSupport {
         switch codec {
         case "libsvtav1":
             switch preset {
-            case .best: return ["-crf", "18", "-preset", "5"]
-            case .high: return ["-crf", "22", "-preset", "6"]
-            case .balanced: return ["-crf", "28", "-preset", "6"]
-            case .compact: return ["-crf", "35", "-preset", "7"]
+            case .best: return ["-crf", "18", "-preset", "5", "-svtav1-params", "tune=0"]
+            case .high: return ["-crf", "22", "-preset", "6", "-svtav1-params", "tune=0"]
+            case .balanced: return ["-crf", "28", "-preset", "6", "-svtav1-params", "tune=0"]
+            case .compact: return ["-crf", "35", "-preset", "7", "-svtav1-params", "tune=0"]
             }
         case "libaom-av1":
             switch preset {
@@ -748,6 +748,10 @@ enum FFmpegVideoEncodingSupport {
             parts.append("scale=w=\(max(2, (srcW / 2) * 2)):h=\(max(2, (srcH / 2) * 2)):flags=lanczos")
         }
 
+        let inputTransfer = sourceMetadata?.colorTransfer?.lowercased() ?? "smpte2084"
+        let inputPrimaries = sourceMetadata?.colorPrimaries?.lowercased() ?? "bt2020"
+        let inputMatrix = sourceMetadata?.colorSpace?.lowercased() ?? "bt2020nc"
+        parts.append("setparams=color_primaries=\(inputPrimaries):color_trc=\(inputTransfer):colorspace=\(inputMatrix)")
         parts.append("zscale=t=linear:npl=100")
         parts.append("format=gbrpf32le")
         parts.append("zscale=p=bt709")

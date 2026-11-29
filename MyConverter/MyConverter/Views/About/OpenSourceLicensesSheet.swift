@@ -34,14 +34,15 @@ struct OpenSourceLicensesSheet: View {
 
                     licenseSection(
                         title: "Bundled Audio & Video Codec Libraries",
-                        description: "The macOS FFmpeg binary statically links LAME (libmp3lame) under LGPL v2+, and BSD-licensed codec libraries including libopus, libogg, libvorbis, libwebp, libvpx, dav1d, and SVT-AV1.",
-                        licenseSummary: "Licenses: GNU LGPL v2+ (LAME) and BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia).",
+                        description: "The macOS FFmpeg binary statically links LAME (libmp3lame) under LGPL v2+, BSD-licensed codec libraries including libopus, libogg, libvorbis, libwebp, libvpx, dav1d, and SVT-AV1, and zimg (WTFPL).",
+                        licenseSummary: "Licenses: GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia), and WTFPL (zimg).",
                         links: [
                             ("LAME Project (LGPL)", "https://lame.sourceforge.io"),
                             ("Xiph.Org Foundation (Opus, Ogg, Vorbis)", "https://xiph.org"),
                             ("WebM Project (libvpx, libwebp)", "https://www.webmproject.org"),
                             ("VideoLAN dav1d", "https://code.videolan.org/videolan/dav1d"),
-                            ("AOMedia SVT-AV1", "https://gitlab.com/AOMediaCodec/SVT-AV1")
+                            ("AOMedia SVT-AV1", "https://gitlab.com/AOMediaCodec/SVT-AV1"),
+                            ("zimg (WTFPL)", "https://github.com/sekrit-twc/zimg")
                         ]
                     )
                     #endif

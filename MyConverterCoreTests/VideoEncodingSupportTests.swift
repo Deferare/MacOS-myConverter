@@ -91,7 +91,7 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "libsvtav1",
                 preset: .high
-            ) == ["-crf", "22", "-preset", "6"]
+            ) == ["-crf", "22", "-preset", "6", "-svtav1-params", "tune=0"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -194,7 +194,22 @@ struct VideoEncodingSupportTests {
         )
         #expect(
             softwareFilter ==
-                "scale=w=1080:h=1920:flags=lanczos,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+                "scale=w=1080:h=1920:flags=lanczos,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+        )
+
+        let partialMetadataHDR = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            colorTransfer: "arib-std-b67",
+            width: 1920,
+            height: 1080
+        )
+        let fallbackSoftwareFilter = FFmpegVideoEncodingSupport.makeSoftwareToneMapFilter(
+            sourceMetadata: partialMetadataHDR,
+            targetResolution: nil
+        )
+        #expect(
+            fallbackSoftwareFilter ==
+                "setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
         )
     }
 
