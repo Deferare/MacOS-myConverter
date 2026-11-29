@@ -173,7 +173,7 @@ extension OutputPathUtilities {
             fileExtension: fileExtension,
             suffix: suffix.map { "_converted_\($0)" } ?? ""
         )
-        return outputDirectory.appendingPathComponent(filename)
+        return outputDirectory.appending(path: filename, directoryHint: .notDirectory)
     }
 
     nonisolated static func uniqueNonCollidingDestinationURL(

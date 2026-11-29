@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 enum InFlightOperationSupport {}
 
@@ -50,6 +51,57 @@ extension InFlightOperationSupport {
         case cached(Value)
         case wait(InFlightGroupedResult<Value>)
         case build(InFlightGroupedResult<Value>)
+    }
+
+    nonisolated static func loadCachedGroupedValue<State: Sendable, Value: Sendable>(
+        using mutex: borrowing Mutex<State>,
+        cachedValue: (inout State) -> Value?,
+        existingInFlight: (borrowing State) -> InFlightGroupedResult<Value>?,
+        storeInFlight: (inout State, InFlightGroupedResult<Value>?) -> Void,
+        missingResultError: @autoclosure () -> Error,
+        build: () throws -> Value,
+        storeCachedValue: (inout State, Value) -> Void
+    ) throws -> Value {
+        let lookup: GroupedLookup<Value> = mutex.withLock { state in
+            if let cached = cachedValue(&state) {
+                return .cached(cached)
+            }
+            if let existing = existingInFlight(state) {
+                return .wait(existing)
+            }
+            let created = InFlightGroupedResult<Value>()
+            storeInFlight(&state, created)
+            return .build(created)
+        }
+
+        switch lookup {
+        case .cached(let cached):
+            return cached
+        case .wait(let inFlight):
+            return try waitForGroupedResult(
+                inFlight,
+                cachedValue: { mutex.withLock { cachedValue(&$0) } },
+                missingResultError: missingResultError()
+            )
+        case .build(let inFlight):
+            do {
+                let resolved = try build()
+                mutex.withLock { state in
+                    storeCachedValue(&state, resolved)
+                    storeInFlight(&state, nil)
+                    inFlight.result = .success(resolved)
+                    inFlight.group.leave()
+                }
+                return resolved
+            } catch {
+                mutex.withLock { state in
+                    storeInFlight(&state, nil)
+                    inFlight.result = .failure(error)
+                    inFlight.group.leave()
+                }
+                throw error
+            }
+        }
     }
 
     nonisolated static func loadCachedGroupedValue<Value>(
@@ -119,6 +171,25 @@ extension InFlightOperationSupport {
 // MARK: - InFlightContinuationSupport
 
 extension InFlightOperationSupport {
+    nonisolated static func awaitContinuation<State: Sendable, Value: Sendable>(
+        _ inFlight: InFlightContinuation<Value>,
+        using mutex: borrowing Mutex<State>
+    ) async -> InFlightContinuationResolution<Value> {
+        await withCheckedContinuation { continuation in
+            let resolved: InFlightContinuationResolution<Value>? = mutex.withLock { _ in
+                if let resolution = inFlight.resolution {
+                    return resolution
+                }
+                inFlight.continuations.append(continuation)
+                return nil
+            }
+
+            if let resolved {
+                continuation.resume(returning: resolved)
+            }
+        }
+    }
+
     nonisolated static func awaitContinuation<Value>(
         _ inFlight: InFlightContinuation<Value>,
         on queue: DispatchQueue
@@ -169,6 +240,67 @@ extension InFlightOperationSupport {
         case cached(Value)
         case wait(InFlightContinuation<Value>)
         case build(InFlightContinuation<Value>)
+    }
+
+    nonisolated static func loadCachedAsyncValue<State: Sendable, Value: Sendable>(
+        using mutex: borrowing Mutex<State>,
+        cachedValue: (inout State) -> Value?,
+        existingInFlight: (borrowing State) -> InFlightContinuation<Value>?,
+        storeInFlight: (inout State, InFlightContinuation<Value>?) -> Void,
+        build: () async -> Value,
+        shouldCache: (Value) -> Bool = { _ in true },
+        storeCachedValue: (inout State, Value) -> Void
+    ) async -> Value {
+        while true {
+            let lookup: ContinuationLookup<Value> = mutex.withLock { state in
+                if let cached = cachedValue(&state) {
+                    return .cached(cached)
+                }
+                if let existing = existingInFlight(state) {
+                    return .wait(existing)
+                }
+                let created = InFlightContinuation<Value>()
+                storeInFlight(&state, created)
+                return .build(created)
+            }
+
+            switch lookup {
+            case .cached(let cached):
+                return cached
+            case .wait(let inFlight):
+                switch await awaitContinuation(inFlight, using: mutex) {
+                case .value(let value):
+                    return value
+                case .cancelled(let fallback):
+                    if Task.isCancelled {
+                        return fallback
+                    }
+                    continue
+                }
+            case .build(let inFlight):
+                let resolved = await build()
+                let wasCancelled = Task.isCancelled
+                let resolution: InFlightContinuationResolution<Value> = wasCancelled
+                    ? .cancelled(resolved)
+                    : .value(resolved)
+                let continuations: [CheckedContinuation<InFlightContinuationResolution<Value>, Never>] = mutex.withLock { state in
+                    inFlight.resolution = resolution
+                    if !wasCancelled && shouldCache(resolved) {
+                        storeCachedValue(&state, resolved)
+                    }
+                    if existingInFlight(state) === inFlight {
+                        storeInFlight(&state, nil)
+                    }
+                    let pending = inFlight.continuations
+                    inFlight.continuations.removeAll()
+                    return pending
+                }
+                for continuation in continuations {
+                    continuation.resume(returning: resolution)
+                }
+                return resolved
+            }
+        }
     }
 
     nonisolated static func loadCachedAsyncValue<Value>(

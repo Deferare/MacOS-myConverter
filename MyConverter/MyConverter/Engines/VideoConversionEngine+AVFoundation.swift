@@ -63,17 +63,16 @@ extension VideoConversionEngine {
     @concurrent static func assetTrackProbe(for inputURL: URL) async -> AssetTrackProbe {
         let cacheKey = assetTrackProbeCacheKey(for: inputURL)
         return await InFlightOperationSupport.loadCachedAsyncValue(
-            cacheKey: cacheKey,
-            on: sourceCapabilityCacheQueue,
-            cachedValue: { assetTrackProbeCache[cacheKey] },
-            existingInFlight: { assetTrackProbeInFlight[cacheKey] },
-            storeInFlight: { assetTrackProbeInFlight[cacheKey] = $0 },
+            using: sourceCapabilityCache,
+            cachedValue: { $0.assetTrackProbe[cacheKey] },
+            existingInFlight: { $0.assetTrackProbeInFlight[cacheKey] },
+            storeInFlight: { $0.assetTrackProbeInFlight[cacheKey] = $1 },
             build: {
                 await loadAssetTrackProbe(for: inputURL)
             },
             shouldCache: { $0.isReadable },
-            storeCachedValue: {
-                storeBoundedCacheValue($0, forKey: cacheKey, in: &assetTrackProbeCache)
+            storeCachedValue: { state, value in
+                storeBoundedCacheValue(value, forKey: cacheKey, in: &state.assetTrackProbe)
             }
         )
     }
@@ -176,11 +175,10 @@ extension VideoConversionEngine {
             outputFileType: outputFileType
         )
         return await InFlightOperationSupport.loadCachedAsyncValue(
-            cacheKey: cacheKey,
-            on: exportPresetCompatibilityCacheQueue,
-            cachedValue: { exportPresetCompatibilityCache[cacheKey] },
-            existingInFlight: { exportPresetCompatibilityInFlight[cacheKey] },
-            storeInFlight: { exportPresetCompatibilityInFlight[cacheKey] = $0 },
+            using: exportPresetCompatibilityCache,
+            cachedValue: { $0.compatibility[cacheKey] },
+            existingInFlight: { $0.compatibilityInFlight[cacheKey] },
+            storeInFlight: { $0.compatibilityInFlight[cacheKey] = $1 },
             build: {
                 await withTaskGroup(
                     of: (Int, String)?.self,
@@ -210,9 +208,9 @@ extension VideoConversionEngine {
                         .map(\.1)
                 }
             },
-            storeCachedValue: { presets in
-                storeBoundedCacheValue(presets, forKey: cacheKey, in: &exportPresetCompatibilityCache)
-                storeBoundedCacheValue(!presets.isEmpty, forKey: cacheKey, in: &exportPresetAvailabilityCache)
+            storeCachedValue: { state, presets in
+                storeBoundedCacheValue(presets, forKey: cacheKey, in: &state.compatibility)
+                storeBoundedCacheValue(!presets.isEmpty, forKey: cacheKey, in: &state.availability)
             }
         )
     }
@@ -229,19 +227,18 @@ extension VideoConversionEngine {
         )
 
         return await InFlightOperationSupport.loadCachedAsyncValue(
-            cacheKey: cacheKey,
-            on: exportPresetCompatibilityCacheQueue,
-            cachedValue: {
-                if let cachedAvailability = exportPresetAvailabilityCache[cacheKey] {
+            using: exportPresetCompatibilityCache,
+            cachedValue: { state in
+                if let cachedAvailability = state.availability[cacheKey] {
                     return cachedAvailability
                 }
-                if let cachedPresets = exportPresetCompatibilityCache[cacheKey] {
+                if let cachedPresets = state.compatibility[cacheKey] {
                     return !cachedPresets.isEmpty
                 }
                 return nil
             },
-            existingInFlight: { exportPresetAvailabilityInFlight[cacheKey] },
-            storeInFlight: { exportPresetAvailabilityInFlight[cacheKey] = $0 },
+            existingInFlight: { $0.availabilityInFlight[cacheKey] },
+            storeInFlight: { $0.availabilityInFlight[cacheKey] = $1 },
             build: {
                 for preset in preferredPresets {
                     guard !Task.isCancelled else { return false }
@@ -256,8 +253,8 @@ extension VideoConversionEngine {
                 }
                 return false
             },
-            storeCachedValue: { isCompatible in
-                storeBoundedCacheValue(isCompatible, forKey: cacheKey, in: &exportPresetAvailabilityCache)
+            storeCachedValue: { state, isCompatible in
+                storeBoundedCacheValue(isCompatible, forKey: cacheKey, in: &state.availability)
             }
         )
     }

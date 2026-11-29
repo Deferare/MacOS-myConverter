@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 enum FFmpegStagingSupport {
     struct StagedInputLease: Sendable {
@@ -31,9 +32,12 @@ enum FFmpegStagingSupport {
         }
     }
 
-    nonisolated static let leaseQueue = DispatchQueue(label: "myconverter.ffmpeg.staging.lease")
-    nonisolated(unsafe) static var activeLeases: [String: ActiveLease] = [:]
-    nonisolated(unsafe) static var inFlightLeases: [String: InFlightLease] = [:]
+    struct LeaseStoreState: Sendable {
+        var activeLeases: [String: ActiveLease] = [:]
+        var inFlightLeases: [String: InFlightLease] = [:]
+    }
+
+    nonisolated static let leaseStore = Mutex(LeaseStoreState())
 
     nonisolated static func withStagedInput<T>(
         for inputURL: URL,
@@ -69,7 +73,7 @@ extension FFmpegStagingSupport {
         case create(InFlightLease)
     }
 
-    struct ActiveLease {
+    struct ActiveLease: Sendable {
         let lease: StagedInputLease
         var referenceCount: Int
         let retainedSecurityScopedURL: URL?
@@ -80,20 +84,20 @@ extension FFmpegStagingSupport {
         makeError: (Int32, String) -> Error
     ) throws -> StagedInputLease {
         let cacheKey = makeCacheKey(for: inputURL)
-        let acquisition = leaseQueue.sync { () -> LeaseAcquisition in
-            if var active = activeLeases[cacheKey] {
+        let acquisition = leaseStore.withLock { store -> LeaseAcquisition in
+            if var active = store.activeLeases[cacheKey] {
                 active.referenceCount += 1
-                activeLeases[cacheKey] = active
+                store.activeLeases[cacheKey] = active
                 return .active(active.lease)
             }
 
-            if let existing = inFlightLeases[cacheKey] {
+            if let existing = store.inFlightLeases[cacheKey] {
                 existing.waiterCount += 1
                 return .wait(existing)
             }
 
             let created = InFlightLease()
-            inFlightLeases[cacheKey] = created
+            store.inFlightLeases[cacheKey] = created
             return .create(created)
         }
 
@@ -114,18 +118,18 @@ extension FFmpegStagingSupport {
     }
 
     nonisolated static func releaseLease(_ lease: StagedInputLease) {
-        let releasedAction: (removalURL: URL?, retainedSecurityScopedURL: URL?) = leaseQueue.sync {
-            guard var active = activeLeases[lease.cacheKey],
+        let releasedAction: (removalURL: URL?, retainedSecurityScopedURL: URL?) = leaseStore.withLock { store in
+            guard var active = store.activeLeases[lease.cacheKey],
                   active.lease.id == lease.id else {
                 return (nil, nil)
             }
             active.referenceCount -= 1
             if active.referenceCount > 0 {
-                activeLeases[lease.cacheKey] = active
+                store.activeLeases[lease.cacheKey] = active
                 return (nil, nil)
             }
 
-            activeLeases[lease.cacheKey] = nil
+            store.activeLeases[lease.cacheKey] = nil
             let removalURL = active.lease.ownsStagedFile ? active.lease.stagedURL : nil
             return (removalURL, active.retainedSecurityScopedURL)
         }
@@ -148,8 +152,8 @@ extension FFmpegStagingSupport {
     ) throws -> OutputPathUtilities.PreparedStagedInput {
         do {
             return try OutputPathUtilities.prepareStagedInput(for: inputURL)
-        } catch let stagingError as OutputPathUtilities.StagedInputError {
-            switch stagingError {
+        } catch {
+            switch error {
             case .stagingDirectoryCreationFailed(let path, let message):
                 throw makeError(
                     -1,
@@ -161,11 +165,6 @@ extension FFmpegStagingSupport {
                     "Failed to stage input file for ffmpeg. Source: \(sourcePath), Destination: \(destinationPath), Detail: \(message)"
                 )
             }
-        } catch {
-            throw makeError(
-                -1,
-                "Failed to stage input file for ffmpeg: \(error.localizedDescription)"
-            )
         }
     }
 
@@ -182,7 +181,7 @@ extension FFmpegStagingSupport {
     ) throws -> StagedInputLease {
         inFlight.group.wait()
 
-        let resolvedResult: Result<StagedInputLease, Error>? = leaseQueue.sync {
+        let resolvedResult: Result<StagedInputLease, Error>? = leaseStore.withLock { _ in
             inFlight.result
         }
 
@@ -225,16 +224,16 @@ extension FFmpegStagingSupport {
             PerformanceSignpost.end("FFmpegStageInput", token: token, message: "failed")
         }
 
-        leaseQueue.sync {
+        leaseStore.withLock { store in
             if case let .success(lease) = result {
-                activeLeases[cacheKey] = ActiveLease(
+                store.activeLeases[cacheKey] = ActiveLease(
                     lease: lease,
                     referenceCount: 1 + inFlight.waiterCount,
                     retainedSecurityScopedURL: retainedSecurityScopedURL
                 )
             }
             inFlight.result = result
-            inFlightLeases[cacheKey] = nil
+            store.inFlightLeases[cacheKey] = nil
             inFlight.group.leave()
         }
 

@@ -1,24 +1,27 @@
 #if os(iOS)
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct IOSRootView: View {
     @State private var viewModel = ContentViewModel()
     @State private var selectedTab: ConverterTab = .video
+    @State private var selectedPhotoLibraryItems: [PhotosPickerItem] = []
+    @State private var isLoadingPhotoLibraryItems = false
 
-    private var photoLibraryImportBinding: Binding<ContentViewModel.ImportRequest?> {
+    private var photoLibraryPresentedBinding: Binding<Bool> {
         Binding(
             get: {
-                viewModel.activePhotoLibraryImportRequest
+                viewModel.activePhotoLibraryImportRequest != nil && !isLoadingPhotoLibraryItems
             },
-            set: { request in
-                if let request {
-                    viewModel.activeImportRequest = request
-                    return
+            set: { isPresented in
+                guard !isPresented else { return }
+                Task { @MainActor in
+                    await Task.yield()
+                    if selectedPhotoLibraryItems.isEmpty && !isLoadingPhotoLibraryItems {
+                        viewModel.finishActiveImportRequest()
+                    }
                 }
-
-                guard viewModel.activePhotoLibraryImportRequest != nil else { return }
-                viewModel.finishActiveImportRequest()
             }
         )
     }
@@ -26,6 +29,10 @@ struct IOSRootView: View {
     private var activeFileImportTypes: [UTType] {
         guard let request = viewModel.activeFileImportRequest else { return [.item] }
         return request.kind.preferredImportTypes()
+    }
+
+    private var activePhotoLibraryFilter: PHPickerFilter? {
+        viewModel.activePhotoLibraryImportRequest?.kind.photoLibraryPickerFilter
     }
 
     var body: some View {
@@ -51,14 +58,36 @@ struct IOSRootView: View {
             request.kind.handleFileImportResult(result, in: viewModel)
             viewModel.finishActiveImportRequest()
         }
-        .sheet(item: photoLibraryImportBinding) { request in
-            IPadPhotoLibraryPicker(
-                kind: request.kind,
-                onComplete: { urls in
-                    guard viewModel.activeImportRequest?.id == request.id else {
-                        urls.forEach(ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for:))
-                        return
-                    }
+        .photosPicker(
+            isPresented: photoLibraryPresentedBinding,
+            selection: $selectedPhotoLibraryItems,
+            matching: activePhotoLibraryFilter,
+            preferredItemEncoding: .current
+        )
+        .onChange(of: selectedPhotoLibraryItems) { _, newItems in
+            guard !newItems.isEmpty else { return }
+            guard let request = viewModel.activePhotoLibraryImportRequest else {
+                selectedPhotoLibraryItems = []
+                return
+            }
+
+            let itemsToImport = newItems
+            selectedPhotoLibraryItems = []
+            isLoadingPhotoLibraryItems = true
+
+            Task {
+                defer { isLoadingPhotoLibraryItems = false }
+                let urls = await IPadPhotoLibraryImporter.resolveTemporaryURLs(
+                    from: itemsToImport,
+                    fallbackExtension: request.kind.temporaryImportFallbackFileExtension
+                )
+
+                guard viewModel.activeImportRequest?.id == request.id else {
+                    urls.forEach(ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for:))
+                    return
+                }
+
+                if !urls.isEmpty {
                     request.kind.applyImportedSources(urls, in: viewModel)
                     let retainedPaths = Set(
                         request.kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
@@ -67,13 +96,9 @@ struct IOSRootView: View {
                     for url in urls where !retainedPaths.contains(url.standardizedFileURL.path) {
                         ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
                     }
-                    viewModel.finishActiveImportRequest()
-                },
-                onCancel: {
-                    guard viewModel.activeImportRequest?.id == request.id else { return }
-                    viewModel.finishActiveImportRequest()
                 }
-            )
+                viewModel.finishActiveImportRequest()
+            }
         }
     }
 }

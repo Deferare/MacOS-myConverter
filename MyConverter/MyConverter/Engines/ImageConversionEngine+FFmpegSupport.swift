@@ -124,11 +124,10 @@ extension ImageConversionEngine {
     nonisolated static func inspectFFmpeg(using runtime: any FFmpegRuntime) throws -> FFmpegIntrospection {
         let cacheKey = runtime.cacheIdentity
         return try InFlightOperationSupport.loadCachedGroupedValue(
-            cacheKey: cacheKey,
-            on: introspectionCacheQueue,
-            cachedValue: { introspectionCache[cacheKey] },
-            existingInFlight: { introspectionInFlight[cacheKey] },
-            storeInFlight: { introspectionInFlight[cacheKey] = $0 },
+            using: introspectionCache,
+            cachedValue: { $0.cache[cacheKey] },
+            existingInFlight: { $0.inFlight[cacheKey] },
+            storeInFlight: { $0.inFlight[cacheKey] = $1 },
             missingResultError: ImageConversionError.ffmpegFailed(
                 -1,
                 "FFmpeg introspection did not produce a result."
@@ -141,7 +140,7 @@ extension ImageConversionEngine {
                     try buildFFmpegIntrospection(using: runtime)
                 }
             },
-            storeCachedValue: { introspectionCache[cacheKey] = $0 }
+            storeCachedValue: { $0.cache[cacheKey] = $1 }
         )
     }
 

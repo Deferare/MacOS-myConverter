@@ -15,7 +15,7 @@ final class SecurityScopeManager {
 
     nonisolated static var managedPhotoLibraryImportRootURL: URL {
         FileManager.default.temporaryDirectory
-            .appendingPathComponent("PhotoLibraryImports", isDirectory: true)
+            .appending(path: "PhotoLibraryImports", directoryHint: .isDirectory)
             .standardizedFileURL
     }
 

@@ -53,7 +53,7 @@ extension OutputPathUtilities {
             suffix: "_working_\(UUID().uuidString)"
         )
         return workingDirectoryURL()
-            .appendingPathComponent(filename)
+            .appending(path: filename, directoryHint: .notDirectory)
     }
 
     nonisolated static func normalizedOutputComponents(

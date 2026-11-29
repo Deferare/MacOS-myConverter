@@ -1,28 +1,30 @@
 import Foundation
+import Synchronization
 import UniformTypeIdentifiers
 
 enum FormatOptionUtilities {
-    private struct CachedUTType {
+    private struct CachedUTType: Sendable {
         let value: UTType?
     }
 
-    nonisolated private static let utTypeCacheQueue = DispatchQueue(
-        label: "myconverter.formatoption.uttype.cache"
-    )
-    nonisolated(unsafe) private static var filenameExtensionTypeCache: [String: CachedUTType] = [:]
-    nonisolated(unsafe) private static var identifierTypeCache: [String: CachedUTType] = [:]
+    private struct UTTypeCacheState: Sendable {
+        var filenameExtensionTypes: [String: CachedUTType] = [:]
+        var identifierTypes: [String: CachedUTType] = [:]
+    }
+
+    nonisolated private static let utTypeCache = Mutex(UTTypeCacheState())
 
     nonisolated static func cachedUTType(forFilenameExtension fileExtension: String) -> UTType? {
         let normalizedExtension = normalizedFileExtension(fileExtension)
         guard !normalizedExtension.isEmpty else { return nil }
 
-        if let cached = utTypeCacheQueue.sync(execute: { filenameExtensionTypeCache[normalizedExtension] }) {
+        if let cached = utTypeCache.withLock({ $0.filenameExtensionTypes[normalizedExtension] }) {
             return cached.value
         }
 
         let resolved = UTType(filenameExtension: normalizedExtension)
-        utTypeCacheQueue.sync {
-            filenameExtensionTypeCache[normalizedExtension] = CachedUTType(value: resolved)
+        utTypeCache.withLock {
+            $0.filenameExtensionTypes[normalizedExtension] = CachedUTType(value: resolved)
         }
         return resolved
     }
@@ -33,13 +35,13 @@ enum FormatOptionUtilities {
             .lowercased()
         guard !normalizedIdentifier.isEmpty else { return nil }
 
-        if let cached = utTypeCacheQueue.sync(execute: { identifierTypeCache[normalizedIdentifier] }) {
+        if let cached = utTypeCache.withLock({ $0.identifierTypes[normalizedIdentifier] }) {
             return cached.value
         }
 
         let resolved = UTType(normalizedIdentifier)
-        utTypeCacheQueue.sync {
-            identifierTypeCache[normalizedIdentifier] = CachedUTType(value: resolved)
+        utTypeCache.withLock {
+            $0.identifierTypes[normalizedIdentifier] = CachedUTType(value: resolved)
         }
         return resolved
     }

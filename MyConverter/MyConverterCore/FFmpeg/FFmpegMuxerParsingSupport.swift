@@ -182,9 +182,9 @@ extension FFmpegParsingSupport {
 
         let identifier = Bundle.main.bundleIdentifier ?? "MyConverter"
         return cachesDirectory
-            .appendingPathComponent(identifier, isDirectory: true)
-            .appendingPathComponent("FFmpegIntrospection", isDirectory: true)
-            .appendingPathComponent("\(scope)-v\(introspectionCacheSchemaVersion).json")
+            .appending(path: identifier, directoryHint: .isDirectory)
+            .appending(path: "FFmpegIntrospection", directoryHint: .isDirectory)
+            .appending(path: "\(scope)-v\(introspectionCacheSchemaVersion).json", directoryHint: .notDirectory)
     }
 
     nonisolated private static func readCachedIntrospection(

@@ -2,11 +2,6 @@ import Foundation
 import os
 
 struct SourceSettingsStore {
-    private static let saveQueue = DispatchQueue(
-        label: "myconverter.settings.persistence",
-        qos: .utility
-    )
-
     let maxEntries: Int
 
     init(maxEntries: Int = 200) {
@@ -28,7 +23,7 @@ struct SourceSettingsStore {
             return
         }
 
-        Self.saveQueue.async {
+        Task.detached(priority: .utility) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
     }

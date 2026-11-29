@@ -1,41 +1,44 @@
 import AVFoundation
 import Foundation
+import Synchronization
 
 enum VideoConversionEngine {
     typealias ProgressHandler = @Sendable (Double) async -> Void
 
-    nonisolated static let ffmpegIntrospectionCacheQueue = DispatchQueue(label: "myconverter.video.ffmpeg.introspection.cache")
-    nonisolated(unsafe) static var ffmpegIntrospectionCache: [String: FFmpegIntrospection] = [:]
-    nonisolated(unsafe) static var ffmpegIntrospectionInFlight: [String: InFlightGroupedResult<FFmpegIntrospection>] = [:]
-    nonisolated static let capabilityCacheQueue = DispatchQueue(label: "myconverter.video.ffmpeg.capability.cache")
-    nonisolated(unsafe) static var defaultVideoFormatsCache: [String: [VideoFormatOption]] = [:]
-    nonisolated(unsafe) static var defaultAudioFormatsCache: [String: [AudioFormatOption]] = [:]
-    nonisolated(unsafe) static var videoEncoderOptionsCache: [String: [VideoEncoderOption]] = [:]
-    nonisolated(unsafe) static var videoFormatAudioEncoderOptionsCache: [String: [AudioEncoderOption]] = [:]
-    nonisolated(unsafe) static var audioFormatEncoderOptionsCache: [String: [AudioEncoderOption]] = [:]
-    nonisolated static let exportPresetCompatibilityCacheQueue = DispatchQueue(label: "myconverter.video.exportpreset.cache")
-    nonisolated(unsafe) static var exportPresetCompatibilityCache = BoundedKeyedCache<[String]>(
-        maxEntries: maxPerFileCacheEntries
-    )
-    nonisolated(unsafe) static var exportPresetCompatibilityInFlight: [String: InFlightContinuation<[String]>] = [:]
-    nonisolated(unsafe) static var exportPresetAvailabilityCache = BoundedKeyedCache<Bool>(
-        maxEntries: maxPerFileCacheEntries
-    )
-    nonisolated(unsafe) static var exportPresetAvailabilityInFlight: [String: InFlightContinuation<Bool>] = [:]
-    nonisolated static let sourceCapabilityCacheQueue = DispatchQueue(label: "myconverter.video.source.capability.cache")
+    struct FFmpegIntrospectionCacheState: Sendable {
+        var cache: [String: FFmpegIntrospection] = [:]
+        var inFlight: [String: InFlightGroupedResult<FFmpegIntrospection>] = [:]
+    }
+
+    struct CapabilityCacheState: Sendable {
+        var defaultVideoFormats: [String: [VideoFormatOption]] = [:]
+        var defaultAudioFormats: [String: [AudioFormatOption]] = [:]
+        var videoEncoderOptions: [String: [VideoEncoderOption]] = [:]
+        var videoFormatAudioEncoderOptions: [String: [AudioEncoderOption]] = [:]
+        var audioFormatEncoderOptions: [String: [AudioEncoderOption]] = [:]
+    }
+
+    struct ExportPresetCompatibilityCacheState: Sendable {
+        var compatibility = BoundedKeyedCache<[String]>(maxEntries: maxPerFileCacheEntries)
+        var compatibilityInFlight: [String: InFlightContinuation<[String]>] = [:]
+        var availability = BoundedKeyedCache<Bool>(maxEntries: maxPerFileCacheEntries)
+        var availabilityInFlight: [String: InFlightContinuation<Bool>] = [:]
+    }
+
+    struct SourceCapabilityCacheState: Sendable {
+        var videoCapabilities = BoundedKeyedCache<VideoSourceCapabilities>(maxEntries: maxPerFileCacheEntries)
+        var audioCapabilities = BoundedKeyedCache<AudioSourceCapabilities>(maxEntries: maxPerFileCacheEntries)
+        var assetTrackProbe = BoundedKeyedCache<AssetTrackProbe>(maxEntries: maxPerFileCacheEntries)
+        var videoCapabilitiesInFlight: [String: InFlightContinuation<VideoSourceCapabilities>] = [:]
+        var audioCapabilitiesInFlight: [String: InFlightContinuation<AudioSourceCapabilities>] = [:]
+        var assetTrackProbeInFlight: [String: InFlightContinuation<AssetTrackProbe>] = [:]
+    }
+
     nonisolated private static let maxPerFileCacheEntries = 512
-    nonisolated(unsafe) static var videoSourceCapabilitiesCache = BoundedKeyedCache<VideoSourceCapabilities>(
-        maxEntries: maxPerFileCacheEntries
-    )
-    nonisolated(unsafe) static var audioSourceCapabilitiesCache = BoundedKeyedCache<AudioSourceCapabilities>(
-        maxEntries: maxPerFileCacheEntries
-    )
-    nonisolated(unsafe) static var assetTrackProbeCache = BoundedKeyedCache<AssetTrackProbe>(
-        maxEntries: maxPerFileCacheEntries
-    )
-    nonisolated(unsafe) static var videoSourceCapabilitiesInFlight: [String: InFlightContinuation<VideoSourceCapabilities>] = [:]
-    nonisolated(unsafe) static var audioSourceCapabilitiesInFlight: [String: InFlightContinuation<AudioSourceCapabilities>] = [:]
-    nonisolated(unsafe) static var assetTrackProbeInFlight: [String: InFlightContinuation<AssetTrackProbe>] = [:]
+    nonisolated static let ffmpegIntrospectionCache = Mutex(FFmpegIntrospectionCacheState())
+    nonisolated static let capabilityCache = Mutex(CapabilityCacheState())
+    nonisolated static let exportPresetCompatibilityCache = Mutex(ExportPresetCompatibilityCacheState())
+    nonisolated static let sourceCapabilityCache = Mutex(SourceCapabilityCacheState())
 
     nonisolated static func storeBoundedCacheValue<Value>(
         _ value: Value,

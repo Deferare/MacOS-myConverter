@@ -12,7 +12,7 @@ extension OutputPathUtilities {
     }
 
     nonisolated static func stagingDirectoryURL() -> URL {
-        workingDirectoryURL().appendingPathComponent("FFmpegInput", isDirectory: true)
+        workingDirectoryURL().appending(path: "FFmpegInput", directoryHint: .isDirectory)
     }
 
     nonisolated static func isManagedStagingFileURL(_ url: URL) -> Bool {
@@ -48,7 +48,7 @@ extension OutputPathUtilities {
     nonisolated static func prepareStagedInput(
         for sourceURL: URL,
         allowDirectCrossVolumeRead: Bool = true
-    ) throws -> PreparedStagedInput {
+    ) throws(StagedInputError) -> PreparedStagedInput {
         let fileManager = FileManager.default
         let stagingDirectory = stagingDirectoryURL()
         do {
@@ -70,7 +70,7 @@ extension OutputPathUtilities {
             fileExtension: sourceURL.pathExtension,
             suffix: "_\(UUID().uuidString)"
         )
-        let stagedURL = stagingDirectory.appendingPathComponent(stagedFilename)
+        let stagedURL = stagingDirectory.appending(path: stagedFilename, directoryHint: .notDirectory)
 
         do {
             return try SecurityScopedResourceAccess.withAccess(to: sourceURL) {
@@ -107,7 +107,7 @@ extension OutputPathUtilities {
         }
     }
 
-    nonisolated static func stageInputURL(for sourceURL: URL) throws -> URL {
+    nonisolated static func stageInputURL(for sourceURL: URL) throws(StagedInputError) -> URL {
         try prepareStagedInput(for: sourceURL, allowDirectCrossVolumeRead: false).url
     }
 }
@@ -136,9 +136,9 @@ extension OutputPathUtilities {
     nonisolated private static func resolveCurrentSessionWorkingDirectoryURL() -> URL {
         let root = cachedWorkingRootDirectoryURL
         _ = ensureDirectoryExists(root)
-        let sessionDirectory = root.appendingPathComponent(
-            currentLaunchSessionDirectoryName,
-            isDirectory: true
+        let sessionDirectory = root.appending(
+            path: currentLaunchSessionDirectoryName,
+            directoryHint: .isDirectory
         )
         if ensureDirectoryExists(sessionDirectory) {
             markExcludedFromBackup(sessionDirectory)
@@ -158,8 +158,8 @@ extension OutputPathUtilities {
         ) {
             let identifier = Bundle.main.bundleIdentifier ?? "MyConverter"
             let workingDirectory = appSupportDirectory
-                .appendingPathComponent(identifier, isDirectory: true)
-                .appendingPathComponent("Working", isDirectory: true)
+                .appending(path: identifier, directoryHint: .isDirectory)
+                .appending(path: "Working", directoryHint: .isDirectory)
             if ensureDirectoryExists(workingDirectory) {
                 markExcludedFromBackup(workingDirectory)
                 return workingDirectory
@@ -167,7 +167,7 @@ extension OutputPathUtilities {
         }
 
         let fallbackDirectory = fileManager.temporaryDirectory
-            .appendingPathComponent("MyConverterWorking", isDirectory: true)
+            .appending(path: "MyConverterWorking", directoryHint: .isDirectory)
         if ensureDirectoryExists(fallbackDirectory) {
             markExcludedFromBackup(fallbackDirectory)
         }

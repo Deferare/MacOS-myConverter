@@ -1,21 +1,26 @@
 #if os(macOS)
 import Foundation
+import Synchronization
 
 extension ProcessCommandRunner {
     nonisolated private static let maximumLineBufferBytes = 65_536
 
-    private final class AsyncOutputBufferState: @unchecked Sendable {
-        nonisolated(unsafe) var stdoutAccumulated = Data()
-        nonisolated(unsafe) var stderrAccumulated = Data()
-        nonisolated(unsafe) var stdoutLineBuffer = Data()
-        nonisolated(unsafe) var stderrLineBuffer = Data()
-        nonisolated(unsafe) var terminationStatus: Int32 = -1
-        nonisolated(unsafe) var didFinishStdout = false
-        nonisolated(unsafe) var didFinishStderr = false
-        nonisolated(unsafe) var didTerminate = false
-        nonisolated(unsafe) var didResume = false
+    private struct AsyncOutputBufferState: Sendable {
+        var stdoutAccumulated = Data()
+        var stderrAccumulated = Data()
+        var stdoutLineBuffer = Data()
+        var stderrLineBuffer = Data()
+        var terminationStatus: Int32 = -1
+        var didFinishStdout = false
+        var didFinishStderr = false
+        var didTerminate = false
+        var didResume = false
+    }
 
-        nonisolated init() {}
+    private enum CompletionOutcome: Sendable {
+        case none
+        case cancelled
+        case completed(terminationStatus: Int32, output: String, trailingLines: [String])
     }
 
     nonisolated static func runCommand(
@@ -47,61 +52,81 @@ extension ProcessCommandRunner {
                 let stdoutWriteHandle = stdoutPipe.fileHandleForWriting
                 let stderrReadHandle = stderrPipe.fileHandleForReading
                 let stderrWriteHandle = stderrPipe.fileHandleForWriting
-                let syncQueue = DispatchQueue(label: "myconverter.commandrunner.output")
-                let state = AsyncOutputBufferState()
+                let state = Mutex(AsyncOutputBufferState())
 
-                let flushLineBuffer: @Sendable (inout Data) -> Void = { lineBuffer in
-                    guard let outputLineHandler else { return }
-                    let lines = consumeCompleteLines(from: &lineBuffer)
-                    for line in lines {
-                        outputLineHandler(line)
-                    }
+                let drainTrailingLines: @Sendable (inout Data) -> [String] = { lineBuffer in
+                    guard outputLineHandler != nil else { return [] }
+                    var lines = consumeCompleteLines(from: &lineBuffer)
                     if !lineBuffer.isEmpty {
                         let trailingLine = String(decoding: lineBuffer, as: UTF8.self)
                             .trimmingCharacters(in: .whitespacesAndNewlines)
                         if !trailingLine.isEmpty {
-                            outputLineHandler(trailingLine)
+                            lines.append(trailingLine)
                         }
                         lineBuffer.removeAll(keepingCapacity: false)
                     }
+                    return lines
                 }
 
-                let finishIfReady: @Sendable () -> Void = {
-                    guard state.didFinishStdout,
-                          state.didFinishStderr,
-                          state.didTerminate,
-                          !state.didResume else {
-                        return
+                let finishIfReadyLocked: @Sendable (inout AsyncOutputBufferState) -> CompletionOutcome = { current in
+                    guard current.didFinishStdout,
+                          current.didFinishStderr,
+                          current.didTerminate,
+                          !current.didResume else {
+                        return .none
                     }
-                    state.didResume = true
-                    stdoutReadHandle.readabilityHandler = nil
-                    stderrReadHandle.readabilityHandler = nil
-                    process.terminationHandler = nil
+                    current.didResume = true
 
                     let wasCancelled = cancellationController.wasCancelled
-                    if !wasCancelled {
-                        flushLineBuffer(&state.stdoutLineBuffer)
-                        flushLineBuffer(&state.stderrLineBuffer)
+                    if wasCancelled {
+                        return .cancelled
                     }
 
-                    try? stdoutReadHandle.close()
-                    try? stderrReadHandle.close()
-                    cancellationController.clearProcess()
-                    if wasCancelled {
-                        continuation.resume(throwing: CancellationError())
+                    let trailingLines = drainTrailingLines(&current.stdoutLineBuffer)
+                        + drainTrailingLines(&current.stderrLineBuffer)
+                    let retainedData: Data
+                    if current.terminationStatus == 0 {
+                        retainedData = current.stdoutAccumulated.isEmpty
+                            ? current.stderrAccumulated
+                            : current.stdoutAccumulated
                     } else {
-                        let retainedData: Data
-                        if state.terminationStatus == 0 {
-                            retainedData = state.stdoutAccumulated.isEmpty
-                                ? state.stderrAccumulated
-                                : state.stdoutAccumulated
-                        } else {
-                            retainedData = state.stderrAccumulated.isEmpty
-                                ? state.stdoutAccumulated
-                                : state.stderrAccumulated
+                        retainedData = current.stderrAccumulated.isEmpty
+                            ? current.stdoutAccumulated
+                            : current.stderrAccumulated
+                    }
+                    let output = String(decoding: retainedData, as: UTF8.self)
+                    return .completed(
+                        terminationStatus: current.terminationStatus,
+                        output: output,
+                        trailingLines: trailingLines
+                    )
+                }
+
+                let deliverOutcome: @Sendable (CompletionOutcome) -> Void = { outcome in
+                    switch outcome {
+                    case .none:
+                        return
+                    case .cancelled:
+                        stdoutReadHandle.readabilityHandler = nil
+                        stderrReadHandle.readabilityHandler = nil
+                        process.terminationHandler = nil
+                        try? stdoutReadHandle.close()
+                        try? stderrReadHandle.close()
+                        cancellationController.clearProcess()
+                        continuation.resume(throwing: CancellationError())
+                    case let .completed(terminationStatus, output, trailingLines):
+                        stdoutReadHandle.readabilityHandler = nil
+                        stderrReadHandle.readabilityHandler = nil
+                        process.terminationHandler = nil
+                        if let outputLineHandler {
+                            for line in trailingLines {
+                                outputLineHandler(line)
+                            }
                         }
-                        let output = String(decoding: retainedData, as: UTF8.self)
-                        continuation.resume(returning: (state.terminationStatus, output))
+                        try? stdoutReadHandle.close()
+                        try? stderrReadHandle.close()
+                        cancellationController.clearProcess()
+                        continuation.resume(returning: (terminationStatus, output))
                     }
                 }
 
@@ -109,27 +134,29 @@ extension ProcessCommandRunner {
                     let data = handle.availableData
                     if data.isEmpty {
                         handle.readabilityHandler = nil
-                        syncQueue.async {
-                            guard !state.didFinishStdout else { return }
-                            state.didFinishStdout = true
-                            finishIfReady()
+                        let outcome = state.withLock { current -> CompletionOutcome in
+                            guard !current.didFinishStdout else { return .none }
+                            current.didFinishStdout = true
+                            return finishIfReadyLocked(&current)
                         }
+                        deliverOutcome(outcome)
                         return
                     }
 
-                    syncQueue.async {
-                        guard !state.didResume, !cancellationController.wasCancelled else { return }
+                    let lines = state.withLock { current -> [String] in
+                        guard !current.didResume, !cancellationController.wasCancelled else { return [] }
                         appendRetainedOutput(
-                            &state.stdoutAccumulated,
+                            &current.stdoutAccumulated,
                             chunk: data,
                             maximumRetainedOutputBytes: maximumRetainedOutputBytes
                         )
-                        if let outputLineHandler {
-                            appendToLineBuffer(&state.stdoutLineBuffer, chunk: data)
-                            let lines = consumeCompleteLines(from: &state.stdoutLineBuffer)
-                            for line in lines {
-                                outputLineHandler(line)
-                            }
+                        guard outputLineHandler != nil else { return [] }
+                        appendToLineBuffer(&current.stdoutLineBuffer, chunk: data)
+                        return consumeCompleteLines(from: &current.stdoutLineBuffer)
+                    }
+                    if let outputLineHandler {
+                        for line in lines {
+                            outputLineHandler(line)
                         }
                     }
                 }
@@ -138,39 +165,42 @@ extension ProcessCommandRunner {
                     let data = handle.availableData
                     if data.isEmpty {
                         handle.readabilityHandler = nil
-                        syncQueue.async {
-                            guard !state.didFinishStderr else { return }
-                            state.didFinishStderr = true
-                            finishIfReady()
+                        let outcome = state.withLock { current -> CompletionOutcome in
+                            guard !current.didFinishStderr else { return .none }
+                            current.didFinishStderr = true
+                            return finishIfReadyLocked(&current)
                         }
+                        deliverOutcome(outcome)
                         return
                     }
 
-                    syncQueue.async {
-                        guard !state.didResume, !cancellationController.wasCancelled else { return }
+                    let lines = state.withLock { current -> [String] in
+                        guard !current.didResume, !cancellationController.wasCancelled else { return [] }
                         appendRetainedOutput(
-                            &state.stderrAccumulated,
+                            &current.stderrAccumulated,
                             chunk: data,
                             maximumRetainedOutputBytes: maximumRetainedOutputBytes
                         )
-                        if let outputLineHandler {
-                            appendToLineBuffer(&state.stderrLineBuffer, chunk: data)
-                            let lines = consumeCompleteLines(from: &state.stderrLineBuffer)
-                            for line in lines {
-                                outputLineHandler(line)
-                            }
+                        guard outputLineHandler != nil else { return [] }
+                        appendToLineBuffer(&current.stderrLineBuffer, chunk: data)
+                        return consumeCompleteLines(from: &current.stderrLineBuffer)
+                    }
+                    if let outputLineHandler {
+                        for line in lines {
+                            outputLineHandler(line)
                         }
                     }
                 }
 
                 process.terminationHandler = { proc in
                     let status = proc.terminationStatus
-                    syncQueue.async {
-                        guard !state.didTerminate else { return }
-                        state.terminationStatus = status
-                        state.didTerminate = true
-                        finishIfReady()
+                    let outcome = state.withLock { current -> CompletionOutcome in
+                        guard !current.didTerminate else { return .none }
+                        current.terminationStatus = status
+                        current.didTerminate = true
+                        return finishIfReadyLocked(&current)
                     }
+                    deliverOutcome(outcome)
                 }
 
                 do {
@@ -187,9 +217,12 @@ extension ProcessCommandRunner {
                     try? stdoutReadHandle.close()
                     try? stderrReadHandle.close()
                     cancellationController.clearProcess()
-                    syncQueue.async {
-                        guard !state.didResume else { return }
-                        state.didResume = true
+                    let shouldResume = state.withLock { current -> Bool in
+                        guard !current.didResume else { return false }
+                        current.didResume = true
+                        return true
+                    }
+                    if shouldResume {
                         continuation.resume(throwing: error)
                     }
                 }

@@ -2,6 +2,7 @@
 import Darwin
 import FFmpegSupport
 import Foundation
+import Synchronization
 
 extension EmbeddedFFmpegBridge {
     struct BridgeExecutionState: Sendable {
@@ -16,18 +17,17 @@ extension EmbeddedFFmpegBridge {
     }
 
     nonisolated static let executionLock = NSLock()
-    nonisolated static let stateQueue = DispatchQueue(label: "myconverter.ffmpeg.bridge.state")
-    nonisolated(unsafe) static var executionState = BridgeExecutionState()
+    nonisolated private static let stateMutex = Mutex(BridgeExecutionState())
 
     nonisolated static func currentExecutionState() -> BridgeExecutionState {
-        stateQueue.sync { executionState }
+        stateMutex.withLock { $0 }
     }
 
-    nonisolated static func updateExecutionState<Result>(
+    nonisolated static func updateExecutionState<Result: Sendable>(
         _ update: (inout BridgeExecutionState) -> Result
     ) -> Result {
-        stateQueue.sync {
-            update(&executionState)
+        stateMutex.withLock { state in
+            update(&state)
         }
     }
 
@@ -38,11 +38,11 @@ extension EmbeddedFFmpegBridge {
     }
 
     nonisolated static func isExecutionCancelled(_ executionID: UUID) -> Bool {
-        stateQueue.sync {
-            if executionState.activeExecutionID == executionID {
-                return executionState.activeWasCancelled
+        stateMutex.withLock { state in
+            if state.activeExecutionID == executionID {
+                return state.activeWasCancelled
             }
-            return executionState.cancelledExecutionIDs.contains(executionID)
+            return state.cancelledExecutionIDs.contains(executionID)
         }
     }
 
@@ -75,7 +75,7 @@ extension EmbeddedFFmpegBridge {
     }
 
     nonisolated static func cancelCommand(executionID: UUID?) {
-        stateQueue.sync {
+        stateMutex.withLock { executionState in
             if let executionID {
                 if executionState.activeExecutionID == executionID {
                     executionState.activeWasCancelled = true

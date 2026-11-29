@@ -92,11 +92,11 @@ struct ConcurrencyAndCachingSupportTests {
     @Test
     func ffmpegStagingSupportReusesAndReleasesLeasesCleanly() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("FFmpegStagingSupportTests-\(UUID().uuidString)", isDirectory: true)
+            .appending(path: "FFmpegStagingSupportTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
-        let inputURL = tempDir.appendingPathComponent("sample.mp4")
+        let inputURL = tempDir.appending(path: "sample.mp4", directoryHint: .notDirectory)
         try Data("sample-media-bytes".utf8).write(to: inputURL)
 
         let leaseA = try FFmpegStagingSupport.acquireLease(for: inputURL) { code, message in
