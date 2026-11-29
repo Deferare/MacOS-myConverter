@@ -1,0 +1,518 @@
+import Foundation
+import os
+#if os(iOS)
+import UIKit
+#endif
+
+extension ContentViewModel {
+    private var defaultSuggestedOutputDirectory: URL {
+        #if os(iOS)
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        #else
+        FileManager.default.homeDirectoryForCurrentUser
+        #endif
+    }
+
+    func abbreviatedOutputDirectoryPath(_ url: URL) -> String {
+        (url.path as NSString).abbreviatingWithTildeInPath
+    }
+}
+
+extension ContentViewModel.MediaKind {
+    func selectedOutputDestinationHandle(in viewModel: ContentViewModel) -> OutputDestinationHandle? {
+        if let handle = viewModel.securityScopeManager.outputDestinationHandle(for: self) {
+            return handle
+        }
+        return selectedOutputDirectoryURL(in: viewModel).map { OutputDestinationHandle(url: $0) }
+    }
+
+    func setSelectedOutputDestinationHandle(
+        _ handle: OutputDestinationHandle?,
+        in viewModel: ContentViewModel
+    ) {
+        viewModel.securityScopeManager.setOutputDestinationHandle(handle, for: self)
+        synchronizeOutputDirectorySecurityScope(for: handle?.accessURL, in: viewModel)
+        viewModel[keyPath: outputDirectoryURLKeyPath] = handle?.url
+    }
+
+    func selectedOutputDirectoryURL(in viewModel: ContentViewModel) -> URL? {
+        viewModel[keyPath: outputDirectoryURLKeyPath]
+    }
+
+    func setSelectedOutputDirectoryURL(_ url: URL?, in viewModel: ContentViewModel) {
+        viewModel.securityScopeManager.clearOutputDestinationHandleIfPathChanged(for: self, newURL: url)
+        let accessURL = viewModel.securityScopeManager.outputDestinationHandle(for: self)?.accessURL ?? url
+        synchronizeOutputDirectorySecurityScope(for: accessURL, in: viewModel)
+        viewModel[keyPath: outputDirectoryURLKeyPath] = url?.standardizedFileURL
+    }
+
+    func hasSelectedOutputDirectory(in viewModel: ContentViewModel) -> Bool {
+        selectedOutputDirectoryURL(in: viewModel) != nil
+    }
+
+    @discardableResult
+    func chooseOutputDirectory(in viewModel: ContentViewModel) async -> Bool {
+        let snapshot = mediaStateSnapshot(in: viewModel)
+        let suggestedDirectory = selectedOutputDirectoryURL(in: viewModel)
+            ?? snapshot.selectedSourceURLs.first?.deletingLastPathComponent()
+            ?? viewModel.defaultSuggestedOutputDirectory
+
+        guard let handle = await viewModel.services.outputDestinationCoordinator.chooseOutputDestination(
+            suggestedDirectory: suggestedDirectory,
+            outputLabel: outputLabel,
+            fileCount: max(snapshot.selectedFileCount, 1)
+        ) else {
+            return false
+        }
+
+        setSelectedOutputDestinationHandle(handle, in: viewModel)
+        return true
+    }
+}
+
+// MARK: - BatchConversionEntrypoints
+
+extension ContentViewModel {
+    func performVideoConversion() async {
+        await MediaKind.video.performConversion(
+            in: self,
+            fileExtension: selectedOutputFormatFileExtension(
+                using: Self.videoOutputFormatDescriptor
+            ),
+            buildOutputSettings: { try self.buildVideoOutputSettings() },
+            prepareBatchEnvironment: { preparedSources, outputSettings in
+                await ContentViewModel.prepareVideoBatchExecutionEnvironment(
+                    preparedSources: preparedSources,
+                    outputSettings: outputSettings,
+                    runtimeProvider: self.services.ffmpegRuntimeProvider
+                )
+            },
+            prepareSingleSourceEnvironment: { preparedSource, outputSettings in
+                await self.prepareSingleVideoBatchExecutionEnvironment(
+                    preparedSource: preparedSource,
+                    outputSettings: outputSettings
+                )
+            },
+            runConversion: { preparedSource, environment, outputSettings, index, totalCount in
+                let preparedContext = environment.preparedVideoSources[preparedSource.sourceID]
+                return try await VideoConversionEngine.convert(
+                    inputURL: preparedSource.sourceURL,
+                    outputURL: preparedSource.workingOutputURL,
+                    outputSettings: outputSettings,
+                    inputDurationSeconds: preparedContext?.assetTrackProbe.durationSeconds,
+                    ffmpegContext: environment.videoFFmpegContext,
+                    preparedSourceContext: preparedContext,
+                    onProgress: MediaKind.video.batchProgressHandler(
+                        in: self,
+                        index: index,
+                        totalCount: totalCount
+                    )
+                )
+            }
+        )
+    }
+
+    func performImageConversion() async {
+        await MediaKind.image.performConversion(
+            in: self,
+            fileExtension: selectedOutputFormatFileExtension(
+                using: Self.imageOutputFormatDescriptor
+            ),
+            buildOutputSettings: { self.buildImageOutputSettings() },
+            prepareBatchEnvironment: { preparedSources, _ in
+                await ContentViewModel.prepareImageBatchExecutionEnvironment(
+                    preparedSources: preparedSources,
+                    runtimeProvider: self.services.ffmpegRuntimeProvider
+                )
+            },
+            runConversion: { preparedSource, environment, outputSettings, index, totalCount in
+                let fileOutputSettings: ImageOutputSettings
+                if let capabilities = environment.preparedImageCapabilities[preparedSource.sourceID] {
+                    fileOutputSettings = ImageOutputSettings(
+                        containerFormat: outputSettings.containerFormat,
+                        resolution: outputSettings.resolution,
+                        compressionQuality: outputSettings.compressionQuality,
+                        pngCompressionLevel: outputSettings.pngCompressionLevel,
+                        preserveAnimation: outputSettings.preserveAnimation,
+                        sourceIsAnimated: capabilities.frameCount > 1,
+                        sourceHasAlpha: capabilities.hasAlpha
+                    )
+                } else {
+                    fileOutputSettings = outputSettings
+                }
+                return try await ImageConversionEngine.convert(
+                    inputURL: preparedSource.sourceURL,
+                    outputURL: preparedSource.workingOutputURL,
+                    outputSettings: fileOutputSettings,
+                    ffmpegContext: environment.imageFFmpegContext,
+                    onProgress: MediaKind.image.batchProgressHandler(
+                        in: self,
+                        index: index,
+                        totalCount: totalCount
+                    )
+                )
+            }
+        )
+    }
+
+    func performAudioConversion() async {
+        await MediaKind.audio.performConversion(
+            in: self,
+            fileExtension: selectedOutputFormatFileExtension(
+                using: Self.audioOutputFormatDescriptor
+            ),
+            buildOutputSettings: { self.buildAudioOutputSettings() },
+            prepareBatchEnvironment: { preparedSources, _ in
+                await ContentViewModel.prepareAudioBatchExecutionEnvironment(
+                    preparedSources: preparedSources,
+                    runtimeProvider: self.services.ffmpegRuntimeProvider
+                )
+            },
+            runConversion: { preparedSource, environment, outputSettings, index, totalCount in
+                try await VideoConversionEngine.convertAudio(
+                    inputURL: preparedSource.sourceURL,
+                    outputURL: preparedSource.workingOutputURL,
+                    outputSettings: outputSettings,
+                    inputDurationSeconds: nil,
+                    ffmpegContext: environment.videoFFmpegContext,
+                    runtimeProvider: self.services.ffmpegRuntimeProvider,
+                    onProgress: MediaKind.audio.batchProgressHandler(
+                        in: self,
+                        index: index,
+                        totalCount: totalCount
+                    )
+                )
+            }
+        )
+    }
+}
+
+// MARK: - BatchConversionOrchestration
+
+
+extension ContentViewModel.MediaKind {
+    func performMediaBatchConversion<OutputSettings: Sendable>(
+        in viewModel: ContentViewModel,
+        canConvert: Bool,
+        missingSourceLog: String,
+        fileExtension: String,
+        outputLabel: String,
+        preferredOutputDestination: OutputDestinationHandle?,
+        preferredOutputDirectory: URL?,
+        skippedSummaryPrefix: String,
+        treatExportCancellationAsCancelled: Bool = false,
+        startState: (URL, Bool) -> Void,
+        buildOutputSettings: () throws -> OutputSettings,
+        prepareBatchEnvironment: @escaping @Sendable (
+            [PreparedSourceConversion],
+            OutputSettings
+        ) async -> ContentViewModel.BatchExecutionEnvironment,
+        prepareSingleSourceEnvironment: (
+            @MainActor (
+                PreparedSourceConversion,
+                OutputSettings
+            ) async -> ContentViewModel.BatchExecutionEnvironment
+        )? = nil,
+        validate: @escaping @MainActor @Sendable (
+            PreparedSourceConversion,
+            ContentViewModel.BatchExecutionEnvironment
+        ) async -> String?,
+        runConversion: @escaping @MainActor @Sendable (
+            PreparedSourceConversion,
+            ContentViewModel.BatchExecutionEnvironment,
+            OutputSettings,
+            Int,
+            Int
+        ) async throws -> URL,
+        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSourceProcessed: @escaping (URL) -> Void,
+        onError: (Error) -> Void,
+        onSingleSourceCompletion: (() -> Void)? = nil
+    ) async {
+        let primarySourceURL = sourceURL(in: viewModel)
+        guard
+            canConvert,
+            let sourceSelection = BatchSourceSelectionPlanner.resolve(
+                primarySourceURL: primarySourceURL,
+                queuedSourceURLs: queuedSourceURLs(in: viewModel),
+                completedSourceIDs: Set(convertedOutputURLsBySourceID(in: viewModel).keys),
+                sourceIdentifier: ContentViewModelSupport.sourceIdentifier(for:)
+            ),
+            let primarySourceURL
+        else {
+            if primarySourceURL == nil {
+                ContentViewModel.logger.error("\(missingSourceLog, privacy: .public)")
+            }
+            return
+        }
+
+        let outputSettings: OutputSettings
+        do {
+            outputSettings = try buildOutputSettings()
+        } catch {
+            onError(error)
+            return
+        }
+
+        guard let resolvedOutputDirectory = await resolveBatchOutputDirectory(
+            in: viewModel,
+            primarySourceURL: primarySourceURL,
+            preferredOutputDestination: preferredOutputDestination,
+            preferredOutputDirectory: preferredOutputDirectory,
+            outputLabel: outputLabel,
+            fileCount: sourceSelection.sourceURLs.count
+        ) else {
+            return
+        }
+
+        let batchContext = await prepareBatchConversionContext(
+            sourceURLs: sourceSelection.sourceURLs,
+            fileExtension: fileExtension,
+            outputDirectory: resolvedOutputDirectory
+        )
+        guard let batchContext else {
+            return
+        }
+
+        defer { batchContext.stopAccessingBatchDirectory() }
+
+        do {
+            try Task.checkCancellation()
+        } catch {
+            return
+        }
+
+        startState(batchContext.outputDirectoryURL, sourceSelection.shouldResumePartialBatch)
+
+        #if os(macOS)
+        let activityToken = ProcessInfo.processInfo.beginActivity(
+            options: [
+                .userInitiated,
+                .idleSystemSleepDisabled,
+                .automaticTerminationDisabled,
+                .suddenTerminationDisabled
+            ],
+            reason: "Converting media files"
+        )
+        defer {
+            ProcessInfo.processInfo.endActivity(activityToken)
+        }
+        #elseif os(iOS)
+        var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+        let kind = self
+        backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "MyConverterBatchConversion") { [weak viewModel] in
+            Task { @MainActor in
+                if let viewModel {
+                    kind.cancelConversion(in: viewModel)
+                }
+                if backgroundTaskID != .invalid {
+                    UIApplication.shared.endBackgroundTask(backgroundTaskID)
+                    backgroundTaskID = .invalid
+                }
+            }
+        }
+        defer {
+            if backgroundTaskID != .invalid {
+                UIApplication.shared.endBackgroundTask(backgroundTaskID)
+                backgroundTaskID = .invalid
+            }
+        }
+        #endif
+
+        if batchContext.preparedSources.count == 1,
+           let preparedSource = batchContext.preparedSources.first,
+           let prepareSingleSourceEnvironment {
+            defer { onSingleSourceCompletion?() }
+            await executeSingleSourceConversion(
+                in: viewModel,
+                preparedSource: preparedSource,
+                outputSettings: outputSettings,
+                prepareSingleSourceEnvironment: prepareSingleSourceEnvironment,
+                skippedSummaryPrefix: skippedSummaryPrefix,
+                treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
+                validate: validate,
+                runConversion: runConversion,
+                onSavedOutput: onSavedOutput,
+                onSourceProcessed: onSourceProcessed,
+                onError: onError
+            )
+            return
+        }
+
+        let batchEnvironment = await detachedTaskValue(priority: .userInitiated) {
+            await prepareBatchEnvironment(
+                batchContext.preparedSources,
+                outputSettings
+            )
+        }
+        await executeBatchConversion(
+            in: viewModel,
+            preparedSources: batchContext.preparedSources,
+            batchEnvironment: batchEnvironment,
+            skippedSummaryPrefix: skippedSummaryPrefix,
+            treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
+            validate: validate,
+            runConversion: { preparedSource, environment, index, totalCount in
+                try await runConversion(preparedSource, environment, outputSettings, index, totalCount)
+            },
+            onSavedOutput: onSavedOutput,
+            onSourceProcessed: onSourceProcessed,
+            onError: onError
+        )
+    }
+}
+
+// MARK: - BatchConversionWorkflow
+
+extension ContentViewModel.MediaKind {
+    func performConversion<OutputSettings: Sendable>(
+        in viewModel: ContentViewModel,
+        fileExtension: String,
+        buildOutputSettings: () throws -> OutputSettings,
+        prepareBatchEnvironment: @escaping @Sendable (
+            [PreparedSourceConversion],
+            OutputSettings
+        ) async -> ContentViewModel.BatchExecutionEnvironment,
+        prepareSingleSourceEnvironment: (
+            @MainActor @Sendable (
+                PreparedSourceConversion,
+                OutputSettings
+            ) async -> ContentViewModel.BatchExecutionEnvironment
+        )? = nil,
+        runConversion: @escaping @MainActor @Sendable (
+            PreparedSourceConversion,
+            ContentViewModel.BatchExecutionEnvironment,
+            OutputSettings,
+            Int,
+            Int
+        ) async throws -> URL
+    ) async {
+        let validationMessage = validationMessage(in: viewModel)
+        let canConvert = canStartConversion(
+            in: viewModel,
+            validationMessage: validationMessage
+        )
+
+        await performMediaBatchConversion(
+            in: viewModel,
+            canConvert: canConvert,
+            missingSourceLog: missingSourceLog,
+            fileExtension: fileExtension,
+            outputLabel: outputLabel,
+            preferredOutputDestination: selectedOutputDestinationHandle(in: viewModel),
+            preferredOutputDirectory: selectedOutputDirectoryURL(in: viewModel),
+            skippedSummaryPrefix: skippedSummaryPrefix,
+            treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
+            startState: { outputDirectoryURL, preserveCompletedOutputs in
+                self.setSelectedOutputDirectoryURL(outputDirectoryURL, in: viewModel)
+                self.prepareConversionStartState(
+                    in: viewModel,
+                    preserveCompletedOutputs: preserveCompletedOutputs
+                )
+            },
+            buildOutputSettings: buildOutputSettings,
+            prepareBatchEnvironment: prepareBatchEnvironment,
+            prepareSingleSourceEnvironment: prepareSingleSourceEnvironment,
+            validate: { preparedSource, environment in
+                await self.validatePreparedSourceOutputSettings(
+                    in: viewModel,
+                    source: preparedSource,
+                    environment: environment
+                )
+            },
+            runConversion: runConversion,
+            onSavedOutput: { sourceURL, savedURL in
+                self.appendConvertedOutput(savedURL, from: sourceURL, in: viewModel)
+            },
+            onSourceProcessed: { sourceURL in
+                self.markProcessedSource(sourceURL, in: viewModel)
+            },
+            onError: { error in
+                self.applyConversionError(
+                    error,
+                    in: viewModel,
+                    logPrefix: self.errorLogPrefix,
+                    treatExportCancellationAsCancelled: self.treatExportCancellationAsCancelled,
+                    includeDebugInfo: self.includeDebugInfo
+                )
+            },
+            onSingleSourceCompletion: {
+                self.clearPreparedSingleVideoSelection(in: viewModel)
+            }
+        )
+    }
+}
+
+// MARK: - SingleSourceBatchConversion
+
+extension ContentViewModel.MediaKind {
+    func executeSingleSourceConversion<OutputSettings: Sendable>(
+        in viewModel: ContentViewModel,
+        preparedSource: PreparedSourceConversion,
+        outputSettings: OutputSettings,
+        prepareSingleSourceEnvironment: @escaping @MainActor (
+            PreparedSourceConversion,
+            OutputSettings
+        ) async -> ContentViewModel.BatchExecutionEnvironment,
+        skippedSummaryPrefix: String,
+        treatExportCancellationAsCancelled: Bool = false,
+        validate: @escaping @MainActor @Sendable (
+            PreparedSourceConversion,
+            ContentViewModel.BatchExecutionEnvironment
+        ) async -> String?,
+        runConversion: @escaping @MainActor @Sendable (
+            PreparedSourceConversion,
+            ContentViewModel.BatchExecutionEnvironment,
+            OutputSettings,
+            Int,
+            Int
+        ) async throws -> URL,
+        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSourceProcessed: @escaping (URL) -> Void,
+        onError: (Error) -> Void
+    ) async {
+        setTotalBatchCount(1, in: viewModel)
+        setCurrentBatchIndex(1, in: viewModel)
+
+        await performManagedConversionExecution(
+            in: viewModel,
+            treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
+            onError: onError
+        ) {
+            let batchEnvironment = await prepareSingleSourceEnvironment(
+                preparedSource,
+                outputSettings
+            )
+            try Task.checkCancellation()
+
+            let result = try await viewModel.processPreparedSourceConversion(
+                preparedSource,
+                batchEnvironment: batchEnvironment,
+                validate: validate,
+                runConversion: {
+                    try await runConversion(
+                        preparedSource,
+                        batchEnvironment,
+                        outputSettings,
+                        0,
+                        1
+                    )
+                }
+            )
+
+            self.setProgress(1, in: viewModel)
+            switch result {
+            case let .skipped(entry):
+                onSourceProcessed(preparedSource.sourceURL)
+                self.setConversionErrorMessage(BatchConversionSupport.skippedFilesSummary(
+                    prefix: skippedSummaryPrefix,
+                    entries: [entry]
+                ), in: viewModel)
+            case let .saved(savedURL):
+                onSavedOutput(preparedSource.sourceURL, savedURL)
+                onSourceProcessed(preparedSource.sourceURL)
+            }
+        }
+    }
+}

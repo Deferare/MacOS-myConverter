@@ -1,18 +1,22 @@
-import XCTest
+import Foundation
+import Testing
 @testable import MyConverterCore
 
-final class BatchSourceSelectionPlannerTests: XCTestCase {
-    func testResolveReturnsNilWithoutPrimarySource() {
+@Suite("BatchSourceSelectionPlanner")
+struct BatchSourceSelectionPlannerTests {
+    @Test
+    func resolveReturnsNilWithoutPrimarySource() {
         let selection = BatchSourceSelectionPlanner.resolve(
             primarySourceURL: nil,
             queuedSourceURLs: [makeURL("queued.mp4")],
             completedSourceIDs: []
         )
 
-        XCTAssertNil(selection)
+        #expect(selection == nil)
     }
 
-    func testResolveKeepsAllSourcesWhenNothingWasCompleted() {
+    @Test
+    func resolveKeepsAllSourcesWhenNothingWasCompleted() {
         let first = makeURL("first.mp4")
         let second = makeURL("second.mp4")
 
@@ -22,9 +26,8 @@ final class BatchSourceSelectionPlannerTests: XCTestCase {
             completedSourceIDs: []
         )
 
-        XCTAssertEqual(
-            selection,
-            BatchSourceSelection(
+        #expect(
+            selection == BatchSourceSelection(
                 allSourceURLs: [first, second],
                 sourceURLs: [first, second],
                 shouldResumePartialBatch: false
@@ -32,7 +35,8 @@ final class BatchSourceSelectionPlannerTests: XCTestCase {
         )
     }
 
-    func testResolveResumesOnlyRemainingSourcesWhenBatchIsPartiallyCompleted() {
+    @Test
+    func resolveResumesOnlyRemainingSourcesWhenBatchIsPartiallyCompleted() {
         let first = makeURL("first.mp4")
         let second = makeURL("second.mp4")
         let third = makeURL("third.mp4")
@@ -43,9 +47,8 @@ final class BatchSourceSelectionPlannerTests: XCTestCase {
             completedSourceIDs: [first.standardizedFileURL.path]
         )
 
-        XCTAssertEqual(
-            selection,
-            BatchSourceSelection(
+        #expect(
+            selection == BatchSourceSelection(
                 allSourceURLs: [first, second, third],
                 sourceURLs: [second, third],
                 shouldResumePartialBatch: true
@@ -53,7 +56,8 @@ final class BatchSourceSelectionPlannerTests: XCTestCase {
         )
     }
 
-    func testResolveRestartsEntireBatchWhenEverythingWasAlreadyCompleted() {
+    @Test
+    func resolveRestartsEntireBatchWhenEverythingWasAlreadyCompleted() {
         let first = makeURL("first.mp4")
         let second = makeURL("second.mp4")
 
@@ -66,9 +70,8 @@ final class BatchSourceSelectionPlannerTests: XCTestCase {
             ]
         )
 
-        XCTAssertEqual(
-            selection,
-            BatchSourceSelection(
+        #expect(
+            selection == BatchSourceSelection(
                 allSourceURLs: [first, second],
                 sourceURLs: [first, second],
                 shouldResumePartialBatch: false
@@ -76,7 +79,8 @@ final class BatchSourceSelectionPlannerTests: XCTestCase {
         )
     }
 
-    func testResolveUsesInjectedSourceIdentifierForCompletedMatching() {
+    @Test
+    func resolveUsesInjectedSourceIdentifierForCompletedMatching() {
         let first = URL(fileURLWithPath: "/tmp/exports/../exports/first.mp4")
         let second = URL(fileURLWithPath: "/tmp/exports/second.mp4")
 
@@ -87,8 +91,8 @@ final class BatchSourceSelectionPlannerTests: XCTestCase {
             sourceIdentifier: { $0.standardizedFileURL.path }
         )
 
-        XCTAssertEqual(selection?.sourceURLs, [second])
-        XCTAssertEqual(selection?.shouldResumePartialBatch, true)
+        #expect(selection?.sourceURLs == [second])
+        #expect(selection?.shouldResumePartialBatch == true)
     }
 
     private func makeURL(_ name: String) -> URL {

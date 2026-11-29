@@ -1,31 +1,35 @@
-import XCTest
+import Testing
 @testable import MyConverterCore
 
-final class IOSLayoutClassTests: XCTestCase {
-    func testCompactLayoutUsesCompactSizeClass() {
+@Suite("IOSLayoutClass")
+struct IOSLayoutClassTests {
+    @Test
+    func compactLayoutUsesCompactSizeClass() {
         let layout = IOSLayoutClass.resolve(
             hasCompactWidth: true,
             availableWidth: 820
         )
 
-        XCTAssertEqual(layout, .compact)
+        #expect(layout == .compact)
     }
 
-    func testCompactLayoutUsesNarrowWidthEvenWithoutCompactSizeClass() {
+    @Test
+    func compactLayoutUsesNarrowWidthEvenWithoutCompactSizeClass() {
         let layout = IOSLayoutClass.resolve(
             hasCompactWidth: false,
             availableWidth: 390
         )
 
-        XCTAssertEqual(layout, .compact)
+        #expect(layout == .compact)
     }
 
-    func testRegularLayoutRequiresWideRegularWidth() {
+    @Test
+    func regularLayoutRequiresWideRegularWidth() {
         let layout = IOSLayoutClass.resolve(
             hasCompactWidth: false,
             availableWidth: 900
         )
 
-        XCTAssertEqual(layout, .regular)
+        #expect(layout == .regular)
     }
 }

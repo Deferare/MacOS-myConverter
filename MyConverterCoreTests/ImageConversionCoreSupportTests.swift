@@ -1,0 +1,287 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+@testable import MyConverterCore
+
+@Suite("ImageConversionCoreSupport")
+struct ImageConversionCoreSupportTests {
+    @Test
+    func pngCompressionLevelProducesSmallerOutputAtSmallestSetting() throws {
+        let colorSpace = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: 320,
+                height: 320,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        for row in 0..<320 {
+            context.setFillColor(
+                red: CGFloat(row) / 320.0,
+                green: CGFloat((row * 5) % 320) / 320.0,
+                blue: 0.45,
+                alpha: 1.0
+            )
+            context.fill(CGRect(x: 0, y: row, width: 320, height: 1))
+        }
+        let image = try #require(context.makeImage())
+
+        let fastestData = try encodePNG(image: image, level: 1)
+        let smallestData = try encodePNG(image: image, level: 9)
+
+        #expect(smallestData.count < fastestData.count)
+        #expect(ImageConversionCoreSupport.ffmpegPNGPredictor(forLevel: 1) == "none")
+        #expect(ImageConversionCoreSupport.ffmpegPNGPredictor(forLevel: 6) == "sub")
+        #expect(ImageConversionCoreSupport.ffmpegPNGPredictor(forLevel: 9) == "mixed")
+    }
+
+    @Test
+    func portraitResizeGeometryRespectsOrientationAndNeverUpscales() {
+        // Vertical iPhone photo: raw 4032x3024 with EXIF Orientation 6 -> displayed 3024x4032.
+        let portrait = ImageConversionCoreSupport.resolveResizeGeometry(
+            rawWidth: 4032,
+            rawHeight: 3024,
+            orientation: 6,
+            maxDimensions: (width: 1920, height: 1080)
+        )
+        #expect(portrait.needsResize)
+        #expect(portrait.orientedSourceWidth == 3024)
+        #expect(portrait.orientedSourceHeight == 4032)
+        #expect(portrait.orientedTargetWidth == 1080)
+        #expect(portrait.orientedTargetHeight == 1440)
+        #expect(portrait.rawTargetWidth == 1440)
+        #expect(portrait.rawTargetHeight == 1080)
+
+        let smallSource = ImageConversionCoreSupport.resolveResizeGeometry(
+            rawWidth: 640,
+            rawHeight: 480,
+            orientation: 1,
+            maxDimensions: (width: 1920, height: 1080)
+        )
+        #expect(!smallSource.needsResize)
+        #expect(smallSource.orientedTargetWidth == 640)
+        #expect(smallSource.orientedTargetHeight == 480)
+    }
+
+    @Test
+    func vImageLanczosPreservesSixteenBitDepthAndDisplayP3ColorSpace() throws {
+        let displayP3 = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: 400,
+                height: 300,
+                bitsPerComponent: 16,
+                bytesPerRow: 0,
+                space: displayP3,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGImageByteOrderInfo.order16Host.rawValue
+            )
+        )
+        context.setFillColor(red: 0.9, green: 0.25, blue: 0.15, alpha: 0.8)
+        context.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        let sourceImage = try #require(context.makeImage())
+
+        let scaledSixteenBit = try #require(
+            ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                sourceImage,
+                width: 200,
+                height: 150,
+                keepAlpha: true,
+                capToEightBit: false
+            )
+        )
+        #expect(scaledSixteenBit.width == 200)
+        #expect(scaledSixteenBit.height == 150)
+        #expect(scaledSixteenBit.bitsPerComponent == 16)
+        #expect(scaledSixteenBit.colorSpace?.name == CGColorSpace.displayP3)
+
+        let cappedEightBit = try #require(
+            ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                sourceImage,
+                width: 200,
+                height: 150,
+                keepAlpha: false,
+                capToEightBit: true
+            )
+        )
+        #expect(cappedEightBit.bitsPerComponent == 8)
+    }
+
+    @Test
+    func linearLightResizingAvoidsGammaDarkeningOnHighContrastCheckerboard() throws {
+        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let size = 64
+        var pixels = [UInt8](repeating: 255, count: size * size * 4)
+        for y in 0..<size {
+            for x in 0..<size {
+                let isWhite = ((x + y) % 2) == 0
+                let v: UInt8 = isWhite ? 255 : 0
+                let idx = (y * size + x) * 4
+                pixels[idx] = v
+                pixels[idx + 1] = v
+                pixels[idx + 2] = v
+                pixels[idx + 3] = 255
+            }
+        }
+        let provider = try #require(CGDataProvider(data: Data(pixels) as CFData))
+        let checkerboard = try #require(
+            CGImage(
+                width: size,
+                height: size,
+                bitsPerComponent: 8,
+                bitsPerPixel: 32,
+                bytesPerRow: size * 4,
+                space: srgb,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                provider: provider,
+                decode: nil,
+                shouldInterpolate: false,
+                intent: .defaultIntent
+            )
+        )
+
+        let downscaled = try #require(
+            ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                checkerboard,
+                width: 16,
+                height: 16,
+                keepAlpha: false,
+                capToEightBit: true
+            )
+        )
+        let data = try #require(downscaled.dataProvider?.data) as Data
+        // Center pixel of 50% white / 50% black checkerboard in linear light is ~0.5 linear -> ~188 sRGB (vs ~128 gamma-darkened).
+        let centerIdx = (8 * downscaled.bytesPerRow) + (8 * 4)
+        let r = data[centerIdx]
+        #expect(r > 170, "Expected linear-light midpoint (~188) without gamma darkening, got \(r)")
+    }
+
+    @Test
+    func copySupportedGainMapsPreservesHDRGainMapAcrossHEICToJPEG() throws {
+        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: 128,
+                height: 128,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: srgb,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )
+        )
+        context.setFillColor(red: 0.8, green: 0.5, blue: 0.2, alpha: 1.0)
+        context.fill(CGRect(x: 0, y: 0, width: 128, height: 128))
+        let baseImage = try #require(context.makeImage())
+
+        var gainBytes = [UInt8](repeating: 180, count: 64 * 64)
+        let gainData = try #require(CFDataCreate(nil, &gainBytes, gainBytes.count))
+        let gainDescription: [CFString: Any] = [
+            kCGImagePropertyWidth: 64,
+            kCGImagePropertyHeight: 64,
+            kCGImagePropertyPixelFormat: 1_278_226_488,
+            kCGImagePropertyBytesPerRow: 64
+        ]
+        let metadata = CGImageMetadataCreateMutable()
+        CGImageMetadataRegisterNamespaceForPrefix(
+            metadata,
+            "http://ns.apple.com/HDRGainMap/1.0/" as CFString,
+            "HDRGainMap" as CFString,
+            nil
+        )
+        CGImageMetadataSetValueWithPath(
+            metadata,
+            nil,
+            "HDRGainMap:HDRGainMapVersion" as CFString,
+            65_536 as CFNumber
+        )
+        let auxDictionary: [CFString: Any] = [
+            kCGImageAuxiliaryDataInfoData: gainData,
+            kCGImageAuxiliaryDataInfoDataDescription: gainDescription,
+            kCGImageAuxiliaryDataInfoMetadata: metadata
+        ]
+
+        let heicData = NSMutableData()
+        let heicDest = try #require(
+            CGImageDestinationCreateWithData(heicData, "public.heic" as CFString, 1, nil)
+        )
+        CGImageDestinationAddImage(heicDest, baseImage, nil)
+        CGImageDestinationAddAuxiliaryDataInfo(
+            heicDest,
+            kCGImageAuxiliaryDataTypeHDRGainMap,
+            auxDictionary as CFDictionary
+        )
+        #expect(CGImageDestinationFinalize(heicDest))
+
+        let source = try #require(CGImageSourceCreateWithData(heicData, nil))
+        let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let jpegData = NSMutableData()
+        let jpegDest = try #require(
+            CGImageDestinationCreateWithData(jpegData, "public.jpeg" as CFString, 1, nil)
+        )
+        CGImageDestinationAddImage(
+            jpegDest,
+            decoded,
+            [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary
+        )
+        ImageConversionCoreSupport.copySupportedGainMaps(
+            from: source,
+            index: 0,
+            to: jpegDest,
+            targetFormatID: "public.jpeg",
+            didChangeOrientation: false
+        )
+        #expect(CGImageDestinationFinalize(jpegDest))
+
+        let convertedSource = try #require(CGImageSourceCreateWithData(jpegData, nil))
+        #expect(
+            CGImageSourceCopyAuxiliaryDataInfoAtIndex(
+                convertedSource,
+                0,
+                kCGImageAuxiliaryDataTypeHDRGainMap
+            ) != nil
+        )
+    }
+
+    @Test
+    func ffmpegHEICOrAVIFPixelFormatPreservesAlphaAndTenBitWhenSupported() {
+        #expect(
+            ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(
+                selectedCodec: "libaom-av1",
+                qualityPercent: 90,
+                sourceHasAlpha: true
+            ) == "yuva420p"
+        )
+        #expect(
+            ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(
+                selectedCodec: "libsvtav1",
+                qualityPercent: 90,
+                sourceHasAlpha: false
+            ) == "yuv420p10le"
+        )
+        #expect(
+            ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(
+                selectedCodec: "hevc_videotoolbox",
+                qualityPercent: 90,
+                sourceHasAlpha: false
+            ) == "yuv420p"
+        )
+    }
+
+    private func encodePNG(image: CGImage, level: Int) throws -> Data {
+        let mutableData = NSMutableData()
+        let destination = try #require(
+            CGImageDestinationCreateWithData(mutableData, "public.png" as CFString, 1, nil)
+        )
+        var properties: [CFString: Any] = [:]
+        ImageConversionCoreSupport.applyPNGCompressionLevel(level, to: &properties)
+        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
+        return mutableData as Data
+    }
+}

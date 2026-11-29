@@ -1,0 +1,499 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+extension ImageConversionEngine {
+    nonisolated private static let opaqueImageFormatIDs: Set<String> = [
+        "public.jpeg",
+        "com.microsoft.bmp"
+    ]
+
+    nonisolated private static let eightBitOnlyImageFormatIDs: Set<String> = [
+        "public.jpeg",
+        "com.microsoft.bmp",
+        "com.compuserve.gif"
+    ]
+
+    nonisolated private static let exifOrientationAwareImageFormatIDs: Set<String> = [
+        "public.jpeg",
+        "public.heic",
+        "public.heif",
+        "public.tiff",
+        "org.webmproject.webp",
+        "public.avif",
+        "public.jpeg-xl"
+    ]
+
+    nonisolated private static let directFullDecodeMaxPixelDimension = 8192
+
+    nonisolated static func convertSyncUsingImageIO(
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: ImageOutputSettings
+    ) throws -> URL {
+        try autoreleasepool {
+            let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
+            defer {
+                PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
+            }
+
+            guard let outputUTTypeIdentifier = outputSettings.containerFormat.imageIOUTTypeIdentifier,
+                  imageIODestinationTypeIdentifiers().contains(outputUTTypeIdentifier.lowercased()) else {
+                throw ImageConversionError.unsupportedOutputFormat(outputSettings.containerFormat)
+            }
+
+            try OutputPathUtilities.removeFileIfExists(at: outputURL)
+            try Task.checkCancellation()
+
+            let sourceOptions: CFDictionary = [
+                kCGImageSourceShouldCache: false
+            ] as CFDictionary
+            guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, sourceOptions) else {
+                throw ImageConversionError.unreadableImage
+            }
+
+            guard CGImageSourceGetCount(source) > 0 else {
+                throw ImageConversionError.noFramesFound
+            }
+
+            let metadata = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+            let orientation = extractEXIFOrientation(from: metadata)
+            let formatID = outputSettings.containerFormat.normalizedID
+            let destinationIsOpaque = opaqueImageFormatIDs.contains(formatID)
+            let destinationIsEightBitOnly = eightBitOnlyImageFormatIDs.contains(formatID)
+            let forceBakeOrientation = !exifOrientationAwareImageFormatIDs.contains(formatID) && orientation != 1
+
+            let decoded = try decodeSourceImage(
+                from: source,
+                metadata: metadata,
+                orientation: orientation,
+                resolution: outputSettings.resolution
+            )
+            let sourceHasAlpha = imageHasAlpha(decoded.image)
+
+            try Task.checkCancellation()
+
+            let effectiveOrientation: UInt32 = decoded.orientationAlreadyApplied ? 1 : orientation
+            let transformed = try transformImageIfNeeded(
+                decoded.image,
+                orientation: effectiveOrientation,
+                resolution: outputSettings.resolution,
+                flattenAlphaToWhite: destinationIsOpaque && sourceHasAlpha,
+                forceBakeOrientation: !decoded.orientationAlreadyApplied && forceBakeOrientation,
+                capToEightBit: destinationIsEightBitOnly
+            )
+            let outputImage = transformed.image
+            let normalizedOrientation = decoded.orientationAlreadyApplied || transformed.didNormalizeOrientation
+            let didChangeOrientation = orientation != 1 && normalizedOrientation
+            let didReRender = decoded.didPreDownsample || transformed.didRender
+
+            try Task.checkCancellation()
+
+            guard let destination = CGImageDestinationCreateWithURL(
+                outputURL as CFURL,
+                outputUTTypeIdentifier as CFString,
+                1,
+                nil
+            ) else {
+                throw ImageConversionError.unsupportedOutputFormat(outputSettings.containerFormat)
+            }
+
+            var destinationProperties = sanitizedDestinationProperties(
+                from: metadata,
+                targetFormatID: formatID,
+                outputWidth: outputImage.width,
+                outputHeight: outputImage.height,
+                didNormalizeOrientation: normalizedOrientation,
+                didReRender: didReRender
+            )
+            if let quality = outputSettings.compressionQuality,
+               outputSettings.containerFormat.supportsCompressionQuality {
+                destinationProperties[kCGImageDestinationLossyCompressionQuality] = max(0, min(quality, 1))
+            }
+            if formatID == "public.png" {
+                ImageConversionCoreSupport.applyPNGCompressionLevel(
+                    outputSettings.pngCompressionLevel,
+                    to: &destinationProperties
+                )
+            }
+
+            CGImageDestinationAddImage(destination, outputImage, destinationProperties as CFDictionary)
+            ImageConversionCoreSupport.copySupportedGainMaps(
+                from: source,
+                index: 0,
+                to: destination,
+                targetFormatID: formatID,
+                didChangeOrientation: didChangeOrientation
+            )
+            guard CGImageDestinationFinalize(destination) else {
+                throw ImageConversionError.encodingFailed
+            }
+
+            return outputURL
+        }
+    }
+
+    nonisolated private static func decodeSourceImage(
+        from source: CGImageSource,
+        metadata: [CFString: Any]?,
+        orientation: UInt32,
+        resolution: (width: Int, height: Int)?
+    ) throws -> (image: CGImage, orientationAlreadyApplied: Bool, didPreDownsample: Bool) {
+        // For standard photos (up to 8192 px / ~67 MP, including 48 MP ProRAW), decode full-fidelity pixels
+        // directly so vImage performs a single-pass 8/16-bit Lanczos 5x5 resize without thumbnail blur.
+        // Only pre-step gigapixel images (> 8192 px) to >= 2x target size to bound peak memory.
+        if let resolution,
+           let rawWidth = (metadata?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+           let rawHeight = (metadata?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+           max(rawWidth, rawHeight) > directFullDecodeMaxPixelDimension {
+            let geometry = ImageConversionCoreSupport.resolveResizeGeometry(
+                rawWidth: rawWidth,
+                rawHeight: rawHeight,
+                orientation: orientation,
+                maxDimensions: resolution
+            )
+            let targetLongEdge = max(geometry.orientedTargetWidth, geometry.orientedTargetHeight)
+            let sourceLongEdge = max(geometry.orientedSourceWidth, geometry.orientedSourceHeight)
+            if geometry.needsResize && targetLongEdge * 2 < sourceLongEdge {
+                let oversampledMaxPixelSize = max(targetLongEdge * 2, 4096)
+                let thumbnailOptions: CFDictionary = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: oversampledMaxPixelSize,
+                    kCGImageSourceShouldCacheImmediately: false,
+                    kCGImageSourceShouldCache: false
+                ] as CFDictionary
+                if let preDownsampled = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions) {
+                    return (preDownsampled, true, true)
+                }
+            }
+        }
+
+        let decodeOptions: CFDictionary = [
+            kCGImageSourceShouldCache: false
+        ] as CFDictionary
+        guard let image = CGImageSourceCreateImageAtIndex(source, 0, decodeOptions) else {
+            throw ImageConversionError.unreadableImage
+        }
+        return (image, false, false)
+    }
+
+    nonisolated private static func imageHasAlpha(_ image: CGImage) -> Bool {
+        switch image.alphaInfo {
+        case .first, .last, .premultipliedFirst, .premultipliedLast, .alphaOnly:
+            return true
+        case .none, .noneSkipFirst, .noneSkipLast:
+            return false
+        @unknown default:
+            return false
+        }
+    }
+
+    nonisolated private static func extractEXIFOrientation(from metadata: [CFString: Any]?) -> UInt32 {
+        if let raw = metadata?[kCGImagePropertyOrientation] as? UInt32, (1...8).contains(raw) {
+            return raw
+        }
+        if let raw = metadata?[kCGImagePropertyOrientation] as? Int, (1...8).contains(raw) {
+            return UInt32(raw)
+        }
+        if let tiff = metadata?[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            if let raw = tiff[kCGImagePropertyTIFFOrientation] as? UInt32, (1...8).contains(raw) {
+                return raw
+            }
+            if let raw = tiff[kCGImagePropertyTIFFOrientation] as? Int, (1...8).contains(raw) {
+                return UInt32(raw)
+            }
+        }
+        return 1
+    }
+
+    nonisolated private static func orientedSize(
+        width: Int,
+        height: Int,
+        orientation: UInt32
+    ) -> (width: Int, height: Int) {
+        ImageConversionCoreSupport.orientedSize(
+            width: width,
+            height: height,
+            orientation: orientation
+        )
+    }
+
+    nonisolated private static func transformImageIfNeeded(
+        _ image: CGImage,
+        orientation: UInt32,
+        resolution: (width: Int, height: Int)?,
+        flattenAlphaToWhite: Bool,
+        forceBakeOrientation: Bool,
+        capToEightBit: Bool
+    ) throws -> (image: CGImage, didNormalizeOrientation: Bool, didRender: Bool) {
+        let rawWidth = image.width
+        let rawHeight = image.height
+        guard rawWidth > 0, rawHeight > 0 else {
+            throw ImageConversionError.invalidSourceDimensions
+        }
+
+        let geometry = ImageConversionCoreSupport.resolveResizeGeometry(
+            rawWidth: rawWidth,
+            rawHeight: rawHeight,
+            orientation: orientation,
+            maxDimensions: resolution
+        )
+        let needsBitDepthCap = capToEightBit && image.bitsPerComponent > 8
+        let shouldRender = geometry.needsResize || flattenAlphaToWhite || forceBakeOrientation || needsBitDepthCap
+        guard shouldRender else {
+            return (image, false, false)
+        }
+
+        let keepAlpha = imageHasAlpha(image) && !flattenAlphaToWhite
+
+        // When the destination format supports EXIF orientation natively and we don't need to composite over white,
+        // scale directly in raw sensor orientation with vImage Lanczos 5x5 so EXIF orientation and HDR Gain Maps stay aligned.
+        if !forceBakeOrientation && !flattenAlphaToWhite,
+           let scaledRaw = ImageConversionCoreSupport.scaleCGImageWithLanczos(
+               image,
+               width: geometry.rawTargetWidth,
+               height: geometry.rawTargetHeight,
+               keepAlpha: keepAlpha,
+               capToEightBit: capToEightBit
+           ) {
+            return (scaledRaw, false, true)
+        }
+
+        // Bake orientation / white background at full unscaled resolution first, then resize once with vImage Lanczos 5x5.
+        let orientedFullRes = try renderOrientedImage(
+            image,
+            orientation: orientation,
+            outputWidth: geometry.orientedSourceWidth,
+            outputHeight: geometry.orientedSourceHeight,
+            keepAlpha: keepAlpha,
+            fillWhiteBackground: flattenAlphaToWhite,
+            capToEightBit: capToEightBit
+        )
+
+        if geometry.needsResize {
+            if let lanczosScaled = ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                orientedFullRes,
+                width: geometry.orientedTargetWidth,
+                height: geometry.orientedTargetHeight,
+                keepAlpha: keepAlpha,
+                capToEightBit: capToEightBit
+            ) {
+                return (lanczosScaled, true, true)
+            }
+
+            let fallbackRendered = try renderOrientedImage(
+                orientedFullRes,
+                orientation: 1,
+                outputWidth: geometry.orientedTargetWidth,
+                outputHeight: geometry.orientedTargetHeight,
+                keepAlpha: keepAlpha,
+                fillWhiteBackground: false,
+                capToEightBit: capToEightBit
+            )
+            return (fallbackRendered, true, true)
+        }
+
+        return (orientedFullRes, true, true)
+    }
+
+    nonisolated private static func renderOrientedImage(
+        _ image: CGImage,
+        orientation: UInt32,
+        outputWidth: Int,
+        outputHeight: Int,
+        keepAlpha: Bool,
+        fillWhiteBackground: Bool,
+        capToEightBit: Bool
+    ) throws -> CGImage {
+        let preferredColorSpace: CGColorSpace
+        if let sourceSpace = image.colorSpace,
+           sourceSpace.model == .rgb,
+           sourceSpace.supportsOutput {
+            preferredColorSpace = sourceSpace
+        } else if let sRGB = CGColorSpace(name: CGColorSpace.sRGB) {
+            preferredColorSpace = sRGB
+        } else {
+            throw ImageConversionError.encodingFailed
+        }
+
+        let alphaInfo: CGImageAlphaInfo = keepAlpha ? .premultipliedLast : .noneSkipLast
+        let preferredBitsPerComponent = (!capToEightBit && image.bitsPerComponent > 8) ? 16 : 8
+        let prefersFloatComponents = !capToEightBit
+            && image.bitmapInfo.contains(.floatComponents)
+            && CGColorSpaceUsesExtendedRange(preferredColorSpace)
+        let context = (prefersFloatComponents
+            ? makeBitmapContext(
+                width: outputWidth,
+                height: outputHeight,
+                bitsPerComponent: 16,
+                colorSpace: preferredColorSpace,
+                alphaInfo: alphaInfo,
+                useFloatComponents: true
+            )
+            : nil) ?? makeBitmapContext(
+            width: outputWidth,
+            height: outputHeight,
+            bitsPerComponent: preferredBitsPerComponent,
+            colorSpace: preferredColorSpace,
+            alphaInfo: alphaInfo
+        ) ?? makeBitmapContext(
+            width: outputWidth,
+            height: outputHeight,
+            bitsPerComponent: 8,
+            colorSpace: preferredColorSpace,
+            alphaInfo: alphaInfo
+        ) ?? CGColorSpace(name: CGColorSpace.sRGB).flatMap { sRGB in
+            makeBitmapContext(
+                width: outputWidth,
+                height: outputHeight,
+                bitsPerComponent: 8,
+                colorSpace: sRGB,
+                alphaInfo: alphaInfo
+            )
+        }
+
+        guard let context else {
+            throw ImageConversionError.encodingFailed
+        }
+
+        let outputRect = CGRect(x: 0, y: 0, width: CGFloat(outputWidth), height: CGFloat(outputHeight))
+        if fillWhiteBackground {
+            context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            context.fill(outputRect)
+        }
+
+        context.interpolationQuality = .high
+        let drawSize = applyEXIFOrientationTransform(
+            orientation,
+            to: context,
+            outputWidth: CGFloat(outputWidth),
+            outputHeight: CGFloat(outputHeight)
+        )
+        context.draw(image, in: CGRect(origin: .zero, size: drawSize))
+
+        guard let result = context.makeImage() else {
+            throw ImageConversionError.encodingFailed
+        }
+
+        return result
+    }
+
+    nonisolated private static func makeBitmapContext(
+        width: Int,
+        height: Int,
+        bitsPerComponent: Int,
+        colorSpace: CGColorSpace,
+        alphaInfo: CGImageAlphaInfo,
+        useFloatComponents: Bool = false
+    ) -> CGContext? {
+        var bitmapInfo = alphaInfo.rawValue
+        if bitsPerComponent == 16 {
+            bitmapInfo |= CGImageByteOrderInfo.order16Host.rawValue
+            if useFloatComponents {
+                bitmapInfo |= CGBitmapInfo.floatComponents.rawValue
+            }
+        }
+        return CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: bitsPerComponent,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        )
+    }
+
+    nonisolated private static func applyEXIFOrientationTransform(
+        _ orientation: UInt32,
+        to context: CGContext,
+        outputWidth: CGFloat,
+        outputHeight: CGFloat
+    ) -> CGSize {
+        switch orientation {
+        case 2: // Flip horizontal
+            context.translateBy(x: outputWidth, y: 0)
+            context.scaleBy(x: -1, y: 1)
+            return CGSize(width: outputWidth, height: outputHeight)
+        case 3: // Rotate 180
+            context.translateBy(x: outputWidth, y: outputHeight)
+            context.rotate(by: .pi)
+            return CGSize(width: outputWidth, height: outputHeight)
+        case 4: // Flip vertical
+            context.translateBy(x: 0, y: outputHeight)
+            context.scaleBy(x: 1, y: -1)
+            return CGSize(width: outputWidth, height: outputHeight)
+        case 5: // Transpose (mirror horizontal + rotate 90 CCW in CG coordinates)
+            context.translateBy(x: outputWidth, y: outputHeight)
+            context.scaleBy(x: -1, y: 1)
+            context.rotate(by: -.pi / 2)
+            return CGSize(width: outputHeight, height: outputWidth)
+        case 6: // Rotate 90 CW (in CG y-up coordinates: -90 deg around origin, shifted up by outputHeight)
+            context.translateBy(x: 0, y: outputHeight)
+            context.rotate(by: -.pi / 2)
+            return CGSize(width: outputHeight, height: outputWidth)
+        case 7: // Transverse: reflect across anti-diagonal ((x, y) -> (y, x))
+            context.scaleBy(x: 1, y: -1)
+            context.rotate(by: -.pi / 2)
+            return CGSize(width: outputHeight, height: outputWidth)
+        case 8: // Rotate 90 CCW
+            context.translateBy(x: outputWidth, y: 0)
+            context.rotate(by: .pi / 2)
+            return CGSize(width: outputHeight, height: outputWidth)
+        default:
+            return CGSize(width: outputWidth, height: outputHeight)
+        }
+    }
+
+    nonisolated private static func sanitizedDestinationProperties(
+        from sourceMetadata: [CFString: Any]?,
+        targetFormatID: String,
+        outputWidth: Int,
+        outputHeight: Int,
+        didNormalizeOrientation: Bool,
+        didReRender: Bool
+    ) -> [CFString: Any] {
+        var properties = sourceMetadata ?? [:]
+
+        // Strip format-specific dictionaries that do not apply to the destination container.
+        if targetFormatID != "public.png" {
+            properties.removeValue(forKey: kCGImagePropertyPNGDictionary)
+        }
+        if targetFormatID != "com.compuserve.gif" {
+            properties.removeValue(forKey: kCGImagePropertyGIFDictionary)
+        }
+        if targetFormatID != "public.jpeg" {
+            properties.removeValue(forKey: kCGImagePropertyJFIFDictionary)
+        }
+        if targetFormatID != "org.webmproject.webp" {
+            properties.removeValue(forKey: kCGImagePropertyWebPDictionary)
+        }
+
+        if didReRender {
+            properties.removeValue(forKey: kCGImagePropertyHasAlpha)
+            properties.removeValue(forKey: kCGImagePropertyColorModel)
+            properties.removeValue(forKey: kCGImagePropertyDepth)
+            properties.removeValue(forKey: kCGImagePropertyProfileName)
+        }
+
+        properties[kCGImagePropertyPixelWidth] = outputWidth
+        properties[kCGImagePropertyPixelHeight] = outputHeight
+
+        if var exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            exif[kCGImagePropertyExifPixelXDimension] = outputWidth
+            exif[kCGImagePropertyExifPixelYDimension] = outputHeight
+            properties[kCGImagePropertyExifDictionary] = exif
+        }
+
+        if didNormalizeOrientation {
+            properties[kCGImagePropertyOrientation] = 1
+            if var tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+                tiff[kCGImagePropertyTIFFOrientation] = 1
+                properties[kCGImagePropertyTIFFDictionary] = tiff
+            }
+        }
+
+        return properties
+    }
+}

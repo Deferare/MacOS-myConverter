@@ -1,0 +1,340 @@
+import Foundation
+
+extension VideoConversionEngine {
+    nonisolated static func convertWithFFmpegIfAvailable(
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: VideoOutputSettings,
+        inputDurationSeconds: Double?,
+        ffmpegContext: FFmpegExecutionContext? = nil,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider(),
+        stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
+        onProgress: @escaping ProgressHandler
+    ) async throws -> Bool {
+        guard let ffmpegContext = ffmpegContext ?? makeFFmpegExecutionContext(using: runtimeProvider) else {
+            return false
+        }
+
+        guard isFFmpegFormatSupported(
+            outputSettings.containerFormat,
+            introspection: ffmpegContext.introspection
+        ) else {
+            return false
+        }
+
+        try await convertWithFFmpeg(
+            introspection: ffmpegContext.introspection,
+            runtime: ffmpegContext.runtime,
+            inputURL: inputURL,
+            outputURL: outputURL,
+            outputSettings: outputSettings,
+            inputDurationSeconds: inputDurationSeconds,
+            stagedInputLease: stagedInputLease,
+            onProgress: onProgress
+        )
+        return true
+    }
+
+    nonisolated static func convertWithFFmpeg(
+        introspection: FFmpegIntrospection,
+        runtime: any FFmpegRuntime,
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: VideoOutputSettings,
+        inputDurationSeconds: Double?,
+        stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
+        onProgress: @escaping ProgressHandler
+    ) async throws {
+        try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
+        try OutputPathUtilities.removeFileIfExists(at: outputURL)
+        try await withStagedFFmpegInput(for: inputURL, stagedInputLease: stagedInputLease) { stagedInputURL in
+            let sourceMetadata: FFmpegSourceStreamMetadata?
+            if outputSettings.containerFormat.usesGIFPalettePipeline {
+                sourceMetadata = nil
+            } else {
+                sourceMetadata = await probeSourceStreamMetadata(
+                    runtime: runtime,
+                    inputURL: stagedInputURL
+                )
+            }
+
+            let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+                preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+                required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+                availableMuxers: introspection.muxers
+            )
+
+            let prefersHighBitDepthVideo = sourceMetadata?.isHDR == true || sourceMetadata?.isTenBit == true
+            let autoFallbackVideoCodecs = defaultAutoVideoCodecCandidates(
+                for: outputSettings.containerFormat,
+                introspection: introspection,
+                preferHighBitDepth: prefersHighBitDepthVideo
+            )
+            let requestedVideoCodecs = outputSettings.videoCodecCandidates.isEmpty
+                ? autoFallbackVideoCodecs
+                : outputSettings.videoCodecCandidates
+            let availableVideoCodecs = requestedVideoCodecs.filter { introspection.videoEncoders.contains($0) }
+            let videoCodecs = codecCandidates(
+                availableCodecs: availableVideoCodecs,
+                allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticVideoCodec
+            )
+
+            let prefersLosslessAudio = outputSettings.audioBitRateKbps == nil
+                && FFmpegAudioEncodingSupport.isLosslessAudioCodec(sourceMetadata?.audioCodec)
+            let audioCodecs: [String?]
+            if !outputSettings.containerFormat.supportsAudioTrack {
+                audioCodecs = [nil]
+            } else {
+                let requestedAudioCodecs = outputSettings.audioCodecCandidates.isEmpty
+                    ? defaultAutoAudioCodecCandidates(
+                        for: outputSettings.containerFormat,
+                        introspection: introspection,
+                        preferLossless: prefersLosslessAudio
+                    )
+                    : outputSettings.audioCodecCandidates
+                let availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+                audioCodecs = codecCandidates(
+                    availableCodecs: availableAudioCodecs,
+                    allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticAudioCodec
+                )
+            }
+
+            guard !videoCodecs.isEmpty else {
+                throw ConversionError.ffmpegFailed(-1, "No supported video encoder found for selected format.")
+            }
+            guard !audioCodecs.isEmpty else {
+                throw ConversionError.ffmpegFailed(-1, "No supported audio encoder found for selected format.")
+            }
+
+            let allowsAutoVideoStreamCopy = outputSettings.prefersStreamCopy
+                || (outputSettings.videoCodecCandidates.isEmpty
+                    && outputSettings.resolution == nil
+                    && outputSettings.frameRate == nil
+                    && outputSettings.videoBitRateKbps == nil
+                    && (outputSettings.videoQuality == .best || outputSettings.videoQuality == .high)
+                    && !outputSettings.containerFormat.usesGIFPalettePipeline)
+            let allowsAudioCopy = outputSettings.containerFormat.supportsAudioTrack
+                && outputSettings.audioCodecCandidates.isEmpty
+                && outputSettings.audioChannels == nil
+                && outputSettings.sampleRate == nil
+                && outputSettings.audioBitRateKbps == nil
+                && FFmpegVideoEncodingSupport.canStreamCopyAudio(
+                    sourceCodec: sourceMetadata?.audioCodec,
+                    toMuxer: resolvedMuxer
+                )
+            let effectiveAudioCodecs: [String?] = allowsAudioCopy
+                ? ["copy"] + audioCodecs
+                : audioCodecs
+
+            var candidatePairs: [(video: String?, audio: String?)] = []
+            if allowsAutoVideoStreamCopy,
+               FFmpegVideoEncodingSupport.canStreamCopyVideo(
+                   sourceCodec: sourceMetadata?.videoCodec,
+                   toMuxer: resolvedMuxer
+               ) {
+                for audioCodec in effectiveAudioCodecs {
+                    candidatePairs.append((video: "copy", audio: audioCodec))
+                }
+            }
+            candidatePairs.append(contentsOf: codecPairs(videoCodecs: videoCodecs, audioCodecs: effectiveAudioCodecs))
+
+            try await performFFmpegAttempts(
+                codecPairs: candidatePairs,
+                outputURL: outputURL,
+                operation: { videoCodec, audioCodec in
+                    let effectiveSettings: VideoOutputSettings
+                    if videoCodec == "copy" {
+                        effectiveSettings = outputSettings
+                    } else if outputSettings.prefersStreamCopy,
+                              let firstTranscodeCodec = videoCodec,
+                              firstTranscodeCodec == "hevc_videotoolbox" || firstTranscodeCodec == "libx265" {
+                        effectiveSettings = VideoOutputSettings(
+                            containerFormat: outputSettings.containerFormat,
+                            videoCodecCandidates: outputSettings.videoCodecCandidates,
+                            prefersStreamCopy: false,
+                            useHEVCTag: true,
+                            resolution: outputSettings.resolution,
+                            frameRate: outputSettings.frameRate,
+                            gifPlaybackSpeed: outputSettings.gifPlaybackSpeed,
+                            videoQuality: outputSettings.videoQuality,
+                            videoBitRateKbps: outputSettings.videoBitRateKbps,
+                            audioCodecCandidates: outputSettings.audioCodecCandidates,
+                            audioChannels: outputSettings.audioChannels,
+                            sampleRate: outputSettings.sampleRate,
+                            audioBitRateKbps: outputSettings.audioBitRateKbps
+                        )
+                    } else {
+                        effectiveSettings = outputSettings
+                    }
+
+                    try await runFFmpeg(
+                        runtime: runtime,
+                        inputURL: stagedInputURL,
+                        outputURL: outputURL,
+                        outputSettings: effectiveSettings,
+                        videoCodec: videoCodec,
+                        audioCodec: audioCodec,
+                        availableMuxers: introspection.muxers,
+                        sourceMetadata: sourceMetadata,
+                        inputDurationSeconds: inputDurationSeconds,
+                        onProgress: onProgress
+                    )
+                },
+                fallbackErrorMessage: "No supported video/audio encoder combination found."
+            )
+        }
+    }
+
+    nonisolated static func convertAudioWithFFmpeg(
+        introspection: FFmpegIntrospection,
+        runtime: any FFmpegRuntime,
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: AudioOutputSettings,
+        inputDurationSeconds: Double?,
+        onProgress: @escaping ProgressHandler
+    ) async throws {
+        try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
+        try OutputPathUtilities.removeFileIfExists(at: outputURL)
+        try await withStagedFFmpegInput(for: inputURL) { stagedInputURL in
+            let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+                preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+                required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+                availableMuxers: introspection.muxers
+            )
+
+            let allowsAutoAudioStreamCopy = outputSettings.prefersStreamCopy
+                || (outputSettings.audioCodecCandidates.isEmpty
+                    && outputSettings.audioChannels == nil
+                    && outputSettings.sampleRate == nil
+                    && outputSettings.audioBitRateKbps == nil)
+            let needsSourceMetadata = allowsAutoAudioStreamCopy
+                || outputSettings.audioCodecCandidates.isEmpty
+                || outputSettings.audioCodecCandidates.allSatisfy { $0.lowercased().hasPrefix("pcm_") }
+                || (outputSettings.audioBitRateKbps == nil && outputSettings.audioChannels == nil)
+            let sourceMetadata: FFmpegSourceStreamMetadata? = needsSourceMetadata
+                ? await probeSourceStreamMetadata(runtime: runtime, inputURL: stagedInputURL)
+                : nil
+
+            let prefersLosslessAudio = outputSettings.audioBitRateKbps == nil
+                && FFmpegAudioEncodingSupport.isLosslessAudioCodec(sourceMetadata?.audioCodec)
+            let requestedAudioCodecs = outputSettings.audioCodecCandidates.isEmpty
+                ? defaultAutoAudioCodecCandidates(
+                    for: outputSettings.containerFormat,
+                    introspection: introspection,
+                    preferLossless: prefersLosslessAudio
+                )
+                : outputSettings.audioCodecCandidates
+            var availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+
+            if !availableAudioCodecs.isEmpty,
+               availableAudioCodecs.allSatisfy({ $0.lowercased().hasPrefix("pcm_") }) {
+                availableAudioCodecs = FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                    from: availableAudioCodecs,
+                    sourceAudioCodec: sourceMetadata?.audioCodec,
+                    sourceSampleFormat: sourceMetadata?.audioSampleFormat
+                )
+            }
+
+            let audioCodecs = codecCandidates(
+                availableCodecs: availableAudioCodecs,
+                allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticAudioCodec
+            )
+
+            guard !audioCodecs.isEmpty else {
+                throw ConversionError.ffmpegFailed(-1, "No supported audio encoder found for selected format.")
+            }
+
+            var candidatePairs: [(video: String?, audio: String?)] = []
+            if allowsAutoAudioStreamCopy,
+               FFmpegAudioEncodingSupport.canStreamCopyAudio(
+                   sourceCodec: sourceMetadata?.audioCodec,
+                   toMuxer: resolvedMuxer
+               ) {
+                candidatePairs.append((video: nil, audio: "copy"))
+            }
+            candidatePairs.append(contentsOf: audioCodecPairs(audioCodecs))
+
+            try await performFFmpegAttempts(
+                codecPairs: candidatePairs,
+                outputURL: outputURL,
+                operation: { _, audioCodec in
+                    try await runAudioFFmpeg(
+                        runtime: runtime,
+                        inputURL: stagedInputURL,
+                        outputURL: outputURL,
+                        outputSettings: outputSettings,
+                        audioCodec: audioCodec,
+                        availableMuxers: introspection.muxers,
+                        sourceChannelCount: sourceMetadata?.audioChannelCount,
+                        sourceSampleFormat: sourceMetadata?.audioSampleFormat,
+                        inputDurationSeconds: inputDurationSeconds,
+                        onProgress: onProgress
+                    )
+                },
+                fallbackErrorMessage: "No supported audio encoder found for selected format."
+            )
+        }
+    }
+
+    nonisolated private static func defaultAutoVideoCodecCandidates(
+        for format: VideoFormatOption,
+        introspection: FFmpegIntrospection,
+        preferHighBitDepth: Bool = false
+    ) -> [String] {
+        guard !format.usesGIFPalettePipeline else { return [] }
+        let preferredOrder: [VideoEncoderOption] = preferHighBitDepth
+            ? [.h265GPU, .h265CPU, .av1CPU, .vp9CPU, .proresGPU, .proresCPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
+            : [.h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU]
+        var seen = Set<String>()
+        var candidates: [String] = []
+        for option in preferredOrder where option.isCompatible(with: format) {
+            for codec in option.codecCandidates where introspection.videoEncoders.contains(codec) {
+                if seen.insert(codec).inserted {
+                    candidates.append(codec)
+                }
+            }
+        }
+        return candidates
+    }
+
+    nonisolated private static func defaultAutoAudioCodecCandidates(
+        for format: VideoFormatOption,
+        introspection: FFmpegIntrospection,
+        preferLossless: Bool = false
+    ) -> [String] {
+        let preferredOrder: [AudioEncoderOption] = preferLossless
+            ? [.alac, .flac, .pcm, .aac, .opus, .vorbis, .mp3, .ac3]
+            : [.aac, .opus, .vorbis, .mp3, .flac, .alac, .ac3, .pcm]
+        var seen = Set<String>()
+        var candidates: [String] = []
+        for option in preferredOrder where option.isCompatible(with: format) {
+            for codec in option.codecCandidates where introspection.audioEncoders.contains(codec) {
+                if seen.insert(codec).inserted {
+                    candidates.append(codec)
+                }
+            }
+        }
+        return candidates
+    }
+
+    nonisolated private static func defaultAutoAudioCodecCandidates(
+        for format: AudioFormatOption,
+        introspection: FFmpegIntrospection,
+        preferLossless: Bool = false
+    ) -> [String] {
+        let preferredOrder: [AudioEncoderOption] = preferLossless
+            ? [.alac, .flac, .pcm, .aac, .opus, .vorbis, .mp3, .ac3]
+            : [.aac, .opus, .vorbis, .mp3, .flac, .alac, .pcm, .ac3]
+        var seen = Set<String>()
+        var candidates: [String] = []
+        for option in preferredOrder where option.isCompatible(with: format) {
+            for codec in option.codecCandidates(for: format) where introspection.audioEncoders.contains(codec) {
+                if seen.insert(codec).inserted {
+                    candidates.append(codec)
+                }
+            }
+        }
+        return candidates
+    }
+}

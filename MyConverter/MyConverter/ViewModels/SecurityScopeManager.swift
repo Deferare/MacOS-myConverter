@@ -1,0 +1,155 @@
+import Foundation
+
+@MainActor
+final class SecurityScopeManager {
+    private struct RetainedSecurityScopedURL {
+        let url: URL
+        let shouldStopAccessing: Bool
+        var retainCount: Int
+    }
+
+    private var retainedByPath: [String: RetainedSecurityScopedURL] = [:]
+    private var pathsByKind: [ContentViewModel.MediaKind: Set<String>] = [:]
+    private var outputDirectoryPathByKind: [ContentViewModel.MediaKind: String] = [:]
+    private var outputDestinationHandleByKind: [ContentViewModel.MediaKind: OutputDestinationHandle] = [:]
+
+    nonisolated static var managedPhotoLibraryImportRootURL: URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("PhotoLibraryImports", isDirectory: true)
+            .standardizedFileURL
+    }
+
+    nonisolated static func cleanupManagedTemporaryImportIfNeeded(for url: URL) {
+        let standardizedURL = url.standardizedFileURL
+        let rootPath = managedPhotoLibraryImportRootURL.path
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        guard standardizedURL.path.hasPrefix(prefix) else { return }
+
+        let parentDirectory = standardizedURL.deletingLastPathComponent().standardizedFileURL
+        if parentDirectory.path != rootPath, parentDirectory.path.hasPrefix(prefix) {
+            try? FileManager.default.removeItem(at: parentDirectory)
+        } else {
+            try? FileManager.default.removeItem(at: standardizedURL)
+        }
+    }
+
+    nonisolated static func cleanupOrphanedTemporaryImports() {
+        let rootURL = managedPhotoLibraryImportRootURL
+        guard FileManager.default.fileExists(atPath: rootURL.path) else { return }
+        try? FileManager.default.removeItem(at: rootURL)
+    }
+
+    func outputDestinationHandle(for kind: ContentViewModel.MediaKind) -> OutputDestinationHandle? {
+        outputDestinationHandleByKind[kind]
+    }
+
+    func setOutputDestinationHandle(
+        _ handle: OutputDestinationHandle?,
+        for kind: ContentViewModel.MediaKind
+    ) {
+        outputDestinationHandleByKind[kind] = handle
+    }
+
+    func clearOutputDestinationHandleIfPathChanged(
+        for kind: ContentViewModel.MediaKind,
+        newURL: URL?
+    ) {
+        if outputDestinationHandleByKind[kind]?.url.standardizedFileURL.path != newURL?.standardizedFileURL.path {
+            outputDestinationHandleByKind[kind] = nil
+        }
+    }
+
+    func synchronizeSourceScope(
+        for urls: [URL],
+        kind: ContentViewModel.MediaKind
+    ) {
+        let standardizedURLs = ContentViewModelSupport.uniqueStandardizedURLs(urls)
+        let newPaths = Set(standardizedURLs.map { $0.standardizedFileURL.path })
+        let previousPaths = pathsByKind[kind] ?? []
+
+        let addedPaths = newPaths.subtracting(previousPaths)
+        let removedPaths = previousPaths.subtracting(newPaths)
+
+        for url in standardizedURLs where addedPaths.contains(url.standardizedFileURL.path) {
+            retain(url)
+        }
+
+        for path in removedPaths {
+            release(forPath: path)
+        }
+
+        pathsByKind[kind] = newPaths
+    }
+
+    func synchronizeOutputDirectoryScope(
+        for url: URL?,
+        kind: ContentViewModel.MediaKind
+    ) {
+        let previousPath = outputDirectoryPathByKind[kind]
+        let newPath = url?.standardizedFileURL.path
+
+        guard previousPath != newPath else { return }
+
+        if let url {
+            retain(url)
+        }
+
+        if let previousPath {
+            release(forPath: previousPath)
+        }
+
+        outputDirectoryPathByKind[kind] = newPath
+    }
+
+    func releaseAll() {
+        for entry in retainedByPath.values {
+            if entry.shouldStopAccessing {
+                entry.url.stopAccessingSecurityScopedResource()
+            }
+            Self.cleanupManagedTemporaryImportIfNeeded(for: entry.url)
+        }
+        retainedByPath.removeAll()
+        pathsByKind.removeAll()
+        outputDirectoryPathByKind.removeAll()
+        outputDestinationHandleByKind.removeAll()
+    }
+
+    private func retain(_ url: URL) {
+        let path = url.standardizedFileURL.path
+        if var existing = retainedByPath[path] {
+            existing.retainCount += 1
+            if !existing.shouldStopAccessing, url.startAccessingSecurityScopedResource() {
+                existing = RetainedSecurityScopedURL(
+                    url: url,
+                    shouldStopAccessing: true,
+                    retainCount: existing.retainCount
+                )
+            }
+            retainedByPath[path] = existing
+            return
+        }
+
+        let shouldStopAccessing = url.startAccessingSecurityScopedResource()
+        retainedByPath[path] = RetainedSecurityScopedURL(
+            url: url,
+            shouldStopAccessing: shouldStopAccessing,
+            retainCount: 1
+        )
+    }
+
+    private func release(forPath path: String) {
+        guard var existing = retainedByPath[path] else { return }
+
+        existing.retainCount -= 1
+        guard existing.retainCount <= 0 else {
+            retainedByPath[path] = existing
+            return
+        }
+
+        if existing.shouldStopAccessing {
+            existing.url.stopAccessingSecurityScopedResource()
+        }
+        Self.cleanupManagedTemporaryImportIfNeeded(for: existing.url)
+        retainedByPath.removeValue(forKey: path)
+    }
+}

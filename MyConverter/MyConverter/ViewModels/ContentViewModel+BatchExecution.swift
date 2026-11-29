@@ -1,0 +1,322 @@
+import Foundation
+
+extension ContentViewModel.MediaKind {
+    func resetCancelledConversionState(in viewModel: ContentViewModel) {
+        switch self {
+        case .video:
+            viewModel.updateState(\.videoRuntimeState) { $0.media.resetCancelledConversion() }
+        case .image:
+            viewModel.updateState(\.imageRuntimeState) { $0.media.resetCancelledConversion() }
+        case .audio:
+            viewModel.updateState(\.audioRuntimeState) { $0.media.resetCancelledConversion() }
+        }
+    }
+
+    func performManagedConversionExecution(
+        in viewModel: ContentViewModel,
+        treatExportCancellationAsCancelled: Bool = false,
+        onError: (Error) -> Void,
+        operation: () async throws -> Void
+    ) async {
+        do {
+            defer {
+                finishConversionState(in: viewModel)
+            }
+            try Task.checkCancellation()
+            try await operation()
+        } catch is CancellationError {
+            resetCancelledConversionState(in: viewModel)
+        } catch ConversionError.exportCancelled where treatExportCancellationAsCancelled {
+            resetCancelledConversionState(in: viewModel)
+        } catch {
+            onError(error)
+        }
+    }
+
+    func recommendedBatchConcurrency(in viewModel: ContentViewModel) -> Int {
+        let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        switch self {
+        case .image:
+            #if os(macOS)
+            return min(max(2, cores / 2), 6)
+            #else
+            let usesAnimatedFFmpeg = viewModel.imageSourceIsAnimated
+                && viewModel.imageOptionsState.preserveAnimation
+                && viewModel.imageOptionsState.selectedOutputFormat.supportsAnimation
+            return usesAnimatedFFmpeg ? 1 : 2
+            #endif
+        case .audio:
+            #if os(macOS)
+            return min(max(2, cores / 2), 4)
+            #else
+            // In-process iOS FFmpeg serializes execution through a global lock.
+            return 1
+            #endif
+        case .video:
+            return 1
+        }
+    }
+
+    func executeBatchConversion(
+        in viewModel: ContentViewModel,
+        preparedSources: [PreparedSourceConversion],
+        batchEnvironment: ContentViewModel.BatchExecutionEnvironment,
+        skippedSummaryPrefix: String,
+        treatExportCancellationAsCancelled: Bool = false,
+        validate: @escaping @MainActor @Sendable (PreparedSourceConversion, ContentViewModel.BatchExecutionEnvironment) async -> String?,
+        runConversion: @escaping @MainActor @Sendable (
+            PreparedSourceConversion,
+            ContentViewModel.BatchExecutionEnvironment,
+            Int,
+            Int
+        ) async throws -> URL,
+        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSourceProcessed: @escaping (URL) -> Void,
+        onError: (Error) -> Void
+    ) async {
+        let concurrency = recommendedBatchConcurrency(in: viewModel)
+        let threadsPerWorker = FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: concurrency)
+        setTotalBatchCount(preparedSources.count, in: viewModel)
+        setCurrentBatchIndex(0, in: viewModel)
+
+        await performManagedConversionExecution(
+            in: viewModel,
+            treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
+            onError: onError
+        ) {
+            let skippedEntries = try await FFmpegExecutionBudget.$preferredThreadCount.withValue(threadsPerWorker) {
+                try await viewModel.runBatchConversionLoop(
+                    preparedSources: preparedSources,
+                    batchEnvironment: batchEnvironment,
+                    maxConcurrency: concurrency,
+                    validate: validate,
+                    runConversion: runConversion,
+                    onSavedOutput: onSavedOutput,
+                    onSourceProcessed: onSourceProcessed,
+                    onItemProgressCompleted: { index, totalCount in
+                        self.updateBatchProgress(
+                            in: viewModel,
+                            itemProgress: 1,
+                            index: index,
+                            totalCount: totalCount
+                        )
+                    },
+                    onBatchIndexChanged: { index in
+                        self.setCurrentBatchIndex(index, in: viewModel)
+                    }
+                )
+            }
+
+            self.setProgress(1, in: viewModel)
+            if let summary = BatchConversionSupport.skippedFilesSummary(
+                prefix: skippedSummaryPrefix,
+                entries: skippedEntries
+            ) {
+                self.setConversionErrorMessage(summary, in: viewModel)
+            }
+        }
+    }
+}
+
+// MARK: - BatchLoop
+
+extension ContentViewModel {
+    enum PreparedSourceExecutionResult: Sendable {
+        case saved(URL)
+        case skipped(String)
+    }
+
+    func withSourceSecurityScope<T>(
+        for sourceURL: URL,
+        operation: () async throws -> T
+    ) async rethrows -> T {
+        try await SecurityScopedResourceAccess.withAccess(to: sourceURL, operation: operation)
+    }
+
+    func processPreparedSourceConversion(
+        _ preparedSource: PreparedSourceConversion,
+        batchEnvironment: BatchExecutionEnvironment,
+        validate: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
+        runConversion: @escaping @MainActor @Sendable () async throws -> URL
+    ) async throws -> PreparedSourceExecutionResult {
+        try await withSourceSecurityScope(for: preparedSource.sourceURL) {
+            if let validationMessage = await validate(preparedSource, batchEnvironment) {
+                return .skipped(
+                    "\(preparedSource.sourceURL.lastPathComponent): \(validationMessage)"
+                )
+            }
+
+            let workingOutputURL = preparedSource.workingOutputURL
+            let directoryAccessURL = preparedSource.destinationDirectoryAccessURL
+            defer {
+                SecurityScopedResourceAccess.withAccess(to: directoryAccessURL) {
+                    BatchConversionSupport.cleanupWorkingOutputIfNeeded(workingOutputURL)
+                }
+            }
+
+            let output = try await runConversion()
+            try Task.checkCancellation()
+
+            let savedURL = try await throwingDetachedTaskValue(priority: .userInitiated) {
+                try BatchConversionSupport.savePreparedConvertedOutput(
+                    from: output,
+                    preparedSource: preparedSource
+                )
+            }
+            return .saved(savedURL)
+        }
+    }
+
+    func runBatchConversionLoop(
+        preparedSources: [PreparedSourceConversion],
+        batchEnvironment: BatchExecutionEnvironment,
+        maxConcurrency: Int = 1,
+        validate: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
+        runConversion: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment, Int, Int) async throws -> URL,
+        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSourceProcessed: @escaping (URL) -> Void,
+        onItemProgressCompleted: @escaping (Int, Int) -> Void = { _, _ in },
+        onBatchIndexChanged: @escaping (Int) -> Void
+    ) async throws -> [String] {
+        let totalCount = max(preparedSources.count, 1)
+        let effectiveConcurrency = max(1, min(maxConcurrency, preparedSources.count))
+
+        if effectiveConcurrency == 1 {
+            var skippedEntries: [String] = []
+            for (index, preparedSource) in preparedSources.enumerated() {
+                try Task.checkCancellation()
+                onBatchIndexChanged(index + 1)
+
+                let result = try await executeSingleBatchElement(
+                    index: index,
+                    totalCount: totalCount,
+                    allowSkipOnFailure: preparedSources.count > 1,
+                    preparedSource: preparedSource,
+                    batchEnvironment: batchEnvironment,
+                    validate: validate,
+                    runConversion: runConversion
+                )
+
+                onItemProgressCompleted(index, totalCount)
+                switch result {
+                case let .skipped(skippedEntry):
+                    skippedEntries.append(skippedEntry)
+                case let .saved(savedURL):
+                    onSavedOutput(preparedSource.sourceURL, savedURL)
+                }
+                onSourceProcessed(preparedSource.sourceURL)
+            }
+            return skippedEntries
+        }
+
+        onBatchIndexChanged(1)
+        var skippedByIndex: [(index: Int, entry: String)] = []
+        var completedCount = 0
+
+        let allowSkipOnFailure = preparedSources.count > 1
+
+        try await withThrowingTaskGroup(
+            of: (index: Int, sourceURL: URL, result: PreparedSourceExecutionResult).self
+        ) { group in
+            var nextIndex = 0
+
+            while nextIndex < effectiveConcurrency {
+                let itemIndex = nextIndex
+                let itemSource = preparedSources[itemIndex]
+                nextIndex += 1
+
+                group.addTask {
+                    try Task.checkCancellation()
+                    let result = try await self.executeSingleBatchElement(
+                        index: itemIndex,
+                        totalCount: totalCount,
+                        allowSkipOnFailure: allowSkipOnFailure,
+                        preparedSource: itemSource,
+                        batchEnvironment: batchEnvironment,
+                        validate: validate,
+                        runConversion: runConversion
+                    )
+                    return (itemIndex, itemSource.sourceURL, result)
+                }
+            }
+
+            do {
+                while let completed = try await group.next() {
+                    completedCount += 1
+                    onItemProgressCompleted(completed.index, totalCount)
+                    switch completed.result {
+                    case let .skipped(skippedEntry):
+                        skippedByIndex.append((completed.index, skippedEntry))
+                    case let .saved(savedURL):
+                        onSavedOutput(completed.sourceURL, savedURL)
+                    }
+                    onSourceProcessed(completed.sourceURL)
+                    onBatchIndexChanged(min(completedCount + 1, totalCount))
+
+                    if nextIndex < preparedSources.count {
+                        let itemIndex = nextIndex
+                        let itemSource = preparedSources[itemIndex]
+                        nextIndex += 1
+
+                        group.addTask {
+                            try Task.checkCancellation()
+                            let result = try await self.executeSingleBatchElement(
+                                index: itemIndex,
+                                totalCount: totalCount,
+                                allowSkipOnFailure: allowSkipOnFailure,
+                                preparedSource: itemSource,
+                                batchEnvironment: batchEnvironment,
+                                validate: validate,
+                                runConversion: runConversion
+                            )
+                            return (itemIndex, itemSource.sourceURL, result)
+                        }
+                    }
+                }
+            } catch {
+                group.cancelAll()
+                throw error
+            }
+        }
+
+        return skippedByIndex
+            .sorted { $0.index < $1.index }
+            .map(\.entry)
+    }
+
+    private func executeSingleBatchElement(
+        index: Int,
+        totalCount: Int,
+        allowSkipOnFailure: Bool,
+        preparedSource: PreparedSourceConversion,
+        batchEnvironment: BatchExecutionEnvironment,
+        validate: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
+        runConversion: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment, Int, Int) async throws -> URL
+    ) async throws -> PreparedSourceExecutionResult {
+        do {
+            return try await processPreparedSourceConversion(
+                preparedSource,
+                batchEnvironment: batchEnvironment,
+                validate: validate,
+                runConversion: {
+                    try await runConversion(
+                        preparedSource,
+                        batchEnvironment,
+                        index,
+                        totalCount
+                    )
+                }
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch ConversionError.exportCancelled {
+            throw ConversionError.exportCancelled
+        } catch {
+            guard allowSkipOnFailure else {
+                throw error
+            }
+            let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return .skipped("\(preparedSource.sourceURL.lastPathComponent): \(message)")
+        }
+    }
+}

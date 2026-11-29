@@ -1,0 +1,309 @@
+import Foundation
+import SwiftUI
+
+extension ContentViewModel {
+    struct VideoFormPresentationState: Equatable {
+        let isConverting: Bool
+        let settings: VideoEncodingSelectionState
+
+        init(viewModel: ContentViewModel) {
+            isConverting = viewModel.videoRuntimeState.media.isConverting
+            settings = viewModel.videoEncodingSelectionState
+        }
+    }
+
+    struct ImageFormPresentationState: Equatable {
+        let isConverting: Bool
+        let selectedOutputFormat: ImageFormatOption
+        let selectedResolution: ResolutionOption
+        let selectedQuality: ImageQualityOption
+        let selectedPNGCompressionLevel: PNGCompressionLevelOption
+        let preserveAnimation: Bool
+        let outputFormatOptions: [ImageFormatOption]
+        let shouldShowImageQualityOption: Bool
+        let shouldShowPNGCompressionOption: Bool
+        let shouldShowPreserveAnimationOption: Bool
+        let hintMessage: String?
+
+        init(viewModel: ContentViewModel) {
+            isConverting = viewModel.imageRuntimeState.media.isConverting
+            selectedOutputFormat = viewModel.imageOptionsState.selectedOutputFormat
+            selectedResolution = viewModel.imageOptionsState.selectedResolution
+            selectedQuality = viewModel.imageOptionsState.selectedQuality
+            selectedPNGCompressionLevel = viewModel.imageOptionsState.selectedPNGCompressionLevel
+            preserveAnimation = viewModel.imageOptionsState.preserveAnimation
+            outputFormatOptions = viewModel.imageOutputFormatOptions
+            shouldShowImageQualityOption = viewModel.shouldShowImageQualityOption
+            shouldShowPNGCompressionOption = viewModel.shouldShowPNGCompressionOption
+            shouldShowPreserveAnimationOption = viewModel.shouldShowPreserveAnimationOption
+            hintMessage = ContentViewModel.MediaKind.image.hintMessage(in: viewModel)
+        }
+    }
+
+    struct AudioFormPresentationState: Equatable {
+        let isConverting: Bool
+        let selectedOutputFormat: AudioFormatOption
+        let audioSettings: AudioEncodingSelectionState
+        let outputFormatOptions: [AudioFormatOption]
+        let hintMessage: String?
+
+        init(viewModel: ContentViewModel) {
+            isConverting = viewModel.audioRuntimeState.media.isConverting
+            selectedOutputFormat = viewModel.audioOptionsState.selectedOutputFormat
+            audioSettings = viewModel.audioOutputEncodingSelectionState
+            outputFormatOptions = viewModel.audioOutputFormatOptions
+            hintMessage = ContentViewModel.MediaKind.audio.hintMessage(in: viewModel)
+        }
+    }
+
+}
+
+// MARK: - ConverterRenderState
+
+extension ContentViewModel {
+    struct ConverterScreenState: Equatable {
+        let isConverting: Bool
+        let canConvert: Bool
+        let selectedFileCount: Int
+        let selectedFormatLabel: String
+        let convertedCount: Int
+        let showsSettings: Bool
+        let showsResults: Bool
+        let destinationHint: String
+        let primaryActionTitle: String
+
+        init(
+            kind: MediaKind,
+            viewModel: ContentViewModel,
+            snapshot: MediaStateSnapshot,
+            validationMessage: String?
+        ) {
+            let selectedFileCount = snapshot.selectedFileCount
+            let convertedCount = snapshot.convertedURLs.count
+
+            isConverting = snapshot.isConverting
+            canConvert = snapshot.canStartConversion(validationMessage: validationMessage)
+            self.selectedFileCount = selectedFileCount
+            selectedFormatLabel = kind.selectedOutputFormatLabel(in: viewModel)
+            self.convertedCount = convertedCount
+            showsSettings = selectedFileCount > 0
+            showsResults = convertedCount > 0
+            destinationHint = kind.selectedOutputDirectoryURL(in: viewModel).map {
+                String(localized: "Selected output folder: \(viewModel.abbreviatedOutputDirectoryPath($0))")
+            } ?? String(localized: "Select an output folder in Conversion Settings, or choose one after you press Start.")
+            primaryActionTitle = snapshot.isConverting ? String(localized: "Cancel") : String(localized: "Start")
+        }
+    }
+
+    struct ConverterInputHeaderState: Equatable {
+        let statusMessage: String
+        let statusLevel: ConversionStatusLevel
+        let progressText: String
+        let isConverting: Bool
+
+        init(
+            snapshot: MediaStateSnapshot,
+            statusMessage: String,
+            statusLevel: ConversionStatusLevel,
+            progressText: String
+        ) {
+            self.statusMessage = statusMessage
+            self.statusLevel = statusLevel
+            self.progressText = progressText
+            isConverting = snapshot.isConverting
+        }
+    }
+
+    struct ConverterRenderState: Equatable {
+        let screenState: ConverterScreenState
+        let inputHeaderState: ConverterInputHeaderState
+        let selectedFileListState: SelectedFileListState
+
+        init(
+            kind: MediaKind,
+            viewModel: ContentViewModel,
+            snapshot: MediaStateSnapshot,
+            validationMessage: String?,
+            status: (message: String, level: ConversionStatusLevel)
+        ) {
+            let selectedFileCount = snapshot.selectedFileCount
+            let convertedCount = snapshot.convertedURLs.count
+            let resolvedStatus = Self.resolvedStatus(
+                selectedFileCount: selectedFileCount,
+                convertedCount: convertedCount,
+                isConverting: snapshot.isConverting,
+                status: status
+            )
+
+            screenState = ConverterScreenState(
+                kind: kind,
+                viewModel: viewModel,
+                snapshot: snapshot,
+                validationMessage: validationMessage
+            )
+            inputHeaderState = ConverterInputHeaderState(
+                snapshot: snapshot,
+                statusMessage: resolvedStatus.message,
+                statusLevel: resolvedStatus.level,
+                progressText: snapshot.progressText
+            )
+            selectedFileListState = SelectedFileListState(snapshot: snapshot)
+        }
+
+        private static func resolvedStatus(
+            selectedFileCount: Int,
+            convertedCount: Int,
+            isConverting: Bool,
+            status: (message: String, level: ConversionStatusLevel)
+        ) -> (message: String, level: ConversionStatusLevel) {
+            if selectedFileCount == 0 {
+                return (String(localized: "Import files to begin."), .normal)
+            }
+
+            if convertedCount > 0 && !isConverting && status.level != .error {
+                let message = convertedCount == 1
+                    ? String(localized: "Conversion complete.")
+                    : String(localized: "\(convertedCount) files converted.")
+                return (message, .normal)
+            }
+
+            return status
+        }
+    }
+}
+
+extension ContentViewModel.MediaKind {
+    func canStartConversion(
+        in viewModel: ContentViewModel,
+        validationMessage: String?
+    ) -> Bool {
+        mediaStateSnapshot(in: viewModel).canStartConversion(validationMessage: validationMessage)
+    }
+
+    func converterRenderState(in viewModel: ContentViewModel) -> ContentViewModel.ConverterRenderState {
+        let snapshot = mediaStateSnapshot(in: viewModel)
+        let validationMessage = validationMessage(in: viewModel)
+        let status = snapshot.conversionStatus(
+            validationMessage: validationMessage,
+            hintMessage: hintMessage(in: viewModel)
+        )
+
+        return ContentViewModel.ConverterRenderState(
+            kind: self,
+            viewModel: viewModel,
+            snapshot: snapshot,
+            validationMessage: validationMessage,
+            status: status
+        )
+    }
+}
+
+// MARK: - SelectedFileListState
+
+extension ContentViewModel {
+    struct SelectedFileListState: Equatable {
+        enum RowStatus: Equatable {
+            case pending
+            case converting(progress: Double)
+            case completed(URL)
+            case skipped
+        }
+
+        let selectedURLs: [URL]
+        let outputURLsBySourceID: [String: URL]
+        let processedSourceIDs: Set<String>
+        let isConverting: Bool
+        let currentBatchIndex: Int
+        let currentItemProgress: Double
+        private let currentConvertingSourceID: String?
+
+        init(
+            selectedURLs: [URL],
+            outputURLsBySourceID: [String: URL],
+            processedSourceIDs: Set<String>,
+            isConverting: Bool,
+            currentBatchIndex: Int,
+            currentItemProgress: Double
+        ) {
+            self.selectedURLs = selectedURLs
+            self.outputURLsBySourceID = outputURLsBySourceID
+            self.processedSourceIDs = processedSourceIDs
+            self.isConverting = isConverting
+            self.currentBatchIndex = currentBatchIndex
+            self.currentItemProgress = currentItemProgress
+            self.currentConvertingSourceID = Self.resolveCurrentConvertingSourceID(
+                selectedURLs: selectedURLs,
+                outputURLsBySourceID: outputURLsBySourceID,
+                processedSourceIDs: processedSourceIDs,
+                isConverting: isConverting,
+                currentBatchIndex: currentBatchIndex
+            )
+        }
+
+        func rowStatus(for url: URL) -> RowStatus {
+            rowStatus(forSourceID: ContentViewModelSupport.sourceIdentifier(for: url))
+        }
+
+        func rowStatus(forSourceID sourceID: String) -> RowStatus {
+            if let outputURL = outputURLsBySourceID[sourceID] {
+                return .completed(outputURL)
+            }
+
+            if isConverting, sourceID == currentConvertingSourceID {
+                return .converting(progress: currentItemProgress)
+            }
+
+            if processedSourceIDs.contains(sourceID) {
+                return .skipped
+            }
+
+            return .pending
+        }
+
+        private static func resolveCurrentConvertingSourceID(
+            selectedURLs: [URL],
+            outputURLsBySourceID: [String: URL],
+            processedSourceIDs: Set<String>,
+            isConverting: Bool,
+            currentBatchIndex: Int
+        ) -> String? {
+            guard isConverting, currentBatchIndex > 0 else {
+                return nil
+            }
+
+            let targetRemainingIndex = currentBatchIndex - 1
+            let completedBeforeCurrentRunSourceIDs = Set(outputURLsBySourceID.keys)
+                .subtracting(processedSourceIDs)
+
+            var activeIndex = 0
+            for sourceURL in selectedURLs {
+                let sourceID = ContentViewModelSupport.sourceIdentifier(for: sourceURL)
+                guard !completedBeforeCurrentRunSourceIDs.contains(sourceID) else {
+                    continue
+                }
+                if activeIndex == targetRemainingIndex {
+                    return sourceID
+                }
+                activeIndex += 1
+            }
+
+            return nil
+        }
+
+        init(snapshot: ContentViewModel.MediaStateSnapshot) {
+            self.init(
+                selectedURLs: snapshot.selectedSourceURLs,
+                outputURLsBySourceID: snapshot.convertedOutputURLsBySourceID,
+                processedSourceIDs: snapshot.processedSourceIDs,
+                isConverting: snapshot.isConverting,
+                currentBatchIndex: snapshot.currentBatchIndex,
+                currentItemProgress: snapshot.currentBatchItemProgress
+            )
+        }
+    }
+
+    func cancelTask(at keyPath: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>) {
+        self[keyPath: keyPath]?.cancel()
+        self[keyPath: keyPath] = nil
+    }
+}

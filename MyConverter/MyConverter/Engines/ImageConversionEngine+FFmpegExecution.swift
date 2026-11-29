@@ -1,0 +1,285 @@
+import Foundation
+
+extension ImageConversionEngine {
+    nonisolated static func attemptFFmpegConversion(
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: ImageOutputSettings,
+        allowFallbackOnFailure: Bool,
+        ffmpegContext: FFmpegExecutionContext? = nil,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider(),
+        onProgress: @escaping ProgressHandler
+    ) async throws -> URL? {
+        guard let ffmpegContext = ffmpegContext ?? makeFFmpegExecutionContext(using: runtimeProvider) else {
+            return nil
+        }
+
+        guard isFFmpegFormatSupported(
+            outputSettings.containerFormat,
+            introspection: ffmpegContext.introspection
+        ) else {
+            return nil
+        }
+
+        do {
+            try await runFFmpegConversion(
+                ffmpegContext: ffmpegContext,
+                inputURL: inputURL,
+                outputURL: outputURL,
+                outputSettings: outputSettings,
+                onProgress: onProgress
+            )
+            return outputURL
+        } catch {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            if error is CancellationError {
+                throw error
+            }
+            if !allowFallbackOnFailure ||
+                (outputSettings.sourceIsAnimated && outputSettings.preserveAnimation && outputSettings.containerFormat.supportsAnimation) {
+                throw error
+            }
+            return nil
+        }
+    }
+
+    nonisolated private static func runFFmpegConversion(
+        ffmpegContext: FFmpegExecutionContext,
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: ImageOutputSettings,
+        onProgress: @escaping ProgressHandler
+    ) async throws {
+        try await withStagedFFmpegInput(inputURL) { stagedInputURL in
+            let formatID = outputSettings.containerFormat.normalizedID
+            let shouldPreserveAnimation =
+                outputSettings.sourceIsAnimated &&
+                outputSettings.preserveAnimation &&
+                outputSettings.containerFormat.supportsAnimation
+
+            let encoderCandidates: [String]
+            if shouldPreserveAnimation && formatID == "org.webmproject.webp" {
+                encoderCandidates = ["libwebp_anim"] + outputSettings.containerFormat.ffmpegEncoderCandidates.filter { $0 != "libwebp_anim" }
+            } else {
+                encoderCandidates = outputSettings.containerFormat.ffmpegEncoderCandidates
+            }
+
+            let selectedCodec = encoderCandidates.first(where: {
+                ffmpegContext.introspection.videoEncoders.contains($0)
+            })
+
+            if !outputSettings.containerFormat.ffmpegEncoderCandidates.isEmpty &&
+                selectedCodec == nil &&
+                !outputSettings.containerFormat.allowsFFmpegAutomaticCodec {
+                throw ImageConversionError.ffmpegUnsupportedFormat(outputSettings.containerFormat)
+            }
+
+            let resolvedMuxer = resolveImageMuxer(
+                for: outputSettings.containerFormat,
+                availableMuxers: ffmpegContext.introspection.muxers
+            )
+            if !outputSettings.containerFormat.ffmpegRequiredMuxers.isEmpty && resolvedMuxer == nil {
+                throw ImageConversionError.ffmpegUnsupportedFormat(outputSettings.containerFormat)
+            }
+
+            let usesGIFPalette = formatID == "com.compuserve.gif"
+            if usesGIFPalette && shouldPreserveAnimation {
+                try await runTwoPassAnimatedGIFConversion(
+                    ffmpegContext: ffmpegContext,
+                    inputURL: inputURL,
+                    stagedInputURL: stagedInputURL,
+                    outputURL: outputURL,
+                    outputSettings: outputSettings,
+                    resolvedMuxer: resolvedMuxer,
+                    onProgress: onProgress
+                )
+                return
+            }
+
+            var args: [String] = [
+                "-y",
+                "-hide_banner",
+                "-loglevel", "error"
+            ]
+            args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+            args.append(contentsOf: ["-i", stagedInputURL.path])
+
+            let needsEvenDimensions = ["public.heic", "public.avif"].contains(formatID)
+
+            if usesGIFPalette {
+                var filterParts: [String] = ["trim=end_frame=1"]
+                if let resolution = outputSettings.resolution {
+                    filterParts.append(
+                        ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                            resolution: resolution,
+                            needsEvenDimensions: false
+                        )
+                    )
+                }
+                let baseFilter = filterParts.joined(separator: ",")
+                let paletteFilter = "[0:v]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=full[p];[v1][p]paletteuse=dither=sierra2_4a"
+                args.append(contentsOf: ["-filter_complex", paletteFilter])
+            } else if let resolution = outputSettings.resolution {
+                let scaleFilter = ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                    resolution: resolution,
+                    needsEvenDimensions: needsEvenDimensions
+                )
+                args.append(contentsOf: ["-vf", scaleFilter])
+            } else if needsEvenDimensions {
+                args.append(contentsOf: ["-vf", "scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'"])
+            }
+
+            if !shouldPreserveAnimation {
+                args.append(contentsOf: ["-frames:v", "1"])
+            }
+
+            if let selectedCodec, !usesGIFPalette {
+                args.append(contentsOf: ["-c:v", selectedCodec])
+            }
+            appendFFmpegFormatArguments(
+                &args,
+                outputSettings: outputSettings,
+                selectedCodec: selectedCodec,
+                shouldPreserveAnimation: shouldPreserveAnimation
+            )
+
+            if !shouldPreserveAnimation && resolvedMuxer == "image2" {
+                args.append(contentsOf: ["-update", "1"])
+            }
+
+            if let resolvedMuxer {
+                args.append(contentsOf: ["-f", resolvedMuxer])
+            }
+
+            args.append(outputURL.path)
+
+            try Task.checkCancellation()
+            await reportProgress(0.05, onProgress: onProgress)
+            let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
+            let result: FFmpegCommandResult
+            do {
+                result = try await ffmpegContext.runtime.runCommand(
+                    arguments: args,
+                    outputLineHandler: nil
+                )
+                PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
+            } catch {
+                PerformanceSignpost.end("ImageEncode", token: token, message: "failed")
+                throw error
+            }
+            try Task.checkCancellation()
+
+            guard result.terminationStatus == 0 else {
+                throw ImageConversionError.ffmpegFailed(result.terminationStatus, result.output)
+            }
+
+            await reportProgress(1.0, onProgress: onProgress)
+        }
+    }
+
+    nonisolated private static func runTwoPassAnimatedGIFConversion(
+        ffmpegContext: FFmpegExecutionContext,
+        inputURL: URL,
+        stagedInputURL: URL,
+        outputURL: URL,
+        outputSettings: ImageOutputSettings,
+        resolvedMuxer: String?,
+        onProgress: @escaping ProgressHandler
+    ) async throws {
+        let paletteURL = OutputPathUtilities.temporaryOutputURL(
+            for: inputURL,
+            fileExtension: "png"
+        )
+        defer {
+            try? OutputPathUtilities.removeFileIfExists(at: paletteURL)
+        }
+
+        let scaleFilter: String? = outputSettings.resolution.map { resolution in
+            ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                resolution: resolution,
+                needsEvenDimensions: false
+            )
+        }
+
+        let paletteFilter = scaleFilter.map { "\($0),palettegen=stats_mode=diff" }
+            ?? "palettegen=stats_mode=diff"
+        let paletteArgs = [
+            "-y",
+            "-hide_banner",
+            "-loglevel", "error",
+            "-i", stagedInputURL.path,
+            "-vf", paletteFilter,
+            "-frames:v", "1",
+            "-update", "1",
+            "-f", "image2",
+            paletteURL.path
+        ]
+
+        let complexFilter = scaleFilter.map {
+            "[0:v]\($0)[v];[v][1:v]paletteuse=dither=sierra2_4a"
+        } ?? "[0:v][1:v]paletteuse=dither=sierra2_4a"
+        var encodeArgs = [
+            "-y",
+            "-hide_banner",
+            "-loglevel", "error",
+            "-i", stagedInputURL.path,
+            "-i", paletteURL.path,
+            "-filter_complex", complexFilter,
+            "-loop", "0"
+        ]
+        if let resolvedMuxer {
+            encodeArgs.append(contentsOf: ["-f", resolvedMuxer])
+        }
+        encodeArgs.append(outputURL.path)
+
+        try Task.checkCancellation()
+        await reportProgress(0.05, onProgress: onProgress)
+        let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
+        do {
+            let paletteResult = try await ffmpegContext.runtime.runCommand(
+                arguments: paletteArgs,
+                outputLineHandler: nil
+            )
+            try Task.checkCancellation()
+            guard paletteResult.terminationStatus == 0 else {
+                throw ImageConversionError.ffmpegFailed(paletteResult.terminationStatus, paletteResult.output)
+            }
+
+            await reportProgress(0.5, onProgress: onProgress)
+
+            let encodeResult = try await ffmpegContext.runtime.runCommand(
+                arguments: encodeArgs,
+                outputLineHandler: nil
+            )
+            try Task.checkCancellation()
+            guard encodeResult.terminationStatus == 0 else {
+                throw ImageConversionError.ffmpegFailed(encodeResult.terminationStatus, encodeResult.output)
+            }
+
+            PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
+            await reportProgress(1.0, onProgress: onProgress)
+        } catch {
+            PerformanceSignpost.end("ImageEncode", token: token, message: "failed")
+            throw error
+        }
+    }
+
+    nonisolated private static func resolveImageMuxer(
+        for format: ImageFormatOption,
+        availableMuxers: Set<String>
+    ) -> String? {
+        if let preferred = format.preferredFFmpegMuxer, availableMuxers.contains(preferred) {
+            return preferred
+        }
+        return format.ffmpegRequiredMuxers.first(where: { availableMuxers.contains($0) })
+    }
+
+    nonisolated static func makeFFmpegExecutionContext(
+        using runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> FFmpegExecutionContext? {
+        FFmpegExecutionContextSupport.makeContext(
+            using: runtimeProvider,
+            inspect: { try inspectFFmpeg(using: $0) }
+        )
+    }
+}
