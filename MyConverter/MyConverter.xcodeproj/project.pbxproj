@@ -285,6 +285,12 @@
 			knownRegions = (
 				en,
 				ko,
+				ja,
+				"zh-Hans",
+				"zh-Hant",
+				es,
+				de,
+				fr,
 				Base,
 			);
 			mainGroup = E03540052F404D4C0017223C;
