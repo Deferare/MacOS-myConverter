@@ -55,9 +55,26 @@ struct VideoSourceCapabilities: Sendable {
 struct AudioOutputSettings: Sendable {
     let containerFormat: AudioFormatOption
     let audioCodecCandidates: [String]
+    let prefersStreamCopy: Bool
     let audioChannels: Int?
     let sampleRate: Int?
     let audioBitRateKbps: Int?
+
+    nonisolated init(
+        containerFormat: AudioFormatOption,
+        audioCodecCandidates: [String],
+        prefersStreamCopy: Bool = false,
+        audioChannels: Int?,
+        sampleRate: Int?,
+        audioBitRateKbps: Int?
+    ) {
+        self.containerFormat = containerFormat
+        self.audioCodecCandidates = audioCodecCandidates
+        self.prefersStreamCopy = prefersStreamCopy
+        self.audioChannels = audioChannels
+        self.sampleRate = sampleRate
+        self.audioBitRateKbps = audioBitRateKbps
+    }
 }
 
 struct AudioSourceCapabilities: Sendable {

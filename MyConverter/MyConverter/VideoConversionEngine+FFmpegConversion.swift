@@ -194,8 +194,29 @@ extension VideoConversionEngine {
                 throw ConversionError.ffmpegFailed(-1, "No supported audio encoder found for selected format.")
             }
 
+            let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+                preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+                required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+                availableMuxers: introspection.muxers
+            )
+
+            var candidatePairs: [(video: String?, audio: String?)] = []
+            if outputSettings.prefersStreamCopy {
+                let sourceMetadata = await probeSourceStreamMetadata(
+                    runtime: runtime,
+                    inputURL: stagedInputURL
+                )
+                if FFmpegAudioEncodingSupport.canStreamCopyAudio(
+                    sourceCodec: sourceMetadata?.audioCodec,
+                    toMuxer: resolvedMuxer
+                ) {
+                    candidatePairs.append((video: nil, audio: "copy"))
+                }
+            }
+            candidatePairs.append(contentsOf: audioCodecPairs(audioCodecs))
+
             try await performFFmpegAttempts(
-                codecPairs: audioCodecPairs(audioCodecs),
+                codecPairs: candidatePairs,
                 outputURL: outputURL,
                 operation: { _, audioCodec in
                     try await runAudioFFmpeg(

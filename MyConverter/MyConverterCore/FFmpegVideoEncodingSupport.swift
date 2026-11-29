@@ -412,6 +412,42 @@ enum FFmpegVideoEncodingSupport {
         return "format=p010le,hwupload,\(scalePart),hwdownload,format=p010le,format=yuv420p"
     }
 
+    nonisolated static func makeSoftwareToneMapFilter(
+        sourceMetadata: FFmpegSourceStreamMetadata?,
+        targetResolution: (width: Int, height: Int)?
+    ) -> String {
+        var parts: [String] = []
+        if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
+            if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height, srcW > 0, srcH > 0 {
+                let evenTarget = computeEvenPortraitAwareDimensions(
+                    sourceWidth: srcW,
+                    sourceHeight: srcH,
+                    maxDimensions: targetResolution
+                )
+                if evenTarget.width != srcW || evenTarget.height != srcH {
+                    parts.append("scale=w=\(evenTarget.width):h=\(evenTarget.height):flags=lanczos")
+                }
+            } else {
+                let longEdge = max(targetResolution.width, targetResolution.height)
+                let shortEdge = min(targetResolution.width, targetResolution.height)
+                let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
+                let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
+                parts.append("scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos")
+            }
+        } else if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height,
+                  srcW > 0, srcH > 0, (!srcW.isMultiple(of: 2) || !srcH.isMultiple(of: 2)) {
+            parts.append("scale=w=\(max(2, (srcW / 2) * 2)):h=\(max(2, (srcH / 2) * 2)):flags=lanczos")
+        }
+
+        parts.append("zscale=t=linear:npl=100")
+        parts.append("format=gbrpf32le")
+        parts.append("zscale=p=bt709")
+        parts.append("tonemap=tonemap=hable:desat=0")
+        parts.append("zscale=t=bt709:m=bt709:r=tv")
+        parts.append("format=yuv420p")
+        return parts.joined(separator: ",")
+    }
+
     nonisolated static func computeEvenPortraitAwareDimensions(
         sourceWidth: Int,
         sourceHeight: Int,

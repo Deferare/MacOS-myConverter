@@ -121,5 +121,14 @@ final class VideoEncodingSupportTests: XCTestCase {
             filter,
             "format=p010le,hwupload,scale_vt=w=1080:h=1920:color_matrix=bt709:color_primaries=bt709:color_transfer=bt709,hwdownload,format=p010le,format=yuv420p"
         )
+
+        let softwareFilter = FFmpegVideoEncodingSupport.makeSoftwareToneMapFilter(
+            sourceMetadata: portraitHDR,
+            targetResolution: (width: 1920, height: 1080)
+        )
+        XCTAssertEqual(
+            softwareFilter,
+            "scale=w=1080:h=1920:flags=lanczos,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+        )
     }
 }

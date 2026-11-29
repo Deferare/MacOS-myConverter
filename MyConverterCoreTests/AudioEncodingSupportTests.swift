@@ -160,6 +160,32 @@ final class AudioEncodingSupportTests: XCTestCase {
         )
     }
 
+    func testAudioStreamCopyCompatibilityAndCleanCopyArguments() {
+        XCTAssertTrue(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "aac", toMuxer: "ipod"))
+        XCTAssertTrue(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "flac", toMuxer: "flac"))
+        XCTAssertTrue(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "opus", toMuxer: "opus"))
+        XCTAssertTrue(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "pcm_s24le", toMuxer: "wav"))
+        XCTAssertFalse(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "pcm_s24be", toMuxer: "wav"))
+        XCTAssertFalse(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "flac", toMuxer: "mp3"))
+
+        let copyArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.mp4"],
+            outputURL: URL(fileURLWithPath: "/tmp/out.m4a"),
+            audioCodec: "copy",
+            sampleRate: 48_000,
+            channels: 2,
+            audioBitRateKbps: 256,
+            resolvedMuxer: "ipod"
+        )
+        XCTAssertEqual(value(after: "-c:a", in: copyArgs), "copy")
+        XCTAssertNil(value(after: "-af", in: copyArgs))
+        XCTAssertNil(value(after: "-ar", in: copyArgs))
+        XCTAssertNil(value(after: "-ac", in: copyArgs))
+        XCTAssertNil(value(after: "-b:a", in: copyArgs))
+        XCTAssertNil(value(after: "-q:a", in: copyArgs))
+        XCTAssertEqual(value(after: "-movflags", in: copyArgs), "+faststart")
+    }
+
     private func value(after flag: String, in arguments: [String]) -> String? {
         guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else {
             return nil

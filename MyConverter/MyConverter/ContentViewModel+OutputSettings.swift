@@ -71,14 +71,16 @@ extension ContentViewModel {
         let format = audioOptionsState.selectedOutputFormat
         let selection = audioOutputEncodingSelectionState
         let audioSettings = resolvedAudioEncodingSettings(selection)
+        let isStreamCopy = selection.selectedEncoder.isStreamCopy
         let formatCodecCandidates = selection.selectedEncoder.codecCandidates(for: format)
 
         return AudioOutputSettings(
             containerFormat: format,
             audioCodecCandidates: formatCodecCandidates,
-            audioChannels: audioSettings.channels,
-            sampleRate: audioSettings.sampleRate,
-            audioBitRateKbps: audioSettings.bitRateKbps
+            prefersStreamCopy: isStreamCopy,
+            audioChannels: isStreamCopy ? nil : audioSettings.channels,
+            sampleRate: isStreamCopy ? nil : audioSettings.sampleRate,
+            audioBitRateKbps: isStreamCopy ? nil : audioSettings.bitRateKbps
         )
     }
 }

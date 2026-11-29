@@ -23,6 +23,14 @@ enum AudioEncoderOptionProfileCatalog {
             },
             isAudioCompatible: { $0.allowsFFmpegAutomaticAudioCodec }
         ),
+        .remux: Profile(
+            codecCandidates: [],
+            supportsSampleRate: false,
+            supportedSampleRates: allSampleRates,
+            supportsAudioBitRate: false,
+            isVideoCompatible: { _ in false },
+            isAudioCompatible: { _ in true }
+        ),
         .aac: Profile(
             codecCandidates: ["aac_at", "aac"],
             supportsSampleRate: true,

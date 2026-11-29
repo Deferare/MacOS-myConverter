@@ -15,6 +15,12 @@ extension FFmpegArgumentBuilder {
         "vp9"
     ]
 
+    nonisolated enum HDRToSDRToneMapMode: Equatable, Sendable {
+        case videoToolbox
+        case softwareZScale
+        case none
+    }
+
     nonisolated static func makeVideoArguments(
         inputURL: URL,
         outputURL: URL,
@@ -23,7 +29,7 @@ extension FFmpegArgumentBuilder {
         audioCodec: String?,
         availableMuxers: Set<String>? = nil,
         sourceMetadata: FFmpegSourceStreamMetadata? = nil,
-        allowVideoToolboxToneMap: Bool = true
+        toneMapMode: HDRToSDRToneMapMode = .videoToolbox
     ) -> [String] {
         if settings.containerFormat.usesGIFPalettePipeline {
             return makeGIFArguments(
@@ -44,17 +50,17 @@ extension FFmpegArgumentBuilder {
         let preservesHDR = !isVideoStreamCopy
             && sourceIsHDR
             && FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
-        let usesToneMapToSDR = !isVideoStreamCopy
-            && sourceIsHDR
-            && !preservesHDR
-            && allowVideoToolboxToneMap
+        let effectiveToneMapMode: HDRToSDRToneMapMode = (!isVideoStreamCopy && sourceIsHDR && !preservesHDR)
+            ? toneMapMode
+            : .none
+        let usesToneMapToSDR = effectiveToneMapMode != .none
 
         var args: [String] = [
             "-y",
             "-progress", "pipe:1",
             "-nostats"
         ]
-        if usesToneMapToSDR {
+        if effectiveToneMapMode == .videoToolbox {
             args.append(contentsOf: [
                 "-init_hw_device", "videotoolbox=vt",
                 "-filter_hw_device", "vt"
@@ -89,7 +95,7 @@ extension FFmpegArgumentBuilder {
                 requiresYUV420P: requiresYUV420P,
                 sourceMetadata: sourceMetadata,
                 preservesHDR: preservesHDR,
-                usesToneMapToSDR: usesToneMapToSDR
+                toneMapMode: effectiveToneMapMode
             )
         }
 
@@ -178,27 +184,37 @@ extension FFmpegArgumentBuilder {
         requiresYUV420P: Bool,
         sourceMetadata: FFmpegSourceStreamMetadata?,
         preservesHDR: Bool,
-        usesToneMapToSDR: Bool
+        toneMapMode: HDRToSDRToneMapMode
     ) {
         var filterParts: [String] = []
-        if usesToneMapToSDR {
+        switch toneMapMode {
+        case .videoToolbox:
             filterParts.append(
                 FFmpegVideoEncodingSupport.makeVideoToolboxToneMapFilter(
                     sourceMetadata: sourceMetadata,
                     targetResolution: settings.resolution
                 )
             )
-        } else if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
-            let longEdge = max(dimensions.width, dimensions.height)
-            let shortEdge = min(dimensions.width, dimensions.height)
-            let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
-            let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
-            let scaleFilter = requiresYUV420P
-                ? "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
-                : "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos"
-            filterParts.append(scaleFilter)
-        } else if requiresYUV420P && sourceMetadata?.hasEvenDimensions != true {
-            filterParts.append("scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'")
+        case .softwareZScale:
+            filterParts.append(
+                FFmpegVideoEncodingSupport.makeSoftwareToneMapFilter(
+                    sourceMetadata: sourceMetadata,
+                    targetResolution: settings.resolution
+                )
+            )
+        case .none:
+            if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
+                let longEdge = max(dimensions.width, dimensions.height)
+                let shortEdge = min(dimensions.width, dimensions.height)
+                let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
+                let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
+                let scaleFilter = requiresYUV420P
+                    ? "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
+                    : "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos"
+                filterParts.append(scaleFilter)
+            } else if requiresYUV420P && sourceMetadata?.hasEvenDimensions != true {
+                filterParts.append("scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'")
+            }
         }
 
         if let fps = settings.frameRate, fps > 0 {

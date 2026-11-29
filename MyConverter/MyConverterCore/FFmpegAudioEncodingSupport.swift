@@ -122,6 +122,51 @@ enum FFmpegAudioEncodingSupport {
         return attachedPictureCompatibleMuxers.contains(normalized)
     }
 
+    nonisolated static func canStreamCopyAudio(
+        sourceCodec: String?,
+        toMuxer resolvedMuxer: String?
+    ) -> Bool {
+        guard let codec = sourceCodec?.lowercased(), !codec.isEmpty,
+              let muxer = resolvedMuxer?.lowercased(), !muxer.isEmpty else {
+            return false
+        }
+
+        switch muxer {
+        case "mp4":
+            return ["aac", "alac", "mp3", "ac3", "eac3", "flac", "opus"].contains(codec)
+        case "ipod":
+            return ["aac", "alac"].contains(codec)
+        case "mov":
+            return ["aac", "alac", "mp3", "ac3", "eac3"].contains(codec) || codec.hasPrefix("pcm_")
+        case "matroska":
+            return true
+        case "webm":
+            return ["opus", "vorbis"].contains(codec)
+        case "ogg":
+            return ["opus", "vorbis", "flac"].contains(codec)
+        case "opus":
+            return codec == "opus"
+        case "mp3":
+            return codec == "mp3"
+        case "flac":
+            return codec == "flac"
+        case "adts":
+            return codec == "aac"
+        case "wav":
+            return codec.hasPrefix("pcm_") && !codec.hasSuffix("be")
+        case "aiff":
+            return codec.hasPrefix("pcm_") && !codec.hasSuffix("le")
+        case "caf":
+            return ["aac", "alac", "opus"].contains(codec) || codec.hasPrefix("pcm_")
+        case "ac3":
+            return codec == "ac3"
+        case "eac3":
+            return codec == "eac3"
+        default:
+            return false
+        }
+    }
+
     nonisolated static func appendSharedAudioEncodingArguments(
         _ args: inout [String],
         audioCodec: String?,
@@ -129,6 +174,11 @@ enum FFmpegAudioEncodingSupport {
         channels: Int?,
         audioBitRateKbps: Int?
     ) {
+        if audioCodec?.lowercased() == "copy" {
+            args.append(contentsOf: ["-c:a", "copy"])
+            return
+        }
+
         if let audioCodec {
             args.append(contentsOf: ["-c:a", audioCodec])
         }

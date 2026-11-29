@@ -12,6 +12,7 @@ JOBS="${FFMPEG_JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 8)}"
 
 ENABLE_MP3_ENCODER="${ENABLE_MP3_ENCODER:-1}"
 ENABLE_BSD_CODECS="${ENABLE_BSD_CODECS:-1}"
+ENABLE_ZIMG="${ENABLE_ZIMG:-1}"
 
 LAME_VERSION="${LAME_VERSION:-3.100}"
 OGG_VERSION="${OGG_VERSION:-1.3.5}"
@@ -21,6 +22,7 @@ WEBP_VERSION="${WEBP_VERSION:-1.5.0}"
 VPX_VERSION="${VPX_VERSION:-1.15.0}"
 DAV1D_VERSION="${DAV1D_VERSION:-1.5.1}"
 SVTAV1_VERSION="${SVTAV1_VERSION:-2.3.0}"
+ZIMG_VERSION="${ZIMG_VERSION:-3.0.5}"
 
 MESON_VERSION="${MESON_VERSION:-1.6.1}"
 NINJA_VERSION="${NINJA_VERSION:-1.12.1}"
@@ -506,6 +508,26 @@ if [ "${ENABLE_BSD_CODECS}" = "1" ]; then
   rm -f "${INSTALL_DIR}"/lib/*.dylib
 
   EXTRA_FFMPEG_FLAGS="${EXTRA_FFMPEG_FLAGS} --enable-libopus --enable-libvorbis --enable-libwebp --enable-libvpx --enable-libdav1d --enable-libsvtav1"
+fi
+
+if [ "${ENABLE_ZIMG}" = "1" ]; then
+  download_and_extract \
+    "zimg-${ZIMG_VERSION}.tar.gz" \
+    "https://github.com/sekrit-twc/zimg/archive/refs/tags/release-${ZIMG_VERSION}.tar.gz" \
+    "zimg"
+  echo "==> Building static libzimg (WTFPL, LGPL-compatible)"
+  cd "${BUILD_ROOT}/zimg"
+  if [ ! -x ./configure ]; then
+    ./autogen.sh
+  fi
+  ./configure \
+    --prefix="${INSTALL_DIR}" \
+    --disable-shared \
+    --enable-static
+  make -j"${JOBS}"
+  make install
+  rm -f "${INSTALL_DIR}"/lib/*.dylib
+  EXTRA_FFMPEG_FLAGS="${EXTRA_FFMPEG_FLAGS} --enable-libzimg"
 fi
 
 download_and_extract \
