@@ -2,7 +2,7 @@
 
 set -eu
 
-VERSION="${1:-7.1}"
+VERSION="${1:-9.1}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 OUTPUT_BINARY="${SCRIPT_DIR}/ffmpeg"
 ARCH="${FFMPEG_ARCH:-arm64}"
@@ -375,7 +375,7 @@ if [ "${ENABLE_BSD_CODECS}" = "1" ]; then
 
   download_and_extract \
     "libogg-${OGG_VERSION}.tar.xz" \
-    "https://downloads.xiph.org/releases/ogg/libogg-${OGG_VERSION}.tar.xz" \
+    "https://github.com/xiph/ogg/releases/download/v${OGG_VERSION}/libogg-${OGG_VERSION}.tar.xz" \
     "libogg"
   echo "==> Building static libogg (BSD)"
   cd "${BUILD_ROOT}/libogg"
@@ -388,7 +388,7 @@ if [ "${ENABLE_BSD_CODECS}" = "1" ]; then
 
   download_and_extract \
     "libvorbis-${VORBIS_VERSION}.tar.xz" \
-    "https://downloads.xiph.org/releases/vorbis/libvorbis-${VORBIS_VERSION}.tar.xz" \
+    "https://github.com/xiph/vorbis/releases/download/v${VORBIS_VERSION}/libvorbis-${VORBIS_VERSION}.tar.xz" \
     "libvorbis"
   echo "==> Building static libvorbis (BSD)"
   cd "${BUILD_ROOT}/libvorbis"
@@ -406,7 +406,7 @@ if [ "${ENABLE_BSD_CODECS}" = "1" ]; then
 
   download_and_extract \
     "opus-${OPUS_VERSION}.tar.gz" \
-    "https://downloads.xiph.org/releases/opus/opus-${OPUS_VERSION}.tar.gz" \
+    "https://github.com/xiph/opus/releases/download/v${OPUS_VERSION}/opus-${OPUS_VERSION}.tar.gz" \
     "opus"
   echo "==> Building static libopus (BSD)"
   cd "${BUILD_ROOT}/opus"

@@ -8,7 +8,7 @@ Notes:
 
 - Keep the filename exactly `ffmpeg`.
 - Ensure it has execute permission (`chmod +x Tools/ffmpeg/ffmpeg`).
-- The binary is `ffmpeg 7.1` for `arm64` targeting macOS 14.0+.
+- The binary is `ffmpeg 9.1` for `arm64` targeting macOS 14.0+.
 - The project targets a strict LGPL + permissive BSD static profile (no `--enable-gpl`, no third-party `.dylib` dependencies).
 
 ## Rebuild (LGPL + BSD Static Profile)
@@ -22,7 +22,7 @@ Tools/ffmpeg/build_ffmpeg_lgpl.sh
 Optional version override:
 
 ```sh
-Tools/ffmpeg/build_ffmpeg_lgpl.sh 7.1
+Tools/ffmpeg/build_ffmpeg_lgpl.sh 9.1
 ```
 
 By default (`ENABLE_MP3_ENCODER=1`, `ENABLE_BSD_CODECS=1`), the script downloads and builds static archives from source (bootstrapping temporary build tools inside a clean scratch directory if `cmake`, `meson`, `ninja`, or `pkg-config` are not installed on the host) and links them into `Tools/ffmpeg/ffmpeg`:

@@ -8380,48 +8380,48 @@
         }
       }
     },
-    "This app bundles an LGPL-only FFmpeg 7.1 build with permissive static codec libraries." : {
+    "This app bundles an LGPL-only FFmpeg 9.1 build with permissive static codec libraries." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese App enthält einen reinen LGPL-Build von FFmpeg 7.1 mit permissiv lizenzierten statischen Codec-Bibliotheken."
+            "value" : "Diese App enthält einen reinen LGPL-Build von FFmpeg 9.1 mit permissiv lizenzierten statischen Codec-Bibliotheken."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta app incluye una compilación de FFmpeg 7.1 exclusivamente LGPL con bibliotecas estáticas de códecs de licencia permisiva."
+            "value" : "Esta app incluye una compilación de FFmpeg 9.1 exclusivamente LGPL con bibliotecas estáticas de códecs de licencia permisiva."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette app intègre une compilation LGPL uniquement de FFmpeg 7.1 avec des bibliothèques de codecs statiques sous licence permissive."
+            "value" : "Cette app intègre une compilation LGPL uniquement de FFmpeg 9.1 avec des bibliothèques de codecs statiques sous licence permissive."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このアプリには、許容的ライセンスの静的コーデックライブラリを備えたLGPL専用のFFmpeg 7.1ビルドが同梱されています。"
+            "value" : "このアプリには、許容的ライセンスの静的コーデックライブラリを備えたLGPL専用のFFmpeg 9.1ビルドが同梱されています。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 앱은 LGPL 전용 FFmpeg 7.1 빌드와 허용적 라이선스의 정적 코덱 라이브러리를 포함합니다."
+            "value" : "이 앱은 LGPL 전용 FFmpeg 9.1 빌드와 허용적 라이선스의 정적 코덱 라이브러리를 포함합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此应用内置了仅限 LGPL 的 FFmpeg 7.1 版本以及宽松许可的静态编解码器库。"
+            "value" : "此应用内置了仅限 LGPL 的 FFmpeg 9.1 版本以及宽松许可的静态编解码器库。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此 App 內建僅限 LGPL 的 FFmpeg 7.1 版本及寬鬆授權的靜態編解碼器函式庫。"
+            "value" : "此 App 內建僅限 LGPL 的 FFmpeg 9.1 版本及寬鬆授權的靜態編解碼器函式庫。"
           }
         }
       }

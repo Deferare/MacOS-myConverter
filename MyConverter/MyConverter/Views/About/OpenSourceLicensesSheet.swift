@@ -9,7 +9,7 @@ struct OpenSourceLicensesSheet: View {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     licenseSection(
                         title: "FFmpeg",
-                        description: "This app bundles an LGPL-only FFmpeg 7.1 build with permissive static codec libraries.",
+                        description: "This app bundles an LGPL-only FFmpeg 9.1 build with permissive static codec libraries.",
                         licenseSummary: "License: GNU Lesser General Public License v2.1 or later.",
                         links: [
                             ("FFmpeg Project", "https://ffmpeg.org"),
