@@ -15,6 +15,7 @@ final class VideoEncodingSupportTests: XCTestCase {
         XCTAssertEqual(metadata.videoCodec, "hevc")
         XCTAssertEqual(metadata.audioCodec, "eac3")
         XCTAssertEqual(metadata.audioSampleFormat, "fltp")
+        XCTAssertEqual(metadata.audioChannelCount, 6)
         XCTAssertEqual(metadata.pixelFormat, "yuv420p10le")
         XCTAssertEqual(metadata.colorSpace, "bt2020nc")
         XCTAssertEqual(metadata.colorPrimaries, "bt2020")
@@ -55,7 +56,7 @@ final class VideoEncodingSupportTests: XCTestCase {
                 forVideoCodec: "h264_videotoolbox",
                 preset: .best
             ),
-            ["-allow_sw", "1", "-q:v", "84", "-profile:v", "high"]
+            ["-allow_sw", "1", "-q:v", "88", "-profile:v", "high"]
         )
         XCTAssertEqual(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -63,7 +64,7 @@ final class VideoEncodingSupportTests: XCTestCase {
                 preset: .high,
                 preserveTenBitHDR: true
             ),
-            ["-allow_sw", "1", "-q:v", "72", "-profile:v", "main10"]
+            ["-allow_sw", "1", "-q:v", "78", "-profile:v", "main10"]
         )
         XCTAssertEqual(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -84,14 +85,14 @@ final class VideoEncodingSupportTests: XCTestCase {
                 forVideoCodec: "libsvtav1",
                 preset: .high
             ),
-            ["-crf", "26", "-preset", "6"]
+            ["-crf", "22", "-preset", "6"]
         )
         XCTAssertEqual(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "libvpx-vp9",
                 preset: .high
             ),
-            ["-b:v", "0", "-crf", "26", "-row-mt", "1", "-cpu-used", "2"]
+            ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
         )
         XCTAssertEqual(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(

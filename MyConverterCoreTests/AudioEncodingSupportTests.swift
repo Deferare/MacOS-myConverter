@@ -16,7 +16,7 @@ final class AudioEncodingSupportTests: XCTestCase {
 
         XCTAssertTrue(args.contains("-map_metadata"))
         XCTAssertEqual(value(after: "-c:a", in: args), "aac_at")
-        XCTAssertEqual(value(after: "-q:a", in: args), "2")
+        XCTAssertEqual(value(after: "-q:a", in: args), "1")
         XCTAssertNil(value(after: "-b:a", in: args))
         XCTAssertNil(value(after: "-ar", in: args))
         XCTAssertEqual(
@@ -64,7 +64,7 @@ final class AudioEncodingSupportTests: XCTestCase {
             resolvedMuxer: "mp3"
         )
 
-        XCTAssertEqual(value(after: "-q:a", in: args), "2")
+        XCTAssertEqual(value(after: "-q:a", in: args), "0")
         XCTAssertNil(value(after: "-af", in: args))
         XCTAssertEqual(value(after: "-id3v2_version", in: args), "3")
         XCTAssertTrue(args.contains("0:v:0?"))
@@ -124,13 +124,19 @@ final class AudioEncodingSupportTests: XCTestCase {
         XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "ac3"), 44_100)
         XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(96_000, forAudioCodec: "aac_at"), 48_000)
         XCTAssertEqual(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "aac_at"), 44_100)
-        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libvorbis"), ["-q:a", "5"])
+        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libvorbis"), ["-q:a", "7"])
         XCTAssertEqual(
             FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libopus"),
-            ["-vbr", "on", "-compression_level", "10", "-b:a", "160k"]
+            ["-vbr", "on", "-compression_level", "10", "-b:a", "192k"]
         )
-        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "aac"), ["-b:a", "192k"])
+        XCTAssertEqual(
+            FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libopus", channelCount: 6),
+            ["-vbr", "on", "-compression_level", "10", "-b:a", "384k"]
+        )
+        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "aac"), ["-b:a", "256k"])
+        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "aac", channelCount: 6), ["-b:a", "512k"])
         XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "ac3"), ["-b:a", "384k"])
+        XCTAssertEqual(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "ac3", channelCount: 6), ["-b:a", "640k"])
     }
 
     func testSixteenBitPCMEnablesTriangularDithering() {

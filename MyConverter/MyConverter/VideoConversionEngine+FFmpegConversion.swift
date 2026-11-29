@@ -66,7 +66,8 @@ extension VideoConversionEngine {
 
             let autoFallbackVideoCodecs = defaultAutoVideoCodecCandidates(
                 for: outputSettings.containerFormat,
-                introspection: introspection
+                introspection: introspection,
+                preferHDR: sourceMetadata?.isHDR == true
             )
             let requestedVideoCodecs = outputSettings.videoCodecCandidates.isEmpty
                 ? autoFallbackVideoCodecs
@@ -98,29 +99,36 @@ extension VideoConversionEngine {
                 throw ConversionError.ffmpegFailed(-1, "No supported audio encoder found for selected format.")
             }
 
+            let allowsAutoVideoStreamCopy = outputSettings.prefersStreamCopy
+                || (outputSettings.videoCodecCandidates.isEmpty
+                    && outputSettings.resolution == nil
+                    && outputSettings.frameRate == nil
+                    && outputSettings.videoBitRateKbps == nil
+                    && !outputSettings.containerFormat.usesGIFPalettePipeline)
+            let allowsAudioCopy = outputSettings.containerFormat.supportsAudioTrack
+                && outputSettings.audioCodecCandidates.isEmpty
+                && outputSettings.audioChannels == nil
+                && outputSettings.sampleRate == nil
+                && outputSettings.audioBitRateKbps == nil
+                && FFmpegVideoEncodingSupport.canStreamCopyAudio(
+                    sourceCodec: sourceMetadata?.audioCodec,
+                    toMuxer: resolvedMuxer
+                )
+            let effectiveAudioCodecs: [String?] = allowsAudioCopy
+                ? ["copy"] + audioCodecs
+                : audioCodecs
+
             var candidatePairs: [(video: String?, audio: String?)] = []
-            if outputSettings.prefersStreamCopy,
+            if allowsAutoVideoStreamCopy,
                FFmpegVideoEncodingSupport.canStreamCopyVideo(
                    sourceCodec: sourceMetadata?.videoCodec,
                    toMuxer: resolvedMuxer
                ) {
-                let allowsAudioCopy = outputSettings.containerFormat.supportsAudioTrack
-                    && outputSettings.audioCodecCandidates.isEmpty
-                    && outputSettings.audioChannels == nil
-                    && outputSettings.sampleRate == nil
-                    && outputSettings.audioBitRateKbps == nil
-                    && FFmpegVideoEncodingSupport.canStreamCopyAudio(
-                        sourceCodec: sourceMetadata?.audioCodec,
-                        toMuxer: resolvedMuxer
-                    )
-                if allowsAudioCopy {
-                    candidatePairs.append((video: "copy", audio: "copy"))
-                }
-                for audioCodec in audioCodecs {
+                for audioCodec in effectiveAudioCodecs {
                     candidatePairs.append((video: "copy", audio: audioCodec))
                 }
             }
-            candidatePairs.append(contentsOf: codecPairs(videoCodecs: videoCodecs, audioCodecs: audioCodecs))
+            candidatePairs.append(contentsOf: codecPairs(videoCodecs: videoCodecs, audioCodecs: effectiveAudioCodecs))
 
             try await performFFmpegAttempts(
                 codecPairs: candidatePairs,
@@ -191,10 +199,17 @@ extension VideoConversionEngine {
                 availableMuxers: introspection.muxers
             )
 
+            let allowsAutoAudioStreamCopy = outputSettings.prefersStreamCopy
+                || (outputSettings.audioCodecCandidates.isEmpty
+                    && outputSettings.audioChannels == nil
+                    && outputSettings.sampleRate == nil
+                    && outputSettings.audioBitRateKbps == nil)
             let needsPCMDepthMatch = !availableAudioCodecs.isEmpty
                 && availableAudioCodecs.allSatisfy { $0.lowercased().hasPrefix("pcm_") }
+            let needsChannelCountForAutoBitRate = outputSettings.audioBitRateKbps == nil
+                && outputSettings.audioChannels == nil
             let sourceMetadata: FFmpegSourceStreamMetadata?
-            if outputSettings.prefersStreamCopy || needsPCMDepthMatch {
+            if allowsAutoAudioStreamCopy || needsPCMDepthMatch || needsChannelCountForAutoBitRate {
                 sourceMetadata = await probeSourceStreamMetadata(
                     runtime: runtime,
                     inputURL: stagedInputURL
@@ -221,7 +236,7 @@ extension VideoConversionEngine {
             }
 
             var candidatePairs: [(video: String?, audio: String?)] = []
-            if outputSettings.prefersStreamCopy,
+            if allowsAutoAudioStreamCopy,
                FFmpegAudioEncodingSupport.canStreamCopyAudio(
                    sourceCodec: sourceMetadata?.audioCodec,
                    toMuxer: resolvedMuxer
@@ -241,6 +256,7 @@ extension VideoConversionEngine {
                         outputSettings: outputSettings,
                         audioCodec: audioCodec,
                         availableMuxers: introspection.muxers,
+                        sourceChannelCount: sourceMetadata?.audioChannelCount,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: onProgress
                     )
@@ -252,12 +268,13 @@ extension VideoConversionEngine {
 
     nonisolated private static func defaultAutoVideoCodecCandidates(
         for format: VideoFormatOption,
-        introspection: FFmpegIntrospection
+        introspection: FFmpegIntrospection,
+        preferHDR: Bool = false
     ) -> [String] {
         guard !format.usesGIFPalettePipeline else { return [] }
-        let preferredOrder: [VideoEncoderOption] = [
-            .h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU
-        ]
+        let preferredOrder: [VideoEncoderOption] = preferHDR
+            ? [.h265GPU, .h265CPU, .av1CPU, .vp9CPU, .proresGPU, .proresCPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
+            : [.h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU]
         var seen = Set<String>()
         var candidates: [String] = []
         for option in preferredOrder where option.isCompatible(with: format) {

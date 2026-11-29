@@ -90,25 +90,46 @@ enum FFmpegAudioEncodingSupport {
     }
 
     nonisolated static func defaultQualityArguments(
-        forAudioCodec audioCodec: String?
+        forAudioCodec audioCodec: String?,
+        channelCount: Int? = nil
     ) -> [String] {
         guard let codec = audioCodec?.lowercased() else { return [] }
+        let effectiveChannels = channelCount ?? 2
         switch codec {
         case "aac_at":
-            // Activates Apple AudioToolbox True VBR at high/transparent quality (~192-256 kbps stereo).
-            return ["-q:a", "2"]
+            // Activates Apple AudioToolbox True VBR at perceptually transparent quality (~256+ kbps stereo; scales automatically with channels).
+            return ["-q:a", "1"]
         case "aac":
-            return ["-b:a", "192k"]
+            let bitrate: String
+            if effectiveChannels <= 1 {
+                bitrate = "160k"
+            } else if effectiveChannels <= 2 {
+                bitrate = "256k"
+            } else {
+                bitrate = "512k"
+            }
+            return ["-b:a", bitrate]
         case "libmp3lame":
-            // Activates LAME V2 VBR (~190 kbps stereo) instead of 128 kbps CBR default.
-            return ["-q:a", "2"]
+            // Activates LAME V0 VBR (~245 kbps stereo), the highest VBR quality tier in LAME.
+            return ["-q:a", "0"]
         case "libopus", "opus":
-            return ["-vbr", "on", "-compression_level", "10", "-b:a", "160k"]
+            let bitrate: String
+            if effectiveChannels <= 1 {
+                bitrate = "128k"
+            } else if effectiveChannels <= 2 {
+                bitrate = "192k"
+            } else if effectiveChannels <= 6 {
+                bitrate = "384k"
+            } else {
+                bitrate = "512k"
+            }
+            return ["-vbr", "on", "-compression_level", "10", "-b:a", bitrate]
         case "libvorbis":
-            // Vorbis quality 5 (~160 kbps VBR stereo).
-            return ["-q:a", "5"]
+            // Vorbis quality 7 (~224 kbps VBR stereo; scales automatically with channels).
+            return ["-q:a", "7"]
         case "ac3", "eac3":
-            return ["-b:a", "384k"]
+            let bitrate = effectiveChannels >= 3 ? "640k" : "384k"
+            return ["-b:a", bitrate]
         default:
             return []
         }
@@ -222,7 +243,8 @@ enum FFmpegAudioEncodingSupport {
         audioCodec: String?,
         sampleRate: Int?,
         channels: Int?,
-        audioBitRateKbps: Int?
+        audioBitRateKbps: Int?,
+        sourceChannelCount: Int? = nil
     ) {
         if audioCodec?.lowercased() == "copy" {
             args.append(contentsOf: ["-c:a", "copy"])
@@ -252,7 +274,13 @@ enum FFmpegAudioEncodingSupport {
         if let audioBitRateKbps, audioBitRateKbps > 0 {
             args.append(contentsOf: ["-b:a", "\(audioBitRateKbps)k"])
         } else {
-            args.append(contentsOf: defaultQualityArguments(forAudioCodec: audioCodec))
+            let effectiveChannelCount = (channels != nil && (channels ?? 0) > 0) ? channels : sourceChannelCount
+            args.append(
+                contentsOf: defaultQualityArguments(
+                    forAudioCodec: audioCodec,
+                    channelCount: effectiveChannelCount
+                )
+            )
         }
     }
 
@@ -264,7 +292,8 @@ enum FFmpegAudioEncodingSupport {
         channels: Int?,
         audioBitRateKbps: Int?,
         resolvedMuxer: String?,
-        includeAttachedPicture: Bool = true
+        includeAttachedPicture: Bool = true,
+        sourceChannelCount: Int? = nil
     ) -> [String] {
         var args = baseArguments
         let shouldMapAttachedPicture =
@@ -290,7 +319,8 @@ enum FFmpegAudioEncodingSupport {
             audioCodec: audioCodec,
             sampleRate: sampleRate,
             channels: channels,
-            audioBitRateKbps: audioBitRateKbps
+            audioBitRateKbps: audioBitRateKbps,
+            sourceChannelCount: sourceChannelCount
         )
 
         if shouldMapAttachedPicture {

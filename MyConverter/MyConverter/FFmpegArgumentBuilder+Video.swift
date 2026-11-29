@@ -107,7 +107,12 @@ extension FFmpegArgumentBuilder {
                 args.append(contentsOf: ["-c:a", "copy"])
             }
         } else {
-            appendVideoAudioEncodingArguments(&args, settings: settings, audioCodec: audioCodec)
+            appendVideoAudioEncodingArguments(
+                &args,
+                settings: settings,
+                audioCodec: audioCodec,
+                sourceChannelCount: sourceMetadata?.audioChannelCount
+            )
         }
 
         if !isVideoStreamCopy {
@@ -244,7 +249,8 @@ extension FFmpegArgumentBuilder {
             )
         }
 
-        if settings.useHEVCTag && settings.containerFormat.supportsHEVCTag {
+        let codecUsesHEVC = videoCodec?.lowercased() == "hevc_videotoolbox" || videoCodec?.lowercased() == "libx265"
+        if (settings.useHEVCTag || codecUsesHEVC) && settings.containerFormat.supportsHEVCTag {
             args.append(contentsOf: ["-tag:v", "hvc1"])
         }
     }
@@ -252,7 +258,8 @@ extension FFmpegArgumentBuilder {
     nonisolated private static func appendVideoAudioEncodingArguments(
         _ args: inout [String],
         settings: VideoOutputSettings,
-        audioCodec: String?
+        audioCodec: String?,
+        sourceChannelCount: Int?
     ) {
         if !settings.containerFormat.supportsAudioTrack {
             args.append("-an")
@@ -264,7 +271,8 @@ extension FFmpegArgumentBuilder {
             audioCodec: audioCodec,
             sampleRate: settings.sampleRate,
             channels: settings.audioChannels,
-            audioBitRateKbps: settings.audioBitRateKbps
+            audioBitRateKbps: settings.audioBitRateKbps,
+            sourceChannelCount: sourceChannelCount
         )
     }
 

@@ -26,9 +26,9 @@ enum ImageQualityOption: String, CaseIterable, Identifiable {
 
     nonisolated static func ffmpegCRF(fromPercent percent: Int) -> Int {
         let clamped = max(1, min(percent, 100))
-        // Map 100% -> 18 (high quality), 90% -> 22, 75% -> 28, 60% -> 34, 1% -> 51
+        // Map 100% -> 12 (near-lossless), 90% -> 16 (visually transparent), 75% -> 22, 60% -> 28, 1% -> 51
         let normalized = Double(100 - clamped) / 99.0
-        return max(0, min(51, Int((18.0 + normalized * 33.0).rounded())))
+        return max(0, min(51, Int((12.0 + normalized * 39.0).rounded())))
     }
 
     nonisolated static func ffmpegRav1eQP(fromPercent percent: Int) -> Int {

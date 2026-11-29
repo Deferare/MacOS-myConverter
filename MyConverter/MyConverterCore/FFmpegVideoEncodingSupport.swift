@@ -13,6 +13,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let videoCodec: String?
     let audioCodec: String?
     let audioSampleFormat: String?
+    let audioChannelCount: Int?
     let pixelFormat: String?
     let colorSpace: String?
     let colorPrimaries: String?
@@ -24,6 +25,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         videoCodec: String? = nil,
         audioCodec: String? = nil,
         audioSampleFormat: String? = nil,
+        audioChannelCount: Int? = nil,
         pixelFormat: String? = nil,
         colorSpace: String? = nil,
         colorPrimaries: String? = nil,
@@ -34,6 +36,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.videoCodec = videoCodec
         self.audioCodec = audioCodec
         self.audioSampleFormat = audioSampleFormat
+        self.audioChannelCount = audioChannelCount
         self.pixelFormat = pixelFormat
         self.colorSpace = colorSpace
         self.colorPrimaries = colorPrimaries
@@ -74,6 +77,7 @@ enum FFmpegVideoEncodingSupport {
         var videoCodec: String?
         var audioCodec: String?
         var audioSampleFormat: String?
+        var audioChannelCount: Int?
         var pixelFormat: String?
         var colorSpace: String?
         var colorPrimaries: String?
@@ -142,6 +146,9 @@ enum FFmpegVideoEncodingSupport {
                 if let firstSegment = segments.first {
                     audioCodec = firstTokenLowercased(firstSegment)
                 }
+                if segments.count >= 3 {
+                    audioChannelCount = parseAudioChannelCount(from: segments[2])
+                }
                 if segments.count >= 4 {
                     let sampleSegment = segments[3].trimmingCharacters(in: .whitespaces).lowercased()
                     if sampleSegment.contains("24 bit") {
@@ -157,6 +164,7 @@ enum FFmpegVideoEncodingSupport {
             videoCodec: videoCodec,
             audioCodec: audioCodec,
             audioSampleFormat: audioSampleFormat,
+            audioChannelCount: audioChannelCount,
             pixelFormat: pixelFormat,
             colorSpace: colorSpace,
             colorPrimaries: colorPrimaries,
@@ -277,10 +285,10 @@ enum FFmpegVideoEncodingSupport {
         if codec.hasSuffix("_videotoolbox") {
             let qValue: Int
             switch preset {
-            case .best: qValue = 84
-            case .high: qValue = 72
-            case .balanced: qValue = 62
-            case .compact: qValue = 50
+            case .best: qValue = 88
+            case .high: qValue = 78
+            case .balanced: qValue = 66
+            case .compact: qValue = 52
             }
             var flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
             if codec == "h264_videotoolbox" {
@@ -294,52 +302,52 @@ enum FFmpegVideoEncodingSupport {
         switch codec {
         case "libsvtav1":
             switch preset {
-            case .best: return ["-crf", "20", "-preset", "5"]
-            case .high: return ["-crf", "26", "-preset", "6"]
-            case .balanced: return ["-crf", "31", "-preset", "6"]
-            case .compact: return ["-crf", "37", "-preset", "7"]
+            case .best: return ["-crf", "18", "-preset", "5"]
+            case .high: return ["-crf", "22", "-preset", "6"]
+            case .balanced: return ["-crf", "28", "-preset", "6"]
+            case .compact: return ["-crf", "35", "-preset", "7"]
             }
         case "libaom-av1":
             switch preset {
-            case .best: return ["-b:v", "0", "-crf", "20", "-cpu-used", "4"]
-            case .high: return ["-b:v", "0", "-crf", "26", "-cpu-used", "5"]
-            case .balanced: return ["-b:v", "0", "-crf", "32", "-cpu-used", "6"]
-            case .compact: return ["-b:v", "0", "-crf", "38", "-cpu-used", "6"]
+            case .best: return ["-b:v", "0", "-crf", "18", "-cpu-used", "4"]
+            case .high: return ["-b:v", "0", "-crf", "22", "-cpu-used", "5"]
+            case .balanced: return ["-b:v", "0", "-crf", "28", "-cpu-used", "6"]
+            case .compact: return ["-b:v", "0", "-crf", "35", "-cpu-used", "6"]
             }
         case "librav1e":
             switch preset {
-            case .best: return ["-qp", "60", "-speed", "5"]
-            case .high: return ["-qp", "85", "-speed", "6"]
-            case .balanced: return ["-qp", "110", "-speed", "6"]
-            case .compact: return ["-qp", "140", "-speed", "7"]
+            case .best: return ["-qp", "50", "-speed", "5"]
+            case .high: return ["-qp", "72", "-speed", "6"]
+            case .balanced: return ["-qp", "100", "-speed", "6"]
+            case .compact: return ["-qp", "135", "-speed", "7"]
             }
         case "libvpx-vp9", "vp9":
             switch preset {
-            case .best: return ["-b:v", "0", "-crf", "20", "-row-mt", "1", "-cpu-used", "1"]
-            case .high: return ["-b:v", "0", "-crf", "26", "-row-mt", "1", "-cpu-used", "2"]
-            case .balanced: return ["-b:v", "0", "-crf", "32", "-row-mt", "1", "-cpu-used", "3"]
-            case .compact: return ["-b:v", "0", "-crf", "37", "-row-mt", "1", "-cpu-used", "4"]
+            case .best: return ["-b:v", "0", "-crf", "18", "-row-mt", "1", "-cpu-used", "1"]
+            case .high: return ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
+            case .balanced: return ["-b:v", "0", "-crf", "28", "-row-mt", "1", "-cpu-used", "3"]
+            case .compact: return ["-b:v", "0", "-crf", "35", "-row-mt", "1", "-cpu-used", "4"]
             }
         case "libvpx", "vp8":
             switch preset {
-            case .best: return ["-crf", "6", "-b:v", "6M"]
-            case .high: return ["-crf", "10", "-b:v", "3M"]
-            case .balanced: return ["-crf", "16", "-b:v", "2M"]
-            case .compact: return ["-crf", "24", "-b:v", "1M"]
+            case .best: return ["-crf", "4", "-b:v", "12M"]
+            case .high: return ["-crf", "8", "-b:v", "8M"]
+            case .balanced: return ["-crf", "14", "-b:v", "4M"]
+            case .compact: return ["-crf", "22", "-b:v", "2M"]
             }
         case "libx264":
             switch preset {
-            case .best: return ["-crf", "16"]
-            case .high: return ["-crf", "19"]
-            case .balanced: return ["-crf", "23"]
-            case .compact: return ["-crf", "28"]
+            case .best: return ["-crf", "15"]
+            case .high: return ["-crf", "18"]
+            case .balanced: return ["-crf", "22"]
+            case .compact: return ["-crf", "27"]
             }
         case "libx265":
             switch preset {
-            case .best: return ["-crf", "18"]
-            case .high: return ["-crf", "21"]
-            case .balanced: return ["-crf", "25"]
-            case .compact: return ["-crf", "30"]
+            case .best: return ["-crf", "17"]
+            case .high: return ["-crf", "20"]
+            case .balanced: return ["-crf", "24"]
+            case .compact: return ["-crf", "29"]
             }
         case "mpeg4", "mpeg2video":
             switch preset {
@@ -543,6 +551,24 @@ enum FFmpegVideoEncodingSupport {
                 continue
             }
             return (w, h)
+        }
+        return nil
+    }
+
+    nonisolated private static func parseAudioChannelCount(from segment: String) -> Int? {
+        let normalized = segment.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return nil }
+        if normalized.hasPrefix("mono") { return 1 }
+        if normalized.hasPrefix("stereo") || normalized.hasPrefix("downmix") { return 2 }
+        if normalized.hasPrefix("2.1") || normalized.hasPrefix("3.0") { return 3 }
+        if normalized.hasPrefix("quad") || normalized.hasPrefix("4.0") || normalized.hasPrefix("3.1") { return 4 }
+        if normalized.hasPrefix("5.0") || normalized.hasPrefix("4.1") { return 5 }
+        if normalized.hasPrefix("5.1") || normalized.hasPrefix("6.0") || normalized.hasPrefix("hexagonal") { return 6 }
+        if normalized.hasPrefix("6.1") || normalized.hasPrefix("7.0") { return 7 }
+        if normalized.hasPrefix("7.1") || normalized.hasPrefix("octagonal") { return 8 }
+        if let first = normalized.split(whereSeparator: \.isWhitespace).first,
+           let count = Int(first), count > 0 {
+            return count
         }
         return nil
     }
