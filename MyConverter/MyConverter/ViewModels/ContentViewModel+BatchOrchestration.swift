@@ -15,7 +15,7 @@ extension ContentViewModel {
     }
 
     func abbreviatedOutputDirectoryPath(_ url: URL) -> String {
-        (url.path as NSString).abbreviatingWithTildeInPath
+        (url.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
     }
 }
 
@@ -299,24 +299,24 @@ extension ContentViewModel.MediaKind {
             ProcessInfo.processInfo.endActivity(activityToken)
         }
         #elseif os(iOS)
-        var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+        viewModel.acquireIdleTimerDisable()
+        defer {
+            viewModel.releaseIdleTimerDisable()
+        }
         let kind = self
-        backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "MyConverterBatchConversion") { [weak viewModel] in
-            Task { @MainActor in
-                if let viewModel {
-                    kind.cancelConversion(in: viewModel)
-                }
-                if backgroundTaskID != .invalid {
-                    UIApplication.shared.endBackgroundTask(backgroundTaskID)
-                    backgroundTaskID = .invalid
-                }
+        let fileCount = batchContext.preparedSources.count
+        let backgroundSession = IOSContinuedConversionTaskManager.shared.beginSession(
+            title: String(localized: "Converting \(outputLabel)"),
+            subtitle: fileCount == 1
+                ? String(localized: "1 file")
+                : String(localized: "\(fileCount) files")
+        ) { [weak viewModel] in
+            if let viewModel {
+                kind.cancelConversion(in: viewModel)
             }
         }
         defer {
-            if backgroundTaskID != .invalid {
-                UIApplication.shared.endBackgroundTask(backgroundTaskID)
-                backgroundTaskID = .invalid
-            }
+            backgroundSession.end(success: !Task.isCancelled)
         }
         #endif
 

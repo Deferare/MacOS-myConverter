@@ -1,21 +1,24 @@
 import Foundation
+import Synchronization
 
 extension VideoConversionEngine {
-    @concurrent static func sourceCapabilitiesForAudio(for inputURL: URL) async -> AudioSourceCapabilities {
-        let runtime = ffmpegRuntime()
+    @concurrent static func sourceCapabilitiesForAudio(
+        for inputURL: URL,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) async -> AudioSourceCapabilities {
+        let runtime = ffmpegRuntime(using: runtimeProvider)
         let cacheKey = makeSourceCapabilityCacheKey(for: inputURL, runtimeIdentity: runtime?.cacheIdentity)
         return await InFlightOperationSupport.loadCachedAsyncValue(
-            cacheKey: cacheKey,
-            on: sourceCapabilityCacheQueue,
-            cachedValue: { audioSourceCapabilitiesCache[cacheKey] },
-            existingInFlight: { audioSourceCapabilitiesInFlight[cacheKey] },
-            storeInFlight: { audioSourceCapabilitiesInFlight[cacheKey] = $0 },
+            using: sourceCapabilityCache,
+            cachedValue: { $0.audioCapabilities[cacheKey] },
+            existingInFlight: { $0.audioCapabilitiesInFlight[cacheKey] },
+            storeInFlight: { $0.audioCapabilitiesInFlight[cacheKey] = $1 },
             build: {
                 await resolveAudioSourceCapabilities(for: inputURL, runtime: runtime)
             },
             shouldCache: { $0.errorMessage == nil },
-            storeCachedValue: {
-                storeBoundedCacheValue($0, forKey: cacheKey, in: &audioSourceCapabilitiesCache)
+            storeCachedValue: { state, value in
+                storeBoundedCacheValue(value, forKey: cacheKey, in: &state.audioCapabilities)
             }
         )
     }
@@ -31,7 +34,7 @@ extension VideoConversionEngine {
             )
         }
 
-        let defaultFormats = defaultAudioOutputFormats()
+        let defaultFormats = defaultAudioOutputFormats(using: runtime)
         guard !defaultFormats.isEmpty else {
             return makeAudioCapabilities(
                 availableOutputFormats: [],
@@ -72,14 +75,16 @@ extension VideoConversionEngine {
 // MARK: - AudioOutputCapabilities
 
 extension VideoConversionEngine {
-    nonisolated static func defaultAudioOutputFormats() -> [AudioFormatOption] {
+    nonisolated static func defaultAudioOutputFormats(
+        using providedRuntime: (any FFmpegRuntime)? = nil
+    ) -> [AudioFormatOption] {
         let knownFormats = AudioFormatOption.ffmpegKnownFormats
 
-        guard let runtime = ffmpegRuntime() else {
+        guard let runtime = providedRuntime ?? ffmpegRuntime() else {
             return knownFormats
         }
 
-        if let cached = capabilityCacheQueue.sync(execute: { defaultAudioFormatsCache[runtime.cacheIdentity] }) {
+        if let cached = capabilityCache.withLock({ $0.defaultAudioFormats[runtime.cacheIdentity] }) {
             return cached
         }
 
@@ -90,8 +95,8 @@ extension VideoConversionEngine {
         let discovered = ffmpegDiscoveredAudioFormats(from: introspection)
         let candidates = AudioFormatOption.deduplicatedAndSorted(knownFormats + discovered)
         let resolved = candidates.filter { isFFmpegAudioFormatSupported($0, introspection: introspection) }
-        capabilityCacheQueue.sync {
-            defaultAudioFormatsCache[runtime.cacheIdentity] = resolved
+        capabilityCache.withLock {
+            $0.defaultAudioFormats[runtime.cacheIdentity] = resolved
         }
         return resolved
     }
@@ -102,7 +107,7 @@ extension VideoConversionEngine {
         }
 
         let cacheKey = makeCapabilityCacheKey(path: runtime.cacheIdentity, normalizedID: format.normalizedID)
-        if let cached = capabilityCacheQueue.sync(execute: { audioFormatEncoderOptionsCache[cacheKey] }) {
+        if let cached = capabilityCache.withLock({ $0.audioFormatEncoderOptions[cacheKey] }) {
             return cached
         }
 
@@ -123,8 +128,8 @@ extension VideoConversionEngine {
             resolved = []
         }
 
-        capabilityCacheQueue.sync {
-            audioFormatEncoderOptionsCache[cacheKey] = resolved
+        capabilityCache.withLock {
+            $0.audioFormatEncoderOptions[cacheKey] = resolved
         }
         return resolved
     }

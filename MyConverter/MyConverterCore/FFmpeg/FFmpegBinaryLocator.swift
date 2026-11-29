@@ -4,19 +4,19 @@ import Synchronization
 enum FFmpegBinaryLocator {
     private struct PathCacheState: Sendable {
         var cachedPath: String?? = nil
-        var lookupTime: UInt64 = 0
+        var lookupTime: ContinuousClock.Instant? = nil
     }
 
     nonisolated private static let cacheState = Mutex(PathCacheState())
-    nonisolated private static let pathCacheTTL: UInt64 = 30_000_000_000
-    nonisolated private static let nilCacheTTL: UInt64 = 30_000_000_000
+    nonisolated private static let pathCacheTTL: Duration = .seconds(30)
+    nonisolated private static let nilCacheTTL: Duration = .seconds(30)
 
     nonisolated static func findPath() -> String? {
-        let now = DispatchTime.now().uptimeNanoseconds
+        let now = ContinuousClock.now
         let cacheSnapshot = cacheState.withLock { ($0.cachedPath, $0.lookupTime) }
 
-        if let cached = cacheSnapshot.0 {
-            let cacheAge = now >= cacheSnapshot.1 ? now - cacheSnapshot.1 : 0
+        if let cached = cacheSnapshot.0, let lookupTime = cacheSnapshot.1 {
+            let cacheAge = lookupTime.duration(to: now)
 
             if let path = cached {
                 if cacheAge < pathCacheTTL {
@@ -62,11 +62,11 @@ enum FFmpegBinaryLocator {
         if let bundled = Bundle.main.path(forResource: "ffmpeg", ofType: nil) {
             candidates.append(bundled)
         }
-        if let resourcePath = Bundle.main.resourceURL?.path {
+        if let resourcePath = Bundle.main.resourceURL?.path(percentEncoded: false) {
             candidates.append("\(resourcePath)/ffmpeg")
             candidates.append("\(resourcePath)/bin/ffmpeg")
         }
-        if let executableDir = Bundle.main.executableURL?.deletingLastPathComponent().path {
+        if let executableDir = Bundle.main.executableURL?.deletingLastPathComponent().path(percentEncoded: false) {
             candidates.append("\(executableDir)/ffmpeg")
             candidates.append("\(executableDir)/bin/ffmpeg")
         }

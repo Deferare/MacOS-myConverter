@@ -6,7 +6,7 @@ import Testing
 struct MyConverterCoreTests {
     @Test
     func outputDestinationHandleStandardizesURL() {
-        let rawURL = URL(fileURLWithPath: "/tmp/../tmp/example")
+        let rawURL = URL(filePath: "/tmp/../tmp/example", directoryHint: .notDirectory)
         let handle = OutputDestinationHandle(url: rawURL)
 
         #expect(handle.kind == .folder)

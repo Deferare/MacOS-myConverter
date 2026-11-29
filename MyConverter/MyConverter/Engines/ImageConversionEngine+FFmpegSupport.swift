@@ -38,10 +38,12 @@ extension ImageConversionEngine {
         if formatID == "org.webmproject.webp" {
             args.append(contentsOf: ["-compression_level", "6"])
             if outputSettings.compressionQuality != nil {
-                if qualityPercent >= 100 {
-                    args.append(contentsOf: ["-lossless", "1"])
-                }
-                args.append(contentsOf: ["-quality", "\(ImageQualityOption.ffmpegWebPQuality(fromPercent: qualityPercent))"])
+                // Keep Best (100%) in high-fidelity lossy mode rather than forcing `-lossless 1`,
+                // which inflates lossy JPEG/GIF inputs by 5-8x.
+                let webpQuality = qualityPercent >= 100
+                    ? 92
+                    : ImageQualityOption.ffmpegWebPQuality(fromPercent: qualityPercent)
+                args.append(contentsOf: ["-quality", "\(webpQuality)"])
             }
             if shouldPreserveAnimation {
                 args.append(contentsOf: ["-loop", "0"])
@@ -62,7 +64,15 @@ extension ImageConversionEngine {
         if ["public.heic", "public.avif"].contains(formatID) {
             if outputSettings.compressionQuality != nil {
                 if selectedCodec == "hevc_videotoolbox" {
-                    args.append(contentsOf: ["-q:v", "\(max(1, min(qualityPercent, 100)))"])
+                    #if os(iOS)
+                    let bitrateMbps = max(2, Int((Double(max(1, min(qualityPercent, 100))) * 0.25).rounded()))
+                    args.append(contentsOf: ["-b:v", "\(bitrateMbps)M"])
+                    #else
+                    // Map 1..100% into VideoToolbox's practical 38..75 range to avoid -q:v 100 bloat.
+                    let clampedPercent = Double(max(1, min(qualityPercent, 100)))
+                    let vtQuality = Int((38.0 + (clampedPercent / 100.0) * 37.0).rounded())
+                    args.append(contentsOf: ["-q:v", "\(vtQuality)"])
+                    #endif
                 } else if selectedCodec == "librav1e" {
                     args.append(contentsOf: ["-qp", "\(ImageQualityOption.ffmpegRav1eQP(fromPercent: qualityPercent))"])
                 } else {
@@ -89,12 +99,10 @@ extension ImageConversionEngine {
                 qualityPercent: qualityPercent,
                 sourceHasAlpha: outputSettings.sourceHasAlpha
             )
+            // Preserve source color primaries/transfer (e.g. Display P3) instead of overriding to bt709.
             args.append(contentsOf: [
                 "-pix_fmt", pixelFormat,
-                "-color_range", "pc",
-                "-colorspace", "bt709",
-                "-color_primaries", "bt709",
-                "-color_trc", "iec61966-2-1"
+                "-color_range", "pc"
             ])
             if formatID == "public.heic" {
                 args.append(contentsOf: ["-tag:v", "hvc1"])
@@ -119,11 +127,10 @@ extension ImageConversionEngine {
     nonisolated static func inspectFFmpeg(using runtime: any FFmpegRuntime) throws -> FFmpegIntrospection {
         let cacheKey = runtime.cacheIdentity
         return try InFlightOperationSupport.loadCachedGroupedValue(
-            cacheKey: cacheKey,
-            on: introspectionCacheQueue,
-            cachedValue: { introspectionCache[cacheKey] },
-            existingInFlight: { introspectionInFlight[cacheKey] },
-            storeInFlight: { introspectionInFlight[cacheKey] = $0 },
+            using: introspectionCache,
+            cachedValue: { $0.cache[cacheKey] },
+            existingInFlight: { $0.inFlight[cacheKey] },
+            storeInFlight: { $0.inFlight[cacheKey] = $1 },
             missingResultError: ImageConversionError.ffmpegFailed(
                 -1,
                 "FFmpeg introspection did not produce a result."
@@ -136,7 +143,7 @@ extension ImageConversionEngine {
                     try buildFFmpegIntrospection(using: runtime)
                 }
             },
-            storeCachedValue: { introspectionCache[cacheKey] = $0 }
+            storeCachedValue: { $0.cache[cacheKey] = $1 }
         )
     }
 
@@ -250,7 +257,7 @@ extension ImageConversionEngine {
                     arguments: [
                         "-hide_banner",
                         "-loglevel", "error",
-                        "-i", stagedInputURL.path,
+                        "-i", stagedInputURL.path(percentEncoded: false),
                         "-map", "0:v:0",
                         "-frames:v", "1",
                         "-f", "null",

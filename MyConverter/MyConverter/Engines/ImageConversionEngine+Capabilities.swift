@@ -1,14 +1,15 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Synchronization
 
 extension ImageConversionEngine {
     nonisolated static func imageIODestinationTypeIdentifiers() -> Set<String> {
         CachedValueSupport.resolve(
-            readCached: { outputFormatCacheQueue.sync(execute: { imageIODestinationTypeCache }) },
+            readCached: { outputFormatCache.withLock { $0.imageIODestinationTypes } },
             storeCached: { resolved in
-                outputFormatCacheQueue.sync {
-                    imageIODestinationTypeCache = resolved
+                outputFormatCache.withLock {
+                    $0.imageIODestinationTypes = resolved
                 }
             }
         ) {
@@ -42,20 +43,19 @@ extension ImageConversionEngine {
         let runtime = ffmpegRuntime(using: runtimeProvider)
         let cacheKey = makeSourceCapabilityCacheKey(for: inputURL, runtime: runtime)
         return await InFlightOperationSupport.loadCachedAsyncValue(
-            cacheKey: cacheKey,
-            on: sourceCapabilityCacheQueue,
-            cachedValue: { sourceCapabilitiesCache[cacheKey] },
-            existingInFlight: { sourceCapabilitiesInFlight[cacheKey] },
-            storeInFlight: { sourceCapabilitiesInFlight[cacheKey] = $0 },
+            using: sourceCapabilityCache,
+            cachedValue: { $0.cache[cacheKey] },
+            existingInFlight: { $0.inFlight[cacheKey] },
+            storeInFlight: { $0.inFlight[cacheKey] = $1 },
             build: {
                 sourceCapabilitiesSync(for: inputURL, runtime: runtime)
             },
             shouldCache: { $0.errorMessage == nil },
-            storeCachedValue: {
+            storeCachedValue: { state, value in
                 ImageConversionEngine.storeBoundedCacheValue(
-                    $0,
+                    value,
                     forKey: cacheKey,
-                    in: &sourceCapabilitiesCache
+                    in: &state.cache
                 )
             }
         )
@@ -240,7 +240,7 @@ extension ImageConversionEngine {
         }
 
         let cacheKey = runtime.cacheIdentity
-        if let cached = outputFormatCacheQueue.sync(execute: { defaultOutputFormatsCache[cacheKey] }) {
+        if let cached = outputFormatCache.withLock({ $0.defaultOutputFormats[cacheKey] }) {
             return cached
         }
 
@@ -257,8 +257,8 @@ extension ImageConversionEngine {
             introspection: introspection
         )
         let resolved = mergedFormats(primary: ffmpegFormats, secondary: imageIOFormats)
-        outputFormatCacheQueue.sync {
-            defaultOutputFormatsCache[cacheKey] = resolved
+        outputFormatCache.withLock {
+            $0.defaultOutputFormats[cacheKey] = resolved
         }
         return resolved
     }
@@ -282,10 +282,10 @@ extension ImageConversionEngine {
 
     nonisolated private static func imageIOAvailableFormats() -> [ImageFormatOption] {
         CachedValueSupport.resolve(
-            readCached: { outputFormatCacheQueue.sync(execute: { imageIOAvailableFormatsCache }) },
+            readCached: { outputFormatCache.withLock { $0.imageIOAvailableFormats } },
             storeCached: { resolved in
-                outputFormatCacheQueue.sync {
-                    imageIOAvailableFormatsCache = resolved
+                outputFormatCache.withLock {
+                    $0.imageIOAvailableFormats = resolved
                 }
             }
         ) {

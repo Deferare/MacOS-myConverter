@@ -94,14 +94,7 @@ struct IPadAboutHeroSection: View {
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(.white.opacity(0.08))
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .stroke(.white.opacity(0.12), lineWidth: 1)
-                    )
-            )
+            .glassEffect(.regular.interactive(false), in: Capsule())
     }
 
     private var tagline: some View {

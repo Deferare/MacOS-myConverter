@@ -90,7 +90,7 @@ extension OutputPathUtilities {
                 return false
             }
 
-            if checksDirectoryContents && FileManager.default.fileExists(atPath: candidate.path) {
+            if checksDirectoryContents && FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
                 reservedPaths.insert(canonicalPath)
                 return false
             }
@@ -109,7 +109,7 @@ extension OutputPathUtilities {
             indexByBaseKey.reserveCapacity(reservedPaths.count)
 
             for path in reservedPaths {
-                let reservedURL = URL(fileURLWithPath: path)
+                let reservedURL = URL(filePath: path, directoryHint: .notDirectory)
                 let baseName = reservedURL.deletingPathExtension().lastPathComponent
                 let ext = reservedURL.pathExtension
                 let baseKey = baseKey(
@@ -125,7 +125,7 @@ extension OutputPathUtilities {
 
         nonisolated
         private static func canonicalPathKey(for url: URL, isCaseSensitive: Bool) -> String {
-            canonicalPathKey(forPath: url.standardizedFileURL.path, isCaseSensitive: isCaseSensitive)
+            canonicalPathKey(forPath: url.standardizedFileURL.path(percentEncoded: false), isCaseSensitive: isCaseSensitive)
         }
 
         nonisolated
@@ -159,7 +159,7 @@ extension OutputPathUtilities {
             return nil
         }
 
-        return Set(existingURLs.map { $0.standardizedFileURL.path })
+        return Set(existingURLs.map { $0.standardizedFileURL.path(percentEncoded: false) })
     }
 
     nonisolated static func makeOutputCandidate(
@@ -173,13 +173,13 @@ extension OutputPathUtilities {
             fileExtension: fileExtension,
             suffix: suffix.map { "_converted_\($0)" } ?? ""
         )
-        return outputDirectory.appendingPathComponent(filename)
+        return outputDirectory.appending(path: filename, directoryHint: .notDirectory)
     }
 
     nonisolated static func uniqueNonCollidingDestinationURL(
         for destinationURL: URL
     ) -> URL {
-        guard FileManager.default.fileExists(atPath: destinationURL.path) else {
+        guard FileManager.default.fileExists(atPath: destinationURL.path(percentEncoded: false)) else {
             return destinationURL
         }
 

@@ -11,6 +11,8 @@
 		8DE154273ABF02DC781EEE16 /* MyConverterCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 659703B8DADBF857A606D98F /* MyConverterCore.framework */; };
 		A60663F6186E3430B573F8CF /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 49EF966BCD04E6A09E891931 /* Foundation.framework */; };
 		CEE38D7A6353E7E0C033AB0F /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 49EF966BCD04E6A09E891931 /* Foundation.framework */; };
+		E0C57C3E30BCBFB600664191 /* MyConverterShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E0C57C3430BCBFB600664191 /* MyConverterShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E0C57C5030BCC10000664191 /* SharedImportBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0C57C4F30BCC10000664191 /* SharedImportBridge.swift */; };
 		E448F5C7F1532577FAB8099D /* FFmpeg-iOS in Frameworks */ = {isa = PBXBuildFile; productRef = 5AA5E5DC33EBE17A0BE002E2 /* FFmpeg-iOS */; };
 /* End PBXBuildFile section */
 
@@ -22,7 +24,28 @@
 			remoteGlobalIDString = EF4AB5BD5AE1120567337DED;
 			remoteInfo = MyConverterCore;
 		};
+		E0C57C3C30BCBFB600664191 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E03540062F404D4C0017223C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E0C57C3330BCBFB600664191;
+			remoteInfo = MyConverterShareExtension;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E0C57C4330BCBFB600664191 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E0C57C3E30BCBFB600664191 /* MyConverterShareExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		489D87FE88E35E3E1EA8AC20 /* MyConverterCoreTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MyConverterCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -30,6 +53,10 @@
 		659703B8DADBF857A606D98F /* MyConverterCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = MyConverterCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		D79CA56D1B7878F0C1B0C544 /* MyConverteriPad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyConverteriPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E035400E2F404D4C0017223C /* MyConverter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyConverter.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E0C57C2630BCB92900664191 /* MyConverteriPad.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MyConverteriPad.entitlements; sourceTree = "<group>"; };
+		E0C57C2730BCB95000664191 /* MyConverteriPad-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "MyConverteriPad-Info.plist"; sourceTree = "<group>"; };
+		E0C57C3430BCBFB600664191 /* MyConverterShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MyConverterShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E0C57C4F30BCC10000664191 /* SharedImportBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SharedImportBridge.swift; path = MyConverterCore/Platform/SharedImportBridge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -55,6 +82,13 @@
 			);
 			target = EF4AB5BD5AE1120567337DED /* MyConverterCore */;
 		};
+		E0C57C4230BCBFB600664191 /* Exceptions for "MyConverterShareExtension" folder in "MyConverterShareExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E0C57C3330BCBFB600664191 /* MyConverterShareExtension */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -77,6 +111,14 @@
 				5358BE74EEB12095DF855D15 /* Exceptions for "MyConverter" folder in "MyConverteriPad" target */,
 			);
 			path = MyConverter;
+			sourceTree = "<group>";
+		};
+		E0C57C3530BCBFB600664191 /* MyConverterShareExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E0C57C4230BCBFB600664191 /* Exceptions for "MyConverterShareExtension" folder in "MyConverterShareExtension" target */,
+			);
+			path = MyConverterShareExtension;
 			sourceTree = "<group>";
 		};
 		FD4903EC514C6C8655423980 /* ../MyConverterCoreTests */ = {
@@ -112,6 +154,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E0C57C3130BCBFB600664191 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F87634F0490BB1DC774FF9C3 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -134,7 +183,11 @@
 		E03540052F404D4C0017223C = {
 			isa = PBXGroup;
 			children = (
+				E0C57C2730BCB95000664191 /* MyConverteriPad-Info.plist */,
+				E0C57C2630BCB92900664191 /* MyConverteriPad.entitlements */,
+				E0C57C4F30BCC10000664191 /* SharedImportBridge.swift */,
 				E03540102F404D4C0017223C /* MyConverter */,
+				E0C57C3530BCBFB600664191 /* MyConverterShareExtension */,
 				E0FB6AFA2F42182100AE34F0 /* Frameworks */,
 				E035400F2F404D4C0017223C /* Products */,
 				2551021D9216AD3D03C1E11E /* MyConverterCore */,
@@ -150,6 +203,7 @@
 				659703B8DADBF857A606D98F /* MyConverterCore.framework */,
 				D79CA56D1B7878F0C1B0C544 /* MyConverteriPad.app */,
 				489D87FE88E35E3E1EA8AC20 /* MyConverterCoreTests.xctest */,
+				E0C57C3430BCBFB600664191 /* MyConverterShareExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -182,10 +236,12 @@
 				9584F7DFC745F8C44A0CE5F0 /* Sources */,
 				46A83C74562A145BC6C16803 /* Frameworks */,
 				9306D8CD252390EA03A82811 /* Resources */,
+				E0C57C4330BCBFB600664191 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				E0C57C3D30BCBFB600664191 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				2551021D9216AD3D03C1E11E /* MyConverterCore */,
@@ -243,6 +299,28 @@
 			productReference = E035400E2F404D4C0017223C /* MyConverter.app */;
 			productType = "com.apple.product-type.application";
 		};
+		E0C57C3330BCBFB600664191 /* MyConverterShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E0C57C3F30BCBFB600664191 /* Build configuration list for PBXNativeTarget "MyConverterShareExtension" */;
+			buildPhases = (
+				E0C57C3030BCBFB600664191 /* Sources */,
+				E0C57C3130BCBFB600664191 /* Frameworks */,
+				E0C57C3230BCBFB600664191 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E0C57C3530BCBFB600664191 /* MyConverterShareExtension */,
+			);
+			name = MyConverterShareExtension;
+			packageProductDependencies = (
+			);
+			productName = MyConverterShareExtension;
+			productReference = E0C57C3430BCBFB600664191 /* MyConverterShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		EF4AB5BD5AE1120567337DED /* MyConverterCore */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E5059FB201A6816451D80CE0 /* Build configuration list for PBXNativeTarget "MyConverterCore" */;
@@ -271,11 +349,14 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2630;
+				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2630;
 				TargetAttributes = {
 					E035400D2F404D4C0017223C = {
 						CreatedOnToolsVersion = 26.3;
+					};
+					E0C57C3330BCBFB600664191 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -304,9 +385,10 @@
 			projectRoot = "";
 			targets = (
 				E035400D2F404D4C0017223C /* MyConverter */,
-				EF4AB5BD5AE1120567337DED /* MyConverterCore */,
 				107AC0775C98C9D6B3116473 /* MyConverteriPad */,
+				EF4AB5BD5AE1120567337DED /* MyConverterCore */,
 				A763A305D242ED5434D36B50 /* MyConverterCoreTests */,
+				E0C57C3330BCBFB600664191 /* MyConverterShareExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -334,6 +416,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E035400C2F404D4C0017223C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E0C57C3230BCBFB600664191 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -392,6 +481,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E0C57C3030BCBFB600664191 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E0C57C5030BCC10000664191 /* SharedImportBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -400,6 +497,11 @@
 			name = MyConverterCore;
 			target = EF4AB5BD5AE1120567337DED /* MyConverterCore */;
 			targetProxy = D129FBBFF07B286BDDA1A50D /* PBXContainerItemProxy */;
+		};
+		E0C57C3D30BCBFB600664191 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E0C57C3330BCBFB600664191 /* MyConverterShareExtension */;
+			targetProxy = E0C57C3C30BCBFB600664191 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -434,11 +536,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = MyConverteriPad.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = DYMB4UT7G5;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "MyConverteriPad-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = MyConverter;
 				INFOPLIST_KEY_CFBundleName = MyConverter;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
@@ -454,7 +558,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.deferare.MyConverter;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -515,11 +619,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = MyConverteriPad.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = DYMB4UT7G5;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "MyConverteriPad-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = MyConverter;
 				INFOPLIST_KEY_CFBundleName = MyConverter;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
@@ -535,7 +641,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.deferare.MyConverter;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -673,7 +779,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = DYMB4UT7G5;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -685,7 +791,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.deferare.MyConverter;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -706,7 +812,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = DYMB4UT7G5;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -718,7 +824,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.deferare.MyConverter;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -730,6 +836,71 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		E0C57C4030BCBFB600664191 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MyConverterShareExtension/MyConverterShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_TEAM = DYMB4UT7G5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MyConverterShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MyConverterShareExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.5;
+				PRODUCT_BUNDLE_IDENTIFIER = com.deferare.MyConverter.MyConverterShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E0C57C4130BCBFB600664191 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MyConverterShareExtension/MyConverterShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_TEAM = DYMB4UT7G5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MyConverterShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MyConverterShareExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.5;
+				PRODUCT_BUNDLE_IDENTIFIER = com.deferare.MyConverter.MyConverterShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
@@ -830,6 +1001,15 @@
 			buildConfigurations = (
 				E035401A2F404D4E0017223C /* Debug */,
 				E035401B2F404D4E0017223C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E0C57C3F30BCBFB600664191 /* Build configuration list for PBXNativeTarget "MyConverterShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E0C57C4030BCBFB600664191 /* Debug */,
+				E0C57C4130BCBFB600664191 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

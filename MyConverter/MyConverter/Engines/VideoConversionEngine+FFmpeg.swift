@@ -119,7 +119,7 @@ extension VideoConversionEngine {
                 arguments: [
                     "-hide_banner",
                     "-loglevel", "error",
-                    "-i", stagedInputURL.path
+                    "-i", stagedInputURL.path(percentEncoded: false)
                 ] + probeArguments,
                 outputLineHandler: nil
             ) else {
@@ -320,7 +320,7 @@ struct VideoOutputSettings: Sendable {
         resolution: (width: Int, height: Int)?,
         frameRate: Int?,
         gifPlaybackSpeed: Double?,
-        videoQuality: VideoQualityPreset = .high,
+        videoQuality: VideoQualityPreset = .best,
         videoBitRateKbps: Int?,
         audioCodecCandidates: [String],
         audioChannels: Int?,

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import MyConverterCore
 
@@ -8,7 +9,7 @@ final class OutputPathUtilitiesTests {
 
     init() throws {
         tempDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MyConverterCoreTests-\(UUID().uuidString)", isDirectory: true)
+            .appending(path: "MyConverterCoreTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
     }
 
@@ -48,8 +49,8 @@ final class OutputPathUtilitiesTests {
 
     @Test
     func nonDestructiveMoveOrCopyPreservesExistingFile() throws {
-        let existing = tempDirectory.appendingPathComponent("clip.mp4")
-        let source = tempDirectory.appendingPathComponent(".working-clip.mp4")
+        let existing = tempDirectory.appending(path: "clip.mp4", directoryHint: .notDirectory)
+        let source = tempDirectory.appending(path: ".working-clip.mp4", directoryHint: .notDirectory)
         try Data("original".utf8).write(to: existing)
         try Data("converted".utf8).write(to: source)
 
@@ -61,23 +62,23 @@ final class OutputPathUtilitiesTests {
         #expect(committed.standardizedFileURL != existing.standardizedFileURL)
         #expect(try Data(contentsOf: existing) == Data("original".utf8))
         #expect(try Data(contentsOf: committed) == Data("converted".utf8))
-        #expect(!FileManager.default.fileExists(atPath: source.path))
+        #expect(!FileManager.default.fileExists(atPath: source.path(percentEncoded: false)))
     }
 
     @Test
     func stageInputResolvesRelativeSymlinkAndReferenceCountsLease() throws {
-        let mediaDir = tempDirectory.appendingPathComponent("Media", isDirectory: true)
-        let linksDir = tempDirectory.appendingPathComponent("Links", isDirectory: true)
+        let mediaDir = tempDirectory.appending(path: "Media", directoryHint: .isDirectory)
+        let linksDir = tempDirectory.appending(path: "Links", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: mediaDir, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: linksDir, withIntermediateDirectories: true)
 
-        let realFile = mediaDir.appendingPathComponent("sample.bin")
+        let realFile = mediaDir.appending(path: "sample.bin", directoryHint: .notDirectory)
         let payload = Data("hello-ffmpeg-staging".utf8)
         try payload.write(to: realFile)
 
-        let relativeSymlink = linksDir.appendingPathComponent("linked.bin")
+        let relativeSymlink = linksDir.appending(path: "linked.bin", directoryHint: .notDirectory)
         try FileManager.default.createSymbolicLink(
-            atPath: relativeSymlink.path,
+            atPath: relativeSymlink.path(percentEncoded: false),
             withDestinationPath: "../Media/sample.bin"
         )
 
@@ -91,32 +92,32 @@ final class OutputPathUtilitiesTests {
         #expect(try Data(contentsOf: lease1.stagedURL) == payload)
 
         FFmpegStagingSupport.releaseLease(lease1)
-        #expect(FileManager.default.fileExists(atPath: lease1.stagedURL.path))
+        #expect(FileManager.default.fileExists(atPath: lease1.stagedURL.path(percentEncoded: false)))
 
         FFmpegStagingSupport.releaseLease(lease2)
-        #expect(!FileManager.default.fileExists(atPath: lease1.stagedURL.path))
+        #expect(!FileManager.default.fileExists(atPath: lease1.stagedURL.path(percentEncoded: false)))
     }
 
     @Test
     func cleanupOrphanedWorkingFilesPreservesCurrentSession() throws {
         let currentSessionDir = OutputPathUtilities.workingDirectoryURL()
-        let activeFile = currentSessionDir.appendingPathComponent("active-test-\(UUID().uuidString).tmp")
+        let activeFile = currentSessionDir.appending(path: "active-test-\(UUID().uuidString).tmp", directoryHint: .notDirectory)
         try Data("active".utf8).write(to: activeFile)
         defer { try? FileManager.default.removeItem(at: activeFile) }
 
         let workingRoot = currentSessionDir.deletingLastPathComponent()
-        let staleSibling = workingRoot.appendingPathComponent("session-stale-\(UUID().uuidString)", isDirectory: true)
+        let staleSibling = workingRoot.appending(path: "session-stale-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: staleSibling, withIntermediateDirectories: true)
 
         OutputPathUtilities.cleanupOrphanedWorkingFiles()
 
-        #expect(FileManager.default.fileExists(atPath: activeFile.path))
-        #expect(!FileManager.default.fileExists(atPath: staleSibling.path))
+        #expect(FileManager.default.fileExists(atPath: activeFile.path(percentEncoded: false)))
+        #expect(!FileManager.default.fileExists(atPath: staleSibling.path(percentEncoded: false)))
     }
 
     @Test
     func directLeaseNeverDeletesUnmanagedSourceFileOnRelease() throws {
-        let externalLikeFile = tempDirectory.appendingPathComponent("external_movie.mkv")
+        let externalLikeFile = tempDirectory.appending(path: "external_movie.mkv", directoryHint: .notDirectory)
         try Data("precious-source-data".utf8).write(to: externalLikeFile)
 
         #expect(!OutputPathUtilities.isManagedStagingFileURL(externalLikeFile))
@@ -126,8 +127,8 @@ final class OutputPathUtilitiesTests {
             stagedURL: externalLikeFile,
             ownsStagedFile: false
         )
-        FFmpegStagingSupport.leaseQueue.sync {
-            FFmpegStagingSupport.activeLeases[directLease.cacheKey] = FFmpegStagingSupport.ActiveLease(
+        FFmpegStagingSupport.leaseStore.withLock { store in
+            store.activeLeases[directLease.cacheKey] = FFmpegStagingSupport.ActiveLease(
                 lease: directLease,
                 referenceCount: 1,
                 retainedSecurityScopedURL: nil
@@ -135,6 +136,6 @@ final class OutputPathUtilitiesTests {
         }
         FFmpegStagingSupport.releaseLease(directLease)
 
-        #expect(FileManager.default.fileExists(atPath: externalLikeFile.path))
+        #expect(FileManager.default.fileExists(atPath: externalLikeFile.path(percentEncoded: false)))
     }
 }

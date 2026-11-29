@@ -14,6 +14,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let audioCodec: String?
     let audioSampleFormat: String?
     let audioChannelCount: Int?
+    let audioBitRateKbps: Double?
     let pixelFormat: String?
     let colorRange: String?
     let colorSpace: String?
@@ -21,24 +22,30 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let colorTransfer: String?
     let width: Int?
     let height: Int?
+    let frameRate: Double?
+    let videoBitRateKbps: Double?
 
     nonisolated init(
         videoCodec: String? = nil,
         audioCodec: String? = nil,
         audioSampleFormat: String? = nil,
         audioChannelCount: Int? = nil,
+        audioBitRateKbps: Double? = nil,
         pixelFormat: String? = nil,
         colorRange: String? = nil,
         colorSpace: String? = nil,
         colorPrimaries: String? = nil,
         colorTransfer: String? = nil,
         width: Int? = nil,
-        height: Int? = nil
+        height: Int? = nil,
+        frameRate: Double? = nil,
+        videoBitRateKbps: Double? = nil
     ) {
         self.videoCodec = videoCodec
         self.audioCodec = audioCodec
         self.audioSampleFormat = audioSampleFormat
         self.audioChannelCount = audioChannelCount
+        self.audioBitRateKbps = audioBitRateKbps
         self.pixelFormat = pixelFormat
         self.colorRange = colorRange
         self.colorSpace = colorSpace
@@ -46,6 +53,8 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.colorTransfer = colorTransfer
         self.width = width
         self.height = height
+        self.frameRate = frameRate
+        self.videoBitRateKbps = videoBitRateKbps
     }
 
     nonisolated var isHDR: Bool {
@@ -58,6 +67,13 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         return pix.contains("10le") || pix.contains("10be") || pix.contains("p010")
             || pix.contains("12le") || pix.contains("12be") || pix.contains("p012")
             || pix.contains("16le") || pix.contains("16be")
+    }
+
+    nonisolated var hasAlpha: Bool {
+        guard let pix = pixelFormat?.lowercased() else { return false }
+        return pix.contains("yuva") || pix.contains("rgba") || pix.contains("bgra")
+            || pix.contains("argb") || pix.contains("abgr") || pix.contains("gbrap")
+            || pix.contains("ayuv") || pix.hasPrefix("ya8") || pix.hasPrefix("ya16")
     }
 
     nonisolated var hasEvenDimensions: Bool {
@@ -88,6 +104,7 @@ enum FFmpegVideoEncodingSupport {
         var audioCodec: String?
         var audioSampleFormat: String?
         var audioChannelCount: Int?
+        var audioBitRateKbps: Double?
         var pixelFormat: String?
         var colorRange: String?
         var colorSpace: String?
@@ -95,10 +112,20 @@ enum FFmpegVideoEncodingSupport {
         var colorTransfer: String?
         var width: Int?
         var height: Int?
+        var frameRate: Double?
+        var videoBitRateKbps: Double?
+        var containerBitRateKbps: Double?
 
         let lines = probeOutput.split(whereSeparator: \.isNewline)
         for rawLine in lines {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if containerBitRateKbps == nil, line.hasPrefix("Duration:"),
+               let bitrateRange = line.range(of: "bitrate:") {
+                let detail = String(line[bitrateRange.upperBound...]).trimmingCharacters(in: .whitespaces)
+                if let kbps = parseBitRateKbpsToken(in: detail) {
+                    containerBitRateKbps = kbps
+                }
+            }
             guard line.contains("Stream #") else { continue }
             if line.localizedCaseInsensitiveContains("(attached pic)") {
                 continue
@@ -147,10 +174,15 @@ enum FFmpegVideoEncodingSupport {
                     }
                 }
                 for segment in segments.dropFirst(2) {
-                    if let dims = parseDimensionsToken(in: segment) {
+                    if width == nil, let dims = parseDimensionsToken(in: segment) {
                         width = dims.width
                         height = dims.height
-                        break
+                    }
+                    if frameRate == nil, let fps = parseFrameRateToken(in: segment) {
+                        frameRate = fps
+                    }
+                    if videoBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
+                        videoBitRateKbps = kbps
                     }
                 }
             } else if audioCodec == nil, let audioRange = line.range(of: "Audio: ") {
@@ -170,7 +202,18 @@ enum FFmpegVideoEncodingSupport {
                         audioSampleFormat = parsedSample
                     }
                 }
+                for segment in segments.dropFirst(2) {
+                    if audioBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
+                        audioBitRateKbps = kbps
+                    }
+                }
             }
+        }
+
+        // MKV/WebM streams often omit per-stream video bitrate; fall back to container bitrate minus audio.
+        if videoBitRateKbps == nil, videoCodec != nil, let containerBitRateKbps {
+            let estimatedAudioKbps = audioBitRateKbps ?? (audioCodec != nil ? 192.0 : 0.0)
+            videoBitRateKbps = max(100.0, containerBitRateKbps - estimatedAudioKbps)
         }
 
         return FFmpegSourceStreamMetadata(
@@ -178,13 +221,16 @@ enum FFmpegVideoEncodingSupport {
             audioCodec: audioCodec,
             audioSampleFormat: audioSampleFormat,
             audioChannelCount: audioChannelCount,
+            audioBitRateKbps: audioBitRateKbps,
             pixelFormat: pixelFormat,
             colorRange: colorRange,
             colorSpace: colorSpace,
             colorPrimaries: colorPrimaries,
             colorTransfer: colorTransfer,
             width: width,
-            height: height
+            height: height,
+            frameRate: frameRate,
+            videoBitRateKbps: videoBitRateKbps
         )
     }
 
@@ -199,7 +245,8 @@ enum FFmpegVideoEncodingSupport {
 
         switch muxer {
         case "mp4":
-            return ["h264", "hevc", "av1", "vp9", "mpeg4", "mpeg2video"].contains(codec)
+            // Exclude VP9 from MP4 stream copy so WebM->MP4 transcodes to Apple-playable H.264/HEVC.
+            return ["h264", "hevc", "av1", "mpeg4", "mpeg2video"].contains(codec)
         case "mov":
             return ["h264", "hevc", "prores", "mpeg4", "mjpeg", "mpeg2video"].contains(codec)
         case "ipod":
@@ -234,7 +281,8 @@ enum FFmpegVideoEncodingSupport {
 
         switch muxer {
         case "mp4":
-            return ["aac", "alac", "mp3", "ac3", "eac3", "flac", "opus"].contains(codec)
+            // Keep MP4 stream copy restricted to Apple QuickTime/iOS-compatible audio codecs.
+            return ["aac", "alac", "mp3", "ac3", "eac3"].contains(codec)
         case "mov":
             return ["aac", "alac", "mp3", "ac3", "eac3"].contains(codec) || codec.hasPrefix("pcm_")
         case "ipod":
@@ -269,10 +317,138 @@ enum FFmpegVideoEncodingSupport {
         return muxer == "mp4" || muxer == "mov"
     }
 
+    nonisolated enum SourceVideoCodecTier: Sendable {
+        case h264OrLegacy
+        case hevcOrVP9
+        case av1
+
+        nonisolated static func fromFFmpegCodecName(_ name: String?) -> SourceVideoCodecTier? {
+            guard let codec = name?.lowercased(), !codec.isEmpty else { return nil }
+            switch codec {
+            case "av1":
+                return .av1
+            case "hevc", "h265", "vp9":
+                return .hevcOrVP9
+            default:
+                return .h264OrLegacy
+            }
+        }
+    }
+
+    nonisolated private static func baselineHardwareBitRateKbps(
+        isHEVC: Bool,
+        outputWidth: Int,
+        outputHeight: Int,
+        outputFPS: Double,
+        quality: VideoQualityPreset,
+        preservesHDR: Bool = false
+    ) -> Double {
+        let base1080p30Kbps: Double
+        if isHEVC {
+            switch quality {
+            case .best: base1080p30Kbps = 14_000
+            case .high: base1080p30Kbps = 9_000
+            case .balanced: base1080p30Kbps = 5_500
+            case .compact: base1080p30Kbps = 3_000
+            }
+        } else {
+            switch quality {
+            case .best: base1080p30Kbps = 20_000
+            case .high: base1080p30Kbps = 13_000
+            case .balanced: base1080p30Kbps = 7_500
+            case .compact: base1080p30Kbps = 4_000
+            }
+        }
+
+        let outPixels = Double(max(1, outputWidth * outputHeight))
+        let pixelRatio = outPixels / Double(1920 * 1080)
+        let resolutionFactor = min(max(pixelRatio, 0.30), 10.0)
+        let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
+        let fpsFactor = min(max(pow(normalizedOutFPS / 30.0, 0.75), 0.75), 2.8)
+        let hdrFactor = preservesHDR ? 1.20 : 1.0
+
+        return base1080p30Kbps * resolutionFactor * fpsFactor * hdrFactor
+    }
+
+    nonisolated static func recommendedIOSHardwareBitRateKbps(
+        isHEVC: Bool,
+        outputWidth: Int,
+        outputHeight: Int,
+        outputFPS: Double,
+        quality: VideoQualityPreset,
+        preservesHDR: Bool = false,
+        sourceWidth: Int? = nil,
+        sourceHeight: Int? = nil,
+        sourceFPS: Double? = nil,
+        sourceBitRateBps: Double? = nil,
+        sourceCodecTier: SourceVideoCodecTier? = nil
+    ) -> Int {
+        let outPixels = Double(max(1, outputWidth * outputHeight))
+        let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
+        var targetKbps = baselineHardwareBitRateKbps(
+            isHEVC: isHEVC,
+            outputWidth: outputWidth,
+            outputHeight: outputHeight,
+            outputFPS: normalizedOutFPS,
+            quality: quality,
+            preservesHDR: preservesHDR
+        )
+
+        // Adapt to source bitrate when available so 4K->2K downscales fit 2K cleanly,
+        // high-bitrate masters retain headroom, and already-compressed sources never bloat.
+        if let sourceBitRateBps, sourceBitRateBps.isFinite, sourceBitRateBps > 0 {
+            let sourceKbps = sourceBitRateBps / 1000.0
+            let srcPixels: Double
+            if let sourceWidth, let sourceHeight, sourceWidth > 0, sourceHeight > 0 {
+                srcPixels = Double(sourceWidth * sourceHeight)
+            } else {
+                srcPixels = outPixels
+            }
+            let pixelScale = min(1.0, outPixels / max(1.0, srcPixels))
+            let normalizedSrcFPS = (sourceFPS.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }) ?? normalizedOutFPS
+            let fpsScale = min(1.0, normalizedOutFPS / max(1.0, normalizedSrcFPS))
+
+            let codecScale: Double
+            switch sourceCodecTier {
+            case .av1:
+                codecScale = isHEVC ? 1.30 : 1.75
+            case .hevcOrVP9:
+                codecScale = isHEVC ? 1.0 : 1.35
+            case .h264OrLegacy:
+                codecScale = isHEVC ? 0.80 : 1.0
+            case nil:
+                codecScale = 1.0
+            }
+
+            let scaledSourceKbps = sourceKbps * pow(pixelScale, 0.85) * pow(fpsScale, 0.75) * codecScale
+            let hdrSourceHeadroom = preservesHDR ? 1.10 : 1.0
+            switch quality {
+            case .best:
+                let sourceCeiling = scaledSourceKbps * 1.15 * hdrSourceHeadroom
+                targetKbps = min(sourceCeiling, targetKbps * 1.50)
+            case .high:
+                let sourceCeiling = scaledSourceKbps * 0.95 * hdrSourceHeadroom
+                targetKbps = min(sourceCeiling, targetKbps * 1.25)
+            case .balanced:
+                let sourceCeiling = scaledSourceKbps * 0.75 * hdrSourceHeadroom
+                targetKbps = min(sourceCeiling, targetKbps)
+            case .compact:
+                let sourceCeiling = scaledSourceKbps * 0.50 * hdrSourceHeadroom
+                targetKbps = min(sourceCeiling, targetKbps)
+            }
+        }
+
+        let maxKbps: Double = isHEVC ? 180_000 : 240_000
+        return Int(min(max(targetKbps, 800), maxKbps).rounded())
+    }
+
     nonisolated static func qualityArguments(
         forVideoCodec videoCodec: String?,
         preset: VideoQualityPreset,
-        preserveTenBitHDR: Bool = false
+        preserveTenBitHDR: Bool = false,
+        targetResolution: (width: Int, height: Int)? = nil,
+        targetFrameRate: Int? = nil,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil
     ) -> [String] {
         guard let codec = videoCodec?.lowercased(), codec != "copy" else {
             return []
@@ -280,33 +456,124 @@ enum FFmpegVideoEncodingSupport {
 
         if codec == "prores_videotoolbox" {
             let profile: String
-            switch preset {
-            case .best: profile = "hq"
-            case .high, .balanced: profile = "standard"
-            case .compact: profile = "lt"
+            if sourceMetadata?.hasAlpha == true {
+                profile = "4444"
+            } else {
+                switch preset {
+                case .best: profile = "hq"
+                case .high, .balanced: profile = "standard"
+                case .compact: profile = "lt"
+                }
             }
+            #if os(iOS)
+            return ["-profile:v", profile]
+            #else
             return ["-allow_sw", "1", "-profile:v", profile]
+            #endif
         }
 
         if codec == "prores_ks" || codec == "prores_aw" || codec == "prores" {
             let profileIndex: String
-            switch preset {
-            case .best: profileIndex = "3"
-            case .high, .balanced: profileIndex = "2"
-            case .compact: profileIndex = "1"
+            if sourceMetadata?.hasAlpha == true {
+                profileIndex = "4"
+            } else {
+                switch preset {
+                case .best: profileIndex = "3"
+                case .high, .balanced: profileIndex = "2"
+                case .compact: profileIndex = "1"
+                }
             }
             return ["-profile:v", profileIndex]
         }
 
         if codec.hasSuffix("_videotoolbox") {
-            let qValue: Int
-            switch preset {
-            case .best: qValue = 88
-            case .high: qValue = 78
-            case .balanced: qValue = 66
-            case .compact: qValue = 52
+            let isHEVC = codec == "hevc_videotoolbox"
+            let outDims: (width: Int, height: Int)
+            if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height, srcW > 0, srcH > 0 {
+                if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
+                    outDims = computeEvenPortraitAwareDimensions(
+                        sourceWidth: srcW,
+                        sourceHeight: srcH,
+                        maxDimensions: targetResolution
+                    )
+                } else {
+                    outDims = (srcW, srcH)
+                }
+            } else if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
+                outDims = targetResolution
+            } else {
+                outDims = (1920, 1080)
             }
-            var flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
+            let effectiveFPS = Double(targetFrameRate ?? 0) > 0
+                ? Double(targetFrameRate!)
+                : (sourceMetadata?.frameRate ?? 30.0)
+
+            #if os(iOS)
+            // iOS/iPadOS VideoToolbox does not support macOS-only `-allow_sw` or `-q:v` constant quality mode;
+            // compute hardware-supported average bitrate (`-b:v`) scaled to output resolution, FPS, and HDR.
+            let kbps = recommendedIOSHardwareBitRateKbps(
+                isHEVC: isHEVC,
+                outputWidth: outDims.width,
+                outputHeight: outDims.height,
+                outputFPS: effectiveFPS,
+                quality: preset,
+                preservesHDR: preserveTenBitHDR,
+                sourceWidth: sourceMetadata?.width,
+                sourceHeight: sourceMetadata?.height,
+                sourceFPS: sourceMetadata?.frameRate,
+                sourceBitRateBps: sourceMetadata?.videoBitRateKbps.map { $0 * 1000.0 },
+                sourceCodecTier: SourceVideoCodecTier.fromFFmpegCodecName(sourceMetadata?.videoCodec)
+            )
+            var flags = ["-b:v", "\(kbps)k"]
+            #else
+            var flags: [String]
+            if let sourceBitRateKbps = sourceMetadata?.videoBitRateKbps,
+               sourceBitRateKbps.isFinite,
+               sourceBitRateKbps > 0 {
+                let baselineKbps = baselineHardwareBitRateKbps(
+                    isHEVC: isHEVC,
+                    outputWidth: outDims.width,
+                    outputHeight: outDims.height,
+                    outputFPS: effectiveFPS,
+                    quality: preset,
+                    preservesHDR: preserveTenBitHDR
+                )
+                let cappedKbps = recommendedIOSHardwareBitRateKbps(
+                    isHEVC: isHEVC,
+                    outputWidth: outDims.width,
+                    outputHeight: outDims.height,
+                    outputFPS: effectiveFPS,
+                    quality: preset,
+                    preservesHDR: preserveTenBitHDR,
+                    sourceWidth: sourceMetadata?.width,
+                    sourceHeight: sourceMetadata?.height,
+                    sourceFPS: sourceMetadata?.frameRate,
+                    sourceBitRateBps: sourceBitRateKbps * 1000.0,
+                    sourceCodecTier: SourceVideoCodecTier.fromFFmpegCodecName(sourceMetadata?.videoCodec)
+                )
+                if Double(cappedKbps) < baselineKbps {
+                    flags = ["-allow_sw", "1", "-b:v", "\(cappedKbps)k"]
+                } else {
+                    let qValue: Int
+                    switch preset {
+                    case .best: qValue = 70
+                    case .high: qValue = 62
+                    case .balanced: qValue = 54
+                    case .compact: qValue = 44
+                    }
+                    flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
+                }
+            } else {
+                let qValue: Int
+                switch preset {
+                case .best: qValue = 70
+                case .high: qValue = 62
+                case .balanced: qValue = 54
+                case .compact: qValue = 44
+                }
+                flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
+            }
+            #endif
             if codec == "h264_videotoolbox" {
                 flags.append(contentsOf: ["-profile:v", "high"])
             } else if codec == "hevc_videotoolbox" {
@@ -353,17 +620,17 @@ enum FFmpegVideoEncodingSupport {
             }
         case "libx264":
             switch preset {
-            case .best: return ["-crf", "15"]
-            case .high: return ["-crf", "18"]
-            case .balanced: return ["-crf", "22"]
-            case .compact: return ["-crf", "27"]
+            case .best: return ["-crf", "18"]
+            case .high: return ["-crf", "20"]
+            case .balanced: return ["-crf", "23"]
+            case .compact: return ["-crf", "28"]
             }
         case "libx265":
             switch preset {
-            case .best: return ["-crf", "17"]
-            case .high: return ["-crf", "20"]
-            case .balanced: return ["-crf", "24"]
-            case .compact: return ["-crf", "29"]
+            case .best: return ["-crf", "19"]
+            case .high: return ["-crf", "22"]
+            case .balanced: return ["-crf", "25"]
+            case .compact: return ["-crf", "30"]
             }
         case "mpeg4", "mpeg2video":
             switch preset {
@@ -386,7 +653,11 @@ enum FFmpegVideoEncodingSupport {
             return ["-row-mt", "1", "-cpu-used", "2"]
         }
         guard codec.hasSuffix("_videotoolbox") else { return [] }
+        #if os(iOS)
+        var flags: [String] = []
+        #else
         var flags = ["-allow_sw", "1"]
+        #endif
         if codec == "h264_videotoolbox" {
             flags.append(contentsOf: ["-profile:v", "high"])
         } else if codec == "hevc_videotoolbox" {
@@ -569,6 +840,30 @@ enum FFmpegVideoEncodingSupport {
             return (w, h)
         }
         return nil
+    }
+
+    nonisolated private static func parseFrameRateToken(in segment: String) -> Double? {
+        let tokens = segment.split(whereSeparator: \.isWhitespace)
+        guard tokens.count >= 2,
+              tokens[1].lowercased().hasPrefix("fps"),
+              let fps = Double(tokens[0]),
+              fps.isFinite,
+              fps > 0 else {
+            return nil
+        }
+        return fps
+    }
+
+    nonisolated private static func parseBitRateKbpsToken(in segment: String) -> Double? {
+        let tokens = segment.split(whereSeparator: \.isWhitespace)
+        guard tokens.count >= 2,
+              tokens[1].lowercased() == "kb/s",
+              let kbps = Double(tokens[0]),
+              kbps.isFinite,
+              kbps > 0 else {
+            return nil
+        }
+        return kbps
     }
 
     nonisolated private static func parseAudioChannelCount(from segment: String) -> Int? {

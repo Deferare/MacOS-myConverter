@@ -6,7 +6,7 @@ extension VideoConversionEngine {
         private struct ProgressState: Sendable {
             var effectiveDuration: Double?
             var lastReportedProgress = 0.0
-            var lastReportTime: UInt64 = DispatchTime.now().uptimeNanoseconds
+            var lastReportTime: ContinuousClock.Instant = .now
         }
 
         private let state: Mutex<ProgressState>
@@ -40,6 +40,7 @@ extension VideoConversionEngine {
                 }
 
                 if line == "progress=end" {
+                    guard current.lastReportedProgress > 0 else { return nil }
                     return nextEmittedProgress(0.99, force: true, state: &current)
                 }
 
@@ -72,8 +73,8 @@ extension VideoConversionEngine {
                 return nil
             }
 
-            let now = DispatchTime.now().uptimeNanoseconds
-            let intervalElapsed = now >= current.lastReportTime + 33_000_000
+            let now = ContinuousClock.now
+            let intervalElapsed = current.lastReportTime.duration(to: now) >= .milliseconds(33)
             let stepAdvanced = clamped - current.lastReportedProgress >= 0.002
             guard force || stepAdvanced || intervalElapsed else { return nil }
 
@@ -159,6 +160,14 @@ extension VideoConversionEngine {
 
         if let seconds = parseFFmpegProgressTimeValue(from: line, key: "out_time_ms=") {
             return seconds
+        }
+
+        if let timeRange = line.range(of: "time=") {
+            let remaining = line[timeRange.upperBound...]
+            let token = remaining.prefix(while: { !$0.isWhitespace })
+            if !token.isEmpty {
+                return parseFFmpegTimestampSeconds(String(token))
+            }
         }
 
         return nil

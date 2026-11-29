@@ -15,9 +15,9 @@ struct SelectedFileReorderDropDelegate: DropDelegate {
     func dropEntered(info: DropInfo) {
         guard isEnabled else { return }
         guard let draggedURL else { return }
-        guard draggedURL.path != targetURL.path else { return }
-        guard availableURLPaths.contains(draggedURL.path) else { return }
-        guard availableURLPaths.contains(targetURL.path) else { return }
+        guard draggedURL.path(percentEncoded: false) != targetURL.path(percentEncoded: false) else { return }
+        guard availableURLPaths.contains(draggedURL.path(percentEncoded: false)) else { return }
+        guard availableURLPaths.contains(targetURL.path(percentEncoded: false)) else { return }
 
         onMove(draggedURL, targetURL)
     }

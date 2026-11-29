@@ -8,7 +8,7 @@ struct UnifiedFileListRowDescriptor: Identifiable {
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
 
     var id: String {
-        url.path
+        url.path(percentEncoded: false)
     }
 }
 

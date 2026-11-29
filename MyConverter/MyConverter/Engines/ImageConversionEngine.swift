@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 struct ImageOutputSettings: Sendable {
     let containerFormat: ImageFormatOption
@@ -39,19 +40,26 @@ struct ImageSourceCapabilities: Sendable {
 enum ImageConversionEngine {
     typealias ProgressHandler = @Sendable (Double) async -> Void
 
-    nonisolated static let introspectionCacheQueue = DispatchQueue(label: "myconverter.image.ffmpeg.introspection.cache")
-    nonisolated(unsafe) static var introspectionCache: [String: FFmpegIntrospection] = [:]
-    nonisolated(unsafe) static var introspectionInFlight: [String: InFlightGroupedResult<FFmpegIntrospection>] = [:]
-    nonisolated static let outputFormatCacheQueue = DispatchQueue(label: "myconverter.image.output.cache")
-    nonisolated(unsafe) static var defaultOutputFormatsCache: [String: [ImageFormatOption]] = [:]
-    nonisolated(unsafe) static var imageIODestinationTypeCache: Set<String>? = nil
-    nonisolated(unsafe) static var imageIOAvailableFormatsCache: [ImageFormatOption]? = nil
-    nonisolated static let sourceCapabilityCacheQueue = DispatchQueue(label: "myconverter.image.source.capability.cache")
+    struct IntrospectionCacheState: Sendable {
+        var cache: [String: FFmpegIntrospection] = [:]
+        var inFlight: [String: InFlightGroupedResult<FFmpegIntrospection>] = [:]
+    }
+
+    struct OutputFormatCacheState: Sendable {
+        var defaultOutputFormats: [String: [ImageFormatOption]] = [:]
+        var imageIODestinationTypes: Set<String>? = nil
+        var imageIOAvailableFormats: [ImageFormatOption]? = nil
+    }
+
+    struct SourceCapabilityCacheState: Sendable {
+        var cache = BoundedKeyedCache<ImageSourceCapabilities>(maxEntries: maxSourceCapabilitiesCacheEntries)
+        var inFlight: [String: InFlightContinuation<ImageSourceCapabilities>] = [:]
+    }
+
     nonisolated private static let maxSourceCapabilitiesCacheEntries = 512
-    nonisolated(unsafe) static var sourceCapabilitiesCache = BoundedKeyedCache<ImageSourceCapabilities>(
-        maxEntries: maxSourceCapabilitiesCacheEntries
-    )
-    nonisolated(unsafe) static var sourceCapabilitiesInFlight: [String: InFlightContinuation<ImageSourceCapabilities>] = [:]
+    nonisolated static let introspectionCache = Mutex(IntrospectionCacheState())
+    nonisolated static let outputFormatCache = Mutex(OutputFormatCacheState())
+    nonisolated static let sourceCapabilityCache = Mutex(SourceCapabilityCacheState())
 
     nonisolated static func storeBoundedCacheValue<Value>(
         _ value: Value,

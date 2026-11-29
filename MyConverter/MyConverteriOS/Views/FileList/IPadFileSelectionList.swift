@@ -9,7 +9,7 @@ struct IPadFileSelectionList: View {
         let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
 
         var id: String {
-            url.path
+            url.path(percentEncoded: false)
         }
     }
 
@@ -28,7 +28,7 @@ struct IPadFileSelectionList: View {
 
     var body: some View {
         let rowDescriptors = makeRowDescriptors()
-        let availableURLPaths = Set(rowDescriptors.map(\.url.path))
+        let availableURLPaths = Set(rowDescriptors.map { $0.url.path(percentEncoded: false) })
 
         return VStack(alignment: .leading, spacing: Metrics.containerSpacing) {
             headerBar
@@ -48,7 +48,7 @@ struct IPadFileSelectionList: View {
                         }
 
                         draggedSelectedFileURL = row.url
-                        return NSItemProvider(object: NSString(string: row.url.path))
+                        return NSItemProvider(object: NSString(string: row.url.path(percentEncoded: false)))
                     }
                     .onDrop(
                         of: [.text],

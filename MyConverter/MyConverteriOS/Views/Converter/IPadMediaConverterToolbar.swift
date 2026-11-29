@@ -49,7 +49,7 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
                     Text(screenState.primaryActionTitle)
                         .foregroundStyle(.white)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .tint(actionTint)
                 .disabled(!screenState.isConverting && !screenState.canConvert)
                 .accessibilityHint(

@@ -4,7 +4,7 @@ extension OutputPathUtilities {
     nonisolated private static let maxUniqueCommitAttempts = 128
 
     nonisolated static func removeFileIfExists(at url: URL) throws {
-        if FileManager.default.fileExists(atPath: url.path) {
+        if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
             try FileManager.default.removeItem(at: url)
         }
     }
@@ -14,7 +14,7 @@ extension OutputPathUtilities {
         _ error: Error
     ) -> SaveOutputError {
         .outputSaveFailed(
-            path: destinationURL.path,
+            path: destinationURL.path(percentEncoded: false),
             message: error.localizedDescription
         )
     }
@@ -64,8 +64,9 @@ extension OutputPathUtilities {
             } catch where isCrossVolumeError(error) {
                 // Cross-volume move: stage via sibling temp copy first so destination is never damaged.
                 let directoryURL = candidateURL.deletingLastPathComponent()
-                let stagedTempURL = directoryURL.appendingPathComponent(
-                    hiddenWorkingFilename(for: candidateURL)
+                let stagedTempURL = directoryURL.appending(
+                    path: hiddenWorkingFilename(for: candidateURL),
+                    directoryHint: .notDirectory
                 )
                 do {
                     try fileManager.copyItem(at: sourceURL, to: stagedTempURL)
@@ -113,7 +114,7 @@ extension OutputPathUtilities {
         )
     }
 
-    nonisolated static func saveConvertedOutput(from sourceURL: URL, to destinationURL: URL) throws -> URL {
+    nonisolated static func saveConvertedOutput(from sourceURL: URL, to destinationURL: URL) throws(SaveOutputError) -> URL {
         let resolvedSource = sourceURL.resolvingSymlinksInPath().standardizedFileURL
         let resolvedDestination = destinationURL.resolvingSymlinksInPath().standardizedFileURL
         if resolvedSource == resolvedDestination {
@@ -133,6 +134,18 @@ extension OutputPathUtilities {
                     from: sourceURL,
                     to: coordinatedDestinationURL
                 )
+            } catch where !isFileExistsError(error) {
+                // External iOS File Providers (iCloud Drive, SMB, USB, third-party storage) may reject
+                // cross-container `moveItem` or hidden dotfile staging with non-EXDEV errors; fall back
+                // to a direct coordinated copy and remove the temporary working file afterward.
+                let fallbackURL = uniqueNonCollidingDestinationURL(for: coordinatedDestinationURL)
+                do {
+                    try FileManager.default.copyItem(at: sourceURL, to: fallbackURL)
+                    try? FileManager.default.removeItem(at: sourceURL)
+                    committedURL = fallbackURL
+                } catch {
+                    fileOperationError = error
+                }
             } catch {
                 fileOperationError = error
             }
@@ -170,12 +183,13 @@ extension OutputPathUtilities {
             return false
         }
 
-        let probeURL = outputDirectoryURL.appendingPathComponent(
-            ".myconverter-probe-\(UUID().uuidString)"
+        let probeURL = outputDirectoryURL.appending(
+            path: ".myconverter-probe-\(UUID().uuidString)",
+            directoryHint: .notDirectory
         )
         do {
             let created = FileManager.default.createFile(
-                atPath: probeURL.path,
+                atPath: probeURL.path(percentEncoded: false),
                 contents: Data(),
                 attributes: nil
             )
@@ -206,8 +220,9 @@ extension OutputPathUtilities {
         if let canUseDestinationAdjacent {
             if canUseDestinationAdjacent {
                 let outputDirectoryURL = destinationURL.deletingLastPathComponent()
-                let tempURL = outputDirectoryURL.appendingPathComponent(
-                    hiddenWorkingFilename(for: destinationURL)
+                let tempURL = outputDirectoryURL.appending(
+                    path: hiddenWorkingFilename(for: destinationURL),
+                    directoryHint: .notDirectory
                 )
                 return PreparedWorkingOutput(
                     url: tempURL,
@@ -235,7 +250,7 @@ extension OutputPathUtilities {
         from sourceURL: URL,
         to destinationURL: URL,
         strategy: WorkingOutputStrategy
-    ) throws -> URL {
+    ) throws(SaveOutputError) -> URL {
         let token = PerformanceSignpost.begin("FinalizeOutput", message: destinationURL.lastPathComponent)
         defer {
             PerformanceSignpost.end("FinalizeOutput", token: token, message: destinationURL.lastPathComponent)
@@ -264,13 +279,14 @@ extension OutputPathUtilities {
             return nil
         }
 
-        let tempURL = outputDirectoryURL.appendingPathComponent(
-            hiddenWorkingFilename(for: destinationURL)
+        let tempURL = outputDirectoryURL.appending(
+            path: hiddenWorkingFilename(for: destinationURL),
+            directoryHint: .notDirectory
         )
 
         do {
             let created = FileManager.default.createFile(
-                atPath: tempURL.path,
+                atPath: tempURL.path(percentEncoded: false),
                 contents: Data(),
                 attributes: nil
             )
@@ -288,7 +304,7 @@ extension OutputPathUtilities {
     nonisolated static func commitDestinationAdjacentOutput(
         from sourceURL: URL,
         to destinationURL: URL
-    ) throws -> URL {
+    ) throws(SaveOutputError) -> URL {
         let fileManager = FileManager.default
         do {
             return try nonDestructiveMoveOrCopy(

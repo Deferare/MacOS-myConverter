@@ -17,7 +17,7 @@ extension VideoConversionEngine {
         }
 
         guard let result = try? await runtime.runCommand(
-            arguments: ["-hide_banner", "-i", inputURL.path],
+            arguments: ["-hide_banner", "-i", inputURL.path(percentEncoded: false)],
             outputLineHandler: nil
         ) else {
             return nil
@@ -50,15 +50,22 @@ extension VideoConversionEngine {
                 outputSettings: outputSettings,
                 videoCodec: videoCodec,
                 audioCodec: audioCodec,
+                sourceMetadata: sourceMetadata,
                 inputDurationSeconds: inputDurationSeconds,
                 onProgress: onProgress
             )
             return
         }
 
+        #if os(iOS)
+        let primaryToneMapMode: FFmpegArgumentBuilder.HDRToSDRToneMapMode = .none
+        let requiresToneMapFallbackCheck = false
+        #else
+        let primaryToneMapMode: FFmpegArgumentBuilder.HDRToSDRToneMapMode = .videoToolbox
         let requiresToneMapFallbackCheck = videoCodec?.lowercased() != "copy"
             && sourceMetadata?.isHDR == true
             && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
+        #endif
 
         let args = FFmpegArgumentBuilder.makeVideoArguments(
             inputURL: inputURL,
@@ -68,7 +75,7 @@ extension VideoConversionEngine {
             audioCodec: audioCodec,
             availableMuxers: availableMuxers,
             sourceMetadata: sourceMetadata,
-            toneMapMode: .videoToolbox
+            toneMapMode: primaryToneMapMode
         )
 
         var result = try await runFFmpegCommandWithProgress(
@@ -125,6 +132,7 @@ extension VideoConversionEngine {
         outputSettings: VideoOutputSettings,
         videoCodec: String?,
         audioCodec: String?,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
@@ -143,7 +151,8 @@ extension VideoConversionEngine {
         let paletteArgs = FFmpegArgumentBuilder.makeGIFPaletteGenerationArguments(
             inputURL: inputURL,
             paletteURL: paletteURL,
-            settings: outputSettings
+            settings: outputSettings,
+            sourceMetadata: sourceMetadata
         )
         let paletteResult = try await runFFmpegCommandWithProgress(
             runtime: runtime,
@@ -165,7 +174,8 @@ extension VideoConversionEngine {
             inputURL: inputURL,
             paletteURL: paletteURL,
             outputURL: outputURL,
-            settings: outputSettings
+            settings: outputSettings,
+            sourceMetadata: sourceMetadata
         )
         let encodeResult = try await runFFmpegCommandWithProgress(
             runtime: runtime,
@@ -195,6 +205,8 @@ extension VideoConversionEngine {
         availableMuxers: Set<String>? = nil,
         sourceChannelCount: Int? = nil,
         sourceSampleFormat: String? = nil,
+        sourceAudioBitRateKbps: Double? = nil,
+        sourceAudioCodec: String? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
@@ -210,7 +222,9 @@ extension VideoConversionEngine {
             availableMuxers: availableMuxers,
             includeAttachedPicture: attemptsAttachedPicture,
             sourceChannelCount: sourceChannelCount,
-            sourceSampleFormat: sourceSampleFormat
+            sourceSampleFormat: sourceSampleFormat,
+            sourceAudioBitRateKbps: sourceAudioBitRateKbps,
+            sourceAudioCodec: sourceAudioCodec
         )
 
         var result = try await runFFmpegCommandWithProgress(
@@ -231,7 +245,9 @@ extension VideoConversionEngine {
                 availableMuxers: availableMuxers,
                 includeAttachedPicture: false,
                 sourceChannelCount: sourceChannelCount,
-                sourceSampleFormat: sourceSampleFormat
+                sourceSampleFormat: sourceSampleFormat,
+                sourceAudioBitRateKbps: sourceAudioBitRateKbps,
+                sourceAudioCodec: sourceAudioCodec
             )
             result = try await runFFmpegCommandWithProgress(
                 runtime: runtime,

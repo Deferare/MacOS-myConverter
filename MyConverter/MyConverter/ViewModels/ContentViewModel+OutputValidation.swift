@@ -337,7 +337,12 @@ extension ContentViewModel {
                 using: Self.audioOutputFormatDescriptor
             ),
             unavailableMessage: String(localized: "Selected output format is not available for this source."),
-            fetchCapabilities: { await VideoConversionEngine.sourceCapabilitiesForAudio(for: $0) },
+            fetchCapabilities: { [runtimeProvider = services.ffmpegRuntimeProvider] in
+                await VideoConversionEngine.sourceCapabilitiesForAudio(
+                    for: $0,
+                    runtimeProvider: runtimeProvider
+                )
+            },
             availableFormats: { $0.availableOutputFormats },
             errorMessage: { $0.errorMessage },
             formatNormalizedID: Self.audioOutputFormatDescriptor.formatNormalizedID

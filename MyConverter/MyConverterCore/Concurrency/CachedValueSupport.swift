@@ -96,7 +96,9 @@ enum FFmpegAttemptErrorClassifier {
         "read-only file system",
         "permission denied",
         "input/output error",
-        "error opening input"
+        "error opening input",
+        "doesn't support hardware accelerated",
+        "failed to get pixel format"
     ]
 
     nonisolated static func shouldAbortCodecFallbackRetries(errorDescription: String) -> Bool {

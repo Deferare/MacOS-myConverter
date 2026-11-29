@@ -102,9 +102,12 @@ extension ImageConversionEngine {
                 "-loglevel", "error"
             ]
             args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
-            args.append(contentsOf: ["-i", stagedInputURL.path])
+            args.append(contentsOf: ["-i", stagedInputURL.path(percentEncoded: false)])
 
             let needsEvenDimensions = ["public.heic", "public.avif"].contains(formatID)
+            let needsWhiteAlphaFlatten =
+                outputSettings.sourceHasAlpha &&
+                ["public.jpeg", "com.microsoft.bmp"].contains(formatID)
 
             if usesGIFPalette {
                 var filterParts: [String] = ["trim=end_frame=1"]
@@ -119,6 +122,16 @@ extension ImageConversionEngine {
                 let baseFilter = filterParts.joined(separator: ",")
                 let paletteFilter = "[0:v]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=full[p];[v1][p]paletteuse=dither=sierra2_4a"
                 args.append(contentsOf: ["-filter_complex", paletteFilter])
+            } else if needsWhiteAlphaFlatten {
+                var preScale = ""
+                if let resolution = outputSettings.resolution {
+                    preScale = ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                        resolution: resolution,
+                        needsEvenDimensions: false
+                    ) + ","
+                }
+                let flattenGraph = "[0:v]\(preScale)format=rgba,split[fg][bg];[bg]drawbox=x=0:y=0:w=iw:h=ih:color=white@1:t=fill,format=rgb24[w];[w][fg]overlay=shortest=1,format=rgb24"
+                args.append(contentsOf: ["-filter_complex", flattenGraph])
             } else if let resolution = outputSettings.resolution {
                 let scaleFilter = ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
                     resolution: resolution,
@@ -151,7 +164,7 @@ extension ImageConversionEngine {
                 args.append(contentsOf: ["-f", resolvedMuxer])
             }
 
-            args.append(outputURL.path)
+            args.append(outputURL.path(percentEncoded: false))
 
             try Task.checkCancellation()
             await reportProgress(0.05, onProgress: onProgress)
@@ -207,12 +220,12 @@ extension ImageConversionEngine {
             "-y",
             "-hide_banner",
             "-loglevel", "error",
-            "-i", stagedInputURL.path,
+            "-i", stagedInputURL.path(percentEncoded: false),
             "-vf", paletteFilter,
             "-frames:v", "1",
             "-update", "1",
             "-f", "image2",
-            paletteURL.path
+            paletteURL.path(percentEncoded: false)
         ]
 
         let complexFilter = scaleFilter.map {
@@ -222,15 +235,15 @@ extension ImageConversionEngine {
             "-y",
             "-hide_banner",
             "-loglevel", "error",
-            "-i", stagedInputURL.path,
-            "-i", paletteURL.path,
+            "-i", stagedInputURL.path(percentEncoded: false),
+            "-i", paletteURL.path(percentEncoded: false),
             "-filter_complex", complexFilter,
             "-loop", "0"
         ]
         if let resolvedMuxer {
             encodeArgs.append(contentsOf: ["-f", resolvedMuxer])
         }
-        encodeArgs.append(outputURL.path)
+        encodeArgs.append(outputURL.path(percentEncoded: false))
 
         try Task.checkCancellation()
         await reportProgress(0.05, onProgress: onProgress)

@@ -128,7 +128,7 @@ extension ContentViewModelSupport {
 
 extension ContentViewModelSupport {
     nonisolated static func sourceIdentifier(for url: URL) -> String {
-        url.standardizedFileURL.path
+        url.standardizedFileURL.path(percentEncoded: false)
     }
 
     nonisolated static func uniqueStandardizedURLs(_ urls: [URL]) -> [URL] {

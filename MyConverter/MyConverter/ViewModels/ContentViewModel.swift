@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import os
+#if os(iOS)
+import UIKit
+#endif
 
 enum ConverterTab: String, CaseIterable, Identifiable, Hashable {
     case video
@@ -129,6 +132,9 @@ final class ContentViewModel {
     @ObservationIgnored var taskState = TaskState()
     @ObservationIgnored var capabilityWarmState = CapabilityWarmState()
     @ObservationIgnored var selectionPreparationState = SelectionPreparationState()
+    #if os(iOS)
+    @ObservationIgnored private var activeIdleTimerDisableCount = 0
+    #endif
 
     init(services: PlatformServices) {
         self.services = services
@@ -166,8 +172,31 @@ final class ContentViewModel {
         if let stagedLease = selectionPreparationState.preparedSingleVideoSelection?.preparedSourceContext.stagedInputLease {
             FFmpegStagingSupport.releaseLease(stagedLease)
         }
+        #if os(iOS)
+        if activeIdleTimerDisableCount > 0 {
+            activeIdleTimerDisableCount = 0
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        #endif
         securityScopeManager.releaseAll()
     }
+
+    #if os(iOS)
+    func acquireIdleTimerDisable() {
+        activeIdleTimerDisableCount += 1
+        if activeIdleTimerDisableCount == 1 {
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+    }
+
+    func releaseIdleTimerDisable() {
+        guard activeIdleTimerDisableCount > 0 else { return }
+        activeIdleTimerDisableCount -= 1
+        if activeIdleTimerDisableCount == 0 {
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+    }
+    #endif
 
     private func handleOptionsDidChange<Options: Equatable>(
         kind: MediaKind,

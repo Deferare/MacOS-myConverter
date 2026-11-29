@@ -1,213 +1,121 @@
 #if os(iOS)
+import CoreTransferable
 import Foundation
 import PhotosUI
-import Synchronization
+import SwiftUI
 import UniformTypeIdentifiers
 
-private nonisolated struct UncheckedSendableItemProvider: @unchecked Sendable {
-    let provider: NSItemProvider
-}
+nonisolated enum IPadPhotoLibraryImporter {
+    nonisolated struct ImportedMediaFile: Transferable, Sendable {
+        let url: URL
 
-extension IPadPhotoLibraryPicker {
-    func preferredTypeIdentifier(for provider: NSItemProvider) -> String? {
-        if let matchingIdentifier = kind.preferredPhotoLibraryItemTypeIdentifiers.first(
-            where: { provider.hasItemConformingToTypeIdentifier($0) }
-        ) {
-            return matchingIdentifier
+        nonisolated static var transferRepresentation: some TransferRepresentation {
+            FileRepresentation(importedContentType: .movie) { received in
+                try Self.copyReceivedFile(received.file, fallbackExtension: "mov")
+            }
+            FileRepresentation(importedContentType: .video) { received in
+                try Self.copyReceivedFile(received.file, fallbackExtension: "mov")
+            }
+            FileRepresentation(importedContentType: .audiovisualContent) { received in
+                try Self.copyReceivedFile(received.file, fallbackExtension: "mov")
+            }
+            FileRepresentation(importedContentType: .image) { received in
+                try Self.copyReceivedFile(received.file, fallbackExtension: "jpg")
+            }
+            FileRepresentation(importedContentType: .audio) { received in
+                try Self.copyReceivedFile(received.file, fallbackExtension: "m4a")
+            }
+            FileRepresentation(importedContentType: .item) { received in
+                try Self.copyReceivedFile(received.file, fallbackExtension: "bin")
+            }
         }
 
-        return provider.registeredTypeIdentifiers.first
-    }
-
-    func resolveTemporaryURLs(
-        from results: [PHPickerResult],
-        completion: @escaping @MainActor ([URL]) -> Void
-    ) {
-        let group = DispatchGroup()
-        let resolvedURLs = Mutex<[URL?]>(Array(repeating: nil, count: results.count))
-        let isVideoKind = kind == .video
-        let fallbackExtension = kind.temporaryImportFallbackFileExtension
-
-        for (index, result) in results.enumerated() {
-            group.enter()
-            let provider = result.itemProvider
-            let typeIdentifier = preferredTypeIdentifier(for: provider)
-            let sendableProvider = UncheckedSendableItemProvider(provider: provider)
-            Self.resolveTemporaryURL(
-                from: sendableProvider,
-                typeIdentifier: typeIdentifier,
-                isVideoKind: isVideoKind,
+        private static func copyReceivedFile(
+            _ sourceURL: URL,
+            fallbackExtension: String
+        ) throws -> Self {
+            let destinationURL = try IPadPhotoLibraryImporter.makeTemporaryImportURL(
+                sourceURL: sourceURL,
                 fallbackExtension: fallbackExtension
-            ) { url in
-                if let url {
-                    resolvedURLs.withLock { urls in
-                        urls[index] = url
-                    }
-                }
-                group.leave()
-            }
-        }
-
-        group.notify(queue: .main) {
-            let urls = resolvedURLs.withLock { urls in
-                urls.compactMap { $0 }
-            }
-            Task { @MainActor in
-                completion(urls)
-            }
-        }
-    }
-
-    nonisolated private static func resolveTemporaryURL(
-        from itemProvider: UncheckedSendableItemProvider,
-        typeIdentifier: String?,
-        isVideoKind: Bool,
-        fallbackExtension: String,
-        completion: @escaping @Sendable (URL?) -> Void
-    ) {
-        guard let typeIdentifier else {
-            completion(nil)
-            return
-        }
-
-        let suggestedName = itemProvider.provider.suggestedName
-        copyFileRepresentation(
-            from: itemProvider.provider,
-            typeIdentifier: typeIdentifier,
-            suggestedName: suggestedName,
-            fallbackExtension: fallbackExtension
-        ) { copiedURL in
-            if let copiedURL {
-                completion(copiedURL)
-                return
-            }
-
-            copyInPlaceFileRepresentation(
-                from: itemProvider.provider,
-                typeIdentifier: typeIdentifier,
-                suggestedName: suggestedName,
-                fallbackExtension: fallbackExtension
-            ) { inPlaceCopiedURL in
-                if let inPlaceCopiedURL {
-                    completion(inPlaceCopiedURL)
-                    return
-                }
-
-                // Avoid loading multi-hundred-MB videos completely into RAM via loadDataRepresentation.
-                guard !isVideoKind else {
-                    completion(nil)
-                    return
-                }
-
-                copyDataRepresentation(
-                    from: itemProvider.provider,
-                    typeIdentifier: typeIdentifier,
-                    suggestedName: suggestedName,
-                    fallbackExtension: fallbackExtension,
-                    completion: completion
-                )
-            }
-        }
-    }
-
-    nonisolated private static func copyFileRepresentation(
-        from provider: NSItemProvider,
-        typeIdentifier: String,
-        suggestedName: String?,
-        fallbackExtension: String,
-        completion: @escaping @Sendable (URL?) -> Void
-    ) {
-        provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, error in
-            guard let sourceURL else {
-                _ = error
-                completion(nil)
-                return
-            }
-
-            do {
-                let destinationURL = try makeTemporaryImportURL(
-                    sourceURL: sourceURL,
-                    suggestedName: suggestedName,
-                    typeIdentifier: typeIdentifier,
-                    fallbackExtension: fallbackExtension
-                )
+            )
+            try SecurityScopedResourceAccess.withAccess(to: sourceURL) {
                 try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-                completion(destinationURL)
-            } catch {
-                completion(nil)
             }
+            return Self(url: destinationURL)
         }
     }
 
-    nonisolated private static func copyInPlaceFileRepresentation(
-        from provider: NSItemProvider,
-        typeIdentifier: String,
-        suggestedName: String?,
-        fallbackExtension: String,
-        completion: @escaping @Sendable (URL?) -> Void
-    ) {
-        provider.loadInPlaceFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, _, error in
-            guard let sourceURL else {
-                _ = error
-                completion(nil)
-                return
-            }
+    @concurrent static func resolveTemporaryURLs(
+        from items: [PhotosPickerItem],
+        fallbackExtension: String
+    ) async -> [URL] {
+        guard !items.isEmpty else { return [] }
 
-            do {
-                let destinationURL = try makeTemporaryImportURL(
-                    sourceURL: sourceURL,
-                    suggestedName: suggestedName,
-                    typeIdentifier: typeIdentifier,
-                    fallbackExtension: fallbackExtension
-                )
-                try SecurityScopedResourceAccess.withAccess(to: sourceURL) {
-                    try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+        return await withTaskGroup(
+            of: (Int, URL?).self,
+            returning: [URL].self
+        ) { group in
+            for (index, item) in items.enumerated() {
+                group.addTask {
+                    let url = await loadTemporaryURL(
+                        from: item,
+                        fallbackExtension: fallbackExtension
+                    )
+                    return (index, url)
                 }
-                completion(destinationURL)
-            } catch {
-                completion(nil)
             }
+
+            var resolved: [(Int, URL)] = []
+            for await (index, url) in group {
+                if let url {
+                    resolved.append((index, url))
+                }
+            }
+
+            return resolved
+                .sorted { $0.0 < $1.0 }
+                .map(\.1)
         }
     }
 
-    nonisolated private static func copyDataRepresentation(
-        from provider: NSItemProvider,
-        typeIdentifier: String,
-        suggestedName: String?,
-        fallbackExtension: String,
-        completion: @escaping @Sendable (URL?) -> Void
-    ) {
-        provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, error in
-            guard let data else {
-                _ = error
-                completion(nil)
-                return
-            }
+    private static func loadTemporaryURL(
+        from item: PhotosPickerItem,
+        fallbackExtension: String
+    ) async -> URL? {
+        if let imported = try? await item.loadTransferable(type: ImportedMediaFile.self) {
+            return imported.url
+        }
 
-            do {
-                let destinationURL = try makeTemporaryImportURL(
-                    sourceURL: nil,
-                    suggestedName: suggestedName,
-                    typeIdentifier: typeIdentifier,
-                    fallbackExtension: fallbackExtension
-                )
-                try data.write(to: destinationURL, options: .atomic)
-                completion(destinationURL)
-            } catch {
-                completion(nil)
-            }
+        // Fallback to in-memory Data only for images when FileRepresentation is unavailable.
+        let isImageLike = item.supportedContentTypes.contains { $0.conforms(to: .image) }
+        guard isImageLike,
+              let data = try? await item.loadTransferable(type: Data.self) else {
+            return nil
+        }
+
+        let preferredExtension = item.supportedContentTypes
+            .compactMap(\.preferredFilenameExtension)
+            .first ?? fallbackExtension
+
+        do {
+            let destinationURL = try makeTemporaryImportURL(
+                sourceURL: nil,
+                fallbackExtension: preferredExtension
+            )
+            try data.write(to: destinationURL, options: .atomic)
+            return destinationURL
+        } catch {
+            return nil
         }
     }
 
-    nonisolated private static func makeTemporaryImportURL(
+    static func makeTemporaryImportURL(
         sourceURL: URL?,
-        suggestedName: String?,
-        typeIdentifier: String,
         fallbackExtension: String
     ) throws -> URL {
         let fileManager = FileManager.default
         let itemDirectory = ContentViewModel.managedPhotoLibraryImportRootURL
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
 
         try fileManager.createDirectory(
             at: itemDirectory,
@@ -215,31 +123,19 @@ extension IPadPhotoLibraryPicker {
             attributes: nil
         )
 
-        let fileExtension = resolvedFileExtension(
-            for: sourceURL,
-            typeIdentifier: typeIdentifier,
-            fallbackExtension: fallbackExtension
-        )
-        let preferredStem = resolvedBaseName(
-            sourceURL: sourceURL,
-            suggestedName: suggestedName
-        )
+        let existingExtension = sourceURL?.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fileExtension = (existingExtension?.isEmpty == false) ? existingExtension! : fallbackExtension
+        let preferredStem = resolvedBaseName(sourceURL: sourceURL)
         let filename = OutputPathUtilities.generatedFilenameComponent(
             baseName: preferredStem,
-            fileExtension: fileExtension ?? ""
+            fileExtension: fileExtension
         )
 
-        return itemDirectory.appendingPathComponent(filename)
+        return itemDirectory.appending(path: filename, directoryHint: .notDirectory)
     }
 
-    nonisolated private static func resolvedBaseName(sourceURL: URL?, suggestedName: String?) -> String {
-        let candidates: [String?] = [
-            suggestedName,
-            sourceURL?.deletingPathExtension().lastPathComponent
-        ]
-
-        for candidate in candidates {
-            guard let candidate else { continue }
+    private static func resolvedBaseName(sourceURL: URL?) -> String {
+        if let candidate = sourceURL?.deletingPathExtension().lastPathComponent {
             let sanitized = candidate
                 .replacingOccurrences(of: "/", with: "_")
                 .replacingOccurrences(of: ":", with: "_")
@@ -253,19 +149,6 @@ extension IPadPhotoLibraryPicker {
         }
 
         return UUID().uuidString
-    }
-
-    nonisolated private static func resolvedFileExtension(
-        for sourceURL: URL?,
-        typeIdentifier: String,
-        fallbackExtension: String
-    ) -> String? {
-        let existingExtension = sourceURL?.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let existingExtension, !existingExtension.isEmpty {
-            return existingExtension
-        }
-
-        return UTType(typeIdentifier)?.preferredFilenameExtension ?? fallbackExtension
     }
 }
 #endif

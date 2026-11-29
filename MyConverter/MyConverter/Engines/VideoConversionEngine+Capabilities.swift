@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Synchronization
 
 extension VideoConversionEngine {
     nonisolated static func ffmpegIntrospection(using runtime: any FFmpegRuntime) -> FFmpegIntrospection? {
@@ -116,11 +117,10 @@ extension VideoConversionEngine {
         let runtime = ffmpegRuntime(using: runtimeProvider)
         let cacheKey = makeSourceCapabilityCacheKey(for: inputURL, runtimeIdentity: runtime?.cacheIdentity)
         return await InFlightOperationSupport.loadCachedAsyncValue(
-            cacheKey: cacheKey,
-            on: sourceCapabilityCacheQueue,
-            cachedValue: { videoSourceCapabilitiesCache[cacheKey] },
-            existingInFlight: { videoSourceCapabilitiesInFlight[cacheKey] },
-            storeInFlight: { videoSourceCapabilitiesInFlight[cacheKey] = $0 },
+            using: sourceCapabilityCache,
+            cachedValue: { $0.videoCapabilities[cacheKey] },
+            existingInFlight: { $0.videoCapabilitiesInFlight[cacheKey] },
+            storeInFlight: { $0.videoCapabilitiesInFlight[cacheKey] = $1 },
             build: {
                 await resolveVideoSourceCapabilities(
                     for: inputURL,
@@ -129,8 +129,8 @@ extension VideoConversionEngine {
                 )
             },
             shouldCache: { $0.errorMessage == nil },
-            storeCachedValue: {
-                storeBoundedCacheValue($0, forKey: cacheKey, in: &videoSourceCapabilitiesCache)
+            storeCachedValue: { state, value in
+                storeBoundedCacheValue(value, forKey: cacheKey, in: &state.videoCapabilities)
             }
         )
     }
@@ -204,7 +204,7 @@ extension VideoConversionEngine {
             return avFormats
         }
 
-        if let cached = capabilityCacheQueue.sync(execute: { defaultVideoFormatsCache[runtime.cacheIdentity] }) {
+        if let cached = capabilityCache.withLock({ $0.defaultVideoFormats[runtime.cacheIdentity] }) {
             return cached
         }
 
@@ -216,8 +216,8 @@ extension VideoConversionEngine {
         let candidates = VideoFormatOption.deduplicatedAndSorted(avFormats + VideoFormatOption.ffmpegKnownFormats + discovered)
         let supportedFFmpegFormats = candidates.filter { isFFmpegFormatSupported($0, introspection: introspection) }
         let resolved = VideoFormatOption.deduplicatedAndSorted(supportedFFmpegFormats + avFormats)
-        capabilityCacheQueue.sync {
-            defaultVideoFormatsCache[runtime.cacheIdentity] = resolved
+        capabilityCache.withLock {
+            $0.defaultVideoFormats[runtime.cacheIdentity] = resolved
         }
         return resolved
     }
@@ -232,7 +232,7 @@ extension VideoConversionEngine {
         }
 
         let cacheKey = makeCapabilityCacheKey(path: runtime.cacheIdentity, normalizedID: format.normalizedID)
-        if let cached = capabilityCacheQueue.sync(execute: { videoEncoderOptionsCache[cacheKey] }) {
+        if let cached = capabilityCache.withLock({ $0.videoEncoderOptions[cacheKey] }) {
             return cached
         }
 
@@ -253,8 +253,8 @@ extension VideoConversionEngine {
             resolved = automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
 
-        capabilityCacheQueue.sync {
-            videoEncoderOptionsCache[cacheKey] = resolved
+        capabilityCache.withLock {
+            $0.videoEncoderOptions[cacheKey] = resolved
         }
         return resolved
     }
@@ -269,7 +269,7 @@ extension VideoConversionEngine {
         }
 
         let cacheKey = makeCapabilityCacheKey(path: runtime.cacheIdentity, normalizedID: format.normalizedID)
-        if let cached = capabilityCacheQueue.sync(execute: { videoFormatAudioEncoderOptionsCache[cacheKey] }) {
+        if let cached = capabilityCache.withLock({ $0.videoFormatAudioEncoderOptions[cacheKey] }) {
             return cached
         }
 
@@ -290,8 +290,8 @@ extension VideoConversionEngine {
             resolved = automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
 
-        capabilityCacheQueue.sync {
-            videoFormatAudioEncoderOptionsCache[cacheKey] = resolved
+        capabilityCache.withLock {
+            $0.videoFormatAudioEncoderOptions[cacheKey] = resolved
         }
         return resolved
     }

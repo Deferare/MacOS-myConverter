@@ -162,7 +162,7 @@ extension FFmpegParsingSupport {
     nonisolated private static func introspectionFingerprint(for runtime: any FFmpegRuntime) -> String {
         if let processRuntime = runtime as? ProcessFFmpegRuntime {
             let fileFingerprint = OutputPathUtilities.fileFingerprint(
-                for: URL(fileURLWithPath: processRuntime.path)
+                for: URL(filePath: processRuntime.path, directoryHint: .notDirectory)
             )
             return "\(runtime.cacheIdentity)|\(fileFingerprint)"
         }
@@ -182,9 +182,9 @@ extension FFmpegParsingSupport {
 
         let identifier = Bundle.main.bundleIdentifier ?? "MyConverter"
         return cachesDirectory
-            .appendingPathComponent(identifier, isDirectory: true)
-            .appendingPathComponent("FFmpegIntrospection", isDirectory: true)
-            .appendingPathComponent("\(scope)-v\(introspectionCacheSchemaVersion).json")
+            .appending(path: identifier, directoryHint: .isDirectory)
+            .appending(path: "FFmpegIntrospection", directoryHint: .isDirectory)
+            .appending(path: "\(scope)-v\(introspectionCacheSchemaVersion).json", directoryHint: .notDirectory)
     }
 
     nonisolated private static func readCachedIntrospection(

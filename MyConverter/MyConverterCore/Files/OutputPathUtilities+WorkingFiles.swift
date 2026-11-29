@@ -12,12 +12,12 @@ extension OutputPathUtilities {
     }
 
     nonisolated static func stagingDirectoryURL() -> URL {
-        workingDirectoryURL().appendingPathComponent("FFmpegInput", isDirectory: true)
+        workingDirectoryURL().appending(path: "FFmpegInput", directoryHint: .isDirectory)
     }
 
     nonisolated static func isManagedStagingFileURL(_ url: URL) -> Bool {
-        let dirPath = stagingDirectoryURL().resolvingSymlinksInPath().standardizedFileURL.path
-        let filePath = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let dirPath = stagingDirectoryURL().resolvingSymlinksInPath().standardizedFileURL.path(percentEncoded: false)
+        let filePath = url.resolvingSymlinksInPath().standardizedFileURL.path(percentEncoded: false)
         let prefix = dirPath.hasSuffix("/") ? dirPath : (dirPath + "/")
         return filePath.hasPrefix(prefix)
     }
@@ -26,7 +26,7 @@ extension OutputPathUtilities {
         _ resolvedSourceURL: URL,
         using fileManager: FileManager = .default
     ) -> Bool {
-        guard fileManager.isReadableFile(atPath: resolvedSourceURL.path) else {
+        guard fileManager.isReadableFile(atPath: resolvedSourceURL.path(percentEncoded: false)) else {
             return false
         }
 
@@ -36,7 +36,7 @@ extension OutputPathUtilities {
         }
         let probe = ProcessCommandRunner.runCommandSync(
             path: "/bin/test",
-            arguments: ["-r", resolvedSourceURL.path]
+            arguments: ["-r", resolvedSourceURL.path(percentEncoded: false)]
         )
         return probe.terminationStatus == 0
         #else
@@ -48,7 +48,7 @@ extension OutputPathUtilities {
     nonisolated static func prepareStagedInput(
         for sourceURL: URL,
         allowDirectCrossVolumeRead: Bool = true
-    ) throws -> PreparedStagedInput {
+    ) throws(StagedInputError) -> PreparedStagedInput {
         let fileManager = FileManager.default
         let stagingDirectory = stagingDirectoryURL()
         do {
@@ -59,7 +59,7 @@ extension OutputPathUtilities {
             )
         } catch {
             throw StagedInputError.stagingDirectoryCreationFailed(
-                path: stagingDirectory.path,
+                path: stagingDirectory.path(percentEncoded: false),
                 message: error.localizedDescription
             )
         }
@@ -70,7 +70,7 @@ extension OutputPathUtilities {
             fileExtension: sourceURL.pathExtension,
             suffix: "_\(UUID().uuidString)"
         )
-        let stagedURL = stagingDirectory.appendingPathComponent(stagedFilename)
+        let stagedURL = stagingDirectory.appending(path: stagedFilename, directoryHint: .notDirectory)
 
         do {
             return try SecurityScopedResourceAccess.withAccess(to: sourceURL) {
@@ -80,7 +80,7 @@ extension OutputPathUtilities {
                     try fileManager.linkItem(at: resolvedSourceURL, to: stagedURL)
                     return PreparedStagedInput(url: stagedURL, ownsStagedFile: true)
                 } catch {
-                    if fileManager.fileExists(atPath: stagedURL.path) {
+                    if fileManager.fileExists(atPath: stagedURL.path(percentEncoded: false)) {
                         try? fileManager.removeItem(at: stagedURL)
                     }
                     // When on an external SSD, NAS, or separate volume (EXDEV), stream directly without
@@ -100,14 +100,14 @@ extension OutputPathUtilities {
             }
         } catch {
             throw StagedInputError.stagingCopyFailed(
-                sourcePath: sourceURL.path,
-                destinationPath: stagedURL.path,
+                sourcePath: sourceURL.path(percentEncoded: false),
+                destinationPath: stagedURL.path(percentEncoded: false),
                 message: error.localizedDescription
             )
         }
     }
 
-    nonisolated static func stageInputURL(for sourceURL: URL) throws -> URL {
+    nonisolated static func stageInputURL(for sourceURL: URL) throws(StagedInputError) -> URL {
         try prepareStagedInput(for: sourceURL, allowDirectCrossVolumeRead: false).url
     }
 }
@@ -136,9 +136,9 @@ extension OutputPathUtilities {
     nonisolated private static func resolveCurrentSessionWorkingDirectoryURL() -> URL {
         let root = cachedWorkingRootDirectoryURL
         _ = ensureDirectoryExists(root)
-        let sessionDirectory = root.appendingPathComponent(
-            currentLaunchSessionDirectoryName,
-            isDirectory: true
+        let sessionDirectory = root.appending(
+            path: currentLaunchSessionDirectoryName,
+            directoryHint: .isDirectory
         )
         if ensureDirectoryExists(sessionDirectory) {
             markExcludedFromBackup(sessionDirectory)
@@ -158,8 +158,8 @@ extension OutputPathUtilities {
         ) {
             let identifier = Bundle.main.bundleIdentifier ?? "MyConverter"
             let workingDirectory = appSupportDirectory
-                .appendingPathComponent(identifier, isDirectory: true)
-                .appendingPathComponent("Working", isDirectory: true)
+                .appending(path: identifier, directoryHint: .isDirectory)
+                .appending(path: "Working", directoryHint: .isDirectory)
             if ensureDirectoryExists(workingDirectory) {
                 markExcludedFromBackup(workingDirectory)
                 return workingDirectory
@@ -167,7 +167,7 @@ extension OutputPathUtilities {
         }
 
         let fallbackDirectory = fileManager.temporaryDirectory
-            .appendingPathComponent("MyConverterWorking", isDirectory: true)
+            .appending(path: "MyConverterWorking", directoryHint: .isDirectory)
         if ensureDirectoryExists(fallbackDirectory) {
             markExcludedFromBackup(fallbackDirectory)
         }

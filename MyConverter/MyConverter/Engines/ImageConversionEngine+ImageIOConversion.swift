@@ -14,6 +14,12 @@ extension ImageConversionEngine {
         "com.compuserve.gif"
     ]
 
+    nonisolated private static let cmykCapableImageFormatIDs: Set<String> = [
+        "public.jpeg",
+        "public.tiff",
+        "com.adobe.photoshop-image"
+    ]
+
     nonisolated private static let exifOrientationAwareImageFormatIDs: Set<String> = [
         "public.jpeg",
         "public.heic",
@@ -74,13 +80,16 @@ extension ImageConversionEngine {
             try Task.checkCancellation()
 
             let effectiveOrientation: UInt32 = decoded.orientationAlreadyApplied ? 1 : orientation
+            let needsRGBConversion = !cmykCapableImageFormatIDs.contains(formatID)
+                && decoded.image.colorSpace?.model == .cmyk
             let transformed = try transformImageIfNeeded(
                 decoded.image,
                 orientation: effectiveOrientation,
                 resolution: outputSettings.resolution,
                 flattenAlphaToWhite: destinationIsOpaque && sourceHasAlpha,
                 forceBakeOrientation: !decoded.orientationAlreadyApplied && forceBakeOrientation,
-                capToEightBit: destinationIsEightBitOnly
+                capToEightBit: destinationIsEightBitOnly,
+                forceRGBColorSpace: needsRGBConversion
             )
             let outputImage = transformed.image
             let normalizedOrientation = decoded.orientationAlreadyApplied || transformed.didNormalizeOrientation
@@ -225,7 +234,8 @@ extension ImageConversionEngine {
         resolution: (width: Int, height: Int)?,
         flattenAlphaToWhite: Bool,
         forceBakeOrientation: Bool,
-        capToEightBit: Bool
+        capToEightBit: Bool,
+        forceRGBColorSpace: Bool = false
     ) throws -> (image: CGImage, didNormalizeOrientation: Bool, didRender: Bool) {
         let rawWidth = image.width
         let rawHeight = image.height
@@ -240,7 +250,7 @@ extension ImageConversionEngine {
             maxDimensions: resolution
         )
         let needsBitDepthCap = capToEightBit && image.bitsPerComponent > 8
-        let shouldRender = geometry.needsResize || flattenAlphaToWhite || forceBakeOrientation || needsBitDepthCap
+        let shouldRender = geometry.needsResize || flattenAlphaToWhite || forceBakeOrientation || needsBitDepthCap || forceRGBColorSpace
         guard shouldRender else {
             return (image, false, false)
         }
