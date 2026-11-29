@@ -302,6 +302,41 @@ enum FFmpegVideoEncodingSupport {
         }
     }
 
+    nonisolated private static func baselineHardwareBitRateKbps(
+        isHEVC: Bool,
+        outputWidth: Int,
+        outputHeight: Int,
+        outputFPS: Double,
+        quality: VideoQualityPreset,
+        preservesHDR: Bool = false
+    ) -> Double {
+        let base1080p30Kbps: Double
+        if isHEVC {
+            switch quality {
+            case .best: base1080p30Kbps = 14_000
+            case .high: base1080p30Kbps = 9_000
+            case .balanced: base1080p30Kbps = 5_500
+            case .compact: base1080p30Kbps = 3_000
+            }
+        } else {
+            switch quality {
+            case .best: base1080p30Kbps = 20_000
+            case .high: base1080p30Kbps = 13_000
+            case .balanced: base1080p30Kbps = 7_500
+            case .compact: base1080p30Kbps = 4_000
+            }
+        }
+
+        let outPixels = Double(max(1, outputWidth * outputHeight))
+        let pixelRatio = outPixels / Double(1920 * 1080)
+        let resolutionFactor = min(max(pixelRatio, 0.30), 10.0)
+        let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
+        let fpsFactor = min(max(pow(normalizedOutFPS / 30.0, 0.75), 0.75), 2.8)
+        let hdrFactor = preservesHDR ? 1.20 : 1.0
+
+        return base1080p30Kbps * resolutionFactor * fpsFactor * hdrFactor
+    }
+
     nonisolated static func recommendedIOSHardwareBitRateKbps(
         isHEVC: Bool,
         outputWidth: Int,
@@ -315,34 +350,19 @@ enum FFmpegVideoEncodingSupport {
         sourceBitRateBps: Double? = nil,
         sourceCodecTier: SourceVideoCodecTier? = nil
     ) -> Int {
-        let base1080p30Kbps: Double
-        if isHEVC {
-            switch quality {
-            case .best: base1080p30Kbps = 16_000
-            case .high: base1080p30Kbps = 10_000
-            case .balanced: base1080p30Kbps = 6_000
-            case .compact: base1080p30Kbps = 3_000
-            }
-        } else {
-            switch quality {
-            case .best: base1080p30Kbps = 22_000
-            case .high: base1080p30Kbps = 14_000
-            case .balanced: base1080p30Kbps = 8_000
-            case .compact: base1080p30Kbps = 4_000
-            }
-        }
-
         let outPixels = Double(max(1, outputWidth * outputHeight))
-        let pixelRatio = outPixels / Double(1920 * 1080)
-        let resolutionFactor = min(max(pixelRatio, 0.30), 10.0)
         let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
-        let fpsFactor = min(max(pow(normalizedOutFPS / 30.0, 0.75), 0.75), 2.8)
-        let hdrFactor = preservesHDR ? 1.20 : 1.0
+        var targetKbps = baselineHardwareBitRateKbps(
+            isHEVC: isHEVC,
+            outputWidth: outputWidth,
+            outputHeight: outputHeight,
+            outputFPS: normalizedOutFPS,
+            quality: quality,
+            preservesHDR: preservesHDR
+        )
 
-        var targetKbps = base1080p30Kbps * resolutionFactor * fpsFactor * hdrFactor
-
-        // Adapt to source bitrate when available so 4K->2K downscales fit 2K cleanly while
-        // high-bitrate 4K->4K masters retain full headroom without starving or bloating.
+        // Adapt to source bitrate when available so 4K->2K downscales fit 2K cleanly,
+        // high-bitrate masters retain headroom, and already-compressed sources never bloat.
         if let sourceBitRateBps, sourceBitRateBps.isFinite, sourceBitRateBps > 0 {
             let sourceKbps = sourceBitRateBps / 1000.0
             let srcPixels: Double
@@ -368,16 +388,20 @@ enum FFmpegVideoEncodingSupport {
             }
 
             let scaledSourceKbps = sourceKbps * pow(pixelScale, 0.85) * pow(fpsScale, 0.75) * codecScale
+            let hdrSourceHeadroom = preservesHDR ? 1.10 : 1.0
             switch quality {
             case .best:
-                let lifted = max(targetKbps, min(scaledSourceKbps * 1.15, targetKbps * 1.65))
-                let floorForLowBitrateSource = max(targetKbps * 0.85, scaledSourceKbps * 1.35)
-                targetKbps = min(lifted, max(targetKbps, floorForLowBitrateSource))
+                let sourceCeiling = scaledSourceKbps * 1.15 * hdrSourceHeadroom
+                targetKbps = min(sourceCeiling, targetKbps * 1.50)
             case .high:
-                let lifted = max(targetKbps, min(scaledSourceKbps * 1.05, targetKbps * 1.40))
-                targetKbps = min(lifted, max(targetKbps * 0.75, scaledSourceKbps * 1.25))
-            case .balanced, .compact:
-                targetKbps = min(targetKbps, max(targetKbps * 0.65, scaledSourceKbps * 1.10))
+                let sourceCeiling = scaledSourceKbps * 0.95 * hdrSourceHeadroom
+                targetKbps = min(sourceCeiling, targetKbps * 1.25)
+            case .balanced:
+                let sourceCeiling = scaledSourceKbps * 0.75 * hdrSourceHeadroom
+                targetKbps = min(sourceCeiling, targetKbps)
+            case .compact:
+                let sourceCeiling = scaledSourceKbps * 0.50 * hdrSourceHeadroom
+                targetKbps = min(sourceCeiling, targetKbps)
             }
         }
 
@@ -422,9 +446,7 @@ enum FFmpegVideoEncodingSupport {
         }
 
         if codec.hasSuffix("_videotoolbox") {
-            #if os(iOS)
-            // iOS/iPadOS VideoToolbox does not support macOS-only `-allow_sw` or `-q:v` constant quality mode;
-            // compute hardware-supported average bitrate (`-b:v`) scaled to output resolution, FPS, and HDR.
+            let isHEVC = codec == "hevc_videotoolbox"
             let outDims: (width: Int, height: Int)
             if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height, srcW > 0, srcH > 0 {
                 if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
@@ -444,8 +466,12 @@ enum FFmpegVideoEncodingSupport {
             let effectiveFPS = Double(targetFrameRate ?? 0) > 0
                 ? Double(targetFrameRate!)
                 : (sourceMetadata?.frameRate ?? 30.0)
+
+            #if os(iOS)
+            // iOS/iPadOS VideoToolbox does not support macOS-only `-allow_sw` or `-q:v` constant quality mode;
+            // compute hardware-supported average bitrate (`-b:v`) scaled to output resolution, FPS, and HDR.
             let kbps = recommendedIOSHardwareBitRateKbps(
-                isHEVC: codec == "hevc_videotoolbox",
+                isHEVC: isHEVC,
                 outputWidth: outDims.width,
                 outputHeight: outDims.height,
                 outputFPS: effectiveFPS,
@@ -459,14 +485,53 @@ enum FFmpegVideoEncodingSupport {
             )
             var flags = ["-b:v", "\(kbps)k"]
             #else
-            let qValue: Int
-            switch preset {
-            case .best: qValue = 88
-            case .high: qValue = 78
-            case .balanced: qValue = 66
-            case .compact: qValue = 52
+            var flags: [String]
+            if let sourceBitRateKbps = sourceMetadata?.videoBitRateKbps,
+               sourceBitRateKbps.isFinite,
+               sourceBitRateKbps > 0 {
+                let baselineKbps = baselineHardwareBitRateKbps(
+                    isHEVC: isHEVC,
+                    outputWidth: outDims.width,
+                    outputHeight: outDims.height,
+                    outputFPS: effectiveFPS,
+                    quality: preset,
+                    preservesHDR: preserveTenBitHDR
+                )
+                let cappedKbps = recommendedIOSHardwareBitRateKbps(
+                    isHEVC: isHEVC,
+                    outputWidth: outDims.width,
+                    outputHeight: outDims.height,
+                    outputFPS: effectiveFPS,
+                    quality: preset,
+                    preservesHDR: preserveTenBitHDR,
+                    sourceWidth: sourceMetadata?.width,
+                    sourceHeight: sourceMetadata?.height,
+                    sourceFPS: sourceMetadata?.frameRate,
+                    sourceBitRateBps: sourceBitRateKbps * 1000.0,
+                    sourceCodecTier: SourceVideoCodecTier.fromFFmpegCodecName(sourceMetadata?.videoCodec)
+                )
+                if Double(cappedKbps) < baselineKbps {
+                    flags = ["-allow_sw", "1", "-b:v", "\(cappedKbps)k"]
+                } else {
+                    let qValue: Int
+                    switch preset {
+                    case .best: qValue = 70
+                    case .high: qValue = 62
+                    case .balanced: qValue = 54
+                    case .compact: qValue = 44
+                    }
+                    flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
+                }
+            } else {
+                let qValue: Int
+                switch preset {
+                case .best: qValue = 70
+                case .high: qValue = 62
+                case .balanced: qValue = 54
+                case .compact: qValue = 44
+                }
+                flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
             }
-            var flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
             #endif
             if codec == "h264_videotoolbox" {
                 flags.append(contentsOf: ["-profile:v", "high"])
@@ -514,17 +579,17 @@ enum FFmpegVideoEncodingSupport {
             }
         case "libx264":
             switch preset {
-            case .best: return ["-crf", "15"]
-            case .high: return ["-crf", "18"]
-            case .balanced: return ["-crf", "22"]
-            case .compact: return ["-crf", "27"]
+            case .best: return ["-crf", "18"]
+            case .high: return ["-crf", "20"]
+            case .balanced: return ["-crf", "23"]
+            case .compact: return ["-crf", "28"]
             }
         case "libx265":
             switch preset {
-            case .best: return ["-crf", "17"]
-            case .high: return ["-crf", "20"]
-            case .balanced: return ["-crf", "24"]
-            case .compact: return ["-crf", "29"]
+            case .best: return ["-crf", "19"]
+            case .high: return ["-crf", "22"]
+            case .balanced: return ["-crf", "25"]
+            case .compact: return ["-crf", "30"]
             }
         case "mpeg4", "mpeg2video":
             switch preset {

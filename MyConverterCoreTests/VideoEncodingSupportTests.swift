@@ -64,14 +64,14 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "h264_videotoolbox",
                 preset: .best
-            ) == ["-allow_sw", "1", "-q:v", "88", "-profile:v", "high"]
+            ) == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "high"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "hevc_videotoolbox",
                 preset: .high,
                 preserveTenBitHDR: true
-            ) == ["-allow_sw", "1", "-q:v", "78", "-profile:v", "main10"]
+            ) == ["-allow_sw", "1", "-q:v", "62", "-profile:v", "main10"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -103,6 +103,37 @@ struct VideoEncodingSupportTests {
                 preserveTenBitHDR: false
             ) == ["-row-mt", "1", "-cpu-used", "2"]
         )
+    }
+
+    @Test
+    func macOSVideoToolboxCapsLowBitRateSourcesAndKeepsCQForHighBitRateMasters() {
+        let compressed4KSource = FFmpegSourceStreamMetadata(
+            videoCodec: "h264",
+            width: 3840,
+            height: 2160,
+            frameRate: 30,
+            videoBitRateKbps: 10_000
+        )
+        let cappedFlags = FFmpegVideoEncodingSupport.qualityArguments(
+            forVideoCodec: "hevc_videotoolbox",
+            preset: .best,
+            sourceMetadata: compressed4KSource
+        )
+        #expect(cappedFlags == ["-allow_sw", "1", "-b:v", "9200k", "-profile:v", "main"])
+
+        let highBitRateMaster = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            width: 3840,
+            height: 2160,
+            frameRate: 30,
+            videoBitRateKbps: 80_000
+        )
+        let masterFlags = FFmpegVideoEncodingSupport.qualityArguments(
+            forVideoCodec: "hevc_videotoolbox",
+            preset: .best,
+            sourceMetadata: highBitRateMaster
+        )
+        #expect(masterFlags == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "main"])
     }
 
     @Test
@@ -227,5 +258,21 @@ struct VideoEncodingSupportTests {
         #expect(downscale4KTo2K >= 35_000)
         #expect(same4KHDR > same4K)
         #expect(av1ToHEVC > h264ToHEVC)
+
+        let lowBitRate4KH264ToHEVC = FFmpegVideoEncodingSupport.recommendedIOSHardwareBitRateKbps(
+            isHEVC: true,
+            outputWidth: 3840,
+            outputHeight: 2160,
+            outputFPS: 30,
+            quality: .best,
+            preservesHDR: false,
+            sourceWidth: 3840,
+            sourceHeight: 2160,
+            sourceFPS: 30,
+            sourceBitRateBps: 10_000_000,
+            sourceCodecTier: .h264OrLegacy
+        )
+        #expect(lowBitRate4KH264ToHEVC <= 10_000)
+        #expect(lowBitRate4KH264ToHEVC >= 8_000)
     }
 }
