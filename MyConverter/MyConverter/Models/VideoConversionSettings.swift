@@ -6,7 +6,7 @@ struct VideoConversionSettings: Equatable {
     var resolution: ResolutionOption = .original
     var frameRate: FrameRateOption = .original
     var gifPlaybackSpeed: GIFPlaybackSpeedOption = .x1_5
-    var videoQuality: VideoQualityPreset = .high
+    var videoQuality: VideoQualityPreset = .best
     var videoBitRate: VideoBitRateOption = .auto
     var customVideoBitRate: String = "5000"
     var audioEncoder: AudioEncoderOption = .auto
@@ -86,7 +86,7 @@ struct PersistedVideoConversionSettings: Codable {
             resolution: restoredOption(resolution, default: .original),
             frameRate: restoredOption(frameRate, default: .original),
             gifPlaybackSpeed: restoredOption(gifPlaybackSpeed, default: .x1_5),
-            videoQuality: restoredOption(videoQuality, default: .high),
+            videoQuality: restoredOption(videoQuality, default: .best),
             videoBitRate: restoredOption(videoBitRate, default: .auto),
             customVideoBitRate: customVideoBitRate,
             audioEncoder: restoredOption(audioEncoder, default: .auto),

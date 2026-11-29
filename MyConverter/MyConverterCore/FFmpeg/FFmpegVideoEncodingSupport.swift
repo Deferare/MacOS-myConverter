@@ -22,6 +22,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let width: Int?
     let height: Int?
     let frameRate: Double?
+    let videoBitRateKbps: Double?
 
     nonisolated init(
         videoCodec: String? = nil,
@@ -35,7 +36,8 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         colorTransfer: String? = nil,
         width: Int? = nil,
         height: Int? = nil,
-        frameRate: Double? = nil
+        frameRate: Double? = nil,
+        videoBitRateKbps: Double? = nil
     ) {
         self.videoCodec = videoCodec
         self.audioCodec = audioCodec
@@ -49,6 +51,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.width = width
         self.height = height
         self.frameRate = frameRate
+        self.videoBitRateKbps = videoBitRateKbps
     }
 
     nonisolated var isHDR: Bool {
@@ -99,6 +102,7 @@ enum FFmpegVideoEncodingSupport {
         var width: Int?
         var height: Int?
         var frameRate: Double?
+        var videoBitRateKbps: Double?
 
         let lines = probeOutput.split(whereSeparator: \.isNewline)
         for rawLine in lines {
@@ -158,6 +162,9 @@ enum FFmpegVideoEncodingSupport {
                     if frameRate == nil, let fps = parseFrameRateToken(in: segment) {
                         frameRate = fps
                     }
+                    if videoBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
+                        videoBitRateKbps = kbps
+                    }
                 }
             } else if audioCodec == nil, let audioRange = line.range(of: "Audio: ") {
                 let detail = String(line[audioRange.upperBound...])
@@ -191,7 +198,8 @@ enum FFmpegVideoEncodingSupport {
             colorTransfer: colorTransfer,
             width: width,
             height: height,
-            frameRate: frameRate
+            frameRate: frameRate,
+            videoBitRateKbps: videoBitRateKbps
         )
     }
 
@@ -276,10 +284,114 @@ enum FFmpegVideoEncodingSupport {
         return muxer == "mp4" || muxer == "mov"
     }
 
+    nonisolated enum SourceVideoCodecTier: Sendable {
+        case h264OrLegacy
+        case hevcOrVP9
+        case av1
+
+        nonisolated static func fromFFmpegCodecName(_ name: String?) -> SourceVideoCodecTier? {
+            guard let codec = name?.lowercased(), !codec.isEmpty else { return nil }
+            switch codec {
+            case "av1":
+                return .av1
+            case "hevc", "h265", "vp9":
+                return .hevcOrVP9
+            default:
+                return .h264OrLegacy
+            }
+        }
+    }
+
+    nonisolated static func recommendedIOSHardwareBitRateKbps(
+        isHEVC: Bool,
+        outputWidth: Int,
+        outputHeight: Int,
+        outputFPS: Double,
+        quality: VideoQualityPreset,
+        preservesHDR: Bool = false,
+        sourceWidth: Int? = nil,
+        sourceHeight: Int? = nil,
+        sourceFPS: Double? = nil,
+        sourceBitRateBps: Double? = nil,
+        sourceCodecTier: SourceVideoCodecTier? = nil
+    ) -> Int {
+        let base1080p30Kbps: Double
+        if isHEVC {
+            switch quality {
+            case .best: base1080p30Kbps = 16_000
+            case .high: base1080p30Kbps = 10_000
+            case .balanced: base1080p30Kbps = 6_000
+            case .compact: base1080p30Kbps = 3_000
+            }
+        } else {
+            switch quality {
+            case .best: base1080p30Kbps = 22_000
+            case .high: base1080p30Kbps = 14_000
+            case .balanced: base1080p30Kbps = 8_000
+            case .compact: base1080p30Kbps = 4_000
+            }
+        }
+
+        let outPixels = Double(max(1, outputWidth * outputHeight))
+        let pixelRatio = outPixels / Double(1920 * 1080)
+        let resolutionFactor = min(max(pixelRatio, 0.30), 10.0)
+        let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
+        let fpsFactor = min(max(pow(normalizedOutFPS / 30.0, 0.75), 0.75), 2.8)
+        let hdrFactor = preservesHDR ? 1.20 : 1.0
+
+        var targetKbps = base1080p30Kbps * resolutionFactor * fpsFactor * hdrFactor
+
+        // Adapt to source bitrate when available so 4K->2K downscales fit 2K cleanly while
+        // high-bitrate 4K->4K masters retain full headroom without starving or bloating.
+        if let sourceBitRateBps, sourceBitRateBps.isFinite, sourceBitRateBps > 0 {
+            let sourceKbps = sourceBitRateBps / 1000.0
+            let srcPixels: Double
+            if let sourceWidth, let sourceHeight, sourceWidth > 0, sourceHeight > 0 {
+                srcPixels = Double(sourceWidth * sourceHeight)
+            } else {
+                srcPixels = outPixels
+            }
+            let pixelScale = min(1.0, outPixels / max(1.0, srcPixels))
+            let normalizedSrcFPS = (sourceFPS.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }) ?? normalizedOutFPS
+            let fpsScale = min(1.0, normalizedOutFPS / max(1.0, normalizedSrcFPS))
+
+            let codecScale: Double
+            switch sourceCodecTier {
+            case .av1:
+                codecScale = isHEVC ? 1.30 : 1.75
+            case .hevcOrVP9:
+                codecScale = isHEVC ? 1.0 : 1.35
+            case .h264OrLegacy:
+                codecScale = isHEVC ? 0.80 : 1.0
+            case nil:
+                codecScale = 1.0
+            }
+
+            let scaledSourceKbps = sourceKbps * pow(pixelScale, 0.85) * pow(fpsScale, 0.75) * codecScale
+            switch quality {
+            case .best:
+                let lifted = max(targetKbps, min(scaledSourceKbps * 1.15, targetKbps * 1.65))
+                let floorForLowBitrateSource = max(targetKbps * 0.85, scaledSourceKbps * 1.35)
+                targetKbps = min(lifted, max(targetKbps, floorForLowBitrateSource))
+            case .high:
+                let lifted = max(targetKbps, min(scaledSourceKbps * 1.05, targetKbps * 1.40))
+                targetKbps = min(lifted, max(targetKbps * 0.75, scaledSourceKbps * 1.25))
+            case .balanced, .compact:
+                targetKbps = min(targetKbps, max(targetKbps * 0.65, scaledSourceKbps * 1.10))
+            }
+        }
+
+        let maxKbps: Double = isHEVC ? 180_000 : 240_000
+        return Int(min(max(targetKbps, 800), maxKbps).rounded())
+    }
+
     nonisolated static func qualityArguments(
         forVideoCodec videoCodec: String?,
         preset: VideoQualityPreset,
-        preserveTenBitHDR: Bool = false
+        preserveTenBitHDR: Bool = false,
+        targetResolution: (width: Int, height: Int)? = nil,
+        targetFrameRate: Int? = nil,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil
     ) -> [String] {
         guard let codec = videoCodec?.lowercased(), codec != "copy" else {
             return []
@@ -312,24 +424,40 @@ enum FFmpegVideoEncodingSupport {
         if codec.hasSuffix("_videotoolbox") {
             #if os(iOS)
             // iOS/iPadOS VideoToolbox does not support macOS-only `-allow_sw` or `-q:v` constant quality mode;
-            // use hardware-supported average bitrate (`-b:v`) tiers instead.
-            let targetBitRate: String
-            if codec == "hevc_videotoolbox" {
-                switch preset {
-                case .best: targetBitRate = "12000k"
-                case .high: targetBitRate = "8000k"
-                case .balanced: targetBitRate = "5000k"
-                case .compact: targetBitRate = "2500k"
+            // compute hardware-supported average bitrate (`-b:v`) scaled to output resolution, FPS, and HDR.
+            let outDims: (width: Int, height: Int)
+            if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height, srcW > 0, srcH > 0 {
+                if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
+                    outDims = computeEvenPortraitAwareDimensions(
+                        sourceWidth: srcW,
+                        sourceHeight: srcH,
+                        maxDimensions: targetResolution
+                    )
+                } else {
+                    outDims = (srcW, srcH)
                 }
+            } else if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
+                outDims = targetResolution
             } else {
-                switch preset {
-                case .best: targetBitRate = "16000k"
-                case .high: targetBitRate = "10000k"
-                case .balanced: targetBitRate = "6000k"
-                case .compact: targetBitRate = "3000k"
-                }
+                outDims = (1920, 1080)
             }
-            var flags = ["-b:v", targetBitRate]
+            let effectiveFPS = Double(targetFrameRate ?? 0) > 0
+                ? Double(targetFrameRate!)
+                : (sourceMetadata?.frameRate ?? 30.0)
+            let kbps = recommendedIOSHardwareBitRateKbps(
+                isHEVC: codec == "hevc_videotoolbox",
+                outputWidth: outDims.width,
+                outputHeight: outDims.height,
+                outputFPS: effectiveFPS,
+                quality: preset,
+                preservesHDR: preserveTenBitHDR,
+                sourceWidth: sourceMetadata?.width,
+                sourceHeight: sourceMetadata?.height,
+                sourceFPS: sourceMetadata?.frameRate,
+                sourceBitRateBps: sourceMetadata?.videoBitRateKbps.map { $0 * 1000.0 },
+                sourceCodecTier: SourceVideoCodecTier.fromFFmpegCodecName(sourceMetadata?.videoCodec)
+            )
+            var flags = ["-b:v", "\(kbps)k"]
             #else
             let qValue: Int
             switch preset {
@@ -618,6 +746,18 @@ enum FFmpegVideoEncodingSupport {
             return nil
         }
         return fps
+    }
+
+    nonisolated private static func parseBitRateKbpsToken(in segment: String) -> Double? {
+        let tokens = segment.split(whereSeparator: \.isWhitespace)
+        guard tokens.count >= 2,
+              tokens[1].lowercased() == "kb/s",
+              let kbps = Double(tokens[0]),
+              kbps.isFinite,
+              kbps > 0 else {
+            return nil
+        }
+        return kbps
     }
 
     nonisolated private static func parseAudioChannelCount(from segment: String) -> Int? {

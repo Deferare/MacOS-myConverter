@@ -4,6 +4,7 @@ import CoreMedia
 import CoreVideo
 import Foundation
 import Synchronization
+import VideoToolbox
 
 extension VideoConversionEngine {
     nonisolated static func attemptIOSNativeAVAssetTranscode(
@@ -19,8 +20,7 @@ extension VideoConversionEngine {
             return nil
         }
 
-        // Preserve fast FFmpeg stream copy when Auto encoder has no transforms or custom encoding requests.
-        let isPureAutoPassthroughCandidate =
+        let isPureAutoSettings =
             outputSettings.videoCodecCandidates.isEmpty
             && outputSettings.resolution == nil
             && outputSettings.frameRate == nil
@@ -30,9 +30,6 @@ extension VideoConversionEngine {
             && outputSettings.audioChannels == nil
             && outputSettings.sampleRate == nil
             && outputSettings.audioBitRateKbps == nil
-        if isPureAutoPassthroughCandidate {
-            return nil
-        }
 
         let asset = AVURLAsset(url: inputURL)
         let tracks: [AVAssetTrack]
@@ -64,21 +61,31 @@ extension VideoConversionEngine {
         try Task.checkCancellation()
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
-        let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate) = try await videoTrack.load(
+        let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate, estimatedDataRate) = try await videoTrack.load(
             .naturalSize,
             .preferredTransform,
             .formatDescriptions,
-            .nominalFrameRate
+            .nominalFrameRate,
+            .estimatedDataRate
         )
         guard naturalSize.width > 0, naturalSize.height > 0 else {
             return nil
         }
 
+        // Only defer to FFmpeg lossless stream copy when the source video codec can actually be
+        // remuxed into outputFileType without re-encoding (e.g., avoid falling back to FFmpeg-iOS
+        // hardware re-encoding for HEVC -> M4V, ProRes -> MP4, or AV1 -> MOV/M4V).
+        if isPureAutoSettings && canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
+            return nil
+        }
+
         let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
+        let sourceIsTenBit = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
+        let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
         guard let videoCodecType = resolveIOSNativeVideoCodecType(
             for: outputSettings,
             outputFileType: outputFileType,
-            sourceIsHDR: sourceIsHDR
+            sourceIsTenBitOrHDR: sourceIsTenBit
         ) else {
             return nil
         }
@@ -91,10 +98,12 @@ extension VideoConversionEngine {
         }
 
         let preservesHDR = sourceIsHDR && videoCodecType == .hevc
+        let preservesTenBit = sourceIsTenBit && videoCodecType == .hevc
         let targetFPS = outputSettings.frameRate.flatMap { $0 > 0 ? $0 : nil }
+        let sourceFPS: Double? = nominalFrameRate > 0 ? Double(nominalFrameRate) : nil
         let effectiveFPS = Double(targetFPS ?? 0) > 0
             ? Double(targetFPS!)
-            : (nominalFrameRate > 0 ? Double(nominalFrameRate) : 30.0)
+            : (sourceFPS ?? 30.0)
         let usesVideoComposition = targetFPS != nil
 
         let orientedSize = computeOrientedSize(
@@ -114,7 +123,13 @@ extension VideoConversionEngine {
             effectiveFPS: effectiveFPS,
             outputSettings: outputSettings,
             preservesHDR: preservesHDR,
-            sourceFormatDescriptions: formatDescriptions
+            preservesTenBit: preservesTenBit,
+            sourceFormatDescriptions: formatDescriptions,
+            sourceWidth: Int(renderBasisSize.width.rounded()),
+            sourceHeight: Int(renderBasisSize.height.rounded()),
+            sourceFPS: sourceFPS,
+            sourceBitRateBps: estimatedDataRate > 0 ? Double(estimatedDataRate) : nil,
+            sourceCodecTier: sourceCodecTier
         )
 
         let audioFormatDescriptions: [CMFormatDescription]
@@ -128,15 +143,15 @@ extension VideoConversionEngine {
             outputFileType: outputFileType,
             sourceFormatDescriptions: audioFormatDescriptions
         )
-        let audioWriterSettings: [String: Any]?
+        let audioWriterConfig: (writerSettings: [String: Any], readerPCMSettings: [String: Any])?
         if audioTrack != nil && !usesAudioPassthrough {
-            audioWriterSettings = makeIOSAudioWriterSettings(
+            audioWriterConfig = makeIOSAudioWriterSettings(
                 outputSettings: outputSettings,
                 outputFileType: outputFileType,
                 sourceFormatDescriptions: audioFormatDescriptions
             )
         } else {
-            audioWriterSettings = nil
+            audioWriterConfig = nil
         }
 
         let reader: AVAssetReader
@@ -149,7 +164,7 @@ extension VideoConversionEngine {
         }
         writer.shouldOptimizeForNetworkUse = outputSettings.containerFormat.supportsFastStart
 
-        let readerPixelFormat: OSType = preservesHDR
+        let readerPixelFormat: OSType = preservesTenBit
             ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
             : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         let readerVideoSettings: [String: Any] = [
@@ -233,17 +248,16 @@ extension VideoConversionEngine {
                     audioReaderOutput = aOutput
                     audioWriterInput = aInput
                 }
-            } else if let audioWriterSettings {
-                let pcmSettings: [String: Any] = [
-                    AVFormatIDKey: kAudioFormatLinearPCM,
-                    AVLinearPCMBitDepthKey: 16,
-                    AVLinearPCMIsFloatKey: false,
-                    AVLinearPCMIsBigEndianKey: false,
-                    AVLinearPCMIsNonInterleaved: false
-                ]
-                let aOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: pcmSettings)
+            } else if let audioWriterConfig {
+                let aOutput = AVAssetReaderTrackOutput(
+                    track: audioTrack,
+                    outputSettings: audioWriterConfig.readerPCMSettings
+                )
                 aOutput.alwaysCopiesSampleData = false
-                let aInput = AVAssetWriterInput(mediaType: .audio, outputSettings: audioWriterSettings)
+                let aInput = AVAssetWriterInput(
+                    mediaType: .audio,
+                    outputSettings: audioWriterConfig.writerSettings
+                )
                 aInput.expectsMediaDataInRealTime = false
 
                 if reader.canAdd(aOutput) && writer.canAdd(aInput) {
@@ -329,10 +343,10 @@ extension VideoConversionEngine {
             gifPlaybackSpeed: nil,
             videoQuality: .best,
             videoBitRateKbps: nil,
-            audioCodecCandidates: ["aac_at"],
+            audioCodecCandidates: [],
             audioChannels: nil,
             sampleRate: nil,
-            audioBitRateKbps: 256
+            audioBitRateKbps: nil
         )
 
         do {
@@ -351,14 +365,44 @@ extension VideoConversionEngine {
         }
     }
 
+    nonisolated private static func canStreamCopyIOSVideo(
+        _ descriptions: [CMFormatDescription],
+        to outputFileType: AVFileType
+    ) -> Bool {
+        guard let first = descriptions.first else { return false }
+        let subType = CMFormatDescriptionGetMediaSubType(first)
+        switch outputFileType {
+        case .mp4:
+            return subType == kCMVideoCodecType_H264
+                || subType == kCMVideoCodecType_HEVC
+                || subType == kCMVideoCodecType_AV1
+                || subType == kCMVideoCodecType_VP9
+                || subType == kCMVideoCodecType_MPEG4Video
+        case .mov:
+            return subType == kCMVideoCodecType_H264
+                || subType == kCMVideoCodecType_HEVC
+                || subType == kCMVideoCodecType_AppleProRes422
+                || subType == kCMVideoCodecType_AppleProRes422HQ
+                || subType == kCMVideoCodecType_AppleProRes422LT
+                || subType == kCMVideoCodecType_AppleProRes422Proxy
+                || subType == kCMVideoCodecType_AppleProRes4444
+                || subType == kCMVideoCodecType_MPEG4Video
+        case .m4v:
+            return subType == kCMVideoCodecType_H264
+                || subType == kCMVideoCodecType_MPEG4Video
+        default:
+            return false
+        }
+    }
+
     nonisolated private static func resolveIOSNativeVideoCodecType(
         for settings: VideoOutputSettings,
         outputFileType: AVFileType,
-        sourceIsHDR: Bool
+        sourceIsTenBitOrHDR: Bool
     ) -> AVVideoCodecType? {
         if settings.videoCodecCandidates.isEmpty {
-            // Preserve 10-bit HDR automatically on Auto re-encodes when the container supports HEVC.
-            if sourceIsHDR && (outputFileType == .mp4 || outputFileType == .mov) {
+            // Preserve 10-bit / HDR automatically on Auto re-encodes when the container supports HEVC.
+            if sourceIsTenBitOrHDR && (outputFileType == .mp4 || outputFileType == .mov) {
                 return .hevc
             }
             return .h264
@@ -438,6 +482,25 @@ extension VideoConversionEngine {
         return false
     }
 
+    nonisolated private static func isTenBitFormatDescriptions(_ descriptions: [CMFormatDescription]) -> Bool {
+        for desc in descriptions {
+            let subType = CMFormatDescriptionGetMediaSubType(desc)
+            if subType == kCMVideoCodecType_AppleProRes422
+                || subType == kCMVideoCodecType_AppleProRes422HQ
+                || subType == kCMVideoCodecType_AppleProRes422LT
+                || subType == kCMVideoCodecType_AppleProRes422Proxy
+                || subType == kCMVideoCodecType_AppleProRes4444 {
+                return true
+            }
+            if let extensions = CMFormatDescriptionGetExtensions(desc) as? [String: Any],
+               let bitsPerComponent = extensions[kCMFormatDescriptionExtension_BitsPerComponent as String] as? Int,
+               bitsPerComponent >= 10 {
+                return true
+            }
+        }
+        return false
+    }
+
     nonisolated private static func computeOrientedSize(
         naturalSize: CGSize,
         preferredTransform: CGAffineTransform
@@ -482,6 +545,20 @@ extension VideoConversionEngine {
         return oriented.concatenating(CGAffineTransform(scaleX: scaleX, y: scaleY))
     }
 
+    nonisolated private static func sourceVideoCodecTier(
+        from descriptions: [CMFormatDescription]
+    ) -> FFmpegVideoEncodingSupport.SourceVideoCodecTier {
+        guard let first = descriptions.first else { return .h264OrLegacy }
+        switch CMFormatDescriptionGetMediaSubType(first) {
+        case kCMVideoCodecType_AV1:
+            return .av1
+        case kCMVideoCodecType_HEVC, kCMVideoCodecType_VP9:
+            return .hevcOrVP9
+        default:
+            return .h264OrLegacy
+        }
+    }
+
     nonisolated private static func makeIOSVideoWriterSettings(
         codecType: AVVideoCodecType,
         width: Int,
@@ -489,7 +566,13 @@ extension VideoConversionEngine {
         effectiveFPS: Double,
         outputSettings: VideoOutputSettings,
         preservesHDR: Bool,
-        sourceFormatDescriptions: [CMFormatDescription]
+        preservesTenBit: Bool,
+        sourceFormatDescriptions: [CMFormatDescription],
+        sourceWidth: Int?,
+        sourceHeight: Int?,
+        sourceFPS: Double?,
+        sourceBitRateBps: Double?,
+        sourceCodecTier: FFmpegVideoEncodingSupport.SourceVideoCodecTier
     ) -> [String: Any] {
         var settings: [String: Any] = [
             AVVideoCodecKey: codecType,
@@ -505,20 +588,34 @@ extension VideoConversionEngine {
             || codecType == .proRes4444
 
         if !isProRes {
-            var compression: [String: Any] = [:]
+            var compression: [String: Any] = [
+                AVVideoAllowFrameReorderingKey: true,
+                AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded()))
+            ]
             if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
                 compression[AVVideoAverageBitRateKey] = explicitKbps * 1000
             } else {
-                compression[AVVideoAverageBitRateKey] = recommendedIOSVideoBitRate(
-                    codecType: codecType,
-                    width: width,
-                    height: height,
-                    effectiveFPS: effectiveFPS,
-                    quality: outputSettings.videoQuality
+                let kbps = FFmpegVideoEncodingSupport.recommendedIOSHardwareBitRateKbps(
+                    isHEVC: codecType == .hevc,
+                    outputWidth: width,
+                    outputHeight: height,
+                    outputFPS: effectiveFPS,
+                    quality: outputSettings.videoQuality,
+                    preservesHDR: preservesHDR,
+                    sourceWidth: sourceWidth,
+                    sourceHeight: sourceHeight,
+                    sourceFPS: sourceFPS,
+                    sourceBitRateBps: sourceBitRateBps,
+                    sourceCodecTier: sourceCodecTier
                 )
+                compression[AVVideoAverageBitRateKey] = kbps * 1000
             }
             if codecType == .h264 {
                 compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel
+            } else if codecType == .hevc {
+                compression[AVVideoProfileLevelKey] = preservesTenBit
+                    ? (kVTProfileLevel_HEVC_Main10_AutoLevel as String)
+                    : (kVTProfileLevel_HEVC_Main_AutoLevel as String)
             }
             settings[AVVideoCompressionPropertiesKey] = compression
         }
@@ -547,44 +644,16 @@ extension VideoConversionEngine {
         return settings
     }
 
-    nonisolated private static func recommendedIOSVideoBitRate(
-        codecType: AVVideoCodecType,
-        width: Int,
-        height: Int,
-        effectiveFPS: Double,
-        quality: VideoQualityPreset
-    ) -> Int {
-        let base1080p30Kbps: Double
-        if codecType == .hevc {
-            switch quality {
-            case .best: base1080p30Kbps = 14_000
-            case .high: base1080p30Kbps = 9_000
-            case .balanced: base1080p30Kbps = 5_500
-            case .compact: base1080p30Kbps = 2_800
-            }
-        } else {
-            switch quality {
-            case .best: base1080p30Kbps = 18_000
-            case .high: base1080p30Kbps = 12_000
-            case .balanced: base1080p30Kbps = 7_500
-            case .compact: base1080p30Kbps = 3_800
-            }
-        }
-
-        let pixelRatio = Double(max(1, width * height)) / Double(1920 * 1080)
-        let resolutionFactor = min(max(pixelRatio, 0.35), 10.0)
-        let normalizedFPS = (effectiveFPS.isFinite && effectiveFPS > 0) ? effectiveFPS : 30.0
-        let fpsFactor = min(max(pow(normalizedFPS / 30.0, 0.75), 0.75), 2.8)
-        return Int((base1080p30Kbps * resolutionFactor * fpsFactor).rounded()) * 1000
-    }
-
     nonisolated private static func makeIOSAudioWriterSettings(
         outputSettings: VideoOutputSettings,
         outputFileType: AVFileType,
         sourceFormatDescriptions: [CMFormatDescription]
-    ) -> [String: Any] {
+    ) -> (writerSettings: [String: Any], readerPCMSettings: [String: Any]) {
         var sourceSampleRate: Double = 48_000
         var sourceChannels: Int = 2
+        var sourceBitDepth: Int = 16
+        var sourceIsFloat = false
+        var sourceIsLossless = false
         if let desc = sourceFormatDescriptions.first,
            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
             if asbd.mSampleRate > 0 {
@@ -593,47 +662,90 @@ extension VideoConversionEngine {
             if asbd.mChannelsPerFrame > 0 {
                 sourceChannels = Int(asbd.mChannelsPerFrame)
             }
+            if asbd.mBitsPerChannel > 0 {
+                sourceBitDepth = Int(asbd.mBitsPerChannel)
+            }
+            sourceIsFloat = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
+            sourceIsLossless = asbd.mFormatID == kAudioFormatAppleLossless
+                || asbd.mFormatID == kAudioFormatLinearPCM
+                || asbd.mFormatID == kAudioFormatFLAC
         }
 
-        let channels = max(1, min(outputSettings.audioChannels ?? sourceChannels, 2))
+        let channels = max(1, min(outputSettings.audioChannels ?? sourceChannels, 8))
         let requestedSampleRate = outputSettings.sampleRate.map(Double.init) ?? sourceSampleRate
         let candidates = outputSettings.audioCodecCandidates.map { $0.lowercased() }
+        let prefersAutoLossless = candidates.isEmpty
+            && outputSettings.audioBitRateKbps == nil
+            && sourceIsLossless
+            && (outputFileType == .mp4 || outputFileType == .mov || outputFileType == .m4v)
 
-        if candidates.contains("alac") {
-            return [
+        if candidates.contains("alac") || prefersAutoLossless {
+            let alacBitDepth = sourceBitDepth > 16 ? 24 : 16
+            let writerSettings: [String: Any] = [
                 AVFormatIDKey: kAudioFormatAppleLossless,
                 AVSampleRateKey: requestedSampleRate,
                 AVNumberOfChannelsKey: channels,
-                AVEncoderBitDepthHintKey: 16
+                AVEncoderBitDepthHintKey: alacBitDepth
             ]
-        }
-
-        if outputFileType == .mov, candidates.contains(where: { $0.hasPrefix("pcm_") }) {
-            return [
+            let readerPCMSettings: [String: Any] = [
                 AVFormatIDKey: kAudioFormatLinearPCM,
-                AVSampleRateKey: requestedSampleRate,
-                AVNumberOfChannelsKey: channels,
-                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMBitDepthKey: alacBitDepth,
                 AVLinearPCMIsFloatKey: false,
                 AVLinearPCMIsBigEndianKey: false,
                 AVLinearPCMIsNonInterleaved: false
             ]
+            return (writerSettings, readerPCMSettings)
+        }
+
+        if outputFileType == .mov, candidates.contains(where: { $0.hasPrefix("pcm_") }) {
+            let wantsFloat32 = candidates.contains(where: { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") })
+                || (sourceIsFloat && sourceBitDepth >= 32)
+            let pcmBitDepth = wantsFloat32 ? 32 : (sourceBitDepth > 16 ? 24 : 16)
+            let pcmSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: requestedSampleRate,
+                AVNumberOfChannelsKey: channels,
+                AVLinearPCMBitDepthKey: pcmBitDepth,
+                AVLinearPCMIsFloatKey: wantsFloat32,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            let readerPCMSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVLinearPCMBitDepthKey: pcmBitDepth,
+                AVLinearPCMIsFloatKey: wantsFloat32,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            return (pcmSettings, readerPCMSettings)
         }
 
         let clampedAACRate = min(max(requestedSampleRate, 8_000), 48_000)
         let bitRateBps: Int
         if let explicitKbps = outputSettings.audioBitRateKbps, explicitKbps > 0 {
             bitRateBps = explicitKbps * 1000
+        } else if channels <= 1 {
+            bitRateBps = 192_000
+        } else if channels <= 2 {
+            bitRateBps = 320_000
         } else {
-            bitRateBps = channels <= 1 ? 160_000 : 256_000
+            bitRateBps = 512_000
         }
 
-        return [
+        let writerSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: clampedAACRate,
             AVNumberOfChannelsKey: channels,
             AVEncoderBitRateKey: bitRateBps
         ]
+        let readerPCMSettings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false
+        ]
+        return (writerSettings, readerPCMSettings)
     }
 }
 

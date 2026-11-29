@@ -371,7 +371,7 @@ extension ContentViewModel {
             if selectedVideoEncoder != .auto {
                 return true
             }
-            if selectedVideoQuality != .high {
+            if selectedVideoQuality != .best {
                 return true
             }
             if selectedResolution != .original || selectedFrameRate != .original {

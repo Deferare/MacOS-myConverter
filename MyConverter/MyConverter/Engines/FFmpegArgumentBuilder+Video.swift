@@ -278,7 +278,10 @@ extension FFmpegArgumentBuilder {
                 contentsOf: FFmpegVideoEncodingSupport.qualityArguments(
                     forVideoCodec: videoCodec,
                     preset: settings.videoQuality,
-                    preserveTenBitHDR: preservesTenBit
+                    preserveTenBitHDR: preservesTenBit,
+                    targetResolution: settings.resolution,
+                    targetFrameRate: settings.frameRate,
+                    sourceMetadata: sourceMetadata
                 )
             )
         }

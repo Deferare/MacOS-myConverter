@@ -111,9 +111,9 @@ enum FFmpegAudioEncodingSupport {
         case "aac":
             let bitrate: String
             if effectiveChannels <= 1 {
-                bitrate = "160k"
+                bitrate = "192k"
             } else if effectiveChannels <= 2 {
-                bitrate = "256k"
+                bitrate = "320k"
             } else {
                 bitrate = "512k"
             }
@@ -124,18 +124,18 @@ enum FFmpegAudioEncodingSupport {
         case "libopus", "opus":
             let bitrate: String
             if effectiveChannels <= 1 {
-                bitrate = "128k"
+                bitrate = "160k"
             } else if effectiveChannels <= 2 {
-                bitrate = "192k"
+                bitrate = "256k"
             } else if effectiveChannels <= 6 {
-                bitrate = "384k"
+                bitrate = "448k"
             } else {
                 bitrate = "512k"
             }
             return ["-vbr", "on", "-compression_level", "10", "-b:a", bitrate]
         case "libvorbis":
-            // Vorbis quality 7 (~224 kbps VBR stereo; scales automatically with channels).
-            return ["-q:a", "7"]
+            // Vorbis quality 8 (~256 kbps VBR stereo; scales automatically with channels).
+            return ["-q:a", "8"]
         case "ac3", "eac3":
             let bitrate = effectiveChannels >= 3 ? "640k" : "384k"
             return ["-b:a", bitrate]
