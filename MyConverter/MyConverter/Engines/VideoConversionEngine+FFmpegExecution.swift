@@ -56,9 +56,15 @@ extension VideoConversionEngine {
             return
         }
 
+        #if os(iOS)
+        let primaryToneMapMode: FFmpegArgumentBuilder.HDRToSDRToneMapMode = .none
+        let requiresToneMapFallbackCheck = false
+        #else
+        let primaryToneMapMode: FFmpegArgumentBuilder.HDRToSDRToneMapMode = .videoToolbox
         let requiresToneMapFallbackCheck = videoCodec?.lowercased() != "copy"
             && sourceMetadata?.isHDR == true
             && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
+        #endif
 
         let args = FFmpegArgumentBuilder.makeVideoArguments(
             inputURL: inputURL,
@@ -68,7 +74,7 @@ extension VideoConversionEngine {
             audioCodec: audioCodec,
             availableMuxers: availableMuxers,
             sourceMetadata: sourceMetadata,
-            toneMapMode: .videoToolbox
+            toneMapMode: primaryToneMapMode
         )
 
         var result = try await runFFmpegCommandWithProgress(

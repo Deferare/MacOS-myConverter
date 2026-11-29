@@ -7,6 +7,7 @@ extension EmbeddedFFmpegBridge {
     struct BridgeExecutionState: Sendable {
         var activeExecutionID: UUID?
         var activeWasCancelled = false
+        var didSendCancelSignal = false
         var executionThreadRawValue: UInt?
         var inputWriteDescriptor: Int32 = -1
         var hasInstalledSignalHandler = false
@@ -51,6 +52,24 @@ extension EmbeddedFFmpegBridge {
         rawValue.flatMap { pthread_t(bitPattern: $0) }
     }
 
+    nonisolated static func hasCustomSIGINTAction() -> Bool {
+        var action = sigaction()
+        guard sigaction(SIGINT, nil, &action) == 0 else {
+            return false
+        }
+        guard let handler = action.__sigaction_u.__sa_handler else {
+            return false
+        }
+        // SIG_DFL is 0 (nil), SIG_IGN is 1; only send SIGINT when FFmpeg's handler is installed.
+        let handlerAddress = unsafeBitCast(handler, to: Int.self)
+        return handlerAddress != 0 && handlerAddress != 1
+    }
+
+    nonisolated static func resetFFmpegCancellationGlobals() {
+        resolveMutableInt32Symbol("received_sigterm")?.pointee = 0
+        resolveMutableInt32Symbol("received_nb_signals")?.pointee = 0
+    }
+
     nonisolated static func cancelCurrentCommand() {
         cancelCommand(executionID: nil)
     }
@@ -71,6 +90,17 @@ extension EmbeddedFFmpegBridge {
                 executionState.activeWasCancelled = true
             }
 
+            // Directly trip FFmpeg's cancellation flags when resolvable so both `transcode()`
+            // and `decode_interrupt_cb()` abort immediately without risking `exit(123)`.
+            if let receivedSigterm = resolveMutableInt32Symbol("received_sigterm") {
+                receivedSigterm.pointee = SIGINT
+            }
+            if let receivedNbSignals = resolveMutableInt32Symbol("received_nb_signals") {
+                if receivedNbSignals.pointee < 2 {
+                    receivedNbSignals.pointee = 2
+                }
+            }
+
             let inputWriteDescriptor = executionState.inputWriteDescriptor
             if inputWriteDescriptor >= 0 {
                 let bytes = Array("q\n".utf8)
@@ -79,8 +109,13 @@ extension EmbeddedFFmpegBridge {
                 }
             }
 
-            if executionState.hasInstalledSignalHandler,
+            // Send SIGINT at most once per execution (repeating > 3 times triggers FFmpeg's hard `exit(123)`).
+            // Check live `sigaction` because `ffmpeg_main()` installs `sigterm_handler` internally even when
+            // `dlsym("term_init")` returns nil on statically linked iOS builds.
+            if !executionState.didSendCancelSignal,
+               (executionState.hasInstalledSignalHandler || hasCustomSIGINTAction()),
                let thread = executionThread(from: executionState.executionThreadRawValue) {
+                executionState.didSendCancelSignal = true
                 pthread_kill(thread, SIGINT)
             }
         }
@@ -91,15 +126,23 @@ extension EmbeddedFFmpegBridge {
 extension EmbeddedFFmpegBridge {
     typealias CVoidFunction = @convention(c) () -> Void
 
+    nonisolated private static func resolveRawSymbol(_ name: String) -> UnsafeMutableRawPointer? {
+        if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) {
+            return symbol
+        }
+        // RTLD_MAIN_ONLY (-5 on Darwin) as fallback for statically linked symbols in the main executable.
+        return dlsym(UnsafeMutableRawPointer(bitPattern: -5), name)
+    }
+
     nonisolated static func resolveMutableInt32Symbol(_ name: String) -> UnsafeMutablePointer<Int32>? {
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else {
+        guard let symbol = resolveRawSymbol(name) else {
             return nil
         }
         return symbol.assumingMemoryBound(to: Int32.self)
     }
 
     nonisolated static func resolveVoidFunction(_ name: String) -> CVoidFunction? {
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else {
+        guard let symbol = resolveRawSymbol(name) else {
             return nil
         }
         return unsafeBitCast(symbol, to: CVoidFunction.self)
@@ -135,17 +178,18 @@ extension EmbeddedFFmpegBridge {
 
     nonisolated static func consumeCompleteLines(from buffer: inout Data) -> [String] {
         var lines: [String] = []
-        let newline: UInt8 = 0x0A
+        let lineFeed: UInt8 = 0x0A
+        let carriageReturn: UInt8 = 0x0D
         var lineStart = buffer.startIndex
 
-        while let newlineIndex = buffer[lineStart...].firstIndex(of: newline) {
-            let lineData = buffer[lineStart..<newlineIndex]
+        while let delimiterIndex = buffer[lineStart...].firstIndex(where: { $0 == lineFeed || $0 == carriageReturn }) {
+            let lineData = buffer[lineStart..<delimiterIndex]
             let text = String(decoding: lineData, as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty {
                 lines.append(text)
             }
-            lineStart = buffer.index(after: newlineIndex)
+            lineStart = buffer.index(after: delimiterIndex)
         }
 
         if lineStart > buffer.startIndex {

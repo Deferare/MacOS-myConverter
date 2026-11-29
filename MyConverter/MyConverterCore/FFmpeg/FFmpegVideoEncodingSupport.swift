@@ -21,6 +21,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let colorTransfer: String?
     let width: Int?
     let height: Int?
+    let frameRate: Double?
 
     nonisolated init(
         videoCodec: String? = nil,
@@ -33,7 +34,8 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         colorPrimaries: String? = nil,
         colorTransfer: String? = nil,
         width: Int? = nil,
-        height: Int? = nil
+        height: Int? = nil,
+        frameRate: Double? = nil
     ) {
         self.videoCodec = videoCodec
         self.audioCodec = audioCodec
@@ -46,6 +48,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.colorTransfer = colorTransfer
         self.width = width
         self.height = height
+        self.frameRate = frameRate
     }
 
     nonisolated var isHDR: Bool {
@@ -95,6 +98,7 @@ enum FFmpegVideoEncodingSupport {
         var colorTransfer: String?
         var width: Int?
         var height: Int?
+        var frameRate: Double?
 
         let lines = probeOutput.split(whereSeparator: \.isNewline)
         for rawLine in lines {
@@ -147,10 +151,12 @@ enum FFmpegVideoEncodingSupport {
                     }
                 }
                 for segment in segments.dropFirst(2) {
-                    if let dims = parseDimensionsToken(in: segment) {
+                    if width == nil, let dims = parseDimensionsToken(in: segment) {
                         width = dims.width
                         height = dims.height
-                        break
+                    }
+                    if frameRate == nil, let fps = parseFrameRateToken(in: segment) {
+                        frameRate = fps
                     }
                 }
             } else if audioCodec == nil, let audioRange = line.range(of: "Audio: ") {
@@ -184,7 +190,8 @@ enum FFmpegVideoEncodingSupport {
             colorPrimaries: colorPrimaries,
             colorTransfer: colorTransfer,
             width: width,
-            height: height
+            height: height,
+            frameRate: frameRate
         )
     }
 
@@ -285,7 +292,11 @@ enum FFmpegVideoEncodingSupport {
             case .high, .balanced: profile = "standard"
             case .compact: profile = "lt"
             }
+            #if os(iOS)
+            return ["-profile:v", profile]
+            #else
             return ["-allow_sw", "1", "-profile:v", profile]
+            #endif
         }
 
         if codec == "prores_ks" || codec == "prores_aw" || codec == "prores" {
@@ -299,6 +310,27 @@ enum FFmpegVideoEncodingSupport {
         }
 
         if codec.hasSuffix("_videotoolbox") {
+            #if os(iOS)
+            // iOS/iPadOS VideoToolbox does not support macOS-only `-allow_sw` or `-q:v` constant quality mode;
+            // use hardware-supported average bitrate (`-b:v`) tiers instead.
+            let targetBitRate: String
+            if codec == "hevc_videotoolbox" {
+                switch preset {
+                case .best: targetBitRate = "12000k"
+                case .high: targetBitRate = "8000k"
+                case .balanced: targetBitRate = "5000k"
+                case .compact: targetBitRate = "2500k"
+                }
+            } else {
+                switch preset {
+                case .best: targetBitRate = "16000k"
+                case .high: targetBitRate = "10000k"
+                case .balanced: targetBitRate = "6000k"
+                case .compact: targetBitRate = "3000k"
+                }
+            }
+            var flags = ["-b:v", targetBitRate]
+            #else
             let qValue: Int
             switch preset {
             case .best: qValue = 88
@@ -307,6 +339,7 @@ enum FFmpegVideoEncodingSupport {
             case .compact: qValue = 52
             }
             var flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
+            #endif
             if codec == "h264_videotoolbox" {
                 flags.append(contentsOf: ["-profile:v", "high"])
             } else if codec == "hevc_videotoolbox" {
@@ -386,7 +419,11 @@ enum FFmpegVideoEncodingSupport {
             return ["-row-mt", "1", "-cpu-used", "2"]
         }
         guard codec.hasSuffix("_videotoolbox") else { return [] }
+        #if os(iOS)
+        var flags: [String] = []
+        #else
         var flags = ["-allow_sw", "1"]
+        #endif
         if codec == "h264_videotoolbox" {
             flags.append(contentsOf: ["-profile:v", "high"])
         } else if codec == "hevc_videotoolbox" {
@@ -569,6 +606,18 @@ enum FFmpegVideoEncodingSupport {
             return (w, h)
         }
         return nil
+    }
+
+    nonisolated private static func parseFrameRateToken(in segment: String) -> Double? {
+        let tokens = segment.split(whereSeparator: \.isWhitespace)
+        guard tokens.count >= 2,
+              tokens[1].lowercased().hasPrefix("fps"),
+              let fps = Double(tokens[0]),
+              fps.isFinite,
+              fps > 0 else {
+            return nil
+        }
+        return fps
     }
 
     nonisolated private static func parseAudioChannelCount(from segment: String) -> Int? {

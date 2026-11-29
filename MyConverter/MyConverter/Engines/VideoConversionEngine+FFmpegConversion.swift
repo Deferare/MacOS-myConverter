@@ -138,6 +138,42 @@ extension VideoConversionEngine {
             }
             candidatePairs.append(contentsOf: codecPairs(videoCodecs: videoCodecs, audioCodecs: effectiveAudioCodecs))
 
+            #if os(iOS)
+            // Bundled iOS FFmpeg-iOS lacks a software AV1 decoder (`libdav1d`), so when re-encoding an AV1
+            // source (e.g., to MPEG-4, GIF, MKV), decode it first with native iOS hardware AVFoundation.
+            var effectiveInputURL = stagedInputURL
+            var effectiveSourceMetadata = sourceMetadata
+            var intermediateAV1URL: URL?
+            let needsVideoDecode = candidatePairs.first?.video != "copy"
+            if needsVideoDecode && sourceMetadata?.videoCodec?.lowercased() == "av1" {
+                if let transcodedURL = try await transcodeIOSAV1SourceToIntermediateHEVC(
+                    inputURL: stagedInputURL,
+                    outputSettings: outputSettings,
+                    inputDurationSeconds: inputDurationSeconds,
+                    onProgress: { progress in
+                        await onProgress(progress * 0.5)
+                    }
+                ) {
+                    intermediateAV1URL = transcodedURL
+                    effectiveInputURL = transcodedURL
+                    effectiveSourceMetadata = await probeSourceStreamMetadata(
+                        runtime: runtime,
+                        inputURL: transcodedURL
+                    ) ?? sourceMetadata
+                }
+            }
+            defer {
+                if let intermediateAV1URL {
+                    try? OutputPathUtilities.removeFileIfExists(at: intermediateAV1URL)
+                }
+            }
+            let usesIntermediateAV1Stage = intermediateAV1URL != nil
+            #else
+            let effectiveInputURL = stagedInputURL
+            let effectiveSourceMetadata = sourceMetadata
+            let usesIntermediateAV1Stage = false
+            #endif
+
             try await performFFmpegAttempts(
                 codecPairs: candidatePairs,
                 outputURL: outputURL,
@@ -169,15 +205,21 @@ extension VideoConversionEngine {
 
                     try await runFFmpeg(
                         runtime: runtime,
-                        inputURL: stagedInputURL,
+                        inputURL: effectiveInputURL,
                         outputURL: outputURL,
                         outputSettings: effectiveSettings,
                         videoCodec: videoCodec,
                         audioCodec: audioCodec,
                         availableMuxers: introspection.muxers,
-                        sourceMetadata: sourceMetadata,
+                        sourceMetadata: effectiveSourceMetadata,
                         inputDurationSeconds: inputDurationSeconds,
-                        onProgress: onProgress
+                        onProgress: { progress in
+                            if usesIntermediateAV1Stage {
+                                await onProgress(0.5 + (progress * 0.5))
+                            } else {
+                                await onProgress(progress)
+                            }
+                        }
                     )
                 },
                 fallbackErrorMessage: "No supported video/audio encoder combination found."

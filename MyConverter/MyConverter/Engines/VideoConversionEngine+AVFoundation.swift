@@ -301,6 +301,19 @@ extension VideoConversionEngine {
             )
         }
 
+        #if os(iOS)
+        if let nativeConverted = try await attemptIOSNativeAVAssetTranscode(
+            inputURL: inputURL,
+            outputURL: outputURL,
+            outputSettings: outputSettings,
+            inputDurationSeconds: effectiveDurationSeconds,
+            preparedSourceContext: preparedSourceContext,
+            onProgress: onProgress
+        ) {
+            return nativeConverted
+        }
+        #endif
+
         if let converted = try await attemptFFmpegConversion(
             inputURL: inputURL,
             outputURL: outputURL,

@@ -133,6 +133,18 @@ extension OutputPathUtilities {
                     from: sourceURL,
                     to: coordinatedDestinationURL
                 )
+            } catch where !isFileExistsError(error) {
+                // External iOS File Providers (iCloud Drive, SMB, USB, third-party storage) may reject
+                // cross-container `moveItem` or hidden dotfile staging with non-EXDEV errors; fall back
+                // to a direct coordinated copy and remove the temporary working file afterward.
+                let fallbackURL = uniqueNonCollidingDestinationURL(for: coordinatedDestinationURL)
+                do {
+                    try FileManager.default.copyItem(at: sourceURL, to: fallbackURL)
+                    try? FileManager.default.removeItem(at: sourceURL)
+                    committedURL = fallbackURL
+                } catch {
+                    fileOperationError = error
+                }
             } catch {
                 fileOperationError = error
             }

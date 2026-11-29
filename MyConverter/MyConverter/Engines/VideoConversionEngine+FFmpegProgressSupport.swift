@@ -40,6 +40,7 @@ extension VideoConversionEngine {
                 }
 
                 if line == "progress=end" {
+                    guard current.lastReportedProgress > 0 else { return nil }
                     return nextEmittedProgress(0.99, force: true, state: &current)
                 }
 
@@ -159,6 +160,14 @@ extension VideoConversionEngine {
 
         if let seconds = parseFFmpegProgressTimeValue(from: line, key: "out_time_ms=") {
             return seconds
+        }
+
+        if let timeRange = line.range(of: "time=") {
+            let remaining = line[timeRange.upperBound...]
+            let token = remaining.prefix(while: { !$0.isWhitespace })
+            if !token.isEmpty {
+                return parseFFmpegTimestampSeconds(String(token))
+            }
         }
 
         return nil

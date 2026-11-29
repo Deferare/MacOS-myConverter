@@ -92,7 +92,10 @@ extension FFmpegArgumentBuilder {
                 args.append(contentsOf: ["-tag:v", "hvc1"])
             }
         } else {
-            let requiresYUV420P = shouldForceYUV420P(videoCodec: videoCodec)
+            let requiresYUV420P = shouldForceYUV420P(
+                videoCodec: videoCodec,
+                preservesTenBit: preservesTenBit
+            )
             appendVideoEncodingArguments(
                 &args,
                 settings: settings,
@@ -137,10 +140,14 @@ extension FFmpegArgumentBuilder {
                 if preservesTenBit,
                    let tenBitPixFmt = FFmpegVideoEncodingSupport.tenBitHDRPixelFormat(forVideoCodec: videoCodec) {
                     args.append(contentsOf: ["-pix_fmt", tenBitPixFmt])
-                } else if shouldForceYUV420P(videoCodec: videoCodec) {
+                } else if shouldForceYUV420P(videoCodec: videoCodec, preservesTenBit: preservesTenBit) {
                     args.append(contentsOf: ["-pix_fmt", "yuv420p"])
                 }
-                appendSDRColorMetadataArguments(&args, sourceMetadata: sourceMetadata)
+                let normalizedCodec = videoCodec?.lowercased()
+                let isLegacyMPEGCodec = normalizedCodec == "mpeg4" || normalizedCodec == "mpeg2video"
+                if !sourceIsHDR && !isLegacyMPEGCodec {
+                    appendSDRColorMetadataArguments(&args, sourceMetadata: sourceMetadata)
+                }
             }
         }
 
@@ -156,8 +163,14 @@ extension FFmpegArgumentBuilder {
         return args
     }
 
-    nonisolated private static func shouldForceYUV420P(videoCodec: String?) -> Bool {
+    nonisolated private static func shouldForceYUV420P(
+        videoCodec: String?,
+        preservesTenBit: Bool = false
+    ) -> Bool {
         guard let codec = videoCodec?.lowercased() else { return true }
+        if codec == "hevc_videotoolbox" && !preservesTenBit {
+            return true
+        }
         return !highBitDepthOrAlphaCapableCodecs.contains(codec)
     }
 
@@ -237,8 +250,15 @@ extension FFmpegArgumentBuilder {
             }
         }
 
+        let normalizedCodec = videoCodec?.lowercased()
+        let requiresStandardCFR = normalizedCodec == "mpeg4" || normalizedCodec == "mpeg2video"
         if let fps = settings.frameRate, fps > 0 {
             filterParts.append("fps=\(fps)")
+        } else if requiresStandardCFR {
+            // MPEG-4 Part 2 rejects timebase denominators > 65535 (common in iPhone VFR MOV/MP4),
+            // and MPEG-2 strictly requires standard broadcast frame rates.
+            let targetFPS = resolvedLegacyMPEGFrameRate(from: sourceMetadata?.frameRate)
+            filterParts.append("fps=\(targetFPS)")
         }
 
         if !filterParts.isEmpty {
@@ -263,10 +283,18 @@ extension FFmpegArgumentBuilder {
             )
         }
 
-        let codecUsesHEVC = videoCodec?.lowercased() == "hevc_videotoolbox" || videoCodec?.lowercased() == "libx265"
+        let codecUsesHEVC = normalizedCodec == "hevc_videotoolbox" || normalizedCodec == "libx265"
         if (settings.useHEVCTag || codecUsesHEVC) && settings.containerFormat.supportsHEVCTag {
             args.append(contentsOf: ["-tag:v", "hvc1"])
         }
+    }
+
+    nonisolated private static func resolvedLegacyMPEGFrameRate(from sourceFPS: Double?) -> Int {
+        guard let sourceFPS, sourceFPS.isFinite, sourceFPS > 0 else {
+            return 30
+        }
+        let standardRates = [24, 25, 30, 50, 60]
+        return standardRates.min(by: { abs(Double($0) - sourceFPS) < abs(Double($1) - sourceFPS) }) ?? 30
     }
 
     nonisolated private static func appendVideoAudioEncodingArguments(
