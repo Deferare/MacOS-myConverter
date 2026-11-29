@@ -50,6 +50,10 @@ extension FFmpegArgumentBuilder {
         let preservesHDR = !isVideoStreamCopy
             && sourceIsHDR
             && FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
+        let preservesTenBit = !isVideoStreamCopy
+            && (preservesHDR
+                || (sourceMetadata?.isTenBit == true
+                    && FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)))
         let effectiveToneMapMode: HDRToSDRToneMapMode = (!isVideoStreamCopy && sourceIsHDR && !preservesHDR)
             ? toneMapMode
             : .none
@@ -95,7 +99,7 @@ extension FFmpegArgumentBuilder {
                 videoCodec: videoCodec,
                 requiresYUV420P: requiresYUV420P,
                 sourceMetadata: sourceMetadata,
-                preservesHDR: preservesHDR,
+                preservesTenBit: preservesTenBit,
                 toneMapMode: effectiveToneMapMode
             )
         }
@@ -129,7 +133,10 @@ extension FFmpegArgumentBuilder {
                     "-colorspace", "bt709"
                 ])
             } else {
-                if shouldForceYUV420P(videoCodec: videoCodec) {
+                if preservesTenBit,
+                   let tenBitPixFmt = FFmpegVideoEncodingSupport.tenBitHDRPixelFormat(forVideoCodec: videoCodec) {
+                    args.append(contentsOf: ["-pix_fmt", tenBitPixFmt])
+                } else if shouldForceYUV420P(videoCodec: videoCodec) {
                     args.append(contentsOf: ["-pix_fmt", "yuv420p"])
                 }
                 appendSDRColorMetadataArguments(&args, sourceMetadata: sourceMetadata)
@@ -189,7 +196,7 @@ extension FFmpegArgumentBuilder {
         videoCodec: String?,
         requiresYUV420P: Bool,
         sourceMetadata: FFmpegSourceStreamMetadata?,
-        preservesHDR: Bool,
+        preservesTenBit: Bool,
         toneMapMode: HDRToSDRToneMapMode
     ) {
         var filterParts: [String] = []
@@ -236,7 +243,7 @@ extension FFmpegArgumentBuilder {
             args.append(
                 contentsOf: FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                     forVideoCodec: videoCodec,
-                    preserveTenBitHDR: preservesHDR
+                    preserveTenBitHDR: preservesTenBit
                 )
             )
         } else {
@@ -244,7 +251,7 @@ extension FFmpegArgumentBuilder {
                 contentsOf: FFmpegVideoEncodingSupport.qualityArguments(
                     forVideoCodec: videoCodec,
                     preset: settings.videoQuality,
-                    preserveTenBitHDR: preservesHDR
+                    preserveTenBitHDR: preservesTenBit
                 )
             )
         }

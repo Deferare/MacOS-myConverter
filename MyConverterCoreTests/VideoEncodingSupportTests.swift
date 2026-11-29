@@ -17,6 +17,7 @@ final class VideoEncodingSupportTests: XCTestCase {
         XCTAssertEqual(metadata.audioSampleFormat, "fltp")
         XCTAssertEqual(metadata.audioChannelCount, 6)
         XCTAssertEqual(metadata.pixelFormat, "yuv420p10le")
+        XCTAssertTrue(metadata.isTenBit)
         XCTAssertEqual(metadata.colorSpace, "bt2020nc")
         XCTAssertEqual(metadata.colorPrimaries, "bt2020")
         XCTAssertEqual(metadata.colorTransfer, "arib-std-b67")

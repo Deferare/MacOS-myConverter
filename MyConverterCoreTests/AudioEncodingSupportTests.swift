@@ -227,6 +227,9 @@ final class AudioEncodingSupportTests: XCTestCase {
             ),
             wavCandidates
         )
+        XCTAssertTrue(FFmpegAudioEncodingSupport.isLosslessAudioCodec("flac"))
+        XCTAssertTrue(FFmpegAudioEncodingSupport.isLosslessAudioCodec("pcm_s24le"))
+        XCTAssertFalse(FFmpegAudioEncodingSupport.isLosslessAudioCodec("aac"))
     }
 
     func testFFmpegExecutionBudgetComputesPerWorkerThreadsOnlyWhenParallel() {

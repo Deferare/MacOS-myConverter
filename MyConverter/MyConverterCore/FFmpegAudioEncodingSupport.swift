@@ -196,6 +196,13 @@ enum FFmpegAudioEncodingSupport {
         "tta"
     ]
 
+    nonisolated static func isLosslessAudioCodec(_ codec: String?) -> Bool {
+        guard let normalized = codec?.lowercased(), !normalized.isEmpty else {
+            return false
+        }
+        return losslessAudioCodecs.contains(normalized) || normalized.hasPrefix("pcm_")
+    }
+
     nonisolated static func prioritizedPCMCodecs(
         from candidates: [String],
         sourceAudioCodec: String?,
@@ -205,10 +212,10 @@ enum FFmpegAudioEncodingSupport {
               candidates.allSatisfy({ $0.lowercased().hasPrefix("pcm_") }) else {
             return candidates
         }
-        guard let codec = sourceAudioCodec?.lowercased(),
-              losslessAudioCodecs.contains(codec) || codec.hasPrefix("pcm_") else {
+        guard isLosslessAudioCodec(sourceAudioCodec) else {
             return candidates
         }
+        let codec = sourceAudioCodec?.lowercased() ?? ""
 
         let sampleFormat = sourceSampleFormat?.lowercased() ?? ""
         let targetBitPrefix: String?

@@ -64,10 +64,11 @@ extension VideoConversionEngine {
                 availableMuxers: introspection.muxers
             )
 
+            let prefersHighBitDepthVideo = sourceMetadata?.isHDR == true || sourceMetadata?.isTenBit == true
             let autoFallbackVideoCodecs = defaultAutoVideoCodecCandidates(
                 for: outputSettings.containerFormat,
                 introspection: introspection,
-                preferHDR: sourceMetadata?.isHDR == true
+                preferHighBitDepth: prefersHighBitDepthVideo
             )
             let requestedVideoCodecs = outputSettings.videoCodecCandidates.isEmpty
                 ? autoFallbackVideoCodecs
@@ -78,12 +79,18 @@ extension VideoConversionEngine {
                 allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticVideoCodec
             )
 
+            let prefersLosslessAudio = outputSettings.audioBitRateKbps == nil
+                && FFmpegAudioEncodingSupport.isLosslessAudioCodec(sourceMetadata?.audioCodec)
             let audioCodecs: [String?]
             if !outputSettings.containerFormat.supportsAudioTrack {
                 audioCodecs = [nil]
             } else {
                 let requestedAudioCodecs = outputSettings.audioCodecCandidates.isEmpty
-                    ? defaultAutoAudioCodecCandidates(for: outputSettings.containerFormat, introspection: introspection)
+                    ? defaultAutoAudioCodecCandidates(
+                        for: outputSettings.containerFormat,
+                        introspection: introspection,
+                        preferLossless: prefersLosslessAudio
+                    )
                     : outputSettings.audioCodecCandidates
                 let availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
                 audioCodecs = codecCandidates(
@@ -104,6 +111,7 @@ extension VideoConversionEngine {
                     && outputSettings.resolution == nil
                     && outputSettings.frameRate == nil
                     && outputSettings.videoBitRateKbps == nil
+                    && (outputSettings.videoQuality == .best || outputSettings.videoQuality == .high)
                     && !outputSettings.containerFormat.usesGIFPalettePipeline)
             let allowsAudioCopy = outputSettings.containerFormat.supportsAudioTrack
                 && outputSettings.audioCodecCandidates.isEmpty
@@ -189,10 +197,6 @@ extension VideoConversionEngine {
         try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
         try await withStagedFFmpegInput(for: inputURL) { stagedInputURL in
-            let requestedAudioCodecs = outputSettings.audioCodecCandidates.isEmpty
-                ? defaultAutoAudioCodecCandidates(for: outputSettings.containerFormat, introspection: introspection)
-                : outputSettings.audioCodecCandidates
-            var availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
             let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
                 preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
                 required: outputSettings.containerFormat.ffmpegRequiredMuxers,
@@ -204,21 +208,27 @@ extension VideoConversionEngine {
                     && outputSettings.audioChannels == nil
                     && outputSettings.sampleRate == nil
                     && outputSettings.audioBitRateKbps == nil)
-            let needsPCMDepthMatch = !availableAudioCodecs.isEmpty
-                && availableAudioCodecs.allSatisfy { $0.lowercased().hasPrefix("pcm_") }
-            let needsChannelCountForAutoBitRate = outputSettings.audioBitRateKbps == nil
-                && outputSettings.audioChannels == nil
-            let sourceMetadata: FFmpegSourceStreamMetadata?
-            if allowsAutoAudioStreamCopy || needsPCMDepthMatch || needsChannelCountForAutoBitRate {
-                sourceMetadata = await probeSourceStreamMetadata(
-                    runtime: runtime,
-                    inputURL: stagedInputURL
-                )
-            } else {
-                sourceMetadata = nil
-            }
+            let needsSourceMetadata = allowsAutoAudioStreamCopy
+                || outputSettings.audioCodecCandidates.isEmpty
+                || outputSettings.audioCodecCandidates.allSatisfy { $0.lowercased().hasPrefix("pcm_") }
+                || (outputSettings.audioBitRateKbps == nil && outputSettings.audioChannels == nil)
+            let sourceMetadata: FFmpegSourceStreamMetadata? = needsSourceMetadata
+                ? await probeSourceStreamMetadata(runtime: runtime, inputURL: stagedInputURL)
+                : nil
 
-            if needsPCMDepthMatch {
+            let prefersLosslessAudio = outputSettings.audioBitRateKbps == nil
+                && FFmpegAudioEncodingSupport.isLosslessAudioCodec(sourceMetadata?.audioCodec)
+            let requestedAudioCodecs = outputSettings.audioCodecCandidates.isEmpty
+                ? defaultAutoAudioCodecCandidates(
+                    for: outputSettings.containerFormat,
+                    introspection: introspection,
+                    preferLossless: prefersLosslessAudio
+                )
+                : outputSettings.audioCodecCandidates
+            var availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+
+            if !availableAudioCodecs.isEmpty,
+               availableAudioCodecs.allSatisfy({ $0.lowercased().hasPrefix("pcm_") }) {
                 availableAudioCodecs = FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
                     from: availableAudioCodecs,
                     sourceAudioCodec: sourceMetadata?.audioCodec,
@@ -269,10 +279,10 @@ extension VideoConversionEngine {
     nonisolated private static func defaultAutoVideoCodecCandidates(
         for format: VideoFormatOption,
         introspection: FFmpegIntrospection,
-        preferHDR: Bool = false
+        preferHighBitDepth: Bool = false
     ) -> [String] {
         guard !format.usesGIFPalettePipeline else { return [] }
-        let preferredOrder: [VideoEncoderOption] = preferHDR
+        let preferredOrder: [VideoEncoderOption] = preferHighBitDepth
             ? [.h265GPU, .h265CPU, .av1CPU, .vp9CPU, .proresGPU, .proresCPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
             : [.h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU]
         var seen = Set<String>()
@@ -289,11 +299,12 @@ extension VideoConversionEngine {
 
     nonisolated private static func defaultAutoAudioCodecCandidates(
         for format: VideoFormatOption,
-        introspection: FFmpegIntrospection
+        introspection: FFmpegIntrospection,
+        preferLossless: Bool = false
     ) -> [String] {
-        let preferredOrder: [AudioEncoderOption] = [
-            .aac, .opus, .vorbis, .mp3, .flac, .alac, .ac3, .pcm
-        ]
+        let preferredOrder: [AudioEncoderOption] = preferLossless
+            ? [.alac, .flac, .pcm, .aac, .opus, .vorbis, .mp3, .ac3]
+            : [.aac, .opus, .vorbis, .mp3, .flac, .alac, .ac3, .pcm]
         var seen = Set<String>()
         var candidates: [String] = []
         for option in preferredOrder where option.isCompatible(with: format) {
@@ -308,11 +319,12 @@ extension VideoConversionEngine {
 
     nonisolated private static func defaultAutoAudioCodecCandidates(
         for format: AudioFormatOption,
-        introspection: FFmpegIntrospection
+        introspection: FFmpegIntrospection,
+        preferLossless: Bool = false
     ) -> [String] {
-        let preferredOrder: [AudioEncoderOption] = [
-            .aac, .opus, .vorbis, .mp3, .flac, .alac, .pcm, .ac3
-        ]
+        let preferredOrder: [AudioEncoderOption] = preferLossless
+            ? [.alac, .flac, .pcm, .aac, .opus, .vorbis, .mp3, .ac3]
+            : [.aac, .opus, .vorbis, .mp3, .flac, .alac, .pcm, .ac3]
         var seen = Set<String>()
         var candidates: [String] = []
         for option in preferredOrder where option.isCompatible(with: format) {

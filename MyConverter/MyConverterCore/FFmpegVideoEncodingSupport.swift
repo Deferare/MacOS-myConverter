@@ -50,6 +50,13 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         return trc == "smpte2084" || trc == "arib-std-b67" || trc == "smpte428"
     }
 
+    nonisolated var isTenBit: Bool {
+        guard let pix = pixelFormat?.lowercased() else { return false }
+        return pix.contains("10le") || pix.contains("10be") || pix.contains("p010")
+            || pix.contains("12le") || pix.contains("12be") || pix.contains("p012")
+            || pix.contains("16le") || pix.contains("16be")
+    }
+
     nonisolated var hasEvenDimensions: Bool {
         guard let width, let height, width > 0, height > 0 else { return false }
         return width.isMultiple(of: 2) && height.isMultiple(of: 2)
