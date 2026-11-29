@@ -348,7 +348,7 @@ extension ContentViewModel.MediaKind {
         if let preferredOutputDirectory {
             return ContentViewModel.ResolvedBatchOutputDirectory(
                 outputDirectoryURL: preferredOutputDirectory.standardizedFileURL,
-                outputDirectoryAccessURL: preferredOutputDestination?.url ?? preferredOutputDirectory
+                outputDirectoryAccessURL: preferredOutputDestination?.accessURL ?? preferredOutputDirectory
             )
         }
 
@@ -362,7 +362,7 @@ extension ContentViewModel.MediaKind {
 
         return ContentViewModel.ResolvedBatchOutputDirectory(
             outputDirectoryURL: selectedDestination.url,
-            outputDirectoryAccessURL: selectedDestination.url
+            outputDirectoryAccessURL: selectedDestination.accessURL
         )
     }
 

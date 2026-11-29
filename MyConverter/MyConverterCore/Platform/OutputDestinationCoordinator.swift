@@ -7,6 +7,7 @@ struct OutputDestinationHandle: Equatable, Sendable {
 
     let kind: Kind
     let url: URL
+    let accessURL: URL
     let bookmarkData: Data?
 
     nonisolated init(
@@ -16,6 +17,7 @@ struct OutputDestinationHandle: Equatable, Sendable {
     ) {
         self.kind = kind
         self.url = url.standardizedFileURL
+        self.accessURL = url
         self.bookmarkData = bookmarkData
     }
 }

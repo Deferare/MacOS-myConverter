@@ -33,9 +33,10 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
             asCopy: false
         )
         picker.delegate = self
-        picker.presentationController?.delegate = self
         picker.allowsMultipleSelection = false
-        picker.directoryURL = sanitizedSuggestedDirectory(suggestedDirectory)
+        if let directoryURL = sanitizedSuggestedDirectory(suggestedDirectory) {
+            picker.directoryURL = directoryURL
+        }
 
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -46,23 +47,18 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
 
                 self.continuation = continuation
                 self.activePicker = picker
-                presenter.present(picker, animated: true) { [weak self, weak presenter, weak picker] in
+                presenter.present(picker, animated: true) { [weak self, weak picker] in
                     guard let self else { return }
                     guard let picker else {
                         self.finish(with: nil)
                         return
                     }
+                    // Only fail if presentation actually failed to attach after completion.
                     if self.activePicker === picker,
-                       presenter?.presentedViewController !== picker,
-                       picker.presentingViewController == nil {
+                       picker.presentingViewController == nil,
+                       picker.view.window == nil {
                         self.finish(with: nil)
                     }
-                }
-
-                // UIKit rejects presentation synchronously (without calling completion) if the
-                // presenter cannot present right now; fail fast so the coordinator never locks up.
-                if picker.presentingViewController == nil && presenter.presentedViewController !== picker {
-                    self.finish(with: nil)
                 }
             }
         } onCancel: {
@@ -98,6 +94,11 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
         if standardized == tempRoot || standardized.hasPrefix(tempRoot + "/") {
             return nil
         }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: suggestedDirectory.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            return nil
+        }
         return suggestedDirectory
     }
 
@@ -108,19 +109,19 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
         let candidateScenes = preferredScenes.isEmpty
             ? windowScenes.filter { $0.activationState == .foregroundInactive }
             : preferredScenes
-        return candidateScenes
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)?
+        let windows = candidateScenes.flatMap(\.windows)
+        let targetWindow = windows.first(where: \.isKeyWindow)
+            ?? windows.first(where: { !$0.isHidden && $0.rootViewController != nil })
+        return targetWindow?
             .rootViewController?
             .topMostPresentedViewController
     }
 }
 
-extension IOSOutputDestinationCoordinator: UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+extension IOSOutputDestinationCoordinator: UIDocumentPickerDelegate {
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        dismissPickerIfNeeded(controller) { [weak self] in
-            self?.finish(with: nil)
-        }
+        finish(with: nil)
+        dismissPickerIfNeeded(controller)
     }
 
     func documentPicker(
@@ -128,27 +129,13 @@ extension IOSOutputDestinationCoordinator: UIDocumentPickerDelegate, UIAdaptiveP
         didPickDocumentsAt urls: [URL]
     ) {
         let handle = urls.first.map { OutputDestinationHandle(url: $0) }
-        dismissPickerIfNeeded(controller) { [weak self] in
-            self?.finish(with: handle)
-        }
+        finish(with: handle)
+        dismissPickerIfNeeded(controller)
     }
 
-    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
-        finish(with: nil)
-    }
-
-    private func dismissPickerIfNeeded(
-        _ controller: UIDocumentPickerViewController,
-        completion: @escaping @MainActor () -> Void
-    ) {
+    private func dismissPickerIfNeeded(_ controller: UIDocumentPickerViewController) {
         if controller.presentingViewController != nil && !controller.isBeingDismissed {
-            controller.dismiss(animated: true) {
-                Task { @MainActor in
-                    completion()
-                }
-            }
-        } else {
-            completion()
+            controller.dismiss(animated: true)
         }
     }
 }

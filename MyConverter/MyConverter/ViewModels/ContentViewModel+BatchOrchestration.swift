@@ -32,20 +32,19 @@ extension ContentViewModel.MediaKind {
         in viewModel: ContentViewModel
     ) {
         viewModel.securityScopeManager.setOutputDestinationHandle(handle, for: self)
-        setSelectedOutputDirectoryURL(handle?.url, in: viewModel)
+        synchronizeOutputDirectorySecurityScope(for: handle?.accessURL, in: viewModel)
+        viewModel[keyPath: outputDirectoryURLKeyPath] = handle?.url
     }
 
     func selectedOutputDirectoryURL(in viewModel: ContentViewModel) -> URL? {
-        if let handle = viewModel.securityScopeManager.outputDestinationHandle(for: self) {
-            return handle.url
-        }
-        return viewModel[keyPath: outputDirectoryURLKeyPath]
+        viewModel[keyPath: outputDirectoryURLKeyPath]
     }
 
     func setSelectedOutputDirectoryURL(_ url: URL?, in viewModel: ContentViewModel) {
         viewModel.securityScopeManager.clearOutputDestinationHandleIfPathChanged(for: self, newURL: url)
-        synchronizeOutputDirectorySecurityScope(for: url, in: viewModel)
-        viewModel[keyPath: outputDirectoryURLKeyPath] = url
+        let accessURL = viewModel.securityScopeManager.outputDestinationHandle(for: self)?.accessURL ?? url
+        synchronizeOutputDirectorySecurityScope(for: accessURL, in: viewModel)
+        viewModel[keyPath: outputDirectoryURLKeyPath] = url?.standardizedFileURL
     }
 
     func hasSelectedOutputDirectory(in viewModel: ContentViewModel) -> Bool {

@@ -54,7 +54,7 @@ final class SecurityScopeManager {
         for kind: ContentViewModel.MediaKind,
         newURL: URL?
     ) {
-        if outputDestinationHandleByKind[kind]?.url.path != newURL?.path {
+        if outputDestinationHandleByKind[kind]?.url.standardizedFileURL.path != newURL?.standardizedFileURL.path {
             outputDestinationHandleByKind[kind] = nil
         }
     }
