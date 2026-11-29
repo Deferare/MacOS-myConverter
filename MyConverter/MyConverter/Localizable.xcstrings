@@ -3567,6 +3567,16 @@
         }
       }
     },
+    "File %lld/%lld · %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "File %1$lld/%2$lld · %3$lld%%"
+          }
+        }
+      }
+    },
     "Files" : {
       "localizations" : {
         "de" : {

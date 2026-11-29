@@ -56,17 +56,12 @@ struct IPadEmptySettingsPanel: View {
         let base: Color = colorScheme == .dark ? .white : .primary
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(base.opacity(0.08))
-                    Circle()
-                        .stroke(base.opacity(colorScheme == .dark ? 0.08 : 0.12), lineWidth: 1)
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .frame(width: 64, height: 64)
-                .accessibilityHidden(true)
+                Image(systemName: "slider.horizontal.3")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 64, height: 64)
+                    .glassEffect(.regular.interactive(false), in: Circle())
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Conversion Settings")

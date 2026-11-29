@@ -73,14 +73,7 @@ struct IPadFileRowOutputSection: View {
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(color.opacity(0.12))
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .stroke(color.opacity(0.18), lineWidth: 1)
-                    )
-            )
+            .glassEffect(Glass.regular.tint(color).interactive(false), in: Capsule())
     }
 }
 

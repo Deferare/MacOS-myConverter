@@ -109,6 +109,17 @@ extension ContentViewModel.MediaKind {
         }
 
         setProgress(aggregatedProgress, in: viewModel)
+
+        #if os(iOS)
+        let percent = Int((min(max(aggregatedProgress, 0), 1) * 100).rounded())
+        let subtitle = totalCount > 1
+            ? String(localized: "File \(min(max(index + 1, 1), totalCount))/\(totalCount) · \(percent)%")
+            : String(localized: "\(percent)%")
+        IOSContinuedConversionTaskManager.shared.updateActiveProgress(
+            aggregatedProgress,
+            subtitle: subtitle
+        )
+        #endif
     }
 }
 

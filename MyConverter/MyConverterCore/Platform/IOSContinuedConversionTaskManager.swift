@@ -1,12 +1,17 @@
 #if os(iOS)
 import BackgroundTasks
 import Foundation
+import os
 import Synchronization
 import UIKit
 
 nonisolated final class IOSContinuedConversionTaskManager: Sendable {
     static let shared = IOSContinuedConversionTaskManager()
     static let taskIdentifier = "com.deferare.MyConverter.batchConversion"
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "com.deferare.MyConverter",
+        category: "BackgroundTask"
+    )
 
     private nonisolated struct UncheckedSendableContinuedTask: @unchecked Sendable {
         let task: BGContinuedProcessingTask
@@ -39,7 +44,7 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
         }
         guard shouldRegister else { return }
 
-        BGTaskScheduler.shared.register(
+        let registered = BGTaskScheduler.shared.register(
             forTaskWithIdentifier: Self.taskIdentifier,
             using: nil
         ) { [weak self] task in
@@ -48,6 +53,9 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
                 return
             }
             self.attachContinuedTask(UncheckedSendableContinuedTask(task: continuedTask))
+        }
+        if !registered {
+            Self.logger.error("Failed to register BGContinuedProcessingTask handler for \(Self.taskIdentifier, privacy: .public)")
         }
     }
 
@@ -72,11 +80,16 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
             subtitle: subtitle
         )
         request.strategy = .queue
+        if BGTaskScheduler.supportedResources.contains(.gpu) {
+            request.requiredResources = .gpu
+        }
 
         var fallbackTaskID: UIBackgroundTaskIdentifier = .invalid
         do {
             try BGTaskScheduler.shared.submit(request)
+            Self.logger.info("Submitted BGContinuedProcessingTask request (\(Self.taskIdentifier, privacy: .public), gpu: \(request.requiredResources.contains(.gpu), privacy: .public))")
         } catch {
+            Self.logger.error("Failed to submit BGContinuedProcessingTask request: \(error.localizedDescription, privacy: .public). Falling back to UIBackgroundTask.")
             fallbackTaskID = UIApplication.shared.beginBackgroundTask(
                 withName: "MyConverterBatchConversion"
             ) { [weak self] in
@@ -113,11 +126,13 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
             return
         }
 
+        Self.logger.info("Attached active BGContinuedProcessingTask for \(Self.taskIdentifier, privacy: .public)")
         taskBox.task.progress.totalUnitCount = 1_000
         taskBox.task.progress.completedUnitCount = Int64((min(max(snapshot.progress, 0), 1) * 1_000).rounded())
         taskBox.task.updateTitle(snapshot.title, subtitle: snapshot.subtitle)
 
         taskBox.task.expirationHandler = { [weak self] in
+            Self.logger.warning("BGContinuedProcessingTask expired by system")
             snapshot.expiration()
             self?.clearContinuedTask(taskBox)
             taskBox.task.setTaskCompleted(success: false)
@@ -132,27 +147,37 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
         }
     }
 
+    func updateActiveProgress(_ fraction: Double, subtitle: String? = nil) {
+        let activeID = state.withLock { $0.active?.id }
+        guard let activeID else { return }
+        updateProgress(for: activeID, fraction: fraction, subtitle: subtitle)
+    }
+
     fileprivate func updateProgress(
         for sessionID: UUID,
         fraction: Double,
         subtitle: String?
     ) {
         let clamped = min(max(fraction, 0), 1)
-        let updateTarget = state.withLock { current -> (UncheckedSendableContinuedTask, String, String)? in
+        let updateTarget = state.withLock { current -> (UncheckedSendableContinuedTask, String, String, Bool)? in
             guard var active = current.active, active.id == sessionID else { return nil }
+            let previousSubtitle = active.subtitle
             active.progressFraction = clamped
             if let subtitle {
                 active.subtitle = subtitle
             }
+            let subtitleChanged = active.subtitle != previousSubtitle
             current.active = active
             guard let taskBox = active.continuedTask else { return nil }
-            return (taskBox, active.title, active.subtitle)
+            return (taskBox, active.title, active.subtitle, subtitleChanged)
         }
 
-        guard let (taskBox, title, resolvedSubtitle) = updateTarget else { return }
+        guard let (taskBox, title, resolvedSubtitle, subtitleChanged) = updateTarget else { return }
         taskBox.task.progress.totalUnitCount = 1_000
         taskBox.task.progress.completedUnitCount = Int64((clamped * 1_000).rounded())
-        taskBox.task.updateTitle(title, subtitle: resolvedSubtitle)
+        if subtitleChanged {
+            taskBox.task.updateTitle(title, subtitle: resolvedSubtitle)
+        }
     }
 
     fileprivate func endSession(id sessionID: UUID, success: Bool) {
