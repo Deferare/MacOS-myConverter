@@ -172,11 +172,11 @@ extension ContentViewModel {
 // MARK: - PersistenceSupport
 
 extension ContentViewModel {
-    func clampedProgress(_ rawProgress: Double) -> Double {
+    nonisolated func clampedProgress(_ rawProgress: Double) -> Double {
         ContentViewModelSupport.clampedProgress(rawProgress)
     }
 
-    func sourceIdentifier(for url: URL) -> String {
+    nonisolated func sourceIdentifier(for url: URL) -> String {
         ContentViewModelSupport.sourceIdentifier(for: url)
     }
 }

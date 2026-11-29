@@ -83,6 +83,7 @@ extension ContentViewModel {
 
 // MARK: - MediaStateTypes
 
+@MainActor
 protocol MediaRuntimeStateContainer {
     associatedtype Format: Equatable
     var media: ContentViewModel.MediaRuntimeState<Format> { get set }
@@ -230,9 +231,9 @@ extension ContentViewModel {
     }
 }
 
-extension ContentViewModel.VideoRuntimeState: MediaRuntimeStateContainer {}
-extension ContentViewModel.ImageRuntimeState: MediaRuntimeStateContainer {}
-extension ContentViewModel.AudioRuntimeState: MediaRuntimeStateContainer {}
+extension ContentViewModel.VideoRuntimeState: @MainActor MediaRuntimeStateContainer {}
+extension ContentViewModel.ImageRuntimeState: @MainActor MediaRuntimeStateContainer {}
+extension ContentViewModel.AudioRuntimeState: @MainActor MediaRuntimeStateContainer {}
 
 // MARK: - MediaStateDescriptorDefinitions
 

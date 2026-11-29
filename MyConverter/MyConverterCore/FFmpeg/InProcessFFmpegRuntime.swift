@@ -57,7 +57,7 @@ enum EmbeddedFFmpegBridge {
     }
 }
 
-struct InProcessFFmpegRuntime: FFmpegRuntime {
+nonisolated struct InProcessFFmpegRuntime: FFmpegRuntime {
     nonisolated init() {}
 
     nonisolated static func makeIfAvailable() -> (any FFmpegRuntime)? {
@@ -67,15 +67,15 @@ struct InProcessFFmpegRuntime: FFmpegRuntime {
         return InProcessFFmpegRuntime()
     }
 
-    var cacheIdentity: String {
+    nonisolated var cacheIdentity: String {
         "inprocess:ffmpeg"
     }
 
-    var displayName: String {
+    nonisolated var displayName: String {
         "embedded-ffmpeg"
     }
 
-    func runCommand(
+    nonisolated func runCommand(
         arguments: [String],
         outputLineHandler: (@Sendable (String) -> Void)?
     ) async throws -> FFmpegCommandResult {
@@ -85,7 +85,7 @@ struct InProcessFFmpegRuntime: FFmpegRuntime {
         )
     }
 
-    func runCommandSync(arguments: [String]) -> FFmpegCommandResult {
+    nonisolated func runCommandSync(arguments: [String]) -> FFmpegCommandResult {
         EmbeddedFFmpegBridge.runCommandSync(arguments: arguments)
     }
 }

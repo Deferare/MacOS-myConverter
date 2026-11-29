@@ -1,12 +1,9 @@
 import Foundation
 
 extension ContentViewModel.MediaKind {
-    private struct SourceAnalysisBehavior {
-        let analyzeSelectionCompatibility: (ContentViewModel, [URL]) -> Void
-    }
-
-    private static let sourceAnalysisBehaviorByKind: [Self: SourceAnalysisBehavior] = [
-        .video: SourceAnalysisBehavior { viewModel, urls in
+    func analyzeSelectionCompatibility(in viewModel: ContentViewModel, urls: [URL]) {
+        switch self {
+        case .video:
             let primarySourceID = ContentViewModelSupport.uniqueStandardizedURLs(urls)
                 .first
                 .map(viewModel.sourceIdentifier(for:))
@@ -27,7 +24,13 @@ extension ContentViewModel.MediaKind {
 
                     return (sourceURL, prepared.preparedSourceContext.sourceCapabilities)
                 },
-                fetchCapabilities: { await VideoConversionEngine.sourceCapabilities(for: $0) },
+                fetchCapabilities: {
+                    await VideoConversionEngine.sourceCapabilities(
+                        for: $0,
+                        stagedInputLease: nil,
+                        runtimeProvider: DefaultFFmpegRuntimeProvider()
+                    )
+                },
                 availableFormats: { $0.availableOutputFormats },
                 warningMessage: { $0.warningMessage },
                 errorMessage: { $0.errorMessage },
@@ -62,8 +65,8 @@ extension ContentViewModel.MediaKind {
                     }
                 }
             )
-        },
-        .image: SourceAnalysisBehavior { viewModel, urls in
+
+        case .image:
             let primarySourceID = ContentViewModelSupport.uniqueStandardizedURLs(urls)
                 .first
                 .map(viewModel.sourceIdentifier(for:))
@@ -75,7 +78,12 @@ extension ContentViewModel.MediaKind {
                 in: viewModel,
                 urls: urls,
                 formatDescriptor: ContentViewModel.imageOutputFormatDescriptor,
-                fetchCapabilities: { await ImageConversionEngine.sourceCapabilities(for: $0) },
+                fetchCapabilities: {
+                    await ImageConversionEngine.sourceCapabilities(
+                        for: $0,
+                        runtimeProvider: DefaultFFmpegRuntimeProvider()
+                    )
+                },
                 availableFormats: { $0.availableOutputFormats },
                 warningMessage: { $0.warningMessage },
                 errorMessage: { $0.errorMessage },
@@ -124,8 +132,8 @@ extension ContentViewModel.MediaKind {
                     }
                 }
             )
-        },
-        .audio: SourceAnalysisBehavior { viewModel, urls in
+
+        case .audio:
             let primarySourceID = ContentViewModelSupport.uniqueStandardizedURLs(urls)
                 .first
                 .map(viewModel.sourceIdentifier(for:))
@@ -170,14 +178,6 @@ extension ContentViewModel.MediaKind {
                 }
             )
         }
-    ]
-
-    private var sourceAnalysisBehavior: SourceAnalysisBehavior {
-        Self.sourceAnalysisBehaviorByKind[self] ?? Self.sourceAnalysisBehaviorByKind[.video]!
-    }
-
-    func analyzeSelectionCompatibility(in viewModel: ContentViewModel, urls: [URL]) {
-        sourceAnalysisBehavior.analyzeSelectionCompatibility(viewModel, urls)
     }
 }
 
@@ -213,7 +213,7 @@ extension ContentViewModel.MediaKind {
         in viewModel: ContentViewModel,
         urls: [URL],
         formatDescriptor: ContentViewModel.OutputFormatDescriptor<Format>,
-        resolvePreparedCapability: (@Sendable ([URL]) async -> (URL, Capability)?)? = nil,
+        resolvePreparedCapability: (@MainActor ([URL]) async -> (URL, Capability)?)? = nil,
         fetchCapabilities: @escaping @Sendable (URL) async -> Capability,
         availableFormats: @escaping @Sendable (Capability) -> [Format],
         warningMessage: @escaping @Sendable (Capability) -> String?,

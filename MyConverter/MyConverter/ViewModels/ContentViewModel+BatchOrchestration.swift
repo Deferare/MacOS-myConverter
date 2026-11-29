@@ -215,11 +215,11 @@ extension ContentViewModel.MediaKind {
                 OutputSettings
             ) async -> ContentViewModel.BatchExecutionEnvironment
         )? = nil,
-        validate: @escaping (
+        validate: @escaping @MainActor @Sendable (
             PreparedSourceConversion,
             ContentViewModel.BatchExecutionEnvironment
         ) async -> String?,
-        runConversion: @escaping (
+        runConversion: @escaping @MainActor @Sendable (
             PreparedSourceConversion,
             ContentViewModel.BatchExecutionEnvironment,
             OutputSettings,
@@ -381,7 +381,7 @@ extension ContentViewModel.MediaKind {
                 OutputSettings
             ) async -> ContentViewModel.BatchExecutionEnvironment
         )? = nil,
-        runConversion: @escaping (
+        runConversion: @escaping @MainActor @Sendable (
             PreparedSourceConversion,
             ContentViewModel.BatchExecutionEnvironment,
             OutputSettings,
@@ -458,11 +458,11 @@ extension ContentViewModel.MediaKind {
         ) async -> ContentViewModel.BatchExecutionEnvironment,
         skippedSummaryPrefix: String,
         treatExportCancellationAsCancelled: Bool = false,
-        validate: @escaping (
+        validate: @escaping @MainActor @Sendable (
             PreparedSourceConversion,
             ContentViewModel.BatchExecutionEnvironment
         ) async -> String?,
-        runConversion: @escaping (
+        runConversion: @escaping @MainActor @Sendable (
             PreparedSourceConversion,
             ContentViewModel.BatchExecutionEnvironment,
             OutputSettings,

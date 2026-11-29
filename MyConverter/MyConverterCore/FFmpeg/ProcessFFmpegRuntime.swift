@@ -1,17 +1,17 @@
 import Foundation
 
-struct ProcessFFmpegRuntime: FFmpegRuntime {
+nonisolated struct ProcessFFmpegRuntime: FFmpegRuntime {
     let path: String
 
-    var cacheIdentity: String {
+    nonisolated var cacheIdentity: String {
         "process:\(path)"
     }
 
-    var displayName: String {
+    nonisolated var displayName: String {
         URL(fileURLWithPath: path).lastPathComponent
     }
 
-    func runCommand(
+    nonisolated func runCommand(
         arguments: [String],
         outputLineHandler: (@Sendable (String) -> Void)?
     ) async throws -> FFmpegCommandResult {
@@ -32,7 +32,7 @@ struct ProcessFFmpegRuntime: FFmpegRuntime {
         #endif
     }
 
-    func runCommandSync(arguments: [String]) -> FFmpegCommandResult {
+    nonisolated func runCommandSync(arguments: [String]) -> FFmpegCommandResult {
         #if os(macOS)
         let result = ProcessCommandRunner.runCommandSync(path: path, arguments: arguments)
         return FFmpegCommandResult(

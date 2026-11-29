@@ -94,7 +94,7 @@ enum ImageConversionError: LocalizedError {
         case ffmpegFailed
         case encodingFailed
 
-        private static let kindMatchers: [(kind: Self, matches: (ImageConversionError) -> Bool)] = [
+        private static let kindMatchers: [(kind: Self, matches: @Sendable (ImageConversionError) -> Bool)] = [
             (.unreadableImage, {
                 if case .unreadableImage = $0 { return true }
                 return false
@@ -134,7 +134,7 @@ enum ImageConversionError: LocalizedError {
         }
     }
 
-    private static let errorMessageProviderByKind: [Kind: (Self) -> String] = [
+    private static let errorMessageProviderByKind: [Kind: @Sendable (Self) -> String] = [
         .unreadableImage: { _ in "Failed to read input image file." },
         .noFramesFound: { _ in "No image frame found in source file." },
         .invalidSourceDimensions: { _ in "Input image has invalid dimensions." },

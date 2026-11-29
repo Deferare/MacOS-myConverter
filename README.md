@@ -21,8 +21,16 @@ MyConverter/
 │   ├── Engines/      # Video/Image 변환 엔진, FFmpegArgumentBuilder, 배치 지원
 │   ├── Models/       # Video/Audio/Image 포맷 카탈로그·옵션·설정 모델
 │   └── Views/        # About, Converter, FileList, Shared UI 컴포넌트
-├── MyConverterCore/  # 플랫폼 공용 FFmpeg 런타임·파싱·파일 유틸리티
-├── MyConverteriOS/   # iOS/iPadOS 전용 뷰 및 Photo Library 피커
+├── MyConverterCore/
+│   ├── FFmpeg/       # FFmpeg 런타임·브리지·인코딩·파싱·스테이징
+│   ├── Files/        # 출력 경로 할당·파일 작업·보안 범위 유틸리티
+│   ├── Batch/        # 배치 변환 타입·소스 선택 플래너
+│   ├── Concurrency/  # LRU 캐시·In-Flight 중복 제거·프로세스 러너
+│   └── Platform/     # 플랫폼 서비스·출력 코디네이터·썸네일·사인포스트
+├── MyConverteriOS/
+│   ├── App/          # iOS/iPadOS 진입점·루트 뷰·레이아웃 지원
+│   ├── Views/        # About, Converter, FileList 뷰
+│   └── PhotoLibrary/ # PhotosUI 피커 및 임시 임포트 지원
 └── Scripts/          # macOS 번들 ffmpeg 임베드 스크립트
 ```
 

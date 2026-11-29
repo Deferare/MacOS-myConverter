@@ -63,8 +63,8 @@ extension ContentViewModel.MediaKind {
         batchEnvironment: ContentViewModel.BatchExecutionEnvironment,
         skippedSummaryPrefix: String,
         treatExportCancellationAsCancelled: Bool = false,
-        validate: @escaping (PreparedSourceConversion, ContentViewModel.BatchExecutionEnvironment) async -> String?,
-        runConversion: @escaping (
+        validate: @escaping @MainActor @Sendable (PreparedSourceConversion, ContentViewModel.BatchExecutionEnvironment) async -> String?,
+        runConversion: @escaping @MainActor @Sendable (
             PreparedSourceConversion,
             ContentViewModel.BatchExecutionEnvironment,
             Int,
@@ -136,8 +136,8 @@ extension ContentViewModel {
     func processPreparedSourceConversion(
         _ preparedSource: PreparedSourceConversion,
         batchEnvironment: BatchExecutionEnvironment,
-        validate: @escaping (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
-        runConversion: @escaping () async throws -> URL
+        validate: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
+        runConversion: @escaping @MainActor @Sendable () async throws -> URL
     ) async throws -> PreparedSourceExecutionResult {
         try await withSourceSecurityScope(for: preparedSource.sourceURL) {
             if let validationMessage = await validate(preparedSource, batchEnvironment) {
@@ -171,8 +171,8 @@ extension ContentViewModel {
         preparedSources: [PreparedSourceConversion],
         batchEnvironment: BatchExecutionEnvironment,
         maxConcurrency: Int = 1,
-        validate: @escaping (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
-        runConversion: @escaping (PreparedSourceConversion, BatchExecutionEnvironment, Int, Int) async throws -> URL,
+        validate: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
+        runConversion: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment, Int, Int) async throws -> URL,
         onSavedOutput: @escaping (URL, URL) -> Void,
         onSourceProcessed: @escaping (URL) -> Void,
         onItemProgressCompleted: @escaping (Int, Int) -> Void = { _, _ in },
@@ -213,23 +213,24 @@ extension ContentViewModel {
         var skippedByIndex: [(index: Int, entry: String)] = []
         var completedCount = 0
 
+        let allowSkipOnFailure = preparedSources.count > 1
+
         try await withThrowingTaskGroup(
             of: (index: Int, sourceURL: URL, result: PreparedSourceExecutionResult).self
         ) { group in
             var nextIndex = 0
 
-            func enqueueNext() {
-                guard nextIndex < preparedSources.count else { return }
+            while nextIndex < effectiveConcurrency {
                 let itemIndex = nextIndex
                 let itemSource = preparedSources[itemIndex]
                 nextIndex += 1
 
-                group.addTask { @MainActor in
+                group.addTask {
                     try Task.checkCancellation()
                     let result = try await self.executeSingleBatchElement(
                         index: itemIndex,
                         totalCount: totalCount,
-                        allowSkipOnFailure: preparedSources.count > 1,
+                        allowSkipOnFailure: allowSkipOnFailure,
                         preparedSource: itemSource,
                         batchEnvironment: batchEnvironment,
                         validate: validate,
@@ -237,10 +238,6 @@ extension ContentViewModel {
                     )
                     return (itemIndex, itemSource.sourceURL, result)
                 }
-            }
-
-            for _ in 0..<effectiveConcurrency {
-                enqueueNext()
             }
 
             do {
@@ -255,7 +252,26 @@ extension ContentViewModel {
                     }
                     onSourceProcessed(completed.sourceURL)
                     onBatchIndexChanged(min(completedCount + 1, totalCount))
-                    enqueueNext()
+
+                    if nextIndex < preparedSources.count {
+                        let itemIndex = nextIndex
+                        let itemSource = preparedSources[itemIndex]
+                        nextIndex += 1
+
+                        group.addTask {
+                            try Task.checkCancellation()
+                            let result = try await self.executeSingleBatchElement(
+                                index: itemIndex,
+                                totalCount: totalCount,
+                                allowSkipOnFailure: allowSkipOnFailure,
+                                preparedSource: itemSource,
+                                batchEnvironment: batchEnvironment,
+                                validate: validate,
+                                runConversion: runConversion
+                            )
+                            return (itemIndex, itemSource.sourceURL, result)
+                        }
+                    }
                 }
             } catch {
                 group.cancelAll()
@@ -274,8 +290,8 @@ extension ContentViewModel {
         allowSkipOnFailure: Bool,
         preparedSource: PreparedSourceConversion,
         batchEnvironment: BatchExecutionEnvironment,
-        validate: @escaping (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
-        runConversion: @escaping (PreparedSourceConversion, BatchExecutionEnvironment, Int, Int) async throws -> URL
+        validate: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
+        runConversion: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment, Int, Int) async throws -> URL
     ) async throws -> PreparedSourceExecutionResult {
         do {
             return try await processPreparedSourceConversion(

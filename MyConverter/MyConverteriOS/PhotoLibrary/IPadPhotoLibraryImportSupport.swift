@@ -24,15 +24,24 @@ extension IPadPhotoLibraryPicker {
 
     func resolveTemporaryURLs(
         from results: [PHPickerResult],
-        completion: @escaping ([URL]) -> Void
+        completion: @escaping @MainActor ([URL]) -> Void
     ) {
         let group = DispatchGroup()
         let lock = NSLock()
         let storage = ResolvedPhotoImportStorage(count: results.count)
+        let isVideoKind = kind == .video
+        let fallbackExtension = kind.temporaryImportFallbackFileExtension
 
         for (index, result) in results.enumerated() {
             group.enter()
-            resolveTemporaryURL(from: result.itemProvider) { url in
+            let provider = result.itemProvider
+            let typeIdentifier = preferredTypeIdentifier(for: provider)
+            Self.resolveTemporaryURL(
+                from: provider,
+                typeIdentifier: typeIdentifier,
+                isVideoKind: isVideoKind,
+                fallbackExtension: fallbackExtension
+            ) { url in
                 if let url {
                     lock.lock()
                     storage.urls[index] = url
@@ -43,12 +52,21 @@ extension IPadPhotoLibraryPicker {
         }
 
         group.notify(queue: .main) {
-            completion(storage.urls.compactMap { $0 })
+            let resolvedURLs = storage.urls.compactMap { $0 }
+            Task { @MainActor in
+                completion(resolvedURLs)
+            }
         }
     }
 
-    func resolveTemporaryURL(from provider: NSItemProvider, completion: @escaping (URL?) -> Void) {
-        guard let typeIdentifier = preferredTypeIdentifier(for: provider) else {
+    nonisolated private static func resolveTemporaryURL(
+        from provider: NSItemProvider,
+        typeIdentifier: String?,
+        isVideoKind: Bool,
+        fallbackExtension: String,
+        completion: @escaping @Sendable (URL?) -> Void
+    ) {
+        guard let typeIdentifier else {
             completion(nil)
             return
         }
@@ -57,7 +75,8 @@ extension IPadPhotoLibraryPicker {
         copyFileRepresentation(
             from: provider,
             typeIdentifier: typeIdentifier,
-            suggestedName: suggestedName
+            suggestedName: suggestedName,
+            fallbackExtension: fallbackExtension
         ) { copiedURL in
             if let copiedURL {
                 completion(copiedURL)
@@ -67,7 +86,8 @@ extension IPadPhotoLibraryPicker {
             copyInPlaceFileRepresentation(
                 from: provider,
                 typeIdentifier: typeIdentifier,
-                suggestedName: suggestedName
+                suggestedName: suggestedName,
+                fallbackExtension: fallbackExtension
             ) { inPlaceCopiedURL in
                 if let inPlaceCopiedURL {
                     completion(inPlaceCopiedURL)
@@ -75,7 +95,7 @@ extension IPadPhotoLibraryPicker {
                 }
 
                 // Avoid loading multi-hundred-MB videos completely into RAM via loadDataRepresentation.
-                guard kind != .video else {
+                guard !isVideoKind else {
                     completion(nil)
                     return
                 }
@@ -84,17 +104,19 @@ extension IPadPhotoLibraryPicker {
                     from: provider,
                     typeIdentifier: typeIdentifier,
                     suggestedName: suggestedName,
+                    fallbackExtension: fallbackExtension,
                     completion: completion
                 )
             }
         }
     }
 
-    func copyFileRepresentation(
+    nonisolated private static func copyFileRepresentation(
         from provider: NSItemProvider,
         typeIdentifier: String,
         suggestedName: String?,
-        completion: @escaping (URL?) -> Void
+        fallbackExtension: String,
+        completion: @escaping @Sendable (URL?) -> Void
     ) {
         provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, error in
             guard let sourceURL else {
@@ -107,7 +129,8 @@ extension IPadPhotoLibraryPicker {
                 let destinationURL = try makeTemporaryImportURL(
                     sourceURL: sourceURL,
                     suggestedName: suggestedName,
-                    typeIdentifier: typeIdentifier
+                    typeIdentifier: typeIdentifier,
+                    fallbackExtension: fallbackExtension
                 )
                 try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
                 completion(destinationURL)
@@ -117,11 +140,12 @@ extension IPadPhotoLibraryPicker {
         }
     }
 
-    func copyInPlaceFileRepresentation(
+    nonisolated private static func copyInPlaceFileRepresentation(
         from provider: NSItemProvider,
         typeIdentifier: String,
         suggestedName: String?,
-        completion: @escaping (URL?) -> Void
+        fallbackExtension: String,
+        completion: @escaping @Sendable (URL?) -> Void
     ) {
         provider.loadInPlaceFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, _, error in
             guard let sourceURL else {
@@ -134,7 +158,8 @@ extension IPadPhotoLibraryPicker {
                 let destinationURL = try makeTemporaryImportURL(
                     sourceURL: sourceURL,
                     suggestedName: suggestedName,
-                    typeIdentifier: typeIdentifier
+                    typeIdentifier: typeIdentifier,
+                    fallbackExtension: fallbackExtension
                 )
                 try SecurityScopedResourceAccess.withAccess(to: sourceURL) {
                     try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
@@ -146,11 +171,12 @@ extension IPadPhotoLibraryPicker {
         }
     }
 
-    func copyDataRepresentation(
+    nonisolated private static func copyDataRepresentation(
         from provider: NSItemProvider,
         typeIdentifier: String,
         suggestedName: String?,
-        completion: @escaping (URL?) -> Void
+        fallbackExtension: String,
+        completion: @escaping @Sendable (URL?) -> Void
     ) {
         provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, error in
             guard let data else {
@@ -163,7 +189,8 @@ extension IPadPhotoLibraryPicker {
                 let destinationURL = try makeTemporaryImportURL(
                     sourceURL: nil,
                     suggestedName: suggestedName,
-                    typeIdentifier: typeIdentifier
+                    typeIdentifier: typeIdentifier,
+                    fallbackExtension: fallbackExtension
                 )
                 try data.write(to: destinationURL, options: .atomic)
                 completion(destinationURL)
@@ -173,10 +200,11 @@ extension IPadPhotoLibraryPicker {
         }
     }
 
-    func makeTemporaryImportURL(
+    nonisolated private static func makeTemporaryImportURL(
         sourceURL: URL?,
         suggestedName: String?,
-        typeIdentifier: String
+        typeIdentifier: String,
+        fallbackExtension: String
     ) throws -> URL {
         let fileManager = FileManager.default
         let itemDirectory = ContentViewModel.managedPhotoLibraryImportRootURL
@@ -188,7 +216,11 @@ extension IPadPhotoLibraryPicker {
             attributes: nil
         )
 
-        let fileExtension = resolvedFileExtension(for: sourceURL, typeIdentifier: typeIdentifier)
+        let fileExtension = resolvedFileExtension(
+            for: sourceURL,
+            typeIdentifier: typeIdentifier,
+            fallbackExtension: fallbackExtension
+        )
         let preferredStem = resolvedBaseName(
             sourceURL: sourceURL,
             suggestedName: suggestedName
@@ -201,7 +233,7 @@ extension IPadPhotoLibraryPicker {
         return itemDirectory.appendingPathComponent(filename)
     }
 
-    func resolvedBaseName(sourceURL: URL?, suggestedName: String?) -> String {
+    nonisolated private static func resolvedBaseName(sourceURL: URL?, suggestedName: String?) -> String {
         let candidates: [String?] = [
             suggestedName,
             sourceURL?.deletingPathExtension().lastPathComponent
@@ -224,14 +256,17 @@ extension IPadPhotoLibraryPicker {
         return UUID().uuidString
     }
 
-    func resolvedFileExtension(for sourceURL: URL?, typeIdentifier: String) -> String? {
+    nonisolated private static func resolvedFileExtension(
+        for sourceURL: URL?,
+        typeIdentifier: String,
+        fallbackExtension: String
+    ) -> String? {
         let existingExtension = sourceURL?.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
         if let existingExtension, !existingExtension.isEmpty {
             return existingExtension
         }
 
-        return UTType(typeIdentifier)?.preferredFilenameExtension ??
-            kind.temporaryImportFallbackFileExtension
+        return UTType(typeIdentifier)?.preferredFilenameExtension ?? fallbackExtension
     }
 }
 #endif

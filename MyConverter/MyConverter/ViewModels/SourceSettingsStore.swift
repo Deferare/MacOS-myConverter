@@ -18,15 +18,18 @@ struct SourceSettingsStore {
         forKey storageKey: String,
         failureContext: String
     ) {
+        let data: Data
+        do {
+            data = try JSONEncoder().encode(settings)
+        } catch {
+            ContentViewModel.logger.error(
+                "\(failureContext, privacy: .public): \(error.localizedDescription, privacy: .public)"
+            )
+            return
+        }
+
         Self.saveQueue.async {
-            do {
-                let data = try JSONEncoder().encode(settings)
-                UserDefaults.standard.set(data, forKey: storageKey)
-            } catch {
-                ContentViewModel.logger.error(
-                    "\(failureContext, privacy: .public): \(error.localizedDescription, privacy: .public)"
-                )
-            }
+            UserDefaults.standard.set(data, forKey: storageKey)
         }
     }
 

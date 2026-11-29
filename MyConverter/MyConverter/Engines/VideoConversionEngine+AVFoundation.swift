@@ -119,8 +119,9 @@ extension VideoConversionEngine {
         await onProgress(0)
         let token = PerformanceSignpost.begin("VideoEncode", message: preset)
 
+        let states = session.states(updateInterval: 0.05)
         let progressTask = Task {
-            for await state in session.states(updateInterval: 0.05) {
+            for await state in states {
                 if Task.isCancelled {
                     break
                 }

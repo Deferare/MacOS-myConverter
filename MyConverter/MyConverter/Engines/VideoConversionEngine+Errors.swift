@@ -18,12 +18,12 @@ enum ConversionError: LocalizedError {
 
 // MARK: - ErrorKind
 
-struct ConversionErrorMetadata {
+nonisolated struct ConversionErrorMetadata: Sendable {
     let errorDescription: String
     let debugInfo: String
 }
 
-enum ConversionErrorKind: Hashable {
+nonisolated enum ConversionErrorKind: Hashable, Sendable {
     case unsupportedSource
     case unreadableAsset
     case noTracksFound
@@ -38,7 +38,7 @@ enum ConversionErrorKind: Hashable {
     case ffmpegFailed
     case outputSaveFailed
 
-    private static let kindMatchers: [(kind: Self, matches: (ConversionError) -> Bool)] = [
+    private static let kindMatchers: [(kind: Self, matches: @Sendable (ConversionError) -> Bool)] = [
         (.unsupportedSource, {
             if case .unsupportedSource = $0 { return true }
             return false
@@ -106,7 +106,7 @@ extension ConversionError {
 
 // MARK: - ErrorMetadata
 
-enum ConversionErrorMetadataProvider {
+nonisolated enum ConversionErrorMetadataProvider {
     static func metadata(for error: ConversionError, kind: ConversionErrorKind) -> ConversionErrorMetadata {
         switch kind {
         case .unsupportedSource:
