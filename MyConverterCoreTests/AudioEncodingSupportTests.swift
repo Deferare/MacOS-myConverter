@@ -132,16 +132,25 @@ struct AudioEncodingSupportTests {
         #expect(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "ac3") == 44_100)
         #expect(FFmpegAudioEncodingSupport.normalizedSampleRate(96_000, forAudioCodec: "aac_at") == 48_000)
         #expect(FFmpegAudioEncodingSupport.normalizedSampleRate(44_100, forAudioCodec: "aac_at") == 44_100)
-        #expect(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libvorbis") == ["-q:a", "7"])
+        #expect(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libvorbis") == ["-q:a", "8"])
+        #expect(
+            FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libopus", channelCount: 1) ==
+                ["-vbr", "on", "-compression_level", "10", "-b:a", "160k"]
+        )
         #expect(
             FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libopus") ==
-                ["-vbr", "on", "-compression_level", "10", "-b:a", "192k"]
+                ["-vbr", "on", "-compression_level", "10", "-b:a", "256k"]
         )
         #expect(
             FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libopus", channelCount: 6) ==
-                ["-vbr", "on", "-compression_level", "10", "-b:a", "384k"]
+                ["-vbr", "on", "-compression_level", "10", "-b:a", "448k"]
         )
-        #expect(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "aac") == ["-b:a", "256k"])
+        #expect(
+            FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "libopus", channelCount: 8) ==
+                ["-vbr", "on", "-compression_level", "10", "-b:a", "512k"]
+        )
+        #expect(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "aac", channelCount: 1) == ["-b:a", "192k"])
+        #expect(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "aac") == ["-b:a", "320k"])
         #expect(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "aac", channelCount: 6) == ["-b:a", "512k"])
         #expect(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "ac3") == ["-b:a", "384k"])
         #expect(FFmpegAudioEncodingSupport.defaultQualityArguments(forAudioCodec: "ac3", channelCount: 6) == ["-b:a", "640k"])
