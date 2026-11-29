@@ -167,6 +167,56 @@ enum FFmpegAudioEncodingSupport {
         }
     }
 
+    nonisolated private static let losslessAudioCodecs: Set<String> = [
+        "flac",
+        "alac",
+        "wavpack",
+        "ape",
+        "tta"
+    ]
+
+    nonisolated static func prioritizedPCMCodecs(
+        from candidates: [String],
+        sourceAudioCodec: String?,
+        sourceSampleFormat: String?
+    ) -> [String] {
+        guard !candidates.isEmpty,
+              candidates.allSatisfy({ $0.lowercased().hasPrefix("pcm_") }) else {
+            return candidates
+        }
+        guard let codec = sourceAudioCodec?.lowercased(),
+              losslessAudioCodecs.contains(codec) || codec.hasPrefix("pcm_") else {
+            return candidates
+        }
+
+        let sampleFormat = sourceSampleFormat?.lowercased() ?? ""
+        let targetBitPrefix: String?
+        if sampleFormat == "s16" || sampleFormat == "s16p" || sampleFormat == "u8" || sampleFormat == "u8p"
+            || codec.hasPrefix("pcm_s16") || codec.hasPrefix("pcm_u8") {
+            targetBitPrefix = "pcm_s16"
+        } else if sampleFormat == "s24" || sampleFormat == "s24p" || codec.hasPrefix("pcm_s24") {
+            targetBitPrefix = "pcm_s24"
+        } else if sampleFormat == "s32" || sampleFormat == "s32p"
+            || sampleFormat == "flt" || sampleFormat == "fltp"
+            || sampleFormat == "dbl" || sampleFormat == "dblp"
+            || codec.hasPrefix("pcm_s32") || codec.hasPrefix("pcm_f32") || codec.hasPrefix("pcm_f64") {
+            targetBitPrefix = "pcm_s32"
+        } else {
+            targetBitPrefix = nil
+        }
+
+        guard let targetBitPrefix,
+              let preferredIndex = candidates.firstIndex(where: { $0.lowercased().hasPrefix(targetBitPrefix) }),
+              preferredIndex > 0 else {
+            return candidates
+        }
+
+        var reordered = candidates
+        let preferred = reordered.remove(at: preferredIndex)
+        reordered.insert(preferred, at: 0)
+        return reordered
+    }
+
     nonisolated static func appendSharedAudioEncodingArguments(
         _ args: inout [String],
         audioCodec: String?,

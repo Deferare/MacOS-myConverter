@@ -33,7 +33,7 @@ struct AudioConverterFormSectionView: View, Equatable {
                 selection: viewModel.binding(to: \.audioOptionsState.selectedOutputEncoder),
                 options: state.audioSettings.encoderOptions,
                 disabledWhenEmpty: true,
-                showsDivider: true,
+                showsDivider: !state.audioSettings.selectedEncoder.isStreamCopy || state.hintMessage != nil,
                 label: { $0.rawValue }
             )
 
@@ -42,6 +42,7 @@ struct AudioConverterFormSectionView: View, Equatable {
                 sampleRateSelection: viewModel.binding(to: \.audioOptionsState.selectedOutputSampleRate),
                 bitRateSelection: viewModel.binding(to: \.audioOptionsState.selectedOutputBitRate),
                 sampleRateOptions: state.audioSettings.sampleRateOptions,
+                showAudioMode: !state.audioSettings.selectedEncoder.isStreamCopy,
                 showSampleRate: state.audioSettings.shouldShowSampleRateOption,
                 showBitRate: state.audioSettings.shouldShowBitRateOption,
                 showsDividerOnLastRow: state.hintMessage != nil

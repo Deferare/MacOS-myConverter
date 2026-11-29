@@ -108,7 +108,9 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
 
     nonisolated private static func cacheKey(for url: URL, size: CGSize) -> String {
         let path = url.standardizedFileURL.path
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let values = SecurityScopedResourceAccess.withAccess(to: url) {
+            try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        }
         let fileSize = values?.fileSize ?? -1
         let modifiedEpochMs = Int64(((values?.contentModificationDate?.timeIntervalSince1970) ?? -1) * 1000)
         return "\(path)|\(fileSize)|\(modifiedEpochMs)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"

@@ -79,6 +79,7 @@ extension ContentViewModel.MediaKind {
         onError: (Error) -> Void
     ) async {
         let concurrency = recommendedBatchConcurrency(in: viewModel)
+        let threadsPerWorker = FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: concurrency)
         setTotalBatchCount(preparedSources.count, in: viewModel)
         setCurrentBatchIndex(0, in: viewModel)
 
@@ -87,26 +88,28 @@ extension ContentViewModel.MediaKind {
             treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
             onError: onError
         ) {
-            let skippedEntries = try await viewModel.runBatchConversionLoop(
-                preparedSources: preparedSources,
-                batchEnvironment: batchEnvironment,
-                maxConcurrency: concurrency,
-                validate: validate,
-                runConversion: runConversion,
-                onSavedOutput: onSavedOutput,
-                onSourceProcessed: onSourceProcessed,
-                onItemProgressCompleted: { index, totalCount in
-                    self.updateBatchProgress(
-                        in: viewModel,
-                        itemProgress: 1,
-                        index: index,
-                        totalCount: totalCount
-                    )
-                },
-                onBatchIndexChanged: { index in
-                    self.setCurrentBatchIndex(index, in: viewModel)
-                }
-            )
+            let skippedEntries = try await FFmpegExecutionBudget.$preferredThreadCount.withValue(threadsPerWorker) {
+                try await viewModel.runBatchConversionLoop(
+                    preparedSources: preparedSources,
+                    batchEnvironment: batchEnvironment,
+                    maxConcurrency: concurrency,
+                    validate: validate,
+                    runConversion: runConversion,
+                    onSavedOutput: onSavedOutput,
+                    onSourceProcessed: onSourceProcessed,
+                    onItemProgressCompleted: { index, totalCount in
+                        self.updateBatchProgress(
+                            in: viewModel,
+                            itemProgress: 1,
+                            index: index,
+                            totalCount: totalCount
+                        )
+                    },
+                    onBatchIndexChanged: { index in
+                        self.setCurrentBatchIndex(index, in: viewModel)
+                    }
+                )
+            }
 
             self.setProgress(1, in: viewModel)
             if let summary = BatchConversionSupport.skippedFilesSummary(

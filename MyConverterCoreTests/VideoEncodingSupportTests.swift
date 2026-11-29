@@ -14,6 +14,7 @@ final class VideoEncodingSupportTests: XCTestCase {
         let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: sampleProbe)
         XCTAssertEqual(metadata.videoCodec, "hevc")
         XCTAssertEqual(metadata.audioCodec, "eac3")
+        XCTAssertEqual(metadata.audioSampleFormat, "fltp")
         XCTAssertEqual(metadata.pixelFormat, "yuv420p10le")
         XCTAssertEqual(metadata.colorSpace, "bt2020nc")
         XCTAssertEqual(metadata.colorPrimaries, "bt2020")

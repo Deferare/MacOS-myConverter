@@ -43,3 +43,20 @@ enum FFmpegRuntimeError: LocalizedError {
         return nil
     }
 }
+
+enum FFmpegExecutionBudget {
+    @TaskLocal nonisolated static var preferredThreadCount: Int?
+
+    nonisolated static func recommendedThreadsPerWorker(
+        activeWorkers: Int,
+        processorCount: Int = ProcessInfo.processInfo.activeProcessorCount
+    ) -> Int? {
+        guard activeWorkers > 1 else { return nil }
+        return max(1, processorCount / activeWorkers)
+    }
+
+    nonisolated static var threadArguments: [String] {
+        guard let threads = preferredThreadCount, threads > 0 else { return [] }
+        return ["-threads", "\(threads)"]
+    }
+}

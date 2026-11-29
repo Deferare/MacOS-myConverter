@@ -319,7 +319,19 @@ extension ImageConversionEngine {
 
         let alphaInfo: CGImageAlphaInfo = keepAlpha ? .premultipliedLast : .noneSkipLast
         let preferredBitsPerComponent = (!capToEightBit && image.bitsPerComponent > 8) ? 16 : 8
-        let context = makeBitmapContext(
+        let prefersFloatComponents = !capToEightBit
+            && image.bitmapInfo.contains(.floatComponents)
+            && CGColorSpaceUsesExtendedRange(preferredColorSpace)
+        let context = (prefersFloatComponents
+            ? makeBitmapContext(
+                width: outputWidth,
+                height: outputHeight,
+                bitsPerComponent: 16,
+                colorSpace: preferredColorSpace,
+                alphaInfo: alphaInfo,
+                useFloatComponents: true
+            )
+            : nil) ?? makeBitmapContext(
             width: outputWidth,
             height: outputHeight,
             bitsPerComponent: preferredBitsPerComponent,
@@ -372,11 +384,15 @@ extension ImageConversionEngine {
         height: Int,
         bitsPerComponent: Int,
         colorSpace: CGColorSpace,
-        alphaInfo: CGImageAlphaInfo
+        alphaInfo: CGImageAlphaInfo,
+        useFloatComponents: Bool = false
     ) -> CGContext? {
         var bitmapInfo = alphaInfo.rawValue
         if bitsPerComponent == 16 {
             bitmapInfo |= CGImageByteOrderInfo.order16Host.rawValue
+            if useFloatComponents {
+                bitmapInfo |= CGBitmapInfo.floatComponents.rawValue
+            }
         }
         return CGContext(
             data: nil,

@@ -12,6 +12,7 @@ enum VideoQualityPreset: String, CaseIterable, Identifiable, Sendable {
 struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let videoCodec: String?
     let audioCodec: String?
+    let audioSampleFormat: String?
     let pixelFormat: String?
     let colorSpace: String?
     let colorPrimaries: String?
@@ -22,6 +23,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     nonisolated init(
         videoCodec: String? = nil,
         audioCodec: String? = nil,
+        audioSampleFormat: String? = nil,
         pixelFormat: String? = nil,
         colorSpace: String? = nil,
         colorPrimaries: String? = nil,
@@ -31,6 +33,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     ) {
         self.videoCodec = videoCodec
         self.audioCodec = audioCodec
+        self.audioSampleFormat = audioSampleFormat
         self.pixelFormat = pixelFormat
         self.colorSpace = colorSpace
         self.colorPrimaries = colorPrimaries
@@ -70,6 +73,7 @@ enum FFmpegVideoEncodingSupport {
     ) -> FFmpegSourceStreamMetadata {
         var videoCodec: String?
         var audioCodec: String?
+        var audioSampleFormat: String?
         var pixelFormat: String?
         var colorSpace: String?
         var colorPrimaries: String?
@@ -134,8 +138,17 @@ enum FFmpegVideoEncodingSupport {
                 }
             } else if audioCodec == nil, let audioRange = line.range(of: "Audio: ") {
                 let detail = String(line[audioRange.upperBound...])
-                if let firstSegment = splitTopLevelCommaSegments(detail).first {
+                let segments = splitTopLevelCommaSegments(detail)
+                if let firstSegment = segments.first {
                     audioCodec = firstTokenLowercased(firstSegment)
+                }
+                if segments.count >= 4 {
+                    let sampleSegment = segments[3].trimmingCharacters(in: .whitespaces).lowercased()
+                    if sampleSegment.contains("24 bit") {
+                        audioSampleFormat = "s24"
+                    } else if let parsedSample = firstTokenBeforeParenLowercased(sampleSegment) {
+                        audioSampleFormat = parsedSample
+                    }
                 }
             }
         }
@@ -143,6 +156,7 @@ enum FFmpegVideoEncodingSupport {
         return FFmpegSourceStreamMetadata(
             videoCodec: videoCodec,
             audioCodec: audioCodec,
+            audioSampleFormat: audioSampleFormat,
             pixelFormat: pixelFormat,
             colorSpace: colorSpace,
             colorPrimaries: colorPrimaries,

@@ -99,9 +99,10 @@ extension ImageConversionEngine {
             var args: [String] = [
                 "-y",
                 "-hide_banner",
-                "-loglevel", "error",
-                "-i", stagedInputURL.path
+                "-loglevel", "error"
             ]
+            args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+            args.append(contentsOf: ["-i", stagedInputURL.path])
 
             let needsEvenDimensions = ["public.heic", "public.avif"].contains(formatID)
 

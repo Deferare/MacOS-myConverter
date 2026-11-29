@@ -186,6 +186,49 @@ final class AudioEncodingSupportTests: XCTestCase {
         XCTAssertEqual(value(after: "-movflags", in: copyArgs), "+faststart")
     }
 
+    func testPrioritizedPCMCodecsMatchLosslessSourceBitDepthWithoutUpscaling16Bit() {
+        let wavCandidates = ["pcm_s24le", "pcm_s16le", "pcm_s32le"]
+        XCTAssertEqual(
+            FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                from: wavCandidates,
+                sourceAudioCodec: "flac",
+                sourceSampleFormat: "s16"
+            ),
+            ["pcm_s16le", "pcm_s24le", "pcm_s32le"]
+        )
+        XCTAssertEqual(
+            FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                from: wavCandidates,
+                sourceAudioCodec: "flac",
+                sourceSampleFormat: "s24"
+            ),
+            ["pcm_s24le", "pcm_s16le", "pcm_s32le"]
+        )
+        XCTAssertEqual(
+            FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                from: wavCandidates,
+                sourceAudioCodec: "flac",
+                sourceSampleFormat: "s32"
+            ),
+            ["pcm_s32le", "pcm_s24le", "pcm_s16le"]
+        )
+        // Lossy sources decode as fltp; keep default 24-bit preference rather than inflating to 32-bit.
+        XCTAssertEqual(
+            FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                from: wavCandidates,
+                sourceAudioCodec: "aac",
+                sourceSampleFormat: "fltp"
+            ),
+            wavCandidates
+        )
+    }
+
+    func testFFmpegExecutionBudgetComputesPerWorkerThreadsOnlyWhenParallel() {
+        XCTAssertNil(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 1, processorCount: 10))
+        XCTAssertEqual(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 4, processorCount: 10), 2)
+        XCTAssertEqual(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 6, processorCount: 4), 1)
+    }
+
     private func value(after flag: String, in arguments: [String]) -> String? {
         guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else {
             return nil

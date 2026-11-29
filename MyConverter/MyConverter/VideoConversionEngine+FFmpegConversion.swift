@@ -184,7 +184,33 @@ extension VideoConversionEngine {
             let requestedAudioCodecs = outputSettings.audioCodecCandidates.isEmpty
                 ? defaultAutoAudioCodecCandidates(for: outputSettings.containerFormat, introspection: introspection)
                 : outputSettings.audioCodecCandidates
-            let availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+            var availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+            let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+                preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+                required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+                availableMuxers: introspection.muxers
+            )
+
+            let needsPCMDepthMatch = !availableAudioCodecs.isEmpty
+                && availableAudioCodecs.allSatisfy { $0.lowercased().hasPrefix("pcm_") }
+            let sourceMetadata: FFmpegSourceStreamMetadata?
+            if outputSettings.prefersStreamCopy || needsPCMDepthMatch {
+                sourceMetadata = await probeSourceStreamMetadata(
+                    runtime: runtime,
+                    inputURL: stagedInputURL
+                )
+            } else {
+                sourceMetadata = nil
+            }
+
+            if needsPCMDepthMatch {
+                availableAudioCodecs = FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                    from: availableAudioCodecs,
+                    sourceAudioCodec: sourceMetadata?.audioCodec,
+                    sourceSampleFormat: sourceMetadata?.audioSampleFormat
+                )
+            }
+
             let audioCodecs = codecCandidates(
                 availableCodecs: availableAudioCodecs,
                 allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticAudioCodec
@@ -194,24 +220,13 @@ extension VideoConversionEngine {
                 throw ConversionError.ffmpegFailed(-1, "No supported audio encoder found for selected format.")
             }
 
-            let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
-                preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
-                required: outputSettings.containerFormat.ffmpegRequiredMuxers,
-                availableMuxers: introspection.muxers
-            )
-
             var candidatePairs: [(video: String?, audio: String?)] = []
-            if outputSettings.prefersStreamCopy {
-                let sourceMetadata = await probeSourceStreamMetadata(
-                    runtime: runtime,
-                    inputURL: stagedInputURL
-                )
-                if FFmpegAudioEncodingSupport.canStreamCopyAudio(
-                    sourceCodec: sourceMetadata?.audioCodec,
-                    toMuxer: resolvedMuxer
-                ) {
-                    candidatePairs.append((video: nil, audio: "copy"))
-                }
+            if outputSettings.prefersStreamCopy,
+               FFmpegAudioEncodingSupport.canStreamCopyAudio(
+                   sourceCodec: sourceMetadata?.audioCodec,
+                   toMuxer: resolvedMuxer
+               ) {
+                candidatePairs.append((video: nil, audio: "copy"))
             }
             candidatePairs.append(contentsOf: audioCodecPairs(audioCodecs))
 

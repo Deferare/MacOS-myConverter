@@ -60,6 +60,7 @@ extension FFmpegArgumentBuilder {
             "-progress", "pipe:1",
             "-nostats"
         ]
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         if effectiveToneMapMode == .videoToolbox {
             args.append(contentsOf: [
                 "-init_hw_device", "videotoolbox=vt",

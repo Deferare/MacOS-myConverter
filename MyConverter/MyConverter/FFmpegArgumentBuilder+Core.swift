@@ -45,12 +45,14 @@ extension FFmpegArgumentBuilder {
         // Do not pass `-nostdin`: ProcessCommandRunner already binds stdin to /dev/null on macOS,
         // iOS embedded cancellation writes "q\n" to stdin, and `-nostdin` causes FFmpeg 7.1's
         // scheduler (`sch_wait`) to sleep indefinitely instead of polling `received_sigterm`.
-        [
+        var args = [
             "-y",
             "-progress", "pipe:1",
-            "-nostats",
-            "-i", inputURL.path
+            "-nostats"
         ]
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        args.append(contentsOf: ["-i", inputURL.path])
+        return args
     }
 
     nonisolated static func appendMuxerAndOutputArguments(
