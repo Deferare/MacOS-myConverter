@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct IOSRootView: View {
-    @StateObject private var viewModel = ContentViewModel()
+    @State private var viewModel = ContentViewModel()
     @State private var selectedTab: ConverterTab = .video
 
     private var photoLibraryImportBinding: Binding<ContentViewModel.ImportRequest?> {
@@ -79,7 +79,7 @@ struct IOSRootView: View {
 }
 
 struct IOSCompactRootContent: View {
-    @ObservedObject var viewModel: ContentViewModel
+    let viewModel: ContentViewModel
     @Binding var selectedTab: ConverterTab
 
     var body: some View {

@@ -17,7 +17,7 @@ extension ContentViewModel.MediaKind {
 struct MediaSettingsFormContent: View {
     let kind: ContentViewModel.MediaKind
     let isConverting: Bool
-    @ObservedObject var viewModel: ContentViewModel
+    let viewModel: ContentViewModel
 
     var body: some View {
         OutputFolderSelectionRow(

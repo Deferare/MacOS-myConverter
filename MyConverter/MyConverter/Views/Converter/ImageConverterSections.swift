@@ -2,10 +2,10 @@ import SwiftUI
 
 struct ImageConverterFormSectionView: View, Equatable {
     let state: ContentViewModel.ImageFormPresentationState
-    @ObservedObject private var viewModel: ContentViewModel
+    private let viewModel: ContentViewModel
 
     init(viewModel: ContentViewModel) {
-        _viewModel = ObservedObject(wrappedValue: viewModel)
+        self.viewModel = viewModel
         state = .init(viewModel: viewModel)
     }
 

@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct IOSRegularRootContent: View {
-    @ObservedObject var viewModel: ContentViewModel
+    let viewModel: ContentViewModel
     @Binding var selectedTab: ConverterTab
 
     var body: some View {

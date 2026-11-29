@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import Observation
 import os
 
 enum ConverterTab: String, CaseIterable, Identifiable, Hashable {
@@ -23,7 +23,8 @@ enum ConverterTab: String, CaseIterable, Identifiable, Hashable {
 }
 
 @MainActor
-final class ContentViewModel: ObservableObject {
+@Observable
+final class ContentViewModel {
     nonisolated static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "MyConverter",
         category: "ContentViewModel"
@@ -61,10 +62,10 @@ final class ContentViewModel: ObservableObject {
         }
     }
 
-    @Published var videoRuntimeState = VideoRuntimeState()
-    @Published var imageRuntimeState = ImageRuntimeState()
-    @Published var audioRuntimeState = AudioRuntimeState()
-    @Published var videoOptionsState = VideoOptionsState() {
+    var videoRuntimeState = VideoRuntimeState()
+    var imageRuntimeState = ImageRuntimeState()
+    var audioRuntimeState = AudioRuntimeState()
+    var videoOptionsState = VideoOptionsState() {
         didSet {
             handleOptionsDidChange(
                 kind: .video,
@@ -84,7 +85,7 @@ final class ContentViewModel: ObservableObject {
             )
         }
     }
-    @Published var imageOptionsState = ImageOptionsState() {
+    var imageOptionsState = ImageOptionsState() {
         didSet {
             handleOptionsDidChange(
                 kind: .image,
@@ -96,7 +97,7 @@ final class ContentViewModel: ObservableObject {
             )
         }
     }
-    @Published var audioOptionsState = AudioOptionsState() {
+    var audioOptionsState = AudioOptionsState() {
         didSet {
             handleOptionsDidChange(
                 kind: .audio,
@@ -116,15 +117,15 @@ final class ContentViewModel: ObservableObject {
         }
     }
 
-    @Published var isImporting = false
-    @Published var activeImportRequest: ImportRequest?
+    var isImporting = false
+    var activeImportRequest: ImportRequest?
 
-    let services: PlatformServices
-    var settingsState = PersistedSettingsState()
-    var taskState = TaskState()
-    var capabilityWarmState = CapabilityWarmState()
-    var selectionPreparationState = SelectionPreparationState()
-    var securityScopeState = SecurityScopeState()
+    @ObservationIgnored let services: PlatformServices
+    @ObservationIgnored var settingsState = PersistedSettingsState()
+    @ObservationIgnored var taskState = TaskState()
+    @ObservationIgnored var capabilityWarmState = CapabilityWarmState()
+    @ObservationIgnored var selectionPreparationState = SelectionPreparationState()
+    @ObservationIgnored var securityScopeState = SecurityScopeState()
 
     init(services: PlatformServices) {
         self.services = services

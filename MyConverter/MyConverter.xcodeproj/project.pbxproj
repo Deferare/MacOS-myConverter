@@ -36,15 +36,15 @@
 		5358BE74EEB12095DF855D15 /* Exceptions for "MyConverter" folder in "MyConverteriPad" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				AboutDetailView.swift,
+				"App/ContentView.swift",
+				"App/MyConverterApp.swift",
 				Assets.xcassets,
-				ContentView.swift,
-				ConverterViewComponents.swift,
-				FileSelectionDropView.swift,
-				MyConverterApp.swift,
-				SidebarView.swift,
-				UnifiedFileListView.swift,
-				UnifiedFileRowView.swift,
+				"Views/About/AboutDetailView.swift",
+				"Views/Converter/ConverterViewComponents.swift",
+				"Views/Converter/SidebarView.swift",
+				"Views/FileList/FileSelectionDropView.swift",
+				"Views/FileList/UnifiedFileListView.swift",
+				"Views/FileList/UnifiedFileRowView.swift",
 			);
 			target = 107AC0775C98C9D6B3116473 /* MyConverteriPad */;
 		};

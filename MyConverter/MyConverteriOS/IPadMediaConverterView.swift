@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 struct IPadMediaConverterView: View {
     let kind: ContentViewModel.MediaKind
-    @ObservedObject var viewModel: ContentViewModel
+    let viewModel: ContentViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var isDropTargeted = false
