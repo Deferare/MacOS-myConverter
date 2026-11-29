@@ -109,7 +109,7 @@ extension ImageConversionEngine {
                     return makeSourceCapabilities(
                         availableOutputFormats: [],
                         warningMessage: nil,
-                        errorMessage: "No ffmpeg-supported output format is available for this source.",
+                        errorMessage: String(localized: "No ffmpeg-supported output format is available for this source."),
                         frameCount: 0,
                         hasAlpha: false
                     )
@@ -117,7 +117,7 @@ extension ImageConversionEngine {
 
                 return makeSourceCapabilities(
                     availableOutputFormats: ffmpegOnlyFormats,
-                    warningMessage: "Image metadata could not be read by ImageIO. Conversion will rely on ffmpeg.",
+                    warningMessage: String(localized: "Image metadata could not be read by ImageIO. Conversion will rely on ffmpeg."),
                     errorMessage: nil,
                     frameCount: 1,
                     hasAlpha: false
@@ -128,8 +128,8 @@ extension ImageConversionEngine {
                 availableOutputFormats: [],
                 warningMessage: nil,
                 errorMessage: source == nil
-                    ? "Could not parse input image file."
-                    : "No image frame found in source file.",
+                    ? String(localized: "Could not parse input image file.")
+                    : String(localized: "No image frame found in source file."),
                 frameCount: 0,
                 hasAlpha: false
             )
@@ -141,7 +141,7 @@ extension ImageConversionEngine {
             return makeSourceCapabilities(
                 availableOutputFormats: [],
                 warningMessage: nil,
-                errorMessage: "No compatible output format is available on this system.",
+                errorMessage: String(localized: "No compatible output format is available on this system."),
                 frameCount: frameCount,
                 hasAlpha: hasAlpha
             )
@@ -152,9 +152,9 @@ extension ImageConversionEngine {
 
         var warnings: [String] = []
         if isAnimated {
-            warnings.append("Animated image detected.")
+            warnings.append(String(localized: "Animated image detected."))
             if runtime == nil {
-                warnings.append("ffmpeg is unavailable, so only the first frame can be exported.")
+                warnings.append(String(localized: "ffmpeg is unavailable, so only the first frame can be exported."))
             }
         }
 

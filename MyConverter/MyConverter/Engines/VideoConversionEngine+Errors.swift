@@ -111,99 +111,99 @@ nonisolated enum ConversionErrorMetadataProvider {
         switch kind {
         case .unsupportedSource:
             return ConversionErrorMetadata(
-                errorDescription: "Failed to read input files.",
+                errorDescription: String(localized: "Failed to read input files."),
                 debugInfo: "Unsupported codec/container for this source."
             )
         case .unreadableAsset:
             return ConversionErrorMetadata(
-                errorDescription: "Could not parse input video file.",
+                errorDescription: String(localized: "Could not parse input video file."),
                 debugInfo: "Input file parser failed (codec/container might be unsupported)."
             )
         case .noTracksFound:
             return ConversionErrorMetadata(
-                errorDescription: "No video/audio tracks found.",
+                errorDescription: String(localized: "No video/audio tracks found."),
                 debugInfo: "Video/Audio track not detected."
             )
         case .noVideoTrackFound:
             return ConversionErrorMetadata(
-                errorDescription: "No video track found.",
+                errorDescription: String(localized: "No video track found."),
                 debugInfo: "Video track not detected."
             )
         case .invalidCustomVideoBitRate:
             guard case let .invalidCustomVideoBitRate(value) = error else {
                 return ConversionErrorMetadata(
-                    errorDescription: "Custom Video Bit Rate must be an integer greater than 1 (Kbps).",
+                    errorDescription: String(localized: "Custom Video Bit Rate must be an integer greater than 1 (Kbps)."),
                     debugInfo: "Input value unavailable."
                 )
             }
             return ConversionErrorMetadata(
-                errorDescription: "Custom Video Bit Rate must be an integer greater than 1 (Kbps).",
+                errorDescription: String(localized: "Custom Video Bit Rate must be an integer greater than 1 (Kbps)."),
                 debugInfo: "Input value: \(value)"
             )
         case .noCompatiblePreset:
             guard case let .noCompatiblePreset(presets) = error else {
                 return ConversionErrorMetadata(
-                    errorDescription: "No compatible export preset found in AVFoundation.",
+                    errorDescription: String(localized: "No compatible export preset found in AVFoundation."),
                     debugInfo: "Supported presets unavailable."
                 )
             }
             return ConversionErrorMetadata(
-                errorDescription: "No compatible export preset found in AVFoundation.",
+                errorDescription: String(localized: "No compatible export preset found in AVFoundation."),
                 debugInfo: "Supported presets: \(presets.joined(separator: ", "))"
             )
         case .cannotCreateExportSession:
             guard case let .cannotCreateExportSession(preset) = error else {
                 return ConversionErrorMetadata(
-                    errorDescription: "Could not create conversion session.",
+                    errorDescription: String(localized: "Could not create conversion session."),
                     debugInfo: "Preset unavailable."
                 )
             }
             return ConversionErrorMetadata(
-                errorDescription: "Could not create conversion session.",
+                errorDescription: String(localized: "Could not create conversion session."),
                 debugInfo: "Failed to create session with preset: \(preset)"
             )
         case .unsupportedOutputType:
             guard case let .unsupportedOutputType(format) = error else {
                 return ConversionErrorMetadata(
-                    errorDescription: "Output is not supported on this device.",
+                    errorDescription: String(localized: "Output is not supported on this device."),
                     debugInfo: "Output file type unavailable."
                 )
             }
             return ConversionErrorMetadata(
-                errorDescription: "\(format.displayName) output is not supported on this device.",
+                errorDescription: String(localized: "\(format.displayName) output is not supported on this device."),
                 debugInfo: "Does not allow .\(format.fileExtension) as outputFileType."
             )
         case .exportCancelled:
             return ConversionErrorMetadata(
-                errorDescription: "Conversion cancelled.",
+                errorDescription: String(localized: "Conversion cancelled."),
                 debugInfo: "Status: cancelled"
             )
         case .exportFailed:
             guard case let .exportFailed(underlying, preset) = error else {
                 return ConversionErrorMetadata(
-                    errorDescription: "AVAssetExportSession conversion failed.",
+                    errorDescription: String(localized: "AVAssetExportSession conversion failed."),
                     debugInfo: "Preset unavailable."
                 )
             }
             if let underlying {
                 return ConversionErrorMetadata(
-                    errorDescription: "AVAssetExportSession conversion failed.",
+                    errorDescription: String(localized: "AVAssetExportSession conversion failed."),
                     debugInfo: "Preset: \(preset), Detail: \(underlying.localizedDescription)"
                 )
             }
             return ConversionErrorMetadata(
-                errorDescription: "AVAssetExportSession conversion failed.",
+                errorDescription: String(localized: "AVAssetExportSession conversion failed."),
                 debugInfo: "Preset: \(preset)"
             )
         case .ffmpegUnavailable:
             return ConversionErrorMetadata(
-                errorDescription: "AVFoundation cannot open this source and ffmpeg was not found.",
+                errorDescription: String(localized: "AVFoundation cannot open this source and ffmpeg was not found."),
                 debugInfo: "brew install ffmpeg or include ffmpeg in app bundle."
             )
         case .ffmpegFailed:
             guard case let .ffmpegFailed(code, output) = error else {
                 return ConversionErrorMetadata(
-                    errorDescription: "FFmpeg conversion failed.",
+                    errorDescription: String(localized: "FFmpeg conversion failed."),
                     debugInfo: "FFmpeg error details unavailable."
                 )
             }
@@ -211,12 +211,12 @@ nonisolated enum ConversionErrorMetadataProvider {
             let errorDescription: String
             if output.localizedCaseInsensitiveContains("operation not permitted") ||
                 output.localizedCaseInsensitiveContains("permission denied") {
-                errorDescription = "Conversion failed due to file permission issues. Please check input file permissions."
+                errorDescription = String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
             } else if output.localizedCaseInsensitiveContains("unknown encoder") ||
                 output.localizedCaseInsensitiveContains("encoder not found") {
-                errorDescription = "Selected output format is not supported by the bundled ffmpeg encoders."
+                errorDescription = String(localized: "Selected output format is not supported by the bundled ffmpeg encoders.")
             } else {
-                errorDescription = "FFmpeg conversion failed."
+                errorDescription = String(localized: "FFmpeg conversion failed.")
             }
 
             return ConversionErrorMetadata(
@@ -226,12 +226,12 @@ nonisolated enum ConversionErrorMetadataProvider {
         case .outputSaveFailed:
             guard case let .outputSaveFailed(path, reason) = error else {
                 return ConversionErrorMetadata(
-                    errorDescription: "Failed to save output file. Please check app storage permissions.",
+                    errorDescription: String(localized: "Failed to save output file. Please check app storage permissions."),
                     debugInfo: "Save path unavailable."
                 )
             }
             return ConversionErrorMetadata(
-                errorDescription: "Failed to save output file. Please check app storage permissions.",
+                errorDescription: String(localized: "Failed to save output file. Please check app storage permissions."),
                 debugInfo: "Save path: \(path), Detail: \(reason)"
             )
         }

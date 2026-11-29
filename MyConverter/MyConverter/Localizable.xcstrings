@@ -1,9 +1,37 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%lld" : {
-
+    "%@ output is not supported by the bundled ffmpeg build." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함된 ffmpeg 빌드에서는 %@ 출력을 지원하지 않습니다."
+          }
+        }
+      }
     },
+    "%@ output is not supported in this environment." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 환경에서는 %@ 출력을 지원하지 않습니다."
+          }
+        }
+      }
+    },
+    "%@ output is not supported on this device." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서는 %@ 출력을 지원하지 않습니다."
+          }
+        }
+      }
+    },
+    "%lld" : {},
     "%lld files converted." : {
       "localizations" : {
         "ko" : {
@@ -14,9 +42,7 @@
         }
       }
     },
-    "%lld%%" : {
-
-    },
+    "%lld%%" : {},
     "About" : {
       "localizations" : {
         "ko" : {
@@ -47,6 +73,16 @@
         }
       }
     },
+    "Animated image detected." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "애니메이션 이미지가 감지되었습니다."
+          }
+        }
+      }
+    },
     "Animated output requires ffmpeg for the selected format." : {
       "localizations" : {
         "ko" : {
@@ -57,9 +93,17 @@
         }
       }
     },
-    "AOMedia SVT-AV1" : {
-
+    "Animated output requires ffmpeg support for this format." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 포맷의 애니메이션 출력에는 ffmpeg 지원이 필요합니다."
+          }
+        }
+      }
     },
+    "AOMedia SVT-AV1" : {},
     "App" : {
       "localizations" : {
         "ko" : {
@@ -90,6 +134,16 @@
         }
       }
     },
+    "Audio conversion requires ffmpeg, but ffmpeg was not found." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 변환에는 ffmpeg가 필요하지만 ffmpeg를 찾을 수 없습니다."
+          }
+        }
+      }
+    },
     "Audio Encoder" : {
       "localizations" : {
         "ko" : {
@@ -106,6 +160,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 모드"
+          }
+        }
+      }
+    },
+    "Auto" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동"
+          }
+        }
+      }
+    },
+    "AVAssetExportSession conversion failed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVAssetExportSession 변환에 실패했습니다."
+          }
+        }
+      }
+    },
+    "AVFoundation cannot open this source and ffmpeg was not found." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation으로 이 소스를 열 수 없으며 ffmpeg를 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "Balanced" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "균형"
+          }
+        }
+      }
+    },
+    "Balanced (6)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "균형 (6)"
+          }
+        }
+      }
+    },
+    "Best" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최상"
+          }
+        }
+      }
+    },
+    "Best (100%)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최상 (100%)"
           }
         }
       }
@@ -180,6 +304,16 @@
         }
       }
     },
+    "Choose Folder" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "폴더 선택"
+          }
+        }
+      }
+    },
     "Choose media files to import." : {
       "localizations" : {
         "ko" : {
@@ -240,12 +374,32 @@
         }
       }
     },
+    "Conversion cancelled." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환이 취소되었습니다."
+          }
+        }
+      }
+    },
     "Conversion complete." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환이 완료되었습니다."
+          }
+        }
+      }
+    },
+    "Conversion failed due to file permission issues. Please check input file permissions." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 권한 문제로 변환에 실패했습니다. 입력 파일의 권한을 확인해 주세요."
           }
         }
       }
@@ -330,6 +484,46 @@
         }
       }
     },
+    "Could not create conversion session." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 세션을 생성할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not parse input image file." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 이미지 파일을 분석할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not parse input video file." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 비디오 파일을 분석할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Custom" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 지정"
+          }
+        }
+      }
+    },
     "Custom Kbps (e.g. 5000)" : {
       "localizations" : {
         "ko" : {
@@ -346,6 +540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용자 지정 비디오 비트레이트"
+          }
+        }
+      }
+    },
+    "Custom Video Bit Rate must be an integer greater than 1 (Kbps)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 지정 비디오 비트레이트는 1보다 큰 정수(Kbps)여야 합니다."
           }
         }
       }
@@ -430,8 +634,96 @@
         }
       }
     },
-    "FFmpeg" : {
-
+    "Failed to encode image with selected settings." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 설정으로 이미지를 인코딩하지 못했습니다."
+          }
+        }
+      }
+    },
+    "Failed to read input files." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 파일을 읽지 못했습니다."
+          }
+        }
+      }
+    },
+    "Failed to read input image file." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 이미지 파일을 읽지 못했습니다."
+          }
+        }
+      }
+    },
+    "Failed to save output file. Please check app storage permissions." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력 파일을 저장하지 못했습니다. 앱의 저장소 권한을 확인해 주세요."
+          }
+        }
+      }
+    },
+    "Fastest (1)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가장 빠름 (1)"
+          }
+        }
+      }
+    },
+    "FFmpeg" : {},
+    "FFmpeg conversion failed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 변환에 실패했습니다."
+          }
+        }
+      }
+    },
+    "FFmpeg image conversion failed (exit %d)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d)."
+          }
+        }
+      }
+    },
+    "FFmpeg image conversion failed (exit %d): %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d): %@"
+          }
+        }
+      }
+    },
+    "FFmpeg image conversion failed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 이미지 변환에 실패했습니다."
+          }
+        }
+      }
     },
     "ffmpeg is required to preserve animation." : {
       "localizations" : {
@@ -443,18 +735,20 @@
         }
       }
     },
-    "FFmpeg Project" : {
-
+    "ffmpeg is unavailable, so only the first frame can be exported." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpeg를 사용할 수 없어 첫 번째 프레임만 내보낼 수 있습니다."
+          }
+        }
+      }
     },
-    "FFmpeg-iOS" : {
-
-    },
-    "FFmpeg-iOS Package" : {
-
-    },
-    "FFmpeg-iOS-Support Package" : {
-
-    },
+    "FFmpeg Project" : {},
+    "FFmpeg-iOS" : {},
+    "FFmpeg-iOS Package" : {},
+    "FFmpeg-iOS-Support Package" : {},
     "Files" : {
       "localizations" : {
         "ko" : {
@@ -475,8 +769,26 @@
         }
       }
     },
-    "GNU LGPL v2.1 Text" : {
-
+    "GNU LGPL v2.1 Text" : {},
+    "High" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "높음"
+          }
+        }
+      }
+    },
+    "High (90%)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "높음 (90%)"
+          }
+        }
+      }
     },
     "Image" : {
       "localizations" : {
@@ -484,6 +796,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지"
+          }
+        }
+      }
+    },
+    "Image conversion failed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 변환에 실패했습니다."
+          }
+        }
+      }
+    },
+    "Image metadata could not be read by ImageIO. Conversion will rely on ffmpeg." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ImageIO에서 이미지 메타데이터를 읽을 수 없어 ffmpeg로 변환을 진행합니다."
+          }
+        }
+      }
+    },
+    "Image output is not supported by the bundled ffmpeg build." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함된 ffmpeg 빌드에서는 이미지 출력을 지원하지 않습니다."
+          }
+        }
+      }
+    },
+    "Image output is not supported in this environment." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 환경에서는 이미지 출력을 지원하지 않습니다."
           }
         }
       }
@@ -508,9 +860,17 @@
         }
       }
     },
-    "LAME Project (LGPL)" : {
-
+    "Input image has invalid dimensions." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 이미지의 크기가 올바르지 않습니다."
+          }
+        }
+      }
     },
+    "LAME Project (LGPL)" : {},
     "License" : {
       "localizations" : {
         "ko" : {
@@ -541,6 +901,16 @@
         }
       }
     },
+    "Low (60%)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "낮음 (60%)"
+          }
+        }
+      }
+    },
     "Media" : {
       "localizations" : {
         "ko" : {
@@ -551,8 +921,86 @@
         }
       }
     },
-    "MyConverter" : {
-
+    "Medium (75%)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중간 (75%)"
+          }
+        }
+      }
+    },
+    "Mono" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모노"
+          }
+        }
+      }
+    },
+    "MyConverter" : {},
+    "No audio track found in this source." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 소스에서 오디오 트랙을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "No compatible audio output format is available with the current ffmpeg build." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 ffmpeg 빌드에서 사용할 수 있는 호환 오디오 출력 포맷이 없습니다."
+          }
+        }
+      }
+    },
+    "No compatible export preset found in AVFoundation." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation에서 호환되는 내보내기 프리셋을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "No compatible output container is available for this source." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 소스에서 사용할 수 있는 호환 출력 컨테이너가 없습니다."
+          }
+        }
+      }
+    },
+    "No compatible output format is available on this system." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 시스템에서 사용할 수 있는 호환 출력 포맷이 없습니다."
+          }
+        }
+      }
+    },
+    "No ffmpeg-supported output format is available for this source." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 소스에서 사용할 수 있는 ffmpeg 지원 출력 포맷이 없습니다."
+          }
+        }
+      }
     },
     "No folder selected" : {
       "localizations" : {
@@ -560,6 +1008,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택된 폴더 없음"
+          }
+        }
+      }
+    },
+    "No image frame found in source file." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소스 파일에서 이미지 프레임을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "No readable audio track found in this source." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 소스에서 읽을 수 있는 오디오 트랙을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "No readable video track found in this source." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 소스에서 읽을 수 있는 비디오 트랙을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "No video track found in this source." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 소스에서 비디오 트랙을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "No video track found." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 트랙을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "No video/audio tracks found." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 또는 오디오 트랙을 찾을 수 없습니다."
           }
         }
       }
@@ -614,6 +1122,16 @@
         }
       }
     },
+    "Original" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원본"
+          }
+        }
+      }
+    },
     "Output Folder" : {
       "localizations" : {
         "ko" : {
@@ -630,6 +1148,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "출력 포맷"
+          }
+        }
+      }
+    },
+    "Output is not supported on this device." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서는 해당 출력을 지원하지 않습니다."
           }
         }
       }
@@ -814,6 +1342,26 @@
         }
       }
     },
+    "Select the folder where converted files will be saved. Converted outputs are saved only to this folder using the original file names." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환된 파일이 저장될 폴더를 선택하세요. 변환된 결과물은 원본 파일 이름으로 이 폴더에만 저장됩니다."
+          }
+        }
+      }
+    },
+    "Select the folder where the converted file will be saved. The converted file is saved to this folder using the original file name." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환된 파일이 저장될 폴더를 선택하세요. 변환된 파일은 원본 파일 이름으로 이 폴더에 저장됩니다."
+          }
+        }
+      }
+    },
     "Selected audio encoder is not available for this format." : {
       "localizations" : {
         "ko" : {
@@ -850,6 +1398,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 출력 포맷은 이 소스에서 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Selected output format is not supported by the bundled ffmpeg encoders." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 출력 포맷은 포함된 ffmpeg 인코더에서 지원되지 않습니다."
           }
         }
       }
@@ -914,6 +1472,26 @@
         }
       }
     },
+    "Small File" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작은 용량"
+          }
+        }
+      }
+    },
+    "Smallest File (9)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최소 용량 (9)"
+          }
+        }
+      }
+    },
     "Start" : {
       "localizations" : {
         "ko" : {
@@ -930,6 +1508,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "대기열의 파일 변환을 시작합니다."
+          }
+        }
+      }
+    },
+    "Stereo" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스테레오"
           }
         }
       }
@@ -994,6 +1582,16 @@
         }
       }
     },
+    "This source cannot be opened by AVFoundation and ffmpeg is unavailable." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation으로 이 소스를 열 수 없으며 ffmpeg를 사용할 수 없습니다."
+          }
+        }
+      }
+    },
     "Version" : {
       "localizations" : {
         "ko" : {
@@ -1054,9 +1652,7 @@
         }
       }
     },
-    "VideoLAN dav1d" : {
-
-    },
+    "VideoLAN dav1d" : {},
     "View bundled acknowledgements and license text." : {
       "localizations" : {
         "ko" : {
@@ -1067,12 +1663,8 @@
         }
       }
     },
-    "WebM Project (libvpx, libwebp)" : {
-
-    },
-    "Xiph.Org Foundation (Opus, Ogg, Vorbis)" : {
-
-    }
+    "WebM Project (libvpx, libwebp)" : {},
+    "Xiph.Org Foundation (Opus, Ogg, Vorbis)" : {}
   },
   "version" : "1.0"
 }

@@ -148,7 +148,7 @@ extension VideoConversionEngine {
             guard assetTrackProbe.hasVideoTrack else {
                 return makeVideoCapabilities(
                     availableOutputFormats: [],
-                    errorMessage: "No video track found in this source."
+                    errorMessage: String(localized: "No video track found in this source.")
                 )
             }
 
@@ -161,7 +161,7 @@ extension VideoConversionEngine {
             if avSupported.isEmpty {
                 return makeVideoCapabilities(
                     availableOutputFormats: [],
-                    errorMessage: "No compatible output container is available for this source."
+                    errorMessage: String(localized: "No compatible output container is available for this source.")
                 )
             }
 
@@ -180,7 +180,7 @@ extension VideoConversionEngine {
             if !hasVideoTrack {
                 return makeVideoCapabilities(
                     availableOutputFormats: [],
-                    errorMessage: "No readable video track found in this source."
+                    errorMessage: String(localized: "No readable video track found in this source.")
                 )
             }
 
@@ -189,7 +189,7 @@ extension VideoConversionEngine {
 
         return makeVideoCapabilities(
             availableOutputFormats: [],
-            errorMessage: "This source cannot be opened by AVFoundation and ffmpeg is unavailable."
+            errorMessage: String(localized: "This source cannot be opened by AVFoundation and ffmpeg is unavailable.")
         )
     }
 }

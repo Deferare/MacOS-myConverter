@@ -49,14 +49,14 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
                                     .accessibilityHidden(true)
                             }
 
-                            Text(label(option))
+                            Text(LocalizedStringKey(label(option)))
                                 .lineLimit(1)
                         }
                     }
                 }
             } label: {
                 HStack(spacing: 10) {
-                    Text(label(selection))
+                    Text(LocalizedStringKey(label(selection)))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(isDisabled ? Color.secondary.opacity(0.82) : Color.primary)
                         .lineLimit(1)
@@ -80,7 +80,7 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
             .disabled(isDisabled)
             .opacity(isDisabled ? 0.55 : 1)
             .accessibilityLabel(Text(title))
-            .accessibilityValue(Text(label(selection)))
+            .accessibilityValue(Text(LocalizedStringKey(label(selection))))
         }
     }
 }

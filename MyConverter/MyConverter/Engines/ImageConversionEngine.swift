@@ -135,38 +135,38 @@ enum ImageConversionError: LocalizedError {
     }
 
     private static let errorMessageProviderByKind: [Kind: @Sendable (Self) -> String] = [
-        .unreadableImage: { _ in "Failed to read input image file." },
-        .noFramesFound: { _ in "No image frame found in source file." },
-        .invalidSourceDimensions: { _ in "Input image has invalid dimensions." },
+        .unreadableImage: { _ in String(localized: "Failed to read input image file.") },
+        .noFramesFound: { _ in String(localized: "No image frame found in source file.") },
+        .invalidSourceDimensions: { _ in String(localized: "Input image has invalid dimensions.") },
         .unsupportedOutputFormat: { error in
             guard case let .unsupportedOutputFormat(format) = error else {
-                return "Image output is not supported in this environment."
+                return String(localized: "Image output is not supported in this environment.")
             }
-            return "\(format.displayName) output is not supported in this environment."
+            return String(localized: "\(format.displayName) output is not supported in this environment.")
         },
         .ffmpegUnsupportedFormat: { error in
             guard case let .ffmpegUnsupportedFormat(format) = error else {
-                return "Image output is not supported by the bundled ffmpeg build."
+                return String(localized: "Image output is not supported by the bundled ffmpeg build.")
             }
-            return "\(format.displayName) output is not supported by the bundled ffmpeg build."
+            return String(localized: "\(format.displayName) output is not supported by the bundled ffmpeg build.")
         },
         .ffmpegUnavailableForAnimatedOutput: { _ in
-            "Animated output requires ffmpeg support for this format."
+            String(localized: "Animated output requires ffmpeg support for this format.")
         },
         .ffmpegFailed: { error in
             guard case let .ffmpegFailed(status, detail) = error else {
-                return "FFmpeg image conversion failed."
+                return String(localized: "FFmpeg image conversion failed.")
             }
             let summaryLine = detail
                 .split(separator: "\n")
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .last(where: { !$0.isEmpty })
             if let summaryLine {
-                return "FFmpeg image conversion failed (exit \(status)): \(summaryLine)"
+                return String(localized: "FFmpeg image conversion failed (exit \(status)): \(summaryLine)")
             }
-            return "FFmpeg image conversion failed (exit \(status))."
+            return String(localized: "FFmpeg image conversion failed (exit \(status)).")
         },
-        .encodingFailed: { _ in "Failed to encode image with selected settings." }
+        .encodingFailed: { _ in String(localized: "Failed to encode image with selected settings.") }
     ]
 
     private var kind: Kind {
@@ -174,7 +174,7 @@ enum ImageConversionError: LocalizedError {
     }
 
     private var errorMessage: String {
-        Self.errorMessageProviderByKind[kind]?(self) ?? "Image conversion failed."
+        Self.errorMessageProviderByKind[kind]?(self) ?? String(localized: "Image conversion failed.")
     }
 
     var errorDescription: String? { errorMessage }

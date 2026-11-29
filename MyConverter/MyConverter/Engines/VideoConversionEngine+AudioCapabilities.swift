@@ -27,7 +27,7 @@ extension VideoConversionEngine {
         guard let runtime else {
             return makeAudioCapabilities(
                 availableOutputFormats: [],
-                errorMessage: "Audio conversion requires ffmpeg, but ffmpeg was not found."
+                errorMessage: String(localized: "Audio conversion requires ffmpeg, but ffmpeg was not found.")
             )
         }
 
@@ -35,7 +35,7 @@ extension VideoConversionEngine {
         guard !defaultFormats.isEmpty else {
             return makeAudioCapabilities(
                 availableOutputFormats: [],
-                errorMessage: "No compatible audio output format is available with the current ffmpeg build."
+                errorMessage: String(localized: "No compatible audio output format is available with the current ffmpeg build.")
             )
         }
 
@@ -47,7 +47,7 @@ extension VideoConversionEngine {
 
             return makeAudioCapabilities(
                 availableOutputFormats: [],
-                errorMessage: "No audio track found in this source."
+                errorMessage: String(localized: "No audio track found in this source.")
             )
         }
 
@@ -64,7 +64,7 @@ extension VideoConversionEngine {
 
         return makeAudioCapabilities(
             availableOutputFormats: [],
-            errorMessage: "No readable audio track found in this source."
+            errorMessage: String(localized: "No readable audio track found in this source.")
         )
     }
 }
