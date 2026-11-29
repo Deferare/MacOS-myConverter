@@ -34,6 +34,7 @@ By default (`ENABLE_MP3_ENCODER=1`, `ENABLE_BSD_CODECS=1`), the script downloads
 - `libvpx` (BSD-3-Clause) — WebM / Matroska VP8 & VP9 (8/10-bit) encoding
 - `dav1d` (BSD-2-Clause) — fast software AV1 video & AVIF decoding on all Macs (including M1/M2)
 - `SVT-AV1` (BSD-2-Clause) — AV1 video & AVIF encoding (`libsvtav1`)
+- `zimg` (WTFPL, LGPL-compatible) — high-quality scaling and colorspace/HDR→SDR conversion (`zscale` filter)
 - Apple system frameworks (`VideoToolbox`, `AudioToolbox`, `AVFoundation`, `CoreImage`)
 
 The script replaces `Tools/ffmpeg/ffmpeg` and validates:

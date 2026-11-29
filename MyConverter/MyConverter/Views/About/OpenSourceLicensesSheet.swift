@@ -7,6 +7,7 @@ struct OpenSourceLicensesSheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
+                    #if os(macOS)
                     licenseSection(
                         title: "FFmpeg",
                         description: "This app bundles an LGPL-only FFmpeg 9.1 build with permissive static codec libraries.",
@@ -16,6 +17,17 @@ struct OpenSourceLicensesSheet: View {
                             ("GNU LGPL v2.1 Text", "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html")
                         ]
                     )
+                    #else
+                    licenseSection(
+                        title: "FFmpeg",
+                        description: "This app uses LGPL-licensed FFmpeg libraries via FFmpeg-iOS for in-process media conversion.",
+                        licenseSummary: "License: GNU Lesser General Public License v2.1 or later.",
+                        links: [
+                            ("FFmpeg Project", "https://ffmpeg.org"),
+                            ("GNU LGPL v2.1 Text", "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html")
+                        ]
+                    )
+                    #endif
 
                     #if os(macOS)
                     Divider()

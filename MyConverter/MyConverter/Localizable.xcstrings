@@ -8426,6 +8426,52 @@
         }
       }
     },
+    "This app uses LGPL-licensed FFmpeg libraries via FFmpeg-iOS for in-process media conversion." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App verwendet LGPL-lizenzierte FFmpeg-Bibliotheken über FFmpeg-iOS für die Medienkonvertierung im Prozess."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app utiliza bibliotecas FFmpeg con licencia LGPL mediante FFmpeg-iOS para la conversión multimedia en proceso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app utilise les bibliothèques FFmpeg sous licence LGPL via FFmpeg-iOS pour la conversion multimédia en processus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリは、インプロセスでのメディア変換にFFmpeg-iOS経由でLGPLライセンスのFFmpegライブラリを使用しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱은 인프로세스 미디어 변환을 위해 FFmpeg-iOS를 통해 LGPL 라이선스 FFmpeg 라이브러리를 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此应用通过 FFmpeg-iOS 使用 LGPL 许可的 FFmpeg 库进行进程内媒体转换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 App 透過 FFmpeg-iOS 使用 LGPL 授權的 FFmpeg 函式庫進行處理程序內媒體轉換。"
+          }
+        }
+      }
+    },
     "This format exports only the first frame for animated sources." : {
       "localizations" : {
         "de" : {

@@ -15,18 +15,22 @@ ENABLE_BSD_CODECS="${ENABLE_BSD_CODECS:-1}"
 ENABLE_ZIMG="${ENABLE_ZIMG:-1}"
 
 LAME_VERSION="${LAME_VERSION:-3.100}"
-OGG_VERSION="${OGG_VERSION:-1.3.5}"
+OGG_VERSION="${OGG_VERSION:-1.3.6}"
 VORBIS_VERSION="${VORBIS_VERSION:-1.3.7}"
 OPUS_VERSION="${OPUS_VERSION:-1.5.2}"
-WEBP_VERSION="${WEBP_VERSION:-1.5.0}"
+WEBP_VERSION="${WEBP_VERSION:-1.6.0}"
 VPX_VERSION="${VPX_VERSION:-1.15.0}"
-DAV1D_VERSION="${DAV1D_VERSION:-1.5.1}"
-SVTAV1_VERSION="${SVTAV1_VERSION:-2.3.0}"
-ZIMG_VERSION="${ZIMG_VERSION:-3.0.5}"
+DAV1D_VERSION="${DAV1D_VERSION:-1.5.4}"
+SVTAV1_VERSION="${SVTAV1_VERSION:-4.1.0}"
+ZIMG_VERSION="${ZIMG_VERSION:-3.0.6}"
 
 MESON_VERSION="${MESON_VERSION:-1.6.1}"
 NINJA_VERSION="${NINJA_VERSION:-1.12.1}"
 CMAKE_VERSION="${CMAKE_VERSION:-3.31.5}"
+M4_VERSION="${M4_VERSION:-1.4.19}"
+AUTOCONF_VERSION="${AUTOCONF_VERSION:-2.72}"
+AUTOMAKE_VERSION="${AUTOMAKE_VERSION:-1.17}"
+LIBTOOL_VERSION="${LIBTOOL_VERSION:-2.5.4}"
 
 WORK_DIR="${TMPDIR:-/tmp}/myconverter-ffmpeg-${VERSION}-$$"
 DOWNLOAD_DIR="${WORK_DIR}/downloads"
@@ -348,6 +352,43 @@ EOF
   fi
 }
 
+ensure_autotools_for_zimg() {
+  if ! command -v autoconf >/dev/null 2>&1 || ! command -v autoreconf >/dev/null 2>&1; then
+    echo "==> Bootstrapping temporary GNU m4 ${M4_VERSION}"
+    download_and_extract \
+      "m4-${M4_VERSION}.tar.xz" \
+      "https://ftpmirror.gnu.org/m4/m4-${M4_VERSION}.tar.xz" \
+      "m4"
+    (cd "${BUILD_ROOT}/m4" && ./configure --prefix="${TOOLS_DIR}" && make -j"${JOBS}" && make install)
+    export M4="${TOOLS_BIN}/m4"
+
+    echo "==> Bootstrapping temporary autoconf ${AUTOCONF_VERSION}"
+    download_and_extract \
+      "autoconf-${AUTOCONF_VERSION}.tar.xz" \
+      "https://ftpmirror.gnu.org/autoconf/autoconf-${AUTOCONF_VERSION}.tar.xz" \
+      "autoconf"
+    (cd "${BUILD_ROOT}/autoconf" && ./configure --prefix="${TOOLS_DIR}" && make -j"${JOBS}" && make install)
+  fi
+
+  if ! command -v automake >/dev/null 2>&1; then
+    echo "==> Bootstrapping temporary automake ${AUTOMAKE_VERSION}"
+    download_and_extract \
+      "automake-${AUTOMAKE_VERSION}.tar.xz" \
+      "https://ftpmirror.gnu.org/automake/automake-${AUTOMAKE_VERSION}.tar.xz" \
+      "automake"
+    (cd "${BUILD_ROOT}/automake" && ./configure --prefix="${TOOLS_DIR}" && make -j"${JOBS}" && make install)
+  fi
+
+  if ! command -v libtoolize >/dev/null 2>&1 && ! command -v glibtoolize >/dev/null 2>&1; then
+    echo "==> Bootstrapping temporary libtool ${LIBTOOL_VERSION}"
+    download_and_extract \
+      "libtool-${LIBTOOL_VERSION}.tar.xz" \
+      "https://ftpmirror.gnu.org/libtool/libtool-${LIBTOOL_VERSION}.tar.xz" \
+      "libtool"
+    (cd "${BUILD_ROOT}/libtool" && ./configure --prefix="${TOOLS_DIR}" && make -j"${JOBS}" && make install)
+  fi
+}
+
 install_minimal_pkgconfig_if_needed
 
 EXTRA_FFMPEG_FLAGS=""
@@ -511,10 +552,10 @@ if [ "${ENABLE_BSD_CODECS}" = "1" ]; then
 fi
 
 if [ "${ENABLE_ZIMG}" = "1" ]; then
-  download_and_extract \
-    "zimg-${ZIMG_VERSION}.tar.gz" \
-    "https://github.com/sekrit-twc/zimg/archive/refs/tags/release-${ZIMG_VERSION}.tar.gz" \
-    "zimg"
+  ensure_autotools_for_zimg
+  echo "==> Cloning zimg release-${ZIMG_VERSION} (with submodules)"
+  git clone --depth 1 --branch "release-${ZIMG_VERSION}" --recurse-submodules \
+    "https://github.com/sekrit-twc/zimg.git" "${BUILD_ROOT}/zimg"
   echo "==> Building static libzimg (WTFPL, LGPL-compatible)"
   cd "${BUILD_ROOT}/zimg"
   if [ ! -x ./configure ]; then
@@ -528,6 +569,7 @@ if [ "${ENABLE_ZIMG}" = "1" ]; then
   make install
   rm -f "${INSTALL_DIR}"/lib/*.dylib
   EXTRA_FFMPEG_FLAGS="${EXTRA_FFMPEG_FLAGS} --enable-libzimg"
+  EXTRA_FFMPEG_LIBS="${EXTRA_FFMPEG_LIBS:-} -lc++"
 fi
 
 download_and_extract \
@@ -563,7 +605,7 @@ echo "==> Configuring LGPL+BSD static FFmpeg ${VERSION}"
   ${EXTRA_FFMPEG_FLAGS} \
   --extra-cflags="-I${INSTALL_DIR}/include ${COMMON_ARCH_FLAGS}" \
   --extra-ldflags="-L${INSTALL_DIR}/lib ${COMMON_ARCH_FLAGS}" \
-  --extra-libs="-liconv"
+  --extra-libs="-liconv ${EXTRA_FFMPEG_LIBS:-}"
 
 echo "==> Building FFmpeg with ${JOBS} jobs"
 make -j"${JOBS}"
@@ -602,6 +644,7 @@ fi
 
 ENCODERS_OUTPUT="$("${OUTPUT_BINARY}" -hide_banner -encoders 2>/dev/null || true)"
 DECODERS_OUTPUT="$("${OUTPUT_BINARY}" -hide_banner -decoders 2>/dev/null || true)"
+FILTERS_OUTPUT="$("${OUTPUT_BINARY}" -hide_banner -filters 2>/dev/null || true)"
 
 if [ "${ENABLE_MP3_ENCODER}" = "1" ]; then
   printf '%s\n' "${ENCODERS_OUTPUT}" | grep -Eq '(^|[[:space:]])libmp3lame([[:space:]]|$)' || {
@@ -620,6 +663,13 @@ if [ "${ENABLE_BSD_CODECS}" = "1" ]; then
 
   printf '%s\n' "${DECODERS_OUTPUT}" | grep -Eq '(^|[[:space:]])libdav1d([[:space:]]|$)' || {
     echo "error: Missing required AV1 software decoder: libdav1d"
+    exit 1
+  }
+fi
+
+if [ "${ENABLE_ZIMG}" = "1" ]; then
+  printf '%s\n' "${FILTERS_OUTPUT}" | grep -Eq '(^|[[:space:]])zscale([[:space:]]|$)' || {
+    echo "error: Missing required zimg filter: zscale"
     exit 1
   }
 fi
