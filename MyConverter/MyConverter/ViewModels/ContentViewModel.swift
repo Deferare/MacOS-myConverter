@@ -121,11 +121,12 @@ final class ContentViewModel {
     var activeImportRequest: ImportRequest?
 
     @ObservationIgnored let services: PlatformServices
+    @ObservationIgnored let sourceSettingsStore = SourceSettingsStore()
+    @ObservationIgnored let securityScopeManager = SecurityScopeManager()
     @ObservationIgnored var settingsState = PersistedSettingsState()
     @ObservationIgnored var taskState = TaskState()
     @ObservationIgnored var capabilityWarmState = CapabilityWarmState()
     @ObservationIgnored var selectionPreparationState = SelectionPreparationState()
-    @ObservationIgnored var securityScopeState = SecurityScopeState()
 
     init(services: PlatformServices) {
         self.services = services
@@ -139,21 +140,21 @@ final class ContentViewModel {
 
     isolated deinit {
         if taskState.pendingVideoSettingsSaveTask != nil {
-            Self.flushPersistedSettingsSync(
+            SourceSettingsStore.flushSync(
                 settingsBySourceID: settingsState.videoSettingsBySourceID,
                 mapToPersisted: PersistedVideoConversionSettings.init(from:),
                 storageKey: settingsState.videoStorageKey
             )
         }
         if taskState.pendingImageSettingsSaveTask != nil {
-            Self.flushPersistedSettingsSync(
+            SourceSettingsStore.flushSync(
                 settingsBySourceID: settingsState.imageSettingsBySourceID,
                 mapToPersisted: PersistedImageConversionSettings.init(from:),
                 storageKey: settingsState.imageStorageKey
             )
         }
         if taskState.pendingAudioSettingsSaveTask != nil {
-            Self.flushPersistedSettingsSync(
+            SourceSettingsStore.flushSync(
                 settingsBySourceID: settingsState.audioSettingsBySourceID,
                 mapToPersisted: PersistedAudioConversionSettings.init(from:),
                 storageKey: settingsState.audioStorageKey
@@ -163,12 +164,7 @@ final class ContentViewModel {
         if let stagedLease = selectionPreparationState.preparedSingleVideoSelection?.preparedSourceContext.stagedInputLease {
             FFmpegStagingSupport.releaseLease(stagedLease)
         }
-        for entry in securityScopeState.retainedByPath.values {
-            if entry.shouldStopAccessing {
-                entry.url.stopAccessingSecurityScopedResource()
-            }
-            Self.cleanupManagedTemporaryImportIfNeeded(for: entry.url)
-        }
+        securityScopeManager.releaseAll()
     }
 
     private func handleOptionsDidChange<Options: Equatable>(

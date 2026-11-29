@@ -21,7 +21,7 @@ extension ContentViewModel {
 
 extension ContentViewModel.MediaKind {
     func selectedOutputDestinationHandle(in viewModel: ContentViewModel) -> OutputDestinationHandle? {
-        if let handle = viewModel.securityScopeState.outputDestinationHandleByKind[self] {
+        if let handle = viewModel.securityScopeManager.outputDestinationHandle(for: self) {
             return handle
         }
         return selectedOutputDirectoryURL(in: viewModel).map { OutputDestinationHandle(url: $0) }
@@ -31,22 +31,19 @@ extension ContentViewModel.MediaKind {
         _ handle: OutputDestinationHandle?,
         in viewModel: ContentViewModel
     ) {
-        viewModel.securityScopeState.outputDestinationHandleByKind[self] = handle
+        viewModel.securityScopeManager.setOutputDestinationHandle(handle, for: self)
         setSelectedOutputDirectoryURL(handle?.url, in: viewModel)
     }
 
     func selectedOutputDirectoryURL(in viewModel: ContentViewModel) -> URL? {
-        if let handle = viewModel.securityScopeState.outputDestinationHandleByKind[self] {
+        if let handle = viewModel.securityScopeManager.outputDestinationHandle(for: self) {
             return handle.url
         }
         return viewModel[keyPath: outputDirectoryURLKeyPath]
     }
 
     func setSelectedOutputDirectoryURL(_ url: URL?, in viewModel: ContentViewModel) {
-        let previousHandle = viewModel.securityScopeState.outputDestinationHandleByKind[self]
-        if previousHandle?.url.path != url?.path {
-            viewModel.securityScopeState.outputDestinationHandleByKind[self] = nil
-        }
+        viewModel.securityScopeManager.clearOutputDestinationHandleIfPathChanged(for: self, newURL: url)
         synchronizeOutputDirectorySecurityScope(for: url, in: viewModel)
         viewModel[keyPath: outputDirectoryURLKeyPath] = url
     }

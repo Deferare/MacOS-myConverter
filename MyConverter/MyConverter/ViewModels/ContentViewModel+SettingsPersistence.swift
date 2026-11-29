@@ -1,10 +1,4 @@
 import Foundation
-import os
-
-private let persistedSettingsSaveQueue = DispatchQueue(
-    label: "myconverter.settings.persistence",
-    qos: .utility
-)
 
 extension ContentViewModel {
     struct StoredAudioEncodingSettings {
@@ -14,7 +8,6 @@ extension ContentViewModel {
         let bitRate: AudioBitRateOption
     }
 
-    static let maxPersistedSourceSettingsEntries = 200
     static let videoSourceSettingsStorageKey = PersistedSettingsState().videoStorageKey
     static let imageSourceSettingsStorageKey = PersistedSettingsState().imageStorageKey
     static let audioSourceSettingsStorageKey = PersistedSettingsState().audioStorageKey
@@ -49,14 +42,11 @@ extension ContentViewModel {
         forKey storageKey: String,
         failureContext: String
     ) {
-        persistedSettingsSaveQueue.async {
-            do {
-                let data = try JSONEncoder().encode(settings)
-                UserDefaults.standard.set(data, forKey: storageKey)
-            } catch {
-                ContentViewModel.logger.error("\(failureContext, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            }
-        }
+        sourceSettingsStore.saveAsync(
+            settings,
+            forKey: storageKey,
+            failureContext: failureContext
+        )
     }
 
     func loadSettings<Value: Decodable>(
@@ -64,16 +54,11 @@ extension ContentViewModel {
         forKey storageKey: String,
         failureContext: String
     ) -> Value? {
-        guard let data = UserDefaults.standard.data(forKey: storageKey) else {
-            return nil
-        }
-
-        do {
-            return try JSONDecoder().decode(type, from: data)
-        } catch {
-            ContentViewModel.logger.error("\(failureContext, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
+        sourceSettingsStore.load(
+            type,
+            forKey: storageKey,
+            failureContext: failureContext
+        )
     }
 
     func loadPersistedSourceSettingsState() {
@@ -112,19 +97,14 @@ extension ContentViewModel {
         let sourceID = sourceIdentifier(for: sourceURL)
         let updatedSettings = buildSettings()
         var settingsBySourceID = self[keyPath: settingsKeyPath]
-        guard settingsBySourceID[sourceID] != updatedSettings else { return }
-
-        settingsBySourceID[sourceID] = updatedSettings
-        if settingsBySourceID.count > Self.maxPersistedSourceSettingsEntries {
-            let overflow = settingsBySourceID.count - Self.maxPersistedSourceSettingsEntries
-            let removableKeys = settingsBySourceID.keys
-                .filter { $0 != sourceID }
-                .sorted()
-                .prefix(overflow)
-            for key in removableKeys {
-                settingsBySourceID.removeValue(forKey: key)
-            }
+        guard sourceSettingsStore.upsert(
+            updatedSettings,
+            forSourceID: sourceID,
+            in: &settingsBySourceID
+        ) else {
+            return
         }
+
         self[keyPath: settingsKeyPath] = settingsBySourceID
         savePersistedSettings()
     }
@@ -134,11 +114,11 @@ extension ContentViewModel {
         mapToPersisted: (Settings) -> Persisted,
         storageKey: String
     ) {
-        guard !settingsBySourceID.isEmpty else { return }
-        let persisted = settingsBySourceID.mapValues(mapToPersisted)
-        if let data = try? JSONEncoder().encode(persisted) {
-            UserDefaults.standard.set(data, forKey: storageKey)
-        }
+        SourceSettingsStore.flushSync(
+            settingsBySourceID: settingsBySourceID,
+            mapToPersisted: mapToPersisted,
+            storageKey: storageKey
+        )
     }
 
     func savePersistedSourceSettings<Settings: Equatable, Persisted: Encodable>(
