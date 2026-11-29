@@ -35,7 +35,7 @@ struct UnifiedFileListView: View {
 
     private var populatedListView: some View {
         let rowDescriptors = makeRowDescriptors()
-        let availableURLPaths = Set(rowDescriptors.map(\.url.path))
+        let availableURLPaths = Set(rowDescriptors.map { $0.url.path(percentEncoded: false) })
         let layout = UnifiedFileListLayout(
             fileDropAreaHeight: fileDropAreaHeight,
             rowDescriptors: rowDescriptors
@@ -62,7 +62,7 @@ struct UnifiedFileListView: View {
                                 return NSItemProvider()
                             }
                             draggedSelectedFileURL = row.url
-                            return NSItemProvider(object: NSString(string: row.url.path))
+                            return NSItemProvider(object: NSString(string: row.url.path(percentEncoded: false)))
                         }
                         .onDrop(
                             of: [UTType.text],

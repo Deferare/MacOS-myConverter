@@ -86,22 +86,11 @@ extension OutputPathUtilities {
             normalized = fallback
         }
 
-        let generatedSuffixPatterns = [
-            #"(?:_converted_\d+)+$"#,
-            #"_working_[0-9A-Fa-f-]+$"#,
-            #"\.myconverter-working-[0-9A-Fa-f-]+$"#
-        ]
+        let generatedSuffixRegex = /(?:(?:_converted_\d+)+|_working_[0-9A-Fa-f-]+|\.myconverter-working-[0-9A-Fa-f-]+)$/
 
-        var changed = true
-        while changed {
-            changed = false
-            for pattern in generatedSuffixPatterns {
-                if let range = normalized.range(of: pattern, options: .regularExpression) {
-                    normalized.removeSubrange(range)
-                    normalized = normalized.trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
-                    changed = true
-                }
-            }
+        while let match = normalized.firstMatch(of: generatedSuffixRegex) {
+            normalized.removeSubrange(match.range)
+            normalized = normalized.trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
         }
 
         return normalized.isEmpty ? fallback : normalized
@@ -173,21 +162,20 @@ extension OutputPathUtilities {
 extension OutputPathUtilities {
     private struct CachedFileFingerprint: Sendable {
         let value: String
-        let timestamp: UInt64
+        let timestamp: ContinuousClock.Instant
     }
 
     nonisolated private static let fileFingerprintCache = Mutex<[String: CachedFileFingerprint]>([:])
-    nonisolated private static let fileFingerprintCacheTTL: UInt64 = 500_000_000
+    nonisolated private static let fileFingerprintCacheTTL: Duration = .milliseconds(500)
     nonisolated private static let maxFingerprintCacheEntries = 2_048
 
     nonisolated static func fileFingerprint(for url: URL) -> String {
         let standardizedURL = url.standardizedFileURL
-        let path = standardizedURL.path
-        let now = DispatchTime.now().uptimeNanoseconds
+        let path = standardizedURL.path(percentEncoded: false)
+        let now = ContinuousClock.now
 
         if let cached = fileFingerprintCache.withLock({ $0[path] }) {
-            let age = now >= cached.timestamp ? now - cached.timestamp : 0
-            if age < fileFingerprintCacheTTL {
+            if cached.timestamp.duration(to: now) < fileFingerprintCacheTTL {
                 return cached.value
             }
         }

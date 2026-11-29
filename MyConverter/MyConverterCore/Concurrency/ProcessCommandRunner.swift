@@ -137,7 +137,7 @@ extension ProcessCommandRunner {
         arguments: [String]
     ) -> (terminationStatus: Int32, output: String) {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
+        process.executableURL = URL(filePath: path, directoryHint: .notDirectory)
         process.arguments = arguments
         process.standardInput = FileHandle.nullDevice
 

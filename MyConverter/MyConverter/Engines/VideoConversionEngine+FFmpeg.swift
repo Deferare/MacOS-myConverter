@@ -119,7 +119,7 @@ extension VideoConversionEngine {
                 arguments: [
                     "-hide_banner",
                     "-loglevel", "error",
-                    "-i", stagedInputURL.path
+                    "-i", stagedInputURL.path(percentEncoded: false)
                 ] + probeArguments,
                 outputLineHandler: nil
             ) else {

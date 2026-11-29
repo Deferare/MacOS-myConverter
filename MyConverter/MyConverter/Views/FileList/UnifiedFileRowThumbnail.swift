@@ -64,7 +64,7 @@ struct UnifiedFileRowThumbnailView: View {
             )
             .stroke(strokeColor, lineWidth: 1)
         )
-        .task(id: sourceURL.path) {
+        .task(id: sourceURL.path(percentEncoded: false)) {
             await loadThumbnail()
         }
     }

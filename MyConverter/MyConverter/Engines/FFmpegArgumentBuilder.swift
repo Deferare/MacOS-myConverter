@@ -59,7 +59,7 @@ extension FFmpegArgumentBuilder {
             "-nostats"
         ]
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
-        args.append(contentsOf: ["-i", inputURL.path])
+        args.append(contentsOf: ["-i", inputURL.path(percentEncoded: false)])
         return args
     }
 
@@ -71,7 +71,7 @@ extension FFmpegArgumentBuilder {
         if let preferredMuxer {
             args.append(contentsOf: ["-f", preferredMuxer])
         }
-        args.append(outputURL.path)
+        args.append(outputURL.path(percentEncoded: false))
     }
 }
 

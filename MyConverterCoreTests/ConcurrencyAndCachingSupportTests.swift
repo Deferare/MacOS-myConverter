@@ -108,14 +108,14 @@ struct ConcurrencyAndCachingSupportTests {
 
         #expect(leaseA.id == leaseB.id)
         #expect(leaseA.stagedURL == leaseB.stagedURL)
-        #expect(FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
+        #expect(FileManager.default.fileExists(atPath: leaseA.stagedURL.path(percentEncoded: false)))
 
         FFmpegStagingSupport.releaseLease(leaseA)
-        #expect(FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
+        #expect(FileManager.default.fileExists(atPath: leaseA.stagedURL.path(percentEncoded: false)))
 
         FFmpegStagingSupport.releaseLease(leaseB)
         if leaseA.ownsStagedFile && OutputPathUtilities.isManagedStagingFileURL(leaseA.stagedURL) {
-            #expect(!FileManager.default.fileExists(atPath: leaseA.stagedURL.path))
+            #expect(!FileManager.default.fileExists(atPath: leaseA.stagedURL.path(percentEncoded: false)))
         }
     }
 }

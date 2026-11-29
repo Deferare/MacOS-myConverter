@@ -32,6 +32,6 @@ enum BatchSourceSelectionPlanner {
     }
 
     nonisolated private static func defaultSourceIdentifier(for url: URL) -> String {
-        url.standardizedFileURL.path
+        url.standardizedFileURL.path(percentEncoded: false)
     }
 }

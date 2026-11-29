@@ -94,7 +94,7 @@ enum VideoConversionEngine {
         let resolvedOutput = outputURL.resolvingSymlinksInPath().standardizedFileURL
         if resolvedInput == resolvedOutput {
             throw ConversionError.outputSaveFailed(
-                outputURL.path,
+                outputURL.path(percentEncoded: false),
                 "Output path cannot overwrite the input file in place."
             )
         }

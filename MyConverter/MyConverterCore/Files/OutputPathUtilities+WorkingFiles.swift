@@ -16,8 +16,8 @@ extension OutputPathUtilities {
     }
 
     nonisolated static func isManagedStagingFileURL(_ url: URL) -> Bool {
-        let dirPath = stagingDirectoryURL().resolvingSymlinksInPath().standardizedFileURL.path
-        let filePath = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let dirPath = stagingDirectoryURL().resolvingSymlinksInPath().standardizedFileURL.path(percentEncoded: false)
+        let filePath = url.resolvingSymlinksInPath().standardizedFileURL.path(percentEncoded: false)
         let prefix = dirPath.hasSuffix("/") ? dirPath : (dirPath + "/")
         return filePath.hasPrefix(prefix)
     }
@@ -26,7 +26,7 @@ extension OutputPathUtilities {
         _ resolvedSourceURL: URL,
         using fileManager: FileManager = .default
     ) -> Bool {
-        guard fileManager.isReadableFile(atPath: resolvedSourceURL.path) else {
+        guard fileManager.isReadableFile(atPath: resolvedSourceURL.path(percentEncoded: false)) else {
             return false
         }
 
@@ -36,7 +36,7 @@ extension OutputPathUtilities {
         }
         let probe = ProcessCommandRunner.runCommandSync(
             path: "/bin/test",
-            arguments: ["-r", resolvedSourceURL.path]
+            arguments: ["-r", resolvedSourceURL.path(percentEncoded: false)]
         )
         return probe.terminationStatus == 0
         #else
@@ -59,7 +59,7 @@ extension OutputPathUtilities {
             )
         } catch {
             throw StagedInputError.stagingDirectoryCreationFailed(
-                path: stagingDirectory.path,
+                path: stagingDirectory.path(percentEncoded: false),
                 message: error.localizedDescription
             )
         }
@@ -80,7 +80,7 @@ extension OutputPathUtilities {
                     try fileManager.linkItem(at: resolvedSourceURL, to: stagedURL)
                     return PreparedStagedInput(url: stagedURL, ownsStagedFile: true)
                 } catch {
-                    if fileManager.fileExists(atPath: stagedURL.path) {
+                    if fileManager.fileExists(atPath: stagedURL.path(percentEncoded: false)) {
                         try? fileManager.removeItem(at: stagedURL)
                     }
                     // When on an external SSD, NAS, or separate volume (EXDEV), stream directly without
@@ -100,8 +100,8 @@ extension OutputPathUtilities {
             }
         } catch {
             throw StagedInputError.stagingCopyFailed(
-                sourcePath: sourceURL.path,
-                destinationPath: stagedURL.path,
+                sourcePath: sourceURL.path(percentEncoded: false),
+                destinationPath: stagedURL.path(percentEncoded: false),
                 message: error.localizedDescription
             )
         }

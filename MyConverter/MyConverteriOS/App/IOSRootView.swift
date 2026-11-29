@@ -91,9 +91,9 @@ struct IOSRootView: View {
                     request.kind.applyImportedSources(urls, in: viewModel)
                     let retainedPaths = Set(
                         request.kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
-                            .map { $0.standardizedFileURL.path }
+                            .map { $0.standardizedFileURL.path(percentEncoded: false) }
                     )
-                    for url in urls where !retainedPaths.contains(url.standardizedFileURL.path) {
+                    for url in urls where !retainedPaths.contains(url.standardizedFileURL.path(percentEncoded: false)) {
                         ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
                     }
                 }

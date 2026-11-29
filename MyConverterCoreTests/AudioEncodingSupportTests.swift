@@ -8,7 +8,7 @@ struct AudioEncodingSupportTests {
     func coreAudioAACAutoSettingsUseTrueVBRAndSafeSampleRateNegotiation() {
         let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.flac"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.m4a"),
+            outputURL: URL(filePath: "/tmp/out.m4a", directoryHint: .notDirectory),
             audioCodec: "aac_at",
             sampleRate: nil,
             channels: nil,
@@ -36,7 +36,7 @@ struct AudioEncodingSupportTests {
     func explicitBitRateAndSampleRateOverrideAutoVBRWithKaiserResampler() {
         let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.wav"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.mp3"),
+            outputURL: URL(filePath: "/tmp/out.mp3", directoryHint: .notDirectory),
             audioCodec: "libmp3lame",
             sampleRate: 44_100,
             channels: 2,
@@ -60,7 +60,7 @@ struct AudioEncodingSupportTests {
     func lameAutoBitRateUsesV0VBRAndAttachedPicture() {
         let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.flac"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.mp3"),
+            outputURL: URL(filePath: "/tmp/out.mp3", directoryHint: .notDirectory),
             audioCodec: "libmp3lame",
             sampleRate: nil,
             channels: nil,
@@ -78,7 +78,7 @@ struct AudioEncodingSupportTests {
     func audioOnlyMuxersDisableAttachedPictureWhilePreservingMetadata(muxer: String) {
         let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.mp3"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.\(muxer)"),
+            outputURL: URL(filePath: "/tmp/out.\(muxer, directoryHint: .notDirectory)"),
             audioCodec: "pcm_s24le",
             sampleRate: nil,
             channels: nil,
@@ -94,7 +94,7 @@ struct AudioEncodingSupportTests {
     func attachedPictureFallbackDisablesVideoMapping() {
         let retryFallbackArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.mka"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.m4a"),
+            outputURL: URL(filePath: "/tmp/out.m4a", directoryHint: .notDirectory),
             audioCodec: "aac_at",
             sampleRate: nil,
             channels: nil,
@@ -111,7 +111,7 @@ struct AudioEncodingSupportTests {
     func aiffEnablesID3v2AndAttachedPicture() {
         let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.flac"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.aiff"),
+            outputURL: URL(filePath: "/tmp/out.aiff", directoryHint: .notDirectory),
             audioCodec: "pcm_s24be",
             sampleRate: nil,
             channels: nil,
@@ -160,7 +160,7 @@ struct AudioEncodingSupportTests {
     func sixteenBitPCMEnablesTriangularDithering() {
         let noResampleArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.flac"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.wav"),
+            outputURL: URL(filePath: "/tmp/out.wav", directoryHint: .notDirectory),
             audioCodec: "pcm_s16le",
             sampleRate: nil,
             channels: nil,
@@ -171,7 +171,7 @@ struct AudioEncodingSupportTests {
 
         let resampledArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.flac"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.wav"),
+            outputURL: URL(filePath: "/tmp/out.wav", directoryHint: .notDirectory),
             audioCodec: "pcm_s16le",
             sampleRate: 44_100,
             channels: nil,
@@ -185,7 +185,7 @@ struct AudioEncodingSupportTests {
 
         let alreadySixteenBitArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in16.wav"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.aiff"),
+            outputURL: URL(filePath: "/tmp/out.aiff", directoryHint: .notDirectory),
             audioCodec: "pcm_s16be",
             sampleRate: nil,
             channels: nil,
@@ -207,7 +207,7 @@ struct AudioEncodingSupportTests {
 
         let copyArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.mp4"],
-            outputURL: URL(fileURLWithPath: "/tmp/out.m4a"),
+            outputURL: URL(filePath: "/tmp/out.m4a", directoryHint: .notDirectory),
             audioCodec: "copy",
             sampleRate: 48_000,
             channels: 2,

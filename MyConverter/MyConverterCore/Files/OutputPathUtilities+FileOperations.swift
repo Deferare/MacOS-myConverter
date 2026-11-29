@@ -4,7 +4,7 @@ extension OutputPathUtilities {
     nonisolated private static let maxUniqueCommitAttempts = 128
 
     nonisolated static func removeFileIfExists(at url: URL) throws {
-        if FileManager.default.fileExists(atPath: url.path) {
+        if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
             try FileManager.default.removeItem(at: url)
         }
     }
@@ -14,7 +14,7 @@ extension OutputPathUtilities {
         _ error: Error
     ) -> SaveOutputError {
         .outputSaveFailed(
-            path: destinationURL.path,
+            path: destinationURL.path(percentEncoded: false),
             message: error.localizedDescription
         )
     }
@@ -189,7 +189,7 @@ extension OutputPathUtilities {
         )
         do {
             let created = FileManager.default.createFile(
-                atPath: probeURL.path,
+                atPath: probeURL.path(percentEncoded: false),
                 contents: Data(),
                 attributes: nil
             )
@@ -286,7 +286,7 @@ extension OutputPathUtilities {
 
         do {
             let created = FileManager.default.createFile(
-                atPath: tempURL.path,
+                atPath: tempURL.path(percentEncoded: false),
                 contents: Data(),
                 attributes: nil
             )

@@ -75,7 +75,7 @@ enum BatchConversionSupport {
     }
 
     nonisolated static func cleanupWorkingOutputIfNeeded(_ workingOutputURL: URL) {
-        if FileManager.default.fileExists(atPath: workingOutputURL.path) {
+        if FileManager.default.fileExists(atPath: workingOutputURL.path(percentEncoded: false)) {
             try? FileManager.default.removeItem(at: workingOutputURL)
         }
     }

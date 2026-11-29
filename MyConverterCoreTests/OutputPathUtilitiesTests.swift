@@ -62,7 +62,7 @@ final class OutputPathUtilitiesTests {
         #expect(committed.standardizedFileURL != existing.standardizedFileURL)
         #expect(try Data(contentsOf: existing) == Data("original".utf8))
         #expect(try Data(contentsOf: committed) == Data("converted".utf8))
-        #expect(!FileManager.default.fileExists(atPath: source.path))
+        #expect(!FileManager.default.fileExists(atPath: source.path(percentEncoded: false)))
     }
 
     @Test
@@ -78,7 +78,7 @@ final class OutputPathUtilitiesTests {
 
         let relativeSymlink = linksDir.appending(path: "linked.bin", directoryHint: .notDirectory)
         try FileManager.default.createSymbolicLink(
-            atPath: relativeSymlink.path,
+            atPath: relativeSymlink.path(percentEncoded: false),
             withDestinationPath: "../Media/sample.bin"
         )
 
@@ -92,10 +92,10 @@ final class OutputPathUtilitiesTests {
         #expect(try Data(contentsOf: lease1.stagedURL) == payload)
 
         FFmpegStagingSupport.releaseLease(lease1)
-        #expect(FileManager.default.fileExists(atPath: lease1.stagedURL.path))
+        #expect(FileManager.default.fileExists(atPath: lease1.stagedURL.path(percentEncoded: false)))
 
         FFmpegStagingSupport.releaseLease(lease2)
-        #expect(!FileManager.default.fileExists(atPath: lease1.stagedURL.path))
+        #expect(!FileManager.default.fileExists(atPath: lease1.stagedURL.path(percentEncoded: false)))
     }
 
     @Test
@@ -111,8 +111,8 @@ final class OutputPathUtilitiesTests {
 
         OutputPathUtilities.cleanupOrphanedWorkingFiles()
 
-        #expect(FileManager.default.fileExists(atPath: activeFile.path))
-        #expect(!FileManager.default.fileExists(atPath: staleSibling.path))
+        #expect(FileManager.default.fileExists(atPath: activeFile.path(percentEncoded: false)))
+        #expect(!FileManager.default.fileExists(atPath: staleSibling.path(percentEncoded: false)))
     }
 
     @Test
@@ -136,6 +136,6 @@ final class OutputPathUtilitiesTests {
         }
         FFmpegStagingSupport.releaseLease(directLease)
 
-        #expect(FileManager.default.fileExists(atPath: externalLikeFile.path))
+        #expect(FileManager.default.fileExists(atPath: externalLikeFile.path(percentEncoded: false)))
     }
 }

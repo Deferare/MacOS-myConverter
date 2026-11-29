@@ -368,7 +368,7 @@ enum FFmpegAudioEncodingSupport {
         if let resolvedMuxer {
             args.append(contentsOf: ["-f", resolvedMuxer])
         }
-        args.append(outputURL.path)
+        args.append(outputURL.path(percentEncoded: false))
 
         return args
     }

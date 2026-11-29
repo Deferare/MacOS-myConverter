@@ -86,7 +86,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
     }
 
     private func sanitizedSuggestedDirectory(_ suggestedDirectory: URL) -> URL? {
-        let standardized = suggestedDirectory.resolvingSymlinksInPath().standardizedFileURL.path
+        let standardized = suggestedDirectory.resolvingSymlinksInPath().standardizedFileURL.path(percentEncoded: false)
         let tempRoot = FileManager.default.temporaryDirectory
             .resolvingSymlinksInPath()
             .standardizedFileURL
@@ -95,7 +95,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
             return nil
         }
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: suggestedDirectory.path, isDirectory: &isDirectory),
+        guard FileManager.default.fileExists(atPath: suggestedDirectory.path(percentEncoded: false), isDirectory: &isDirectory),
               isDirectory.boolValue else {
             return nil
         }

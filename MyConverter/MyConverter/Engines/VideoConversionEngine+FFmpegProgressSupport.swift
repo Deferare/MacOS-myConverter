@@ -6,7 +6,7 @@ extension VideoConversionEngine {
         private struct ProgressState: Sendable {
             var effectiveDuration: Double?
             var lastReportedProgress = 0.0
-            var lastReportTime: UInt64 = DispatchTime.now().uptimeNanoseconds
+            var lastReportTime: ContinuousClock.Instant = .now
         }
 
         private let state: Mutex<ProgressState>
@@ -73,8 +73,8 @@ extension VideoConversionEngine {
                 return nil
             }
 
-            let now = DispatchTime.now().uptimeNanoseconds
-            let intervalElapsed = now >= current.lastReportTime + 33_000_000
+            let now = ContinuousClock.now
+            let intervalElapsed = current.lastReportTime.duration(to: now) >= .milliseconds(33)
             let stepAdvanced = clamped - current.lastReportedProgress >= 0.002
             guard force || stepAdvanced || intervalElapsed else { return nil }
 

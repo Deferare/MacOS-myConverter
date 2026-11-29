@@ -44,7 +44,7 @@ struct BatchSourceSelectionPlannerTests {
         let selection = BatchSourceSelectionPlanner.resolve(
             primarySourceURL: first,
             queuedSourceURLs: [second, third],
-            completedSourceIDs: [first.standardizedFileURL.path]
+            completedSourceIDs: [first.standardizedFileURL.path(percentEncoded: false)]
         )
 
         #expect(
@@ -65,8 +65,8 @@ struct BatchSourceSelectionPlannerTests {
             primarySourceURL: first,
             queuedSourceURLs: [second],
             completedSourceIDs: [
-                first.standardizedFileURL.path,
-                second.standardizedFileURL.path
+                first.standardizedFileURL.path(percentEncoded: false),
+                second.standardizedFileURL.path(percentEncoded: false)
             ]
         )
 
@@ -81,14 +81,14 @@ struct BatchSourceSelectionPlannerTests {
 
     @Test
     func resolveUsesInjectedSourceIdentifierForCompletedMatching() {
-        let first = URL(fileURLWithPath: "/tmp/exports/../exports/first.mp4")
-        let second = URL(fileURLWithPath: "/tmp/exports/second.mp4")
+        let first = URL(filePath: "/tmp/exports/../exports/first.mp4", directoryHint: .notDirectory)
+        let second = URL(filePath: "/tmp/exports/second.mp4", directoryHint: .notDirectory)
 
         let selection = BatchSourceSelectionPlanner.resolve(
             primarySourceURL: first,
             queuedSourceURLs: [second],
             completedSourceIDs: ["/tmp/exports/first.mp4"],
-            sourceIdentifier: { $0.standardizedFileURL.path }
+            sourceIdentifier: { $0.standardizedFileURL.path(percentEncoded: false) }
         )
 
         #expect(selection?.sourceURLs == [second])
@@ -96,6 +96,6 @@ struct BatchSourceSelectionPlannerTests {
     }
 
     private func makeURL(_ name: String) -> URL {
-        URL(fileURLWithPath: "/tmp/\(name)")
+        URL(filePath: "/tmp/\(name, directoryHint: .notDirectory)")
     }
 }

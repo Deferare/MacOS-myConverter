@@ -35,7 +35,7 @@ extension ProcessCommandRunner {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(Int32, String), Error>) in
                 let process = Process()
-                process.executableURL = URL(fileURLWithPath: path)
+                process.executableURL = URL(filePath: path, directoryHint: .notDirectory)
                 process.arguments = arguments
                 process.standardInput = FileHandle.nullDevice
 

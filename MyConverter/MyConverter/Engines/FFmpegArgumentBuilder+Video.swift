@@ -71,7 +71,7 @@ extension FFmpegArgumentBuilder {
                 "-filter_hw_device", "vt"
             ])
         }
-        args.append(contentsOf: ["-i", inputURL.path])
+        args.append(contentsOf: ["-i", inputURL.path(percentEncoded: false)])
 
         args.append(contentsOf: ["-map", "0:V:0"])
         if settings.containerFormat.supportsAudioTrack {
@@ -341,7 +341,7 @@ extension FFmpegArgumentBuilder {
             "-frames:v", "1",
             "-update", "1",
             "-f", "image2",
-            paletteURL.path
+            paletteURL.path(percentEncoded: false)
         ])
         return args
     }
@@ -359,7 +359,7 @@ extension FFmpegArgumentBuilder {
 
         var args = makeBaseArguments(inputURL: inputURL)
         args.append(contentsOf: [
-            "-i", paletteURL.path,
+            "-i", paletteURL.path(percentEncoded: false),
             "-an",
             "-sn",
             "-filter_complex", complexFilter,

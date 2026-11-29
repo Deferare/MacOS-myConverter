@@ -756,7 +756,7 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         var videoFinished = false
         var audioFinished = false
         var lastReportedProgress = 0.0
-        var lastReportTime: UInt64 = DispatchTime.now().uptimeNanoseconds
+        var lastReportTime: ContinuousClock.Instant = .now
     }
 
     nonisolated(unsafe) private let reader: AVAssetReader
@@ -973,8 +973,8 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         let emitted: Double? = state.withLock { current in
             guard !current.isCancelled else { return nil }
             guard candidate > current.lastReportedProgress else { return nil }
-            let now = DispatchTime.now().uptimeNanoseconds
-            let intervalElapsed = now >= current.lastReportTime + 33_000_000
+            let now = ContinuousClock.now
+            let intervalElapsed = current.lastReportTime.duration(to: now) >= .milliseconds(33)
             let stepAdvanced = candidate - current.lastReportedProgress >= 0.002
             guard stepAdvanced || intervalElapsed else { return nil }
             current.lastReportedProgress = candidate

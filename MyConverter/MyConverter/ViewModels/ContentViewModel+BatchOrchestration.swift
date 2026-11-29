@@ -15,7 +15,7 @@ extension ContentViewModel {
     }
 
     func abbreviatedOutputDirectoryPath(_ url: URL) -> String {
-        (url.path as NSString).abbreviatingWithTildeInPath
+        (url.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
     }
 }
 

@@ -8,7 +8,7 @@ nonisolated struct ProcessFFmpegRuntime: FFmpegRuntime {
     }
 
     nonisolated var displayName: String {
-        URL(fileURLWithPath: path).lastPathComponent
+        URL(filePath: path, directoryHint: .notDirectory).lastPathComponent
     }
 
     nonisolated func runCommand(

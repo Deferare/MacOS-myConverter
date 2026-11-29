@@ -254,7 +254,7 @@ extension ImageConversionEngine {
                     arguments: [
                         "-hide_banner",
                         "-loglevel", "error",
-                        "-i", stagedInputURL.path,
+                        "-i", stagedInputURL.path(percentEncoded: false),
                         "-map", "0:v:0",
                         "-frames:v", "1",
                         "-f", "null",

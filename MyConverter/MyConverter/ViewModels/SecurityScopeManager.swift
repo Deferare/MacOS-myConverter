@@ -21,12 +21,12 @@ final class SecurityScopeManager {
 
     nonisolated static func cleanupManagedTemporaryImportIfNeeded(for url: URL) {
         let standardizedURL = url.standardizedFileURL
-        let rootPath = managedPhotoLibraryImportRootURL.path
+        let rootPath = managedPhotoLibraryImportRootURL.path(percentEncoded: false)
         let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
-        guard standardizedURL.path.hasPrefix(prefix) else { return }
+        guard standardizedURL.path(percentEncoded: false).hasPrefix(prefix) else { return }
 
         let parentDirectory = standardizedURL.deletingLastPathComponent().standardizedFileURL
-        if parentDirectory.path != rootPath, parentDirectory.path.hasPrefix(prefix) {
+        if parentDirectory.path(percentEncoded: false) != rootPath, parentDirectory.path(percentEncoded: false).hasPrefix(prefix) {
             try? FileManager.default.removeItem(at: parentDirectory)
         } else {
             try? FileManager.default.removeItem(at: standardizedURL)
@@ -35,7 +35,7 @@ final class SecurityScopeManager {
 
     nonisolated static func cleanupOrphanedTemporaryImports() {
         let rootURL = managedPhotoLibraryImportRootURL
-        guard FileManager.default.fileExists(atPath: rootURL.path) else { return }
+        guard FileManager.default.fileExists(atPath: rootURL.path(percentEncoded: false)) else { return }
         try? FileManager.default.removeItem(at: rootURL)
     }
 
@@ -54,7 +54,7 @@ final class SecurityScopeManager {
         for kind: ContentViewModel.MediaKind,
         newURL: URL?
     ) {
-        if outputDestinationHandleByKind[kind]?.url.standardizedFileURL.path != newURL?.standardizedFileURL.path {
+        if outputDestinationHandleByKind[kind]?.url.standardizedFileURL.path(percentEncoded: false) != newURL?.standardizedFileURL.path(percentEncoded: false) {
             outputDestinationHandleByKind[kind] = nil
         }
     }
@@ -64,13 +64,13 @@ final class SecurityScopeManager {
         kind: ContentViewModel.MediaKind
     ) {
         let standardizedURLs = ContentViewModelSupport.uniqueStandardizedURLs(urls)
-        let newPaths = Set(standardizedURLs.map { $0.standardizedFileURL.path })
+        let newPaths = Set(standardizedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) })
         let previousPaths = pathsByKind[kind] ?? []
 
         let addedPaths = newPaths.subtracting(previousPaths)
         let removedPaths = previousPaths.subtracting(newPaths)
 
-        for url in standardizedURLs where addedPaths.contains(url.standardizedFileURL.path) {
+        for url in standardizedURLs where addedPaths.contains(url.standardizedFileURL.path(percentEncoded: false)) {
             retain(url)
         }
 
@@ -86,7 +86,7 @@ final class SecurityScopeManager {
         kind: ContentViewModel.MediaKind
     ) {
         let previousPath = outputDirectoryPathByKind[kind]
-        let newPath = url?.standardizedFileURL.path
+        let newPath = url?.standardizedFileURL.path(percentEncoded: false)
 
         guard previousPath != newPath else { return }
 
@@ -115,7 +115,7 @@ final class SecurityScopeManager {
     }
 
     private func retain(_ url: URL) {
-        let path = url.standardizedFileURL.path
+        let path = url.standardizedFileURL.path(percentEncoded: false)
         if var existing = retainedByPath[path] {
             existing.retainCount += 1
             if !existing.shouldStopAccessing, url.startAccessingSecurityScopedResource() {

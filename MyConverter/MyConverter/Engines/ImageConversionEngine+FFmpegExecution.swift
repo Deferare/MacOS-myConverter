@@ -102,7 +102,7 @@ extension ImageConversionEngine {
                 "-loglevel", "error"
             ]
             args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
-            args.append(contentsOf: ["-i", stagedInputURL.path])
+            args.append(contentsOf: ["-i", stagedInputURL.path(percentEncoded: false)])
 
             let needsEvenDimensions = ["public.heic", "public.avif"].contains(formatID)
 
@@ -151,7 +151,7 @@ extension ImageConversionEngine {
                 args.append(contentsOf: ["-f", resolvedMuxer])
             }
 
-            args.append(outputURL.path)
+            args.append(outputURL.path(percentEncoded: false))
 
             try Task.checkCancellation()
             await reportProgress(0.05, onProgress: onProgress)
@@ -207,12 +207,12 @@ extension ImageConversionEngine {
             "-y",
             "-hide_banner",
             "-loglevel", "error",
-            "-i", stagedInputURL.path,
+            "-i", stagedInputURL.path(percentEncoded: false),
             "-vf", paletteFilter,
             "-frames:v", "1",
             "-update", "1",
             "-f", "image2",
-            paletteURL.path
+            paletteURL.path(percentEncoded: false)
         ]
 
         let complexFilter = scaleFilter.map {
@@ -222,15 +222,15 @@ extension ImageConversionEngine {
             "-y",
             "-hide_banner",
             "-loglevel", "error",
-            "-i", stagedInputURL.path,
-            "-i", paletteURL.path,
+            "-i", stagedInputURL.path(percentEncoded: false),
+            "-i", paletteURL.path(percentEncoded: false),
             "-filter_complex", complexFilter,
             "-loop", "0"
         ]
         if let resolvedMuxer {
             encodeArgs.append(contentsOf: ["-f", resolvedMuxer])
         }
-        encodeArgs.append(outputURL.path)
+        encodeArgs.append(outputURL.path(percentEncoded: false))
 
         try Task.checkCancellation()
         await reportProgress(0.05, onProgress: onProgress)

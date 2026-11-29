@@ -391,7 +391,7 @@ extension VideoConversionEngine {
                     preset: preset,
                     onProgress: onProgress
                 )
-                if FileManager.default.fileExists(atPath: outputURL.path) {
+                if FileManager.default.fileExists(atPath: outputURL.path(percentEncoded: false)) {
                     return outputURL
                 }
                 lastError = ConversionError.exportFailed(
