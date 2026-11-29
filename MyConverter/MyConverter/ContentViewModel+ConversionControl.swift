@@ -1,4 +1,6 @@
+import AVFoundation
 import Foundation
+import os
 
 extension ContentViewModel.MediaKind {
     func launchConversionTask(
@@ -33,5 +35,133 @@ extension ContentViewModel.MediaKind {
 
     func cancelConversion(in viewModel: ContentViewModel) {
         cancelConversionTask(in: viewModel)
+    }
+}
+
+// MARK: - ConversionProgress
+
+extension ContentViewModel {
+    func setProgress(_ rawProgress: Double, at keyPath: ReferenceWritableKeyPath<ContentViewModel, Double>) {
+        let clamped = clampedProgress(rawProgress)
+        let current = self[keyPath: keyPath]
+        guard current != clamped else { return }
+        self[keyPath: keyPath] = clamped
+        PerformanceSignpost.event("ProgressPublish")
+    }
+
+    func normalizedBatchProgress(
+        itemProgress: Double,
+        index: Int,
+        totalCount: Int
+    ) -> Double {
+        let base = Double(index)
+        let total = Double(max(totalCount, 1))
+        return (base + itemProgress) / total
+    }
+}
+
+extension ContentViewModel.MediaKind {
+    nonisolated
+    func batchProgressHandler(
+        in viewModel: ContentViewModel,
+        index: Int,
+        totalCount: Int
+    ) -> @Sendable (Double) async -> Void {
+        { [weak viewModel] progress in
+            guard let viewModel else { return }
+            await self.updateBatchProgress(
+                in: viewModel,
+                itemProgress: progress,
+                index: index,
+                totalCount: totalCount
+            )
+        }
+    }
+
+    func setProgress(_ rawProgress: Double, in viewModel: ContentViewModel) {
+        viewModel.setProgress(rawProgress, at: mediaStateDescriptor.progress)
+    }
+
+    func updateBatchProgress(
+        in viewModel: ContentViewModel,
+        itemProgress: Double,
+        index: Int,
+        totalCount: Int
+    ) {
+        guard isConverting(in: viewModel) else { return }
+        let clampedItem = viewModel.clampedProgress(itemProgress)
+
+        func aggregate<Format>(in state: inout ContentViewModel.MediaRuntimeState<Format>) -> Double {
+            let previous = state.itemProgressByBatchIndex[index] ?? 0
+            state.itemProgressByBatchIndex[index] = max(previous, clampedItem)
+            let sum = state.itemProgressByBatchIndex.values.reduce(0, +)
+            return max(state.conversionProgress, sum / Double(max(totalCount, 1)))
+        }
+
+        let aggregatedProgress: Double
+        switch self {
+        case .video:
+            aggregatedProgress = aggregate(in: &viewModel.videoRuntimeState.media)
+        case .image:
+            aggregatedProgress = aggregate(in: &viewModel.imageRuntimeState.media)
+        case .audio:
+            aggregatedProgress = aggregate(in: &viewModel.audioRuntimeState.media)
+        }
+
+        setProgress(aggregatedProgress, in: viewModel)
+    }
+}
+
+// MARK: - BatchErrorHandling
+
+extension ContentViewModel.MediaKind {
+    func applyConversionError(
+        _ error: Error,
+        in viewModel: ContentViewModel,
+        logPrefix: String,
+        treatExportCancellationAsCancelled: Bool = false,
+        includeDebugInfo: Bool = false
+    ) {
+        if treatExportCancellationAsCancelled, case ConversionError.exportCancelled = error {
+            setConversionErrorMessage(nil, in: viewModel)
+            return
+        }
+
+        let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        setConversionErrorMessage(message, in: viewModel)
+
+        if includeDebugInfo, let conversionError = error as? ConversionError {
+            ContentViewModel.logger.error("\(logPrefix, privacy: .public): \(conversionError.debugInfo, privacy: .public)")
+        } else {
+            ContentViewModel.logger.error("\(logPrefix, privacy: .public): \(message, privacy: .public)")
+        }
+    }
+}
+
+// MARK: - BatchExecutionEnvironment
+
+extension ContentViewModel {
+    struct BatchExecutionEnvironment: Sendable {
+        let videoFFmpegContext: FFmpegExecutionContext?
+        let imageFFmpegContext: FFmpegExecutionContext?
+        let preparedVideoSources: [String: VideoConversionEngine.PreparedSourceContext]
+        let preparedAudioCapabilities: [String: AudioSourceCapabilities]
+        let preparedImageCapabilities: [String: ImageSourceCapabilities]
+    }
+
+    nonisolated static func makeBatchExecutionEnvironment(
+        videoFFmpegContext: FFmpegExecutionContext? = nil,
+        imageFFmpegContext: FFmpegExecutionContext? = nil,
+        preparedVideoSources: [String: VideoConversionEngine.PreparedSourceContext] = [:],
+        preparedAudioCapabilities: [String: AudioSourceCapabilities] = [:],
+        preparedImageCapabilities: [String: ImageSourceCapabilities] = [:]
+    ) -> BatchExecutionEnvironment {
+        BatchExecutionEnvironment(
+            videoFFmpegContext: videoFFmpegContext,
+            imageFFmpegContext: imageFFmpegContext,
+            preparedVideoSources: preparedVideoSources,
+            preparedAudioCapabilities: preparedAudioCapabilities,
+            preparedImageCapabilities: preparedImageCapabilities
+        )
     }
 }

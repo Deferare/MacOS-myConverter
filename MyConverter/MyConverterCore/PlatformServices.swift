@@ -5,6 +5,7 @@ struct PlatformServices {
     let outputDestinationCoordinator: any OutputDestinationCoordinator
     let thumbnailProvider: any ThumbnailProvider
 
+    @MainActor
     static func makeDefault() -> Self {
         #if os(iOS)
         return Self(

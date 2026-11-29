@@ -1,0 +1,340 @@
+import Foundation
+
+extension ContentViewModel {
+    struct RetainedSecurityScopedURL {
+        let url: URL
+        let shouldStopAccessing: Bool
+        var retainCount: Int
+    }
+
+    struct SecurityScopeState {
+        var retainedByPath: [String: RetainedSecurityScopedURL] = [:]
+        var pathsByKind: [MediaKind: Set<String>] = [:]
+        var outputDirectoryPathByKind: [MediaKind: String] = [:]
+        var outputDestinationHandleByKind: [MediaKind: OutputDestinationHandle] = [:]
+    }
+
+    struct PreparedSingleVideoSelection {
+        let sourceID: String
+        let sourceURL: URL
+        let preparedSourceContext: VideoConversionEngine.PreparedSourceContext
+    }
+
+    struct SelectionPreparationState {
+        var preparedSingleVideoSelection: PreparedSingleVideoSelection?
+    }
+
+    struct PersistedSettingsState {
+        var videoSettingsBySourceID: [String: VideoConversionSettings] = [:]
+        var imageSettingsBySourceID: [String: ImageConversionSettings] = [:]
+        var audioSettingsBySourceID: [String: AudioConversionSettings] = [:]
+        var pendingStoredSettingsSourceIDByKind: [MediaKind: String] = [:]
+        var isApplyingVideoSettings = false
+        var isApplyingImageSettings = false
+        var isApplyingAudioSettings = false
+        let videoStorageKey = "ContentViewModel.VideoSettingsBySource"
+        let imageStorageKey = "ContentViewModel.ImageSettingsBySource"
+        let audioStorageKey = "ContentViewModel.AudioSettingsBySource"
+    }
+
+    struct CapabilityWarmState {
+        var warmedKinds: Set<MediaKind> = []
+        var ffmpegRuntimeIdentity: String?
+
+        mutating func invalidateIfNeeded(for resolvedFFmpegRuntimeIdentity: String?) {
+            guard ffmpegRuntimeIdentity != resolvedFFmpegRuntimeIdentity else { return }
+            ffmpegRuntimeIdentity = resolvedFFmpegRuntimeIdentity
+            warmedKinds.removeAll()
+        }
+
+        mutating func markNeedsWarm(for kinds: [MediaKind]) {
+            warmedKinds.subtract(kinds)
+        }
+
+        func pendingKinds(in requestedKinds: [MediaKind]) -> [MediaKind] {
+            requestedKinds.filter { !warmedKinds.contains($0) }
+        }
+
+        mutating func markWarmed(_ kinds: [MediaKind], ffmpegRuntimeIdentity: String?) {
+            self.ffmpegRuntimeIdentity = ffmpegRuntimeIdentity
+            warmedKinds.formUnion(kinds)
+        }
+    }
+
+    struct TaskState {
+        var sourceAnalysisTask: Task<Void, Never>?
+        var conversionTask: Task<Void, Never>?
+        var imageSourceAnalysisTask: Task<Void, Never>?
+        var imageConversionTask: Task<Void, Never>?
+        var audioSourceAnalysisTask: Task<Void, Never>?
+        var audioConversionTask: Task<Void, Never>?
+        var pendingVideoSelectionAnalysisTask: Task<Void, Never>?
+        var pendingImageSelectionAnalysisTask: Task<Void, Never>?
+        var pendingAudioSelectionAnalysisTask: Task<Void, Never>?
+        var pendingVideoSettingsSaveTask: Task<Void, Never>?
+        var pendingImageSettingsSaveTask: Task<Void, Never>?
+        var pendingAudioSettingsSaveTask: Task<Void, Never>?
+        var capabilityBootstrapTask: Task<Void, Never>?
+
+        nonisolated mutating func cancelAll() {
+            sourceAnalysisTask?.cancel()
+            conversionTask?.cancel()
+            imageSourceAnalysisTask?.cancel()
+            imageConversionTask?.cancel()
+            audioSourceAnalysisTask?.cancel()
+            audioConversionTask?.cancel()
+            pendingVideoSelectionAnalysisTask?.cancel()
+            pendingImageSelectionAnalysisTask?.cancel()
+            pendingAudioSelectionAnalysisTask?.cancel()
+            pendingVideoSettingsSaveTask?.cancel()
+            pendingImageSettingsSaveTask?.cancel()
+            pendingAudioSettingsSaveTask?.cancel()
+            capabilityBootstrapTask?.cancel()
+        }
+    }
+}
+
+// MARK: - MediaStateTypes
+
+protocol MediaRuntimeStateContainer {
+    associatedtype Format: Equatable
+    var media: ContentViewModel.MediaRuntimeState<Format> { get set }
+}
+
+extension ContentViewModel {
+    struct MediaRuntimeState<Format: Equatable>: Equatable {
+        var sourceURL: URL?
+        var queuedSourceURLs: [URL] = []
+        var convertedURL: URL?
+        var convertedURLs: [URL] = []
+        var convertedOutputURLsBySourceID: [String: URL] = [:]
+        var processedSourceIDs: Set<String> = []
+        var conversionErrorMessage: String?
+        var sourceCompatibilityErrorMessage: String?
+        var sourceCompatibilityWarningMessage: String?
+        var isAnalyzingSource = false
+        var isConverting = false
+        var conversionProgress: Double = 0
+        var itemProgressByBatchIndex: [Int: Double] = [:]
+        var currentBatchIndex = 0
+        var totalBatchCount = 0
+        var availableOutputFormats: [Format]
+
+        init(availableOutputFormats: [Format]) {
+            self.availableOutputFormats = availableOutputFormats
+        }
+
+        mutating func prepareForConversionStart(preserveCompletedOutputs: Bool) {
+            isConverting = true
+            if !preserveCompletedOutputs {
+                convertedURL = nil
+                convertedURLs = []
+                convertedOutputURLsBySourceID = [:]
+            }
+            processedSourceIDs = []
+            conversionErrorMessage = nil
+            conversionProgress = 0
+            itemProgressByBatchIndex = [:]
+        }
+
+        mutating func appendConvertedOutput(_ outputURL: URL, sourceID: String) {
+            convertedURL = outputURL
+            convertedURLs.append(outputURL)
+            convertedOutputURLsBySourceID[sourceID] = outputURL
+        }
+
+        mutating func resetConversionOutputs() {
+            convertedURL = nil
+            convertedURLs = []
+            convertedOutputURLsBySourceID = [:]
+            processedSourceIDs = []
+            conversionErrorMessage = nil
+        }
+
+        mutating func finishConversion() {
+            isConverting = false
+            itemProgressByBatchIndex = [:]
+            currentBatchIndex = 0
+            totalBatchCount = 0
+        }
+
+        mutating func resetCancelledConversion() {
+            conversionProgress = 0
+            itemProgressByBatchIndex = [:]
+            conversionErrorMessage = nil
+        }
+
+        mutating func setCompatibilityMessages(warning: String?, error: String?) {
+            sourceCompatibilityWarningMessage = warning
+            sourceCompatibilityErrorMessage = error
+        }
+
+        mutating func clearActivityState(resetBatchState: Bool) {
+            isAnalyzingSource = false
+            if resetBatchState {
+                currentBatchIndex = 0
+                totalBatchCount = 0
+            }
+        }
+    }
+
+    struct VideoRuntimeState: Equatable {
+        var media = MediaRuntimeState(
+            availableOutputFormats: ContentViewModelSupport.placeholderVideoFormats()
+        )
+        var availableVideoEncoders: [VideoEncoderOption] = ContentViewModelSupport.placeholderVideoEncoders(
+            for: ContentViewModelSupport.defaultVideoFormat()
+        )
+        var availableAudioEncoders: [AudioEncoderOption] = ContentViewModelSupport.placeholderVideoAudioEncoders(
+            for: ContentViewModelSupport.defaultVideoFormat()
+        )
+    }
+
+    struct ImageRuntimeState: Equatable {
+        var media = MediaRuntimeState(
+            availableOutputFormats: ContentViewModelSupport.placeholderImageFormats()
+        )
+        var sourceFrameCount = 0
+        var sourceHasAlpha = false
+        var anySourceIsAnimated = false
+    }
+
+    struct AudioRuntimeState: Equatable {
+        var media = MediaRuntimeState(
+            availableOutputFormats: ContentViewModelSupport.placeholderAudioFormats()
+        )
+        var availableOutputEncoders: [AudioEncoderOption] = ContentViewModelSupport.placeholderAudioOutputEncoders(
+            for: ContentViewModelSupport.defaultAudioFormat()
+        )
+    }
+
+    struct VideoOptionsState: Equatable {
+        var selectedOutputFormat: VideoFormatOption = ContentViewModelSupport.defaultVideoFormat()
+        var selectedVideoEncoder: VideoEncoderOption = .auto
+        var selectedResolution: ResolutionOption = .original
+        var selectedFrameRate: FrameRateOption = .original
+        var selectedGIFPlaybackSpeed: GIFPlaybackSpeedOption = .x1_5
+        var selectedVideoQuality: VideoQualityPreset = .high
+        var selectedVideoBitRate: VideoBitRateOption = .auto
+        var customVideoBitRate = "5000"
+        var selectedAudioEncoder: AudioEncoderOption = .auto
+        var selectedAudioMode: AudioModeOption = .auto
+        var selectedSampleRate: SampleRateOption = .original
+        var selectedAudioBitRate: AudioBitRateOption = .auto
+        var selectedOutputDirectoryURL: URL?
+    }
+
+    struct ImageOptionsState: Equatable {
+        var selectedOutputFormat = ImageFormatOption.fromImageIOTypeIdentifier("public.png")
+        var selectedResolution: ResolutionOption = .original
+        var selectedQuality: ImageQualityOption = .best
+        var selectedPNGCompressionLevel: PNGCompressionLevelOption = .balanced
+        var preserveAnimation = true
+        var selectedOutputDirectoryURL: URL?
+    }
+
+    struct AudioOptionsState: Equatable {
+        var selectedOutputFormat: AudioFormatOption = ContentViewModelSupport.defaultAudioFormat()
+        var selectedOutputEncoder: AudioEncoderOption = .auto
+        var selectedOutputMode: AudioModeOption = .auto
+        var selectedOutputSampleRate: SampleRateOption = .original
+        var selectedOutputBitRate: AudioBitRateOption = .auto
+        var selectedOutputDirectoryURL: URL?
+    }
+}
+
+extension ContentViewModel.VideoRuntimeState: MediaRuntimeStateContainer {}
+extension ContentViewModel.ImageRuntimeState: MediaRuntimeStateContainer {}
+extension ContentViewModel.AudioRuntimeState: MediaRuntimeStateContainer {}
+
+// MARK: - MediaStateDescriptorDefinitions
+
+extension ContentViewModel {
+    struct MediaStateDescriptor {
+        let sourceURL: ReferenceWritableKeyPath<ContentViewModel, URL?>
+        let queuedSourceURLs: ReferenceWritableKeyPath<ContentViewModel, [URL]>
+        let convertedURL: ReferenceWritableKeyPath<ContentViewModel, URL?>
+        let convertedURLs: ReferenceWritableKeyPath<ContentViewModel, [URL]>
+        let convertedOutputURLsBySourceID: ReferenceWritableKeyPath<ContentViewModel, [String: URL]>
+        let processedSourceIDs: ReferenceWritableKeyPath<ContentViewModel, Set<String>>
+        let conversionErrorMessage: ReferenceWritableKeyPath<ContentViewModel, String?>
+        let compatibilityErrorMessage: ReferenceWritableKeyPath<ContentViewModel, String?>
+        let compatibilityWarningMessage: ReferenceWritableKeyPath<ContentViewModel, String?>
+        let isAnalyzing: ReferenceWritableKeyPath<ContentViewModel, Bool>
+        let isConverting: ReferenceWritableKeyPath<ContentViewModel, Bool>
+        let progress: ReferenceWritableKeyPath<ContentViewModel, Double>
+        let currentBatchIndex: ReferenceWritableKeyPath<ContentViewModel, Int>
+        let totalBatchCount: ReferenceWritableKeyPath<ContentViewModel, Int>
+        let analysisTask: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>
+        let conversionTask: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>
+        let pendingSelectionAnalysisTask: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>
+    }
+
+    static func resetImageCompatibilityMetadata(_ viewModel: ContentViewModel) {
+        viewModel.updateState(\.imageRuntimeState) { state in
+            state.sourceFrameCount = 0
+            state.sourceHasAlpha = false
+            state.anySourceIsAnimated = false
+        }
+    }
+
+    static let videoStateDescriptor = MediaStateDescriptor(
+        sourceURL: \.videoRuntimeState.media.sourceURL,
+        queuedSourceURLs: \.videoRuntimeState.media.queuedSourceURLs,
+        convertedURL: \.videoRuntimeState.media.convertedURL,
+        convertedURLs: \.videoRuntimeState.media.convertedURLs,
+        convertedOutputURLsBySourceID: \.videoRuntimeState.media.convertedOutputURLsBySourceID,
+        processedSourceIDs: \.videoRuntimeState.media.processedSourceIDs,
+        conversionErrorMessage: \.videoRuntimeState.media.conversionErrorMessage,
+        compatibilityErrorMessage: \.videoRuntimeState.media.sourceCompatibilityErrorMessage,
+        compatibilityWarningMessage: \.videoRuntimeState.media.sourceCompatibilityWarningMessage,
+        isAnalyzing: \.videoRuntimeState.media.isAnalyzingSource,
+        isConverting: \.videoRuntimeState.media.isConverting,
+        progress: \.videoRuntimeState.media.conversionProgress,
+        currentBatchIndex: \.videoRuntimeState.media.currentBatchIndex,
+        totalBatchCount: \.videoRuntimeState.media.totalBatchCount,
+        analysisTask: \.taskState.sourceAnalysisTask,
+        conversionTask: \.taskState.conversionTask,
+        pendingSelectionAnalysisTask: \.taskState.pendingVideoSelectionAnalysisTask
+    )
+
+    static let imageStateDescriptor = MediaStateDescriptor(
+        sourceURL: \.imageRuntimeState.media.sourceURL,
+        queuedSourceURLs: \.imageRuntimeState.media.queuedSourceURLs,
+        convertedURL: \.imageRuntimeState.media.convertedURL,
+        convertedURLs: \.imageRuntimeState.media.convertedURLs,
+        convertedOutputURLsBySourceID: \.imageRuntimeState.media.convertedOutputURLsBySourceID,
+        processedSourceIDs: \.imageRuntimeState.media.processedSourceIDs,
+        conversionErrorMessage: \.imageRuntimeState.media.conversionErrorMessage,
+        compatibilityErrorMessage: \.imageRuntimeState.media.sourceCompatibilityErrorMessage,
+        compatibilityWarningMessage: \.imageRuntimeState.media.sourceCompatibilityWarningMessage,
+        isAnalyzing: \.imageRuntimeState.media.isAnalyzingSource,
+        isConverting: \.imageRuntimeState.media.isConverting,
+        progress: \.imageRuntimeState.media.conversionProgress,
+        currentBatchIndex: \.imageRuntimeState.media.currentBatchIndex,
+        totalBatchCount: \.imageRuntimeState.media.totalBatchCount,
+        analysisTask: \.taskState.imageSourceAnalysisTask,
+        conversionTask: \.taskState.imageConversionTask,
+        pendingSelectionAnalysisTask: \.taskState.pendingImageSelectionAnalysisTask
+    )
+
+    static let audioStateDescriptor = MediaStateDescriptor(
+        sourceURL: \.audioRuntimeState.media.sourceURL,
+        queuedSourceURLs: \.audioRuntimeState.media.queuedSourceURLs,
+        convertedURL: \.audioRuntimeState.media.convertedURL,
+        convertedURLs: \.audioRuntimeState.media.convertedURLs,
+        convertedOutputURLsBySourceID: \.audioRuntimeState.media.convertedOutputURLsBySourceID,
+        processedSourceIDs: \.audioRuntimeState.media.processedSourceIDs,
+        conversionErrorMessage: \.audioRuntimeState.media.conversionErrorMessage,
+        compatibilityErrorMessage: \.audioRuntimeState.media.sourceCompatibilityErrorMessage,
+        compatibilityWarningMessage: \.audioRuntimeState.media.sourceCompatibilityWarningMessage,
+        isAnalyzing: \.audioRuntimeState.media.isAnalyzingSource,
+        isConverting: \.audioRuntimeState.media.isConverting,
+        progress: \.audioRuntimeState.media.conversionProgress,
+        currentBatchIndex: \.audioRuntimeState.media.currentBatchIndex,
+        totalBatchCount: \.audioRuntimeState.media.totalBatchCount,
+        analysisTask: \.taskState.audioSourceAnalysisTask,
+        conversionTask: \.taskState.audioConversionTask,
+        pendingSelectionAnalysisTask: \.taskState.pendingAudioSelectionAnalysisTask
+    )
+}

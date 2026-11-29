@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import os
 
 enum ConverterTab: String, CaseIterable, Identifiable, Hashable {
     case video
@@ -23,6 +24,11 @@ enum ConverterTab: String, CaseIterable, Identifiable, Hashable {
 
 @MainActor
 final class ContentViewModel: ObservableObject {
+    nonisolated static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "MyConverter",
+        category: "ContentViewModel"
+    )
+
     enum ConversionStatusLevel {
         case normal
         case warning
@@ -60,17 +66,53 @@ final class ContentViewModel: ObservableObject {
     @Published var audioRuntimeState = AudioRuntimeState()
     @Published var videoOptionsState = VideoOptionsState() {
         didSet {
-            handleVideoOptionsDidChange(from: oldValue)
+            handleOptionsDidChange(
+                kind: .video,
+                from: oldValue,
+                to: videoOptionsState,
+                isApplyingKeyPath: \.settingsState.isApplyingVideoSettings,
+                outputDirectoryKeyPath: \.selectedOutputDirectoryURL,
+                updateDependencies: {
+                    if oldValue.selectedOutputFormat != self.videoOptionsState.selectedOutputFormat {
+                        self.refreshVideoCodecOptions()
+                    } else if oldValue.selectedVideoEncoder != self.videoOptionsState.selectedVideoEncoder ||
+                                oldValue.selectedAudioEncoder != self.videoOptionsState.selectedAudioEncoder {
+                        self.normalizeVideoOptionDependencies()
+                    }
+                },
+                persist: persistCurrentVideoSourceSettingsIfNeeded
+            )
         }
     }
     @Published var imageOptionsState = ImageOptionsState() {
         didSet {
-            handleImageOptionsDidChange(from: oldValue)
+            handleOptionsDidChange(
+                kind: .image,
+                from: oldValue,
+                to: imageOptionsState,
+                isApplyingKeyPath: \.settingsState.isApplyingImageSettings,
+                outputDirectoryKeyPath: \.selectedOutputDirectoryURL,
+                persist: persistCurrentImageSourceSettingsIfNeeded
+            )
         }
     }
     @Published var audioOptionsState = AudioOptionsState() {
         didSet {
-            handleAudioOptionsDidChange(from: oldValue)
+            handleOptionsDidChange(
+                kind: .audio,
+                from: oldValue,
+                to: audioOptionsState,
+                isApplyingKeyPath: \.settingsState.isApplyingAudioSettings,
+                outputDirectoryKeyPath: \.selectedOutputDirectoryURL,
+                updateDependencies: {
+                    if oldValue.selectedOutputFormat != self.audioOptionsState.selectedOutputFormat {
+                        self.refreshAudioCodecOptions()
+                    } else if oldValue.selectedOutputEncoder != self.audioOptionsState.selectedOutputEncoder {
+                        self.normalizeAudioOptionDependencies()
+                    }
+                },
+                persist: persistCurrentAudioSourceSettingsIfNeeded
+            )
         }
     }
 
@@ -120,8 +162,7 @@ final class ContentViewModel: ObservableObject {
         if let stagedLease = selectionPreparationState.preparedSingleVideoSelection?.preparedSourceContext.stagedInputLease {
             FFmpegStagingSupport.releaseLease(stagedLease)
         }
-        let retained = securityScopeState.retainedByPath.values
-        for entry in retained {
+        for entry in securityScopeState.retainedByPath.values {
             if entry.shouldStopAccessing {
                 entry.url.stopAccessingSecurityScopedResource()
             }
@@ -129,48 +170,24 @@ final class ContentViewModel: ObservableObject {
         }
     }
 
-    private func handleVideoOptionsDidChange(from oldValue: VideoOptionsState) {
-        guard !settingsState.isApplyingVideoSettings else { return }
-        var oldWithoutDir = oldValue
-        oldWithoutDir.selectedOutputDirectoryURL = videoOptionsState.selectedOutputDirectoryURL
-        guard oldWithoutDir != videoOptionsState else { return }
+    private func handleOptionsDidChange<Options: Equatable>(
+        kind: MediaKind,
+        from oldValue: Options,
+        to currentValue: Options,
+        isApplyingKeyPath: ReferenceWritableKeyPath<ContentViewModel, Bool>,
+        outputDirectoryKeyPath: WritableKeyPath<Options, URL?>,
+        updateDependencies: (() -> Void)? = nil,
+        persist: () -> Void
+    ) {
+        guard !self[keyPath: isApplyingKeyPath] else { return }
+        var oldWithoutDirectory = oldValue
+        oldWithoutDirectory[keyPath: outputDirectoryKeyPath] = currentValue[keyPath: outputDirectoryKeyPath]
+        guard oldWithoutDirectory != currentValue else { return }
 
-        settingsState.pendingStoredSettingsSourceIDByKind[.video] = nil
-        withSettingsApplicationFlag(\.settingsState.isApplyingVideoSettings) {
-            if oldValue.selectedOutputFormat != videoOptionsState.selectedOutputFormat {
-                refreshVideoCodecOptions()
-            } else if oldValue.selectedVideoEncoder != videoOptionsState.selectedVideoEncoder ||
-                        oldValue.selectedAudioEncoder != videoOptionsState.selectedAudioEncoder {
-                normalizeVideoOptionDependencies()
-            }
+        settingsState.pendingStoredSettingsSourceIDByKind[kind] = nil
+        if let updateDependencies {
+            withSettingsApplicationFlag(isApplyingKeyPath, operation: updateDependencies)
         }
-        persistCurrentVideoSourceSettingsIfNeeded()
-    }
-
-    private func handleImageOptionsDidChange(from oldValue: ImageOptionsState) {
-        guard !settingsState.isApplyingImageSettings else { return }
-        var oldWithoutDir = oldValue
-        oldWithoutDir.selectedOutputDirectoryURL = imageOptionsState.selectedOutputDirectoryURL
-        guard oldWithoutDir != imageOptionsState else { return }
-
-        settingsState.pendingStoredSettingsSourceIDByKind[.image] = nil
-        persistCurrentImageSourceSettingsIfNeeded()
-    }
-
-    private func handleAudioOptionsDidChange(from oldValue: AudioOptionsState) {
-        guard !settingsState.isApplyingAudioSettings else { return }
-        var oldWithoutDir = oldValue
-        oldWithoutDir.selectedOutputDirectoryURL = audioOptionsState.selectedOutputDirectoryURL
-        guard oldWithoutDir != audioOptionsState else { return }
-
-        settingsState.pendingStoredSettingsSourceIDByKind[.audio] = nil
-        withSettingsApplicationFlag(\.settingsState.isApplyingAudioSettings) {
-            if oldValue.selectedOutputFormat != audioOptionsState.selectedOutputFormat {
-                refreshAudioCodecOptions()
-            } else if oldValue.selectedOutputEncoder != audioOptionsState.selectedOutputEncoder {
-                normalizeAudioOptionDependencies()
-            }
-        }
-        persistCurrentAudioSourceSettingsIfNeeded()
+        persist()
     }
 }

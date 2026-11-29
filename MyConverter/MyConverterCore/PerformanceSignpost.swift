@@ -38,7 +38,9 @@ enum PerformanceSignpost {
         }
     }
 #else
-    struct IntervalToken {}
+    nonisolated struct IntervalToken: Sendable {
+        nonisolated init() {}
+    }
 
     nonisolated static func event(_: StaticString, message _: String = "") {}
 
