@@ -100,6 +100,74 @@ struct IOSRootView: View {
                 viewModel.finishActiveImportRequest()
             }
         }
+        .onOpenURL { incomingURL in
+            handleIncomingURL(incomingURL)
+        }
+    }
+
+    private func handleIncomingURL(_ url: URL) {
+        if let batchID = SharedImportBridge.extractBatchID(from: url) {
+            let sharedURLs = SharedImportBridge.consumeSharedBatch(
+                batchID: batchID,
+                into: ContentViewModel.managedPhotoLibraryImportRootURL
+            )
+            routeIncomingMediaURLs(sharedURLs, cleanupUnretainedManagedImports: true)
+            return
+        }
+
+        if url.isFileURL {
+            routeIncomingMediaURLs([url], cleanupUnretainedManagedImports: false)
+        }
+    }
+
+    private func routeIncomingMediaURLs(
+        _ urls: [URL],
+        cleanupUnretainedManagedImports: Bool
+    ) {
+        guard !urls.isEmpty else { return }
+
+        var videoURLs: [URL] = []
+        var imageURLs: [URL] = []
+        var audioURLs: [URL] = []
+
+        for url in urls {
+            if ContentViewModelSupport.isImageInputURL(url) {
+                imageURLs.append(url)
+            } else if ContentViewModelSupport.isVideoInputURL(url) {
+                videoURLs.append(url)
+            } else if ContentViewModelSupport.isAudioInputURL(url) {
+                audioURLs.append(url)
+            }
+        }
+
+        let routedGroups: [(tab: ConverterTab, kind: ContentViewModel.MediaKind, urls: [URL])] = [
+            (.video, .video, videoURLs),
+            (.image, .image, imageURLs),
+            (.audio, .audio, audioURLs)
+        ]
+
+        var primaryTab: ConverterTab?
+        for group in routedGroups where !group.urls.isEmpty {
+            if primaryTab == nil {
+                primaryTab = group.tab
+            }
+            group.kind.applyImportedSources(group.urls, in: viewModel)
+        }
+
+        if let primaryTab {
+            selectedTab = primaryTab
+        }
+
+        if cleanupUnretainedManagedImports {
+            let retainedPaths = Set(
+                ([ContentViewModel.MediaKind.video, .image, .audio])
+                    .flatMap { $0.mediaStateSnapshot(in: viewModel).selectedSourceURLs }
+                    .map { $0.standardizedFileURL.path(percentEncoded: false) }
+            )
+            for url in urls where !retainedPaths.contains(url.standardizedFileURL.path(percentEncoded: false)) {
+                ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+            }
+        }
     }
 }
 

@@ -706,6 +706,9 @@
         }
       }
     },
+    "Audio Format" : {
+
+    },
     "Audio Mode" : {
       "localizations" : {
         "de" : {
@@ -889,6 +892,9 @@
           }
         }
       }
+    },
+    "AVIF" : {
+
     },
     "Balanced" : {
       "localizations" : {
@@ -1994,6 +2000,9 @@
         }
       }
     },
+    "Convert ${inputFile} to ${outputFormat}" : {
+
+    },
     "Convert Audio" : {
       "localizations" : {
         "de" : {
@@ -2226,6 +2235,15 @@
           }
         }
       }
+    },
+    "Converts a video file to another format using MyConverter." : {
+
+    },
+    "Converts an image file to another format using MyConverter." : {
+
+    },
+    "Converts or extracts audio from a media file using MyConverter." : {
+
     },
     "Could not create conversion session." : {
       "localizations" : {
@@ -2916,6 +2934,12 @@
           }
         }
       }
+    },
+    "Extract Audio" : {
+
+    },
+    "Extract audio from ${inputFile} as ${outputFormat}" : {
+
     },
     "Failed to encode image with selected settings." : {
       "localizations" : {
@@ -3623,6 +3647,12 @@
         }
       }
     },
+    "FLAC" : {
+
+    },
+    "Format" : {
+
+    },
     "Frame Rate" : {
       "localizations" : {
         "de" : {
@@ -3669,6 +3699,9 @@
         }
       }
     },
+    "GIF" : {
+
+    },
     "GNU LGPL v2.1 Text" : {
       "localizations" : {
         "de" : {
@@ -3714,6 +3747,9 @@
           }
         }
       }
+    },
+    "HEIC" : {
+
     },
     "High" : {
       "localizations" : {
@@ -3898,6 +3934,12 @@
           }
         }
       }
+    },
+    "Image File" : {
+
+    },
+    "Image Format" : {
+
     },
     "Image metadata could not be read by ImageIO. Conversion will rely on ffmpeg." : {
       "localizations" : {
@@ -4175,6 +4217,9 @@
         }
       }
     },
+    "JPEG" : {
+
+    },
     "LAME Project (LGPL)" : {
       "localizations" : {
         "de" : {
@@ -4405,6 +4450,9 @@
         }
       }
     },
+    "M4A" : {
+
+    },
     "Media" : {
       "localizations" : {
         "de" : {
@@ -4450,6 +4498,9 @@
           }
         }
       }
+    },
+    "Media File" : {
+
     },
     "Medium (75%)" : {
       "localizations" : {
@@ -4497,6 +4548,9 @@
         }
       }
     },
+    "MKV" : {
+
+    },
     "Mono" : {
       "localizations" : {
         "de" : {
@@ -4542,6 +4596,15 @@
           }
         }
       }
+    },
+    "MOV" : {
+
+    },
+    "MP3" : {
+
+    },
+    "MP4" : {
+
     },
     "MyConverter" : {
       "shouldTranslate" : false
@@ -5374,6 +5437,9 @@
         }
       }
     },
+    "Opus" : {
+
+    },
     "Original" : {
       "localizations" : {
         "de" : {
@@ -5787,6 +5853,9 @@
           }
         }
       }
+    },
+    "PNG" : {
+
     },
     "PNG Compression" : {
       "localizations" : {
@@ -7766,6 +7835,12 @@
         }
       }
     },
+    "Video File" : {
+
+    },
+    "Video Format" : {
+
+    },
     "Video Quality" : {
       "localizations" : {
         "de" : {
@@ -7861,6 +7936,12 @@
         }
       }
     },
+    "WAV" : {
+
+    },
+    "WebM" : {
+
+    },
     "WebM Project (libvpx, libwebp)" : {
       "localizations" : {
         "de" : {
@@ -7906,6 +7987,9 @@
           }
         }
       }
+    },
+    "WebP" : {
+
     },
     "Xiph.Org Foundation (Opus, Ogg, Vorbis)" : {
       "localizations" : {
