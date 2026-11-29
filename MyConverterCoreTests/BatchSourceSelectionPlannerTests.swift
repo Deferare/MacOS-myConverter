@@ -96,6 +96,6 @@ struct BatchSourceSelectionPlannerTests {
     }
 
     private func makeURL(_ name: String) -> URL {
-        URL(filePath: "/tmp/\(name, directoryHint: .notDirectory)")
+        URL(filePath: "/tmp/\(name)", directoryHint: .notDirectory)
     }
 }

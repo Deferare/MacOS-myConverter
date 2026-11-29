@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import MyConverterCore
 
@@ -10,20 +11,20 @@ struct ConcurrencyAndCachingSupportTests {
         case stagingFailed(Int32, String)
     }
 
-    private final class GroupedState: @unchecked Sendable {
-        nonisolated(unsafe) var cached: String?
-        nonisolated(unsafe) var inFlight: InFlightGroupedResult<String>?
-        nonisolated(unsafe) var buildCount = 0
-        nonisolated(unsafe) var results: [String] = []
+    private struct GroupedCacheState: Sendable {
+        var cached: String?
+        var inFlight: InFlightGroupedResult<String>?
+    }
 
-        nonisolated init() {}
+    private struct CountersState: Sendable {
+        var buildCount = 0
+        var results: [String] = []
     }
 
     @Test
     func loadCachedGroupedValueDeduplicatesConcurrentBuilds() {
-        let queue = DispatchQueue(label: "test.grouped.cache")
-        let resultsQueue = DispatchQueue(label: "test.grouped.results")
-        let state = GroupedState()
+        let cacheState = Mutex(GroupedCacheState())
+        let counters = Mutex(CountersState())
         let buildStarted = DispatchSemaphore(value: 0)
         let allowFinish = DispatchSemaphore(value: 0)
         let concurrentGroup = DispatchGroup()
@@ -33,21 +34,20 @@ struct ConcurrencyAndCachingSupportTests {
             DispatchQueue.global(qos: .userInitiated).async {
                 defer { concurrentGroup.leave() }
                 if let value = try? InFlightOperationSupport.loadCachedGroupedValue(
-                    cacheKey: "key",
-                    on: queue,
-                    cachedValue: { state.cached },
-                    existingInFlight: { state.inFlight },
-                    storeInFlight: { state.inFlight = $0 },
+                    using: cacheState,
+                    cachedValue: { $0.cached },
+                    existingInFlight: { $0.inFlight },
+                    storeInFlight: { $0.inFlight = $1 },
                     missingResultError: SampleError.missing,
                     build: {
-                        state.buildCount += 1
+                        counters.withLock { $0.buildCount += 1 }
                         buildStarted.signal()
                         allowFinish.wait()
                         return "resolved"
                     },
-                    storeCachedValue: { state.cached = $0 }
+                    storeCachedValue: { $0.cached = $1 }
                 ) {
-                    resultsQueue.sync { state.results.append(value) }
+                    counters.withLock { $0.results.append(value) }
                 }
             }
         }
@@ -57,36 +57,39 @@ struct ConcurrencyAndCachingSupportTests {
         allowFinish.signal()
         concurrentGroup.wait()
 
-        #expect(state.buildCount == 1)
-        #expect(state.results == ["resolved", "resolved"])
-        #expect(state.cached == "resolved")
-        #expect(state.inFlight == nil)
+        let counterSnapshot = counters.withLock { $0 }
+        let cacheSnapshot = cacheState.withLock { $0 }
+        #expect(counterSnapshot.buildCount == 1)
+        #expect(counterSnapshot.results == ["resolved", "resolved"])
+        #expect(cacheSnapshot.cached == "resolved")
+        #expect(cacheSnapshot.inFlight == nil)
     }
 
     @Test
     func loadCachedGroupedValuePropagatesFailureWithoutCaching() {
-        let queue = DispatchQueue(label: "test.grouped.failure")
-        let state = GroupedState()
+        let cacheState = Mutex(GroupedCacheState())
+        let buildCount = Mutex(0)
 
         #expect(throws: SampleError.buildFailed) {
             try InFlightOperationSupport.loadCachedGroupedValue(
-                cacheKey: "failing-key",
-                on: queue,
-                cachedValue: { state.cached },
-                existingInFlight: { state.inFlight },
-                storeInFlight: { state.inFlight = $0 },
+                using: cacheState,
+                cachedValue: { $0.cached },
+                existingInFlight: { $0.inFlight },
+                storeInFlight: { $0.inFlight = $1 },
                 missingResultError: SampleError.missing,
                 build: {
-                    state.buildCount += 1
+                    buildCount.withLock { $0 += 1 }
                     throw SampleError.buildFailed
                 },
-                storeCachedValue: { state.cached = $0 }
+                storeCachedValue: { $0.cached = $1 }
             )
         }
 
-        #expect(state.buildCount == 1)
-        #expect(state.cached == nil)
-        #expect(state.inFlight == nil)
+        let finalBuildCount = buildCount.withLock { $0 }
+        let cacheSnapshot = cacheState.withLock { $0 }
+        #expect(finalBuildCount == 1)
+        #expect(cacheSnapshot.cached == nil)
+        #expect(cacheSnapshot.inFlight == nil)
     }
 
     @Test

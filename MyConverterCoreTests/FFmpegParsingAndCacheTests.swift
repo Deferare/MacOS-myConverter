@@ -110,35 +110,36 @@ struct FFmpegParsingAndCacheTests {
             }
         }
 
-        let queue = DispatchQueue(label: "myconverter.tests.inflight")
+        struct AsyncCacheState: Sendable {
+            var cache: [String: Int] = [:]
+            var inFlight: [String: InFlightContinuation<Int>] = [:]
+        }
+
+        let state = Mutex(AsyncCacheState())
         let counter = Counter()
-        nonisolated(unsafe) var cache: [String: Int] = [:]
-        nonisolated(unsafe) var inFlight: [String: InFlightContinuation<Int>] = [:]
 
         async let first: Int = InFlightOperationSupport.loadCachedAsyncValue(
-            cacheKey: "k",
-            on: queue,
-            cachedValue: { cache["k"] },
-            existingInFlight: { inFlight["k"] },
-            storeInFlight: { inFlight["k"] = $0 },
+            using: state,
+            cachedValue: { $0.cache["k"] },
+            existingInFlight: { $0.inFlight["k"] },
+            storeInFlight: { $0.inFlight["k"] = $1 },
             build: {
                 try? await Task.sleep(for: .milliseconds(50))
                 return counter.increment()
             },
-            storeCachedValue: { cache["k"] = $0 }
+            storeCachedValue: { $0.cache["k"] = $1 }
         )
 
         async let second: Int = InFlightOperationSupport.loadCachedAsyncValue(
-            cacheKey: "k",
-            on: queue,
-            cachedValue: { cache["k"] },
-            existingInFlight: { inFlight["k"] },
-            storeInFlight: { inFlight["k"] = $0 },
+            using: state,
+            cachedValue: { $0.cache["k"] },
+            existingInFlight: { $0.inFlight["k"] },
+            storeInFlight: { $0.inFlight["k"] = $1 },
             build: {
                 try? await Task.sleep(for: .milliseconds(50))
                 return counter.increment()
             },
-            storeCachedValue: { cache["k"] = $0 }
+            storeCachedValue: { $0.cache["k"] = $1 }
         )
 
         let results = await (first, second)

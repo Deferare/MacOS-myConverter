@@ -78,7 +78,7 @@ struct AudioEncodingSupportTests {
     func audioOnlyMuxersDisableAttachedPictureWhilePreservingMetadata(muxer: String) {
         let args = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
             baseArguments: ["-y", "-i", "/tmp/in.mp3"],
-            outputURL: URL(filePath: "/tmp/out.\(muxer, directoryHint: .notDirectory)"),
+            outputURL: URL(filePath: "/tmp/out.\(muxer)", directoryHint: .notDirectory),
             audioCodec: "pcm_s24le",
             sampleRate: nil,
             channels: nil,

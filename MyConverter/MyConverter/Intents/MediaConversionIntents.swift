@@ -342,7 +342,7 @@ nonisolated enum AudioChannelChoice: String, AppEnum, Sendable {
     }
 }
 
-// MARK: - Intent File & Runtime Support
+// MARK: - Intent File & Batch Runtime Support
 
 private nonisolated final class IntentCancellationBridge: Sendable {
     private let cancelAction = Mutex<(@Sendable () -> Void)?>(nil)
@@ -478,6 +478,123 @@ private nonisolated enum MediaIntentFileSupport {
             bridge.cancel()
         }
     }
+
+    static func convertBatch(
+        files: [IntentFile],
+        fallbackInputExtension: String,
+        outputFileExtension: String,
+        outputContentType: UTType,
+        tracker: IntentProgressTracker,
+        convertSingle: @escaping @Sendable (
+            _ inputURL: URL,
+            _ outputURL: URL,
+            _ onProgress: @escaping @Sendable (Double) async -> Void
+        ) async throws -> URL
+    ) async throws -> [IntentFile] {
+        var results: [IntentFile] = []
+        results.reserveCapacity(files.count)
+
+        for (index, inputFile) in files.enumerated() {
+            try Task.checkCancellation()
+            tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 0.0)
+
+            let materialized = try materializeInputURL(
+                from: inputFile,
+                fallbackExtension: fallbackInputExtension
+            )
+            defer {
+                if materialized.ownsTemporaryFile {
+                    try? OutputPathUtilities.removeFileIfExists(at: materialized.url)
+                }
+            }
+
+            let outputURL = OutputPathUtilities.temporaryOutputURL(
+                for: materialized.url,
+                fileExtension: outputFileExtension
+            )
+
+            let convertedURL = try await SecurityScopedResourceAccess.withAccess(to: materialized.url) {
+                try await convertSingle(materialized.url, outputURL) { fileProgress in
+                    tracker.update(
+                        fileIndex: index,
+                        filename: inputFile.filename,
+                        fileProgress: fileProgress
+                    )
+                }
+            }
+
+            tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 1.0)
+            results.append(
+                makeResultIntentFile(
+                    outputURL: convertedURL,
+                    sourceFilename: inputFile.filename,
+                    fileExtension: outputFileExtension,
+                    contentType: outputContentType
+                )
+            )
+        }
+
+        tracker.finish()
+        return results
+    }
+}
+
+private extension ProgressReportingIntent {
+    nonisolated func performBatchConversion(
+        files: [IntentFile],
+        progressTitle: String,
+        prefersGPU: Bool,
+        fallbackInputExtension: String,
+        outputFileExtension: String,
+        outputContentType: UTType,
+        convertSingle: @escaping @Sendable (
+            _ inputURL: URL,
+            _ outputURL: URL,
+            _ onProgress: @escaping @Sendable (Double) async -> Void
+        ) async throws -> URL
+    ) async throws -> [IntentFile] {
+        guard !files.isEmpty else { return [] }
+
+        let tracker = IntentProgressTracker(
+            progress: progress,
+            totalFiles: files.count,
+            title: progressTitle
+        )
+        let bridge = IntentCancellationBridge()
+
+        let operation: @Sendable () async throws -> [IntentFile] = {
+            try await MediaIntentFileSupport.convertBatch(
+                files: files,
+                fallbackInputExtension: fallbackInputExtension,
+                outputFileExtension: outputFileExtension,
+                outputContentType: outputContentType,
+                tracker: tracker,
+                convertSingle: convertSingle
+            )
+        }
+
+        if #available(iOS 27.0, macOS 27.0, *), let longRunning = self as? any LongRunningIntent & CancellableIntent {
+            let options = MediaIntentFileSupport.longRunningOptions(prefersGPU: prefersGPU)
+            return try await longRunning.performBackgroundTask(options: options) {
+                try await MediaIntentFileSupport.runCancellableOperation(bridge: bridge, operation: operation)
+            } onCancel: { _ in
+                bridge.cancel()
+            }
+        }
+
+        if #available(iOS 26.4, macOS 26.4, *), let cancellable = self as? any CancellableIntent {
+            return try await cancellable.withIntentCancellationHandler {
+                try await MediaIntentFileSupport.runCancellableOperation(bridge: bridge, operation: operation)
+            } onCancel: { _ in
+                bridge.cancel()
+            }
+        }
+
+        return try await MediaIntentFileSupport.runCancellableOperation(
+            bridge: bridge,
+            operation: operation
+        )
+    }
 }
 
 // MARK: - App Intents
@@ -525,117 +642,40 @@ struct ConvertVideoIntent: AppIntent, ProgressReportingIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
-        guard !inputFiles.isEmpty else {
-            return .result(value: [])
-        }
-
-        let files = inputFiles
         let formatChoice = outputFormat
         let formatOption = formatChoice.videoFormatOption
         let dimensions = resolution.dimensions
         let fps = frameRate.fps
-        let qualityPreset = quality.preset
-        let gifSpeed = formatOption.usesGIFPalettePipeline ? gifPlaybackSpeed.multiplier : nil
-        let prefersStreamCopy = !formatOption.usesGIFPalettePipeline
-            && dimensions == nil
-            && fps == nil
-            && quality == .best
-
-        let tracker = IntentProgressTracker(
-            progress: progress,
-            totalFiles: files.count,
-            title: String(localized: "Converting Video")
+        let settings = VideoOutputSettings(
+            containerFormat: formatOption,
+            videoCodecCandidates: [],
+            prefersStreamCopy: !formatOption.usesGIFPalettePipeline && dimensions == nil && fps == nil && quality == .best,
+            useHEVCTag: formatOption.supportsHEVCTag,
+            resolution: dimensions,
+            frameRate: fps,
+            gifPlaybackSpeed: formatOption.usesGIFPalettePipeline ? gifPlaybackSpeed.multiplier : nil,
+            videoQuality: quality.preset,
+            videoBitRateKbps: nil,
+            audioCodecCandidates: [],
+            audioChannels: nil,
+            sampleRate: nil,
+            audioBitRateKbps: nil
         )
-        let bridge = IntentCancellationBridge()
 
-        let operation: @Sendable () async throws -> [IntentFile] = {
-            var results: [IntentFile] = []
-            results.reserveCapacity(files.count)
-
-            let settings = VideoOutputSettings(
-                containerFormat: formatOption,
-                videoCodecCandidates: [],
-                prefersStreamCopy: prefersStreamCopy,
-                useHEVCTag: formatOption.supportsHEVCTag,
-                resolution: dimensions,
-                frameRate: fps,
-                gifPlaybackSpeed: gifSpeed,
-                videoQuality: qualityPreset,
-                videoBitRateKbps: nil,
-                audioCodecCandidates: [],
-                audioChannels: nil,
-                sampleRate: nil,
-                audioBitRateKbps: nil
-            )
-
-            for (index, inputFile) in files.enumerated() {
-                try Task.checkCancellation()
-                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 0.0)
-
-                let materialized = try MediaIntentFileSupport.materializeInputURL(
-                    from: inputFile,
-                    fallbackExtension: "mov"
-                )
-                defer {
-                    if materialized.ownsTemporaryFile {
-                        try? OutputPathUtilities.removeFileIfExists(at: materialized.url)
-                    }
-                }
-
-                let outputURL = OutputPathUtilities.temporaryOutputURL(
-                    for: materialized.url,
-                    fileExtension: formatOption.fileExtension
-                )
-
-                let convertedURL = try await SecurityScopedResourceAccess.withAccess(to: materialized.url) {
-                    try await VideoConversionEngine.convert(
-                        inputURL: materialized.url,
-                        outputURL: outputURL,
-                        outputSettings: settings,
-                        inputDurationSeconds: nil,
-                        onProgress: { fileProgress in
-                            tracker.update(
-                                fileIndex: index,
-                                filename: inputFile.filename,
-                                fileProgress: fileProgress
-                            )
-                        }
-                    )
-                }
-
-                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 1.0)
-                results.append(
-                    MediaIntentFileSupport.makeResultIntentFile(
-                        outputURL: convertedURL,
-                        sourceFilename: inputFile.filename,
-                        fileExtension: formatOption.fileExtension,
-                        contentType: formatChoice.contentType
-                    )
-                )
-            }
-
-            tracker.finish()
-            return results
-        }
-
-        let convertedFiles: [IntentFile]
-        if #available(iOS 27.0, macOS 27.0, *) {
-            let options = MediaIntentFileSupport.longRunningOptions(prefersGPU: true)
-            convertedFiles = try await performBackgroundTask(options: options) {
-                try await MediaIntentFileSupport.runCancellableOperation(bridge: bridge, operation: operation)
-            } onCancel: { _ in
-                bridge.cancel()
-            }
-        } else if #available(iOS 26.4, macOS 26.4, *) {
-            convertedFiles = try await withIntentCancellationHandler {
-                try await MediaIntentFileSupport.runCancellableOperation(bridge: bridge, operation: operation)
-            } onCancel: { _ in
-                bridge.cancel()
-            }
-        } else {
-            convertedFiles = try await MediaIntentFileSupport.runCancellableOperation(
-                bridge: bridge,
-                operation: operation
+        let convertedFiles = try await performBatchConversion(
+            files: inputFiles,
+            progressTitle: String(localized: "Converting Video"),
+            prefersGPU: true,
+            fallbackInputExtension: "mov",
+            outputFileExtension: formatOption.fileExtension,
+            outputContentType: formatChoice.contentType
+        ) { inputURL, outputURL, onProgress in
+            try await VideoConversionEngine.convert(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                outputSettings: settings,
+                inputDurationSeconds: nil,
+                onProgress: onProgress
             )
         }
 
@@ -678,106 +718,36 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
-        guard !inputFiles.isEmpty else {
-            return .result(value: [])
-        }
-
-        let files = inputFiles
         let formatChoice = outputFormat
         let formatOption = formatChoice.imageFormatOption
         let dimensions = resolution.dimensions
         let compressionQuality = formatOption.supportsCompressionQuality ? quality.compressionQuality : nil
         let keepAnimation = formatOption.supportsAnimation && preserveAnimation
 
-        let tracker = IntentProgressTracker(
-            progress: progress,
-            totalFiles: files.count,
-            title: String(localized: "Converting Image")
-        )
-        let bridge = IntentCancellationBridge()
+        let convertedFiles = try await performBatchConversion(
+            files: inputFiles,
+            progressTitle: String(localized: "Converting Image"),
+            prefersGPU: true,
+            fallbackInputExtension: "png",
+            outputFileExtension: formatOption.fileExtension,
+            outputContentType: formatChoice.contentType
+        ) { inputURL, outputURL, onProgress in
+            let capabilities = await ImageConversionEngine.sourceCapabilities(for: inputURL)
+            let settings = ImageOutputSettings(
+                containerFormat: formatOption,
+                resolution: dimensions,
+                compressionQuality: compressionQuality,
+                pngCompressionLevel: nil,
+                preserveAnimation: keepAnimation,
+                sourceIsAnimated: capabilities.frameCount > 1,
+                sourceHasAlpha: capabilities.hasAlpha
+            )
 
-        let operation: @Sendable () async throws -> [IntentFile] = {
-            var results: [IntentFile] = []
-            results.reserveCapacity(files.count)
-
-            for (index, inputFile) in files.enumerated() {
-                try Task.checkCancellation()
-                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 0.0)
-
-                let materialized = try MediaIntentFileSupport.materializeInputURL(
-                    from: inputFile,
-                    fallbackExtension: "png"
-                )
-                defer {
-                    if materialized.ownsTemporaryFile {
-                        try? OutputPathUtilities.removeFileIfExists(at: materialized.url)
-                    }
-                }
-
-                let outputURL = OutputPathUtilities.temporaryOutputURL(
-                    for: materialized.url,
-                    fileExtension: formatOption.fileExtension
-                )
-
-                let convertedURL = try await SecurityScopedResourceAccess.withAccess(to: materialized.url) {
-                    let capabilities = await ImageConversionEngine.sourceCapabilities(for: materialized.url)
-                    let settings = ImageOutputSettings(
-                        containerFormat: formatOption,
-                        resolution: dimensions,
-                        compressionQuality: compressionQuality,
-                        pngCompressionLevel: nil,
-                        preserveAnimation: keepAnimation,
-                        sourceIsAnimated: capabilities.frameCount > 1,
-                        sourceHasAlpha: capabilities.hasAlpha
-                    )
-
-                    return try await ImageConversionEngine.convert(
-                        inputURL: materialized.url,
-                        outputURL: outputURL,
-                        outputSettings: settings,
-                        onProgress: { fileProgress in
-                            tracker.update(
-                                fileIndex: index,
-                                filename: inputFile.filename,
-                                fileProgress: fileProgress
-                            )
-                        }
-                    )
-                }
-
-                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 1.0)
-                results.append(
-                    MediaIntentFileSupport.makeResultIntentFile(
-                        outputURL: convertedURL,
-                        sourceFilename: inputFile.filename,
-                        fileExtension: formatOption.fileExtension,
-                        contentType: formatChoice.contentType
-                    )
-                )
-            }
-
-            tracker.finish()
-            return results
-        }
-
-        let convertedFiles: [IntentFile]
-        if #available(iOS 27.0, macOS 27.0, *) {
-            let options = MediaIntentFileSupport.longRunningOptions(prefersGPU: true)
-            convertedFiles = try await performBackgroundTask(options: options) {
-                try await MediaIntentFileSupport.runCancellableOperation(bridge: bridge, operation: operation)
-            } onCancel: { _ in
-                bridge.cancel()
-            }
-        } else if #available(iOS 26.4, macOS 26.4, *) {
-            convertedFiles = try await withIntentCancellationHandler {
-                try await MediaIntentFileSupport.runCancellableOperation(bridge: bridge, operation: operation)
-            } onCancel: { _ in
-                bridge.cancel()
-            }
-        } else {
-            convertedFiles = try await MediaIntentFileSupport.runCancellableOperation(
-                bridge: bridge,
-                operation: operation
+            return try await ImageConversionEngine.convert(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                outputSettings: settings,
+                onProgress: onProgress
             )
         }
 
@@ -816,105 +786,33 @@ struct ExtractAudioIntent: AppIntent, ProgressReportingIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
-        guard !inputFiles.isEmpty else {
-            return .result(value: [])
-        }
-
-        let files = inputFiles
         let formatChoice = outputFormat
         let formatOption = formatChoice.audioFormatOption
         let bitRateKbps = audioBitRate.kbps
         let channelCount = audioChannels.channelCount
-        let prefersStreamCopy = bitRateKbps == nil && channelCount == nil
-
-        let tracker = IntentProgressTracker(
-            progress: progress,
-            totalFiles: files.count,
-            title: String(localized: "Extracting Audio")
+        let settings = AudioOutputSettings(
+            containerFormat: formatOption,
+            audioCodecCandidates: [],
+            prefersStreamCopy: bitRateKbps == nil && channelCount == nil,
+            audioChannels: channelCount,
+            sampleRate: nil,
+            audioBitRateKbps: bitRateKbps
         )
-        let bridge = IntentCancellationBridge()
 
-        let operation: @Sendable () async throws -> [IntentFile] = {
-            var results: [IntentFile] = []
-            results.reserveCapacity(files.count)
-
-            let settings = AudioOutputSettings(
-                containerFormat: formatOption,
-                audioCodecCandidates: [],
-                prefersStreamCopy: prefersStreamCopy,
-                audioChannels: channelCount,
-                sampleRate: nil,
-                audioBitRateKbps: bitRateKbps
-            )
-
-            for (index, inputFile) in files.enumerated() {
-                try Task.checkCancellation()
-                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 0.0)
-
-                let materialized = try MediaIntentFileSupport.materializeInputURL(
-                    from: inputFile,
-                    fallbackExtension: "m4a"
-                )
-                defer {
-                    if materialized.ownsTemporaryFile {
-                        try? OutputPathUtilities.removeFileIfExists(at: materialized.url)
-                    }
-                }
-
-                let outputURL = OutputPathUtilities.temporaryOutputURL(
-                    for: materialized.url,
-                    fileExtension: formatOption.fileExtension
-                )
-
-                let convertedURL = try await SecurityScopedResourceAccess.withAccess(to: materialized.url) {
-                    try await VideoConversionEngine.convertAudio(
-                        inputURL: materialized.url,
-                        outputURL: outputURL,
-                        outputSettings: settings,
-                        inputDurationSeconds: nil,
-                        onProgress: { fileProgress in
-                            tracker.update(
-                                fileIndex: index,
-                                filename: inputFile.filename,
-                                fileProgress: fileProgress
-                            )
-                        }
-                    )
-                }
-
-                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 1.0)
-                results.append(
-                    MediaIntentFileSupport.makeResultIntentFile(
-                        outputURL: convertedURL,
-                        sourceFilename: inputFile.filename,
-                        fileExtension: formatOption.fileExtension,
-                        contentType: formatChoice.contentType
-                    )
-                )
-            }
-
-            tracker.finish()
-            return results
-        }
-
-        let convertedFiles: [IntentFile]
-        if #available(iOS 27.0, macOS 27.0, *) {
-            let options = MediaIntentFileSupport.longRunningOptions(prefersGPU: false)
-            convertedFiles = try await performBackgroundTask(options: options) {
-                try await MediaIntentFileSupport.runCancellableOperation(bridge: bridge, operation: operation)
-            } onCancel: { _ in
-                bridge.cancel()
-            }
-        } else if #available(iOS 26.4, macOS 26.4, *) {
-            convertedFiles = try await withIntentCancellationHandler {
-                try await MediaIntentFileSupport.runCancellableOperation(bridge: bridge, operation: operation)
-            } onCancel: { _ in
-                bridge.cancel()
-            }
-        } else {
-            convertedFiles = try await MediaIntentFileSupport.runCancellableOperation(
-                bridge: bridge,
-                operation: operation
+        let convertedFiles = try await performBatchConversion(
+            files: inputFiles,
+            progressTitle: String(localized: "Extracting Audio"),
+            prefersGPU: false,
+            fallbackInputExtension: "m4a",
+            outputFileExtension: formatOption.fileExtension,
+            outputContentType: formatChoice.contentType
+        ) { inputURL, outputURL, onProgress in
+            try await VideoConversionEngine.convertAudio(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                outputSettings: settings,
+                inputDurationSeconds: nil,
+                onProgress: onProgress
             )
         }
 

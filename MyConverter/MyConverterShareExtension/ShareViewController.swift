@@ -4,11 +4,6 @@ import UniformTypeIdentifiers
 
 @objc(ShareViewController)
 final class ShareViewController: UIViewController {
-    private static let appGroupIdentifier = "group.com.deferare.MyConverter"
-    private static let urlScheme = "myconverter"
-    private static let importHost = "import-shared"
-    private static let batchQueryItemName = "batch"
-
     private static let preferredTypeIdentifiers: [String] = [
         UTType.movie.identifier,
         UTType.video.identifier,
@@ -55,21 +50,14 @@ final class ShareViewController: UIViewController {
         let providers = extensionItems
             .compactMap(\.attachments)
             .flatMap { $0 }
-        guard !providers.isEmpty else {
-            finishExtension()
-            return
-        }
-
-        guard let containerURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier
-        ) else {
+        guard !providers.isEmpty,
+              let sharedImportsRoot = SharedImportBridge.sharedImportsRootURL else {
             finishExtension()
             return
         }
 
         let batchID = UUID().uuidString
-        let batchDirectory = containerURL
-            .appending(path: "SharedImports", directoryHint: .isDirectory)
+        let batchDirectory = sharedImportsRoot
             .appending(path: batchID, directoryHint: .isDirectory)
 
         do {
@@ -90,7 +78,7 @@ final class ShareViewController: UIViewController {
             }
         }
 
-        guard copiedCount > 0, let openURL = makeImportTriggerURL(batchID: batchID) else {
+        guard copiedCount > 0, let openURL = SharedImportBridge.makeImportTriggerURL(batchID: batchID) else {
             try? FileManager.default.removeItem(at: batchDirectory)
             finishExtension()
             return
@@ -110,25 +98,23 @@ final class ShareViewController: UIViewController {
             return false
         }
 
-        if let copied = await loadFileRepresentation(
+        if await copyRepresentation(
             from: provider,
             typeIdentifier: typeIdentifier,
+            inPlace: false,
             index: index,
             into: batchDirectory
-        ), copied {
+        ) {
             return true
         }
 
-        if let copied = await loadInPlaceFileRepresentation(
+        return await copyRepresentation(
             from: provider,
             typeIdentifier: typeIdentifier,
+            inPlace: true,
             index: index,
             into: batchDirectory
-        ), copied {
-            return true
-        }
-
-        return false
+        )
     }
 
     private func preferredTypeIdentifier(for provider: NSItemProvider) -> String? {
@@ -138,15 +124,16 @@ final class ShareViewController: UIViewController {
         return provider.registeredTypeIdentifiers.first
     }
 
-    private func loadFileRepresentation(
+    private func copyRepresentation(
         from provider: NSItemProvider,
         typeIdentifier: String,
+        inPlace: Bool,
         index: Int,
         into batchDirectory: URL
-    ) async -> Bool? {
+    ) async -> Bool {
         let suggestedName = provider.suggestedName
         return await withCheckedContinuation { continuation in
-            provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, _ in
+            let copyHandler: @Sendable (URL?) -> Void = { sourceURL in
                 guard let sourceURL else {
                     continuation.resume(returning: false)
                     return
@@ -158,37 +145,7 @@ final class ShareViewController: UIViewController {
                     index: index,
                     batchDirectory: batchDirectory
                 )
-                do {
-                    try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-                    continuation.resume(returning: true)
-                } catch {
-                    continuation.resume(returning: false)
-                }
-            }
-        }
-    }
-
-    private func loadInPlaceFileRepresentation(
-        from provider: NSItemProvider,
-        typeIdentifier: String,
-        index: Int,
-        into batchDirectory: URL
-    ) async -> Bool? {
-        let suggestedName = provider.suggestedName
-        return await withCheckedContinuation { continuation in
-            provider.loadInPlaceFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, _, _ in
-                guard let sourceURL else {
-                    continuation.resume(returning: false)
-                    return
-                }
-                let destinationURL = Self.makeDestinationURL(
-                    sourceURL: sourceURL,
-                    suggestedName: suggestedName,
-                    typeIdentifier: typeIdentifier,
-                    index: index,
-                    batchDirectory: batchDirectory
-                )
-                let didStartAccess = sourceURL.startAccessingSecurityScopedResource()
+                let didStartAccess = inPlace ? sourceURL.startAccessingSecurityScopedResource() : false
                 defer {
                     if didStartAccess {
                         sourceURL.stopAccessingSecurityScopedResource()
@@ -199,6 +156,16 @@ final class ShareViewController: UIViewController {
                     continuation.resume(returning: true)
                 } catch {
                     continuation.resume(returning: false)
+                }
+            }
+
+            if inPlace {
+                provider.loadInPlaceFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, _, _ in
+                    copyHandler(sourceURL)
+                }
+            } else {
+                provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, _ in
+                    copyHandler(sourceURL)
                 }
             }
         }
@@ -224,16 +191,6 @@ final class ShareViewController: UIViewController {
         let prefix = String(format: "%03d_", index)
         let filename = "\(prefix)\(stem).\(ext)"
         return batchDirectory.appending(path: filename, directoryHint: .notDirectory)
-    }
-
-    private func makeImportTriggerURL(batchID: String) -> URL? {
-        var components = URLComponents()
-        components.scheme = Self.urlScheme
-        components.host = Self.importHost
-        components.queryItems = [
-            URLQueryItem(name: Self.batchQueryItemName, value: batchID)
-        ]
-        return components.url
     }
 
     @MainActor

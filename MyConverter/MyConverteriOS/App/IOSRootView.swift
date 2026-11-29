@@ -89,13 +89,7 @@ struct IOSRootView: View {
 
                 if !urls.isEmpty {
                     request.kind.applyImportedSources(urls, in: viewModel)
-                    let retainedPaths = Set(
-                        request.kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
-                            .map { $0.standardizedFileURL.path(percentEncoded: false) }
-                    )
-                    for url in urls where !retainedPaths.contains(url.standardizedFileURL.path(percentEncoded: false)) {
-                        ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
-                    }
+                    cleanupUnretainedManagedImports(from: urls, kinds: [request.kind])
                 }
                 viewModel.finishActiveImportRequest()
             }
@@ -122,7 +116,7 @@ struct IOSRootView: View {
 
     private func routeIncomingMediaURLs(
         _ urls: [URL],
-        cleanupUnretainedManagedImports: Bool
+        cleanupUnretainedManagedImports shouldCleanup: Bool
     ) {
         guard !urls.isEmpty else { return }
 
@@ -158,15 +152,22 @@ struct IOSRootView: View {
             selectedTab = primaryTab
         }
 
-        if cleanupUnretainedManagedImports {
-            let retainedPaths = Set(
-                ([ContentViewModel.MediaKind.video, .image, .audio])
-                    .flatMap { $0.mediaStateSnapshot(in: viewModel).selectedSourceURLs }
-                    .map { $0.standardizedFileURL.path(percentEncoded: false) }
-            )
-            for url in urls where !retainedPaths.contains(url.standardizedFileURL.path(percentEncoded: false)) {
-                ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
-            }
+        if shouldCleanup {
+            cleanupUnretainedManagedImports(from: urls, kinds: [.video, .image, .audio])
+        }
+    }
+
+    private func cleanupUnretainedManagedImports(
+        from urls: [URL],
+        kinds: [ContentViewModel.MediaKind]
+    ) {
+        let retainedPaths = Set(
+            kinds
+                .flatMap { $0.mediaStateSnapshot(in: viewModel).selectedSourceURLs }
+                .map { $0.standardizedFileURL.path(percentEncoded: false) }
+        )
+        for url in urls where !retainedPaths.contains(url.standardizedFileURL.path(percentEncoded: false)) {
+            ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
         }
     }
 }
