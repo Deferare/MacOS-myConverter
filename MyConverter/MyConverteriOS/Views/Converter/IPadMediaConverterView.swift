@@ -114,10 +114,13 @@ struct IPadMediaConverterView: View {
                 .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : panelBorderColor, lineWidth: isDropTargeted ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
-        .dropDestination(for: URL.self) { urls, _ in
-            guard !renderState.screenState.isConverting else { return false }
-            return kind.handleDroppedURLs(urls, in: viewModel)
+        .dropDestination(for: IPadPhotoLibraryImporter.ImportedMediaFile.self) { items, _ in
+            handleDroppedItems(items)
         } isTargeted: { targeted in
+            guard draggedSelectedFileURL == nil else {
+                isDropTargeted = false
+                return
+            }
             isDropTargeted = targeted
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.78), value: isDropTargeted)
@@ -158,11 +161,42 @@ struct IPadMediaConverterView: View {
                 .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : panelBorderColor, lineWidth: isDropTargeted ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
-        .dropDestination(for: URL.self) { urls, _ in
-            guard !renderState.screenState.isConverting else { return false }
-            return kind.handleDroppedURLs(urls, in: viewModel)
+        .dropDestination(for: IPadPhotoLibraryImporter.ImportedMediaFile.self) { items, _ in
+            handleDroppedItems(items)
         } isTargeted: { targeted in
+            guard draggedSelectedFileURL == nil else {
+                isDropTargeted = false
+                return
+            }
             isDropTargeted = targeted
+        }
+    }
+
+    private func handleDroppedItems(_ items: [IPadPhotoLibraryImporter.ImportedMediaFile]) -> Bool {
+        let urls = items.map(\.url)
+        guard !renderState.screenState.isConverting, draggedSelectedFileURL == nil else {
+            cleanupUnretainedManagedImports(from: urls)
+            return false
+        }
+
+        let handled = kind.handleDroppedURLs(urls, in: viewModel)
+        cleanupUnretainedManagedImports(from: urls)
+        return handled
+    }
+
+    private func cleanupUnretainedManagedImports(from urls: [URL]) {
+        let retainedPaths = Set(
+            kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+                .map { $0.standardizedFileURL.path(percentEncoded: false) }
+        )
+        for url in urls {
+            let path = url.standardizedFileURL.path(percentEncoded: false)
+            let prefix = path.hasSuffix("/") ? path : path + "/"
+            let isRetained = retainedPaths.contains(path)
+                || retainedPaths.contains(where: { $0.hasPrefix(prefix) })
+            if !isRetained {
+                ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+            }
         }
     }
 
