@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 
 struct IPadFileRowSourceSection: View {
     let kind: ContentViewModel.MediaKind
@@ -88,15 +89,28 @@ struct IPadFileRowSourceSection: View {
 
 struct IPadFileRowOutputSection: View {
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Group {
             switch rowStatus {
-            case .completed:
-                statusPill(title: "Saved", color: .green)
-                    .padding(.leading, IPadFileRowStyle.Metrics.accessorySpacing)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(1)
+            case let .completed(outputURL):
+                Button {
+                    openContainingFolderInFiles(for: outputURL)
+                } label: {
+                    Label("Show in Files", systemImage: "folder")
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(actionLabelColor)
+                        .frame(width: 32, height: 30)
+                        .background(actionButtonBackground)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, IPadFileRowStyle.Metrics.accessorySpacing)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
+                .accessibilityLabel(Text("Show in Files"))
+                .accessibilityHint(Text("Opens the converted file's folder in the Files app."))
             case .skipped:
                 statusPill(title: "Skipped", color: .orange)
                     .padding(.leading, IPadFileRowStyle.Metrics.accessorySpacing)
@@ -108,6 +122,19 @@ struct IPadFileRowOutputSection: View {
         }
     }
 
+    private var actionLabelColor: Color {
+        colorScheme == .dark ? .white.opacity(0.84) : .primary.opacity(0.85)
+    }
+
+    private var actionButtonBackground: some View {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.07))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(colorScheme == .dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.12), lineWidth: 1)
+            )
+    }
+
     private func statusPill(title: LocalizedStringKey, color: Color) -> some View {
         Text(title)
             .font(.caption.weight(.medium))
@@ -115,6 +142,20 @@ struct IPadFileRowOutputSection: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .glassEffect(Glass.regular.tint(color).interactive(false), in: Capsule())
+    }
+
+    private func openContainingFolderInFiles(for outputURL: URL) {
+        let folderURL = outputURL.deletingLastPathComponent().standardizedFileURL
+        let fallbackURL = URL(string: "shareddocuments://")
+
+        var components = URLComponents(url: folderURL, resolvingAgainstBaseURL: false)
+        components?.scheme = "shareddocuments"
+        guard let targetURL = components?.url ?? fallbackURL else { return }
+
+        UIApplication.shared.open(targetURL, options: [:]) { opened in
+            guard !opened, let fallbackURL, targetURL != fallbackURL else { return }
+            UIApplication.shared.open(fallbackURL, options: [:], completionHandler: nil)
+        }
     }
 }
 
