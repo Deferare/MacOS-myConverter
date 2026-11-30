@@ -7,6 +7,8 @@ struct IPadFileRow: View {
     let order: Int
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     let thumbnailProvider: any ThumbnailProvider
+    let canRemove: Bool
+    let onRemove: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: IPadFileRowStyle.Metrics.rowSpacing) {
@@ -15,10 +17,24 @@ struct IPadFileRow: View {
                     kind: kind,
                     url: url,
                     order: order,
+                    completedOutputURL: rowStatus.completedOutputURL,
                     thumbnailProvider: thumbnailProvider
                 )
                 IPadFileRowOutputSection(rowStatus: rowStatus)
                 IPadFileRowStatusIndicator(rowStatus: rowStatus)
+                if canRemove {
+                    Button(action: onRemove) {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 4)
+                    .accessibilityLabel(Text("Remove File"))
+                    .accessibilityHint(Text("Removes this file from the conversion queue."))
+                }
             }
             .frame(minHeight: IPadFileRowStyle.Metrics.thumbnailHeight)
 

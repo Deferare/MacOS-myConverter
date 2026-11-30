@@ -22,7 +22,8 @@ extension ContentViewModel.MediaKind {
 
     func applyImportedSources(_ urls: [URL], in viewModel: ContentViewModel) {
         guard !isConverting(in: viewModel) else { return }
-        let acceptedURLs = ContentViewModelSupport.uniqueStandardizedURLs(urls)
+        let expanded = OutputPathUtilities.expandImportedURLs(urls)
+        let acceptedURLs = ContentViewModelSupport.uniqueStandardizedURLs(expanded.files)
             .filter(acceptsInput(_:))
         guard !acceptedURLs.isEmpty else { return }
 
@@ -33,6 +34,10 @@ extension ContentViewModel.MediaKind {
         guard mergedSelection.map(viewModel.sourceIdentifier(for:)) != existingSelection.map(viewModel.sourceIdentifier(for:)) else {
             return
         }
+        viewModel.securityScopeManager.retainParentDirectoryScopes(
+            expanded.expandedDirectories,
+            for: self
+        )
         applySelectedSources(mergedSelection, in: viewModel)
     }
 }
@@ -299,9 +304,14 @@ extension ContentViewModel.MediaKind {
         in viewModel: ContentViewModel
     ) -> Bool {
         guard !isConverting(in: viewModel) else { return false }
-        let accepted = ContentViewModelSupport.uniqueStandardizedURLs(urls)
+        let expanded = OutputPathUtilities.expandImportedURLs(urls)
+        let accepted = ContentViewModelSupport.uniqueStandardizedURLs(expanded.files)
             .filter(acceptsInput(_:))
         guard !accepted.isEmpty else { return false }
+        viewModel.securityScopeManager.retainParentDirectoryScopes(
+            expanded.expandedDirectories,
+            for: self
+        )
         applyImportedSources(accepted, in: viewModel)
         return true
     }

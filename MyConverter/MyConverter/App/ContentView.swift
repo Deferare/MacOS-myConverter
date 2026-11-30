@@ -90,6 +90,9 @@ struct ContentView: View {
             onReorder: { draggedURL, targetURL in
                 kind.moveSelectedSource(from: draggedURL, to: targetURL, in: viewModel)
             },
+            onRemove: { url in
+                kind.removeSelectedSource(url, in: viewModel)
+            },
             onClear: {
                 kind.clearSelectedSource(in: viewModel)
             },

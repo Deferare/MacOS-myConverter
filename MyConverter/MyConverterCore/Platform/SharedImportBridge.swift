@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 
 nonisolated enum SharedImportBridge {
@@ -34,6 +33,15 @@ nonisolated enum SharedImportBridge {
         return batchID
     }
 
+    static func stripOrderingPrefix(from filename: String) -> String {
+        let orderingPrefixPattern = /^\d{3}_(?=.+)/
+        guard let match = filename.firstMatch(of: orderingPrefixPattern) else {
+            return filename
+        }
+        let stripped = String(filename[match.range.upperBound...])
+        return stripped.isEmpty ? filename : stripped
+    }
+
     static func consumeSharedBatch(
         batchID: String,
         into destinationRootURL: URL
@@ -43,7 +51,14 @@ nonisolated enum SharedImportBridge {
             return []
         }
 
-        let fileManager = FileManager.default
+        return consumeBatchDirectory(batchDirectory, into: destinationRootURL)
+    }
+
+    static func consumeBatchDirectory(
+        _ batchDirectory: URL,
+        into destinationRootURL: URL,
+        fileManager: FileManager = .default
+    ) -> [URL] {
         defer {
             try? fileManager.removeItem(at: batchDirectory)
         }
@@ -62,8 +77,9 @@ nonisolated enum SharedImportBridge {
         for sourceURL in sortedEntries {
             let itemDirectory = destinationRootURL
                 .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+            let restoredFilename = stripOrderingPrefix(from: sourceURL.lastPathComponent)
             let destinationURL = itemDirectory
-                .appending(path: sourceURL.lastPathComponent, directoryHint: .notDirectory)
+                .appending(path: restoredFilename, directoryHint: .notDirectory)
             do {
                 try fileManager.createDirectory(
                     at: itemDirectory,
@@ -79,5 +95,28 @@ nonisolated enum SharedImportBridge {
 
         return importedURLs
     }
+
+    static func cleanupOrphanedSharedBatches(
+        in rootURL: URL? = sharedImportsRootURL,
+        olderThan maxAge: TimeInterval = 60 * 30,
+        now: Date = Date(),
+        fileManager: FileManager = .default
+    ) {
+        guard let rootURL,
+              let entries = try? fileManager.contentsOfDirectory(
+                  at: rootURL,
+                  includingPropertiesForKeys: [.contentModificationDateKey, .creationDateKey],
+                  options: [.skipsHiddenFiles]
+              ) else {
+            return
+        }
+
+        for entry in entries {
+            let values = try? entry.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey])
+            let timestamp = values?.contentModificationDate ?? values?.creationDate ?? .distantPast
+            if now.timeIntervalSince(timestamp) >= maxAge {
+                try? fileManager.removeItem(at: entry)
+            }
+        }
+    }
 }
-#endif

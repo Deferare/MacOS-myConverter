@@ -84,8 +84,10 @@ final class ShareViewController: UIViewController {
             return
         }
 
-        openHostApp(with: openURL)
-        try? await Task.sleep(for: .milliseconds(150))
+        let didOpenHostApp = await openHostApp(with: openURL)
+        if !didOpenHostApp {
+            try? FileManager.default.removeItem(at: batchDirectory)
+        }
         finishExtension()
     }
 
@@ -194,15 +196,19 @@ final class ShareViewController: UIViewController {
     }
 
     @MainActor
-    private func openHostApp(with url: URL) {
+    private func openHostApp(with url: URL) async -> Bool {
         var responder: UIResponder? = self
         while let current = responder {
             if let application = current as? UIApplication {
-                application.open(url, options: [:], completionHandler: nil)
-                return
+                return await withCheckedContinuation { continuation in
+                    application.open(url, options: [:]) { success in
+                        continuation.resume(returning: success)
+                    }
+                }
             }
             responder = current.next
         }
+        return false
     }
 
     @MainActor

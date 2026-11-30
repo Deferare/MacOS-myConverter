@@ -8,6 +8,7 @@ struct MyConverteriPadApp: App {
         Task.detached(priority: .utility) {
             OutputPathUtilities.cleanupOrphanedWorkingFiles()
             ContentViewModel.cleanupOrphanedTemporaryImports()
+            SharedImportBridge.cleanupOrphanedSharedBatches()
         }
     }
 

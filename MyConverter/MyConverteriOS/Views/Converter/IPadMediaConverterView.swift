@@ -146,6 +146,9 @@ struct IPadMediaConverterView: View {
             thumbnailProvider: viewModel.services.thumbnailProvider,
             onReorder: { draggedURL, targetURL in
                 kind.moveSelectedSource(from: draggedURL, to: targetURL, in: viewModel)
+            },
+            onRemove: { url in
+                kind.removeSelectedSource(url, in: viewModel)
             }
         )
         .padding(IPadMediaConverterStyle.panelPadding)

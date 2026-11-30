@@ -202,3 +202,102 @@ extension OutputPathUtilities {
         return fingerprint
     }
 }
+
+// MARK: - DirectoryImportExpansion
+
+extension OutputPathUtilities {
+    struct ExpandedImportURLs: Sendable {
+        let files: [URL]
+        let expandedDirectories: [URL]
+    }
+
+    nonisolated static func expandImportedURLs(
+        _ urls: [URL],
+        maxFiles: Int = 500,
+        maxDepth: Int = 8,
+        fileManager: FileManager = .default
+    ) -> ExpandedImportURLs {
+        var files: [URL] = []
+        var expandedDirectories: [URL] = []
+        var seenFilePaths = Set<String>()
+        var seenDirectoryPaths = Set<String>()
+
+        func appendFileIfUnique(_ fileURL: URL) {
+            guard files.count < maxFiles else { return }
+            let key = fileURL.standardizedFileURL.path(percentEncoded: false)
+            if seenFilePaths.insert(key).inserted {
+                files.append(fileURL)
+            }
+        }
+
+        for url in urls {
+            guard files.count < maxFiles else { break }
+            let didStartAccess = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStartAccess {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            let isPackage = values?.isPackage == true
+            let isDirectory = (values?.isDirectory ?? url.hasDirectoryPath) && !isPackage
+
+            guard isDirectory else {
+                if !isPackage {
+                    appendFileIfUnique(url)
+                }
+                continue
+            }
+
+            let dirKey = url.standardizedFileURL.path(percentEncoded: false)
+            if seenDirectoryPaths.insert(dirKey).inserted {
+                expandedDirectories.append(url)
+            }
+
+            guard let enumerator = fileManager.enumerator(
+                at: url,
+                includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isPackageKey],
+                options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            ) else {
+                continue
+            }
+
+            var directoryFiles: [URL] = []
+            while let nextObject = enumerator.nextObject(), let entryURL = nextObject as? URL {
+                if enumerator.level > maxDepth {
+                    enumerator.skipDescendants()
+                    continue
+                }
+                let entryValues = try? entryURL.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isPackageKey])
+                if entryValues?.isPackage == true {
+                    enumerator.skipDescendants()
+                    continue
+                }
+                if entryValues?.isDirectory == true {
+                    if enumerator.level >= maxDepth {
+                        enumerator.skipDescendants()
+                    }
+                    continue
+                }
+                if entryValues?.isRegularFile != false {
+                    directoryFiles.append(entryURL)
+                }
+            }
+
+            directoryFiles.sort {
+                $0.standardizedFileURL.path(percentEncoded: false)
+                    .localizedStandardCompare($1.standardizedFileURL.path(percentEncoded: false)) == .orderedAscending
+            }
+            for fileURL in directoryFiles {
+                appendFileIfUnique(fileURL)
+                if files.count >= maxFiles { break }
+            }
+        }
+
+        return ExpandedImportURLs(
+            files: files,
+            expandedDirectories: expandedDirectories
+        )
+    }
+}

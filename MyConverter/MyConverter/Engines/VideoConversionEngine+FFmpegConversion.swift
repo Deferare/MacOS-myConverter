@@ -134,22 +134,49 @@ extension VideoConversionEngine {
             candidatePairs.append(contentsOf: codecPairs(videoCodecs: videoCodecs, audioCodecs: effectiveAudioCodecs))
 
             #if os(iOS)
-            // Bundled iOS FFmpeg-iOS lacks a software AV1 decoder (`libdav1d`), so when re-encoding an AV1
-            // source (e.g., to MPEG-4, GIF, MKV), decode it first with native iOS hardware AVFoundation.
+            // Bundled iOS FFmpeg-iOS lacks `libzimg`/`zscale` and `libdav1d`.
+            // 1) For HDR -> GIF, tone-map HDR to SDR BT.709 via native AVFoundation first.
+            // 2) For AV1 re-encodes, decode AV1 via native iOS hardware AVFoundation first.
             var effectiveInputURL = stagedInputURL
             var effectiveSourceMetadata = sourceMetadata
-            var intermediateAV1URL: URL?
+            var intermediateURL: URL?
+            var intermediateProgressWeight = 0.0
             let needsVideoDecode = candidatePairs.first?.video != "copy"
-            if needsVideoDecode && sourceMetadata?.videoCodec?.lowercased() == "av1" {
+            let needsHDRGIFIntermediate = outputSettings.containerFormat.usesGIFPalettePipeline
+                && sourceMetadata?.isHDR == true
+            let needsAV1Intermediate = needsVideoDecode
+                && sourceMetadata?.videoCodec?.lowercased() == "av1"
+
+            if needsHDRGIFIntermediate {
+                let stageWeight = 0.4
+                if let transcodedURL = try await transcodeIOSHDRSourceToIntermediateSDR(
+                    inputURL: stagedInputURL,
+                    outputSettings: outputSettings,
+                    inputDurationSeconds: inputDurationSeconds,
+                    onProgress: { progress in
+                        await onProgress(progress * stageWeight)
+                    }
+                ) {
+                    intermediateURL = transcodedURL
+                    intermediateProgressWeight = stageWeight
+                    effectiveInputURL = transcodedURL
+                    effectiveSourceMetadata = await probeSourceStreamMetadata(
+                        runtime: runtime,
+                        inputURL: transcodedURL
+                    ) ?? sourceMetadata
+                }
+            } else if needsAV1Intermediate {
+                let stageWeight = 0.5
                 if let transcodedURL = try await transcodeIOSAV1SourceToIntermediateHEVC(
                     inputURL: stagedInputURL,
                     outputSettings: outputSettings,
                     inputDurationSeconds: inputDurationSeconds,
                     onProgress: { progress in
-                        await onProgress(progress * 0.5)
+                        await onProgress(progress * stageWeight)
                     }
                 ) {
-                    intermediateAV1URL = transcodedURL
+                    intermediateURL = transcodedURL
+                    intermediateProgressWeight = stageWeight
                     effectiveInputURL = transcodedURL
                     effectiveSourceMetadata = await probeSourceStreamMetadata(
                         runtime: runtime,
@@ -158,15 +185,15 @@ extension VideoConversionEngine {
                 }
             }
             defer {
-                if let intermediateAV1URL {
-                    try? OutputPathUtilities.removeFileIfExists(at: intermediateAV1URL)
+                if let intermediateURL {
+                    try? OutputPathUtilities.removeFileIfExists(at: intermediateURL)
                 }
             }
-            let usesIntermediateAV1Stage = intermediateAV1URL != nil
+            let intermediateWeight = intermediateProgressWeight
             #else
             let effectiveInputURL = stagedInputURL
             let effectiveSourceMetadata = sourceMetadata
-            let usesIntermediateAV1Stage = false
+            let intermediateWeight = 0.0
             #endif
 
             try await performFFmpegAttempts(
@@ -209,8 +236,8 @@ extension VideoConversionEngine {
                         sourceMetadata: effectiveSourceMetadata,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: { progress in
-                            if usesIntermediateAV1Stage {
-                                await onProgress(0.5 + (progress * 0.5))
+                            if intermediateWeight > 0 {
+                                await onProgress(intermediateWeight + (progress * (1.0 - intermediateWeight)))
                             } else {
                                 await onProgress(progress)
                             }

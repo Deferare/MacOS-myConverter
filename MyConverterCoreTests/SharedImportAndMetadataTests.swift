@@ -1,0 +1,93 @@
+import Foundation
+import Testing
+@testable import MyConverterCore
+
+@Suite("SharedImportAndMetadata")
+struct SharedImportAndMetadataTests {
+    @Test
+    func stripOrderingPrefixRemovesThreeDigitSharePrefix() {
+        #expect(SharedImportBridge.stripOrderingPrefix(from: "000_IMG_1234.MOV") == "IMG_1234.MOV")
+        #expect(SharedImportBridge.stripOrderingPrefix(from: "042_clip.mp4") == "clip.mp4")
+        #expect(SharedImportBridge.stripOrderingPrefix(from: "1234_keep.mp4") == "1234_keep.mp4")
+        #expect(SharedImportBridge.stripOrderingPrefix(from: "plain.png") == "plain.png")
+    }
+
+    @Test
+    func consumeBatchDirectoryPreservesOrderAndRestoresOriginalNames() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "SharedImportTest-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let batchDir = tempRoot.appending(path: "batch", directoryHint: .isDirectory)
+        let destDir = tempRoot.appending(path: "dest", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: batchDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: destDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        try Data("b".utf8).write(to: batchDir.appending(path: "001_alpha.mp4"))
+        try Data("a".utf8).write(to: batchDir.appending(path: "000_zebra.mp4"))
+
+        let consumed = SharedImportBridge.consumeBatchDirectory(batchDir, into: destDir)
+        #expect(consumed.map(\.lastPathComponent) == ["zebra.mp4", "alpha.mp4"])
+        #expect(!FileManager.default.fileExists(atPath: batchDir.path(percentEncoded: false)))
+    }
+
+    @Test
+    func cleanupOrphanedSharedBatchesRemovesOnlyStaleEntries() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "SharedCleanupTest-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let staleDir = tempRoot.appending(path: "stale", directoryHint: .isDirectory)
+        let freshDir = tempRoot.appending(path: "fresh", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: staleDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: freshDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let now = Date()
+        let oldDate = now.addingTimeInterval(-3600)
+        try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: staleDir.path(percentEncoded: false))
+
+        SharedImportBridge.cleanupOrphanedSharedBatches(in: tempRoot, olderThan: 1800, now: now)
+
+        #expect(!FileManager.default.fileExists(atPath: staleDir.path(percentEncoded: false)))
+        #expect(FileManager.default.fileExists(atPath: freshDir.path(percentEncoded: false)))
+    }
+
+    @Test
+    func expandImportedURLsRecursivelyExpandsDirectoriesAndSkipsHiddenFiles() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "FolderExpandTest-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let nestedDir = tempRoot.appending(path: "sub", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let topFile = tempRoot.appending(path: "clip1.mp4")
+        let nestedFile = nestedDir.appending(path: "clip2.mov")
+        let hiddenFile = tempRoot.appending(path: ".hidden.mp4")
+        try Data("1".utf8).write(to: topFile)
+        try Data("2".utf8).write(to: nestedFile)
+        try Data("3".utf8).write(to: hiddenFile)
+
+        let expanded = OutputPathUtilities.expandImportedURLs([tempRoot])
+        #expect(expanded.expandedDirectories.count == 1)
+        #expect(expanded.files.map(\.lastPathComponent) == ["clip1.mp4", "clip2.mov"])
+    }
+
+    @Test
+    func fileRowMetadataFormatterFormatsSizeComparisonAndDuration() {
+        let reduced = FileRowMetadataFormatter.formatSizeComparison(
+            sourceBytes: 10_000_000,
+            outputBytes: 2_500_000
+        )
+        #expect(reduced?.contains("→") == true)
+        #expect(reduced?.contains("(-75%)") == true)
+
+        let increased = FileRowMetadataFormatter.formatSizeComparison(
+            sourceBytes: 1_000_000,
+            outputBytes: 1_200_000
+        )
+        #expect(increased?.contains("(+20%)") == true)
+
+        #expect(FileRowMetadataFormatter.formatDuration(42) == "0:42")
+        #expect(FileRowMetadataFormatter.formatDuration(3665) == "1:01:05")
+        #expect(FileRowMetadataFormatter.formatDuration(0.2) == nil)
+        #expect(FileRowMetadataFormatter.formatDimensions(width: 1920, height: 1080) == "1920×1080")
+    }
+}

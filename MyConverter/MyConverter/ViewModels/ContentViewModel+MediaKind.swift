@@ -134,6 +134,48 @@ extension ContentViewModel.MediaKind {
             in: viewModel
         )
     }
+
+    func removeSelectedSource(
+        _ url: URL,
+        in viewModel: ContentViewModel
+    ) {
+        guard !isConverting(in: viewModel) else { return }
+        let snapshot = mediaStateSnapshot(in: viewModel)
+        let targetID = viewModel.sourceIdentifier(for: url)
+        let remaining = snapshot.selectedSourceURLs.filter {
+            viewModel.sourceIdentifier(for: $0) != targetID
+        }
+        guard remaining.count != snapshot.selectedSourceURLs.count else { return }
+
+        guard !remaining.isEmpty else {
+            clearSelectedSource(in: viewModel)
+            return
+        }
+
+        var updatedOutputsByID = convertedOutputURLsBySourceID(in: viewModel)
+        let removedOutputURL = updatedOutputsByID.removeValue(forKey: targetID)
+        setConvertedOutputURLsBySourceID(updatedOutputsByID, in: viewModel)
+        if let removedOutputURL {
+            let removedOutputPath = removedOutputURL.standardizedFileURL.path(percentEncoded: false)
+            let updatedConverted = convertedURLs(in: viewModel).filter {
+                $0.standardizedFileURL.path(percentEncoded: false) != removedOutputPath
+            }
+            setConvertedURLs(updatedConverted, in: viewModel)
+            setConvertedURL(updatedConverted.last, in: viewModel)
+        }
+
+        var updatedProcessedIDs = processedSourceIDs(in: viewModel)
+        updatedProcessedIDs.remove(targetID)
+        setProcessedSourceIDs(updatedProcessedIDs, in: viewModel)
+
+        let previousPrimarySourceID = snapshot.selectedSourceURLs.first.map(viewModel.sourceIdentifier(for:))
+        assignSelection(remaining, in: viewModel)
+        refreshSelectionAfterPrimarySourceChange(
+            remaining,
+            previousPrimarySourceID: previousPrimarySourceID,
+            in: viewModel
+        )
+    }
 }
 
 private func reorderedURLsByMoving(_ draggedURL: URL, to targetURL: URL, in urls: [URL]) -> [URL]? {

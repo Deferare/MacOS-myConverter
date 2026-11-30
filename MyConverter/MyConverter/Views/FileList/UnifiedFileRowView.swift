@@ -4,6 +4,8 @@ struct UnifiedFileRowView: View, Equatable {
     let sourceURL: URL
     let order: Int
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
+    let canRemove: Bool
+    let onRemove: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @State private var displayedCompletedOutputURL: URL?
     @State private var completionAccessoryRevealTask: Task<Void, Never>?
@@ -11,11 +13,15 @@ struct UnifiedFileRowView: View, Equatable {
     init(
         sourceURL: URL,
         order: Int,
-        rowStatus: ContentViewModel.SelectedFileListState.RowStatus
+        rowStatus: ContentViewModel.SelectedFileListState.RowStatus,
+        canRemove: Bool = false,
+        onRemove: @escaping () -> Void = {}
     ) {
         self.sourceURL = sourceURL
         self.order = order
         self.rowStatus = rowStatus
+        self.canRemove = canRemove
+        self.onRemove = onRemove
         _displayedCompletedOutputURL = State(initialValue: rowStatus.completedOutputURL)
         _completionAccessoryRevealTask = State(initialValue: nil)
     }
@@ -23,7 +29,8 @@ struct UnifiedFileRowView: View, Equatable {
     static func == (lhs: UnifiedFileRowView, rhs: UnifiedFileRowView) -> Bool {
         lhs.sourceURL == rhs.sourceURL &&
             lhs.order == rhs.order &&
-            lhs.rowStatus == rhs.rowStatus
+            lhs.rowStatus == rhs.rowStatus &&
+            lhs.canRemove == rhs.canRemove
     }
 
     static func estimatedHeight(for rowStatus: ContentViewModel.SelectedFileListState.RowStatus) -> CGFloat {
@@ -40,6 +47,7 @@ struct UnifiedFileRowView: View, Equatable {
                 UnifiedFileRowSourceSection(
                     sourceURL: sourceURL,
                     order: order,
+                    completedOutputURL: rowStatus.completedOutputURL,
                     decorativeGlass: decorativeGlass
                 )
                 UnifiedFileRowOutputSection(
@@ -51,6 +59,20 @@ struct UnifiedFileRowView: View, Equatable {
                     actionButtonBorderColor: actionButtonBorderColor
                 )
                 UnifiedFileRowStatusIndicator(rowStatus: rowStatus)
+                if canRemove {
+                    Button(action: onRemove) {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 4)
+                    .help("Remove File")
+                    .accessibilityLabel(Text("Remove File"))
+                    .accessibilityHint(Text("Removes this file from the conversion queue."))
+                }
             }
             .frame(minHeight: primaryContentMinHeight)
 

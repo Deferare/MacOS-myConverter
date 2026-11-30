@@ -284,6 +284,12 @@ extension ContentViewModel.MediaKind {
         }
 
         startState(batchContext.outputDirectoryURL, sourceSelection.shouldResumePartialBatch)
+        Task {
+            await ConversionNotificationManager.shared.requestAuthorizationIfNeeded()
+        }
+
+        let initialCompletedCount = convertedOutputURLsBySourceID(in: viewModel).count
+        let initialProcessedCount = processedSourceIDs(in: viewModel).count
 
         #if os(macOS)
         let activityToken = ProcessInfo.processInfo.beginActivity(
@@ -337,28 +343,44 @@ extension ContentViewModel.MediaKind {
                 onSourceProcessed: onSourceProcessed,
                 onError: onError
             )
-            return
-        }
-
-        let batchEnvironment = await detachedTaskValue(priority: .userInitiated) {
-            await prepareBatchEnvironment(
-                batchContext.preparedSources,
-                outputSettings
+        } else {
+            let batchEnvironment = await detachedTaskValue(priority: .userInitiated) {
+                await prepareBatchEnvironment(
+                    batchContext.preparedSources,
+                    outputSettings
+                )
+            }
+            await executeBatchConversion(
+                in: viewModel,
+                preparedSources: batchContext.preparedSources,
+                batchEnvironment: batchEnvironment,
+                skippedSummaryPrefix: skippedSummaryPrefix,
+                treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
+                validate: validate,
+                runConversion: { preparedSource, environment, index, totalCount in
+                    try await runConversion(preparedSource, environment, outputSettings, index, totalCount)
+                },
+                onSavedOutput: onSavedOutput,
+                onSourceProcessed: onSourceProcessed,
+                onError: onError
             )
         }
-        await executeBatchConversion(
-            in: viewModel,
-            preparedSources: batchContext.preparedSources,
-            batchEnvironment: batchEnvironment,
-            skippedSummaryPrefix: skippedSummaryPrefix,
-            treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
-            validate: validate,
-            runConversion: { preparedSource, environment, index, totalCount in
-                try await runConversion(preparedSource, environment, outputSettings, index, totalCount)
-            },
-            onSavedOutput: onSavedOutput,
-            onSourceProcessed: onSourceProcessed,
-            onError: onError
+
+        guard !Task.isCancelled else { return }
+        let newlyConvertedCount = max(
+            0,
+            convertedOutputURLsBySourceID(in: viewModel).count - initialCompletedCount
+        )
+        let newlyProcessedCount = max(
+            0,
+            processedSourceIDs(in: viewModel).count - initialProcessedCount
+        )
+        let skippedCount = max(0, newlyProcessedCount - newlyConvertedCount)
+        let errorMessage = conversionErrorMessage(in: viewModel)
+        await ConversionNotificationManager.shared.postCompletionNotificationIfInBackground(
+            convertedCount: newlyConvertedCount,
+            skippedCount: skippedCount,
+            errorMessage: errorMessage
         )
     }
 }

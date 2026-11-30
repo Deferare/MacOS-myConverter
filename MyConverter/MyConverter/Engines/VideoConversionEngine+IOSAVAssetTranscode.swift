@@ -334,6 +334,43 @@ extension VideoConversionEngine {
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL? {
+        try await transcodeIOSIntermediateMOV(
+            inputURL: inputURL,
+            videoCodecCandidate: "hevc_videotoolbox",
+            useHEVCTag: true,
+            resolution: outputSettings.resolution,
+            frameRate: outputSettings.frameRate,
+            inputDurationSeconds: inputDurationSeconds,
+            onProgress: onProgress
+        )
+    }
+
+    nonisolated static func transcodeIOSHDRSourceToIntermediateSDR(
+        inputURL: URL,
+        outputSettings: VideoOutputSettings,
+        inputDurationSeconds: Double?,
+        onProgress: @escaping ProgressHandler
+    ) async throws -> URL? {
+        try await transcodeIOSIntermediateMOV(
+            inputURL: inputURL,
+            videoCodecCandidate: "h264_videotoolbox",
+            useHEVCTag: false,
+            resolution: outputSettings.resolution,
+            frameRate: nil,
+            inputDurationSeconds: inputDurationSeconds,
+            onProgress: onProgress
+        )
+    }
+
+    nonisolated private static func transcodeIOSIntermediateMOV(
+        inputURL: URL,
+        videoCodecCandidate: String,
+        useHEVCTag: Bool,
+        resolution: (width: Int, height: Int)?,
+        frameRate: Int?,
+        inputDurationSeconds: Double?,
+        onProgress: @escaping ProgressHandler
+    ) async throws -> URL? {
         let intermediateURL = OutputPathUtilities.temporaryOutputURL(
             for: inputURL,
             fileExtension: "mov"
@@ -342,11 +379,11 @@ extension VideoConversionEngine {
             ?? VideoFormatOption.fromFFmpegExtension("mov", muxer: "mov")
         let intermediateSettings = VideoOutputSettings(
             containerFormat: movFormat,
-            videoCodecCandidates: ["hevc_videotoolbox"],
+            videoCodecCandidates: [videoCodecCandidate],
             prefersStreamCopy: false,
-            useHEVCTag: true,
-            resolution: outputSettings.resolution,
-            frameRate: outputSettings.frameRate,
+            useHEVCTag: useHEVCTag,
+            resolution: resolution,
+            frameRate: frameRate,
             gifPlaybackSpeed: nil,
             videoQuality: .best,
             videoBitRateKbps: nil,

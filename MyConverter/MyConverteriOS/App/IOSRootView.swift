@@ -171,46 +171,4 @@ struct IOSRootView: View {
         }
     }
 }
-
-struct IOSCompactRootContent: View {
-    let viewModel: ContentViewModel
-    @Binding var selectedTab: ConverterTab
-
-    var body: some View {
-        TabView(selection: $selectedTab) {
-            Tab(ConverterTab.video.title, systemImage: ConverterTab.video.systemImage, value: ConverterTab.video) {
-                NavigationStack {
-                    IPadMediaConverterView(
-                        kind: .video,
-                        viewModel: viewModel
-                    )
-                }
-            }
-
-            Tab(ConverterTab.audio.title, systemImage: ConverterTab.audio.systemImage, value: ConverterTab.audio) {
-                NavigationStack {
-                    IPadMediaConverterView(
-                        kind: .audio,
-                        viewModel: viewModel
-                    )
-                }
-            }
-
-            Tab(ConverterTab.image.title, systemImage: ConverterTab.image.systemImage, value: ConverterTab.image) {
-                NavigationStack {
-                    IPadMediaConverterView(
-                        kind: .image,
-                        viewModel: viewModel
-                    )
-                }
-            }
-
-            Tab(ConverterTab.about.title, systemImage: ConverterTab.about.systemImage, value: ConverterTab.about) {
-                NavigationStack {
-                    IPadAboutView()
-                }
-            }
-        }
-    }
-}
 #endif

@@ -10,6 +10,7 @@ final class SecurityScopeManager {
 
     private var retainedByPath: [String: RetainedSecurityScopedURL] = [:]
     private var pathsByKind: [ContentViewModel.MediaKind: Set<String>] = [:]
+    private var parentDirectoryPathsByKind: [ContentViewModel.MediaKind: Set<String>] = [:]
     private var outputDirectoryPathByKind: [ContentViewModel.MediaKind: String] = [:]
     private var outputDestinationHandleByKind: [ContentViewModel.MediaKind: OutputDestinationHandle] = [:]
 
@@ -59,6 +60,21 @@ final class SecurityScopeManager {
         }
     }
 
+    func retainParentDirectoryScopes(
+        _ directoryURLs: [URL],
+        for kind: ContentViewModel.MediaKind
+    ) {
+        guard !directoryURLs.isEmpty else { return }
+        var trackedPaths = parentDirectoryPathsByKind[kind] ?? []
+        for directoryURL in directoryURLs {
+            let path = directoryURL.standardizedFileURL.path(percentEncoded: false)
+            if trackedPaths.insert(path).inserted {
+                retain(directoryURL)
+            }
+        }
+        parentDirectoryPathsByKind[kind] = trackedPaths
+    }
+
     func synchronizeSourceScope(
         for urls: [URL],
         kind: ContentViewModel.MediaKind
@@ -79,6 +95,31 @@ final class SecurityScopeManager {
         }
 
         pathsByKind[kind] = newPaths
+        pruneUnusedParentDirectoryScopes(for: kind, activeSourcePaths: newPaths)
+    }
+
+    private func pruneUnusedParentDirectoryScopes(
+        for kind: ContentViewModel.MediaKind,
+        activeSourcePaths: Set<String>
+    ) {
+        guard var trackedDirectories = parentDirectoryPathsByKind[kind], !trackedDirectories.isEmpty else {
+            return
+        }
+
+        var unusedDirectories: [String] = []
+        for directoryPath in trackedDirectories {
+            let prefix = directoryPath.hasSuffix("/") ? directoryPath : directoryPath + "/"
+            let hasActiveChild = activeSourcePaths.contains { $0.hasPrefix(prefix) }
+            if !hasActiveChild {
+                unusedDirectories.append(directoryPath)
+            }
+        }
+
+        for directoryPath in unusedDirectories {
+            trackedDirectories.remove(directoryPath)
+            release(forPath: directoryPath)
+        }
+        parentDirectoryPathsByKind[kind] = trackedDirectories
     }
 
     func synchronizeOutputDirectoryScope(
@@ -110,6 +151,7 @@ final class SecurityScopeManager {
         }
         retainedByPath.removeAll()
         pathsByKind.removeAll()
+        parentDirectoryPathsByKind.removeAll()
         outputDirectoryPathByKind.removeAll()
         outputDestinationHandleByKind.removeAll()
     }

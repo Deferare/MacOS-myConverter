@@ -11,6 +11,7 @@ struct UnifiedFileListView: View {
     @Binding var draggedSelectedFileURL: URL?
     let onImport: () -> Void
     let onReorder: (_ draggedURL: URL, _ targetURL: URL) -> Void
+    let onRemove: (_ url: URL) -> Void
 
     private let contentTransition: AnyTransition = .identity
 
@@ -53,9 +54,26 @@ struct UnifiedFileListView: View {
                         UnifiedFileRowView(
                             sourceURL: row.url,
                             order: row.order,
-                            rowStatus: row.rowStatus
+                            rowStatus: row.rowStatus,
+                            canRemove: !state.isConverting,
+                            onRemove: {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                    onRemove(row.url)
+                                }
+                            }
                         )
                         .equatable()
+                        .contextMenu {
+                            if !state.isConverting {
+                                Button(role: .destructive) {
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                        onRemove(row.url)
+                                    }
+                                } label: {
+                                    Label("Remove File", systemImage: "trash")
+                                }
+                            }
+                        }
                         .transition(.identity)
                         .onDrag {
                             guard !state.isConverting else {
