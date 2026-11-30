@@ -582,16 +582,49 @@ extension VideoConversionEngine {
         return false
     }
 
+    nonisolated private static let proResHardwareEncodeSupportCache = Mutex<Bool?>(nil)
+
+    nonisolated static func supportsIOSHardwareAV1Decoding() -> Bool {
+        VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
+    }
+
+    nonisolated static func supportsIOSHardwareProResEncoding() -> Bool {
+        if let cached = proResHardwareEncodeSupportCache.withLock({ $0 }) {
+            return cached
+        }
+        var session: VTCompressionSession?
+        let status = VTCompressionSessionCreate(
+            allocator: nil,
+            width: 1920,
+            height: 1080,
+            codecType: kCMVideoCodecType_AppleProRes422,
+            encoderSpecification: nil,
+            imageBufferAttributes: nil,
+            compressedDataAllocator: nil,
+            outputCallback: nil,
+            refcon: nil,
+            compressionSessionOut: &session
+        )
+        let supported: Bool
+        if status == noErr, let session {
+            supported = VTCompressionSessionPrepareToEncodeFrames(session) == noErr
+            VTCompressionSessionInvalidate(session)
+        } else {
+            supported = false
+        }
+        proResHardwareEncodeSupportCache.withLock { $0 = supported }
+        return supported
+    }
+
     nonisolated static func anyVideoRequires4KDownscaleForIOSHardwareEncoder(
         urls: [URL],
         outputSettings: VideoOutputSettings
     ) async -> Bool {
-        guard outputSettings.resolution == nil,
-              !outputSettings.containerFormat.usesGIFPalettePipeline,
-              let outputFileType = outputSettings.containerFormat.avFileType else {
+        guard outputSettings.resolution == nil else {
             return false
         }
 
+        let outputFileType = outputSettings.containerFormat.avFileType
         let isPureAutoSettings =
             outputSettings.videoCodecCandidates.isEmpty
             && outputSettings.frameRate == nil
@@ -621,7 +654,7 @@ extension VideoConversionEngine {
             }
 
             // Pure Auto lossless stream copy does not invoke the hardware encoder.
-            if isPureAutoSettings && canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
+            if let outputFileType, isPureAutoSettings, canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
                 continue
             }
 
@@ -634,13 +667,29 @@ extension VideoConversionEngine {
                 continue
             }
 
-            let sourceIsTenBitOrHDR = isHDRFormatDescriptions(formatDescriptions)
-                || isTenBitFormatDescriptions(formatDescriptions)
-            guard let videoCodecType = resolveIOSNativeVideoCodecType(
-                for: outputSettings,
-                outputFileType: outputFileType,
-                sourceIsTenBitOrHDR: sourceIsTenBitOrHDR
-            ), videoCodecType == .h264 || videoCodecType == .hevc else {
+            let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
+            let sourceIsTenBitOrHDR = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
+            let sourceIsAV1 = formatDescriptions.first.map {
+                CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_AV1
+            } ?? false
+
+            let videoCodecType: AVVideoCodecType
+            if outputSettings.containerFormat.usesGIFPalettePipeline {
+                guard sourceIsHDR else { continue }
+                videoCodecType = .h264
+            } else if let outputFileType {
+                guard let resolved = resolveIOSNativeVideoCodecType(
+                    for: outputSettings,
+                    outputFileType: outputFileType,
+                    sourceIsTenBitOrHDR: sourceIsTenBitOrHDR
+                ), resolved == .h264 || resolved == .hevc else {
+                    continue
+                }
+                videoCodecType = resolved
+            } else if sourceIsAV1 {
+                // Non-AVFoundation containers (MKV/WebM/AVI/etc.) transcode AV1 via intermediate HEVC MOV.
+                videoCodecType = .hevc
+            } else {
                 continue
             }
 

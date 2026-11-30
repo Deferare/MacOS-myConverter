@@ -43,7 +43,15 @@ extension VideoConversionEngine {
     nonisolated static func loadPlayableAssetSummary(
         _ asset: AVURLAsset
     ) async throws -> (durationSeconds: Double?, tracks: [AVAssetTrack]) {
-        let (isPlayable, duration, tracks) = try await asset.load(.isPlayable, .duration, .tracks)
+        let (hasProtectedContent, isPlayable, duration, tracks) = try await asset.load(
+            .hasProtectedContent,
+            .isPlayable,
+            .duration,
+            .tracks
+        )
+        if hasProtectedContent {
+            throw ConversionError.drmProtected
+        }
         guard isPlayable else {
             throw ConversionError.unreadableAsset
         }
@@ -93,6 +101,14 @@ extension VideoConversionEngine {
                 hasVideoTrack: hasVideoTrack,
                 hasAudioTrack: hasAudioTrack,
                 durationSeconds: durationSeconds
+            )
+        } catch ConversionError.drmProtected {
+            return AssetTrackProbe(
+                isReadable: false,
+                hasVideoTrack: false,
+                hasAudioTrack: false,
+                durationSeconds: nil,
+                isDRMProtected: true
             )
         } catch {
             return AssetTrackProbe(

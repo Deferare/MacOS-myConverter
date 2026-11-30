@@ -113,8 +113,8 @@ extension VideoConversionEngine {
                 && outputSettings.audioChannels == nil
                 && outputSettings.sampleRate == nil
                 && outputSettings.audioBitRateKbps == nil
-                && FFmpegVideoEncodingSupport.canStreamCopyAudio(
-                    sourceCodec: sourceMetadata?.audioCodec,
+                && FFmpegVideoEncodingSupport.canStreamCopyAllAudio(
+                    sourceCodecs: sourceMetadata?.audioCodecs ?? [],
                     toMuxer: resolvedMuxer
                 )
             let effectiveAudioCodecs: [String?] = allowsAudioCopy

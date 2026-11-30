@@ -43,6 +43,12 @@ extension VideoConversionEngine {
         }
 
         let assetTrackProbe = await assetTrackProbe(for: inputURL)
+        if assetTrackProbe.isDRMProtected {
+            return makeAudioCapabilities(
+                availableOutputFormats: [],
+                errorMessage: String(localized: "This file is DRM-protected and cannot be converted.")
+            )
+        }
         if assetTrackProbe.isReadable {
             if assetTrackProbe.hasAudioTrack {
                 return makeAudioCapabilities(availableOutputFormats: defaultFormats)

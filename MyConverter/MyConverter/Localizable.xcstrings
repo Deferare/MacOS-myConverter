@@ -1000,6 +1000,52 @@
         }
       }
     },
+    "Available storage (%@) may not be enough for this conversion (estimated %@ needed). Free up space and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der verfügbare Speicherplatz (%1$@) reicht für diese Konvertierung möglicherweise nicht aus (geschätzt %2$@ erforderlich). Gib Speicherplatz frei und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio disponible (%1$@) puede no ser suficiente para esta conversión (se estiman %2$@). Libera espacio e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace disponible (%1$@) risque d’être insuffisant pour cette conversion (environ %2$@ requis). Libérez de l’espace et réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用可能な空き容量（%1$@）がこの変換に不足している可能性があります（推定必要容量: %2$@）。空き容量を確保してから再試行してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 가능한 저장 공간(%1$@)이 이번 변환에 부족할 수 있습니다(예상 필요 공간: %2$@). 공간을 확보한 뒤 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用存储空间（%1$@）可能不足以完成此转换（预计需要 %2$@）。请释放空间后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用儲存空間（%1$@）可能不足以完成此次轉換（預估需要 %2$@）。請釋出空間後再試一次。"
+          }
+        }
+      }
+    },
     "AVAssetExportSession conversion failed." : {
       "localizations" : {
         "de" : {
@@ -2289,6 +2335,52 @@
         }
       }
     },
+    "Conversion Paused by System" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konvertierung vom System pausiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversión pausada por el sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversion mise en pause par le système"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムにより変換が一時停止されました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템에 의해 변환이 중단됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统已暂停转换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統已暫停轉換"
+          }
+        }
+      }
+    },
     "Conversion progress" : {
       "localizations" : {
         "de" : {
@@ -2428,6 +2520,52 @@
       }
     },
     "Convert ${inputFile} to ${outputFormat}" : {},
+    "Convert at 4K" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In 4K konvertieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir a 4K"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir en 4K"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4Kで変換"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K로 변환"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 4K 转换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 4K 轉換"
+          }
+        }
+      }
+    },
     "Convert Audio" : {
       "localizations" : {
         "de" : {
@@ -4610,6 +4748,52 @@
         }
       }
     },
+    "H.264(GPU) hardware encoding does not support this video's original resolution. Switch to H.265(GPU) or convert at 4K (3840×2160)?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die H.264(GPU)-Hardwarecodierung unterstützt die Originalauflösung dieses Videos nicht. Zu H.265(GPU) wechseln oder in 4K (3840×2160) konvertieren?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La codificación por hardware H.264(GPU) no admite la resolución original de este video. ¿Cambiar a H.265(GPU) o convertir a 4K (3840×2160)?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’encodage matériel H.264(GPU) ne prend pas en charge la résolution d’origine de cette vidéo. Passer à H.265(GPU) ou convertir en 4K (3840×2160) ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "H.264(GPU)ハードウェアエンコードはこのビデオの元の解像度に対応していません。H.265(GPU)に切り替えるか、4K (3840×2160) で変換しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "H.264(GPU) 하드웨어 인코딩은 이 비디오의 원본 해상도를 지원하지 않습니다. H.265(GPU)로 전환하거나 4K(3840×2160)로 변환할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "H.264(GPU) 硬件编码不支持此视频的原始分辨率。要切换为 H.265(GPU) 还是以 4K (3840×2160) 转换？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "H.264(GPU) 硬體編碼不支援此影片的原始解析度。要切換為 H.265(GPU) 或以 4K (3840×2160) 轉換嗎？"
+          }
+        }
+      }
+    },
     "HEIC" : {},
     "High" : {
       "localizations" : {
@@ -5205,6 +5389,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入圖片尺寸無效。"
+          }
+        }
+      }
+    },
+    "iOS ended the background task due to system time limits. Tap Start to resume remaining files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS hat die Hintergrundaufgabe aufgrund von Systemzeitlimits beendet. Tippe auf „Start“, um die restlichen Dateien fortzusetzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS finalizó la tarea en segundo plano por límites de tiempo del sistema. Toca Iniciar para continuar con los archivos restantes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS a interrompu la tâche en arrière-plan en raison des limites de temps du système. Touchez Démarrer pour reprendre les fichiers restants."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムの時間制限によりiOSがバックグラウンド処理を終了しました。「開始」をタップして残りのファイルを再開できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 백그라운드 시간 제한으로 iOS가 작업을 종료했습니다. 시작을 눌러 남은 파일 변환을 이어서 진행하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于系统时间限制，iOS 已结束后台任务。请轻点“开始”继续转换剩余文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於系統時間限制，iOS 已結束背景工作。請點一下「開始」繼續轉換剩餘檔案。"
           }
         }
       }
@@ -6272,6 +6502,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到影片或音訊軌。"
+          }
+        }
+      }
+    },
+    "Not Enough Storage Space" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht genügend Speicherplatz"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio de almacenamiento insuficiente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace de stockage insuffisant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空き容量不足"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장 공간 부족"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储空间不足"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存空間不足"
+          }
+        }
+      }
+    },
+    "Not enough storage space to save the converted file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht genügend Speicherplatz zum Speichern der konvertierten Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay suficiente espacio de almacenamiento para guardar el archivo convertido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace de stockage insuffisant pour enregistrer le fichier converti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変換されたファイルを保存するための空き容量が不足しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환된 파일을 저장할 공간이 부족합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储空间不足，无法保存转换后的文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存空間不足，無法儲存轉換後的檔案。"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
           }
         }
       }
@@ -8763,6 +9131,52 @@
         }
       }
     },
+    "The output folder or external drive is no longer available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ausgabeordner oder das externe Laufwerk ist nicht mehr verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de salida o la unidad externa ya no está disponible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de sortie ou le disque externe n’est plus disponible."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出力フォルダまたは外部ドライブに接続できなくなりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력 폴더 또는 외장 드라이브에 더 이상 접근할 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输出文件夹或外置驱动器已不可用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸出資料夾或外接硬碟已無法存取。"
+          }
+        }
+      }
+    },
     "This app bundles an LGPL-only FFmpeg 9.1 build with permissive static codec libraries." : {
       "localizations" : {
         "de" : {
@@ -8947,6 +9361,52 @@
         }
       }
     },
+    "This file is DRM-protected and cannot be converted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist DRM-geschützt und kann nicht konvertiert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo está protegido por DRM y no se puede convertir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier est protégé par DRM et ne peut pas être converti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このファイルはDRMで保護されているため変換できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 파일은 DRM으로 보호되어 있어 변환할 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件受 DRM 保护，无法转换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此檔案受 DRM 保護，無法轉換。"
+          }
+        }
+      }
+    },
     "This format exports only the first frame for animated sources." : {
       "localizations" : {
         "de" : {
@@ -9035,6 +9495,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AVFoundation 無法開啟此來源檔案，且 ffmpeg 無法使用。"
+          }
+        }
+      }
+    },
+    "Use H.265(GPU)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "H.265(GPU) verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar H.265(GPU)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser H.265(GPU)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "H.265(GPU)を使用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "H.265(GPU) 사용"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 H.265(GPU)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 H.265(GPU)"
           }
         }
       }
@@ -9452,6 +9958,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢視內建開放原始碼致謝與授權全文。"
+          }
+        }
+      }
+    },
+    "Waiting for iCloud download timed out for %@. Please download the file first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitüberschreitung beim iCloud-Download für %@. Bitte lade die Datei zuerst herunter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agotó el tiempo de espera de descarga de iCloud para %@. Descarga el archivo primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Délai dépassé pour le téléchargement iCloud de %@. Veuillez d’abord télécharger le fichier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のiCloudダウンロードがタイムアウトしました。先にファイルをダウンロードしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 iCloud 다운로드 대기 시간이 초과되었습니다. 파일을 먼저 다운로드해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待 %@ 的 iCloud 下载超时。请先下载该文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待 %@ 的 iCloud 下載逾時。請先下載該檔案。"
           }
         }
       }

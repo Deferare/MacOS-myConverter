@@ -66,17 +66,20 @@ enum VideoConversionEngine {
         let hasVideoTrack: Bool
         let hasAudioTrack: Bool
         let durationSeconds: Double?
+        let isDRMProtected: Bool
 
         nonisolated init(
             isReadable: Bool,
             hasVideoTrack: Bool,
             hasAudioTrack: Bool,
-            durationSeconds: Double? = nil
+            durationSeconds: Double? = nil,
+            isDRMProtected: Bool = false
         ) {
             self.isReadable = isReadable
             self.hasVideoTrack = hasVideoTrack
             self.hasAudioTrack = hasAudioTrack
             self.durationSeconds = durationSeconds
+            self.isDRMProtected = isDRMProtected
         }
     }
 

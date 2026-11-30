@@ -266,6 +266,28 @@ extension ContentViewModel.MediaKind {
             return
         }
 
+        let estimatedMultiplier: Double
+        if self == .video {
+            let usesProRes = viewModel.videoOptionsState.selectedVideoEncoder == .proresGPU
+                || viewModel.videoOptionsState.selectedVideoEncoder == .proresCPU
+            estimatedMultiplier = usesProRes ? 3.0 : 1.5
+        } else {
+            estimatedMultiplier = 1.2
+        }
+        let diskCheck = CloudAndStoragePreflight.checkDiskSpaceSufficiency(
+            sourceURLs: sourceSelection.sourceURLs,
+            outputDirectory: resolvedOutputDirectory.outputDirectoryAccessURL,
+            estimatedOutputMultiplier: estimatedMultiplier
+        )
+        if !diskCheck.isSufficient {
+            let requiredText = FileRowMetadataFormatter.formatByteCount(diskCheck.requiredBytes)
+            let availableText = diskCheck.availableBytes.map(FileRowMetadataFormatter.formatByteCount) ?? "0 B"
+            viewModel.lowDiskSpaceAlertMessage = String(
+                localized: "Available storage (\(availableText)) may not be enough for this conversion (estimated \(requiredText) needed). Free up space and try again."
+            )
+            return
+        }
+
         let batchContext = await prepareBatchConversionContext(
             sourceURLs: sourceSelection.sourceURLs,
             fileExtension: fileExtension,
@@ -318,6 +340,7 @@ extension ContentViewModel.MediaKind {
                 : String(localized: "\(fileCount) files")
         ) { [weak viewModel] in
             if let viewModel {
+                viewModel.shouldShowBackgroundExpirationAlert = true
                 kind.cancelConversion(in: viewModel)
             }
         }

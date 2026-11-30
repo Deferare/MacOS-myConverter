@@ -100,12 +100,85 @@ struct ContentView: View {
                 if kind.isConverting(in: viewModel) {
                     kind.cancelConversion(in: viewModel)
                 } else {
-                    kind.startConversion(in: viewModel)
+                    handleStartConversionClick(for: kind)
                 }
             }
         ) {
             mediaFormSections(for: kind, screenState: renderState.screenState)
         }
+        .alert(
+            Text("Not Enough Storage Space"),
+            isPresented: Binding(
+                get: { viewModel.lowDiskSpaceAlertMessage != nil },
+                set: { if !$0 { viewModel.lowDiskSpaceAlertMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.lowDiskSpaceAlertMessage ?? "")
+        }
+        .alert(
+            Text("Original Resolution Unsupported"),
+            isPresented: Binding(
+                get: { viewModel.shouldPromptMacH2644KDownscale },
+                set: { viewModel.shouldPromptMacH2644KDownscale = $0 }
+            )
+        ) {
+            Button("Use H.265(GPU)") {
+                viewModel.videoOptionsState.selectedVideoEncoder = .h265GPU
+                ContentViewModel.MediaKind.video.startConversion(in: viewModel)
+            }
+            Button("Convert at 4K") {
+                viewModel.videoOptionsState.selectedResolution = .r3840x2160
+                ContentViewModel.MediaKind.video.startConversion(in: viewModel)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("H.264(GPU) hardware encoding does not support this video's original resolution. Switch to H.265(GPU) or convert at 4K (3840×2160)?")
+        }
+    }
+
+    private func handleStartConversionClick(for kind: ContentViewModel.MediaKind) {
+        guard kind == .video,
+              viewModel.videoOptionsState.selectedResolution == .original,
+              viewModel.videoOptionsState.selectedVideoEncoder == .h264GPU else {
+            kind.startConversion(in: viewModel)
+            return
+        }
+
+        let urls = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+        Task { @MainActor in
+            let needsPrompt = await Task.detached(priority: .userInitiated) {
+                await Self.anyVideoExceedsMacH264HardwareCeiling(urls: urls)
+            }.value
+            if needsPrompt {
+                viewModel.shouldPromptMacH2644KDownscale = true
+            } else {
+                kind.startConversion(in: viewModel)
+            }
+        }
+    }
+
+    private nonisolated static func anyVideoExceedsMacH264HardwareCeiling(urls: [URL]) async -> Bool {
+        for url in urls {
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            guard let dimsText = metadata.dimensionsText else { continue }
+            let parts = dimsText.split(separator: "×").compactMap { Int($0) }
+            guard parts.count == 2 else { continue }
+            let width = parts[0]
+            let height = parts[1]
+            guard max(width, height) > 3840 || min(width, height) > 2160 else { continue }
+            if !CloudAndStoragePreflight.supportsHardwareVideoEncoding(
+                width: width,
+                height: height,
+                fps: 30,
+                isHEVC: false,
+                tenBit: false
+            ) {
+                return true
+            }
+        }
+        return false
     }
 
     @ViewBuilder

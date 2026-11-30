@@ -124,8 +124,12 @@ final class ContentViewModel {
 
     var isImporting = false
     var activeImportRequest: ImportRequest?
+    var lowDiskSpaceAlertMessage: String?
     #if os(iOS)
     var shouldPrompt4KDownscale = false
+    var shouldShowBackgroundExpirationAlert = false
+    #elseif os(macOS)
+    var shouldPromptMacH2644KDownscale = false
     #endif
 
     @ObservationIgnored let services: PlatformServices

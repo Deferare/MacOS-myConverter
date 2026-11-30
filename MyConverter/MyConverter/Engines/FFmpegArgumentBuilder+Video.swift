@@ -238,6 +238,7 @@ extension FFmpegArgumentBuilder {
         toneMapMode: HDRToSDRToneMapMode
     ) {
         var filterParts: [String] = []
+        let normalizedCodec = videoCodec?.lowercased()
         switch toneMapMode {
         case .videoToolbox:
             filterParts.append(
@@ -254,7 +255,20 @@ extension FFmpegArgumentBuilder {
                 )
             )
         case .none:
+            // MPEG-2 Main Profile @ High Level strictly caps dimensions at 1920x1080.
+            let effectiveResolution: (width: Int, height: Int)?
             if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
+                effectiveResolution = dimensions
+            } else if normalizedCodec == "mpeg2video",
+                      let srcW = sourceMetadata?.width,
+                      let srcH = sourceMetadata?.height,
+                      max(srcW, srcH) > 1920 || min(srcW, srcH) > 1080 {
+                effectiveResolution = (width: 1920, height: 1080)
+            } else {
+                effectiveResolution = nil
+            }
+
+            if let dimensions = effectiveResolution {
                 let longEdge = max(dimensions.width, dimensions.height)
                 let shortEdge = min(dimensions.width, dimensions.height)
                 let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
@@ -268,7 +282,6 @@ extension FFmpegArgumentBuilder {
             }
         }
 
-        let normalizedCodec = videoCodec?.lowercased()
         let requiresStandardCFR = normalizedCodec == "mpeg4" || normalizedCodec == "mpeg2video"
         if let fps = settings.frameRate, fps > 0 {
             filterParts.append("fps=\(fps)")

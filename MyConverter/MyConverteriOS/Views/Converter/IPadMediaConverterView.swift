@@ -94,12 +94,33 @@ struct IPadMediaConverterView: View {
         } message: {
             Text("This device's hardware encoder does not support the original resolution. Convert at 4K (3840×2160) instead?")
         }
+        .alert(
+            Text("Not Enough Storage Space"),
+            isPresented: Binding(
+                get: { viewModel.lowDiskSpaceAlertMessage != nil },
+                set: { if !$0 { viewModel.lowDiskSpaceAlertMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.lowDiskSpaceAlertMessage ?? "")
+        }
+        .alert(
+            Text("Conversion Paused by System"),
+            isPresented: Binding(
+                get: { viewModel.shouldShowBackgroundExpirationAlert },
+                set: { viewModel.shouldShowBackgroundExpirationAlert = $0 }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("iOS ended the background task due to system time limits. Tap Start to resume remaining files.")
+        }
     }
 
     private func handleStartConversionTap() {
         guard kind == .video,
               viewModel.videoOptionsState.selectedResolution == .original,
-              !viewModel.videoOptionsState.selectedOutputFormat.usesGIFPalettePipeline,
               let outputSettings = try? viewModel.buildVideoOutputSettings() else {
             viewModel.videoBatchExceeds4KOnOriginal = false
             kind.startConversion(in: viewModel)

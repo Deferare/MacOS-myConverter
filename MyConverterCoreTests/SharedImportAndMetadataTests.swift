@@ -90,4 +90,38 @@ struct SharedImportAndMetadataTests {
         #expect(FileRowMetadataFormatter.formatDuration(0.2) == nil)
         #expect(FileRowMetadataFormatter.formatDimensions(width: 1920, height: 1080) == "1920×1080")
     }
+
+    @Test
+    func multiAudioStreamMetadataBlocksIncompatibleStreamCopy() {
+        let probeOutput = """
+        Input #0, matroska,webm, from 'movie.mkv':
+          Stream #0:0: Video: h264 (High), yuv420p, 1920x1080, 24 fps
+          Stream #0:1(eng): Audio: aac (LC), 48000 Hz, stereo, fltp, 192 kb/s
+          Stream #0:2(jpn): Audio: dts (DTS-HD MA), 48000 Hz, 5.1(side), s32p
+        """
+
+        let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: probeOutput)
+        #expect(metadata.audioCodec == "aac")
+        #expect(metadata.audioCodecs == ["aac", "dts"])
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyAudio(sourceCodec: metadata.audioCodec, toMuxer: "mp4"))
+        #expect(!FFmpegVideoEncodingSupport.canStreamCopyAllAudio(sourceCodecs: metadata.audioCodecs, toMuxer: "mp4"))
+        #expect(FFmpegVideoEncodingSupport.canStreamCopyAllAudio(sourceCodecs: metadata.audioCodecs, toMuxer: "matroska"))
+    }
+
+    @Test
+    func diskSpacePreflightEvaluatesSufficiencyAgainstTempDirectory() throws {
+        let tempFile = FileManager.default.temporaryDirectory
+            .appending(path: "DiskPreflightTest-\(UUID().uuidString).bin")
+        try Data(repeating: 0, count: 1024).write(to: tempFile)
+        defer { try? FileManager.default.removeItem(at: tempFile) }
+
+        let result = CloudAndStoragePreflight.checkDiskSpaceSufficiency(
+            sourceURLs: [tempFile],
+            outputDirectory: FileManager.default.temporaryDirectory,
+            estimatedOutputMultiplier: 1.5,
+            minimumHeadroomBytes: 1024
+        )
+        #expect(result.isSufficient)
+        #expect(result.requiredBytes >= 2560)
+    }
 }

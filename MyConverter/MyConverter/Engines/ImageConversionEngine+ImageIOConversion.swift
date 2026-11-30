@@ -249,7 +249,15 @@ extension ImageConversionEngine {
             orientation: orientation,
             maxDimensions: resolution
         )
-        let needsBitDepthCap = capToEightBit && image.bitsPerComponent > 8
+        #if os(iOS)
+        // Guard against Jetsam OOM on iOS when rendering 50MP+ / 10K+ images in 16-bit RGBA64.
+        let exceedsIOS16BitMemoryBudget = (Int64(rawWidth) * Int64(rawHeight) > 50_000_000)
+            || max(rawWidth, rawHeight) > 10_000
+        let effectiveCapToEightBit = capToEightBit || exceedsIOS16BitMemoryBudget
+        #else
+        let effectiveCapToEightBit = capToEightBit
+        #endif
+        let needsBitDepthCap = effectiveCapToEightBit && image.bitsPerComponent > 8
         let shouldRender = geometry.needsResize || flattenAlphaToWhite || forceBakeOrientation || needsBitDepthCap || forceRGBColorSpace
         guard shouldRender else {
             return (image, false, false)
@@ -265,7 +273,7 @@ extension ImageConversionEngine {
                width: geometry.rawTargetWidth,
                height: geometry.rawTargetHeight,
                keepAlpha: keepAlpha,
-               capToEightBit: capToEightBit
+               capToEightBit: effectiveCapToEightBit
            ) {
             return (scaledRaw, false, true)
         }
@@ -278,7 +286,7 @@ extension ImageConversionEngine {
             outputHeight: geometry.orientedSourceHeight,
             keepAlpha: keepAlpha,
             fillWhiteBackground: flattenAlphaToWhite,
-            capToEightBit: capToEightBit
+            capToEightBit: effectiveCapToEightBit
         )
 
         if geometry.needsResize {
@@ -287,7 +295,7 @@ extension ImageConversionEngine {
                 width: geometry.orientedTargetWidth,
                 height: geometry.orientedTargetHeight,
                 keepAlpha: keepAlpha,
-                capToEightBit: capToEightBit
+                capToEightBit: effectiveCapToEightBit
             ) {
                 return (lanczosScaled, true, true)
             }
@@ -299,7 +307,7 @@ extension ImageConversionEngine {
                 outputHeight: geometry.orientedTargetHeight,
                 keepAlpha: keepAlpha,
                 fillWhiteBackground: false,
-                capToEightBit: capToEightBit
+                capToEightBit: effectiveCapToEightBit
             )
             return (fallbackRendered, true, true)
         }

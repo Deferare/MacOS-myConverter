@@ -144,6 +144,13 @@ extension VideoConversionEngine {
         let defaultFormats = defaultOutputFormats()
         let assetTrackProbe = await assetTrackProbe(for: inputURL)
 
+        if assetTrackProbe.isDRMProtected {
+            return makeVideoCapabilities(
+                availableOutputFormats: [],
+                errorMessage: String(localized: "This file is DRM-protected and cannot be converted.")
+            )
+        }
+
         if assetTrackProbe.isReadable {
             guard assetTrackProbe.hasVideoTrack else {
                 return makeVideoCapabilities(
@@ -240,7 +247,7 @@ extension VideoConversionEngine {
             return automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
 
-        let resolved: [VideoEncoderOption]
+        var resolved: [VideoEncoderOption]
         if isFFmpegFormatSupported(format, introspection: introspection) {
             resolved = availableEncoderOptions(
                 availableEncoders: introspection.videoEncoders,
@@ -252,6 +259,11 @@ extension VideoConversionEngine {
         } else {
             resolved = automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
+        #if os(iOS)
+        if !VideoConversionEngine.supportsIOSHardwareProResEncoding() {
+            resolved.removeAll { $0 == .proresGPU }
+        }
+        #endif
 
         capabilityCache.withLock {
             $0.videoEncoderOptions[cacheKey] = resolved

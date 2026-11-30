@@ -12,6 +12,7 @@ enum VideoQualityPreset: String, CaseIterable, Identifiable, Sendable {
 struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let videoCodec: String?
     let audioCodec: String?
+    let audioCodecs: [String]
     let audioSampleFormat: String?
     let audioChannelCount: Int?
     let audioBitRateKbps: Double?
@@ -28,6 +29,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     nonisolated init(
         videoCodec: String? = nil,
         audioCodec: String? = nil,
+        audioCodecs: [String]? = nil,
         audioSampleFormat: String? = nil,
         audioChannelCount: Int? = nil,
         audioBitRateKbps: Double? = nil,
@@ -42,7 +44,8 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         videoBitRateKbps: Double? = nil
     ) {
         self.videoCodec = videoCodec
-        self.audioCodec = audioCodec
+        self.audioCodec = audioCodec ?? audioCodecs?.first
+        self.audioCodecs = audioCodecs ?? (audioCodec.map { [$0] } ?? [])
         self.audioSampleFormat = audioSampleFormat
         self.audioChannelCount = audioChannelCount
         self.audioBitRateKbps = audioBitRateKbps
@@ -102,6 +105,7 @@ enum FFmpegVideoEncodingSupport {
     ) -> FFmpegSourceStreamMetadata {
         var videoCodec: String?
         var audioCodec: String?
+        var audioCodecs: [String] = []
         var audioSampleFormat: String?
         var audioChannelCount: Int?
         var audioBitRateKbps: Double?
@@ -185,26 +189,30 @@ enum FFmpegVideoEncodingSupport {
                         videoBitRateKbps = kbps
                     }
                 }
-            } else if audioCodec == nil, let audioRange = line.range(of: "Audio: ") {
+            } else if let audioRange = line.range(of: "Audio: ") {
                 let detail = String(line[audioRange.upperBound...])
                 let segments = splitTopLevelCommaSegments(detail)
-                if let firstSegment = segments.first {
-                    audioCodec = firstTokenLowercased(firstSegment)
+                let parsedTrackCodec = segments.first.flatMap(firstTokenLowercased)
+                if let parsedTrackCodec {
+                    audioCodecs.append(parsedTrackCodec)
                 }
-                if segments.count >= 3 {
-                    audioChannelCount = parseAudioChannelCount(from: segments[2])
-                }
-                if segments.count >= 4 {
-                    let sampleSegment = segments[3].trimmingCharacters(in: .whitespaces).lowercased()
-                    if sampleSegment.contains("24 bit") {
-                        audioSampleFormat = "s24"
-                    } else if let parsedSample = firstTokenBeforeParenLowercased(sampleSegment) {
-                        audioSampleFormat = parsedSample
+                if audioCodec == nil {
+                    audioCodec = parsedTrackCodec
+                    if segments.count >= 3 {
+                        audioChannelCount = parseAudioChannelCount(from: segments[2])
                     }
-                }
-                for segment in segments.dropFirst(2) {
-                    if audioBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
-                        audioBitRateKbps = kbps
+                    if segments.count >= 4 {
+                        let sampleSegment = segments[3].trimmingCharacters(in: .whitespaces).lowercased()
+                        if sampleSegment.contains("24 bit") {
+                            audioSampleFormat = "s24"
+                        } else if let parsedSample = firstTokenBeforeParenLowercased(sampleSegment) {
+                            audioSampleFormat = parsedSample
+                        }
+                    }
+                    for segment in segments.dropFirst(2) {
+                        if audioBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
+                            audioBitRateKbps = kbps
+                        }
                     }
                 }
             }
@@ -219,6 +227,7 @@ enum FFmpegVideoEncodingSupport {
         return FFmpegSourceStreamMetadata(
             videoCodec: videoCodec,
             audioCodec: audioCodec,
+            audioCodecs: audioCodecs,
             audioSampleFormat: audioSampleFormat,
             audioChannelCount: audioChannelCount,
             audioBitRateKbps: audioBitRateKbps,
@@ -304,6 +313,14 @@ enum FFmpegVideoEncodingSupport {
         default:
             return false
         }
+    }
+
+    nonisolated static func canStreamCopyAllAudio(
+        sourceCodecs: [String],
+        toMuxer resolvedMuxer: String?
+    ) -> Bool {
+        guard !sourceCodecs.isEmpty else { return false }
+        return sourceCodecs.allSatisfy { canStreamCopyAudio(sourceCodec: $0, toMuxer: resolvedMuxer) }
     }
 
     nonisolated static func shouldApplyHEVCTagForStreamCopy(

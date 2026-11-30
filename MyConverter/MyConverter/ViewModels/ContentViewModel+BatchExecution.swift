@@ -140,6 +140,10 @@ extension ContentViewModel {
         runConversion: @escaping @MainActor @Sendable () async throws -> URL
     ) async throws -> PreparedSourceExecutionResult {
         try await withSourceSecurityScope(for: preparedSource.sourceURL) {
+            try await CloudAndStoragePreflight.ensureUbiquitousFileDownloaded(
+                at: preparedSource.sourceURL
+            )
+
             if let validationMessage = await validate(preparedSource, batchEnvironment) {
                 return .skipped(
                     "\(preparedSource.sourceURL.lastPathComponent): \(validationMessage)"
