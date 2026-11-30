@@ -748,17 +748,25 @@ enum FFmpegVideoEncodingSupport {
             parts.append("scale=w=\(max(2, (srcW / 2) * 2)):h=\(max(2, (srcH / 2) * 2)):flags=lanczos")
         }
 
+        parts.append(makeSoftwareHDRToSDRToneMapChain(sourceMetadata: sourceMetadata))
+        return parts.joined(separator: ",")
+    }
+
+    nonisolated static func makeSoftwareHDRToSDRToneMapChain(
+        sourceMetadata: FFmpegSourceStreamMetadata?
+    ) -> String {
         let inputTransfer = sourceMetadata?.colorTransfer?.lowercased() ?? "smpte2084"
         let inputPrimaries = sourceMetadata?.colorPrimaries?.lowercased() ?? "bt2020"
         let inputMatrix = sourceMetadata?.colorSpace?.lowercased() ?? "bt2020nc"
-        parts.append("setparams=color_primaries=\(inputPrimaries):color_trc=\(inputTransfer):colorspace=\(inputMatrix)")
-        parts.append("zscale=t=linear:npl=100")
-        parts.append("format=gbrpf32le")
-        parts.append("zscale=p=bt709")
-        parts.append("tonemap=tonemap=hable:desat=0")
-        parts.append("zscale=t=bt709:m=bt709:r=tv")
-        parts.append("format=yuv420p")
-        return parts.joined(separator: ",")
+        return [
+            "setparams=color_primaries=\(inputPrimaries):color_trc=\(inputTransfer):colorspace=\(inputMatrix)",
+            "zscale=t=linear:npl=100",
+            "format=gbrpf32le",
+            "zscale=p=bt709",
+            "tonemap=tonemap=hable:desat=0",
+            "zscale=t=bt709:m=bt709:r=tv",
+            "format=yuv420p"
+        ].joined(separator: ",")
     }
 
     nonisolated static func computeEvenPortraitAwareDimensions(

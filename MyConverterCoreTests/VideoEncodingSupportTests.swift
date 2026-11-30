@@ -211,6 +211,10 @@ struct VideoEncodingSupportTests {
             fallbackSoftwareFilter ==
                 "setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
         )
+        #expect(
+            FFmpegVideoEncodingSupport.makeSoftwareHDRToSDRToneMapChain(sourceMetadata: partialMetadataHDR) ==
+                fallbackSoftwareFilter
+        )
     }
 
     @Test
