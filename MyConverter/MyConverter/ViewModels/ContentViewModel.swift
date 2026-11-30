@@ -122,22 +122,53 @@ final class ContentViewModel {
         }
     }
 
-    struct ConversionResultAlert: Equatable {
-        let title: String
-        let message: String
+    enum AppAlert: Equatable, Identifiable {
+        case message(id: UUID = UUID(), title: String, message: String)
+        #if os(iOS)
+        case ios4KDownscalePrompt(id: UUID = UUID())
+        case iosBackgroundExpiration(id: UUID = UUID())
+        #elseif os(macOS)
+        case macH2644KDownscalePrompt(id: UUID = UUID())
+        #endif
+
+        var id: UUID {
+            switch self {
+            case let .message(id, _, _):
+                return id
+            #if os(iOS)
+            case let .ios4KDownscalePrompt(id):
+                return id
+            case let .iosBackgroundExpiration(id):
+                return id
+            #elseif os(macOS)
+            case let .macH2644KDownscalePrompt(id):
+                return id
+            #endif
+            }
+        }
+
+        fileprivate var deduplicationKey: String {
+            switch self {
+            case let .message(_, title, message):
+                return "message:\(title):\(message)"
+            #if os(iOS)
+            case .ios4KDownscalePrompt:
+                return "ios4KDownscalePrompt"
+            case .iosBackgroundExpiration:
+                return "iosBackgroundExpiration"
+            #elseif os(macOS)
+            case .macH2644KDownscalePrompt:
+                return "macH2644KDownscalePrompt"
+            #endif
+            }
+        }
     }
 
     var isImporting = false
     var activeImportRequest: ImportRequest?
-    var lowDiskSpaceAlertMessage: String?
-    var conversionResultAlert: ConversionResultAlert?
-    #if os(iOS)
-    var shouldPrompt4KDownscale = false
-    var shouldShowBackgroundExpirationAlert = false
-    #elseif os(macOS)
-    var shouldPromptMacH2644KDownscale = false
-    #endif
+    var activeAlert: AppAlert?
 
+    @ObservationIgnored private var pendingAlerts: [AppAlert] = []
     @ObservationIgnored let services: PlatformServices
     @ObservationIgnored let sourceSettingsStore = SourceSettingsStore()
     @ObservationIgnored let securityScopeManager = SecurityScopeManager()
@@ -149,6 +180,43 @@ final class ContentViewModel {
     @ObservationIgnored private var activeIdleTimerDisableCount = 0
     @ObservationIgnored var videoBatchExceeds4KOnOriginal = false
     #endif
+
+    var isAnyConversionActive: Bool {
+        videoRuntimeState.media.isConverting
+            || imageRuntimeState.media.isConverting
+            || audioRuntimeState.media.isConverting
+    }
+
+    func enqueueAlert(_ alert: AppAlert) {
+        if activeAlert?.deduplicationKey == alert.deduplicationKey
+            || pendingAlerts.contains(where: { $0.deduplicationKey == alert.deduplicationKey }) {
+            return
+        }
+        if activeAlert == nil {
+            activeAlert = alert
+        } else {
+            pendingAlerts.append(alert)
+        }
+    }
+
+    func enqueueMessageAlert(title: String, message: String) {
+        enqueueAlert(.message(title: title, message: message))
+    }
+
+    func dismissActiveAlert() {
+        activeAlert = nil
+        guard !pendingAlerts.isEmpty else { return }
+        let next = pendingAlerts.removeFirst()
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self else { return }
+            if self.activeAlert == nil {
+                self.activeAlert = next
+            } else {
+                self.pendingAlerts.insert(next, at: 0)
+            }
+        }
+    }
 
     init(services: PlatformServices) {
         self.services = services
@@ -226,6 +294,7 @@ final class ContentViewModel {
         oldWithoutDirectory[keyPath: outputDirectoryKeyPath] = currentValue[keyPath: outputDirectoryKeyPath]
         guard oldWithoutDirectory != currentValue else { return }
 
+        kind.cancelPreflightCheck(in: self)
         settingsState.pendingStoredSettingsSourceIDByKind[kind] = nil
         if let updateDependencies {
             withSettingsApplicationFlag(isApplyingKeyPath, operation: updateDependencies)

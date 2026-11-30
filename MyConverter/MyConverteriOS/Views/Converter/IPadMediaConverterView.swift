@@ -76,49 +76,10 @@ struct IPadMediaConverterView: View {
             )
         }
         .tint(kind.liquidGlassTint)
-        .alert(
-            Text("Original Resolution Unsupported"),
-            isPresented: Binding(
-                get: { viewModel.shouldPrompt4KDownscale },
-                set: { viewModel.shouldPrompt4KDownscale = $0 }
-            )
-        ) {
-            Button("Confirm") {
-                viewModel.videoBatchExceeds4KOnOriginal = false
-                viewModel.videoOptionsState.selectedResolution = .r3840x2160
-                kind.startConversion(in: viewModel)
-            }
-            Button("Cancel", role: .cancel) {
-                viewModel.videoBatchExceeds4KOnOriginal = false
-            }
-        } message: {
-            Text("This device's hardware encoder does not support the original resolution. Convert at 4K (3840×2160) instead?")
-        }
-        .alert(
-            Text("Not Enough Storage Space"),
-            isPresented: Binding(
-                get: { viewModel.lowDiskSpaceAlertMessage != nil },
-                set: { if !$0 { viewModel.lowDiskSpaceAlertMessage = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(viewModel.lowDiskSpaceAlertMessage ?? "")
-        }
-        .alert(
-            Text("Conversion Paused by System"),
-            isPresented: Binding(
-                get: { viewModel.shouldShowBackgroundExpirationAlert },
-                set: { viewModel.shouldShowBackgroundExpirationAlert = $0 }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("iOS ended the background task due to system time limits. Tap Start to resume remaining files.")
-        }
     }
 
     private func handleStartConversionTap() {
+        guard !kind.isCheckingPreflight(in: viewModel) else { return }
         guard kind == .video,
               viewModel.videoOptionsState.selectedResolution == .original,
               let outputSettings = try? viewModel.buildVideoOutputSettings() else {
@@ -128,7 +89,8 @@ struct IPadMediaConverterView: View {
         }
 
         let urls = renderState.selectedFileListState.selectedURLs
-        Task { @MainActor in
+        let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
+        kind.runPreflightCheck(in: viewModel) {
             let hasOversizedVideo = await VideoConversionEngine.anyVideoExceeds4K(urls: urls)
             let requires4KDownscale = hasOversizedVideo
                 ? await VideoConversionEngine.anyVideoRequires4KDownscaleForIOSHardwareEncoder(
@@ -136,9 +98,17 @@ struct IPadMediaConverterView: View {
                     outputSettings: outputSettings
                 )
                 : false
+            guard !Task.isCancelled else { return }
+            let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+                .map(viewModel.sourceIdentifier(for:))
+            guard currentSourceIDs == expectedSourceIDs,
+                  !currentSourceIDs.isEmpty,
+                  viewModel.videoOptionsState.selectedResolution == .original else {
+                return
+            }
             if requires4KDownscale {
                 viewModel.videoBatchExceeds4KOnOriginal = false
-                viewModel.shouldPrompt4KDownscale = true
+                viewModel.enqueueAlert(.ios4KDownscalePrompt())
             } else {
                 viewModel.videoBatchExceeds4KOnOriginal = hasOversizedVideo
                 kind.startConversion(in: viewModel)

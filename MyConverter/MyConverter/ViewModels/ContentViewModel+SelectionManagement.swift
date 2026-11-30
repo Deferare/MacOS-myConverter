@@ -49,6 +49,7 @@ extension ContentViewModel.MediaKind {
         guard let primaryURL = uniqueURLs.first else { return }
         let primarySourceID = viewModel.sourceIdentifier(for: primaryURL)
 
+        cancelPreflightCheck(in: viewModel)
         clearPreparedSingleVideoSelection(in: viewModel)
         cancelSelectionAnalysis(in: viewModel)
         assignSelection(uniqueURLs, in: viewModel)
@@ -182,6 +183,7 @@ extension ContentViewModel.MediaKind {
 
     func clearSelectedSource(in viewModel: ContentViewModel) {
         guard !isConverting(in: viewModel) else { return }
+        cancelPreflightCheck(in: viewModel)
         viewModel.settingsState.pendingStoredSettingsSourceIDByKind[self] = nil
         clearPreparedSingleVideoSelection(in: viewModel)
         cancelSelectionAnalysis(in: viewModel)

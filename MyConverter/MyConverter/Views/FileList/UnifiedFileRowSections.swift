@@ -5,20 +5,23 @@ struct UnifiedFileRowSourceSection: View {
     let sourceURL: URL
     let order: Int
     let completedOutputURL: URL?
+    let completedOutputSizeBytes: Int64?
     let decorativeGlass: Glass
 
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
-    @State private var outputSizeBytes: Int64?
+    @State private var loadedOutputSizeBytes: Int64?
+
+    private var resolvedOutputSizeBytes: Int64? {
+        completedOutputSizeBytes ?? loadedOutputSizeBytes
+    }
 
     private var subtitleText: String? {
-        if let completedOutputURL {
-            _ = completedOutputURL
-            if let comparison = FileRowMetadataFormatter.formatSizeComparison(
-                sourceBytes: sourceMetadata?.sizeBytes,
-                outputBytes: outputSizeBytes
-            ) {
-                return comparison
-            }
+        if completedOutputURL != nil,
+           let comparison = FileRowMetadataFormatter.formatSizeComparison(
+               sourceBytes: sourceMetadata?.sizeBytes,
+               outputBytes: resolvedOutputSizeBytes
+           ) {
+            return comparison
         }
 
         var parts = sourceMetadata?.detailParts ?? []
@@ -74,10 +77,14 @@ struct UnifiedFileRowSourceSection: View {
         }
         .task(id: completedOutputURL) {
             guard let completedOutputURL else {
-                outputSizeBytes = nil
+                loadedOutputSizeBytes = nil
                 return
             }
-            outputSizeBytes = await Task.detached(priority: .utility) {
+            if completedOutputSizeBytes != nil {
+                loadedOutputSizeBytes = completedOutputSizeBytes
+                return
+            }
+            loadedOutputSizeBytes = await Task.detached(priority: .utility) {
                 FileRowMetadataLoader.fileSizeBytes(for: completedOutputURL)
             }.value
         }

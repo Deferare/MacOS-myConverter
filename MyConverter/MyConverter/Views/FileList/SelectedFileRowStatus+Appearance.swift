@@ -110,11 +110,19 @@ extension ContentViewModel.SelectedFileListState.RowStatus {
     }
 
     var completedOutputURL: URL? {
-        guard case .completed(let outputURL) = self else {
+        guard case .completed(let outputURL, _) = self else {
             return nil
         }
 
         return outputURL
+    }
+
+    var completedOutputSizeBytes: Int64? {
+        guard case .completed(_, let outputSizeBytes) = self else {
+            return nil
+        }
+
+        return outputSizeBytes
     }
 
     var statusAppearance: SelectedFileRowStatusAppearance {

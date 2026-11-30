@@ -48,6 +48,7 @@ struct UnifiedFileRowView: View, Equatable {
                     sourceURL: sourceURL,
                     order: order,
                     completedOutputURL: rowStatus.completedOutputURL,
+                    completedOutputSizeBytes: rowStatus.completedOutputSizeBytes,
                     decorativeGlass: decorativeGlass
                 )
                 UnifiedFileRowOutputSection(

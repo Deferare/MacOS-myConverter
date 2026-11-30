@@ -44,6 +44,17 @@ extension ContentViewModel.MediaKind {
         viewModel[keyPath: mediaStateDescriptor.convertedOutputURLsBySourceID] = urlsBySourceID
     }
 
+    func convertedOutputSizesBySourceID(in viewModel: ContentViewModel) -> [String: Int64] {
+        viewModel[keyPath: mediaStateDescriptor.convertedOutputSizesBySourceID]
+    }
+
+    func setConvertedOutputSizesBySourceID(
+        _ sizesBySourceID: [String: Int64],
+        in viewModel: ContentViewModel
+    ) {
+        viewModel[keyPath: mediaStateDescriptor.convertedOutputSizesBySourceID] = sizesBySourceID
+    }
+
     func processedSourceIDs(in viewModel: ContentViewModel) -> Set<String> {
         viewModel[keyPath: mediaStateDescriptor.processedSourceIDs]
     }
@@ -62,6 +73,14 @@ extension ContentViewModel.MediaKind {
 
     func isAnalyzing(in viewModel: ContentViewModel) -> Bool {
         viewModel[keyPath: mediaStateDescriptor.isAnalyzing]
+    }
+
+    func isCheckingPreflight(in viewModel: ContentViewModel) -> Bool {
+        viewModel[keyPath: mediaStateDescriptor.isCheckingPreflight]
+    }
+
+    func setCheckingPreflight(_ isChecking: Bool, in viewModel: ContentViewModel) {
+        viewModel[keyPath: mediaStateDescriptor.isCheckingPreflight] = isChecking
     }
 
     func isConverting(in viewModel: ContentViewModel) -> Bool {
@@ -163,6 +182,7 @@ extension ContentViewModel.MediaKind {
 
     func appendConvertedOutput(
         _ outputURL: URL,
+        outputSizeBytes: Int64? = nil,
         from sourceURL: URL,
         in viewModel: ContentViewModel
     ) {
@@ -170,15 +190,15 @@ extension ContentViewModel.MediaKind {
         switch self {
         case .video:
             viewModel.updateState(\.videoRuntimeState) {
-                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID, outputSizeBytes: outputSizeBytes)
             }
         case .image:
             viewModel.updateState(\.imageRuntimeState) {
-                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID, outputSizeBytes: outputSizeBytes)
             }
         case .audio:
             viewModel.updateState(\.audioRuntimeState) {
-                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID, outputSizeBytes: outputSizeBytes)
             }
         }
     }
@@ -206,10 +226,12 @@ extension ContentViewModel.MediaKind {
             queuedSourceURLs: queuedSourceURLs(in: viewModel),
             convertedURLs: convertedURLs(in: viewModel),
             convertedOutputURLsBySourceID: convertedOutputURLsBySourceID(in: viewModel),
+            convertedOutputSizesBySourceID: convertedOutputSizesBySourceID(in: viewModel),
             processedSourceIDs: processedSourceIDs(in: viewModel),
             conversionErrorMessage: conversionErrorMessage(in: viewModel),
             compatibilityWarningMessage: compatibilityWarningMessage(in: viewModel),
             isAnalyzing: isAnalyzing(in: viewModel),
+            isCheckingPreflight: isCheckingPreflight(in: viewModel),
             isConverting: isConverting(in: viewModel),
             progress: viewModel[keyPath: mediaStateDescriptor.progress],
             currentBatchIndex: currentBatchIndex(in: viewModel),
@@ -226,10 +248,12 @@ extension ContentViewModel {
         let queuedSourceURLs: [URL]
         let convertedURLs: [URL]
         let convertedOutputURLsBySourceID: [String: URL]
+        let convertedOutputSizesBySourceID: [String: Int64]
         let processedSourceIDs: Set<String>
         let conversionErrorMessage: String?
         let compatibilityWarningMessage: String?
         let isAnalyzing: Bool
+        let isCheckingPreflight: Bool
         let isConverting: Bool
         let progress: Double
         let currentBatchIndex: Int
@@ -314,6 +338,7 @@ extension ContentViewModel.MediaStateSnapshot {
         sourceURL != nil &&
             !isConverting &&
             !isAnalyzing &&
+            !isCheckingPreflight &&
             validationMessage == nil
     }
 }

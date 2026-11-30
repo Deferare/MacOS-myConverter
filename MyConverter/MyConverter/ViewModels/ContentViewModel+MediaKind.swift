@@ -155,6 +155,9 @@ extension ContentViewModel.MediaKind {
         var updatedOutputsByID = convertedOutputURLsBySourceID(in: viewModel)
         let removedOutputURL = updatedOutputsByID.removeValue(forKey: targetID)
         setConvertedOutputURLsBySourceID(updatedOutputsByID, in: viewModel)
+        var updatedOutputSizesByID = convertedOutputSizesBySourceID(in: viewModel)
+        updatedOutputSizesByID.removeValue(forKey: targetID)
+        setConvertedOutputSizesBySourceID(updatedOutputSizesByID, in: viewModel)
         if let removedOutputURL {
             let removedOutputPath = removedOutputURL.standardizedFileURL.path(percentEncoded: false)
             let updatedConverted = convertedURLs(in: viewModel).filter {
@@ -163,6 +166,8 @@ extension ContentViewModel.MediaKind {
             setConvertedURLs(updatedConverted, in: viewModel)
             setConvertedURL(updatedConverted.last, in: viewModel)
         }
+
+        cancelPreflightCheck(in: viewModel)
 
         var updatedProcessedIDs = processedSourceIDs(in: viewModel)
         updatedProcessedIDs.remove(targetID)

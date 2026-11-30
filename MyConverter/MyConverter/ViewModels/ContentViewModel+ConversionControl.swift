@@ -26,6 +26,7 @@ extension ContentViewModel.MediaKind {
     }
 
     func startConversion(in viewModel: ContentViewModel) {
+        cancelPreflightCheck(in: viewModel)
         launchConversionTask(in: viewModel) { [weak viewModel] in
             if let viewModel {
                 await self.performConversion(in: viewModel)
@@ -34,7 +35,33 @@ extension ContentViewModel.MediaKind {
     }
 
     func cancelConversion(in viewModel: ContentViewModel) {
+        cancelPreflightCheck(in: viewModel)
         cancelConversionTask(in: viewModel)
+    }
+
+    func runPreflightCheck(
+        in viewModel: ContentViewModel,
+        operation: @escaping @MainActor () async -> Void
+    ) {
+        guard !isConverting(in: viewModel), !isCheckingPreflight(in: viewModel) else { return }
+        cancelPreflightCheck(in: viewModel)
+        setCheckingPreflight(true, in: viewModel)
+        let task = Task { @MainActor [weak viewModel] in
+            defer {
+                if let viewModel {
+                    viewModel.taskState.preflightTasksByKind[self] = nil
+                    self.setCheckingPreflight(false, in: viewModel)
+                }
+            }
+            await operation()
+        }
+        viewModel.taskState.preflightTasksByKind[self] = task
+    }
+
+    func cancelPreflightCheck(in viewModel: ContentViewModel) {
+        viewModel.taskState.preflightTasksByKind[self]?.cancel()
+        viewModel.taskState.preflightTasksByKind[self] = nil
+        setCheckingPreflight(false, in: viewModel)
     }
 }
 
@@ -144,14 +171,14 @@ extension ContentViewModel.MediaKind {
            viewModel.videoOptionsState.selectedResolution == .original {
             viewModel.videoBatchExceeds4KOnOriginal = false
             setConversionErrorMessage(nil, in: viewModel)
-            viewModel.shouldPrompt4KDownscale = true
+            viewModel.enqueueAlert(.ios4KDownscalePrompt())
             return
         }
         #endif
 
         let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         setConversionErrorMessage(message, in: viewModel)
-        viewModel.conversionResultAlert = ContentViewModel.ConversionResultAlert(
+        viewModel.enqueueMessageAlert(
             title: String(localized: "Conversion Failed"),
             message: message
         )

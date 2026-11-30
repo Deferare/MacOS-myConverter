@@ -205,12 +205,13 @@ extension ContentViewModel {
         enum RowStatus: Equatable {
             case pending
             case converting(progress: Double)
-            case completed(URL)
+            case completed(URL, outputSizeBytes: Int64?)
             case skipped
         }
 
         let selectedURLs: [URL]
         let outputURLsBySourceID: [String: URL]
+        let outputSizesBySourceID: [String: Int64]
         let processedSourceIDs: Set<String>
         let isConverting: Bool
         let currentBatchIndex: Int
@@ -220,6 +221,7 @@ extension ContentViewModel {
         init(
             selectedURLs: [URL],
             outputURLsBySourceID: [String: URL],
+            outputSizesBySourceID: [String: Int64] = [:],
             processedSourceIDs: Set<String>,
             isConverting: Bool,
             currentBatchIndex: Int,
@@ -227,6 +229,7 @@ extension ContentViewModel {
         ) {
             self.selectedURLs = selectedURLs
             self.outputURLsBySourceID = outputURLsBySourceID
+            self.outputSizesBySourceID = outputSizesBySourceID
             self.processedSourceIDs = processedSourceIDs
             self.isConverting = isConverting
             self.currentBatchIndex = currentBatchIndex
@@ -246,7 +249,7 @@ extension ContentViewModel {
 
         func rowStatus(forSourceID sourceID: String) -> RowStatus {
             if let outputURL = outputURLsBySourceID[sourceID] {
-                return .completed(outputURL)
+                return .completed(outputURL, outputSizeBytes: outputSizesBySourceID[sourceID])
             }
 
             if isConverting, sourceID == currentConvertingSourceID {
@@ -294,6 +297,7 @@ extension ContentViewModel {
             self.init(
                 selectedURLs: snapshot.selectedSourceURLs,
                 outputURLsBySourceID: snapshot.convertedOutputURLsBySourceID,
+                outputSizesBySourceID: snapshot.convertedOutputSizesBySourceID,
                 processedSourceIDs: snapshot.processedSourceIDs,
                 isConverting: snapshot.isConverting,
                 currentBatchIndex: snapshot.currentBatchIndex,

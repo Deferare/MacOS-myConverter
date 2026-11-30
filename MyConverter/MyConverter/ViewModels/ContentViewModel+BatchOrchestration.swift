@@ -225,7 +225,7 @@ extension ContentViewModel.MediaKind {
             Int,
             Int
         ) async throws -> URL,
-        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSavedOutput: @escaping (URL, URL, Int64?) -> Void,
         onSourceProcessed: @escaping (URL) -> Void,
         onError: (Error) -> Void,
         onSingleSourceCompletion: (() -> Void)? = nil
@@ -282,8 +282,11 @@ extension ContentViewModel.MediaKind {
         if !diskCheck.isSufficient {
             let requiredText = FileRowMetadataFormatter.formatByteCount(diskCheck.requiredBytes)
             let availableText = diskCheck.availableBytes.map(FileRowMetadataFormatter.formatByteCount) ?? "0 B"
-            viewModel.lowDiskSpaceAlertMessage = String(
-                localized: "Available storage (\(availableText)) may not be enough for this conversion (estimated \(requiredText) needed). Free up space and try again."
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Not Enough Storage Space"),
+                message: String(
+                    localized: "Available storage (\(availableText)) may not be enough for this conversion (estimated \(requiredText) needed). Free up space and try again."
+                )
             )
             return
         }
@@ -340,7 +343,7 @@ extension ContentViewModel.MediaKind {
                 : String(localized: "\(fileCount) files")
         ) { [weak viewModel] in
             if let viewModel {
-                viewModel.shouldShowBackgroundExpirationAlert = true
+                viewModel.enqueueAlert(.iosBackgroundExpiration())
                 kind.cancelConversion(in: viewModel)
             }
         }
@@ -467,8 +470,13 @@ extension ContentViewModel.MediaKind {
                 )
             },
             runConversion: runConversion,
-            onSavedOutput: { sourceURL, savedURL in
-                self.appendConvertedOutput(savedURL, from: sourceURL, in: viewModel)
+            onSavedOutput: { sourceURL, savedURL, outputSizeBytes in
+                self.appendConvertedOutput(
+                    savedURL,
+                    outputSizeBytes: outputSizeBytes,
+                    from: sourceURL,
+                    in: viewModel
+                )
             },
             onSourceProcessed: { sourceURL in
                 self.markProcessedSource(sourceURL, in: viewModel)
@@ -513,7 +521,7 @@ extension ContentViewModel.MediaKind {
             Int,
             Int
         ) async throws -> URL,
-        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSavedOutput: @escaping (URL, URL, Int64?) -> Void,
         onSourceProcessed: @escaping (URL) -> Void,
         onError: (Error) -> Void
     ) async {
@@ -555,13 +563,13 @@ extension ContentViewModel.MediaKind {
                     entries: [entry]
                 ) {
                     self.setConversionErrorMessage(summary, in: viewModel)
-                    viewModel.conversionResultAlert = ContentViewModel.ConversionResultAlert(
+                    viewModel.enqueueMessageAlert(
                         title: String(localized: "Some Files Skipped"),
                         message: summary
                     )
                 }
-            case let .saved(savedURL):
-                onSavedOutput(preparedSource.sourceURL, savedURL)
+            case let .saved(savedURL, outputSizeBytes):
+                onSavedOutput(preparedSource.sourceURL, savedURL, outputSizeBytes)
                 onSourceProcessed(preparedSource.sourceURL)
             }
         }

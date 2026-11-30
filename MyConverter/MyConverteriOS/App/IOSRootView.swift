@@ -8,6 +8,7 @@ struct IOSRootView: View {
     @State private var selectedTab: ConverterTab = .video
     @State private var selectedPhotoLibraryItems: [PhotosPickerItem] = []
     @State private var isLoadingPhotoLibraryItems = false
+    @State private var pendingPhotoLibraryImportRequest: ContentViewModel.ImportRequest?
 
     private var photoLibraryPresentedBinding: Binding<Bool> {
         Binding(
@@ -16,11 +17,8 @@ struct IOSRootView: View {
             },
             set: { isPresented in
                 guard !isPresented else { return }
-                Task { @MainActor in
-                    await Task.yield()
-                    if selectedPhotoLibraryItems.isEmpty && !isLoadingPhotoLibraryItems {
-                        viewModel.finishActiveImportRequest()
-                    }
+                if !isLoadingPhotoLibraryItems {
+                    viewModel.finishActiveImportRequest()
                 }
             }
         )
@@ -32,7 +30,20 @@ struct IOSRootView: View {
     }
 
     private var activePhotoLibraryFilter: PHPickerFilter? {
-        viewModel.activePhotoLibraryImportRequest?.kind.photoLibraryPickerFilter
+        (viewModel.activePhotoLibraryImportRequest ?? pendingPhotoLibraryImportRequest)?.kind.photoLibraryPickerFilter
+    }
+
+    private var activeAlertTitle: String {
+        switch viewModel.activeAlert {
+        case let .message(_, title, _):
+            return title
+        case .ios4KDownscalePrompt:
+            return String(localized: "Original Resolution Unsupported")
+        case .iosBackgroundExpiration:
+            return String(localized: "Conversion Paused by System")
+        case .none:
+            return ""
+        }
     }
 
     var body: some View {
@@ -43,6 +54,11 @@ struct IOSRootView: View {
         .task(id: selectedTab) {
             if let kind = selectedTab.mediaKind {
                 kind.scheduleCapabilityBootstrap(in: viewModel)
+            }
+        }
+        .onChange(of: viewModel.activePhotoLibraryImportRequest) { _, newRequest in
+            if let newRequest {
+                pendingPhotoLibraryImportRequest = newRequest
             }
         }
         .fileImporter(
@@ -66,23 +82,29 @@ struct IOSRootView: View {
         )
         .onChange(of: selectedPhotoLibraryItems) { _, newItems in
             guard !newItems.isEmpty else { return }
-            guard let request = viewModel.activePhotoLibraryImportRequest else {
+            guard let request = viewModel.activePhotoLibraryImportRequest ?? pendingPhotoLibraryImportRequest else {
                 selectedPhotoLibraryItems = []
                 return
             }
 
             let itemsToImport = newItems
             selectedPhotoLibraryItems = []
+            pendingPhotoLibraryImportRequest = nil
             isLoadingPhotoLibraryItems = true
 
             Task {
-                defer { isLoadingPhotoLibraryItems = false }
+                defer {
+                    isLoadingPhotoLibraryItems = false
+                    if viewModel.activeImportRequest?.id == request.id {
+                        viewModel.finishActiveImportRequest()
+                    }
+                }
                 let urls = await IPadPhotoLibraryImporter.resolveTemporaryURLs(
                     from: itemsToImport,
                     fallbackExtension: request.kind.temporaryImportFallbackFileExtension
                 )
 
-                guard viewModel.activeImportRequest?.id == request.id else {
+                if let activeRequest = viewModel.activeImportRequest, activeRequest.id != request.id {
                     urls.forEach(ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for:))
                     return
                 }
@@ -91,22 +113,45 @@ struct IOSRootView: View {
                     request.kind.applyImportedSources(urls, in: viewModel)
                     cleanupUnretainedManagedImports(from: urls, kinds: [request.kind])
                 }
-                viewModel.finishActiveImportRequest()
             }
         }
         .onOpenURL { incomingURL in
             handleIncomingURL(incomingURL)
         }
         .alert(
-            viewModel.conversionResultAlert?.title ?? "",
+            activeAlertTitle,
             isPresented: Binding(
-                get: { viewModel.conversionResultAlert != nil },
-                set: { if !$0 { viewModel.conversionResultAlert = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(viewModel.conversionResultAlert?.message ?? "")
+                get: { viewModel.activeAlert != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        viewModel.dismissActiveAlert()
+                    }
+                }
+            ),
+            presenting: viewModel.activeAlert
+        ) { alert in
+            switch alert {
+            case .message, .iosBackgroundExpiration:
+                Button("OK", role: .cancel) {}
+            case .ios4KDownscalePrompt:
+                Button("Confirm") {
+                    viewModel.videoBatchExceeds4KOnOriginal = false
+                    viewModel.videoOptionsState.selectedResolution = .r3840x2160
+                    ContentViewModel.MediaKind.video.startConversion(in: viewModel)
+                }
+                Button("Cancel", role: .cancel) {
+                    viewModel.videoBatchExceeds4KOnOriginal = false
+                }
+            }
+        } message: { alert in
+            switch alert {
+            case let .message(_, _, message):
+                Text(message)
+            case .ios4KDownscalePrompt:
+                Text("This device's hardware encoder does not support the original resolution. Convert at 4K (3840×2160) instead?")
+            case .iosBackgroundExpiration:
+                Text("iOS ended the background task due to system time limits. Tap Start to resume remaining files.")
+            }
         }
     }
 
@@ -134,6 +179,7 @@ struct IOSRootView: View {
         var videoURLs: [URL] = []
         var imageURLs: [URL] = []
         var audioURLs: [URL] = []
+        var unsupportedCount = 0
 
         for url in urls {
             if ContentViewModelSupport.isImageInputURL(url) {
@@ -142,6 +188,8 @@ struct IOSRootView: View {
                 videoURLs.append(url)
             } else if ContentViewModelSupport.isAudioInputURL(url) {
                 audioURLs.append(url)
+            } else {
+                unsupportedCount += 1
             }
         }
 
@@ -152,7 +200,12 @@ struct IOSRootView: View {
         ]
 
         var primaryTab: ConverterTab?
+        var blockedByActiveConversionCount = 0
         for group in routedGroups where !group.urls.isEmpty {
+            if group.kind.isConverting(in: viewModel) {
+                blockedByActiveConversionCount += group.urls.count
+                continue
+            }
             if primaryTab == nil {
                 primaryTab = group.tab
             }
@@ -160,7 +213,26 @@ struct IOSRootView: View {
         }
 
         if let primaryTab {
-            selectedTab = primaryTab
+            let currentTabIsConverting = selectedTab.mediaKind?.isConverting(in: viewModel) ?? false
+            if !currentTabIsConverting {
+                selectedTab = primaryTab
+            }
+        }
+
+        if blockedByActiveConversionCount > 0 {
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Cannot Import While Converting"),
+                message: String(
+                    localized: "Finish or cancel the active conversion before importing shared files."
+                )
+            )
+        } else if primaryTab == nil, unsupportedCount > 0 {
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Unsupported Files"),
+                message: String(
+                    localized: "None of the shared files are supported for conversion."
+                )
+            )
         }
 
         if shouldCleanup {

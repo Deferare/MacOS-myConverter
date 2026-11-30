@@ -18,6 +18,7 @@ struct IPadFileRow: View {
                     url: url,
                     order: order,
                     completedOutputURL: rowStatus.completedOutputURL,
+                    completedOutputSizeBytes: rowStatus.completedOutputSizeBytes,
                     thumbnailProvider: thumbnailProvider
                 )
                 IPadFileRowOutputSection(rowStatus: rowStatus)
