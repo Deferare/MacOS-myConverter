@@ -34,6 +34,17 @@ struct ContentView: View {
         ) { result in
                 selectedTab.mediaKind?.handleFileImportResult(result, in: viewModel)
             }
+        .alert(
+            viewModel.conversionResultAlert?.title ?? "",
+            isPresented: Binding(
+                get: { viewModel.conversionResultAlert != nil },
+                set: { if !$0 { viewModel.conversionResultAlert = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.conversionResultAlert?.message ?? "")
+        }
     }
 
     @ViewBuilder

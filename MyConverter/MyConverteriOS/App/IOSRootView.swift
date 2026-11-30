@@ -97,6 +97,17 @@ struct IOSRootView: View {
         .onOpenURL { incomingURL in
             handleIncomingURL(incomingURL)
         }
+        .alert(
+            viewModel.conversionResultAlert?.title ?? "",
+            isPresented: Binding(
+                get: { viewModel.conversionResultAlert != nil },
+                set: { if !$0 { viewModel.conversionResultAlert = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.conversionResultAlert?.message ?? "")
+        }
     }
 
     private func handleIncomingURL(_ url: URL) {

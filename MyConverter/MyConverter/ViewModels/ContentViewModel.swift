@@ -122,9 +122,15 @@ final class ContentViewModel {
         }
     }
 
+    struct ConversionResultAlert: Equatable {
+        let title: String
+        let message: String
+    }
+
     var isImporting = false
     var activeImportRequest: ImportRequest?
     var lowDiskSpaceAlertMessage: String?
+    var conversionResultAlert: ConversionResultAlert?
     #if os(iOS)
     var shouldPrompt4KDownscale = false
     var shouldShowBackgroundExpirationAlert = false

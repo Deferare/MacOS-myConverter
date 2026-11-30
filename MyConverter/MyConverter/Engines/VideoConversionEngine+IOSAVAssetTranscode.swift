@@ -165,6 +165,10 @@ extension VideoConversionEngine {
             return nil
         }
         writer.shouldOptimizeForNetworkUse = outputSettings.containerFormat.supportsFastStart
+        let preservedMetadata = await loadPreservedMetadata(from: asset, for: outputFileType)
+        if !preservedMetadata.isEmpty {
+            writer.metadata = preservedMetadata
+        }
 
         let readerPixelFormat: OSType = preservesTenBit
             ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
@@ -516,6 +520,71 @@ extension VideoConversionEngine {
             if lower.hasPrefix("pcm_") && outputFileType == .mov { return true }
             return false
         }
+    }
+
+    nonisolated private static func loadPreservedMetadata(
+        from asset: AVURLAsset,
+        for outputFileType: AVFileType
+    ) async -> [AVMetadataItem] {
+        let allowedCommonKeys: Set<AVMetadataKey> = [
+            .commonKeyCreationDate,
+            .commonKeyLocation,
+            .commonKeyMake,
+            .commonKeyModel,
+            .commonKeySoftware,
+            .commonKeyTitle,
+            .commonKeyDescription,
+            .commonKeyArtist,
+            .commonKeyAuthor,
+            .commonKeyCopyrights
+        ]
+        let allowedIdentifiers: Set<AVMetadataIdentifier> = [
+            .quickTimeMetadataCreationDate,
+            .quickTimeMetadataLocationISO6709,
+            .quickTimeMetadataMake,
+            .quickTimeMetadataModel,
+            .quickTimeMetadataSoftware,
+            .quickTimeUserDataCreationDate,
+            .quickTimeUserDataLocationISO6709
+        ]
+
+        let loadedMetadata = (try? await asset.load(.metadata)) ?? []
+        let loadedCreationDate = try? await asset.load(.creationDate)
+
+        var preserved: [AVMetadataItem] = []
+        var seenIdentifiers: Set<AVMetadataIdentifier> = []
+        var hasCreationDate = false
+
+        for item in loadedMetadata {
+            if item.keySpace == .id3 {
+                continue
+            }
+            if outputFileType != .mov, item.keySpace == .quickTimeUserData {
+                continue
+            }
+            let matchesCommonKey = item.commonKey.map { allowedCommonKeys.contains($0) } ?? false
+            let matchesIdentifier = item.identifier.map { allowedIdentifiers.contains($0) } ?? false
+            guard matchesCommonKey || matchesIdentifier else {
+                continue
+            }
+            if let identifier = item.identifier {
+                guard seenIdentifiers.insert(identifier).inserted else {
+                    continue
+                }
+            }
+            if item.commonKey == .commonKeyCreationDate
+                || item.identifier == .quickTimeMetadataCreationDate
+                || item.identifier == .quickTimeUserDataCreationDate {
+                hasCreationDate = true
+            }
+            preserved.append(item)
+        }
+
+        if !hasCreationDate, let loadedCreationDate {
+            preserved.append(loadedCreationDate)
+        }
+
+        return preserved
     }
 
     nonisolated private static func isHDRFormatDescriptions(_ descriptions: [CMFormatDescription]) -> Bool {

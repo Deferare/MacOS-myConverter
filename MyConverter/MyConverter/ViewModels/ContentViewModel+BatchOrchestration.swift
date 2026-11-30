@@ -550,10 +550,16 @@ extension ContentViewModel.MediaKind {
             switch result {
             case let .skipped(entry):
                 onSourceProcessed(preparedSource.sourceURL)
-                self.setConversionErrorMessage(BatchConversionSupport.skippedFilesSummary(
+                if let summary = BatchConversionSupport.skippedFilesSummary(
                     prefix: skippedSummaryPrefix,
                     entries: [entry]
-                ), in: viewModel)
+                ) {
+                    self.setConversionErrorMessage(summary, in: viewModel)
+                    viewModel.conversionResultAlert = ContentViewModel.ConversionResultAlert(
+                        title: String(localized: "Some Files Skipped"),
+                        message: summary
+                    )
+                }
             case let .saved(savedURL):
                 onSavedOutput(preparedSource.sourceURL, savedURL)
                 onSourceProcessed(preparedSource.sourceURL)

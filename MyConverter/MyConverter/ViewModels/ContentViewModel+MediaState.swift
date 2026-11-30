@@ -290,10 +290,6 @@ extension ContentViewModel.MediaStateSnapshot {
             return (String(localized: "Analyzing source compatibility..."), .normal)
         }
 
-        if let conversionErrorMessage, !conversionErrorMessage.isEmpty {
-            return (conversionErrorMessage, .error)
-        }
-
         if let validationMessage {
             return (validationMessage, .error)
         }

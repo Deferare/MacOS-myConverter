@@ -151,6 +151,10 @@ extension ContentViewModel.MediaKind {
 
         let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         setConversionErrorMessage(message, in: viewModel)
+        viewModel.conversionResultAlert = ContentViewModel.ConversionResultAlert(
+            title: String(localized: "Conversion Failed"),
+            message: message
+        )
 
         if includeDebugInfo, let conversionError = error as? ConversionError {
             ContentViewModel.logger.error("\(logPrefix, privacy: .public): \(conversionError.debugInfo, privacy: .public)")

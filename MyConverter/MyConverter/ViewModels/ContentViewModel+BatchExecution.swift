@@ -113,6 +113,10 @@ extension ContentViewModel.MediaKind {
                 entries: skippedEntries
             ) {
                 self.setConversionErrorMessage(summary, in: viewModel)
+                viewModel.conversionResultAlert = ContentViewModel.ConversionResultAlert(
+                    title: String(localized: "Some Files Skipped"),
+                    message: summary
+                )
             }
         }
     }
