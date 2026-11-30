@@ -124,6 +124,9 @@ final class ContentViewModel {
 
     var isImporting = false
     var activeImportRequest: ImportRequest?
+    #if os(iOS)
+    var shouldPrompt4KDownscale = false
+    #endif
 
     @ObservationIgnored let services: PlatformServices
     @ObservationIgnored let sourceSettingsStore = SourceSettingsStore()
@@ -134,6 +137,7 @@ final class ContentViewModel {
     @ObservationIgnored var selectionPreparationState = SelectionPreparationState()
     #if os(iOS)
     @ObservationIgnored private var activeIdleTimerDisableCount = 0
+    @ObservationIgnored var videoBatchExceeds4KOnOriginal = false
     #endif
 
     init(services: PlatformServices) {

@@ -61,7 +61,7 @@ struct IPadMediaConverterView: View {
                     if kind.isConverting(in: viewModel) {
                         kind.cancelConversion(in: viewModel)
                     } else {
-                        kind.startConversion(in: viewModel)
+                        handleStartConversionTap()
                     }
                 },
                 importControl: {
@@ -76,6 +76,53 @@ struct IPadMediaConverterView: View {
             )
         }
         .tint(kind.liquidGlassTint)
+        .alert(
+            Text("Original Resolution Unsupported"),
+            isPresented: Binding(
+                get: { viewModel.shouldPrompt4KDownscale },
+                set: { viewModel.shouldPrompt4KDownscale = $0 }
+            )
+        ) {
+            Button("Confirm") {
+                viewModel.videoBatchExceeds4KOnOriginal = false
+                viewModel.videoOptionsState.selectedResolution = .r3840x2160
+                kind.startConversion(in: viewModel)
+            }
+            Button("Cancel", role: .cancel) {
+                viewModel.videoBatchExceeds4KOnOriginal = false
+            }
+        } message: {
+            Text("This device's hardware encoder does not support the original resolution. Convert at 4K (3840×2160) instead?")
+        }
+    }
+
+    private func handleStartConversionTap() {
+        guard kind == .video,
+              viewModel.videoOptionsState.selectedResolution == .original,
+              !viewModel.videoOptionsState.selectedOutputFormat.usesGIFPalettePipeline,
+              let outputSettings = try? viewModel.buildVideoOutputSettings() else {
+            viewModel.videoBatchExceeds4KOnOriginal = false
+            kind.startConversion(in: viewModel)
+            return
+        }
+
+        let urls = renderState.selectedFileListState.selectedURLs
+        Task { @MainActor in
+            let hasOversizedVideo = await VideoConversionEngine.anyVideoExceeds4K(urls: urls)
+            let requires4KDownscale = hasOversizedVideo
+                ? await VideoConversionEngine.anyVideoRequires4KDownscaleForIOSHardwareEncoder(
+                    urls: urls,
+                    outputSettings: outputSettings
+                )
+                : false
+            if requires4KDownscale {
+                viewModel.videoBatchExceeds4KOnOriginal = false
+                viewModel.shouldPrompt4KDownscale = true
+            } else {
+                viewModel.videoBatchExceeds4KOnOriginal = hasOversizedVideo
+                kind.startConversion(in: viewModel)
+            }
+        }
     }
 
     private var emptyInputSection: some View {

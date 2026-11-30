@@ -138,6 +138,17 @@ extension ContentViewModel.MediaKind {
             return
         }
 
+        #if os(iOS)
+        if self == .video,
+           viewModel.videoBatchExceeds4KOnOriginal,
+           viewModel.videoOptionsState.selectedResolution == .original {
+            viewModel.videoBatchExceeds4KOnOriginal = false
+            setConversionErrorMessage(nil, in: viewModel)
+            viewModel.shouldPrompt4KDownscale = true
+            return
+        }
+        #endif
+
         let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         setConversionErrorMessage(message, in: viewModel)
 

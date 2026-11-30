@@ -189,6 +189,14 @@ extension VideoConversionEngine {
                     try? OutputPathUtilities.removeFileIfExists(at: intermediateURL)
                 }
             }
+            // Bundled FFmpeg-iOS has no software AV1 decoder (libdav1d) and no AV1 VideoToolbox hwaccel.
+            // If native AVFoundation could not decode the AV1 source on this device, fail fast with a clear message.
+            if needsAV1Intermediate && intermediateURL == nil {
+                throw ConversionError.ffmpegFailed(
+                    -1,
+                    "Your platform doesn't support hardware accelerated AV1 decoding."
+                )
+            }
             let intermediateWeight = intermediateProgressWeight
             #else
             let effectiveInputURL = stagedInputURL

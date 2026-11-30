@@ -188,9 +188,7 @@
         }
       }
     },
-    "%lld files" : {
-
-    },
+    "%lld files" : {},
     "%lld files converted." : {
       "localizations" : {
         "de" : {
@@ -240,12 +238,8 @@
     "%lld%%" : {
       "shouldTranslate" : false
     },
-    "0.5x" : {
-
-    },
-    "1 file" : {
-
-    },
+    "0.5x" : {},
+    "1 file" : {},
     "1 file converted." : {
       "localizations" : {
         "de" : {
@@ -292,69 +286,27 @@
         }
       }
     },
-    "1.0x" : {
-
-    },
-    "1.5x" : {
-
-    },
-    "1.25x" : {
-
-    },
-    "2.0x" : {
-
-    },
-    "3.0x" : {
-
-    },
-    "4K (3840x2160)" : {
-
-    },
-    "10 FPS" : {
-
-    },
-    "15 FPS" : {
-
-    },
-    "24 FPS" : {
-
-    },
-    "30 FPS" : {
-
-    },
-    "60 FPS" : {
-
-    },
-    "64 Kbps" : {
-
-    },
-    "96 Kbps" : {
-
-    },
-    "128 Kbps" : {
-
-    },
-    "192 Kbps" : {
-
-    },
-    "256 Kbps" : {
-
-    },
-    "320 Kbps" : {
-
-    },
-    "480p (640x480)" : {
-
-    },
-    "720p (1280x720)" : {
-
-    },
-    "1080p (1920x1080)" : {
-
-    },
-    "1440p (2560x1440)" : {
-
-    },
+    "1.0x" : {},
+    "1.25x" : {},
+    "1.5x" : {},
+    "10 FPS" : {},
+    "1080p (1920x1080)" : {},
+    "128 Kbps" : {},
+    "1440p (2560x1440)" : {},
+    "15 FPS" : {},
+    "192 Kbps" : {},
+    "2.0x" : {},
+    "24 FPS" : {},
+    "256 Kbps" : {},
+    "3.0x" : {},
+    "30 FPS" : {},
+    "320 Kbps" : {},
+    "480p (640x480)" : {},
+    "4K (3840x2160)" : {},
+    "60 FPS" : {},
+    "64 Kbps" : {},
+    "720p (1280x720)" : {},
+    "96 Kbps" : {},
     "About" : {
       "localizations" : {
         "de" : {
@@ -1140,9 +1092,7 @@
         }
       }
     },
-    "AVIF" : {
-
-    },
+    "AVIF" : {},
     "Balanced" : {
       "localizations" : {
         "de" : {
@@ -2017,6 +1967,52 @@
         }
       }
     },
+    "Confirm" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認"
+          }
+        }
+      }
+    },
     "Contact" : {
       "localizations" : {
         "de" : {
@@ -2385,9 +2381,6 @@
         }
       }
     },
-    "Convert ${inputFile} to ${outputFormat}" : {
-
-    },
     "Convert ${inputFiles} to ${outputFormat}" : {
       "localizations" : {
         "de" : {
@@ -2434,6 +2427,7 @@
         }
       }
     },
+    "Convert ${inputFile} to ${outputFormat}" : {},
     "Convert Audio" : {
       "localizations" : {
         "de" : {
@@ -2572,9 +2566,7 @@
         }
       }
     },
-    "Converting %@" : {
-
-    },
+    "Converting %@" : {},
     "Converting file %lld/%lld..." : {
       "localizations" : {
         "de" : {
@@ -3633,9 +3625,6 @@
         }
       }
     },
-    "Extract audio from ${inputFile} as ${outputFormat}" : {
-
-    },
     "Extract audio from ${inputFiles} as ${outputFormat}" : {
       "localizations" : {
         "de" : {
@@ -3682,6 +3671,7 @@
         }
       }
     },
+    "Extract audio from ${inputFile} as ${outputFormat}" : {},
     "Extracting Audio" : {
       "localizations" : {
         "de" : {
@@ -4007,52 +3997,6 @@
         }
       }
     },
-    "FFmpeg image conversion failed (exit %d): %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-Bildkonvertierung fehlgeschlagen (Exit-Code %d): %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error en la conversión de imagen con FFmpeg (código %d): %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de la conversion d’image FFmpeg (code %d) : %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpegによる画像変換に失敗しました (終了コード %d): %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d): %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 图像转换失败（退出码 %d）：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 圖片轉換失敗（結束代碼 %d）：%@"
-          }
-        }
-      }
-    },
     "FFmpeg image conversion failed (exit %d)." : {
       "localizations" : {
         "de" : {
@@ -4095,6 +4039,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg 圖片轉換失敗（結束代碼 %d）。"
+          }
+        }
+      }
+    },
+    "FFmpeg image conversion failed (exit %d): %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-Bildkonvertierung fehlgeschlagen (Exit-Code %d): %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la conversión de imagen con FFmpeg (código %d): %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la conversion d’image FFmpeg (code %d) : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpegによる画像変換に失敗しました (終了コード %d): %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d): %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 图像转换失败（退出码 %d）：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 圖片轉換失敗（結束代碼 %d）：%@"
           }
         }
       }
@@ -4434,9 +4424,7 @@
         }
       }
     },
-    "FLAC" : {
-
-    },
+    "FLAC" : {},
     "Format" : {
       "localizations" : {
         "de" : {
@@ -4529,9 +4517,7 @@
         }
       }
     },
-    "GIF" : {
-
-    },
+    "GIF" : {},
     "GIF Speed" : {
       "localizations" : {
         "de" : {
@@ -4624,9 +4610,7 @@
         }
       }
     },
-    "HEIC" : {
-
-    },
+    "HEIC" : {},
     "High" : {
       "localizations" : {
         "de" : {
@@ -5225,9 +5209,7 @@
         }
       }
     },
-    "JPEG" : {
-
-    },
+    "JPEG" : {},
     "LAME Project (LGPL)" : {
       "localizations" : {
         "de" : {
@@ -5458,9 +5440,7 @@
         }
       }
     },
-    "M4A" : {
-
-    },
+    "M4A" : {},
     "Media" : {
       "localizations" : {
         "de" : {
@@ -5599,9 +5579,7 @@
         }
       }
     },
-    "MKV" : {
-
-    },
+    "MKV" : {},
     "Mono" : {
       "localizations" : {
         "de" : {
@@ -5648,15 +5626,9 @@
         }
       }
     },
-    "MOV" : {
-
-    },
-    "MP3" : {
-
-    },
-    "MP4" : {
-
-    },
+    "MOV" : {},
+    "MP3" : {},
+    "MP4" : {},
     "MyConverter" : {
       "shouldTranslate" : false
     },
@@ -6580,9 +6552,7 @@
         }
       }
     },
-    "Opus" : {
-
-    },
+    "Opus" : {},
     "Original" : {
       "localizations" : {
         "de" : {
@@ -6625,6 +6595,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原始"
+          }
+        }
+      }
+    },
+    "Original Resolution Unsupported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalauflösung nicht unterstützt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolución original no compatible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résolution d’origine non prise en charge"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元の解像度は非対応です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원본 해상도 미지원"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持原始分辨率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援原始解析度"
           }
         }
       }
@@ -6997,9 +7013,7 @@
         }
       }
     },
-    "PNG" : {
-
-    },
+    "PNG" : {},
     "PNG Compression" : {
       "localizations" : {
         "de" : {
@@ -8841,6 +8855,98 @@
         }
       }
     },
+    "This device cannot decode this AV1 video (unsupported hardware decoder or resolution)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kann dieses AV1-Video nicht dekodieren (Hardware-Decoder oder Auflösung nicht unterstützt)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo no puede decodificar este video AV1 (decodificador de hardware o resolución no compatibles)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil ne peut pas décoder cette vidéo AV1 (décodeur matériel ou résolution non pris en charge)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスではこのAV1ビデオをデコードできません（ハードウェアデコーダまたは解像度が非対応）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서는 이 AV1 비디오를 디코딩할 수 없습니다(하드웨어 디코더 또는 해상도 미지원)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备无法解码该 AV1 视频（不支持硬件解码器或该分辨率）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此裝置無法解碼此 AV1 影片（不支援硬體解碼器或該解析度）。"
+          }
+        }
+      }
+    },
+    "This device's hardware encoder does not support the original resolution. Convert at 4K (3840×2160) instead?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Hardware-Encoder dieses Geräts unterstützt die Originalauflösung nicht. Stattdessen in 4K (3840×2160) konvertieren?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El codificador de hardware de este dispositivo no admite la resolución original. ¿Convertir a 4K (3840×2160) en su lugar?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’encodeur matériel de cet appareil ne prend pas en charge la résolution d’origine. Convertir plutôt en 4K (3840×2160) ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスのハードウェアエンコーダは元の解像度に対応していません。代わりに4K (3840×2160) で変換しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기의 하드웨어 인코더는 원본 해상도를 지원하지 않습니다. 4K(3840×2160) 해상도로 변환할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备的硬件编码器不支持原始分辨率。是否改为以 4K (3840×2160) 分辨率转换？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此裝置的硬體編碼器不支援原始解析度。要改以 4K (3840×2160) 解析度轉換嗎？"
+          }
+        }
+      }
+    },
     "This format exports only the first frame for animated sources." : {
       "localizations" : {
         "de" : {
@@ -9350,12 +9456,8 @@
         }
       }
     },
-    "WAV" : {
-
-    },
-    "WebM" : {
-
-    },
+    "WAV" : {},
+    "WebM" : {},
     "WebM Project (libvpx, libwebp)" : {
       "localizations" : {
         "de" : {
@@ -9402,9 +9504,7 @@
         }
       }
     },
-    "WebP" : {
-
-    },
+    "WebP" : {},
     "Xiph.Org Foundation (Opus, Ogg, Vorbis)" : {
       "localizations" : {
         "de" : {
@@ -9451,9 +9551,7 @@
         }
       }
     },
-    "zimg (WTFPL)" : {
-
-    }
+    "zimg (WTFPL)" : {}
   },
   "version" : "1.0"
 }

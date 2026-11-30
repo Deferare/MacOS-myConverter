@@ -212,6 +212,8 @@ nonisolated enum ConversionErrorMetadataProvider {
             if output.localizedCaseInsensitiveContains("operation not permitted") ||
                 output.localizedCaseInsensitiveContains("permission denied") {
                 errorDescription = String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
+            } else if output.localizedCaseInsensitiveContains("hardware accelerated av1 decoding") {
+                errorDescription = String(localized: "This device cannot decode this AV1 video (unsupported hardware decoder or resolution).")
             } else if output.localizedCaseInsensitiveContains("unknown encoder") ||
                 output.localizedCaseInsensitiveContains("encoder not found") {
                 errorDescription = String(localized: "Selected output format is not supported by the bundled ffmpeg encoders.")

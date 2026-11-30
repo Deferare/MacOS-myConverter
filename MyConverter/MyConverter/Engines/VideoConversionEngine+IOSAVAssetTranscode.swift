@@ -3,6 +3,7 @@ import AVFoundation
 import CoreMedia
 import CoreVideo
 import Foundation
+import os
 import Synchronization
 import VideoToolbox
 
@@ -324,6 +325,9 @@ extension VideoConversionEngine {
                 message: (error is CancellationError || Task.isCancelled) ? "cancelled" : "failed"
             )
             try rethrowIfExportCancelled(error)
+            let nsError = error as NSError
+            let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.deferare.MyConverter", category: "VideoConversion")
+            logger.error("iOS AVAssetWriter(\(videoCodecType.rawValue, privacy: .public)) failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(nsError.localizedDescription, privacy: .public)")
             throw ConversionError.exportFailed(underlying: error, preset: "AVAssetWriter(\(videoCodecType.rawValue))")
         }
     }
@@ -405,6 +409,8 @@ extension VideoConversionEngine {
         } catch {
             try? OutputPathUtilities.removeFileIfExists(at: intermediateURL)
             try rethrowIfExportCancelled(error)
+            let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.deferare.MyConverter", category: "VideoConversion")
+            logger.error("iOS intermediate AVFoundation transcode failed (\(videoCodecCandidate, privacy: .public)): \(error.localizedDescription, privacy: .public)")
             return nil
         }
     }
@@ -551,6 +557,210 @@ extension VideoConversionEngine {
     ) -> CGSize {
         let transformed = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform)
         return CGSize(width: abs(transformed.width), height: abs(transformed.height))
+    }
+
+    nonisolated static func anyVideoExceeds4K(urls: [URL]) async -> Bool {
+        for url in urls {
+            let didStartAccess = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStartAccess {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            let asset = AVURLAsset(url: url)
+            guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
+                  let (naturalSize, preferredTransform) = try? await videoTrack.load(.naturalSize, .preferredTransform) else {
+                continue
+            }
+            let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
+            let width = Int(oriented.width.rounded())
+            let height = Int(oriented.height.rounded())
+            if max(width, height) > 3840 || min(width, height) > 2160 {
+                return true
+            }
+        }
+        return false
+    }
+
+    nonisolated static func anyVideoRequires4KDownscaleForIOSHardwareEncoder(
+        urls: [URL],
+        outputSettings: VideoOutputSettings
+    ) async -> Bool {
+        guard outputSettings.resolution == nil,
+              !outputSettings.containerFormat.usesGIFPalettePipeline,
+              let outputFileType = outputSettings.containerFormat.avFileType else {
+            return false
+        }
+
+        let isPureAutoSettings =
+            outputSettings.videoCodecCandidates.isEmpty
+            && outputSettings.frameRate == nil
+            && outputSettings.videoBitRateKbps == nil
+            && (outputSettings.videoQuality == .best || outputSettings.videoQuality == .high)
+            && outputSettings.audioCodecCandidates.isEmpty
+            && outputSettings.audioChannels == nil
+            && outputSettings.sampleRate == nil
+            && outputSettings.audioBitRateKbps == nil
+
+        for url in urls {
+            let didStartAccess = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStartAccess {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            let asset = AVURLAsset(url: url)
+            guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
+                  let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate) = try? await videoTrack.load(
+                      .naturalSize,
+                      .preferredTransform,
+                      .formatDescriptions,
+                      .nominalFrameRate
+                  ) else {
+                continue
+            }
+
+            // Pure Auto lossless stream copy does not invoke the hardware encoder.
+            if isPureAutoSettings && canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
+                continue
+            }
+
+            let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
+            let width = max(2, (Int(oriented.width.rounded()) / 2) * 2)
+            let height = max(2, (Int(oriented.height.rounded()) / 2) * 2)
+
+            // Only probe VideoToolbox when the source actually exceeds 4K UHD.
+            guard max(width, height) > 3840 || min(width, height) > 2160 else {
+                continue
+            }
+
+            let sourceIsTenBitOrHDR = isHDRFormatDescriptions(formatDescriptions)
+                || isTenBitFormatDescriptions(formatDescriptions)
+            guard let videoCodecType = resolveIOSNativeVideoCodecType(
+                for: outputSettings,
+                outputFileType: outputFileType,
+                sourceIsTenBitOrHDR: sourceIsTenBitOrHDR
+            ), videoCodecType == .h264 || videoCodecType == .hevc else {
+                continue
+            }
+
+            let preservesTenBit = sourceIsTenBitOrHDR && videoCodecType == .hevc
+            let effectiveFPS = Double(outputSettings.frameRate ?? 0) > 0
+                ? Double(outputSettings.frameRate!)
+                : (nominalFrameRate > 0 ? Double(nominalFrameRate) : 30.0)
+            if !supportsIOSHardwareEncoding(
+                width: width,
+                height: height,
+                fps: effectiveFPS,
+                codecType: videoCodecType,
+                tenBit: preservesTenBit
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    nonisolated private static func supportsIOSHardwareEncoding(
+        width: Int,
+        height: Int,
+        fps: Double,
+        codecType: AVVideoCodecType,
+        tenBit: Bool
+    ) -> Bool {
+        let cmCodecType: CMVideoCodecType
+        let profileLevel: CFString
+        switch codecType {
+        case .hevc:
+            cmCodecType = kCMVideoCodecType_HEVC
+            profileLevel = tenBit ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel
+        case .h264:
+            cmCodecType = kCMVideoCodecType_H264
+            profileLevel = kVTProfileLevel_H264_High_AutoLevel
+        default:
+            return true
+        }
+
+        var session: VTCompressionSession?
+        let createStatus = VTCompressionSessionCreate(
+            allocator: nil,
+            width: Int32(width),
+            height: Int32(height),
+            codecType: cmCodecType,
+            encoderSpecification: nil,
+            imageBufferAttributes: nil,
+            compressedDataAllocator: nil,
+            outputCallback: nil,
+            refcon: nil,
+            compressionSessionOut: &session
+        )
+        guard createStatus == noErr, let session else {
+            return false
+        }
+        defer {
+            VTCompressionSessionInvalidate(session)
+        }
+
+        let profileStatus = VTSessionSetProperty(
+            session,
+            key: kVTCompressionPropertyKey_ProfileLevel,
+            value: profileLevel
+        )
+        guard profileStatus == noErr else {
+            return false
+        }
+
+        let expectedFPS = NSNumber(value: max(1, Int(fps.rounded())))
+        _ = VTSessionSetProperty(
+            session,
+            key: kVTCompressionPropertyKey_ExpectedFrameRate,
+            value: expectedFPS
+        )
+        _ = VTSessionSetProperty(
+            session,
+            key: kVTCompressionPropertyKey_AllowFrameReordering,
+            value: kCFBooleanTrue
+        )
+
+        guard VTCompressionSessionPrepareToEncodeFrames(session) == noErr else {
+            return false
+        }
+
+        let pixelFormat: OSType = tenBit
+            ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        var pixelBuffer: CVPixelBuffer?
+        let bufferStatus = CVPixelBufferCreate(
+            kCFAllocatorDefault,
+            width,
+            height,
+            pixelFormat,
+            [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary,
+            &pixelBuffer
+        )
+        guard bufferStatus == kCVReturnSuccess, let pixelBuffer else {
+            return false
+        }
+
+        let callbackStatus = Mutex<OSStatus>(noErr)
+        let encodeStatus = VTCompressionSessionEncodeFrame(
+            session,
+            imageBuffer: pixelBuffer,
+            presentationTimeStamp: .zero,
+            duration: CMTime(value: 1, timescale: CMTimeScale(max(1, Int32(fps.rounded())))),
+            frameProperties: nil,
+            infoFlagsOut: nil
+        ) { status, _, _ in
+            if status != noErr {
+                callbackStatus.withLock { $0 = status }
+            }
+        }
+        guard encodeStatus == noErr else {
+            return false
+        }
+
+        let completeStatus = VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
+        return completeStatus == noErr && callbackStatus.withLock { $0 == noErr }
     }
 
     nonisolated private static func computeEncodedDimensions(
