@@ -56,8 +56,9 @@ struct UnifiedFileRowView: View, Equatable {
 
             if rowStatus.showsProgressBar {
                 ProgressView(value: rowStatus.progressValue, total: 1.0)
-                    .progressViewStyle(.linear)
-                    .tint(rowStatus.statusAppearance.color)
+                    .progressViewStyle(
+                        ExactLinearProgressViewStyle(tint: rowStatus.statusAppearance.color)
+                    )
                     .frame(height: UnifiedFileRowStyle.Metrics.progressBarHeight)
                     .animation(progressAnimation, value: rowStatus.progressValue)
                     .transition(progressTransition)

@@ -24,8 +24,9 @@ struct IPadFileRow: View {
 
             if rowStatus.showsProgressBar {
                 ProgressView(value: rowStatus.progressValue, total: 1.0)
-                    .progressViewStyle(.linear)
-                    .tint(rowStatus.statusAppearance.color)
+                    .progressViewStyle(
+                        ExactLinearProgressViewStyle(tint: rowStatus.statusAppearance.color)
+                    )
                     .frame(height: IPadFileRowStyle.Metrics.progressBarHeight)
                     .transition(IPadFileRowStyle.progressTransition)
                     .accessibilityLabel(Text("Conversion progress"))

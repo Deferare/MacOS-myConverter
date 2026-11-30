@@ -247,9 +247,14 @@ extension ContentViewModel.MediaStateSnapshot {
         sourceURL == nil ? 0 : queuedSourceURLs.count + 1
     }
 
+    private static func normalizedDisplayedProgress(_ rawProgress: Double) -> Double {
+        let clamped = ContentViewModelSupport.clampedProgress(rawProgress)
+        return clamped < 0.01 ? 0 : clamped
+    }
+
     var displayedProgress: Double {
-        let resolvedProgress = isConverting ? progress : 0
-        return resolvedProgress < 0.01 ? 0 : resolvedProgress
+        guard isConverting else { return 0 }
+        return Self.normalizedDisplayedProgress(progress)
     }
 
     var currentBatchItemProgress: Double {
@@ -262,7 +267,7 @@ extension ContentViewModel.MediaStateSnapshot {
         let completedBatchCount = Double(currentBatchIndex - 1)
         let totalBatchCount = Double(max(totalBatchCount, 1))
         let itemProgress = (progress * totalBatchCount) - completedBatchCount
-        return ContentViewModelSupport.clampedProgress(itemProgress)
+        return Self.normalizedDisplayedProgress(itemProgress)
     }
 }
 
