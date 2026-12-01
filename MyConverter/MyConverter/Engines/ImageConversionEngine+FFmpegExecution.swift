@@ -216,17 +216,20 @@ extension ImageConversionEngine {
 
         let paletteFilter = scaleFilter.map { "\($0),palettegen=stats_mode=diff" }
             ?? "palettegen=stats_mode=diff"
-        let paletteArgs = [
+        var paletteArgs = [
             "-y",
             "-hide_banner",
-            "-loglevel", "error",
+            "-loglevel", "error"
+        ]
+        paletteArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        paletteArgs.append(contentsOf: [
             "-i", stagedInputURL.path(percentEncoded: false),
             "-vf", paletteFilter,
             "-frames:v", "1",
             "-update", "1",
             "-f", "image2",
             paletteURL.path(percentEncoded: false)
-        ]
+        ])
 
         let complexFilter = scaleFilter.map {
             "[0:v]\($0)[v];[v][1:v]paletteuse=dither=sierra2_4a"
@@ -234,12 +237,15 @@ extension ImageConversionEngine {
         var encodeArgs = [
             "-y",
             "-hide_banner",
-            "-loglevel", "error",
+            "-loglevel", "error"
+        ]
+        encodeArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        encodeArgs.append(contentsOf: [
             "-i", stagedInputURL.path(percentEncoded: false),
             "-i", paletteURL.path(percentEncoded: false),
             "-filter_complex", complexFilter,
             "-loop", "0"
-        ]
+        ])
         if let resolvedMuxer {
             encodeArgs.append(contentsOf: ["-f", resolvedMuxer])
         }

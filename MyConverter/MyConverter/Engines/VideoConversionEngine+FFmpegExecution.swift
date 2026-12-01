@@ -11,7 +11,10 @@ extension VideoConversionEngine {
         inputURL: URL
     ) async -> FFmpegSourceStreamMetadata? {
         guard !Task.isCancelled else { return nil }
-        let cacheKey = "\(runtime.cacheIdentity)\u{1F}\(OutputPathUtilities.fileFingerprint(for: inputURL))"
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
+        let cacheKey = "\(runtime.cacheIdentity)\u{1F}\(fingerprint)"
         if let cached = sourceMetadataCache.withLock({ $0[cacheKey] }) {
             return cached
         }

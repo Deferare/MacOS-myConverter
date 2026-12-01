@@ -82,6 +82,15 @@ extension VideoConversionEngine {
 
 extension VideoConversionEngine {
     nonisolated static func defaultAudioOutputFormats(
+        runtimeProvider: any FFmpegRuntimeProviding
+    ) -> [AudioFormatOption] {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
+            return AudioFormatOption.ffmpegKnownFormats
+        }
+        return defaultAudioOutputFormats(using: runtime)
+    }
+
+    nonisolated static func defaultAudioOutputFormats(
         using providedRuntime: (any FFmpegRuntime)? = nil
     ) -> [AudioFormatOption] {
         let knownFormats = AudioFormatOption.ffmpegKnownFormats

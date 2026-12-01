@@ -207,10 +207,12 @@ extension VideoConversionEngine {
 // MARK: - VideoOutputCapabilities
 
 extension VideoConversionEngine {
-    nonisolated static func defaultOutputFormats() -> [VideoFormatOption] {
+    nonisolated static func defaultOutputFormats(
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> [VideoFormatOption] {
         let avFormats = VideoFormatOption.avFoundationDefaultFormats
 
-        guard let runtime = ffmpegRuntime() else {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
             return avFormats
         }
 
