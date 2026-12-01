@@ -3,11 +3,9 @@ import SwiftUI
 
 struct UnifiedFileRowSourceSection: View {
     let sourceURL: URL
-    let order: Int
     let completedOutputURL: URL?
     let completedOutputSizeBytes: Int64?
     let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
-    let decorativeGlass: Glass
 
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
     @State private var loadedOutputSizeBytes: Int64?
@@ -50,15 +48,6 @@ struct UnifiedFileRowSourceSection: View {
 
     var body: some View {
         HStack(spacing: UnifiedFileRowStyle.Metrics.titleSpacing) {
-            Text("\(order)")
-                .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 3)
-                .glassEffect(decorativeGlass, in: Capsule())
-                .fixedSize(horizontal: true, vertical: false)
-                .layoutPriority(1)
-
             UnifiedFileRowThumbnailView(
                 sourceURL: sourceURL,
                 size: CGSize(
@@ -71,15 +60,15 @@ struct UnifiedFileRowSourceSection: View {
             .fixedSize()
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(sourceURL.lastPathComponent)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
 
                 if let subtitleText {
                     Text(subtitleText)
-                        .font(.caption.monospacedDigit())
+                        .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -152,7 +141,7 @@ struct UnifiedFileRowStatusIndicator: View {
 
     var body: some View {
         Image(systemName: rowStatus.statusAppearance.symbolName)
-            .font(.callout.weight(.semibold))
+            .font(.title3.weight(.semibold))
             .foregroundStyle(rowStatus.statusAppearance.color)
             .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
             .accessibilityLabel(rowStatus.accessibilityLabel)
@@ -164,10 +153,10 @@ struct UnifiedFileRowBackground: View {
 
     var body: some View {
         let base: Color = colorScheme == .dark ? .white : .primary
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: UnifiedFileRowStyle.Metrics.rowCornerRadius, style: .continuous)
             .fill(base.opacity(colorScheme == .dark ? 0.06 : 0.05))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: UnifiedFileRowStyle.Metrics.rowCornerRadius, style: .continuous)
                     .stroke(base.opacity(colorScheme == .dark ? 0.10 : 0.12), lineWidth: 1)
             )
     }

@@ -7,7 +7,6 @@ struct UnifiedFileListView: View {
     let dropPlaceholder: LocalizedStringKey
     let fileDropAreaHeight: CGFloat
     let isDropTargeted: Bool
-    let inputHeaderState: ContentViewModel.ConverterInputHeaderState
     @Binding var draggedSelectedFileURL: URL?
     let onImport: () -> Void
     let onReorder: (_ draggedURL: URL, _ targetURL: URL) -> Void
@@ -42,26 +41,13 @@ struct UnifiedFileListView: View {
             rowDescriptors: rowDescriptors
         )
 
-        return VStack(alignment: .leading, spacing: UnifiedFileListLayout.containerSpacing) {
-            UnifiedFileListHeaderView(
-                inputHeaderState: inputHeaderState,
-                isDropTargeted: isDropTargeted
-            )
-
-            ScrollView(.vertical, showsIndicators: true) {
+        return ScrollView(.vertical, showsIndicators: true) {
                 LazyVStack(spacing: UnifiedFileListLayout.rowSpacing) {
                     ForEach(rowDescriptors) { row in
                         UnifiedFileRowView(
                             sourceURL: row.url,
-                            order: row.order,
                             rowStatus: row.rowStatus,
-                            estimateConfig: state.estimateConfig,
-                            canRemove: !state.isConverting,
-                            onRemove: {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                    onRemove(row.url)
-                                }
-                            }
+                            estimateConfig: state.estimateConfig
                         )
                         .equatable()
                         .contextMenu {
@@ -101,8 +87,7 @@ struct UnifiedFileListView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(height: layout.visibleRowsHeight)
-        }
+        .frame(height: layout.visibleRowsHeight)
         .padding(UnifiedFileListLayout.contentPadding)
         .frame(maxWidth: .infinity)
         .frame(height: layout.populatedListHeight)
@@ -119,10 +104,9 @@ struct UnifiedFileListView: View {
     }
 
     private func makeRowDescriptors() -> [UnifiedFileListRowDescriptor] {
-        state.selectedURLs.enumerated().map { index, url in
-            return UnifiedFileListRowDescriptor(
+        state.selectedURLs.map { url in
+            UnifiedFileListRowDescriptor(
                 url: url,
-                order: index + 1,
                 rowStatus: state.rowStatus(for: url)
             )
         }

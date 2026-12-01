@@ -2,21 +2,46 @@
 import SwiftUI
 
 enum IPadFileRowStyle {
+    struct LayoutMetrics {
+        let rowHorizontalPadding: CGFloat
+        let rowVerticalPadding: CGFloat
+        let titleSpacing: CGFloat
+        let thumbnailWidth: CGFloat
+        let thumbnailHeight: CGFloat
+        let thumbnailCornerRadius: CGFloat
+        let statusIndicatorWidth: CGFloat
+    }
+
     enum Metrics {
         static let rowSpacing: CGFloat = 10
-        static let rowHorizontalPadding: CGFloat = 16
-        static let rowVerticalPadding: CGFloat = 12
         static let rowCornerRadius: CGFloat = 16
-        static let badgeHorizontalPadding: CGFloat = 5
-        static let badgeVerticalPadding: CGFloat = 3
-        static let titleSpacing: CGFloat = 8
-        static let thumbnailWidth: CGFloat = 40
-        static let thumbnailHeight: CGFloat = 28
-        static let thumbnailCornerRadius: CGFloat = 8
         static let thumbnailBorderOpacity: CGFloat = 0.12
         static let accessorySpacing: CGFloat = 8
         static let progressBarHeight: CGFloat = 6
-        static let statusIndicatorWidth: CGFloat = 36
+    }
+
+    static func metrics(isCompact: Bool) -> LayoutMetrics {
+        if isCompact {
+            return LayoutMetrics(
+                rowHorizontalPadding: 14,
+                rowVerticalPadding: 16,
+                titleSpacing: 10,
+                thumbnailWidth: 68,
+                thumbnailHeight: 56,
+                thumbnailCornerRadius: 10,
+                statusIndicatorWidth: 30
+            )
+        }
+
+        return LayoutMetrics(
+            rowHorizontalPadding: 18,
+            rowVerticalPadding: 20,
+            titleSpacing: 12,
+            thumbnailWidth: 92,
+            thumbnailHeight: 64,
+            thumbnailCornerRadius: 10,
+            statusIndicatorWidth: 36
+        )
     }
 
     static var progressTransition: AnyTransition {

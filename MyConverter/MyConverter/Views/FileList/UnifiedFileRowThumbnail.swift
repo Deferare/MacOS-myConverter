@@ -75,7 +75,7 @@ struct UnifiedFileRowThumbnailView: View {
                 .fill(placeholderFillColor)
 
             Image(systemName: "doc")
-                .font(.caption.weight(.semibold))
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(.secondary)
         }
     }

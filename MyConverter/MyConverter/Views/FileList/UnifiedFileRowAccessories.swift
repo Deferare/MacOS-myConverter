@@ -18,7 +18,7 @@ struct UnifiedFileRowCompletedActionsView: View {
                 Label("Show in Finder", systemImage: "folder")
                     .labelStyle(.iconOnly)
                     .foregroundStyle(labelColor)
-                    .frame(width: 38, height: buttonHeight)
+                    .frame(width: 42, height: buttonHeight)
                     .background(actionButtonBackground)
             }
             .buttonStyle(HoverScaleButtonStyle())
@@ -29,7 +29,7 @@ struct UnifiedFileRowCompletedActionsView: View {
                 NSWorkspace.shared.open(url)
             } label: {
                 Text("Open")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(labelColor)
                     .padding(.horizontal, 18)
                     .frame(height: buttonHeight)

@@ -189,8 +189,6 @@ struct IPadMediaConverterView: View {
         IPadFileSelectionList(
             kind: kind,
             state: renderState.selectedFileListState,
-            inputHeaderState: renderState.inputHeaderState,
-            isDropTargeted: isDropTargeted,
             draggedSelectedFileURL: $draggedSelectedFileURL,
             thumbnailProvider: viewModel.services.thumbnailProvider,
             onReorder: { draggedURL, targetURL in
@@ -251,17 +249,12 @@ struct IPadMediaConverterView: View {
     }
 
     private var settingsSection: some View {
-        VStack(alignment: .leading, spacing: IPadMediaConverterStyle.settingsSectionSpacing) {
-            Text("Conversion Settings")
-                .font(IPadMediaConverterStyle.sectionTitleFont)
-
-            VStack(spacing: 0) {
-                MediaSettingsFormContent(
-                    kind: kind,
-                    isConverting: renderState.screenState.isConverting,
-                    viewModel: viewModel
-                )
-            }
+        VStack(spacing: 0) {
+            MediaSettingsFormContent(
+                kind: kind,
+                isConverting: renderState.screenState.isConverting,
+                viewModel: viewModel
+            )
         }
         .padding(panelPadding)
         .background(IPadMediaConverterPanelBackground(tint: kind.liquidGlassTint))

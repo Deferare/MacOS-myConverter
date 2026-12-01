@@ -2,39 +2,28 @@ import SwiftUI
 
 struct UnifiedFileRowView: View, Equatable {
     let sourceURL: URL
-    let order: Int
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
-    let canRemove: Bool
-    let onRemove: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @State private var displayedCompletedOutputURL: URL?
     @State private var completionAccessoryRevealTask: Task<Void, Never>?
 
     init(
         sourceURL: URL,
-        order: Int,
         rowStatus: ContentViewModel.SelectedFileListState.RowStatus,
-        estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil,
-        canRemove: Bool = false,
-        onRemove: @escaping () -> Void = {}
+        estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil
     ) {
         self.sourceURL = sourceURL
-        self.order = order
         self.rowStatus = rowStatus
         self.estimateConfig = estimateConfig
-        self.canRemove = canRemove
-        self.onRemove = onRemove
         _displayedCompletedOutputURL = State(initialValue: rowStatus.completedOutputURL)
         _completionAccessoryRevealTask = State(initialValue: nil)
     }
 
     static func == (lhs: UnifiedFileRowView, rhs: UnifiedFileRowView) -> Bool {
         lhs.sourceURL == rhs.sourceURL &&
-            lhs.order == rhs.order &&
             lhs.rowStatus == rhs.rowStatus &&
-            lhs.estimateConfig == rhs.estimateConfig &&
-            lhs.canRemove == rhs.canRemove
+            lhs.estimateConfig == rhs.estimateConfig
     }
 
     static func estimatedHeight(for rowStatus: ContentViewModel.SelectedFileListState.RowStatus) -> CGFloat {
@@ -50,11 +39,9 @@ struct UnifiedFileRowView: View, Equatable {
             HStack(spacing: 0) {
                 UnifiedFileRowSourceSection(
                     sourceURL: sourceURL,
-                    order: order,
                     completedOutputURL: rowStatus.completedOutputURL,
                     completedOutputSizeBytes: rowStatus.completedOutputSizeBytes,
-                    estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil,
-                    decorativeGlass: decorativeGlass
+                    estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil
                 )
                 UnifiedFileRowOutputSection(
                     rowStatus: rowStatus,
@@ -65,20 +52,6 @@ struct UnifiedFileRowView: View, Equatable {
                     actionButtonBorderColor: actionButtonBorderColor
                 )
                 UnifiedFileRowStatusIndicator(rowStatus: rowStatus)
-                if canRemove {
-                    Button(action: onRemove) {
-                        Image(systemName: "xmark")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.leading, 4)
-                    .help("Remove File")
-                    .accessibilityLabel(Text("Remove File"))
-                    .accessibilityHint(Text("Removes this file from the conversion queue."))
-                }
             }
             .frame(minHeight: primaryContentMinHeight)
 
@@ -149,10 +122,6 @@ struct UnifiedFileRowView: View, Equatable {
         case .completed, .skipped:
             return false
         }
-    }
-
-    private var decorativeGlass: Glass {
-        Glass.regular.interactive(false)
     }
 
     private var actionLabelColor: Color {

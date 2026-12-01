@@ -27,7 +27,6 @@ struct MediaConverterInputSectionView: View, Equatable {
             dropPlaceholder: "Drop Files Here",
             fileDropAreaHeight: fileDropAreaHeight,
             isDropTargeted: isDropTargeted,
-            inputHeaderState: renderState.inputHeaderState,
             draggedSelectedFileURL: $draggedSelectedFileURL,
             onImport: onImport,
             onReorder: onReorder,

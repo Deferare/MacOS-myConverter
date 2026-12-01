@@ -355,7 +355,9 @@
     "%lld%%" : {
       "shouldTranslate" : false
     },
-    "0.5x" : {},
+    "0.5x" : {
+
+    },
     "1 file" : {
       "localizations" : {
         "de" : {
@@ -472,27 +474,69 @@
         }
       }
     },
-    "1.0x" : {},
-    "1.5x" : {},
-    "1.25x" : {},
-    "2.0x" : {},
-    "3.0x" : {},
-    "4K (3840x2160)" : {},
-    "10 FPS" : {},
-    "15 FPS" : {},
-    "24 FPS" : {},
-    "30 FPS" : {},
-    "60 FPS" : {},
-    "64 Kbps" : {},
-    "96 Kbps" : {},
-    "128 Kbps" : {},
-    "192 Kbps" : {},
-    "256 Kbps" : {},
-    "320 Kbps" : {},
-    "480p (640x480)" : {},
-    "720p (1280x720)" : {},
-    "1080p (1920x1080)" : {},
-    "1440p (2560x1440)" : {},
+    "1.0x" : {
+
+    },
+    "1.5x" : {
+
+    },
+    "1.25x" : {
+
+    },
+    "2.0x" : {
+
+    },
+    "3.0x" : {
+
+    },
+    "4K (3840x2160)" : {
+
+    },
+    "10 FPS" : {
+
+    },
+    "15 FPS" : {
+
+    },
+    "24 FPS" : {
+
+    },
+    "30 FPS" : {
+
+    },
+    "60 FPS" : {
+
+    },
+    "64 Kbps" : {
+
+    },
+    "96 Kbps" : {
+
+    },
+    "128 Kbps" : {
+
+    },
+    "192 Kbps" : {
+
+    },
+    "256 Kbps" : {
+
+    },
+    "320 Kbps" : {
+
+    },
+    "480p (640x480)" : {
+
+    },
+    "720p (1280x720)" : {
+
+    },
+    "1080p (1920x1080)" : {
+
+    },
+    "1440p (2560x1440)" : {
+
+    },
     "A media conversion is currently running. Quitting now will stop it and discard incomplete output files." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1605,7 +1649,9 @@
         }
       }
     },
-    "AVIF" : {},
+    "AVIF" : {
+
+    },
     "Balanced" : {
       "localizations" : {
         "de" : {
@@ -6525,7 +6571,9 @@
         }
       }
     },
-    "FLAC" : {},
+    "FLAC" : {
+
+    },
     "Format" : {
       "localizations" : {
         "de" : {
@@ -6642,7 +6690,9 @@
         }
       }
     },
-    "GIF" : {},
+    "GIF" : {
+
+    },
     "GIF Speed" : {
       "localizations" : {
         "de" : {
@@ -6817,7 +6867,9 @@
         }
       }
     },
-    "HEIC" : {},
+    "HEIC" : {
+
+    },
     "High" : {
       "localizations" : {
         "de" : {
@@ -7630,7 +7682,9 @@
         }
       }
     },
-    "JPEG" : {},
+    "JPEG" : {
+
+    },
     "LAME Project (LGPL)" : {
       "localizations" : {
         "de" : {
@@ -7921,7 +7975,9 @@
         }
       }
     },
-    "M4A" : {},
+    "M4A" : {
+
+    },
     "Media" : {
       "localizations" : {
         "de" : {
@@ -8096,7 +8152,9 @@
         }
       }
     },
-    "MKV" : {},
+    "MKV" : {
+
+    },
     "Mono" : {
       "localizations" : {
         "de" : {
@@ -8155,9 +8213,15 @@
         }
       }
     },
-    "MOV" : {},
-    "MP3" : {},
-    "MP4" : {},
+    "MOV" : {
+
+    },
+    "MP3" : {
+
+    },
+    "MP4" : {
+
+    },
     "MyConverter" : {
       "shouldTranslate" : false
     },
@@ -9755,7 +9819,9 @@
         }
       }
     },
-    "Opus" : {},
+    "Opus" : {
+
+    },
     "Original" : {
       "localizations" : {
         "de" : {
@@ -10336,7 +10402,9 @@
         }
       }
     },
-    "PNG" : {},
+    "PNG" : {
+
+    },
     "PNG Compression" : {
       "localizations" : {
         "de" : {
@@ -10925,6 +10993,7 @@
       }
     },
     "Removes this file from the conversion queue." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13900,8 +13969,12 @@
         }
       }
     },
-    "WAV" : {},
-    "WebM" : {},
+    "WAV" : {
+
+    },
+    "WebM" : {
+
+    },
     "WebM Project (libvpx, libwebp)" : {
       "localizations" : {
         "de" : {
@@ -13960,7 +14033,9 @@
         }
       }
     },
-    "WebP" : {},
+    "WebP" : {
+
+    },
     "Xiph.Org Foundation (Opus, Ogg, Vorbis)" : {
       "localizations" : {
         "de" : {
@@ -14019,7 +14094,9 @@
         }
       }
     },
-    "zimg (WTFPL)" : {}
+    "zimg (WTFPL)" : {
+
+    }
   },
   "version" : "1.0"
 }

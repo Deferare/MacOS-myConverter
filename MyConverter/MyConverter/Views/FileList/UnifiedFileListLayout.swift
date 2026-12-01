@@ -4,7 +4,6 @@ import SwiftUI
 
 struct UnifiedFileListRowDescriptor: Identifiable {
     let url: URL
-    let order: Int
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
 
     var id: String {
@@ -14,18 +13,12 @@ struct UnifiedFileListRowDescriptor: Identifiable {
 
 struct UnifiedFileListLayout {
     private enum Metrics {
-        static let containerSpacing: CGFloat = 14
         static let rowSpacing: CGFloat = 8
         static let contentPadding: CGFloat = 20
-        static let headerHeight: CGFloat = 56
     }
 
     let fileDropAreaHeight: CGFloat
     let rowDescriptors: [UnifiedFileListRowDescriptor]
-
-    static var containerSpacing: CGFloat {
-        Metrics.containerSpacing
-    }
 
     static var rowSpacing: CGFloat {
         Metrics.rowSpacing
@@ -40,15 +33,11 @@ struct UnifiedFileListLayout {
     }
 
     var populatedListHeight: CGFloat {
-        let contentHeight = Metrics.headerHeight + Metrics.containerSpacing + visibleRowsHeight
-        return min(fileDropAreaHeight, (Metrics.contentPadding * 2) + contentHeight)
+        min(fileDropAreaHeight, (Metrics.contentPadding * 2) + visibleRowsHeight)
     }
 
     private var maximumScrollHeight: CGFloat {
-        max(
-            0,
-            fileDropAreaHeight - (Metrics.contentPadding * 2) - Metrics.headerHeight - Metrics.containerSpacing
-        )
+        max(0, fileDropAreaHeight - (Metrics.contentPadding * 2))
     }
 
     private var totalRowsHeight: CGFloat {

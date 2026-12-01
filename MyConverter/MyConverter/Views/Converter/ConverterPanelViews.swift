@@ -80,14 +80,8 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
 
                 if screenState.showsSettings {
                     ConverterPanelCard {
-                        VStack(alignment: .leading, spacing: 18) {
-                            Text("Conversion Settings")
-                                .font(.headline)
-                                .accessibilityAddTraits(.isHeader)
-
-                            VStack(spacing: 14) {
-                                formSections
-                            }
+                        VStack(spacing: 14) {
+                            formSections
                         }
                     }
                 } else {

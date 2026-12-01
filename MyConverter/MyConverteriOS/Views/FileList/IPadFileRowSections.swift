@@ -5,12 +5,11 @@ import UIKit
 struct IPadFileRowSourceSection: View {
     let kind: ContentViewModel.MediaKind
     let url: URL
-    let order: Int
     let completedOutputURL: URL?
     let completedOutputSizeBytes: Int64?
     let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let thumbnailProvider: any ThumbnailProvider
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
     @State private var loadedOutputSizeBytes: Int64?
 
@@ -51,40 +50,29 @@ struct IPadFileRowSourceSection: View {
     }
 
     var body: some View {
-        let base: Color = colorScheme == .dark ? .white : .primary
-        HStack(spacing: IPadFileRowStyle.Metrics.titleSpacing) {
-            Text("\(order)")
-                .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, IPadFileRowStyle.Metrics.badgeHorizontalPadding)
-                .padding(.vertical, IPadFileRowStyle.Metrics.badgeVerticalPadding)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(base.opacity(0.06))
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .stroke(base.opacity(colorScheme == .dark ? 0.08 : 0.12), lineWidth: 1)
-                        )
-                )
-                .fixedSize(horizontal: true, vertical: false)
+        let isCompact = horizontalSizeClass == .compact
+        let metrics = IPadFileRowStyle.metrics(isCompact: isCompact)
 
+        HStack(spacing: metrics.titleSpacing) {
             IPadThumbnailView(
                 url: url,
                 provider: thumbnailProvider,
-                fallbackSystemImage: kind.sidebarSystemImage
+                fallbackSystemImage: kind.sidebarSystemImage,
+                size: CGSize(width: metrics.thumbnailWidth, height: metrics.thumbnailHeight),
+                cornerRadius: metrics.thumbnailCornerRadius
             )
             .fixedSize()
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(url.lastPathComponent)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font((isCompact ? Font.callout : Font.body).weight(.semibold))
+                    .lineLimit(isCompact ? 2 : 1)
                     .truncationMode(.middle)
 
                 if let subtitleText {
                     Text(subtitleText)
-                        .font(.caption.monospacedDigit())
+                        .font((isCompact ? Font.footnote : Font.subheadline).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -127,9 +115,9 @@ struct IPadFileRowOutputSection: View {
                 } label: {
                     Label("Show in Files", systemImage: "folder")
                         .labelStyle(.iconOnly)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(actionLabelColor)
-                        .frame(width: 32, height: 30)
+                        .frame(width: 38, height: 36)
                         .background(actionButtonBackground)
                 }
                 .buttonStyle(.plain)
@@ -154,10 +142,10 @@ struct IPadFileRowOutputSection: View {
     }
 
     private var actionButtonBackground: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.07))
             .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .stroke(colorScheme == .dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.12), lineWidth: 1)
             )
     }
@@ -188,12 +176,14 @@ struct IPadFileRowOutputSection: View {
 
 struct IPadFileRowStatusIndicator: View {
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
+        let metrics = IPadFileRowStyle.metrics(isCompact: horizontalSizeClass == .compact)
         Image(systemName: rowStatus.statusAppearance.symbolName)
-            .font(.callout.weight(.semibold))
+            .font(.title3.weight(.semibold))
             .foregroundStyle(rowStatus.statusAppearance.color)
-            .frame(width: IPadFileRowStyle.Metrics.statusIndicatorWidth)
+            .frame(width: metrics.statusIndicatorWidth)
             .accessibilityLabel(rowStatus.accessibilityLabel)
     }
 }
@@ -202,6 +192,8 @@ struct IPadThumbnailView: View {
     let url: URL
     let provider: any ThumbnailProvider
     let fallbackSystemImage: String
+    let size: CGSize
+    let cornerRadius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
     @State private var cgImage: CGImage?
 
@@ -220,36 +212,33 @@ struct IPadThumbnailView: View {
             }
         }
         .frame(
-            width: IPadFileRowStyle.Metrics.thumbnailWidth,
-            height: IPadFileRowStyle.Metrics.thumbnailHeight
+            width: size.width,
+            height: size.height
         )
         .background(
             RoundedRectangle(
-                cornerRadius: IPadFileRowStyle.Metrics.thumbnailCornerRadius,
+                cornerRadius: cornerRadius,
                 style: .continuous
             )
             .fill(surfaceBase.opacity(0.05))
         )
         .clipShape(
             RoundedRectangle(
-                cornerRadius: IPadFileRowStyle.Metrics.thumbnailCornerRadius,
+                cornerRadius: cornerRadius,
                 style: .continuous
             )
         )
         .overlay(
             RoundedRectangle(
-                cornerRadius: IPadFileRowStyle.Metrics.thumbnailCornerRadius,
+                cornerRadius: cornerRadius,
                 style: .continuous
             )
             .stroke(surfaceBase.opacity(IPadFileRowStyle.Metrics.thumbnailBorderOpacity), lineWidth: 1)
         )
-        .task(id: url) {
+        .task(id: "\(url.path(percentEncoded: false))|\(Int(size.width))x\(Int(size.height))") {
             cgImage = await provider.makeThumbnail(
                 for: url,
-                size: CGSize(
-                    width: IPadFileRowStyle.Metrics.thumbnailWidth,
-                    height: IPadFileRowStyle.Metrics.thumbnailHeight
-                )
+                size: size
             )
         }
     }
@@ -257,13 +246,13 @@ struct IPadThumbnailView: View {
     private var placeholderThumbnail: some View {
         ZStack {
             RoundedRectangle(
-                cornerRadius: IPadFileRowStyle.Metrics.thumbnailCornerRadius,
+                cornerRadius: cornerRadius,
                 style: .continuous
             )
             .fill(surfaceBase.opacity(0.05))
 
             Image(systemName: fallbackSystemImage)
-                .font(.caption.weight(.semibold))
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(.secondary)
         }
     }
