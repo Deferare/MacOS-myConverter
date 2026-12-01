@@ -52,6 +52,12 @@
             "value" : "Autorisez l’accès à l’appareil photo pour capturer des photos ou des vidéos à convertir."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti l’accesso alla fotocamera per acquisire foto o video da convertire."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -62,6 +68,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환할 사진이나 동영상을 촬영하려면 카메라 접근 권한이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permita o acesso à câmera para capturar fotos ou vídeos para conversão."
           }
         },
         "zh-Hans" : {

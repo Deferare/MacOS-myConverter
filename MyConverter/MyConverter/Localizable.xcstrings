@@ -21,6 +21,12 @@
             "value" : "La sortie au format %@ n’est pas prise en charge par la version intégrée de ffmpeg."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’output %@ non è supportato dalla build di ffmpeg inclusa."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31,6 +37,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포함된 ffmpeg 빌드에서는 %@ 출력을 지원하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A saída %@ não é suportada pela compilação do ffmpeg incluída."
           }
         },
         "zh-Hans" : {
@@ -67,6 +79,12 @@
             "value" : "La sortie au format %@ n’est pas prise en charge dans cet environnement."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’output %@ non è supportato in questo ambiente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -77,6 +95,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 환경에서는 %@ 출력을 지원하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A saída %@ não é suportada neste ambiente."
           }
         },
         "zh-Hans" : {
@@ -113,6 +137,12 @@
             "value" : "La sortie au format %@ n’est pas prise en charge sur cet appareil."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’output %@ non è supportato su questo dispositivo."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -123,6 +153,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 기기에서는 %@ 출력을 지원하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A saída %@ não é suportada neste dispositivo."
           }
         },
         "zh-Hans" : {
@@ -162,6 +198,12 @@
             "value" : "%1$lld convertis, %2$lld ignorés."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld convertiti, %lld saltati."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -172,6 +214,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld개 변환, %2$lld개 건너뜀."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld convertidos, %lld ignorados."
           }
         },
         "zh-Hans" : {
@@ -208,6 +256,12 @@
             "value" : "%lld fichiers"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld file"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -218,6 +272,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld개 파일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld arquivos"
           }
         },
         "zh-Hans" : {
@@ -254,6 +314,12 @@
             "value" : "%lld fichiers convertis."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld file convertiti."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -264,6 +330,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld개 파일 변환 완료."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld arquivos convertidos."
           }
         },
         "zh-Hans" : {
@@ -304,6 +376,12 @@
             "value" : "1 fichier"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 file"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -314,6 +392,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1개 파일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 arquivo"
           }
         },
         "zh-Hans" : {
@@ -350,6 +434,12 @@
             "value" : "1 fichier converti."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 file convertito."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -360,6 +450,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1개 파일 변환 완료."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 arquivo convertido."
           }
         },
         "zh-Hans" : {
@@ -424,6 +520,12 @@
             "value" : "Une conversion multimédia est en cours. Quitter maintenant l’arrêtera et supprimera les fichiers de sortie incomplets."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È in corso una conversione multimediale. Uscendo ora la conversione verrà interrotta e i file di output incompleti verranno eliminati."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -434,6 +536,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 미디어 변환이 진행 중입니다. 지금 종료하면 변환이 중단되고 완료되지 않은 출력 파일이 삭제됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma conversão de mídia está em andamento. Sair agora interromperá a conversão e descartará os arquivos de saída incompletos."
           }
         },
         "zh-Hans" : {
@@ -473,6 +581,12 @@
             "value" : "Échec de la conversion avec AVAssetExportSession."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione con AVAssetExportSession non riuscita."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -483,6 +597,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AVAssetExportSession 변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão com AVAssetExportSession."
           }
         },
         "zh-Hans" : {
@@ -519,6 +639,12 @@
             "value" : "AVFoundation ne peut pas ouvrir cette source et ffmpeg est introuvable."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation non riesce ad aprire questa sorgente e ffmpeg non è stato trovato."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -529,6 +655,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AVFoundation으로 이 소스를 열 수 없으며 ffmpeg를 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AVFoundation não conseguiu abrir esta origem e o ffmpeg não foi encontrado."
           }
         },
         "zh-Hans" : {
@@ -566,6 +698,12 @@
             "value" : "À propos"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informazioni"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -576,6 +714,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "정보"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre"
           }
         },
         "zh-Hans" : {
@@ -612,6 +756,12 @@
             "value" : "Ajouter des fichiers"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi file"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -622,6 +772,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일 추가"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar arquivos"
           }
         },
         "zh-Hans" : {
@@ -658,6 +814,12 @@
             "value" : "Analyse de la compatibilité de la source..."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi della compatibilità della sorgente..."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -668,6 +830,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "소스 호환성 분석 중..."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisando compatibilidade da origem..."
           }
         },
         "zh-Hans" : {
@@ -704,6 +872,12 @@
             "value" : "Image animée détectée."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immagine animata rilevata."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -714,6 +888,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "애니메이션 이미지가 감지되었습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem animada detectada."
           }
         },
         "zh-Hans" : {
@@ -750,6 +930,12 @@
             "value" : "La sortie animée nécessite ffmpeg pour le format sélectionné."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’output animato richiede ffmpeg per il formato selezionato."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -760,6 +946,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 포맷으로 애니메이션을 출력하려면 ffmpeg가 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A saída animada requer ffmpeg para o formato selecionado."
           }
         },
         "zh-Hans" : {
@@ -796,6 +988,12 @@
             "value" : "La sortie animée nécessite la prise en charge de ffmpeg pour ce format."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’output animato richiede il supporto di ffmpeg per questo formato."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -806,6 +1004,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 포맷의 애니메이션 출력에는 ffmpeg 지원이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A saída animada requer suporte do ffmpeg para este formato."
           }
         },
         "zh-Hans" : {
@@ -842,6 +1046,12 @@
             "value" : "App"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -852,6 +1062,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "앱"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
           }
         },
         "zh-Hans" : {
@@ -888,6 +1104,12 @@
             "value" : "Audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -898,6 +1120,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Áudio"
           }
         },
         "zh-Hans" : {
@@ -934,6 +1162,12 @@
             "value" : "Débit audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitrate audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -944,6 +1178,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 비트레이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxa de bits de áudio"
           }
         },
         "zh-Hans" : {
@@ -980,6 +1220,12 @@
             "value" : "Canaux audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canali audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -990,6 +1236,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 채널"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canais de áudio"
           }
         },
         "zh-Hans" : {
@@ -1026,6 +1278,12 @@
             "value" : "Encodeur audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codificatore audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1036,6 +1294,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 인코더"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codificador de áudio"
           }
         },
         "zh-Hans" : {
@@ -1072,6 +1336,12 @@
             "value" : "Format audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1082,6 +1352,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 포맷"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato de áudio"
           }
         },
         "zh-Hans" : {
@@ -1118,6 +1394,12 @@
             "value" : "Mode audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modalità audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1128,6 +1410,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 모드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de áudio"
           }
         },
         "zh-Hans" : {
@@ -1164,6 +1452,12 @@
             "value" : "La conversion audio nécessite ffmpeg, mais ffmpeg est introuvable."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conversione audio richiede ffmpeg, ma ffmpeg non è stato trovato."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1174,6 +1468,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 변환에는 ffmpeg가 필요하지만 ffmpeg를 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conversão de áudio requer ffmpeg, mas o ffmpeg não foi encontrado."
           }
         },
         "zh-Hans" : {
@@ -1210,6 +1510,12 @@
             "value" : "Automatique"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatico"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1220,6 +1526,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "자동"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automático"
           }
         },
         "zh-Hans" : {
@@ -1256,6 +1568,12 @@
             "value" : "L’espace disponible (%1$@) risque d’être insuffisant pour cette conversion (environ %2$@ requis). Libérez de l’espace et réessayez."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio disponibile (%@) potrebbe non essere sufficiente per questa conversione (stima richiesta: %@). Libera spazio e riprova."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1266,6 +1584,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용 가능한 저장 공간(%1$@)이 이번 변환에 부족할 수 있습니다(예상 필요 공간: %2$@). 공간을 확보한 뒤 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço disponível (%@) pode não ser suficiente para esta conversão (estimativa necessária: %@). Libere espaço e tente novamente."
           }
         },
         "zh-Hans" : {
@@ -1302,6 +1626,12 @@
             "value" : "Équilibrée"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilanciato"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1312,6 +1642,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "균형"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrado"
           }
         },
         "zh-Hans" : {
@@ -1348,6 +1684,12 @@
             "value" : "Équilibrée (6)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilanciato (6)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1358,6 +1700,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "균형 (6)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrado (6)"
           }
         },
         "zh-Hans" : {
@@ -1394,6 +1742,12 @@
             "value" : "Optimale"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migliore"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1404,6 +1758,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "최상"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melhor"
           }
         },
         "zh-Hans" : {
@@ -1440,6 +1800,12 @@
             "value" : "Optimale (100 %)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migliore (100%)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1450,6 +1816,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "최상 (100%)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melhor (100%)"
           }
         },
         "zh-Hans" : {
@@ -1486,6 +1858,12 @@
             "value" : "Débit binaire"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitrate"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1496,6 +1874,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비트레이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxa de bits"
           }
         },
         "zh-Hans" : {
@@ -1532,6 +1916,12 @@
             "value" : "Conçue pour une conversion multimédia locale rapide"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creato per una conversione multimediale locale veloce"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1542,6 +1932,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "빠른 로컬 미디어 변환을 위해 제작됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feito para conversão rápida de mídia local"
           }
         },
         "zh-Hans" : {
@@ -1578,6 +1974,12 @@
             "value" : "Conçue avec SwiftUI et FFmpeg"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realizzato con SwiftUI e FFmpeg"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1588,6 +1990,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SwiftUI 및 FFmpeg로 제작"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenvolvido com SwiftUI e FFmpeg"
           }
         },
         "zh-Hans" : {
@@ -1624,6 +2032,12 @@
             "value" : "Bibliothèques de codecs audio et vidéo intégrées"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Librerie di codec audio e video incluse"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1634,6 +2048,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포함된 오디오 및 비디오 코덱 라이브러리"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliotecas de codecs de áudio e vídeo incluídas"
           }
         },
         "zh-Hans" : {
@@ -1670,6 +2090,12 @@
             "value" : "Annuler"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulla"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1680,6 +2106,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
           }
         },
         "zh-Hans" : {
@@ -1723,6 +2155,12 @@
             "value" : "Importation impossible pendant la conversion"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile importare durante la conversione"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1733,6 +2171,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 중에는 가져올 수 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível importar durante a conversão"
           }
         },
         "zh-Hans" : {
@@ -1769,6 +2213,12 @@
             "value" : "Modifier"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1779,6 +2229,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변경"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterar"
           }
         },
         "zh-Hans" : {
@@ -1815,6 +2271,12 @@
             "value" : "Modifier le dossier de sortie"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia cartella di output"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1825,6 +2287,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "출력 폴더 변경"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterar pasta de saída"
           }
         },
         "zh-Hans" : {
@@ -1861,6 +2329,12 @@
             "value" : "Canaux"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canali"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1871,6 +2345,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "채널"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canais"
           }
         },
         "zh-Hans" : {
@@ -1907,6 +2387,12 @@
             "value" : "Choisir"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1917,6 +2403,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher"
           }
         },
         "zh-Hans" : {
@@ -1953,6 +2445,12 @@
             "value" : "Choisir le dossier"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli cartella"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1963,6 +2461,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "폴더 선택"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher pasta"
           }
         },
         "zh-Hans" : {
@@ -1999,6 +2503,12 @@
             "value" : "Choisir le dossier de sortie"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli cartella di output"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2009,6 +2519,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "출력 폴더 선택"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher pasta de saída"
           }
         },
         "zh-Hans" : {
@@ -2045,6 +2561,12 @@
             "value" : "Choisissez les fichiers multimédias à importer."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli i file multimediali da importare."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2055,6 +2577,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "가져올 미디어 파일을 선택합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha os arquivos de mídia para importar."
           }
         },
         "zh-Hans" : {
@@ -2091,6 +2619,12 @@
             "value" : "Vider la liste"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi tutti i file"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2101,6 +2635,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일 비우기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar arquivos"
           }
         },
         "zh-Hans" : {
@@ -2137,6 +2677,12 @@
             "value" : "Cliquez pour parcourir les fichiers à convertir."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai clic per sfogliare i file da convertire."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2147,6 +2693,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "클릭하여 변환할 파일을 선택하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique para procurar arquivos para converter."
           }
         },
         "zh-Hans" : {
@@ -2183,6 +2735,12 @@
             "value" : "Terminé"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completato"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2193,6 +2751,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "완료됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluído"
           }
         },
         "zh-Hans" : {
@@ -2229,6 +2793,12 @@
             "value" : "Confirmer"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conferma"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2239,6 +2809,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "확인"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar"
           }
         },
         "zh-Hans" : {
@@ -2275,6 +2851,12 @@
             "value" : "Contact"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contatto"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2285,6 +2867,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "연락처"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contato"
           }
         },
         "zh-Hans" : {
@@ -2328,6 +2916,12 @@
             "value" : "Continuer la conversion"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua conversione"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2338,6 +2932,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "계속 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar convertendo"
           }
         },
         "zh-Hans" : {
@@ -2381,6 +2981,12 @@
             "value" : "Échec de la conversion"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione non riuscita"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2391,6 +2997,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 실패"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão"
           }
         },
         "zh-Hans" : {
@@ -2427,6 +3039,12 @@
             "value" : "Conversion mise en pause par le système"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione messa in pausa dal sistema"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2437,6 +3055,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템에 의해 변환이 중단됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversão pausada pelo sistema"
           }
         },
         "zh-Hans" : {
@@ -2473,6 +3097,12 @@
             "value" : "Réglages de conversion"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostazioni di conversione"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2483,6 +3113,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 설정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurações de conversão"
           }
         },
         "zh-Hans" : {
@@ -2519,6 +3155,12 @@
             "value" : "Conversion annulée."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione annullata."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2529,6 +3171,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환이 취소되었습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversão cancelada."
           }
         },
         "zh-Hans" : {
@@ -2565,6 +3213,12 @@
             "value" : "Conversion terminée."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione completata."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2575,6 +3229,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환이 완료되었습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversão concluída."
           }
         },
         "zh-Hans" : {
@@ -2611,6 +3271,12 @@
             "value" : "Échec de la conversion en raison d’un problème d’autorisations. Vérifiez les autorisations du fichier source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione non riuscita a causa di problemi di autorizzazione dei file. Controlla i permessi del file di input."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2621,6 +3287,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일 권한 문제로 변환에 실패했습니다. 입력 파일의 권한을 확인해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conversão falhou devido a problemas de permissão de arquivo. Verifique as permissões do arquivo de entrada."
           }
         },
         "zh-Hans" : {
@@ -2657,6 +3329,12 @@
             "value" : "Échec de la conversion."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione non riuscita."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2667,6 +3345,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão."
           }
         },
         "zh-Hans" : {
@@ -2710,6 +3394,12 @@
             "value" : "Conversion en cours"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione in corso"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2720,6 +3410,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 진행 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversão em andamento"
           }
         },
         "zh-Hans" : {
@@ -2756,6 +3452,12 @@
             "value" : "Conversion en cours..."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione in corso..."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2766,6 +3468,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 중..."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversão em andamento..."
           }
         },
         "zh-Hans" : {
@@ -2802,6 +3510,12 @@
             "value" : "Progression de la conversion"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avanzamento della conversione"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2812,6 +3526,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 진행률"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progresso da conversão"
           }
         },
         "zh-Hans" : {
@@ -2848,6 +3568,12 @@
             "value" : "Convertir ${inputFiles} en ${outputFormat}"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti ${inputFiles} in ${outputFormat}"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2858,6 +3584,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${inputFiles}을(를) ${outputFormat}(으)로 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter ${inputFiles} para ${outputFormat}"
           }
         },
         "zh-Hans" : {
@@ -2894,6 +3626,12 @@
             "value" : "Convertir l’audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2904,6 +3642,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter áudio"
           }
         },
         "zh-Hans" : {
@@ -2940,6 +3684,12 @@
             "value" : "Convertir l’image"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti immagine"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2950,6 +3700,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter imagem"
           }
         },
         "zh-Hans" : {
@@ -2986,6 +3742,12 @@
             "value" : "Convertir la vidéo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti video"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2996,6 +3758,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter vídeo"
           }
         },
         "zh-Hans" : {
@@ -3032,6 +3800,12 @@
             "value" : "Convertir en 4K"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti in 4K"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3042,6 +3816,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "4K로 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter em 4K"
           }
         },
         "zh-Hans" : {
@@ -3078,6 +3858,12 @@
             "value" : "Conversion en %@"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione in %@"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3088,6 +3874,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 변환 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertendo para %@"
           }
         },
         "zh-Hans" : {
@@ -3124,6 +3916,12 @@
             "value" : "Conversion de l’image"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3134,6 +3932,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지 변환 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertendo imagem"
           }
         },
         "zh-Hans" : {
@@ -3170,6 +3974,12 @@
             "value" : "Conversion de la vidéo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione video"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3180,6 +3990,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 변환 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertendo vídeo"
           }
         },
         "zh-Hans" : {
@@ -3216,6 +4032,12 @@
             "value" : "Conversion du fichier %lld/%lld..."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione file %lld/%lld..."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3226,6 +4048,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일 변환 중 (%lld/%lld)..."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertendo arquivo %lld/%lld..."
           }
         },
         "zh-Hans" : {
@@ -3262,6 +4090,12 @@
             "value" : "Conversion en cours, %lld %%"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione, %lld%%"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3272,6 +4106,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 중, %lld%%"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertendo, %lld%%"
           }
         },
         "zh-Hans" : {
@@ -3308,6 +4148,12 @@
             "value" : "Convertit un ou plusieurs fichiers image dans un autre format avec MyConverter."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converte uno o più file immagine in un altro formato usando MyConverter."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3318,6 +4164,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MyConverter를 사용하여 하나 이상의 이미지 파일을 다른 포맷으로 변환합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converte um ou mais arquivos de imagem para outro formato usando o MyConverter."
           }
         },
         "zh-Hans" : {
@@ -3354,6 +4206,12 @@
             "value" : "Convertit un ou plusieurs fichiers vidéo dans un autre format avec MyConverter."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converte uno o più file video in un altro formato usando MyConverter."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3364,6 +4222,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MyConverter를 사용하여 하나 이상의 비디오 파일을 다른 포맷으로 변환합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converte um ou mais arquivos de vídeo para outro formato usando o MyConverter."
           }
         },
         "zh-Hans" : {
@@ -3400,6 +4264,12 @@
             "value" : "Convertit ou extrait l’audio d’un ou plusieurs fichiers multimédias avec MyConverter."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converte o estrae l’audio da uno o più file multimediali usando MyConverter."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3410,6 +4280,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MyConverter를 사용하여 하나 이상의 미디어 파일에서 오디오를 변환하거나 추출합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converte ou extrai áudio de um ou mais arquivos de mídia usando o MyConverter."
           }
         },
         "zh-Hans" : {
@@ -3446,6 +4322,12 @@
             "value" : "Impossible de créer la session de conversion."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile creare la sessione di conversione."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3456,6 +4338,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 세션을 생성할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível criar a sessão de conversão."
           }
         },
         "zh-Hans" : {
@@ -3492,6 +4380,12 @@
             "value" : "Impossible d’analyser le fichier image source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile analizzare il file immagine di input."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3502,6 +4396,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "입력 이미지 파일을 분석할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível analisar o arquivo de imagem de entrada."
           }
         },
         "zh-Hans" : {
@@ -3538,6 +4438,12 @@
             "value" : "Impossible d’analyser le fichier vidéo source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile analizzare il file video di input."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3548,6 +4454,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "입력 비디오 파일을 분석할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível analisar o arquivo de vídeo de entrada."
           }
         },
         "zh-Hans" : {
@@ -3584,6 +4496,12 @@
             "value" : "Personnalisé"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizzato"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3594,6 +4512,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용자 지정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizado"
           }
         },
         "zh-Hans" : {
@@ -3630,6 +4554,12 @@
             "value" : "Kbps personnalisés (ex. 5000)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kbps personalizzati (es. 5000)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3640,6 +4570,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용자 지정 Kbps (예: 5000)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kbps personalizado (ex.: 5000)"
           }
         },
         "zh-Hans" : {
@@ -3676,6 +4612,12 @@
             "value" : "Débit vidéo personnalisé"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitrate video personalizzato"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3686,6 +4628,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용자 지정 비디오 비트레이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxa de bits de vídeo personalizada"
           }
         },
         "zh-Hans" : {
@@ -3722,6 +4670,12 @@
             "value" : "Le débit vidéo personnalisé doit être un entier supérieur à 1 (Kbps)."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il bitrate video personalizzato deve essere un numero intero maggiore di 1 (Kbps)."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3732,6 +4686,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용자 지정 비디오 비트레이트는 1보다 큰 정수(Kbps)여야 합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A taxa de bits de vídeo personalizada deve ser um número inteiro maior que 1 (Kbps)."
           }
         },
         "zh-Hans" : {
@@ -3768,6 +4728,12 @@
             "value" : "Développeur"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sviluppatore"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3778,6 +4744,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "개발자"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenvolvedor"
           }
         },
         "zh-Hans" : {
@@ -3814,6 +4786,12 @@
             "value" : "Informations sur le développeur, contact et licences."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dettagli sullo sviluppatore, contatti e informazioni sulle licenze."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3824,6 +4802,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "개발자 정보, 연락처 및 라이선스 안내"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalhes do desenvolvedor, contato e informações de licença."
           }
         },
         "zh-Hans" : {
@@ -3860,6 +4844,12 @@
             "value" : "Terminé"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fine"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3870,6 +4860,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "완료"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluído"
           }
         },
         "zh-Hans" : {
@@ -3906,6 +4902,12 @@
             "value" : "Glissez pour réorganiser ou déposez d’autres fichiers ici."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina per riordinare o rilascia altri file qui."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3916,6 +4918,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "드래그하여 순서를 바꾸거나 파일을 더 놓으세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arraste para reordenar ou solte mais arquivos aqui."
           }
         },
         "zh-Hans" : {
@@ -3952,6 +4960,12 @@
             "value" : "Déposez vos fichiers ici"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina i file qui"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3962,6 +4976,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "여기에 파일을 놓으세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte os arquivos aqui"
           }
         },
         "zh-Hans" : {
@@ -3998,6 +5018,12 @@
             "value" : "Déposez des fichiers ici ou cliquez n’importe où dans cette zone pour parcourir."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina i file qui o fai clic in un punto qualsiasi di quest’area per sfogliare."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4008,6 +5034,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일을 여기로 끌어다 놓거나 이 영역을 클릭해 선택하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte os arquivos aqui ou clique em qualquer lugar desta área para procurar."
           }
         },
         "zh-Hans" : {
@@ -4044,6 +5076,12 @@
             "value" : "Déposez des fichiers ici ou touchez le bouton ci-dessus pour parcourir."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina i file qui o tocca il pulsante in alto per sfogliare."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4054,6 +5092,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일을 여기로 끌어다 놓거나 위 버튼을 탭해 선택하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte os arquivos aqui ou toque no botão acima para procurar."
           }
         },
         "zh-Hans" : {
@@ -4090,6 +5134,12 @@
             "value" : "Relâchez pour importer"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rilascia per importare"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4100,6 +5150,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "놓아서 가져오기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte para importar"
           }
         },
         "zh-Hans" : {
@@ -4136,6 +5192,12 @@
             "value" : "Extraire l’audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4146,6 +5208,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 추출"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair áudio"
           }
         },
         "zh-Hans" : {
@@ -4182,6 +5250,12 @@
             "value" : "Extraire l’audio de ${inputFiles} au format ${outputFormat}"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai audio da ${inputFiles} come ${outputFormat}"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4192,6 +5266,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${inputFiles}에서 오디오를 ${outputFormat}(으)로 추출"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair áudio de ${inputFiles} como ${outputFormat}"
           }
         },
         "zh-Hans" : {
@@ -4228,6 +5308,12 @@
             "value" : "Extraction de l’audio"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrazione audio"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4238,6 +5324,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 추출 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraindo áudio"
           }
         },
         "zh-Hans" : {
@@ -4277,6 +5369,12 @@
             "value" : "Projet FFmpeg"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progetto FFmpeg"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4287,6 +5385,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg 프로젝트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projeto FFmpeg"
           }
         },
         "zh-Hans" : {
@@ -4323,6 +5427,12 @@
             "value" : "Échec de la conversion FFmpeg."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione FFmpeg non riuscita."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4333,6 +5443,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg 변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão do FFmpeg."
           }
         },
         "zh-Hans" : {
@@ -4369,6 +5485,12 @@
             "value" : "Échec de la conversion d’image FFmpeg (code %d)."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine FFmpeg non riuscita (uscita %d)."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4379,6 +5501,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão de imagem do FFmpeg (saída %d)."
           }
         },
         "zh-Hans" : {
@@ -4415,6 +5543,12 @@
             "value" : "Échec de la conversion d’image FFmpeg (code %d) : %@"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine FFmpeg non riuscita (uscita %d): %@"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4425,6 +5559,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d): %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão de imagem do FFmpeg (saída %d): %@"
           }
         },
         "zh-Hans" : {
@@ -4461,6 +5601,12 @@
             "value" : "Échec de la conversion d’image FFmpeg."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine FFmpeg non riuscita."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4471,6 +5617,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg 이미지 변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão de imagem do FFmpeg."
           }
         },
         "zh-Hans" : {
@@ -4510,6 +5662,12 @@
             "value" : "Paquet FFmpeg-iOS"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto FFmpeg-iOS"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4520,6 +5678,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg-iOS 패키지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote FFmpeg-iOS"
           }
         },
         "zh-Hans" : {
@@ -4556,6 +5720,12 @@
             "value" : "Paquet FFmpeg-iOS-Support"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto FFmpeg-iOS-Support"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4566,6 +5736,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FFmpeg-iOS-Support 패키지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote FFmpeg-iOS-Support"
           }
         },
         "zh-Hans" : {
@@ -4603,6 +5779,12 @@
             "value" : "Impossible d’encoder l’image avec les réglages sélectionnés."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile codificare l’immagine con le impostazioni selezionate."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4613,6 +5795,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 설정으로 이미지를 인코딩하지 못했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao codificar a imagem com as configurações selecionadas."
           }
         },
         "zh-Hans" : {
@@ -4649,6 +5837,12 @@
             "value" : "Impossible de lire les fichiers source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i file di input."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4659,6 +5853,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "입력 파일을 읽지 못했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao ler os arquivos de entrada."
           }
         },
         "zh-Hans" : {
@@ -4695,6 +5895,12 @@
             "value" : "Impossible de lire le fichier image source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere il file immagine di input."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4705,6 +5911,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "입력 이미지 파일을 읽지 못했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao ler o arquivo de imagem de entrada."
           }
         },
         "zh-Hans" : {
@@ -4741,6 +5953,12 @@
             "value" : "Impossible d’enregistrer le fichier de sortie. Vérifiez les autorisations de stockage de l’app."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile salvare il file di output. Controlla i permessi di archiviazione dell’app."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4751,6 +5969,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "출력 파일을 저장하지 못했습니다. 앱의 저장소 권한을 확인해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao salvar o arquivo de saída. Verifique as permissões de armazenamento do app."
           }
         },
         "zh-Hans" : {
@@ -4787,6 +6011,12 @@
             "value" : "La plus rapide (1)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più veloce (1)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4797,6 +6027,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "가장 빠름 (1)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais rápido (1)"
           }
         },
         "zh-Hans" : {
@@ -4839,6 +6075,12 @@
             "value" : "Fichier %1$lld/%2$lld · %3$lld%%"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File %1$lld/%2$lld · %3$lld%%"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4849,6 +6091,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일 %1$lld/%2$lld · %3$lld%%"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo %1$lld/%2$lld · %3$lld%%"
           }
         },
         "zh-Hans" : {
@@ -4885,6 +6133,12 @@
             "value" : "Fichiers"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4895,6 +6149,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos"
           }
         },
         "zh-Hans" : {
@@ -4938,6 +6198,12 @@
             "value" : "Terminez ou annulez la conversion en cours avant d’importer les fichiers partagés."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completa o annulla la conversione attiva prima di importare i file condivisi."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4948,6 +6214,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "공유된 파일을 가져오기 전에 진행 중인 변환을 완료하거나 취소하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conclua ou cancele a conversão ativa antes de importar arquivos compartilhados."
           }
         },
         "zh-Hans" : {
@@ -4984,6 +6256,12 @@
             "value" : "Format"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4994,6 +6272,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포맷"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato"
           }
         },
         "zh-Hans" : {
@@ -5030,6 +6314,12 @@
             "value" : "Fréquence d’images"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frequenza fotogrammi"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5040,6 +6330,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "프레임률"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxa de quadros"
           }
         },
         "zh-Hans" : {
@@ -5077,6 +6373,12 @@
             "value" : "Vitesse GIF"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocità GIF"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5087,6 +6389,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GIF 배속"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade do GIF"
           }
         },
         "zh-Hans" : {
@@ -5123,6 +6431,12 @@
             "value" : "Texte de la licence GNU LGPL v2.1"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testo GNU LGPL v2.1"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5133,6 +6447,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GNU LGPL v2.1 전문"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto da GNU LGPL v2.1"
           }
         },
         "zh-Hans" : {
@@ -5169,6 +6489,12 @@
             "value" : "L’encodage matériel H.264(GPU) ne prend pas en charge la résolution d’origine de cette vidéo. Passer à H.265(GPU) ou convertir en 4K (3840×2160) ?"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La codifica hardware H.264(GPU) non supporta la risoluzione originale di questo video. Passare a H.265(GPU) o convertire in 4K (3840×2160)?"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5179,6 +6505,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "H.264(GPU) 하드웨어 인코딩은 이 비디오의 원본 해상도를 지원하지 않습니다. H.265(GPU)로 전환하거나 4K(3840×2160)로 변환할까요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A codificação por hardware H.264(GPU) não suporta a resolução original deste vídeo. Alternar para H.265(GPU) ou converter em 4K (3840×2160)?"
           }
         },
         "zh-Hans" : {
@@ -5216,6 +6548,12 @@
             "value" : "Élevée"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alta"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5226,6 +6564,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "높음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alta"
           }
         },
         "zh-Hans" : {
@@ -5262,6 +6606,12 @@
             "value" : "Élevée (90 %)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alta (90%)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5272,6 +6622,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "높음 (90%)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alta (90%)"
           }
         },
         "zh-Hans" : {
@@ -5308,6 +6664,12 @@
             "value" : "Image"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immagine"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5318,6 +6680,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem"
           }
         },
         "zh-Hans" : {
@@ -5354,6 +6722,12 @@
             "value" : "Fichiers image"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File immagine"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5364,6 +6738,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지 파일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos de imagem"
           }
         },
         "zh-Hans" : {
@@ -5400,6 +6780,12 @@
             "value" : "Format d’image"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato immagine"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5410,6 +6796,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지 포맷"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato de imagem"
           }
         },
         "zh-Hans" : {
@@ -5446,6 +6838,12 @@
             "value" : "Qualité d’image"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualità immagine"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5456,6 +6854,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지 품질"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualidade da imagem"
           }
         },
         "zh-Hans" : {
@@ -5492,6 +6896,12 @@
             "value" : "Échec de la conversion de l’image."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine non riuscita."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5502,6 +6912,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지 변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão da imagem."
           }
         },
         "zh-Hans" : {
@@ -5538,6 +6954,12 @@
             "value" : "ImageIO n’a pas pu lire les métadonnées de l’image. La conversion utilisera ffmpeg."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i metadati dell’immagine con ImageIO. La conversione utilizzerà ffmpeg."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5548,6 +6970,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ImageIO에서 이미지 메타데이터를 읽을 수 없어 ffmpeg로 변환을 진행합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os metadados da imagem pelo ImageIO. A conversão usará o ffmpeg."
           }
         },
         "zh-Hans" : {
@@ -5584,6 +7012,12 @@
             "value" : "La sortie d’image n’est pas prise en charge par la version intégrée de ffmpeg."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’output di immagini non è supportato dalla build di ffmpeg inclusa."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5594,6 +7028,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포함된 ffmpeg 빌드에서는 이미지 출력을 지원하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A saída de imagem não é suportada pela compilação do ffmpeg incluída."
           }
         },
         "zh-Hans" : {
@@ -5630,6 +7070,12 @@
             "value" : "La sortie d’image n’est pas prise en charge dans cet environnement."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’output di immagini non è supportato in questo ambiente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5640,6 +7086,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 환경에서는 이미지 출력을 지원하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A saída de imagem não é suportada neste ambiente."
           }
         },
         "zh-Hans" : {
@@ -5676,6 +7128,12 @@
             "value" : "Importez des fichiers pour commencer."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa file per iniziare."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5686,6 +7144,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시작하려면 파일을 가져오세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importe arquivos para começar."
           }
         },
         "zh-Hans" : {
@@ -5722,6 +7186,12 @@
             "value" : "Importez des fichiers pour afficher les réglages de conversion compatibles."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa file per sbloccare le impostazioni di conversione compatibili."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5732,6 +7202,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일을 가져오면 호환되는 변환 설정이 표시됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importe arquivos para desbloquear as configurações de conversão compatíveis."
           }
         },
         "zh-Hans" : {
@@ -5768,6 +7244,12 @@
             "value" : "Les dimensions de l’image source ne sont pas valides."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’immagine di input ha dimensioni non valide."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5778,6 +7260,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "입력 이미지의 크기가 올바르지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A imagem de entrada tem dimensões inválidas."
           }
         },
         "zh-Hans" : {
@@ -5815,6 +7303,12 @@
             "value" : "Projet LAME (LGPL)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progetto LAME (LGPL)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5825,6 +7319,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "LAME 프로젝트 (LGPL)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projeto LAME (LGPL)"
           }
         },
         "zh-Hans" : {
@@ -5861,6 +7361,12 @@
             "value" : "Licence"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenza"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5871,6 +7377,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "라이선스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licença"
           }
         },
         "zh-Hans" : {
@@ -5907,6 +7419,12 @@
             "value" : "Licence : GNU Lesser General Public License v2.1 ou ultérieure."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenza: GNU Lesser General Public License v2.1 o successiva."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5917,6 +7435,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "라이선스: GNU 약소 일반 공중 사용 허가서(LGPL) v2.1 이상."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licença: GNU Lesser General Public License v2.1 ou posterior."
           }
         },
         "zh-Hans" : {
@@ -5953,6 +7477,12 @@
             "value" : "Licences : GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia) et WTFPL (zimg)."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenze: GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia) e WTFPL (zimg)."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5963,6 +7493,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "라이선스: GNU LGPL v2+(LAME), BSD 2-Clause / 3-Clause(Xiph, WebM, VideoLAN, AOMedia) 및 WTFPL(zimg)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenças: GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia) e WTFPL (zimg)."
           }
         },
         "zh-Hans" : {
@@ -5999,6 +7535,12 @@
             "value" : "Faible (60 %)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bassa (60%)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6009,6 +7551,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "낮음 (60%)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixa (60%)"
           }
         },
         "zh-Hans" : {
@@ -6050,6 +7598,12 @@
             "value" : "Médias"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6060,6 +7614,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "미디어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mídia"
           }
         },
         "zh-Hans" : {
@@ -6096,6 +7656,12 @@
             "value" : "Fichiers multimédias"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File multimediali"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6106,6 +7672,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "미디어 파일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos de mídia"
           }
         },
         "zh-Hans" : {
@@ -6142,6 +7714,12 @@
             "value" : "Moyenne (75 %)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media (75%)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6152,6 +7730,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "중간 (75%)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Média (75%)"
           }
         },
         "zh-Hans" : {
@@ -6188,6 +7772,12 @@
             "value" : "Mono"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mono"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6198,6 +7788,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "모노"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mono"
           }
         },
         "zh-Hans" : {
@@ -6237,6 +7833,12 @@
             "value" : "Aucune piste audio trouvée dans cette source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna traccia audio trovata in questa sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6247,6 +7849,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 소스에서 오디오 트랙을 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma faixa de áudio encontrada nesta origem."
           }
         },
         "zh-Hans" : {
@@ -6290,6 +7898,12 @@
             "value" : "Aucun format de sortie audio commun n’est disponible pour les fichiers sélectionnés."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun formato di output audio comune disponibile per i file selezionati."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6300,6 +7914,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 파일들에 공통으로 사용할 수 있는 오디오 출력 포맷이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum formato de saída de áudio comum está disponível para os arquivos selecionados."
           }
         },
         "zh-Hans" : {
@@ -6343,6 +7963,12 @@
             "value" : "Aucun conteneur de sortie commun n’est disponible pour les fichiers sélectionnés."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun contenitore di output comune disponibile per i file selezionati."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6353,6 +7979,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 파일들에 공통으로 사용할 수 있는 출력 컨테이너가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum contêiner de saída comum está disponível para os arquivos selecionados."
           }
         },
         "zh-Hans" : {
@@ -6396,6 +8028,12 @@
             "value" : "Aucun format de sortie commun n’est disponible pour les fichiers sélectionnés."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun formato di output comune disponibile per i file selezionati."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6406,6 +8044,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 파일들에 공통으로 사용할 수 있는 출력 포맷이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum formato de saída comum está disponível para os arquivos selecionados."
           }
         },
         "zh-Hans" : {
@@ -6442,6 +8086,12 @@
             "value" : "Aucun format de sortie audio compatible n’est disponible avec cette version de ffmpeg."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun formato di output audio compatibile disponibile con la build di ffmpeg corrente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6452,6 +8102,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 ffmpeg 빌드에서 사용할 수 있는 호환 오디오 출력 포맷이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum formato de saída de áudio compatível está disponível na compilação atual do ffmpeg."
           }
         },
         "zh-Hans" : {
@@ -6488,6 +8144,12 @@
             "value" : "Aucun préréglage d’exportation compatible trouvé dans AVFoundation."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun preset di esportazione compatibile trovato in AVFoundation."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6498,6 +8160,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AVFoundation에서 호환되는 내보내기 프리셋을 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma predefinição de exportação compatível encontrada no AVFoundation."
           }
         },
         "zh-Hans" : {
@@ -6534,6 +8202,12 @@
             "value" : "Aucun conteneur de sortie compatible n’est disponible pour cette source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun contenitore di output compatibile disponibile per questa sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6544,6 +8218,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 소스에서 사용할 수 있는 호환 출력 컨테이너가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum contêiner de saída compatível está disponível para esta origem."
           }
         },
         "zh-Hans" : {
@@ -6580,6 +8260,12 @@
             "value" : "Aucun format de sortie compatible n’est disponible sur ce système."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun formato di output compatibile disponibile su questo sistema."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6590,6 +8276,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 시스템에서 사용할 수 있는 호환 출력 포맷이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum formato de saída compatível está disponível neste sistema."
           }
         },
         "zh-Hans" : {
@@ -6626,6 +8318,12 @@
             "value" : "Aucun format de sortie pris en charge par ffmpeg n’est disponible pour cette source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun formato di output supportato da ffmpeg disponibile per questa sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6636,6 +8334,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 소스에서 사용할 수 있는 ffmpeg 지원 출력 포맷이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum formato de saída suportado pelo ffmpeg está disponível para esta origem."
           }
         },
         "zh-Hans" : {
@@ -6672,6 +8376,12 @@
             "value" : "Aucun fichier n’a été converti."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun file convertito."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6682,6 +8392,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환된 파일이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum arquivo foi convertido."
           }
         },
         "zh-Hans" : {
@@ -6718,6 +8434,12 @@
             "value" : "Aucun dossier sélectionné"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna cartella selezionata"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6728,6 +8450,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택된 폴더 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma pasta selecionada"
           }
         },
         "zh-Hans" : {
@@ -6764,6 +8492,12 @@
             "value" : "Aucune image trouvée dans le fichier source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun fotogramma immagine trovato nel file sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6774,6 +8508,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "소스 파일에서 이미지 프레임을 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum quadro de imagem encontrado no arquivo de origem."
           }
         },
         "zh-Hans" : {
@@ -6810,6 +8550,12 @@
             "value" : "Aucune piste audio lisible trouvée dans cette source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna traccia audio leggibile trovata in questa sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6820,6 +8566,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 소스에서 읽을 수 있는 오디오 트랙을 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma faixa de áudio legível encontrada nesta origem."
           }
         },
         "zh-Hans" : {
@@ -6856,6 +8608,12 @@
             "value" : "Aucune piste vidéo lisible trouvée dans cette source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna traccia video leggibile trovata in questa sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6866,6 +8624,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 소스에서 읽을 수 있는 비디오 트랙을 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma faixa de vídeo legível encontrada nesta origem."
           }
         },
         "zh-Hans" : {
@@ -6902,6 +8666,12 @@
             "value" : "Aucune piste vidéo trouvée dans cette source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna traccia video trovata in questa sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6912,6 +8682,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 소스에서 비디오 트랙을 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma faixa de vídeo encontrada nesta origem."
           }
         },
         "zh-Hans" : {
@@ -6948,6 +8724,12 @@
             "value" : "Aucune piste vidéo trouvée."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna traccia video trovata."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6958,6 +8740,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 트랙을 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma faixa de vídeo encontrada."
           }
         },
         "zh-Hans" : {
@@ -6994,6 +8782,12 @@
             "value" : "Aucune piste vidéo ou audio trouvée."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna traccia video/audio trovata."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7004,6 +8798,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 또는 오디오 트랙을 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma faixa de vídeo/áudio encontrada."
           }
         },
         "zh-Hans" : {
@@ -7047,6 +8847,12 @@
             "value" : "Aucun des fichiers partagés n’est pris en charge pour la conversion."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno dei file condivisi è supportato per la conversione."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7057,6 +8863,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "공유된 파일 중 변환을 지원하는 항목이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dos arquivos compartilhados é suportado para conversão."
           }
         },
         "zh-Hans" : {
@@ -7093,6 +8905,12 @@
             "value" : "Espace de stockage insuffisant"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spazio di archiviazione insufficiente"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7103,6 +8921,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "저장 공간 부족"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaço de armazenamento insuficiente"
           }
         },
         "zh-Hans" : {
@@ -7139,6 +8963,12 @@
             "value" : "Espace de stockage insuffisant pour enregistrer le fichier converti."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spazio di archiviazione insufficiente per salvare il file convertito."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7149,6 +8979,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환된 파일을 저장할 공간이 부족합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaço de armazenamento insuficiente para salvar o arquivo convertido."
           }
         },
         "zh-Hans" : {
@@ -7185,6 +9021,12 @@
             "value" : "OK"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7195,6 +9037,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "확인"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         },
         "zh-Hans" : {
@@ -7231,6 +9079,12 @@
             "value" : "Ouvrir"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7241,6 +9095,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir"
           }
         },
         "zh-Hans" : {
@@ -7277,6 +9137,12 @@
             "value" : "Licences open source"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenze open source"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7287,6 +9153,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오픈소스 라이선스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenças de código aberto"
           }
         },
         "zh-Hans" : {
@@ -7323,6 +9195,12 @@
             "value" : "Ouvre le sélecteur de fichiers pour ajouter des fichiers multimédias."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre un selettore di file per aggiungere file multimediali."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7333,6 +9211,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "미디어 파일을 추가할 파일 선택기를 엽니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre um seletor de arquivos para adicionar arquivos de mídia."
           }
         },
         "zh-Hans" : {
@@ -7369,6 +9253,12 @@
             "value" : "Ouvre le fichier converti dans son app par défaut."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre il file convertito nella sua app predefinita."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7379,6 +9269,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환된 파일을 기본 앱으로 엽니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre o arquivo convertido no app padrão."
           }
         },
         "zh-Hans" : {
@@ -7415,6 +9311,12 @@
             "value" : "Ouvre le dossier du fichier converti dans l’app Fichiers."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre la cartella del file convertito nell’app File."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7425,6 +9327,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환된 파일이 저장된 폴더를 파일 앱에서 엽니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre a pasta do arquivo convertido no app Arquivos."
           }
         },
         "zh-Hans" : {
@@ -7461,6 +9369,12 @@
             "value" : "Ouvre votre app de messagerie par défaut."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre la tua app di posta predefinita."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7471,6 +9385,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "기본 메일 앱을 엽니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre seu app de e-mail padrão."
           }
         },
         "zh-Hans" : {
@@ -7508,6 +9428,12 @@
             "value" : "Original"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7518,6 +9444,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "원본"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original"
           }
         },
         "zh-Hans" : {
@@ -7554,6 +9486,12 @@
             "value" : "Résolution d’origine non prise en charge"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risoluzione originale non supportata"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7564,6 +9502,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "원본 해상도 미지원"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolução original não suportada"
           }
         },
         "zh-Hans" : {
@@ -7600,6 +9544,12 @@
             "value" : "Dossier de sortie"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartella di output"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7610,6 +9560,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "출력 폴더"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasta de saída"
           }
         },
         "zh-Hans" : {
@@ -7646,6 +9602,12 @@
             "value" : "Format de sortie"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato di output"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7656,6 +9618,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "출력 포맷"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato de saída"
           }
         },
         "zh-Hans" : {
@@ -7692,6 +9660,12 @@
             "value" : "Cette sortie n’est pas prise en charge sur cet appareil."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’output non è supportato su questo dispositivo."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7702,6 +9676,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 기기에서는 해당 출력을 지원하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A saída não é suportada neste dispositivo."
           }
         },
         "zh-Hans" : {
@@ -7739,6 +9719,12 @@
             "value" : "Compression PNG"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressione PNG"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7749,6 +9735,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PNG 압축"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressão PNG"
           }
         },
         "zh-Hans" : {
@@ -7785,6 +9777,12 @@
             "value" : "En attente"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In attesa"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7795,6 +9793,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "대기 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendente"
           }
         },
         "zh-Hans" : {
@@ -7831,6 +9835,12 @@
             "value" : "Outil multimédia personnel"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strumento multimediale personale"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7841,6 +9851,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "개인용 미디어 변환 도구"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ferramenta pessoal de mídia"
           }
         },
         "zh-Hans" : {
@@ -7877,6 +9893,12 @@
             "value" : "Photothèque"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libreria foto"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7887,6 +9909,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사진 보관함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fototeca"
           }
         },
         "zh-Hans" : {
@@ -7923,6 +9951,12 @@
             "value" : "Vitesse de lecture"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocità di riproduzione"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7933,6 +9967,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "재생 속도"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade de reprodução"
           }
         },
         "zh-Hans" : {
@@ -7969,6 +10009,12 @@
             "value" : "Veuillez saisir un entier supérieur à 1 pour le débit personnalisé (Kbps)."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci un numero intero maggiore di 1 per il bitrate personalizzato (Kbps)."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7979,6 +10025,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용자 지정 비트레이트(Kbps)에 1보다 큰 정수를 입력하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insira um número inteiro maior que 1 para a Taxa de bits personalizada (Kbps)."
           }
         },
         "zh-Hans" : {
@@ -8015,6 +10067,12 @@
             "value" : "Conserver l’animation"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantieni animazione"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8025,6 +10083,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "애니메이션 유지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preservar animação"
           }
         },
         "zh-Hans" : {
@@ -8061,6 +10125,12 @@
             "value" : "Qualité"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualità"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8071,6 +10141,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "품질"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualidade"
           }
         },
         "zh-Hans" : {
@@ -8114,6 +10190,12 @@
             "value" : "Quitter quand même"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esci comunque"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8124,6 +10206,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "그래도 종료"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sair mesmo assim"
           }
         },
         "zh-Hans" : {
@@ -8160,6 +10248,12 @@
             "value" : "Prêt"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8170,6 +10264,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "준비됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto"
           }
         },
         "zh-Hans" : {
@@ -8206,6 +10306,12 @@
             "value" : "Relâchez pour ajouter des fichiers"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rilascia per aggiungere file"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8216,6 +10322,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "놓아서 파일 추가"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte para adicionar arquivos"
           }
         },
         "zh-Hans" : {
@@ -8252,6 +10364,12 @@
             "value" : "Relâchez pour ajouter les fichiers à cette file d’attente"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rilascia per aggiungere i file a questa coda"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8262,6 +10380,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "놓으면 변환 대기열에 파일이 추가됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte para adicionar os arquivos a esta fila"
           }
         },
         "zh-Hans" : {
@@ -8298,6 +10422,12 @@
             "value" : "Relâchez pour ajouter les fichiers à cette file d’attente."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rilascia per aggiungere i file a questa coda."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8308,6 +10438,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "놓으면 변환 대기열에 파일이 추가됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte para adicionar os arquivos a esta fila."
           }
         },
         "zh-Hans" : {
@@ -8344,6 +10480,12 @@
             "value" : "Supprimer le fichier"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi file"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8354,6 +10496,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일 제거"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover arquivo"
           }
         },
         "zh-Hans" : {
@@ -8390,6 +10538,12 @@
             "value" : "Supprime tous les fichiers de la file de conversion."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuove tutti i file dalla coda di conversione."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8400,6 +10554,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 대기열에서 모든 파일을 제거합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove todos os arquivos da fila de conversão."
           }
         },
         "zh-Hans" : {
@@ -8436,6 +10596,12 @@
             "value" : "Supprime ce fichier de la file de conversion."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuove questo file dalla coda di conversione."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8446,6 +10612,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 파일을 변환 대기열에서 제거합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove este arquivo da fila de conversão."
           }
         },
         "zh-Hans" : {
@@ -8482,6 +10654,12 @@
             "value" : "Résolution"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risoluzione"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8492,6 +10670,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "해상도"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolução"
           }
         },
         "zh-Hans" : {
@@ -8528,6 +10712,12 @@
             "value" : "Affiche le fichier converti dans le Finder."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra il file convertito nel Finder."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8538,6 +10728,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환된 파일을 Finder에서 표시합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra o arquivo convertido no Finder."
           }
         },
         "zh-Hans" : {
@@ -8574,6 +10770,12 @@
             "value" : "Fréquence d’échantillonnage"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frequenza di campionamento"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8584,6 +10786,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "샘플 레이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxa de amostragem"
           }
         },
         "zh-Hans" : {
@@ -8621,6 +10829,12 @@
             "value" : "Enregistré"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8631,6 +10845,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "저장됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo"
           }
         },
         "zh-Hans" : {
@@ -8667,6 +10887,12 @@
             "value" : "Sélectionnez un dossier de sortie dans Réglages de conversion ou choisissez-en un après avoir cliqué sur Démarrer."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona una cartella di output nelle Impostazioni di conversione oppure scegline una dopo aver premuto Avvia."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8677,6 +10903,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환 설정에서 출력 폴더를 선택하거나, 시작을 누른 뒤 선택하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione uma pasta de saída nas Configurações de conversão ou escolha uma após pressionar Iniciar."
           }
         },
         "zh-Hans" : {
@@ -8713,6 +10945,12 @@
             "value" : "Sélectionnez le dossier où enregistrer les fichiers convertis. Ils seront enregistrés uniquement dans ce dossier avec leurs noms d’origine."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona la cartella in cui salvare i file convertiti. I file convertiti verranno salvati solo in questa cartella mantenendo i nomi originali."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8723,6 +10961,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환된 파일이 저장될 폴더를 선택하세요. 변환된 결과물은 원본 파일 이름으로 이 폴더에만 저장됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione a pasta onde os arquivos convertidos serão salvos. Os arquivos convertidos serão salvos apenas nesta pasta usando os nomes originais."
           }
         },
         "zh-Hans" : {
@@ -8759,6 +11003,12 @@
             "value" : "Sélectionnez le dossier où enregistrer le fichier converti. Il sera enregistré dans ce dossier avec son nom d’origine."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona la cartella in cui salvare il file convertito. Il file convertito verrà salvato in questa cartella mantenendo il nome originale."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8769,6 +11019,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환된 파일이 저장될 폴더를 선택하세요. 변환된 파일은 원본 파일 이름으로 이 폴더에 저장됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione a pasta onde o arquivo convertido será salvo. O arquivo convertido será salvo nesta pasta usando o nome original."
           }
         },
         "zh-Hans" : {
@@ -8805,6 +11061,12 @@
             "value" : "L’encodeur audio sélectionné n’est pas disponible pour ce format."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il codificatore audio selezionato non è disponibile per questo formato."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8815,6 +11077,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 오디오 인코더는 이 포맷에서 사용할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O codificador de áudio selecionado não está disponível para este formato."
           }
         },
         "zh-Hans" : {
@@ -8851,6 +11119,12 @@
             "value" : "Le conteneur sélectionné n’est pas disponible pour cette source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il contenitore selezionato non è disponibile per questa sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8861,6 +11135,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 컨테이너는 이 소스에서 사용할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O contêiner selecionado não está disponível para esta origem."
           }
         },
         "zh-Hans" : {
@@ -8897,6 +11177,12 @@
             "value" : "Dossier de sortie sélectionné : %@"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartella di output selezionata: %@"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8907,6 +11193,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택된 출력 폴더: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasta de saída selecionada: %@"
           }
         },
         "zh-Hans" : {
@@ -8943,6 +11235,12 @@
             "value" : "Le format de sortie sélectionné n’est pas disponible pour cette source."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il formato di output selezionato non è disponibile per questa sorgente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8953,6 +11251,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 출력 포맷은 이 소스에서 사용할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O formato de saída selecionado não está disponível para esta origem."
           }
         },
         "zh-Hans" : {
@@ -8989,6 +11293,12 @@
             "value" : "Le format de sortie sélectionné n’est pas pris en charge par les encodeurs ffmpeg intégrés."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il formato di output selezionato non è supportato dai codificatori ffmpeg inclusi."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8999,6 +11309,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 출력 포맷은 포함된 ffmpeg 인코더에서 지원되지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O formato de saída selecionado não é suportado pelos codificadores ffmpeg incluídos."
           }
         },
         "zh-Hans" : {
@@ -9035,6 +11351,12 @@
             "value" : "Les réglages sélectionnés nécessitent ffmpeg. Installez ffmpeg ou réinitialisez les options avancées sur Automatique/Original."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le impostazioni di output selezionate richiedono ffmpeg. Installa ffmpeg o ripristina le opzioni avanzate su Automatico/Originale."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9045,6 +11367,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 출력 설정에는 ffmpeg가 필요합니다. ffmpeg를 설치하거나 고급 옵션을 Auto/Original로 되돌리세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As configurações de saída selecionadas requerem ffmpeg. Instale o ffmpeg ou redefina as opções avançadas para Automático/Original."
           }
         },
         "zh-Hans" : {
@@ -9081,6 +11409,12 @@
             "value" : "L’encodeur vidéo sélectionné n’est pas disponible pour ce format."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il codificatore video selezionato non è disponibile per questo formato."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9091,6 +11425,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "선택한 비디오 인코더는 이 포맷에서 사용할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O codificador de vídeo selecionado não está disponível para este formato."
           }
         },
         "zh-Hans" : {
@@ -9127,6 +11467,12 @@
             "value" : "Sélectionne le dossier de destination des fichiers convertis."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona la cartella di destinazione per i file convertiti."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9137,6 +11483,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "변환된 파일을 저장할 폴더를 선택합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleciona a pasta de destino para os arquivos convertidos."
           }
         },
         "zh-Hans" : {
@@ -9173,6 +11525,12 @@
             "value" : "Afficher dans Fichiers"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra in File"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9183,6 +11541,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "파일 앱에서 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar em Arquivos"
           }
         },
         "zh-Hans" : {
@@ -9219,6 +11583,12 @@
             "value" : "Afficher dans le Finder"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra nel Finder"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9229,6 +11599,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finder에서 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar no Finder"
           }
         },
         "zh-Hans" : {
@@ -9265,6 +11641,12 @@
             "value" : "Affiche les licences des logiciels open source intégrés."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra le licenze software open source incluse."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9275,6 +11657,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포함된 오픈소스 소프트웨어 라이선스를 표시합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra as licenças de software de código aberto incluídas."
           }
         },
         "zh-Hans" : {
@@ -9311,6 +11699,12 @@
             "value" : "Ignoré"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltato"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9321,6 +11715,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "건너뜀"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorado"
           }
         },
         "zh-Hans" : {
@@ -9357,6 +11757,12 @@
             "value" : "Fichier léger"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File ridotto"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9367,6 +11773,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "작은 용량"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo pequeno"
           }
         },
         "zh-Hans" : {
@@ -9403,6 +11815,12 @@
             "value" : "Taille minimale (9)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File più piccolo (9)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9413,6 +11831,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "최소 용량 (9)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menor arquivo (9)"
           }
         },
         "zh-Hans" : {
@@ -9456,6 +11880,12 @@
             "value" : "Certains fichiers ignorés"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni file saltati"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9466,6 +11896,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "일부 파일 건너뜀"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns arquivos ignorados"
           }
         },
         "zh-Hans" : {
@@ -9502,6 +11938,12 @@
             "value" : "Démarrer"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9512,6 +11954,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시작"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar"
           }
         },
         "zh-Hans" : {
@@ -9548,6 +11996,12 @@
             "value" : "Lance la conversion des fichiers en file d’attente."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia la conversione dei file in coda."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9558,6 +12012,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "대기열의 파일 변환을 시작합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia a conversão dos arquivos na fila."
           }
         },
         "zh-Hans" : {
@@ -9594,6 +12054,12 @@
             "value" : "Stéréo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stereo"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9604,6 +12070,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "스테레오"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estéreo"
           }
         },
         "zh-Hans" : {
@@ -9640,6 +12112,12 @@
             "value" : "Arrête la conversion en cours."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrompe la conversione corrente."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9650,6 +12128,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 진행 중인 변환을 중지합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrompe a conversão atual."
           }
         },
         "zh-Hans" : {
@@ -9686,6 +12170,12 @@
             "value" : "Le binaire ffmpeg intégré est vérifié lors de la compilation afin d’exclure toute configuration GPL."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il binario ffmpeg incluso viene convalidato durante la compilazione per rifiutare configurazioni con GPL abilitata."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9696,6 +12186,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포함된 ffmpeg 바이너리는 빌드 과정에서 GPL 활성화 구성을 차단하도록 검증됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O binário ffmpeg incluído é validado durante a compilação para rejeitar configurações com GPL ativada."
           }
         },
         "zh-Hans" : {
@@ -9732,6 +12228,12 @@
             "value" : "L’app iPad et iPhone utilise les paquets FFmpeg-iOS et FFmpeg-iOS-Support pour exécuter FFmpeg en processus."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app per iPad e iPhone utilizza i pacchetti FFmpeg-iOS e FFmpeg-iOS-Support per eseguire FFmpeg in-process."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9742,6 +12244,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPad 및 iPhone 앱은 FFmpeg를 인프로세스로 호출하기 위해 FFmpeg-iOS 및 FFmpeg-iOS-Support 패키지를 사용합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app para iPad e iPhone usa os pacotes FFmpeg-iOS e FFmpeg-iOS-Support para executar o FFmpeg no processo."
           }
         },
         "zh-Hans" : {
@@ -9778,6 +12286,12 @@
             "value" : "Le binaire FFmpeg pour macOS lie statiquement LAME (libmp3lame) sous LGPL v2+, des bibliothèques de codecs sous licence BSD (libopus, libogg, libvorbis, libwebp, libvpx, dav1d et SVT-AV1) ainsi que zimg (WTFPL)."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il binario FFmpeg per macOS collega staticamente LAME (libmp3lame) con licenza LGPL v2+, librerie di codec con licenza BSD tra cui libopus, libogg, libvorbis, libwebp, libvpx, dav1d e SVT-AV1, e zimg (WTFPL)."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9788,6 +12302,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS용 FFmpeg 바이너리는 LGPL v2+ 라이선스의 LAME(libmp3lame), BSD 라이선스 코덱 라이브러리(libopus, libogg, libvorbis, libwebp, libvpx, dav1d, SVT-AV1) 및 zimg(WTFPL)를 정적 링크합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O binário FFmpeg para macOS vincula estaticamente LAME (libmp3lame) sob LGPL v2+, bibliotecas de codecs com licença BSD incluindo libopus, libogg, libvorbis, libwebp, libvpx, dav1d e SVT-AV1, e zimg (WTFPL)."
           }
         },
         "zh-Hans" : {
@@ -9824,6 +12344,12 @@
             "value" : "Le dossier de sortie ou le disque externe n’est plus disponible."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella di output o l’unità esterna non è più disponibile."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9834,6 +12360,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "출력 폴더 또는 외장 드라이브에 더 이상 접근할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta de saída ou unidade externa não está mais disponível."
           }
         },
         "zh-Hans" : {
@@ -9870,6 +12402,12 @@
             "value" : "Cette app intègre une compilation LGPL uniquement de FFmpeg 9.1 avec des bibliothèques de codecs statiques sous licence permissive."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa app include una build di FFmpeg 9.1 esclusivamente LGPL con librerie di codec statiche con licenze permissive."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9880,6 +12418,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 앱은 LGPL 전용 FFmpeg 9.1 빌드와 허용적 라이선스의 정적 코덱 라이브러리를 포함합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este app inclui uma compilação somente LGPL do FFmpeg 9.1 com bibliotecas de codecs estáticas permissivas."
           }
         },
         "zh-Hans" : {
@@ -9916,6 +12460,12 @@
             "value" : "Cette app utilise les bibliothèques FFmpeg sous licence LGPL via FFmpeg-iOS pour la conversion multimédia en processus."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa app utilizza librerie FFmpeg con licenza LGPL tramite FFmpeg-iOS per la conversione multimediale in-process."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9926,6 +12476,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 앱은 인프로세스 미디어 변환을 위해 FFmpeg-iOS를 통해 LGPL 라이선스 FFmpeg 라이브러리를 사용합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este app usa bibliotecas FFmpeg licenciadas sob LGPL via FFmpeg-iOS para conversão de mídia no processo."
           }
         },
         "zh-Hans" : {
@@ -9962,6 +12518,12 @@
             "value" : "Cet appareil ne peut pas décoder cette vidéo AV1 (décodeur matériel ou résolution non pris en charge)."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo dispositivo non può decodificare questo video AV1 (decodificatore hardware o risoluzione non supportati)."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9972,6 +12534,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 기기에서는 이 AV1 비디오를 디코딩할 수 없습니다(하드웨어 디코더 또는 해상도 미지원)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo não pode decodificar este vídeo AV1 (decodificador de hardware ou resolução não suportados)."
           }
         },
         "zh-Hans" : {
@@ -10008,6 +12576,12 @@
             "value" : "L’encodeur matériel de cet appareil ne prend pas en charge la résolution d’origine. Convertir plutôt en 4K (3840×2160) ?"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il codificatore hardware di questo dispositivo non supporta la risoluzione originale. Convertire invece in 4K (3840×2160)?"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10018,6 +12592,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 기기의 하드웨어 인코더는 원본 해상도를 지원하지 않습니다. 4K(3840×2160) 해상도로 변환할까요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O codificador de hardware deste dispositivo não suporta a resolução original. Converter em 4K (3840×2160) em vez disso?"
           }
         },
         "zh-Hans" : {
@@ -10054,6 +12634,12 @@
             "value" : "Ce fichier est protégé par DRM et ne peut pas être converti."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo file è protetto da DRM e non può essere convertito."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10064,6 +12650,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 파일은 DRM으로 보호되어 있어 변환할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este arquivo é protegido por DRM e não pode ser convertido."
           }
         },
         "zh-Hans" : {
@@ -10100,6 +12692,12 @@
             "value" : "Ce format n’exporte que la première image pour les sources animées."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo formato esporta solo il primo fotogramma per le sorgenti animate."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10110,6 +12708,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 포맷은 애니메이션 소스에서 첫 번째 프레임만 내보냅니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este formato exporta apenas o primeiro quadro para origens animadas."
           }
         },
         "zh-Hans" : {
@@ -10146,6 +12750,12 @@
             "value" : "Cette source ne peut pas être ouverte par AVFoundation et ffmpeg n’est pas disponible."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa sorgente non può essere aperta da AVFoundation e ffmpeg non è disponibile."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10156,6 +12766,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AVFoundation으로 이 소스를 열 수 없으며 ffmpeg를 사용할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta origem não pode ser aberta pelo AVFoundation e o ffmpeg não está disponível."
           }
         },
         "zh-Hans" : {
@@ -10199,6 +12815,12 @@
             "value" : "Fichiers non pris en charge"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File non supportati"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10209,6 +12831,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "지원되지 않는 파일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos não suportados"
           }
         },
         "zh-Hans" : {
@@ -10245,6 +12873,12 @@
             "value" : "Utiliser H.265(GPU)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa H.265(GPU)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10255,6 +12889,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "H.265(GPU) 사용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar H.265(GPU)"
           }
         },
         "zh-Hans" : {
@@ -10291,6 +12931,12 @@
             "value" : "Version"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10301,6 +12947,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "버전"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão"
           }
         },
         "zh-Hans" : {
@@ -10337,6 +12989,12 @@
             "value" : "Version %@"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione %@"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10347,6 +13005,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "버전 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão %@"
           }
         },
         "zh-Hans" : {
@@ -10383,6 +13047,12 @@
             "value" : "Vidéo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10393,6 +13063,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeo"
           }
         },
         "zh-Hans" : {
@@ -10429,6 +13105,12 @@
             "value" : "Débit vidéo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitrate video"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10439,6 +13121,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 비트레이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxa de bits de vídeo"
           }
         },
         "zh-Hans" : {
@@ -10475,6 +13163,12 @@
             "value" : "Encodeur vidéo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codificatore video"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10485,6 +13179,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 인코더"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codificador de vídeo"
           }
         },
         "zh-Hans" : {
@@ -10521,6 +13221,12 @@
             "value" : "Fichiers vidéo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File video"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10531,6 +13237,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 파일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos de vídeo"
           }
         },
         "zh-Hans" : {
@@ -10567,6 +13279,12 @@
             "value" : "Format vidéo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato video"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10577,6 +13295,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 포맷"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato de vídeo"
           }
         },
         "zh-Hans" : {
@@ -10613,6 +13337,12 @@
             "value" : "Qualité vidéo"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualità video"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10623,6 +13353,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비디오 품질"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualidade do vídeo"
           }
         },
         "zh-Hans" : {
@@ -10662,6 +13398,12 @@
             "value" : "Afficher les mentions et le texte des licences intégrées."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizza i riconoscimenti e il testo delle licenze inclusi."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10672,6 +13414,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포함된 오픈소스 고지 및 라이선스 전문 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veja os agradecimentos e o texto das licenças incluídos."
           }
         },
         "zh-Hans" : {
@@ -10709,6 +13457,12 @@
             "value" : "Délai dépassé pour le téléchargement iCloud de %@. Veuillez d’abord télécharger le fichier."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo scaduto in attesa del download da iCloud per %@. Scarica prima il file."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10719,6 +13473,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@의 iCloud 다운로드 대기 시간이 초과되었습니다. 파일을 먼저 다운로드해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo esgotado aguardando o download do iCloud para %@. Baixe o arquivo primeiro."
           }
         },
         "zh-Hans" : {
@@ -10756,6 +13516,12 @@
             "value" : "Projet WebM (libvpx, libwebp)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progetto WebM (libvpx, libwebp)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10766,6 +13532,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "WebM 프로젝트 (libvpx, libwebp)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projeto WebM (libvpx, libwebp)"
           }
         },
         "zh-Hans" : {
@@ -10803,6 +13575,12 @@
             "value" : "Fondation Xiph.Org (Opus, Ogg, Vorbis)"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xiph.Org Foundation (Opus, Ogg, Vorbis)"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10813,6 +13591,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Xiph.Org 재단 (Opus, Ogg, Vorbis)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xiph.Org Foundation (Opus, Ogg, Vorbis)"
           }
         },
         "zh-Hans" : {
@@ -10849,6 +13633,12 @@
             "value" : "ffmpeg est requis pour conserver l’animation."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È necessario ffmpeg per mantenere l’animazione."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10859,6 +13649,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "애니메이션을 유지하려면 ffmpeg가 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ffmpeg é necessário para preservar a animação."
           }
         },
         "zh-Hans" : {
@@ -10895,6 +13691,12 @@
             "value" : "ffmpeg n’est pas disponible ; seule la première image peut être exportée."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpeg non è disponibile, quindi è possibile esportare solo il primo fotogramma."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10905,6 +13707,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ffmpeg를 사용할 수 없어 첫 번째 프레임만 내보낼 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ffmpeg não está disponível, portanto apenas o primeiro quadro pode ser exportado."
           }
         },
         "zh-Hans" : {
@@ -10941,6 +13749,12 @@
             "value" : "iOS a interrompu la tâche en arrière-plan en raison des limites de temps du système. Touchez Démarrer pour reprendre les fichiers restants."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS ha terminato l’attività in background a causa dei limiti di tempo di sistema. Tocca Avvia per riprendere i file rimanenti."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10951,6 +13765,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템 백그라운드 시간 제한으로 iOS가 작업을 종료했습니다. 시작을 눌러 남은 파일 변환을 이어서 진행하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O iOS encerrou a tarefa em segundo plano devido aos limites de tempo do sistema. Toque em Iniciar para retomar os arquivos restantes."
           }
         },
         "zh-Hans" : {

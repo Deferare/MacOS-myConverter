@@ -31,6 +31,12 @@
             "value" : "Convertir une vidéo avec ${applicationName}"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti un video con ${applicationName}"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -41,6 +47,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "${applicationName}로 비디오 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter um vídeo com ${applicationName}"
           }
         },
         "zh-Hans" : {
@@ -87,6 +99,12 @@
             "value" : "Convertir une image avec ${applicationName}"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti un’immagine con ${applicationName}"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -97,6 +115,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "${applicationName}로 이미지 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter uma imagem com ${applicationName}"
           }
         },
         "zh-Hans" : {
@@ -133,6 +157,12 @@
             "value" : "Convertir l’audio dans ${applicationName}"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti audio in ${applicationName}"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -143,6 +173,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}에서 오디오 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter áudio no ${applicationName}"
           }
         },
         "zh-Hans" : {
@@ -179,6 +215,12 @@
             "value" : "Convertir une image dans ${applicationName}"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti immagine in ${applicationName}"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -189,6 +231,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}에서 사진 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter imagem no ${applicationName}"
           }
         },
         "zh-Hans" : {
@@ -225,6 +273,12 @@
             "value" : "Convertir une vidéo dans ${applicationName}"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti video in ${applicationName}"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -235,6 +289,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}에서 동영상 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter vídeo no ${applicationName}"
           }
         },
         "zh-Hans" : {
@@ -281,6 +341,12 @@
             "value" : "Extraire l’audio avec ${applicationName}"
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai audio con ${applicationName}"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -291,6 +357,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "${applicationName}로 오디오 추출"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair áudio com ${applicationName}"
           }
         },
         "zh-Hans" : {

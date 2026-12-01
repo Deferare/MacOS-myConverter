@@ -372,6 +372,8 @@
 				es,
 				de,
 				fr,
+				it,
+				"pt-BR",
 				Base,
 			);
 			mainGroup = E03540052F404D4C0017223C;
