@@ -314,7 +314,7 @@ extension ContentViewModel.MediaKind {
                 }
                 return types
             },
-            availableImportSources: [.files, .photoLibrary],
+            availableImportSources: [.photoLibrary, .files],
             photoLibraryFilter: .videos,
             preferredPhotoLibraryItemTypeIdentifiers: [
                 UTType.movie.identifier,
