@@ -136,6 +136,22 @@ struct VideoEncodingSupportTests {
             sourceMetadata: highBitRateMaster
         )
         #expect(masterFlags == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "main"])
+
+        // Mid-bitrate 4K source (>= 50% of baseline) should stay on constant quality (-q:v)
+        // rather than switching to average bitrate (-b:v).
+        let midBitRate4KSource = FFmpegSourceStreamMetadata(
+            videoCodec: "h264",
+            width: 3840,
+            height: 2160,
+            frameRate: 30,
+            videoBitRateKbps: 35_000
+        )
+        let midBitRateFlags = FFmpegVideoEncodingSupport.qualityArguments(
+            forVideoCodec: "hevc_videotoolbox",
+            preset: .best,
+            sourceMetadata: midBitRate4KSource
+        )
+        #expect(midBitRateFlags == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "main"])
     }
 
     @Test

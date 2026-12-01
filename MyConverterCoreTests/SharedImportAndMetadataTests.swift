@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
 @testable import MyConverterCore
 
@@ -123,5 +125,51 @@ struct SharedImportAndMetadataTests {
         )
         #expect(result.isSufficient)
         #expect(result.requiredBytes >= 2560)
+    }
+
+    @Test
+    func extractBatchIDRejectsPathTraversalAndAcceptsValidUUID() throws {
+        let validID = UUID().uuidString
+        let validURL = try #require(SharedImportBridge.makeImportTriggerURL(batchID: validID))
+        #expect(SharedImportBridge.extractBatchID(from: validURL) == validID)
+
+        let traversalURL = try #require(SharedImportBridge.makeImportTriggerURL(batchID: "../etc"))
+        #expect(SharedImportBridge.extractBatchID(from: traversalURL) == nil)
+
+        let nonUUIDURL = try #require(SharedImportBridge.makeImportTriggerURL(batchID: "not-a-uuid"))
+        #expect(SharedImportBridge.extractBatchID(from: nonUUIDURL) == nil)
+    }
+
+    @Test
+    func fileRowMetadataLoaderAppliesEXIFOrientationForPortraitImageDimensions() async throws {
+        let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: 80,
+                height: 40,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )
+        )
+        let image = try #require(context.makeImage())
+
+        let fileURL = FileManager.default.temporaryDirectory
+            .appending(path: "PortraitOrientationTest-\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+
+        let destination = try #require(
+            CGImageDestinationCreateWithURL(fileURL as CFURL, "public.jpeg" as CFString, 1, nil)
+        )
+        let properties: [CFString: Any] = [
+            kCGImagePropertyOrientation: 6
+        ]
+        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
+
+        let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: fileURL)
+        #expect(metadata.dimensionsText == "40×80")
     }
 }
