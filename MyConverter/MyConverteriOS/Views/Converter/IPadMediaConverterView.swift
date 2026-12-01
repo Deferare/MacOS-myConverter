@@ -31,6 +31,14 @@ struct IPadMediaConverterView: View {
         return .compact
     }
 
+    private var contentPadding: CGFloat {
+        horizontalSizeClass == .compact ? 16 : 20
+    }
+
+    private var panelPadding: CGFloat {
+        horizontalSizeClass == .compact ? 18 : IPadMediaConverterStyle.panelPadding
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
@@ -42,7 +50,7 @@ struct IPadMediaConverterView: View {
                     settingsSection
                 }
             }
-            .padding(20)
+            .padding(contentPadding)
             .frame(maxWidth: 1100)
             .frame(maxWidth: .infinity)
         }
@@ -255,7 +263,7 @@ struct IPadMediaConverterView: View {
                 )
             }
         }
-        .padding(IPadMediaConverterStyle.panelPadding)
+        .padding(panelPadding)
         .background(IPadMediaConverterPanelBackground(tint: kind.liquidGlassTint))
         .overlay(
             RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)

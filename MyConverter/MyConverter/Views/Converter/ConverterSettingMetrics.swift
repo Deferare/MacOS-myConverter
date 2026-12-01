@@ -56,19 +56,19 @@ struct ConverterSettingMetrics {
     static let phone = ConverterSettingMetrics(
         rowCornerRadius: 16,
         controlCornerRadius: 11,
-        rowHorizontalPadding: 14,
+        rowHorizontalPadding: 6,
         rowVerticalPadding: 12,
-        controlHorizontalPadding: 12,
-        controlVerticalPadding: 10,
-        controlColumnWidth: 236,
+        controlHorizontalPadding: 10,
+        controlVerticalPadding: 8,
+        controlColumnWidth: 144,
         sectionSpacing: 12,
         hintVerticalPadding: 11,
         folderIconSize: 24,
         folderIconCornerRadius: 8,
-        chooseButtonHorizontalPadding: 14,
-        chooseButtonVerticalPadding: 8,
+        chooseButtonHorizontalPadding: 12,
+        chooseButtonVerticalPadding: 7,
         rowSpacing: 10,
-        stacksControlsVertically: true
+        stacksControlsVertically: false
     )
 }
 

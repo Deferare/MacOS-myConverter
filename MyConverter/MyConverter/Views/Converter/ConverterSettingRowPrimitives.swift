@@ -74,7 +74,6 @@ struct ConverterSettingRow<Control: View>: View {
                 HStack(spacing: metrics.rowSpacing) {
                     titleLabel
                     control
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
@@ -93,6 +92,7 @@ struct ConverterSettingRow<Control: View>: View {
             .font(.body.weight(.medium))
             .foregroundStyle(.primary)
             .lineLimit(metrics.stacksControlsVertically ? nil : 1)
+            .minimumScaleFactor(metrics.stacksControlsVertically ? 1 : 0.8)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

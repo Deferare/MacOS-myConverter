@@ -102,6 +102,7 @@ struct OutputFolderSelectionRow: View {
             Text(buttonTitle)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(tint)
+                .lineLimit(1)
                 .padding(.horizontal, metrics.chooseButtonHorizontalPadding)
                 .padding(.vertical, metrics.chooseButtonVerticalPadding)
                 .background(
@@ -114,6 +115,7 @@ struct OutputFolderSelectionRow: View {
                 )
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: !metrics.stacksControlsVertically, vertical: false)
         .frame(maxWidth: metrics.stacksControlsVertically ? .infinity : nil, alignment: .leading)
         .accessibilityLabel(Text(accessibilityLabel))
         .accessibilityHint(Text("Selects the destination folder for converted files."))
@@ -140,7 +142,6 @@ struct ConverterToggleRow: View {
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }
