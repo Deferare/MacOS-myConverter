@@ -229,12 +229,15 @@ extension VideoConversionEngine {
         return resolved
     }
 
-    nonisolated static func availableVideoEncoders(for format: VideoFormatOption) -> [VideoEncoderOption] {
+    nonisolated static func availableVideoEncoders(
+        for format: VideoFormatOption,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> [VideoEncoderOption] {
         if !format.supportsVideoEncoderSelection {
             return [.auto]
         }
 
-        guard let runtime = ffmpegRuntime() else {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
             return automaticOptionIfEnabled(.auto, enabled: true)
         }
 
@@ -271,12 +274,15 @@ extension VideoConversionEngine {
         return resolved
     }
 
-    nonisolated static func availableAudioEncoders(for format: VideoFormatOption) -> [AudioEncoderOption] {
+    nonisolated static func availableAudioEncoders(
+        for format: VideoFormatOption,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> [AudioEncoderOption] {
         if !format.supportsAudioTrack {
             return []
         }
 
-        guard let runtime = ffmpegRuntime() else {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
             return automaticOptionIfEnabled(.auto, enabled: true)
         }
 

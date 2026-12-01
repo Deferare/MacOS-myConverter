@@ -107,8 +107,11 @@ extension VideoConversionEngine {
         return resolved
     }
 
-    nonisolated static func availableAudioEncoders(for format: AudioFormatOption) -> [AudioEncoderOption] {
-        guard let runtime = ffmpegRuntime() else {
+    nonisolated static func availableAudioEncoders(
+        for format: AudioFormatOption,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> [AudioEncoderOption] {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
             return automaticOptionIfEnabled(.auto, enabled: format.allowsFFmpegAutomaticAudioCodec)
         }
 

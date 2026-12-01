@@ -72,7 +72,9 @@ nonisolated enum FileRowMetadataLoader {
     }
 
     static func loadSourceMetadata(for url: URL) async -> SourceMetadata {
-        let cacheKey = OutputPathUtilities.fileFingerprint(for: url)
+        let cacheKey = SecurityScopedResourceAccess.withAccess(to: url) {
+            OutputPathUtilities.fileFingerprint(for: url)
+        }
         if let cached = cache.withLock({ $0[cacheKey] }) {
             return cached
         }
@@ -138,7 +140,15 @@ nonisolated enum FileRowMetadataLoader {
             return nil
         }
 
-        let orientation = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
+        let orientation: UInt32
+        if let orientationNumber = properties[kCGImagePropertyOrientation] as? NSNumber {
+            orientation = orientationNumber.uint32Value
+        } else if let tiffProperties = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any],
+                  let orientationNumber = tiffProperties[kCGImagePropertyTIFFOrientation] as? NSNumber {
+            orientation = orientationNumber.uint32Value
+        } else {
+            orientation = 1
+        }
         let swapsDimensions = orientation >= 5 && orientation <= 8
         let width = swapsDimensions ? pixelHeight : pixelWidth
         let height = swapsDimensions ? pixelWidth : pixelHeight

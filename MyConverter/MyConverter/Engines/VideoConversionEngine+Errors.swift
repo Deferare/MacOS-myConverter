@@ -198,7 +198,7 @@ nonisolated enum ConversionErrorMetadataProvider {
             }
             if let underlying {
                 return ConversionErrorMetadata(
-                    errorDescription: String(localized: "AVAssetExportSession conversion failed."),
+                    errorDescription: exportFailureDescription(for: underlying),
                     debugInfo: "Preset: \(preset), Detail: \(underlying.localizedDescription)"
                 )
             }
@@ -260,6 +260,40 @@ nonisolated enum ConversionErrorMetadataProvider {
                 debugInfo: "Save path: \(path), Detail: \(reason)"
             )
         }
+    }
+
+    private static func exportFailureDescription(for underlying: Error) -> String {
+        var current: NSError? = underlying as NSError
+        var remainingDepth = 8
+
+        while let nsError = current, remainingDepth > 0 {
+            remainingDepth -= 1
+            let message = nsError.localizedDescription
+            if (nsError.domain == NSCocoaErrorDomain && nsError.code == CocoaError.fileWriteOutOfSpace.rawValue)
+                || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(POSIXErrorCode.ENOSPC.rawValue))
+                || message.localizedCaseInsensitiveContains("no space left")
+                || message.localizedCaseInsensitiveContains("out of space")
+                || message.localizedCaseInsensitiveContains("ENOSPC") {
+                return String(localized: "Not enough storage space to save the converted file.")
+            }
+
+            if (nsError.domain == NSCocoaErrorDomain && (
+                nsError.code == CocoaError.fileWriteNoPermission.rawValue
+                || nsError.code == CocoaError.fileReadNoPermission.rawValue
+            ))
+                || (nsError.domain == NSPOSIXErrorDomain && (
+                    nsError.code == Int(POSIXErrorCode.EACCES.rawValue)
+                    || nsError.code == Int(POSIXErrorCode.EPERM.rawValue)
+                ))
+                || message.localizedCaseInsensitiveContains("operation not permitted")
+                || message.localizedCaseInsensitiveContains("permission denied") {
+                return String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
+            }
+
+            current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+
+        return String(localized: "AVAssetExportSession conversion failed.")
     }
 }
 
