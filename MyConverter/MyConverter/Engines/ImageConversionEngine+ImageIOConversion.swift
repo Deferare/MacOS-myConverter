@@ -30,7 +30,11 @@ extension ImageConversionEngine {
         "public.jpeg-xl"
     ]
 
+    #if os(iOS)
+    nonisolated private static let directFullDecodeMaxPixelDimension = 4096
+    #else
     nonisolated private static let directFullDecodeMaxPixelDimension = 8192
+    #endif
 
     nonisolated static func convertSyncUsingImageIO(
         inputURL: URL,
@@ -278,20 +282,46 @@ extension ImageConversionEngine {
             return (scaledRaw, false, true)
         }
 
-        // Bake orientation / white background at full unscaled resolution first, then resize once with vImage Lanczos 5x5.
-        let orientedFullRes = try renderOrientedImage(
+        // When resizing alongside orientation baking or white-matte flattening, cap the intermediate
+        // render to 2x target dimensions so large images avoid allocating a full-resolution bitmap
+        // while still preserving Lanczos 5x5 downscaling sharpness.
+        let intermediateWidth: Int
+        let intermediateHeight: Int
+        if geometry.needsResize {
+            let maxIntermediateW = max(geometry.orientedTargetWidth * 2, geometry.orientedTargetWidth)
+            let maxIntermediateH = max(geometry.orientedTargetHeight * 2, geometry.orientedTargetHeight)
+            if geometry.orientedSourceWidth > maxIntermediateW || geometry.orientedSourceHeight > maxIntermediateH {
+                let scale = min(
+                    Double(maxIntermediateW) / Double(geometry.orientedSourceWidth),
+                    Double(maxIntermediateH) / Double(geometry.orientedSourceHeight)
+                )
+                intermediateWidth = max(geometry.orientedTargetWidth, Int((Double(geometry.orientedSourceWidth) * scale).rounded()))
+                intermediateHeight = max(geometry.orientedTargetHeight, Int((Double(geometry.orientedSourceHeight) * scale).rounded()))
+            } else {
+                intermediateWidth = geometry.orientedSourceWidth
+                intermediateHeight = geometry.orientedSourceHeight
+            }
+        } else {
+            intermediateWidth = geometry.orientedSourceWidth
+            intermediateHeight = geometry.orientedSourceHeight
+        }
+
+        let orientedIntermediate = try renderOrientedImage(
             image,
             orientation: orientation,
-            outputWidth: geometry.orientedSourceWidth,
-            outputHeight: geometry.orientedSourceHeight,
+            outputWidth: intermediateWidth,
+            outputHeight: intermediateHeight,
             keepAlpha: keepAlpha,
             fillWhiteBackground: flattenAlphaToWhite,
             capToEightBit: effectiveCapToEightBit
         )
 
         if geometry.needsResize {
+            if intermediateWidth == geometry.orientedTargetWidth && intermediateHeight == geometry.orientedTargetHeight {
+                return (orientedIntermediate, true, true)
+            }
             if let lanczosScaled = ImageConversionCoreSupport.scaleCGImageWithLanczos(
-                orientedFullRes,
+                orientedIntermediate,
                 width: geometry.orientedTargetWidth,
                 height: geometry.orientedTargetHeight,
                 keepAlpha: keepAlpha,
@@ -301,7 +331,7 @@ extension ImageConversionEngine {
             }
 
             let fallbackRendered = try renderOrientedImage(
-                orientedFullRes,
+                orientedIntermediate,
                 orientation: 1,
                 outputWidth: geometry.orientedTargetWidth,
                 outputHeight: geometry.orientedTargetHeight,
@@ -312,7 +342,7 @@ extension ImageConversionEngine {
             return (fallbackRendered, true, true)
         }
 
-        return (orientedFullRes, true, true)
+        return (orientedIntermediate, true, true)
     }
 
     nonisolated private static func renderOrientedImage(

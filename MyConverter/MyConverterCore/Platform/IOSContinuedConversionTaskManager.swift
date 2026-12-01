@@ -17,19 +17,22 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
         let task: BGContinuedProcessingTask
     }
 
-    private nonisolated struct ActiveRegistration: Sendable {
+    private nonisolated struct SessionRegistration: Sendable {
         let id: UUID
         let title: String
         var subtitle: String
         var progressFraction: Double
-        var continuedTask: UncheckedSendableContinuedTask?
-        var fallbackBackgroundTaskID: UIBackgroundTaskIdentifier
         var onExpiration: @Sendable () -> Void
     }
 
     private nonisolated struct ManagerState: Sendable {
         var didRegister = false
-        var active: ActiveRegistration?
+        var activeSessions: [UUID: SessionRegistration] = [:]
+        var sessionOrder: [UUID] = []
+        var continuedTask: UncheckedSendableContinuedTask?
+        var hasPendingContinuedRequest = false
+        var fallbackBackgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+        var anySessionFailed = false
     }
 
     private let state = Mutex(ManagerState())
@@ -74,51 +77,99 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
             }
         }
 
-        let request = BGContinuedProcessingTaskRequest(
-            identifier: Self.taskIdentifier,
-            title: title,
-            subtitle: subtitle
-        )
-        request.strategy = .queue
-        if BGTaskScheduler.supportedResources.contains(.gpu) {
-            request.requiredResources = .gpu
-        }
-
-        var fallbackTaskID: UIBackgroundTaskIdentifier = .invalid
-        do {
-            try BGTaskScheduler.shared.submit(request)
-            Self.logger.info("Submitted BGContinuedProcessingTask request (\(Self.taskIdentifier, privacy: .public), gpu: \(request.requiredResources.contains(.gpu), privacy: .public))")
-        } catch {
-            Self.logger.error("Failed to submit BGContinuedProcessingTask request: \(error.localizedDescription, privacy: .public). Falling back to UIBackgroundTask.")
-            fallbackTaskID = UIApplication.shared.beginBackgroundTask(
-                withName: "MyConverterBatchConversion"
-            ) { [weak self] in
-                expirationBridge()
-                self?.endFallbackTask(for: sessionID)
-            }
-        }
-
-        state.withLock { current in
-            current.active = ActiveRegistration(
+        let needsNewBackgroundRequest = state.withLock { current -> Bool in
+            let wasEmpty = current.activeSessions.isEmpty
+            current.activeSessions[sessionID] = SessionRegistration(
                 id: sessionID,
                 title: title,
                 subtitle: subtitle,
                 progressFraction: 0,
-                continuedTask: nil,
-                fallbackBackgroundTaskID: fallbackTaskID,
                 onExpiration: expirationBridge
             )
+            current.sessionOrder.append(sessionID)
+            if wasEmpty {
+                current.anySessionFailed = false
+            }
+            return wasEmpty
+        }
+
+        if needsNewBackgroundRequest {
+            let request = BGContinuedProcessingTaskRequest(
+                identifier: Self.taskIdentifier,
+                title: title,
+                subtitle: subtitle
+            )
+            request.strategy = .queue
+            if BGTaskScheduler.supportedResources.contains(.gpu) {
+                request.requiredResources = .gpu
+            }
+
+            var fallbackTaskID: UIBackgroundTaskIdentifier = .invalid
+            var didSubmitContinuedRequest = false
+            do {
+                try BGTaskScheduler.shared.submit(request)
+                didSubmitContinuedRequest = true
+                Self.logger.info("Submitted BGContinuedProcessingTask request (\(Self.taskIdentifier, privacy: .public), gpu: \(request.requiredResources.contains(.gpu), privacy: .public))")
+            } catch {
+                Self.logger.error("Failed to submit BGContinuedProcessingTask request: \(error.localizedDescription, privacy: .public). Falling back to UIBackgroundTask.")
+                fallbackTaskID = UIApplication.shared.beginBackgroundTask(
+                    withName: "MyConverterBatchConversion"
+                ) { [weak self] in
+                    self?.handleFallbackExpiration()
+                }
+            }
+
+            let orphanedFallbackTaskID = state.withLock { current -> UIBackgroundTaskIdentifier in
+                guard !current.activeSessions.isEmpty else {
+                    if didSubmitContinuedRequest {
+                        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
+                    }
+                    return fallbackTaskID
+                }
+                current.hasPendingContinuedRequest = didSubmitContinuedRequest
+                let previousFallback = current.fallbackBackgroundTaskID
+                current.fallbackBackgroundTaskID = fallbackTaskID
+                return previousFallback
+            }
+
+            if orphanedFallbackTaskID != .invalid {
+                UIApplication.shared.endBackgroundTask(orphanedFallbackTaskID)
+            }
+        } else {
+            syncContinuedTaskDisplay()
         }
 
         return Session(id: sessionID, manager: self)
     }
 
+    private func handleFallbackExpiration() {
+        let (expirations, fallbackTaskID) = state.withLock { current -> ([@Sendable () -> Void], UIBackgroundTaskIdentifier) in
+            let handlers = current.sessionOrder.compactMap { current.activeSessions[$0]?.onExpiration }
+            let taskID = current.fallbackBackgroundTaskID
+            current.fallbackBackgroundTaskID = .invalid
+            return (handlers, taskID)
+        }
+
+        for handler in expirations {
+            handler()
+        }
+
+        if fallbackTaskID != .invalid {
+            Task { @MainActor in
+                UIApplication.shared.endBackgroundTask(fallbackTaskID)
+            }
+        }
+    }
+
     private func attachContinuedTask(_ taskBox: UncheckedSendableContinuedTask) {
-        let snapshot = state.withLock { current -> (title: String, subtitle: String, progress: Double, expiration: @Sendable () -> Void)? in
-            guard var active = current.active else { return nil }
-            active.continuedTask = taskBox
-            current.active = active
-            return (active.title, active.subtitle, active.progressFraction, active.onExpiration)
+        let snapshot = state.withLock { current -> (title: String, subtitle: String, progress: Double)? in
+            guard !current.activeSessions.isEmpty else {
+                current.hasPendingContinuedRequest = false
+                return nil
+            }
+            current.continuedTask = taskBox
+            current.hasPendingContinuedRequest = false
+            return Self.aggregatedDisplayLocked(from: current)
         }
 
         guard let snapshot else {
@@ -133,22 +184,27 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
 
         taskBox.task.expirationHandler = { [weak self] in
             Self.logger.warning("BGContinuedProcessingTask expired by system")
-            snapshot.expiration()
-            self?.clearContinuedTask(taskBox)
+            let handlers = self?.clearContinuedTaskAndCollectExpirations(taskBox) ?? []
+            for handler in handlers {
+                handler()
+            }
             taskBox.task.setTaskCompleted(success: false)
         }
     }
 
-    private func clearContinuedTask(_ taskBox: UncheckedSendableContinuedTask) {
+    private func clearContinuedTaskAndCollectExpirations(
+        _ taskBox: UncheckedSendableContinuedTask
+    ) -> [@Sendable () -> Void] {
         state.withLock { current in
-            if current.active?.continuedTask?.task === taskBox.task {
-                current.active?.continuedTask = nil
+            if current.continuedTask?.task === taskBox.task {
+                current.continuedTask = nil
             }
+            return current.sessionOrder.compactMap { current.activeSessions[$0]?.onExpiration }
         }
     }
 
     func updateActiveProgress(_ fraction: Double, subtitle: String? = nil) {
-        let activeID = state.withLock { $0.active?.id }
+        let activeID = state.withLock { $0.sessionOrder.last }
         guard let activeID else { return }
         updateProgress(for: activeID, fraction: fraction, subtitle: subtitle)
     }
@@ -159,62 +215,114 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
         subtitle: String?
     ) {
         let clamped = min(max(fraction, 0), 1)
-        let updateTarget = state.withLock { current -> (UncheckedSendableContinuedTask, String, String, Bool)? in
-            guard var active = current.active, active.id == sessionID else { return nil }
-            let previousSubtitle = active.subtitle
-            active.progressFraction = clamped
+        let updateTarget = state.withLock { current -> (UncheckedSendableContinuedTask, String, String, Double, Bool)? in
+            guard var session = current.activeSessions[sessionID] else { return nil }
+            let previousDisplay = Self.aggregatedDisplayLocked(from: current)
+            session.progressFraction = clamped
             if let subtitle {
-                active.subtitle = subtitle
+                session.subtitle = subtitle
             }
-            let subtitleChanged = active.subtitle != previousSubtitle
-            current.active = active
-            guard let taskBox = active.continuedTask else { return nil }
-            return (taskBox, active.title, active.subtitle, subtitleChanged)
+            current.activeSessions[sessionID] = session
+            guard let taskBox = current.continuedTask,
+                  let nextDisplay = Self.aggregatedDisplayLocked(from: current) else {
+                return nil
+            }
+            let textChanged = previousDisplay?.title != nextDisplay.title
+                || previousDisplay?.subtitle != nextDisplay.subtitle
+            return (taskBox, nextDisplay.title, nextDisplay.subtitle, nextDisplay.progress, textChanged)
         }
 
-        guard let (taskBox, title, resolvedSubtitle, subtitleChanged) = updateTarget else { return }
+        guard let (taskBox, title, resolvedSubtitle, progress, textChanged) = updateTarget else { return }
         taskBox.task.progress.totalUnitCount = 1_000
-        taskBox.task.progress.completedUnitCount = Int64((clamped * 1_000).rounded())
-        if subtitleChanged {
+        taskBox.task.progress.completedUnitCount = Int64((min(max(progress, 0), 1) * 1_000).rounded())
+        if textChanged {
             taskBox.task.updateTitle(title, subtitle: resolvedSubtitle)
         }
     }
 
-    fileprivate func endSession(id sessionID: UUID, success: Bool) {
-        let ended = state.withLock { current -> (UncheckedSendableContinuedTask?, UIBackgroundTaskIdentifier)? in
-            guard let active = current.active, active.id == sessionID else { return nil }
-            current.active = nil
-            return (active.continuedTask, active.fallbackBackgroundTaskID)
+    private func syncContinuedTaskDisplay() {
+        let target = state.withLock { current -> (UncheckedSendableContinuedTask, String, String, Double)? in
+            guard let taskBox = current.continuedTask,
+                  let display = Self.aggregatedDisplayLocked(from: current) else {
+                return nil
+            }
+            return (taskBox, display.title, display.subtitle, display.progress)
         }
 
-        guard let (continuedTaskBox, fallbackTaskID) = ended else { return }
-        if let continuedTask = continuedTaskBox?.task {
-            if success {
+        guard let (taskBox, title, subtitle, progress) = target else { return }
+        taskBox.task.progress.totalUnitCount = 1_000
+        taskBox.task.progress.completedUnitCount = Int64((min(max(progress, 0), 1) * 1_000).rounded())
+        taskBox.task.updateTitle(title, subtitle: subtitle)
+    }
+
+    fileprivate func endSession(id sessionID: UUID, success: Bool) {
+        let cleanup = state.withLock { current -> (
+            continuedTask: UncheckedSendableContinuedTask?,
+            cancelPendingRequest: Bool,
+            fallbackTaskID: UIBackgroundTaskIdentifier,
+            overallSuccess: Bool,
+            updatedDisplay: (UncheckedSendableContinuedTask, String, String, Double)?
+        )? in
+            guard current.activeSessions.removeValue(forKey: sessionID) != nil else { return nil }
+            current.sessionOrder.removeAll { $0 == sessionID }
+            if !success {
+                current.anySessionFailed = true
+            }
+
+            if !current.activeSessions.isEmpty {
+                let updated = current.continuedTask.flatMap { taskBox in
+                    Self.aggregatedDisplayLocked(from: current).map { (taskBox, $0.title, $0.subtitle, $0.progress) }
+                }
+                return (nil, false, .invalid, true, updated)
+            }
+
+            let continuedTask = current.continuedTask
+            let shouldCancelPending = continuedTask == nil && current.hasPendingContinuedRequest
+            let fallbackTaskID = current.fallbackBackgroundTaskID
+            let overallSuccess = !current.anySessionFailed
+            current.continuedTask = nil
+            current.hasPendingContinuedRequest = false
+            current.fallbackBackgroundTaskID = .invalid
+            current.anySessionFailed = false
+            return (continuedTask, shouldCancelPending, fallbackTaskID, overallSuccess, nil)
+        }
+
+        guard let cleanup else { return }
+        if let (taskBox, title, subtitle, progress) = cleanup.updatedDisplay {
+            taskBox.task.progress.totalUnitCount = 1_000
+            taskBox.task.progress.completedUnitCount = Int64((min(max(progress, 0), 1) * 1_000).rounded())
+            taskBox.task.updateTitle(title, subtitle: subtitle)
+            return
+        }
+
+        if let continuedTask = cleanup.continuedTask?.task {
+            if cleanup.overallSuccess {
                 continuedTask.progress.completedUnitCount = continuedTask.progress.totalUnitCount
             }
-            continuedTask.setTaskCompleted(success: success)
+            continuedTask.setTaskCompleted(success: cleanup.overallSuccess)
+        } else if cleanup.cancelPendingRequest {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
         }
-        if fallbackTaskID != .invalid {
+
+        if cleanup.fallbackTaskID != .invalid {
             Task { @MainActor in
-                UIApplication.shared.endBackgroundTask(fallbackTaskID)
+                UIApplication.shared.endBackgroundTask(cleanup.fallbackTaskID)
             }
         }
     }
 
-    private func endFallbackTask(for sessionID: UUID) {
-        let fallbackTaskID = state.withLock { current -> UIBackgroundTaskIdentifier in
-            guard var active = current.active, active.id == sessionID else { return .invalid }
-            let taskID = active.fallbackBackgroundTaskID
-            active.fallbackBackgroundTaskID = .invalid
-            current.active = active
-            return taskID
+    private static func aggregatedDisplayLocked(
+        from state: ManagerState
+    ) -> (title: String, subtitle: String, progress: Double)? {
+        guard let latestID = state.sessionOrder.last,
+              let latest = state.activeSessions[latestID] else {
+            return nil
         }
 
-        if fallbackTaskID != .invalid {
-            Task { @MainActor in
-                UIApplication.shared.endBackgroundTask(fallbackTaskID)
-            }
-        }
+        let sessions = state.sessionOrder.compactMap { state.activeSessions[$0] }
+        guard !sessions.isEmpty else { return nil }
+        let averageProgress = sessions.reduce(0.0) { $0 + $1.progressFraction } / Double(sessions.count)
+        return (latest.title, latest.subtitle, averageProgress)
     }
 
     nonisolated struct Session: Sendable {

@@ -55,9 +55,9 @@ extension VideoConversionEngine {
         guard let videoTrack = tracks.first(where: { $0.mediaType == .video }) else {
             return nil
         }
-        let audioTrack = outputSettings.containerFormat.supportsAudioTrack
-            ? tracks.first(where: { $0.mediaType == .audio })
-            : nil
+        let audioTracks = outputSettings.containerFormat.supportsAudioTrack
+            ? tracks.filter { $0.mediaType == .audio }
+            : []
 
         try Task.checkCancellation()
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
@@ -134,26 +134,46 @@ extension VideoConversionEngine {
             sourceCodecTier: sourceCodecTier
         )
 
-        let audioFormatDescriptions: [CMFormatDescription]
-        if let audioTrack {
-            audioFormatDescriptions = (try? await audioTrack.load(.formatDescriptions)) ?? []
-        } else {
-            audioFormatDescriptions = []
+        struct PreparedAudioTrackConfig {
+            let track: AVAssetTrack
+            let formatDescriptions: [CMFormatDescription]
+            let usesPassthrough: Bool
+            let writerConfig: (writerSettings: [String: Any], readerPCMSettings: [String: Any])?
         }
-        let usesAudioPassthrough = audioTrack != nil && canPassthroughIOSAudio(
-            outputSettings: outputSettings,
-            outputFileType: outputFileType,
-            sourceFormatDescriptions: audioFormatDescriptions
-        )
-        let audioWriterConfig: (writerSettings: [String: Any], readerPCMSettings: [String: Any])?
-        if audioTrack != nil && !usesAudioPassthrough {
-            audioWriterConfig = makeIOSAudioWriterSettings(
+
+        var preparedAudioTracks: [PreparedAudioTrackConfig] = []
+        for audioTrack in audioTracks {
+            let formatDescriptions = (try? await audioTrack.load(.formatDescriptions)) ?? []
+            let usesPassthrough = canPassthroughIOSAudio(
                 outputSettings: outputSettings,
                 outputFileType: outputFileType,
-                sourceFormatDescriptions: audioFormatDescriptions
+                sourceFormatDescriptions: formatDescriptions
             )
-        } else {
-            audioWriterConfig = nil
+            let writerConfig = usesPassthrough
+                ? nil
+                : makeIOSAudioWriterSettings(
+                    outputSettings: outputSettings,
+                    outputFileType: outputFileType,
+                    sourceFormatDescriptions: formatDescriptions
+                )
+            preparedAudioTracks.append(PreparedAudioTrackConfig(
+                track: audioTrack,
+                formatDescriptions: formatDescriptions,
+                usesPassthrough: usesPassthrough,
+                writerConfig: writerConfig
+            ))
+        }
+
+        var sessionStartTime = (try? await videoTrack.load(.timeRange).start) ?? .zero
+        if !sessionStartTime.isValid || sessionStartTime.isIndefinite || sessionStartTime < .zero {
+            sessionStartTime = .zero
+        }
+        for audioTrack in audioTracks {
+            if let audioStart = try? await audioTrack.load(.timeRange).start,
+               audioStart.isValid, !audioStart.isIndefinite, audioStart >= .zero,
+               audioStart < sessionStartTime {
+                sessionStartTime = audioStart
+            }
         }
 
         let reader: AVAssetReader
@@ -240,29 +260,27 @@ extension VideoConversionEngine {
         guard writer.canAdd(videoWriterInput) else { return nil }
         writer.add(videoWriterInput)
 
-        var audioReaderOutput: AVAssetReaderTrackOutput?
-        var audioWriterInput: AVAssetWriterInput?
-        if let audioTrack {
-            if usesAudioPassthrough {
+        var audioTrackPairs: [(output: AVAssetReaderTrackOutput, input: AVAssetWriterInput)] = []
+        for audioConfig in preparedAudioTracks {
+            if audioConfig.usesPassthrough {
                 // Bit-for-bit audio passthrough preserves original quality, sample rate, and surround channels.
-                let aOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                let aOutput = AVAssetReaderTrackOutput(track: audioConfig.track, outputSettings: nil)
                 aOutput.alwaysCopiesSampleData = false
                 let aInput = AVAssetWriterInput(
                     mediaType: .audio,
                     outputSettings: nil,
-                    sourceFormatHint: audioFormatDescriptions.first
+                    sourceFormatHint: audioConfig.formatDescriptions.first
                 )
                 aInput.expectsMediaDataInRealTime = false
 
                 if reader.canAdd(aOutput) && writer.canAdd(aInput) {
                     reader.add(aOutput)
                     writer.add(aInput)
-                    audioReaderOutput = aOutput
-                    audioWriterInput = aInput
+                    audioTrackPairs.append((aOutput, aInput))
                 }
-            } else if let audioWriterConfig {
+            } else if let audioWriterConfig = audioConfig.writerConfig {
                 let aOutput = AVAssetReaderTrackOutput(
-                    track: audioTrack,
+                    track: audioConfig.track,
                     outputSettings: audioWriterConfig.readerPCMSettings
                 )
                 aOutput.alwaysCopiesSampleData = false
@@ -275,8 +293,7 @@ extension VideoConversionEngine {
                 if reader.canAdd(aOutput) && writer.canAdd(aInput) {
                     reader.add(aOutput)
                     writer.add(aInput)
-                    audioReaderOutput = aOutput
-                    audioWriterInput = aInput
+                    audioTrackPairs.append((aOutput, aInput))
                 }
             }
         }
@@ -300,8 +317,8 @@ extension VideoConversionEngine {
             writer: writer,
             videoOutput: videoReaderOutput,
             videoInput: videoWriterInput,
-            audioOutput: audioReaderOutput,
-            audioInput: audioWriterInput,
+            audioTracks: audioTrackPairs,
+            sessionStartTime: sessionStartTime,
             durationSeconds: durationSeconds,
             progressContinuation: progressContinuation
         )
@@ -1126,7 +1143,7 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         var isCancelled = false
         var didStartPumping = false
         var videoFinished = false
-        var audioFinished = false
+        var finishedAudioIndices: Set<Int> = []
         var lastReportedProgress = 0.0
         var lastReportTime: ContinuousClock.Instant = .now
     }
@@ -1135,8 +1152,9 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     nonisolated(unsafe) private let writer: AVAssetWriter
     nonisolated(unsafe) private let videoOutput: AVAssetReaderOutput
     nonisolated(unsafe) private let videoInput: AVAssetWriterInput
-    nonisolated(unsafe) private let audioOutput: AVAssetReaderTrackOutput?
-    nonisolated(unsafe) private let audioInput: AVAssetWriterInput?
+    nonisolated(unsafe) private let audioTracks: [(output: AVAssetReaderTrackOutput, input: AVAssetWriterInput)]
+    nonisolated private let sessionStartTime: CMTime
+    nonisolated private let sessionStartSeconds: Double
     nonisolated private let durationSeconds: Double?
     nonisolated private let progressContinuation: AsyncStream<Double>.Continuation
     nonisolated private let state = Mutex(State())
@@ -1149,8 +1167,8 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         writer: AVAssetWriter,
         videoOutput: AVAssetReaderOutput,
         videoInput: AVAssetWriterInput,
-        audioOutput: AVAssetReaderTrackOutput?,
-        audioInput: AVAssetWriterInput?,
+        audioTracks: [(output: AVAssetReaderTrackOutput, input: AVAssetWriterInput)],
+        sessionStartTime: CMTime,
         durationSeconds: Double?,
         progressContinuation: AsyncStream<Double>.Continuation
     ) {
@@ -1158,8 +1176,10 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         self.writer = writer
         self.videoOutput = videoOutput
         self.videoInput = videoInput
-        self.audioOutput = audioOutput
-        self.audioInput = audioInput
+        self.audioTracks = audioTracks
+        self.sessionStartTime = sessionStartTime
+        let rawStartSeconds = CMTimeGetSeconds(sessionStartTime)
+        self.sessionStartSeconds = (rawStartSeconds.isFinite && rawStartSeconds > 0) ? rawStartSeconds : 0
         self.durationSeconds = durationSeconds
         self.progressContinuation = progressContinuation
     }
@@ -1176,18 +1196,18 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
 
     nonisolated private func abortActivePumps() {
         videoQueue.async { [self] in
+            finishVideoTrack(markInputFinished: false)
             if reader.status == .reading {
                 reader.cancelReading()
             }
             if writer.status == .writing {
                 writer.cancelWriting()
             }
-            finishTrack(input: videoInput, isVideo: true)
         }
-        if audioInput != nil {
+        if !audioTracks.isEmpty {
             audioQueue.async { [self] in
-                if let audioInput = self.audioInput {
-                    finishTrack(input: audioInput, isVideo: false)
+                for index in audioTracks.indices {
+                    finishAudioTrack(at: index, markInputFinished: false)
                 }
             }
         }
@@ -1205,11 +1225,10 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
             writer.cancelWriting()
             throw reader.error ?? ConversionError.exportFailed(underlying: nil, preset: "AVAssetReader")
         }
-        writer.startSession(atSourceTime: .zero)
+        writer.startSession(atSourceTime: sessionStartTime)
 
-        let hasAudio = audioOutput != nil && audioInput != nil
         pumpGroup.enter()
-        if hasAudio {
+        for _ in audioTracks.indices {
             pumpGroup.enter()
         }
 
@@ -1223,10 +1242,10 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
             self.pumpVideoSamples()
         }
 
-        if hasAudio, let audioInput {
-            audioInput.requestMediaDataWhenReady(on: audioQueue) { [weak self] in
+        for (index, pair) in audioTracks.enumerated() {
+            pair.input.requestMediaDataWhenReady(on: audioQueue) { [weak self] in
                 guard let self else { return }
-                self.pumpAudioSamples()
+                self.pumpAudioSamples(at: index)
             }
         }
 
@@ -1251,7 +1270,9 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         }
 
         if reader.status == .failed {
-            writer.cancelWriting()
+            if writer.status == .writing {
+                writer.cancelWriting()
+            }
             throw reader.error ?? ConversionError.exportFailed(underlying: nil, preset: "AVAssetReader")
         }
 
@@ -1271,77 +1292,93 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     }
 
     nonisolated private func pumpVideoSamples() {
-        while videoInput.isReadyForMoreMediaData {
-            if state.withLock({ $0.isCancelled }) {
-                finishTrack(input: videoInput, isVideo: true)
-                return
-            }
+        var shouldContinue = true
+        while shouldContinue && videoInput.isReadyForMoreMediaData {
+            autoreleasepool {
+                if state.withLock({ $0.isCancelled }) || writer.status != .writing {
+                    finishVideoTrack(markInputFinished: false)
+                    shouldContinue = false
+                    return
+                }
 
-            guard let sampleBuffer = videoOutput.copyNextSampleBuffer() else {
-                finishTrack(input: videoInput, isVideo: true)
-                return
-            }
+                guard let sampleBuffer = videoOutput.copyNextSampleBuffer() else {
+                    finishVideoTrack(markInputFinished: true)
+                    shouldContinue = false
+                    return
+                }
 
-            if !videoInput.append(sampleBuffer) {
-                finishTrack(input: videoInput, isVideo: true)
-                return
-            }
+                if !videoInput.append(sampleBuffer) {
+                    finishVideoTrack(markInputFinished: false)
+                    shouldContinue = false
+                    return
+                }
 
-            let pts = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
-            reportVideoProgressIfNeeded(ptsSeconds: pts)
-        }
-    }
-
-    nonisolated private func pumpAudioSamples() {
-        guard let output = audioOutput, let input = audioInput else { return }
-        while input.isReadyForMoreMediaData {
-            if state.withLock({ $0.isCancelled }) {
-                finishTrack(input: input, isVideo: false)
-                return
-            }
-
-            guard let sampleBuffer = output.copyNextSampleBuffer() else {
-                finishTrack(input: input, isVideo: false)
-                return
-            }
-
-            if !input.append(sampleBuffer) {
-                finishTrack(input: input, isVideo: false)
-                return
+                let pts = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+                reportVideoProgressIfNeeded(ptsSeconds: pts)
             }
         }
     }
 
-    nonisolated private func finishTrack(
-        input: AVAssetWriterInput,
-        isVideo: Bool
-    ) {
+    nonisolated private func pumpAudioSamples(at index: Int) {
+        let pair = audioTracks[index]
+        var shouldContinue = true
+        while shouldContinue && pair.input.isReadyForMoreMediaData {
+            autoreleasepool {
+                if state.withLock({ $0.isCancelled }) || writer.status != .writing {
+                    finishAudioTrack(at: index, markInputFinished: false)
+                    shouldContinue = false
+                    return
+                }
+
+                guard let sampleBuffer = pair.output.copyNextSampleBuffer() else {
+                    finishAudioTrack(at: index, markInputFinished: true)
+                    shouldContinue = false
+                    return
+                }
+
+                if !pair.input.append(sampleBuffer) {
+                    finishAudioTrack(at: index, markInputFinished: false)
+                    shouldContinue = false
+                    return
+                }
+            }
+        }
+    }
+
+    nonisolated private func finishVideoTrack(markInputFinished: Bool) {
         let shouldFinish = state.withLock { current -> Bool in
-            if isVideo {
-                guard !current.videoFinished else { return false }
-                current.videoFinished = true
-                return true
-            } else {
-                guard !current.audioFinished else { return false }
-                current.audioFinished = true
-                return true
-            }
+            guard !current.videoFinished else { return false }
+            current.videoFinished = true
+            return true
         }
         guard shouldFinish else { return }
-        input.markAsFinished()
+        if markInputFinished && writer.status == .writing {
+            videoInput.markAsFinished()
+        }
+        pumpGroup.leave()
+    }
+
+    nonisolated private func finishAudioTrack(at index: Int, markInputFinished: Bool) {
+        let shouldFinish = state.withLock { current -> Bool in
+            current.finishedAudioIndices.insert(index).inserted
+        }
+        guard shouldFinish else { return }
+        if markInputFinished && writer.status == .writing {
+            audioTracks[index].input.markAsFinished()
+        }
         pumpGroup.leave()
     }
 
     nonisolated private func reportVideoProgressIfNeeded(ptsSeconds: Double) {
         guard ptsSeconds.isFinite,
-              ptsSeconds >= 0,
               let duration = durationSeconds,
               duration.isFinite,
               duration > 0 else {
             return
         }
 
-        let candidate = min(max(ptsSeconds / duration, 0), 0.99)
+        let elapsedSeconds = max(0, ptsSeconds - sessionStartSeconds)
+        let candidate = min(max(elapsedSeconds / duration, 0), 0.99)
         let emitted: Double? = state.withLock { current in
             guard !current.isCancelled else { return nil }
             guard candidate > current.lastReportedProgress else { return nil }

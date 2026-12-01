@@ -154,9 +154,13 @@ final class ShareViewController: UIViewController {
                     }
                 }
                 do {
+                    if FileManager.default.fileExists(atPath: destinationURL.path(percentEncoded: false)) {
+                        try? FileManager.default.removeItem(at: destinationURL)
+                    }
                     try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
                     continuation.resume(returning: true)
                 } catch {
+                    try? FileManager.default.removeItem(at: destinationURL)
                     continuation.resume(returning: false)
                 }
             }
@@ -184,7 +188,20 @@ final class ShareViewController: UIViewController {
         let ext = rawExt.isEmpty
             ? (UTType(typeIdentifier)?.preferredFilenameExtension ?? "bin")
             : rawExt
-        let stemSource = suggestedName ?? sourceURL.deletingPathExtension().lastPathComponent
+        let stemSource: String
+        if let rawSuggested = suggestedName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawSuggested.isEmpty {
+            let suggestedURL = URL(filePath: rawSuggested, directoryHint: .notDirectory)
+            let suggestedExt = suggestedURL.pathExtension
+            if !suggestedExt.isEmpty,
+               suggestedExt.caseInsensitiveCompare(ext) == .orderedSame || UTType(filenameExtension: suggestedExt) != nil {
+                stemSource = suggestedURL.deletingPathExtension().lastPathComponent
+            } else {
+                stemSource = rawSuggested
+            }
+        } else {
+            stemSource = sourceURL.deletingPathExtension().lastPathComponent
+        }
         let sanitizedStem = stemSource
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: ":", with: "_")

@@ -272,17 +272,18 @@ extension ProcessCommandRunner {
 
     nonisolated private static func consumeCompleteLines(from buffer: inout Data) -> [String] {
         var lines: [String] = []
-        let newline: UInt8 = 0x0A
+        let lineFeed: UInt8 = 0x0A
+        let carriageReturn: UInt8 = 0x0D
         var lineStart = buffer.startIndex
 
-        while let newlineIndex = buffer[lineStart...].firstIndex(of: newline) {
-            let lineData = buffer[lineStart..<newlineIndex]
+        while let delimiterIndex = buffer[lineStart...].firstIndex(where: { $0 == lineFeed || $0 == carriageReturn }) {
+            let lineData = buffer[lineStart..<delimiterIndex]
             let text = String(decoding: lineData, as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty {
                 lines.append(text)
             }
-            lineStart = buffer.index(after: newlineIndex)
+            lineStart = buffer.index(after: delimiterIndex)
         }
 
         if lineStart > buffer.startIndex {
