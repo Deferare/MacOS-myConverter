@@ -92,33 +92,35 @@ extension VideoConversionEngine {
     }
 
     nonisolated private static func loadAssetTrackProbe(for inputURL: URL) async -> AssetTrackProbe {
-        let asset = AVURLAsset(url: inputURL)
+        await SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            let asset = AVURLAsset(url: inputURL)
 
-        do {
-            let (durationSeconds, tracks) = try await loadPlayableAssetSummary(asset)
-            let hasVideoTrack = tracks.contains { $0.mediaType == .video }
-            let hasAudioTrack = tracks.contains { $0.mediaType == .audio }
-            return AssetTrackProbe(
-                isReadable: true,
-                hasVideoTrack: hasVideoTrack,
-                hasAudioTrack: hasAudioTrack,
-                durationSeconds: durationSeconds
-            )
-        } catch ConversionError.drmProtected {
-            return AssetTrackProbe(
-                isReadable: false,
-                hasVideoTrack: false,
-                hasAudioTrack: false,
-                durationSeconds: nil,
-                isDRMProtected: true
-            )
-        } catch {
-            return AssetTrackProbe(
-                isReadable: false,
-                hasVideoTrack: false,
-                hasAudioTrack: false,
-                durationSeconds: nil
-            )
+            do {
+                let (durationSeconds, tracks) = try await loadPlayableAssetSummary(asset)
+                let hasVideoTrack = tracks.contains { $0.mediaType == .video }
+                let hasAudioTrack = tracks.contains { $0.mediaType == .audio }
+                return AssetTrackProbe(
+                    isReadable: true,
+                    hasVideoTrack: hasVideoTrack,
+                    hasAudioTrack: hasAudioTrack,
+                    durationSeconds: durationSeconds
+                )
+            } catch ConversionError.drmProtected {
+                return AssetTrackProbe(
+                    isReadable: false,
+                    hasVideoTrack: false,
+                    hasAudioTrack: false,
+                    durationSeconds: nil,
+                    isDRMProtected: true
+                )
+            } catch {
+                return AssetTrackProbe(
+                    isReadable: false,
+                    hasVideoTrack: false,
+                    hasAudioTrack: false,
+                    durationSeconds: nil
+                )
+            }
         }
     }
 }

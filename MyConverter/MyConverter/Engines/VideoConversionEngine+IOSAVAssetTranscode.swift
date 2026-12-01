@@ -1202,17 +1202,26 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     nonisolated private func abortActivePumps() {
         videoQueue.async { [self] in
             finishVideoTrack(markInputFinished: false)
-            if reader.status == .reading {
-                reader.cancelReading()
-            }
-            if writer.status == .writing {
-                writer.cancelWriting()
-            }
         }
         if !audioTracks.isEmpty {
             audioQueue.async { [self] in
                 for index in audioTracks.indices {
                     finishAudioTrack(at: index, markInputFinished: false)
+                }
+            }
+        }
+    }
+
+    nonisolated private func drainPumpQueues() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            videoQueue.async {
+                continuation.resume()
+            }
+        }
+        if !audioTracks.isEmpty {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                audioQueue.async {
+                    continuation.resume()
                 }
             }
         }
@@ -1264,6 +1273,10 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
             }
         }
 
+        // Ensure all in-flight pump callbacks on both serial queues have returned
+        // before cancelling or finishing AVAssetReader / AVAssetWriter.
+        await drainPumpQueues()
+
         if state.withLock({ $0.isCancelled }) || Task.isCancelled {
             if reader.status == .reading {
                 reader.cancelReading()
@@ -1297,10 +1310,15 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     }
 
     nonisolated private func pumpVideoSamples() {
+        if state.withLock({ $0.isCancelled || $0.videoFinished }) {
+            finishVideoTrack(markInputFinished: false)
+            return
+        }
+
         var shouldContinue = true
         while shouldContinue && videoInput.isReadyForMoreMediaData {
             autoreleasepool {
-                if state.withLock({ $0.isCancelled }) || writer.status != .writing {
+                if state.withLock({ $0.isCancelled || $0.videoFinished }) || writer.status != .writing {
                     finishVideoTrack(markInputFinished: false)
                     shouldContinue = false
                     return
@@ -1325,11 +1343,16 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     }
 
     nonisolated private func pumpAudioSamples(at index: Int) {
+        if state.withLock({ $0.isCancelled || $0.finishedAudioIndices.contains(index) }) {
+            finishAudioTrack(at: index, markInputFinished: false)
+            return
+        }
+
         let pair = audioTracks[index]
         var shouldContinue = true
         while shouldContinue && pair.input.isReadyForMoreMediaData {
             autoreleasepool {
-                if state.withLock({ $0.isCancelled }) || writer.status != .writing {
+                if state.withLock({ $0.isCancelled || $0.finishedAudioIndices.contains(index) }) || writer.status != .writing {
                     finishAudioTrack(at: index, markInputFinished: false)
                     shouldContinue = false
                     return
@@ -1357,7 +1380,7 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
             return true
         }
         guard shouldFinish else { return }
-        if markInputFinished && writer.status == .writing {
+        if markInputFinished && !state.withLock({ $0.isCancelled }) && writer.status == .writing {
             videoInput.markAsFinished()
         }
         pumpGroup.leave()
@@ -1368,7 +1391,7 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
             current.finishedAudioIndices.insert(index).inserted
         }
         guard shouldFinish else { return }
-        if markInputFinished && writer.status == .writing {
+        if markInputFinished && !state.withLock({ $0.isCancelled }) && writer.status == .writing {
             audioTracks[index].input.markAsFinished()
         }
         pumpGroup.leave()

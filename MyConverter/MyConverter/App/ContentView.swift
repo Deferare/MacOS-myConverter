@@ -67,9 +67,12 @@ struct ContentView: View {
                 case .message:
                     Button("OK", role: .cancel) {}
                 case .macH2644KDownscalePrompt:
-                    Button("Use H.265(GPU)") {
-                        viewModel.videoOptionsState.selectedVideoEncoder = .h265GPU
-                        ContentViewModel.MediaKind.video.startConversion(in: viewModel)
+                    if viewModel.videoEncodingSelectionState.videoEncoderOptions.contains(.h265GPU) {
+                        Button("Use H.265(GPU)") {
+                            viewModel.videoOptionsState.selectedVideoEncoder = .h265GPU
+                            viewModel.normalizeVideoOptionDependencies()
+                            ContentViewModel.MediaKind.video.startConversion(in: viewModel)
+                        }
                     }
                     Button("Convert at 4K") {
                         viewModel.videoOptionsState.selectedResolution = .r3840x2160
@@ -82,7 +85,11 @@ struct ContentView: View {
                 case let .message(_, _, message):
                     Text(message)
                 case .macH2644KDownscalePrompt:
-                    Text("H.264(GPU) hardware encoding does not support this video's original resolution. Switch to H.265(GPU) or convert at 4K (3840×2160)?")
+                    if viewModel.videoEncodingSelectionState.videoEncoderOptions.contains(.h265GPU) {
+                        Text("H.264(GPU) hardware encoding does not support this video's original resolution. Switch to H.265(GPU) or convert at 4K (3840×2160)?")
+                    } else {
+                        Text("This device's hardware encoder does not support the original resolution. Convert at 4K (3840×2160) instead?")
+                    }
                 }
             }
     }

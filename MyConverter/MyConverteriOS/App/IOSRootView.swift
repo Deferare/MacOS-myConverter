@@ -157,11 +157,16 @@ struct IOSRootView: View {
 
     private func handleIncomingURL(_ url: URL) {
         if let batchID = SharedImportBridge.extractBatchID(from: url) {
-            let sharedURLs = SharedImportBridge.consumeSharedBatch(
-                batchID: batchID,
-                into: ContentViewModel.managedPhotoLibraryImportRootURL
-            )
-            routeIncomingMediaURLs(sharedURLs, cleanupUnretainedManagedImports: true)
+            let importRootURL = ContentViewModel.managedPhotoLibraryImportRootURL
+            Task {
+                let sharedURLs = await Task.detached(priority: .userInitiated) {
+                    SharedImportBridge.consumeSharedBatch(
+                        batchID: batchID,
+                        into: importRootURL
+                    )
+                }.value
+                routeIncomingMediaURLs(sharedURLs, cleanupUnretainedManagedImports: true)
+            }
             return
         }
 
