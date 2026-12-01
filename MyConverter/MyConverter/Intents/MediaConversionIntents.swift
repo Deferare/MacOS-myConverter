@@ -493,45 +493,64 @@ private nonisolated enum MediaIntentFileSupport {
     ) async throws -> [IntentFile] {
         var results: [IntentFile] = []
         results.reserveCapacity(files.count)
+        var createdOutputURLs: [URL] = []
+        createdOutputURLs.reserveCapacity(files.count)
 
-        for (index, inputFile) in files.enumerated() {
-            try Task.checkCancellation()
-            tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 0.0)
+        do {
+            for (index, inputFile) in files.enumerated() {
+                try Task.checkCancellation()
+                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 0.0)
 
-            let materialized = try materializeInputURL(
-                from: inputFile,
-                fallbackExtension: fallbackInputExtension
-            )
-            defer {
-                if materialized.ownsTemporaryFile {
-                    try? OutputPathUtilities.removeFileIfExists(at: materialized.url)
-                }
-            }
-
-            let outputURL = OutputPathUtilities.temporaryOutputURL(
-                for: materialized.url,
-                fileExtension: outputFileExtension
-            )
-
-            let convertedURL = try await SecurityScopedResourceAccess.withAccess(to: materialized.url) {
-                try await convertSingle(materialized.url, outputURL) { fileProgress in
-                    tracker.update(
-                        fileIndex: index,
-                        filename: inputFile.filename,
-                        fileProgress: fileProgress
-                    )
-                }
-            }
-
-            tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 1.0)
-            results.append(
-                makeResultIntentFile(
-                    outputURL: convertedURL,
-                    sourceFilename: inputFile.filename,
-                    fileExtension: outputFileExtension,
-                    contentType: outputContentType
+                let materialized = try materializeInputURL(
+                    from: inputFile,
+                    fallbackExtension: fallbackInputExtension
                 )
-            )
+                defer {
+                    if materialized.ownsTemporaryFile {
+                        try? OutputPathUtilities.removeFileIfExists(at: materialized.url)
+                    }
+                }
+
+                let outputURL = OutputPathUtilities.temporaryOutputURL(
+                    for: materialized.url,
+                    fileExtension: outputFileExtension
+                )
+
+                let convertedURL: URL
+                do {
+                    convertedURL = try await SecurityScopedResourceAccess.withAccess(to: materialized.url) {
+                        try await CloudAndStoragePreflight.ensureUbiquitousFileDownloaded(
+                            at: materialized.url
+                        )
+                        return try await convertSingle(materialized.url, outputURL) { fileProgress in
+                            tracker.update(
+                                fileIndex: index,
+                                filename: inputFile.filename,
+                                fileProgress: fileProgress
+                            )
+                        }
+                    }
+                } catch {
+                    try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                    throw error
+                }
+
+                createdOutputURLs.append(convertedURL)
+                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 1.0)
+                results.append(
+                    makeResultIntentFile(
+                        outputURL: convertedURL,
+                        sourceFilename: inputFile.filename,
+                        fileExtension: outputFileExtension,
+                        contentType: outputContentType
+                    )
+                )
+            }
+        } catch {
+            for url in createdOutputURLs {
+                try? OutputPathUtilities.removeFileIfExists(at: url)
+            }
+            throw error
         }
 
         tracker.finish()
@@ -649,7 +668,7 @@ struct ConvertVideoIntent: AppIntent, ProgressReportingIntent {
         let settings = VideoOutputSettings(
             containerFormat: formatOption,
             videoCodecCandidates: [],
-            prefersStreamCopy: !formatOption.usesGIFPalettePipeline && dimensions == nil && fps == nil && quality == .best,
+            prefersStreamCopy: !formatOption.usesGIFPalettePipeline && dimensions == nil && fps == nil && (quality == .best || quality == .high),
             useHEVCTag: formatOption.supportsHEVCTag,
             resolution: dimensions,
             frameRate: fps,
@@ -703,7 +722,7 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
     @Parameter(title: "Resolution", default: .original)
     var resolution: MediaResolutionChoice
 
-    @Parameter(title: "Quality", default: .high)
+    @Parameter(title: "Quality", default: .best)
     var quality: ImageQualityChoice
 
     @Parameter(title: "Preserve Animation", default: true)

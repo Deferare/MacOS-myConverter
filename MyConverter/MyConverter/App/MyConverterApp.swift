@@ -34,6 +34,7 @@ final class MyConverterAppDelegate: NSObject, NSApplicationDelegate {
         }
 
         ProcessCommandRunner.terminateAllActiveProcesses()
+        OutputPathUtilities.cleanupCurrentSessionWorkingFiles()
         OutputPathUtilities.cleanupOrphanedWorkingFiles()
         return .terminateNow
     }

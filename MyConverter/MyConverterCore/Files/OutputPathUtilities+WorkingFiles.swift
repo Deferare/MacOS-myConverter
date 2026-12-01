@@ -200,6 +200,15 @@ extension OutputPathUtilities {
         }
     }
 
+    nonisolated static func cleanupCurrentSessionWorkingFiles() {
+        let rootDirectory = cachedWorkingRootDirectoryURL
+        let sessionDirectory = cachedWorkingDirectoryURL
+        guard sessionDirectory.standardizedFileURL != rootDirectory.standardizedFileURL else {
+            return
+        }
+        try? FileManager.default.removeItem(at: sessionDirectory)
+    }
+
     nonisolated static func ensureDirectoryExists(_ url: URL) -> Bool {
         do {
             try FileManager.default.createDirectory(

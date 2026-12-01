@@ -27,7 +27,7 @@ nonisolated enum SharedImportBridge {
               url.host?.lowercased() == importHost,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let batchID = components.queryItems?.first(where: { $0.name == batchQueryItemName })?.value,
-              !batchID.isEmpty else {
+              UUID(uuidString: batchID) != nil else {
             return nil
         }
         return batchID
@@ -46,8 +46,17 @@ nonisolated enum SharedImportBridge {
         batchID: String,
         into destinationRootURL: URL
     ) -> [URL] {
-        guard let batchDirectory = sharedImportsRootURL?
-            .appending(path: batchID, directoryHint: .isDirectory) else {
+        guard UUID(uuidString: batchID) != nil,
+              let rootURL = sharedImportsRootURL?.standardizedFileURL else {
+            return []
+        }
+
+        let batchDirectory = rootURL
+            .appending(path: batchID, directoryHint: .isDirectory)
+            .standardizedFileURL
+        let rootPath = rootURL.path(percentEncoded: false)
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        guard batchDirectory.path(percentEncoded: false).hasPrefix(prefix) else {
             return []
         }
 

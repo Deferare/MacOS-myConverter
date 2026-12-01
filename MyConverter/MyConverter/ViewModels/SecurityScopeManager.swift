@@ -26,11 +26,20 @@ final class SecurityScopeManager {
         let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
         guard standardizedURL.path(percentEncoded: false).hasPrefix(prefix) else { return }
 
-        let parentDirectory = standardizedURL.deletingLastPathComponent().standardizedFileURL
-        if parentDirectory.path(percentEncoded: false) != rootPath, parentDirectory.path(percentEncoded: false).hasPrefix(prefix) {
-            try? FileManager.default.removeItem(at: parentDirectory)
-        } else {
-            try? FileManager.default.removeItem(at: standardizedURL)
+        let fileManager = FileManager.default
+        try? fileManager.removeItem(at: standardizedURL)
+
+        var currentDirectory = standardizedURL.deletingLastPathComponent().standardizedFileURL
+        while currentDirectory.path(percentEncoded: false) != rootPath,
+              currentDirectory.path(percentEncoded: false).hasPrefix(prefix) {
+            let contents = (try? fileManager.contentsOfDirectory(
+                at: currentDirectory,
+                includingPropertiesForKeys: nil,
+                options: []
+            )) ?? []
+            guard contents.isEmpty else { break }
+            try? fileManager.removeItem(at: currentDirectory)
+            currentDirectory = currentDirectory.deletingLastPathComponent().standardizedFileURL
         }
     }
 
