@@ -204,9 +204,10 @@ extension ContentViewModel.MediaKind {
         switch self {
         case .video:
             let options = viewModel.videoOptionsState
-            let ext = options.selectedOutputFormat.fileExtension.lowercased()
+            let format = options.selectedOutputFormat
+            let ext = format.fileExtension.lowercased()
             let videoEncoder: OutputSizeEstimator.VideoEncoderKind
-            if ext == "gif" {
+            if format.usesGIFPalettePipeline || ext == "gif" {
                 videoEncoder = .gif
             } else {
                 videoEncoder = Self.mapVideoEncoder(options.selectedVideoEncoder)
@@ -215,8 +216,10 @@ extension ContentViewModel.MediaKind {
             let explicitVideoKbps: Int?
             if options.selectedVideoEncoder.supportsVideoBitRate {
                 if options.selectedVideoBitRate == .custom {
-                    let trimmed = options.customVideoBitRate.trimmingCharacters(in: .whitespacesAndNewlines)
-                    explicitVideoKbps = Int(trimmed).flatMap { $0 > 1 ? $0 : nil }
+                    let sanitized = options.customVideoBitRate
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .replacingOccurrences(of: ",", with: "")
+                    explicitVideoKbps = Int(sanitized).flatMap { $0 > 1 ? $0 : nil }
                 } else {
                     explicitVideoKbps = options.selectedVideoBitRate.kbps
                 }
@@ -225,6 +228,7 @@ extension ContentViewModel.MediaKind {
             }
 
             let audioEncoderOption = options.selectedAudioEncoder
+            let supportsAudio = format.supportsAudioTrack
             let targetDims = options.selectedResolution.dimensions
             return .video(
                 OutputSizeEstimator.VideoParameters(
@@ -236,10 +240,14 @@ extension ContentViewModel.MediaKind {
                     targetMaxHeight: targetDims?.height,
                     targetFrameRate: options.selectedFrameRate.fps,
                     gifPlaybackSpeed: options.selectedGIFPlaybackSpeed.multiplier,
-                    audioEncoder: Self.mapAudioEncoder(audioEncoderOption),
-                    audioBitRateKbps: audioEncoderOption.supportsAudioBitRate ? options.selectedAudioBitRate.kbps : nil,
-                    audioSampleRateHz: options.selectedSampleRate.hertz,
-                    audioChannelCount: options.selectedAudioMode.channelCount
+                    audioEncoder: supportsAudio ? Self.mapAudioEncoder(audioEncoderOption) : .auto,
+                    audioBitRateKbps: (supportsAudio && audioEncoderOption.supportsAudioBitRate)
+                        ? options.selectedAudioBitRate.kbps
+                        : nil,
+                    audioSampleRateHz: (supportsAudio && audioEncoderOption.supportsSampleRate)
+                        ? options.selectedSampleRate.hertz
+                        : nil,
+                    audioChannelCount: supportsAudio ? options.selectedAudioMode.channelCount : nil
                 )
             )
 
@@ -252,22 +260,23 @@ extension ContentViewModel.MediaKind {
                     outputFileExtension: ext,
                     audioEncoder: Self.mapAudioEncoder(encoderOption),
                     explicitBitRateKbps: encoderOption.supportsAudioBitRate ? options.selectedOutputBitRate.kbps : nil,
-                    sampleRateHz: options.selectedOutputSampleRate.hertz,
+                    sampleRateHz: encoderOption.supportsSampleRate ? options.selectedOutputSampleRate.hertz : nil,
                     channelCount: options.selectedOutputMode.channelCount
                 )
             )
 
         case .image:
             let options = viewModel.imageOptionsState
+            let format = options.selectedOutputFormat
             let targetDims = options.selectedResolution.dimensions
             return .image(
                 OutputSizeEstimator.ImageParameters(
-                    outputFileExtension: options.selectedOutputFormat.fileExtension.lowercased(),
+                    outputFileExtension: format.fileExtension.lowercased(),
                     targetMaxWidth: targetDims?.width,
                     targetMaxHeight: targetDims?.height,
                     qualityPercent: options.selectedQuality.percent,
                     pngCompressionLevel: options.selectedPNGCompressionLevel.level,
-                    preserveAnimation: options.preserveAnimation
+                    preserveAnimation: options.preserveAnimation && format.supportsAnimation
                 )
             )
         }

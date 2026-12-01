@@ -78,6 +78,16 @@ nonisolated enum FileRowMetadataLoader {
         let audioSampleRateHz: Int?
         let audioChannelCount: Int?
         let audioBitsPerChannel: Int?
+        let hasAudioTrack: Bool?
+        let audioTrackCount: Int?
+        let audioCodecs: [String]?
+        let videoIsHDR: Bool?
+        let videoIsTenBit: Bool?
+        let videoHasAlpha: Bool?
+        let audioIsFloatPCM: Bool?
+        let attachedPictureBytes: Int64?
+        let imageHasAlpha: Bool?
+        let imageBitsPerComponent: Int?
 
         init(
             sizeBytes: Int64?,
@@ -94,7 +104,17 @@ nonisolated enum FileRowMetadataLoader {
             audioBitRateBps: Double? = nil,
             audioSampleRateHz: Int? = nil,
             audioChannelCount: Int? = nil,
-            audioBitsPerChannel: Int? = nil
+            audioBitsPerChannel: Int? = nil,
+            hasAudioTrack: Bool? = nil,
+            audioTrackCount: Int? = nil,
+            audioCodecs: [String]? = nil,
+            videoIsHDR: Bool? = nil,
+            videoIsTenBit: Bool? = nil,
+            videoHasAlpha: Bool? = nil,
+            audioIsFloatPCM: Bool? = nil,
+            attachedPictureBytes: Int64? = nil,
+            imageHasAlpha: Bool? = nil,
+            imageBitsPerComponent: Int? = nil
         ) {
             self.sizeBytes = sizeBytes
             self.dimensionsText = dimensionsText
@@ -111,6 +131,16 @@ nonisolated enum FileRowMetadataLoader {
             self.audioSampleRateHz = audioSampleRateHz
             self.audioChannelCount = audioChannelCount
             self.audioBitsPerChannel = audioBitsPerChannel
+            self.hasAudioTrack = hasAudioTrack
+            self.audioTrackCount = audioTrackCount
+            self.audioCodecs = audioCodecs
+            self.videoIsHDR = videoIsHDR
+            self.videoIsTenBit = videoIsTenBit
+            self.videoHasAlpha = videoHasAlpha
+            self.audioIsFloatPCM = audioIsFloatPCM
+            self.attachedPictureBytes = attachedPictureBytes
+            self.imageHasAlpha = imageHasAlpha
+            self.imageBitsPerComponent = imageBitsPerComponent
         }
 
         var detailParts: [String] {
@@ -167,7 +197,9 @@ nonisolated enum FileRowMetadataLoader {
                 pixelHeight: imageInfo.height,
                 durationSeconds: nil,
                 nominalFrameRate: nil,
-                imageFrameCount: imageInfo.frameCount
+                imageFrameCount: imageInfo.frameCount,
+                imageHasAlpha: imageInfo.hasAlpha,
+                imageBitsPerComponent: imageInfo.bitsPerComponent
             )
         }
 
@@ -185,6 +217,14 @@ nonisolated enum FileRowMetadataLoader {
         var audioSampleRateHz: Int?
         var audioChannelCount: Int?
         var audioBitsPerChannel: Int?
+        var hasAudioTrack: Bool?
+        var audioTrackCount: Int?
+        var audioCodecs: [String]?
+        var videoIsHDR: Bool?
+        var videoIsTenBit: Bool?
+        var videoHasAlpha: Bool?
+        var audioIsFloatPCM: Bool?
+        var attachedPictureBytes: Int64?
 
         if let duration = try? await asset.load(.duration) {
             let seconds = CMTimeGetSeconds(duration)
@@ -194,7 +234,8 @@ nonisolated enum FileRowMetadataLoader {
             durationText = FileRowMetadataFormatter.formatDuration(seconds)
         }
 
-        if let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
+        let loadedVideoTracks = try? await asset.loadTracks(withMediaType: .video)
+        if let videoTrack = loadedVideoTracks?.first,
            let (naturalSize, transform, fps, dataRate, formatDescriptions) = try? await videoTrack.load(
                .naturalSize,
                .preferredTransform,
@@ -217,31 +258,73 @@ nonisolated enum FileRowMetadataLoader {
                 videoBitRateBps = Double(dataRate)
             }
             if let description = formatDescriptions.first {
-                videoCodec = videoCodecName(from: CMFormatDescriptionGetMediaSubType(description))
+                let subType = CMFormatDescriptionGetMediaSubType(description)
+                videoCodec = videoCodecName(from: subType)
+                let traits = videoFormatTraits(from: description, subType: subType)
+                videoIsHDR = traits.isHDR
+                videoIsTenBit = traits.isTenBit
+                videoHasAlpha = traits.hasAlpha
             }
         }
 
-        if let audioTrack = try? await asset.loadTracks(withMediaType: .audio).first,
-           let (dataRate, formatDescriptions) = try? await audioTrack.load(
-               .estimatedDataRate,
-               .formatDescriptions
-           ) {
-            if dataRate.isFinite, dataRate > 0 {
-                audioBitRateBps = Double(dataRate)
+        if let loadedAudioTracks = try? await asset.loadTracks(withMediaType: .audio) {
+            if durationSeconds != nil || !(loadedVideoTracks?.isEmpty ?? true) || !loadedAudioTracks.isEmpty {
+                hasAudioTrack = !loadedAudioTracks.isEmpty
+                audioTrackCount = loadedAudioTracks.count
             }
-            if let description = formatDescriptions.first,
-               let asbdPointer = CMAudioFormatDescriptionGetStreamBasicDescription(description) {
-                let asbd = asbdPointer.pointee
-                audioCodec = audioCodecName(from: asbd.mFormatID, bitsPerChannel: Int(asbd.mBitsPerChannel))
-                if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0 {
-                    audioSampleRateHz = Int(asbd.mSampleRate.rounded())
+
+            var collectedAudioCodecs: [String] = []
+            for (index, audioTrack) in loadedAudioTracks.enumerated() {
+                guard let (dataRate, formatDescriptions) = try? await audioTrack.load(
+                    .estimatedDataRate,
+                    .formatDescriptions
+                ) else {
+                    continue
                 }
-                if asbd.mChannelsPerFrame > 0 {
-                    audioChannelCount = Int(asbd.mChannelsPerFrame)
+                if index == 0, dataRate.isFinite, dataRate > 0 {
+                    audioBitRateBps = Double(dataRate)
                 }
-                if asbd.mBitsPerChannel > 0 {
-                    audioBitsPerChannel = Int(asbd.mBitsPerChannel)
+                if let description = formatDescriptions.first,
+                   let asbdPointer = CMAudioFormatDescriptionGetStreamBasicDescription(description) {
+                    let asbd = asbdPointer.pointee
+                    let codecName = audioCodecName(from: asbd)
+                    if let codecName {
+                        collectedAudioCodecs.append(codecName)
+                    }
+                    if index == 0 {
+                        audioCodec = codecName
+                        if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0 {
+                            audioSampleRateHz = Int(asbd.mSampleRate.rounded())
+                        }
+                        if asbd.mChannelsPerFrame > 0 {
+                            audioChannelCount = Int(asbd.mChannelsPerFrame)
+                        }
+                        if asbd.mBitsPerChannel > 0 {
+                            audioBitsPerChannel = Int(asbd.mBitsPerChannel)
+                        }
+                        if asbd.mFormatID == kAudioFormatLinearPCM {
+                            audioIsFloatPCM = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
+                        }
+                    }
                 }
+            }
+            if !collectedAudioCodecs.isEmpty {
+                audioCodecs = collectedAudioCodecs
+            }
+        }
+
+        // For audio-only assets, measure embedded artwork size so muxers that preserve or drop cover art reflect it accurately.
+        if (loadedVideoTracks?.isEmpty ?? true),
+           hasAudioTrack == true,
+           let commonMetadata = try? await asset.load(.commonMetadata) {
+            var artworkTotal: Int64 = 0
+            for item in commonMetadata where item.commonKey == .commonKeyArtwork {
+                if let data = try? await item.load(.dataValue), !data.isEmpty {
+                    artworkTotal += Int64(data.count)
+                }
+            }
+            if artworkTotal > 0 {
+                attachedPictureBytes = artworkTotal
             }
         }
 
@@ -260,8 +343,59 @@ nonisolated enum FileRowMetadataLoader {
             audioBitRateBps: audioBitRateBps,
             audioSampleRateHz: audioSampleRateHz,
             audioChannelCount: audioChannelCount,
-            audioBitsPerChannel: audioBitsPerChannel
+            audioBitsPerChannel: audioBitsPerChannel,
+            hasAudioTrack: hasAudioTrack,
+            audioTrackCount: audioTrackCount,
+            audioCodecs: audioCodecs,
+            videoIsHDR: videoIsHDR,
+            videoIsTenBit: videoIsTenBit,
+            videoHasAlpha: videoHasAlpha,
+            audioIsFloatPCM: audioIsFloatPCM,
+            attachedPictureBytes: attachedPictureBytes
         )
+    }
+
+    private static func videoFormatTraits(
+        from description: CMFormatDescription,
+        subType: FourCharCode
+    ) -> (isHDR: Bool, isTenBit: Bool, hasAlpha: Bool) {
+        let transferFunction = CMFormatDescriptionGetExtension(
+            description,
+            extensionKey: kCMFormatDescriptionExtension_TransferFunction
+        ) as? String
+        let isHDR: Bool = {
+            guard let transferFunction else { return false }
+            return transferFunction == (kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ as String)
+                || transferFunction == (kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG as String)
+                || transferFunction == (kCMFormatDescriptionTransferFunction_SMPTE_ST_428_1 as String)
+        }()
+
+        let bitsPerComponent = (CMFormatDescriptionGetExtension(
+            description,
+            extensionKey: kCMFormatDescriptionExtension_BitsPerComponent
+        ) as? NSNumber)?.intValue
+        let depth = (CMFormatDescriptionGetExtension(
+            description,
+            extensionKey: kCMFormatDescriptionExtension_Depth
+        ) as? NSNumber)?.intValue
+
+        let isProRes = subType == kCMVideoCodecType_AppleProRes422
+            || subType == kCMVideoCodecType_AppleProRes422HQ
+            || subType == kCMVideoCodecType_AppleProRes422LT
+            || subType == kCMVideoCodecType_AppleProRes422Proxy
+            || subType == kCMVideoCodecType_AppleProRes4444
+            || subType == kCMVideoCodecType_AppleProRes4444XQ
+        let isTenBit = isHDR
+            || isProRes
+            || (bitsPerComponent ?? 0) >= 10
+            || (depth ?? 0) >= 30
+
+        let hasAlpha = subType == kCMVideoCodecType_HEVCWithAlpha
+            || subType == kCMVideoCodecType_AppleProRes4444
+            || subType == kCMVideoCodecType_AppleProRes4444XQ
+            || depth == 32
+
+        return (isHDR, isTenBit, hasAlpha)
     }
 
     private static func videoCodecName(from subType: FourCharCode) -> String? {
@@ -274,10 +408,14 @@ nonisolated enum FileRowMetadataLoader {
             return "av1"
         case kCMVideoCodecType_VP9:
             return "vp9"
+        case 0x56503830: // 'VP80'
+            return "vp8"
         case kCMVideoCodecType_MPEG4Video:
             return "mpeg4"
         case kCMVideoCodecType_MPEG2Video:
             return "mpeg2video"
+        case kCMVideoCodecType_H263:
+            return "h263"
         case kCMVideoCodecType_AppleProRes422,
              kCMVideoCodecType_AppleProRes422HQ,
              kCMVideoCodecType_AppleProRes422LT,
@@ -292,8 +430,8 @@ nonisolated enum FileRowMetadataLoader {
         }
     }
 
-    private static func audioCodecName(from formatID: AudioFormatID, bitsPerChannel: Int) -> String? {
-        switch formatID {
+    private static func audioCodecName(from asbd: AudioStreamBasicDescription) -> String? {
+        switch asbd.mFormatID {
         case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2, kAudioFormatMPEG4AAC_LD:
             return "aac"
         case kAudioFormatAppleLossless:
@@ -308,8 +446,25 @@ nonisolated enum FileRowMetadataLoader {
             return "ac3"
         case kAudioFormatEnhancedAC3:
             return "eac3"
+        case kAudioFormatAMR:
+            return "amr_nb"
+        case kAudioFormatAMR_WB:
+            return "amr_wb"
         case kAudioFormatLinearPCM:
-            return bitsPerChannel >= 24 ? "pcm_s24le" : "pcm_s16le"
+            let bits = Int(asbd.mBitsPerChannel)
+            let isBigEndian = (asbd.mFormatFlags & kAudioFormatFlagIsBigEndian) != 0
+            let isFloat = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
+            let endian = isBigEndian ? "be" : "le"
+            if isFloat {
+                return bits >= 64 ? "pcm_f64\(endian)" : "pcm_f32\(endian)"
+            }
+            if bits >= 32 {
+                return "pcm_s32\(endian)"
+            }
+            if bits >= 24 {
+                return "pcm_s24\(endian)"
+            }
+            return "pcm_s16\(endian)"
         default:
             return nil
         }
@@ -317,7 +472,7 @@ nonisolated enum FileRowMetadataLoader {
 
     private static func extractImageInfo(
         for url: URL
-    ) -> (width: Int, height: Int, frameCount: Int)? {
+    ) -> (width: Int, height: Int, frameCount: Int, hasAlpha: Bool?, bitsPerComponent: Int?)? {
         let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options as CFDictionary) as? [CFString: Any],
@@ -341,6 +496,8 @@ nonisolated enum FileRowMetadataLoader {
         let width = swapsDimensions ? pixelHeight : pixelWidth
         let height = swapsDimensions ? pixelWidth : pixelHeight
         let frameCount = max(1, CGImageSourceGetCount(source))
-        return (width, height, frameCount)
+        let hasAlpha = properties[kCGImagePropertyHasAlpha] as? Bool
+        let bitsPerComponent = (properties[kCGImagePropertyDepth] as? NSNumber)?.intValue
+        return (width, height, frameCount, hasAlpha, bitsPerComponent)
     }
 }
