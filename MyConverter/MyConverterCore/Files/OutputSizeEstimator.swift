@@ -10,6 +10,7 @@ nonisolated enum OutputSizeEstimator {
         let fileExtension: String
         let imageFrameCount: Int?
         let videoCodec: String?
+        let videoProResProfile: String?
         let videoBitRateBps: Double?
         let audioCodec: String?
         let audioBitRateBps: Double?
@@ -36,6 +37,7 @@ nonisolated enum OutputSizeEstimator {
             fileExtension: String = "",
             imageFrameCount: Int? = nil,
             videoCodec: String? = nil,
+            videoProResProfile: String? = nil,
             videoBitRateBps: Double? = nil,
             audioCodec: String? = nil,
             audioBitRateBps: Double? = nil,
@@ -61,6 +63,7 @@ nonisolated enum OutputSizeEstimator {
             self.fileExtension = fileExtension.lowercased()
             self.imageFrameCount = imageFrameCount
             self.videoCodec = videoCodec?.lowercased()
+            self.videoProResProfile = videoProResProfile?.lowercased()
             self.videoBitRateBps = videoBitRateBps
             self.audioCodec = audioCodec?.lowercased()
             self.audioBitRateBps = audioBitRateBps
@@ -170,6 +173,7 @@ nonisolated enum OutputSizeEstimator {
             fileExtension: url.pathExtension,
             imageFrameCount: metadata.imageFrameCount,
             videoCodec: metadata.videoCodec,
+            videoProResProfile: metadata.videoProResProfile,
             videoBitRateBps: metadata.videoBitRateBps,
             audioCodec: metadata.audioCodec,
             audioBitRateBps: metadata.audioBitRateBps,
@@ -356,17 +360,18 @@ nonisolated enum OutputSizeEstimator {
                 sourceHeight: srcH,
                 sourceFPS: sourceFPS,
                 sourceCodec: source.videoCodec,
+                sourceProResProfile: source.videoProResProfile,
                 sourceVideoKbps: sourceVideoKbps
             )
         }
 
         // Match VideoConversionEngine+FFmpegConversion.swift stream-copy eligibility:
-        // Auto encoder + no video transform + no explicit bitrate + Best or High quality preset.
-        let hasVideoTransform = (outDims.width != srcW || outDims.height != srcH)
-            || (parameters.targetFrameRate != nil && abs(targetFPS - sourceFPS) > 0.5)
+        // Auto encoder + no explicit resolution/FPS/bitrate selection + Best or High quality preset.
+        let hasExplicitVideoTransform = (parameters.targetMaxWidth != nil && parameters.targetMaxHeight != nil)
+            || parameters.targetFrameRate != nil
         let allowsAutoQualityStreamCopy = parameters.qualityPreset == .best || parameters.qualityPreset == .high
         let canStreamCopyVideo = parameters.videoEncoder == .auto
-            && !hasVideoTransform
+            && !hasExplicitVideoTransform
             && parameters.explicitVideoBitRateKbps == nil
             && allowsAutoQualityStreamCopy
             && FFmpegVideoEncodingSupport.canStreamCopyVideo(
@@ -374,13 +379,31 @@ nonisolated enum OutputSizeEstimator {
                 toMuxer: muxer
             )
 
+        // When both video and all audio tracks are stream-copied (or source has no audio),
+        // scale sourceBytes directly by container overhead ratio so same-container remuxes
+        // (e.g., MP4 -> MP4 Auto) match the source file size without double-counting overhead.
+        if canStreamCopyVideo,
+           let sourceBytes = source.sizeBytes, sourceBytes > 0,
+           canStreamCopyVideoAudio(source: source, muxer: muxer, parameters: parameters) {
+            let sourceMuxer = canonicalMuxer(forExtension: source.fileExtension)
+            let overheadRatio = containerOverheadMultiplier(forMuxer: muxer)
+                / containerOverheadMultiplier(forMuxer: sourceMuxer)
+            return max(1_024, Int64((Double(sourceBytes) * overheadRatio).rounded()))
+        }
+
         let videoKbps: Double
         if canStreamCopyVideo, let sourceVideoKbps {
             videoKbps = sourceVideoKbps
         } else if let explicitKbps = parameters.explicitVideoBitRateKbps,
                   explicitKbps > 0,
                   encoderSupportsExplicitVideoBitRate(resolvedEncoder) {
-            videoKbps = Double(explicitKbps)
+            videoKbps = estimateExplicitVideoBitRateKbps(
+                requestedKbps: Double(explicitKbps),
+                encoder: resolvedEncoder,
+                outputWidth: outDims.width,
+                outputHeight: outDims.height,
+                outputFPS: targetFPS
+            )
         } else if resolvedEncoder == .proResGPU || resolvedEncoder == .proResCPU {
             videoKbps = estimateProResBitRateKbps(
                 encoder: resolvedEncoder,
@@ -403,6 +426,7 @@ nonisolated enum OutputSizeEstimator {
                 sourceHeight: srcH,
                 sourceFPS: sourceFPS,
                 sourceCodec: source.videoCodec,
+                sourceProResProfile: source.videoProResProfile,
                 sourceVideoKbps: sourceVideoKbps,
                 preservesHDR: preservesHDR,
                 preservesTenBit: preservesTenBit
@@ -430,6 +454,7 @@ nonisolated enum OutputSizeEstimator {
         sourceHeight: Int,
         sourceFPS: Double,
         sourceCodec: String?,
+        sourceProResProfile: String?,
         sourceVideoKbps: Double?
     ) -> Int64 {
         let speed = (playbackSpeed.isFinite && playbackSpeed > 0) ? playbackSpeed : 1.0
@@ -442,7 +467,7 @@ nonisolated enum OutputSizeEstimator {
         if let sourceVideoKbps, sourceVideoKbps.isFinite, sourceVideoKbps > 0 {
             let srcPixels = Double(max(1, sourceWidth * sourceHeight))
             let expectedRefKbps = 7_500.0
-                * sourceVideoCodecEfficiencyFactor(sourceCodec)
+                * sourceVideoCodecEfficiencyFactor(sourceCodec, proResProfile: sourceProResProfile)
                 * pow(srcPixels / Double(1920 * 1080), 0.88)
                 * pow(max(1.0, sourceFPS) / 30.0, 0.72)
             let ratio = sourceVideoKbps / max(200.0, expectedRefKbps)
@@ -493,6 +518,42 @@ nonisolated enum OutputSizeEstimator {
         default:
             return true
         }
+    }
+
+    /// Models explicit `-b:v` target bitrates including per-encoder ABR overhead and physical
+    /// bits-per-pixel saturation ceilings on very small resolutions (e.g. 320x240 @ 50 Mbps).
+    private static func estimateExplicitVideoBitRateKbps(
+        requestedKbps: Double,
+        encoder: VideoEncoderKind,
+        outputWidth: Int,
+        outputHeight: Int,
+        outputFPS: Double
+    ) -> Double {
+        let pixels = Double(max(1, outputWidth * outputHeight))
+        let fps = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
+        let maxBPPF: Double
+        let abrOverhead: Double
+        switch encoder {
+        case .av1CPU:
+            maxBPPF = 1.6
+            abrOverhead = 1.05
+        case .hevcCPU, .hevcGPU, .vp9CPU:
+            maxBPPF = 1.8
+            abrOverhead = 1.00
+        case .h264CPU, .h264GPU, .auto:
+            maxBPPF = 2.2
+            abrOverhead = 1.00
+        case .vp8CPU:
+            maxBPPF = 2.2
+            abrOverhead = 1.00
+        case .mpeg4CPU, .mpeg2CPU:
+            maxBPPF = 2.8
+            abrOverhead = 1.04
+        case .proResGPU, .proResCPU, .gif:
+            return requestedKbps
+        }
+        let physicalSaturationKbps = max(500.0, (pixels * fps * maxBPPF) / 1000.0)
+        return min(requestedKbps * abrOverhead, physicalSaturationKbps)
     }
 
     private static func videoEncoderSupportsHDR(_ encoder: VideoEncoderKind) -> Bool {
@@ -576,7 +637,10 @@ nonisolated enum OutputSizeEstimator {
         }
     }
 
-    private static func sourceVideoCodecEfficiencyFactor(_ codec: String?) -> Double {
+    private static func sourceVideoCodecEfficiencyFactor(
+        _ codec: String?,
+        proResProfile: String? = nil
+    ) -> Double {
         switch codec?.lowercased() {
         case "av1":
             return 0.56
@@ -595,7 +659,15 @@ nonisolated enum OutputSizeEstimator {
         case "mjpeg":
             return 3.40
         case "prores":
-            return 12.0
+            switch proResProfile?.lowercased() {
+            case "proxy": return 4.0
+            case "lt": return 8.5
+            case "standard": return 12.0
+            case "hq": return 18.0
+            case "4444": return 27.0
+            case "4444xq": return 40.0
+            default: return 12.0
+            }
         default:
             return 1.00
         }
@@ -607,10 +679,18 @@ nonisolated enum OutputSizeEstimator {
         quality: VideoQualityPreset
     ) -> Double {
         switch encoder {
-        case .av1CPU, .vp9CPU:
-            // CRF 18 / 22 / 28 / 35
+        case .av1CPU:
+            // libsvtav1 (0..63 scale, tune=0): CRF 18 is near-lossless (~2.35x CRF 22), while CRF 28/35 compress heavily
             switch quality {
-            case .best: return 1.52
+            case .best: return 2.35
+            case .high: return 1.00
+            case .balanced: return 0.52
+            case .compact: return 0.26
+            }
+        case .vp9CPU:
+            // libvpx-vp9 CRF 18 / 22 / 28 / 35
+            switch quality {
+            case .best: return 1.65
             case .high: return 1.00
             case .balanced: return 0.56
             case .compact: return 0.28
@@ -648,15 +728,70 @@ nonisolated enum OutputSizeEstimator {
             case .compact: return 0.30
             }
         case .mpeg4CPU, .mpeg2CPU:
-            // q:v 2 / 3 / 5 / 8
+            // q:v 2 / 3 / 5 / 8 (calibrated against FFmpeg mpeg4/mpeg2video measurements)
             switch quality {
             case .best: return 1.48
             case .high: return 1.00
-            case .balanced: return 0.64
-            case .compact: return 0.38
+            case .balanced: return 0.68
+            case .compact: return 0.44
             }
         case .proResGPU, .proResCPU, .gif:
             return 1.0
+        }
+    }
+
+    private static func canStreamCopyVideoAudio(
+        source: SourceItem,
+        muxer: String,
+        parameters: VideoParameters
+    ) -> Bool {
+        if muxer == "gif" || source.hasAudioTrack == false {
+            return true
+        }
+        let hasAudioTransform = parameters.audioSampleRateHz != nil
+            || parameters.audioChannelCount != nil
+            || parameters.audioBitRateKbps != nil
+        let sourceAudioCodecs = source.audioCodecs ?? (source.audioCodec.map { [$0] } ?? [])
+        return parameters.audioEncoder == .auto
+            && !hasAudioTransform
+            && !sourceAudioCodecs.isEmpty
+            && FFmpegVideoEncodingSupport.canStreamCopyAllAudio(
+                sourceCodecs: sourceAudioCodecs,
+                toMuxer: muxer
+            )
+    }
+
+    private static func hardwareBaseline1080p30Kbps(isHEVC: Bool, quality: VideoQualityPreset) -> Double {
+        if isHEVC {
+            switch quality {
+            case .best: return 14_000
+            case .high: return 9_000
+            case .balanced: return 5_500
+            case .compact: return 3_000
+            }
+        }
+        switch quality {
+        case .best: return 20_000
+        case .high: return 13_000
+        case .balanced: return 7_500
+        case .compact: return 4_000
+        }
+    }
+
+    /// Empirically calibrated 1080p30 `.high` intrinsic target bitrates for each encoder's actual CRF/q:v mode.
+    private static func intrinsicHigh1080p30BitRateKbps(for encoder: VideoEncoderKind) -> Double {
+        switch encoder {
+        case .av1CPU: return 4_450      // libsvtav1 -crf 22 (Best -crf 18 ~= 10,450)
+        case .hevcCPU: return 4_800     // libx265 -crf 22
+        case .vp9CPU: return 5_200      // libvpx-vp9 -crf 22
+        case .hevcGPU: return 5_800     // hevc_videotoolbox -q:v 62
+        case .h264CPU: return 7_400     // libx264 -crf 20
+        case .h264GPU, .auto: return 8_600 // h264_videotoolbox -q:v 62
+        case .vp8CPU: return 9_200      // libvpx -crf 8 (capped by -b:v 8M)
+        case .mpeg4CPU: return 15_400   // mpeg4 -q:v 3 (Best -q:v 2 ~= 22,800)
+        case .mpeg2CPU: return 21_000   // mpeg2video -q:v 3
+        case .proResGPU, .proResCPU: return 147_000
+        case .gif: return 6_000
         }
     }
 
@@ -670,24 +805,60 @@ nonisolated enum OutputSizeEstimator {
         sourceHeight: Int,
         sourceFPS: Double,
         sourceCodec: String?,
+        sourceProResProfile: String?,
         sourceVideoKbps: Double?,
         preservesHDR: Bool,
         preservesTenBit: Bool
     ) -> Double {
-        // Reference H.264 GPU 1080p30 bitrate at `.high` preset
-        let baseH264High1080p30Kbps = 12_500.0
-        let targetEfficiency = videoEncoderBitRateFactor(targetEncoder)
-        let qualityMultiplier = videoEncoderQualityCurveMultiplier(encoder: targetEncoder, quality: quality)
-
+        let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
         let outPixels = Double(max(1, outputWidth * outputHeight))
         let pixelRatio = outPixels / Double(1920 * 1080)
-        let resolutionFactor = min(max(pow(pixelRatio, 0.88), 0.10), 10.0)
-        let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
+
+        // 1. Hardware VideoToolbox path: mirror FFmpegVideoEncodingSupport.qualityArguments exactly
+        if targetEncoder == .h264GPU || targetEncoder == .hevcGPU {
+            let isHEVC = targetEncoder == .hevcGPU
+            let cappedKbps = FFmpegVideoEncodingSupport.recommendedIOSHardwareBitRateKbps(
+                isHEVC: isHEVC,
+                outputWidth: outputWidth,
+                outputHeight: outputHeight,
+                outputFPS: normalizedOutFPS,
+                quality: quality,
+                preservesHDR: preservesHDR,
+                sourceWidth: sourceWidth,
+                sourceHeight: sourceHeight,
+                sourceFPS: sourceFPS,
+                sourceBitRateBps: sourceVideoKbps.map { $0 * 1000.0 },
+                sourceCodecTier: FFmpegVideoEncodingSupport.SourceVideoCodecTier.fromFFmpegCodecName(sourceCodec)
+            )
+            #if os(iOS)
+            return Double(cappedKbps)
+            #else
+            if let sourceVideoKbps, sourceVideoKbps.isFinite, sourceVideoKbps > 0 {
+                let hwResolutionFactor = min(max(pixelRatio, 0.30), 10.0)
+                let hwFPSFactor = min(max(pow(normalizedOutFPS / 30.0, 0.75), 0.75), 2.8)
+                let hwHDRFactor = preservesHDR ? 1.20 : 1.0
+                let baselineKbps = hardwareBaseline1080p30Kbps(isHEVC: isHEVC, quality: quality)
+                    * hwResolutionFactor * hwFPSFactor * hwHDRFactor
+                if Double(cappedKbps) < baselineKbps * 0.50 {
+                    // macOS VideoToolbox switches to `-b:v cappedKbps` for low-bitrate sources.
+                    // VideoToolbox tracks `-b:v` slightly below target (~0.99x) so with ~1.2% MP4 muxing
+                    // overhead, total file size matches `cappedKbps` within ~1%.
+                    return min(max(Double(cappedKbps) * 0.99, 200.0), isHEVC ? 180_000.0 : 240_000.0)
+                }
+            }
+            #endif
+        }
+
+        // 2. CRF / Fixed-QP / macOS VideoToolbox `-q:v` path:
+        // Quality-based encoders do NOT cap to source bitrate — they encode decoded pixels at a fixed
+        // quantizer (e.g. SVT-AV1 CRF 18 or MPEG-4 q:v 2), modulated only by scene complexity.
+        let baseHighKbps = intrinsicHigh1080p30BitRateKbps(for: targetEncoder)
+        let qualityMultiplier = videoEncoderQualityCurveMultiplier(encoder: targetEncoder, quality: quality)
+        let resolutionFactor = min(max(pow(pixelRatio, 0.86), 0.10), 10.0)
         let fpsFactor = min(max(pow(normalizedOutFPS / 30.0, 0.72), 0.30), 2.8)
         let hdrBitDepthFactor: Double = preservesHDR ? 1.20 : (preservesTenBit ? 1.06 : 1.0)
 
-        var targetKbps = baseH264High1080p30Kbps
-            * targetEfficiency
+        var targetKbps = baseHighKbps
             * qualityMultiplier
             * resolutionFactor
             * fpsFactor
@@ -695,31 +866,22 @@ nonisolated enum OutputSizeEstimator {
 
         if let sourceVideoKbps, sourceVideoKbps.isFinite, sourceVideoKbps > 0 {
             let srcPixels = Double(max(1, sourceWidth * sourceHeight))
-            let pixelScale = min(1.0, outPixels / srcPixels)
             let normalizedSrcFPS = (sourceFPS.isFinite && sourceFPS > 0) ? sourceFPS : normalizedOutFPS
-            let fpsScale: Double
-            if normalizedOutFPS <= normalizedSrcFPS {
-                fpsScale = pow(normalizedOutFPS / max(1.0, normalizedSrcFPS), 0.72)
+            let sourceEfficiency = sourceVideoCodecEfficiencyFactor(sourceCodec, proResProfile: sourceProResProfile)
+            let expectedSourceKbps = 7_500.0
+                * sourceEfficiency
+                * min(max(pow(srcPixels / Double(1920 * 1080), 0.86), 0.10), 10.0)
+                * min(max(pow(normalizedSrcFPS / 30.0, 0.72), 0.30), 2.8)
+            let complexityRatio = sourceVideoKbps / max(200.0, expectedSourceKbps)
+
+            let complexityFactor: Double
+            if targetEncoder == .mpeg4CPU || targetEncoder == .mpeg2CPU {
+                // Fixed-quantizer MPEG-4/MPEG-2 (-q:v 2..8) is weakly sensitive to source compression
+                complexityFactor = min(max(pow(complexityRatio, 0.18), 0.82), 1.35)
             } else {
-                // Upsampling FPS duplicates frames rather than adding real motion entropy
-                fpsScale = min(1.35, pow(normalizedOutFPS / max(1.0, normalizedSrcFPS), 0.25))
+                complexityFactor = min(max(pow(complexityRatio, 0.35), 0.68), 1.60)
             }
-
-            let sourceEfficiency = sourceVideoCodecEfficiencyFactor(sourceCodec)
-            let relativeCodecRatio = targetEfficiency / max(0.2, sourceEfficiency)
-            let scaledSourceKbps = sourceVideoKbps * pow(pixelScale, 0.85) * fpsScale * relativeCodecRatio
-
-            let qualityCeilingMultiplier: Double
-            switch quality {
-            case .best: qualityCeilingMultiplier = 1.15
-            case .high: qualityCeilingMultiplier = 0.95
-            case .balanced: qualityCeilingMultiplier = 0.72
-            case .compact: qualityCeilingMultiplier = 0.48
-            }
-
-            let hdrSourceHeadroom = preservesHDR ? 1.10 : 1.0
-            let sourceCeiling = scaledSourceKbps * qualityCeilingMultiplier * hdrSourceHeadroom
-            targetKbps = min(sourceCeiling, targetKbps * (quality == .best ? 1.40 : 1.15))
+            targetKbps *= complexityFactor
         }
 
         // VP8 applies hard -b:v ceilings in FFmpegVideoEncodingSupport.qualityArguments (12M/8M/4M/2M)
@@ -1038,7 +1200,19 @@ nonisolated enum OutputSizeEstimator {
         }
 
         if let explicitBitRateKbps, explicitBitRateKbps > 0 {
-            return Double(explicitBitRateKbps)
+            var kbps = Double(explicitBitRateKbps)
+            // MPEG-2/2.5 Layer III caps maximum bitrate at low sample rates (<=24kHz: 160k, <=12kHz: 64k)
+            if encoder == .mp3 {
+                if effectiveSampleRate <= 12_000 {
+                    kbps = min(kbps, 64.0)
+                } else if effectiveSampleRate <= 24_000 {
+                    kbps = min(kbps, 160.0)
+                }
+            } else if encoder == .opus {
+                // libopus VBR mode slightly exceeds low explicit targets (~1.03x)
+                kbps *= 1.03
+            }
+            return kbps
         }
 
         // Match FFmpegAudioEncodingSupport.defaultQualityArguments real VBR/default bitrates
@@ -1056,7 +1230,7 @@ nonisolated enum OutputSizeEstimator {
             else if channels <= 6 { defaultKbps = 448 }
             else { defaultKbps = 512 }
         case .vorbis:
-            defaultKbps = channels <= 1 ? 150 : 256
+            defaultKbps = channels <= 1 ? 135 : 224
         case .ac3:
             defaultKbps = channels >= 3 ? 640 : 384
         case .pcm, .flac, .alac:
@@ -1164,6 +1338,27 @@ nonisolated enum OutputSizeEstimator {
         let sourceIsHighBitDepth = (source.imageBitsPerComponent ?? 8) > 8
         let sourceFrameCount = max(1, source.imageFrameCount ?? 1)
 
+        let shouldPreserveAnimation = parameters.preserveAnimation
+            && imageFormatSupportsAnimation(ext)
+            && sourceFrameCount > 1
+
+        // Same-format lossless re-encode (PNG->PNG, TIFF->TIFF): anchor tightly to scaled source size
+        // so Balanced PNG stays near the source while Fastest/Smallest scale cleanly with compression level.
+        if let sourceBytes = source.sizeBytes, sourceBytes > 0,
+           isEquivalentImageFormat(source.fileExtension, ext),
+           !imageFormatSupportsCompressionQuality(ext),
+           !["bmp", "tga"].contains(ext),
+           sourceFrameCount == 1 {
+            let scaledSource = Double(sourceBytes) * pow(pixelRatio, 0.95)
+            if ext == "png" {
+                let levelScale = pngCompressionMultiplier(forLevel: parameters.pngCompressionLevel)
+                return max(1_024, Int64((scaledSource * levelScale).rounded()))
+            }
+            if ext == "tif" || ext == "tiff" {
+                return max(1_024, Int64(scaledSource.rounded()))
+            }
+        }
+
         let targetBaseBPP = imageFormatBaseBPP(
             extension: ext,
             qualityPercent: parameters.qualityPercent,
@@ -1172,9 +1367,6 @@ nonisolated enum OutputSizeEstimator {
             isHighBitDepth: sourceIsHighBitDepth
         )
 
-        let shouldPreserveAnimation = parameters.preserveAnimation
-            && imageFormatSupportsAnimation(ext)
-            && sourceFrameCount > 1
         let targetFrameMultiplier: Double = shouldPreserveAnimation
             ? animationFrameMultiplier(forExtension: ext, frameCount: sourceFrameCount)
             : 1.0
@@ -1285,8 +1477,8 @@ nonisolated enum OutputSizeEstimator {
 
     private static func pngCompressionMultiplier(forLevel level: Int) -> Double {
         let clamped = max(0, min(9, level))
-        // Smooth monotonic curve: 0->1.28, 1->1.16, 6->1.00, 9->0.86
-        let table: [Double] = [1.28, 1.16, 1.11, 1.07, 1.04, 1.02, 1.00, 0.96, 0.91, 0.86]
+        // Calibrated against FFmpeg/ImageIO PNG filter+deflate levels: 1(-pred none)~=1.26x, 6(-pred sub)=1.00x, 9(-pred mixed)~=0.92x
+        let table: [Double] = [1.32, 1.26, 1.18, 1.12, 1.07, 1.03, 1.00, 0.97, 0.94, 0.92]
         return table[clamped]
     }
 
@@ -1315,9 +1507,9 @@ nonisolated enum OutputSizeEstimator {
             let bitDepthFactor = (isHighBitDepth || quality >= 90) ? 1.12 : 1.0
             return jpegBPP * 0.54 * lossyAlphaFactor * bitDepthFactor
         case "webp":
-            // Engine caps Best(100%) to lossy -quality 96 rather than lossless
+            // Engine caps Best(100%) to lossy -quality 96; empirically steeper curve than JPEG (60/75% very small, 96% approaches JPEG)
             let effectiveQ = quality >= 100 ? 0.96 : normalizedQ
-            let webpBPP = (0.03 + 0.34 * pow(effectiveQ, 3.2)) * lossyAlphaFactor
+            let webpBPP = (0.025 + 0.45 * pow(effectiveQ, 4.3)) * lossyAlphaFactor
             return webpBPP
         case "avif":
             let bitDepthFactor = (isHighBitDepth || quality >= 90) ? 1.10 : 1.0
@@ -1338,7 +1530,7 @@ nonisolated enum OutputSizeEstimator {
             return 0.35
         case "tif", "tiff":
             let bitDepthFactor = isHighBitDepth ? 1.85 : 1.0
-            return 2.40 * losslessAlphaFactor * bitDepthFactor
+            return 2.85 * losslessAlphaFactor * bitDepthFactor
         case "bmp":
             // Opaque 24-bit RGB BMP (flattened to white if source had alpha)
             return 3.00
@@ -1435,11 +1627,16 @@ nonisolated enum OutputSizeEstimator {
     private static func containerOverheadMultiplier(forMuxer muxer: String) -> Double {
         switch muxer {
         case "mpegts": return 1.070
+        case "mpeg": return 1.035
         case "avi": return 1.025
         case "flv": return 1.018
         case "ogg": return 1.015
         case "mp4", "mov", "ipod", "3gp": return 1.012
         case "matroska", "webm": return 1.006
+        case "caf", "opus": return 1.005
+        case "flac", "mp3", "adts": return 1.003
+        case "wav", "aiff": return 1.0002
+        case "ac3", "eac3": return 1.0015
         default: return 1.010
         }
     }
@@ -1507,10 +1704,11 @@ nonisolated enum OutputSizeEstimator {
         }
 
         let inferredCodec = source.videoCodec ?? inferredSourceVideoCodec(forExtension: source.fileExtension)
-        let hasVideoTransform = pixelScale < 0.99 || (parameters.targetFrameRate != nil && abs(fpsScale - 1.0) > 0.02)
+        let hasExplicitVideoTransform = (parameters.targetMaxWidth != nil && parameters.targetMaxHeight != nil)
+            || parameters.targetFrameRate != nil
         let allowsAutoQualityStreamCopy = parameters.qualityPreset == .best || parameters.qualityPreset == .high
         if parameters.videoEncoder == .auto,
-           !hasVideoTransform,
+           !hasExplicitVideoTransform,
            parameters.explicitVideoBitRateKbps == nil,
            allowsAutoQualityStreamCopy,
            FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: inferredCodec, toMuxer: muxer) {
@@ -1532,7 +1730,10 @@ nonisolated enum OutputSizeEstimator {
         if let explicitKbps = parameters.explicitVideoBitRateKbps,
            explicitKbps > 0,
            encoderSupportsExplicitVideoBitRate(resolvedEncoder) {
-            let assumedSourceKbps = max(500.0, 8_000.0 * sourceVideoCodecEfficiencyFactor(inferredCodec))
+            let assumedSourceKbps = max(
+                500.0,
+                8_000.0 * sourceVideoCodecEfficiencyFactor(inferredCodec, proResProfile: source.videoProResProfile)
+            )
             let estimatedDuration = max(1.0, (Double(sourceBytes) * 8.0) / (assumedSourceKbps * 1000.0))
             let audioKbps = estimateVideoAudioTrackKbps(source: source, muxer: muxer, parameters: parameters)
             let overhead = containerOverheadMultiplier(forMuxer: muxer)
@@ -1540,7 +1741,7 @@ nonisolated enum OutputSizeEstimator {
             return max(1_024, Int64(totalBytes.rounded()))
         }
 
-        let sourceEfficiency = sourceVideoCodecEfficiencyFactor(inferredCodec)
+        let sourceEfficiency = sourceVideoCodecEfficiencyFactor(inferredCodec, proResProfile: source.videoProResProfile)
         let targetEfficiency = videoEncoderBitRateFactor(resolvedEncoder)
         let relativeCodecRatio = targetEfficiency / max(0.2, sourceEfficiency)
 

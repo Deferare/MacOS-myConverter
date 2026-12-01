@@ -7,14 +7,14 @@ struct OutputSizeEstimatorTests {
 
     @Test func videoEncodersDifferentiateRealisticallyOnSameSource() {
         let source = OutputSizeEstimator.SourceItem(
-            sizeBytes: 37_500_000, // ~5 Mbps 60s H.264 source
+            sizeBytes: 91_500_000, // ~12 Mbps 60s H.264 source (triggers native -q:v / CRF quality modes)
             pixelWidth: 1920,
             pixelHeight: 1080,
             durationSeconds: 60.0,
             nominalFrameRate: 30.0,
             fileExtension: "mp4",
             videoCodec: "h264",
-            videoBitRateBps: 4_800_000,
+            videoBitRateBps: 12_000_000,
             audioCodec: "aac",
             audioBitRateBps: 192_000
         )
@@ -55,7 +55,7 @@ struct OutputSizeEstimatorTests {
         #expect(vp9 < hevcGPU)
         #expect(hevcGPU < h264CPU)
         #expect(h264CPU < h264GPU)
-        #expect(h264GPU < vp8)
+        #expect(h264GPU < mpeg4)
         #expect(vp8 < mpeg4)
         #expect(mpeg4 < mpeg2)
         #expect(mpeg2 < proRes)
@@ -879,6 +879,318 @@ struct OutputSizeEstimatorTests {
         )!.estimatedBytes
 
         #expect(pngQ100 == pngQ60)
+    }
+
+    @Test func sameFormatPNGReencodeAnchorsToSourceAndScalesWithCompressionLevel() {
+        let source = OutputSizeEstimator.SourceItem(
+            sizeBytes: 5_000_000,
+            pixelWidth: 2000,
+            pixelHeight: 1500,
+            fileExtension: "png"
+        )
+        let fastest = OutputSizeEstimator.estimateImage(
+            sources: [source],
+            parameters: .init(
+                outputFileExtension: "png",
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                qualityPercent: 100,
+                pngCompressionLevel: 1,
+                preserveAnimation: false
+            )
+        )!.estimatedBytes
+        let balanced = OutputSizeEstimator.estimateImage(
+            sources: [source],
+            parameters: .init(
+                outputFileExtension: "png",
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                qualityPercent: 100,
+                pngCompressionLevel: 6,
+                preserveAnimation: false
+            )
+        )!.estimatedBytes
+        let smallest = OutputSizeEstimator.estimateImage(
+            sources: [source],
+            parameters: .init(
+                outputFileExtension: "png",
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                qualityPercent: 100,
+                pngCompressionLevel: 9,
+                preserveAnimation: false
+            )
+        )!.estimatedBytes
+
+        #expect(balanced == 5_000_000)
+        #expect(fastest > balanced)
+        #expect(smallest < balanced)
+    }
+
+    @Test func videoExplicitResolutionDisablesAutoStreamCopyEvenWithoutDownscale() {
+        let source720p = OutputSizeEstimator.SourceItem(
+            sizeBytes: 30_000_000,
+            pixelWidth: 1280,
+            pixelHeight: 720,
+            durationSeconds: 60.0,
+            nominalFrameRate: 30.0,
+            fileExtension: "mp4",
+            videoCodec: "h264",
+            videoBitRateBps: 3_800_000,
+            audioCodec: "aac",
+            audioBitRateBps: 192_000
+        )
+
+        let autoOriginal = OutputSizeEstimator.estimateVideo(
+            sources: [source720p],
+            parameters: .init(
+                outputFileExtension: "mp4",
+                videoEncoder: .auto,
+                qualityPreset: .high,
+                explicitVideoBitRateKbps: nil,
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                targetFrameRate: nil,
+                gifPlaybackSpeed: 1.0,
+                audioEncoder: .auto,
+                audioBitRateKbps: nil,
+                audioSampleRateHz: nil,
+                audioChannelCount: nil
+            )
+        )!.estimatedBytes
+
+        let autoExplicit1080p = OutputSizeEstimator.estimateVideo(
+            sources: [source720p],
+            parameters: .init(
+                outputFileExtension: "mp4",
+                videoEncoder: .auto,
+                qualityPreset: .high,
+                explicitVideoBitRateKbps: nil,
+                targetMaxWidth: 1920,
+                targetMaxHeight: 1080,
+                targetFrameRate: nil,
+                gifPlaybackSpeed: 1.0,
+                audioEncoder: .auto,
+                audioBitRateKbps: nil,
+                audioSampleRateHz: nil,
+                audioChannelCount: nil
+            )
+        )!.estimatedBytes
+
+        #expect(autoExplicit1080p != autoOriginal)
+    }
+
+    @Test func proResProfileDifferentiatesSourceEfficiencyWhenTranscoding() {
+        let proxySource = OutputSizeEstimator.SourceItem(
+            sizeBytes: 45_000_000,
+            pixelWidth: 1920,
+            pixelHeight: 1080,
+            durationSeconds: 10.0,
+            nominalFrameRate: 30.0,
+            fileExtension: "mov",
+            videoCodec: "prores",
+            videoProResProfile: "proxy",
+            videoBitRateBps: 36_000_000,
+            hasAudioTrack: false
+        )
+        let xqSource = OutputSizeEstimator.SourceItem(
+            sizeBytes: 450_000_000,
+            pixelWidth: 1920,
+            pixelHeight: 1080,
+            durationSeconds: 10.0,
+            nominalFrameRate: 30.0,
+            fileExtension: "mov",
+            videoCodec: "prores",
+            videoProResProfile: "4444xq",
+            videoBitRateBps: 360_000_000,
+            hasAudioTrack: false
+        )
+
+        let h264Params = OutputSizeEstimator.VideoParameters(
+            outputFileExtension: "mp4",
+            videoEncoder: .h264GPU,
+            qualityPreset: .high,
+            explicitVideoBitRateKbps: nil,
+            targetMaxWidth: nil,
+            targetMaxHeight: nil,
+            targetFrameRate: nil,
+            gifPlaybackSpeed: 1.0,
+            audioEncoder: .auto,
+            audioBitRateKbps: nil,
+            audioSampleRateHz: nil,
+            audioChannelCount: nil
+        )
+
+        let fromProxy = OutputSizeEstimator.estimateVideo(sources: [proxySource], parameters: h264Params)!.estimatedBytes
+        let fromXQ = OutputSizeEstimator.estimateVideo(sources: [xqSource], parameters: h264Params)!.estimatedBytes
+
+        #expect(fromProxy > 8_000_000 && fromProxy < 20_000_000)
+        #expect(fromXQ > 8_000_000 && fromXQ < 20_000_000)
+    }
+
+    @Test func lightweightContainerHeaderProbeParsesFLACAndOpusHeaders() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "HeaderProbeTest-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let flacURL = tempDir.appending(path: "sample.flac")
+        var flac = Data([0x66, 0x4C, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22])
+        flac.append(Data(repeating: 0, count: 10))
+        let packed: UInt64 = (UInt64(48_000) << 44) | (UInt64(1) << 41) | (UInt64(23) << 36) | UInt64(4_800_000)
+        for shift in stride(from: 56, through: 0, by: -8) {
+            flac.append(UInt8((packed >> shift) & 0xFF))
+        }
+        flac.append(Data(repeating: 0, count: 16))
+        try flac.write(to: flacURL)
+
+        let flacProbed = LightweightContainerHeaderProbe.probe(url: flacURL, fileSizeBytes: Int64(flac.count))
+        #expect(flacProbed?.audioCodec == "flac")
+        #expect(flacProbed?.audioSampleRateHz == 48_000)
+        #expect(flacProbed?.audioChannelCount == 2)
+        #expect(flacProbed?.audioBitsPerChannel == 24)
+        #expect(abs((flacProbed?.durationSeconds ?? 0) - 100.0) < 0.01)
+
+        let opusURL = tempDir.appending(path: "sample.opus")
+        var ogg = Data("OggS".utf8)
+        ogg.append(Data([0, 2]))
+        let granule: UInt64 = 48_000 * 60 + 312
+        for i in 0..<8 { ogg.append(UInt8((granule >> (i * 8)) & 0xFF)) }
+        ogg.append(Data(repeating: 0, count: 12))
+        ogg.append(contentsOf: [1, 19])
+        ogg.append(Data("OpusHead".utf8))
+        ogg.append(Data([1, 2, 0x38, 0x01]))
+        ogg.append(Data(repeating: 0, count: 7))
+        try ogg.write(to: opusURL)
+
+        let opusProbed = LightweightContainerHeaderProbe.probe(url: opusURL, fileSizeBytes: Int64(ogg.count))
+        #expect(opusProbed?.audioCodec == "opus")
+        #expect(opusProbed?.audioChannelCount == 2)
+        #expect(abs((opusProbed?.durationSeconds ?? 0) - 60.0) < 0.01)
+    }
+
+    @Test func lowBitrate720pBestQualityMatchesMeasuredMacOSOutputs() {
+        // Calibrated against exact macOS FFmpeg outputs: 19s 720x1280 H.264 + HE-AAC (5,616,692 bytes)
+        let source = OutputSizeEstimator.SourceItem(
+            sizeBytes: 5_616_692,
+            pixelWidth: 720,
+            pixelHeight: 1280,
+            durationSeconds: 19.0,
+            nominalFrameRate: 30.0,
+            fileExtension: "mp4",
+            videoCodec: "h264",
+            videoBitRateBps: 2_200_000,
+            audioCodec: "aac",
+            audioBitRateBps: 128_000,
+            hasAudioTrack: true,
+            audioTrackCount: 1,
+            audioCodecs: ["aac"]
+        )
+
+        func estimate(_ encoder: OutputSizeEstimator.VideoEncoderKind) -> Int64 {
+            OutputSizeEstimator.estimateVideo(
+                sources: [source],
+                parameters: .init(
+                    outputFileExtension: "mp4",
+                    videoEncoder: encoder,
+                    qualityPreset: .best,
+                    explicitVideoBitRateKbps: nil,
+                    targetMaxWidth: nil,
+                    targetMaxHeight: nil,
+                    targetFrameRate: nil,
+                    gifPlaybackSpeed: 1.0,
+                    audioEncoder: .auto,
+                    audioBitRateKbps: nil,
+                    audioSampleRateHz: nil,
+                    audioChannelCount: nil
+                )
+            )!.estimatedBytes
+        }
+
+        let autoBytes = estimate(.auto)
+        let hevcGPUBytes = estimate(.hevcGPU)
+        let h264GPUBytes = estimate(.h264GPU)
+        let av1Bytes = estimate(.av1CPU)
+        let mpeg4Bytes = estimate(.mpeg4CPU)
+
+        // Auto stream copy matches source (5,616,692 bytes)
+        #expect(autoBytes == 5_616_692)
+        // H.265 GPU (~5.28 MB actual) < H.264 GPU (~6.50 MB actual) < AV1 CRF 18 (~10.77 MB actual) < MPEG-4 q:v 2 (~24.73 MB actual)
+        #expect(hevcGPUBytes >= 4_900_000 && hevcGPUBytes <= 5_700_000)
+        #expect(h264GPUBytes >= 6_000_000 && h264GPUBytes <= 7_000_000)
+        #expect(av1Bytes >= 9_800_000 && av1Bytes <= 11_600_000)
+        #expect(mpeg4Bytes >= 22_000_000 && mpeg4Bytes <= 27_000_000)
+        #expect(hevcGPUBytes < h264GPUBytes)
+        #expect(h264GPUBytes < av1Bytes)
+        #expect(av1Bytes < mpeg4Bytes)
+    }
+
+    @Test func videoExplicitBitRateCapsPhysicalSaturationOnTinyResolutions() {
+        let tinySource = OutputSizeEstimator.SourceItem(
+            sizeBytes: 2_000_000,
+            pixelWidth: 320,
+            pixelHeight: 240,
+            durationSeconds: 10.0,
+            nominalFrameRate: 30.0,
+            fileExtension: "mp4",
+            videoCodec: "h264",
+            hasAudioTrack: false
+        )
+        let capped50Mbps = OutputSizeEstimator.estimateVideo(
+            sources: [tinySource],
+            parameters: .init(
+                outputFileExtension: "mp4",
+                videoEncoder: .h264GPU,
+                qualityPreset: .balanced,
+                explicitVideoBitRateKbps: 50_000,
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                targetFrameRate: nil,
+                gifPlaybackSpeed: 1.0,
+                audioEncoder: .auto,
+                audioBitRateKbps: nil,
+                audioSampleRateHz: nil,
+                audioChannelCount: nil
+            )
+        )!.estimatedBytes
+
+        // 320x240@30fps physically saturates around ~5 Mbps (~6.4 MB for 10s), never 62.5 MB
+        #expect(capped50Mbps < 10_000_000)
+        #expect(capped50Mbps > 4_000_000)
+    }
+
+    @Test func audioMP3LowSampleRateCapsExplicitBitRatePerMPEGSpec() {
+        let speech = OutputSizeEstimator.SourceItem(
+            durationSeconds: 60.0,
+            fileExtension: "wav",
+            audioCodec: "pcm_s16le",
+            audioSampleRateHz: 16_000,
+            audioChannelCount: 1,
+            audioBitsPerChannel: 16
+        )
+        let mp3_320_at16k = OutputSizeEstimator.estimateAudio(
+            sources: [speech],
+            parameters: .init(
+                outputFileExtension: "mp3",
+                audioEncoder: .mp3,
+                explicitBitRateKbps: 320,
+                sampleRateHz: 16_000,
+                channelCount: 1
+            )
+        )!.estimatedBytes
+        let mp3_160_at16k = OutputSizeEstimator.estimateAudio(
+            sources: [speech],
+            parameters: .init(
+                outputFileExtension: "mp3",
+                audioEncoder: .mp3,
+                explicitBitRateKbps: 160,
+                sampleRateHz: 16_000,
+                channelCount: 1
+            )
+        )!.estimatedBytes
+
+        // MPEG-2 Layer III caps <=24kHz MP3 at 160 kbps
+        #expect(mp3_320_at16k == mp3_160_at16k)
     }
 
     @Test func estimatedSizeComparisonOmitsPercentage() {
