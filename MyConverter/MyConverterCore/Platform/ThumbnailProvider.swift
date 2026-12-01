@@ -137,7 +137,7 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
         guard !Task.isCancelled else { return nil }
 
         #if os(macOS)
-        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        let scale = await MainActor.run { NSScreen.main?.backingScaleFactor ?? 2 }
         #else
         let scale: CGFloat = 2
         #endif

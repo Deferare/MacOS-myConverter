@@ -263,8 +263,13 @@ extension OutputPathUtilities {
                 continue
             }
 
+            let remainingBudget = maxFiles - files.count
+            let enumerationCap = max(remainingBudget * 4, 2_000)
             var directoryFiles: [URL] = []
             while let nextObject = enumerator.nextObject(), let entryURL = nextObject as? URL {
+                if directoryFiles.count >= enumerationCap {
+                    break
+                }
                 if enumerator.level > maxDepth {
                     enumerator.skipDescendants()
                     continue
@@ -280,7 +285,7 @@ extension OutputPathUtilities {
                     }
                     continue
                 }
-                if entryValues?.isRegularFile != false {
+                if entryValues?.isRegularFile == true {
                     directoryFiles.append(entryURL)
                 }
             }
