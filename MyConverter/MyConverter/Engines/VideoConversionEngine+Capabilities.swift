@@ -78,7 +78,10 @@ extension VideoConversionEngine {
 
 extension VideoConversionEngine {
     nonisolated static func makeSourceCapabilityCacheKey(for inputURL: URL, runtimeIdentity: String?) -> String {
-        "\(OutputPathUtilities.fileFingerprint(for: inputURL))|\(runtimeIdentity ?? "none")"
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
+        return "\(fingerprint)|\(runtimeIdentity ?? "none")"
     }
 
     nonisolated static func makeVideoCapabilities(

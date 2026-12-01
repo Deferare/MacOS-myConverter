@@ -20,25 +20,27 @@ extension ContentViewModel.MediaKind {
         }
     }
 
-    func applyImportedSources(_ urls: [URL], in viewModel: ContentViewModel) {
-        guard !isConverting(in: viewModel) else { return }
+    @discardableResult
+    func applyImportedSources(_ urls: [URL], in viewModel: ContentViewModel) -> Bool {
+        guard !isConverting(in: viewModel) else { return false }
         let expanded = OutputPathUtilities.expandImportedURLs(urls)
         let acceptedURLs = ContentViewModelSupport.uniqueStandardizedURLs(expanded.files)
             .filter(acceptsInput(_:))
-        guard !acceptedURLs.isEmpty else { return }
+        guard !acceptedURLs.isEmpty else { return false }
 
         let existingSelection = mediaStateSnapshot(in: viewModel).selectedSourceURLs
         let mergedSelection = ContentViewModelSupport.uniqueStandardizedURLs(
             existingSelection + acceptedURLs
         )
         guard mergedSelection.map(viewModel.sourceIdentifier(for:)) != existingSelection.map(viewModel.sourceIdentifier(for:)) else {
-            return
+            return true
         }
         viewModel.securityScopeManager.retainParentDirectoryScopes(
             expanded.expandedDirectories,
             for: self
         )
         applySelectedSources(mergedSelection, in: viewModel)
+        return true
     }
 }
 
@@ -303,16 +305,6 @@ extension ContentViewModel.MediaKind {
         _ urls: [URL],
         in viewModel: ContentViewModel
     ) -> Bool {
-        guard !isConverting(in: viewModel) else { return false }
-        let expanded = OutputPathUtilities.expandImportedURLs(urls)
-        let accepted = ContentViewModelSupport.uniqueStandardizedURLs(expanded.files)
-            .filter(acceptsInput(_:))
-        guard !accepted.isEmpty else { return false }
-        viewModel.securityScopeManager.retainParentDirectoryScopes(
-            expanded.expandedDirectories,
-            for: self
-        )
-        applyImportedSources(accepted, in: viewModel)
-        return true
+        applyImportedSources(urls, in: viewModel)
     }
 }

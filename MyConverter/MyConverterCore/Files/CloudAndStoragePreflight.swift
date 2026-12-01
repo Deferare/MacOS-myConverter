@@ -33,34 +33,45 @@ nonisolated enum CloudAndStoragePreflight {
         }
         guard isUbiquitous else { return }
 
-        func currentDownloadStatus() -> URLUbiquitousItemDownloadingStatus? {
+        func currentDownloadState() -> (status: URLUbiquitousItemDownloadingStatus?, error: NSError?) {
             SecurityScopedResourceAccess.withAccess(to: url) {
-                try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+                let values = try? url.resourceValues(
+                    forKeys: [.ubiquitousItemDownloadingStatusKey, .ubiquitousItemDownloadingErrorKey]
+                )
+                return (values?.ubiquitousItemDownloadingStatus, values?.ubiquitousItemDownloadingError)
             }
         }
 
-        if let status = currentDownloadStatus(),
+        if let status = currentDownloadState().status,
            status == .current || status == .downloaded {
             return
         }
 
-        _ = SecurityScopedResourceAccess.withAccess(to: url) {
-            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        try SecurityScopedResourceAccess.withAccess(to: url) {
+            try FileManager.default.startDownloadingUbiquitousItem(at: url)
         }
 
         let deadline = ContinuousClock.now.advanced(by: timeout)
         while ContinuousClock.now < deadline {
             try Task.checkCancellation()
-            if let status = currentDownloadStatus(),
+            let state = currentDownloadState()
+            if let status = state.status,
                status == .current || status == .downloaded {
                 return
+            }
+            if let downloadError = state.error {
+                throw downloadError
             }
             try await Task.sleep(for: pollInterval)
         }
 
-        if let status = currentDownloadStatus(),
+        let finalState = currentDownloadState()
+        if let status = finalState.status,
            status == .current || status == .downloaded {
             return
+        }
+        if let downloadError = finalState.error {
+            throw downloadError
         }
 
         throw CloudDownloadError.downloadTimedOut(url.lastPathComponent)
@@ -89,8 +100,11 @@ nonisolated enum CloudAndStoragePreflight {
             if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 {
                 return important
             }
-            if let standard = values?.volumeAvailableCapacity, standard > 0 {
+            if let standard = values?.volumeAvailableCapacity, standard >= 0 {
                 return Int64(standard)
+            }
+            if let important = values?.volumeAvailableCapacityForImportantUsage, important >= 0 {
+                return important
             }
             return nil
         }

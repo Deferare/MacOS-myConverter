@@ -347,8 +347,9 @@ extension ContentViewModel.MediaKind {
                 kind.cancelConversion(in: viewModel)
             }
         }
+        var backgroundSessionSucceeded = false
         defer {
-            backgroundSession.end(success: !Task.isCancelled)
+            backgroundSession.end(success: backgroundSessionSucceeded)
         }
         #endif
 
@@ -403,6 +404,9 @@ extension ContentViewModel.MediaKind {
         )
         let skippedCount = max(0, newlyProcessedCount - newlyConvertedCount)
         let errorMessage = conversionErrorMessage(in: viewModel)
+        #if os(iOS)
+        backgroundSessionSucceeded = newlyConvertedCount > 0 || errorMessage == nil
+        #endif
         await ConversionNotificationManager.shared.postCompletionNotificationIfInBackground(
             convertedCount: newlyConvertedCount,
             skippedCount: skippedCount,

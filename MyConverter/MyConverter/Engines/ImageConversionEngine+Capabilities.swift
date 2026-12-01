@@ -48,7 +48,9 @@ extension ImageConversionEngine {
             existingInFlight: { $0.inFlight[cacheKey] },
             storeInFlight: { $0.inFlight[cacheKey] = $1 },
             build: {
-                sourceCapabilitiesSync(for: inputURL, runtime: runtime)
+                SecurityScopedResourceAccess.withAccess(to: inputURL) {
+                    sourceCapabilitiesSync(for: inputURL, runtime: runtime)
+                }
             },
             shouldCache: { $0.errorMessage == nil },
             storeCachedValue: { state, value in
@@ -65,7 +67,10 @@ extension ImageConversionEngine {
         for inputURL: URL,
         runtime: (any FFmpegRuntime)?
     ) -> String {
-        "\(OutputPathUtilities.fileFingerprint(for: inputURL))|\(runtime?.cacheIdentity ?? "none")"
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
+        return "\(fingerprint)|\(runtime?.cacheIdentity ?? "none")"
     }
 
     nonisolated private static func makeSourceCapabilities(
