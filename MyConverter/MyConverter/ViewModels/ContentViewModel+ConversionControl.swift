@@ -142,10 +142,14 @@ extension ContentViewModel.MediaKind {
         let subtitle = totalCount > 1
             ? String(localized: "File \(min(max(index + 1, 1), totalCount))/\(totalCount) · \(percent)%")
             : String(localized: "\(percent)%")
-        IOSContinuedConversionTaskManager.shared.updateActiveProgress(
-            aggregatedProgress,
-            subtitle: subtitle
-        )
+        if let session = viewModel.taskState.activeBackgroundSessionsByKind[self] {
+            session.updateProgress(aggregatedProgress, subtitle: subtitle)
+        } else {
+            IOSContinuedConversionTaskManager.shared.updateActiveProgress(
+                aggregatedProgress,
+                subtitle: subtitle
+            )
+        }
         #endif
     }
 }

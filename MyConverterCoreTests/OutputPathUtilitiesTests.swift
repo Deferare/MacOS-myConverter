@@ -138,4 +138,21 @@ final class OutputPathUtilitiesTests {
 
         #expect(FileManager.default.fileExists(atPath: externalLikeFile.path(percentEncoded: false)))
     }
+
+    @Test
+    func nonRetryableStorageAndPermissionErrorsAreDetectedThroughUnderlyingChain() {
+        let outOfSpace = CocoaError(.fileWriteOutOfSpace)
+        let posixNoSpace = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        let wrappedPermission = NSError(
+            domain: NSCocoaErrorDomain,
+            code: CocoaError.fileWriteUnknown.rawValue,
+            userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))]
+        )
+        let crossVolume = NSError(domain: NSPOSIXErrorDomain, code: Int(EXDEV))
+
+        #expect(OutputPathUtilities.isNonRetryableStorageOrPermissionError(outOfSpace))
+        #expect(OutputPathUtilities.isNonRetryableStorageOrPermissionError(posixNoSpace))
+        #expect(OutputPathUtilities.isNonRetryableStorageOrPermissionError(wrappedPermission))
+        #expect(!OutputPathUtilities.isNonRetryableStorageOrPermissionError(crossVolume))
+    }
 }

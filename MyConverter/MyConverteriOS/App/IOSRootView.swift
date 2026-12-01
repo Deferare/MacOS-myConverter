@@ -181,12 +181,14 @@ struct IOSRootView: View {
     ) {
         guard !urls.isEmpty else { return }
 
+        let expanded = OutputPathUtilities.expandImportedURLs(urls)
+        let candidateURLs = expanded.files
         var videoURLs: [URL] = []
         var imageURLs: [URL] = []
         var audioURLs: [URL] = []
         var unsupportedCount = 0
 
-        for url in urls {
+        for url in candidateURLs {
             if ContentViewModelSupport.isImageInputURL(url) {
                 imageURLs.append(url)
             } else if ContentViewModelSupport.isVideoInputURL(url) {
@@ -214,6 +216,12 @@ struct IOSRootView: View {
             if primaryTab == nil {
                 primaryTab = group.tab
             }
+            if !expanded.expandedDirectories.isEmpty {
+                viewModel.securityScopeManager.retainParentDirectoryScopes(
+                    expanded.expandedDirectories,
+                    for: group.kind
+                )
+            }
             group.kind.applyImportedSources(group.urls, in: viewModel)
         }
 
@@ -231,7 +239,7 @@ struct IOSRootView: View {
                     localized: "Finish or cancel the active conversion before importing shared files."
                 )
             )
-        } else if primaryTab == nil, unsupportedCount > 0 {
+        } else if primaryTab == nil, unsupportedCount > 0 || !expanded.expandedDirectories.isEmpty {
             viewModel.enqueueMessageAlert(
                 title: String(localized: "Unsupported Files"),
                 message: String(
@@ -241,7 +249,7 @@ struct IOSRootView: View {
         }
 
         if shouldCleanup {
-            cleanupUnretainedManagedImports(from: urls, kinds: [.video, .image, .audio])
+            cleanupUnretainedManagedImports(from: candidateURLs + urls, kinds: [.video, .image, .audio])
         }
     }
 

@@ -221,7 +221,16 @@ extension ContentViewModel.MediaKind {
     }
 
     func mediaStateSnapshot(in viewModel: ContentViewModel) -> ContentViewModel.MediaStateSnapshot {
-        ContentViewModel.MediaStateSnapshot(
+        let itemProgressByBatchIndex: [Int: Double]
+        switch self {
+        case .video:
+            itemProgressByBatchIndex = viewModel.videoRuntimeState.media.itemProgressByBatchIndex
+        case .image:
+            itemProgressByBatchIndex = viewModel.imageRuntimeState.media.itemProgressByBatchIndex
+        case .audio:
+            itemProgressByBatchIndex = viewModel.audioRuntimeState.media.itemProgressByBatchIndex
+        }
+        return ContentViewModel.MediaStateSnapshot(
             sourceURL: sourceURL(in: viewModel),
             queuedSourceURLs: queuedSourceURLs(in: viewModel),
             convertedURLs: convertedURLs(in: viewModel),
@@ -234,6 +243,7 @@ extension ContentViewModel.MediaKind {
             isCheckingPreflight: isCheckingPreflight(in: viewModel),
             isConverting: isConverting(in: viewModel),
             progress: viewModel[keyPath: mediaStateDescriptor.progress],
+            itemProgressByBatchIndex: itemProgressByBatchIndex,
             currentBatchIndex: currentBatchIndex(in: viewModel),
             totalBatchCount: totalBatchCount(in: viewModel)
         )
@@ -256,6 +266,7 @@ extension ContentViewModel {
         let isCheckingPreflight: Bool
         let isConverting: Bool
         let progress: Double
+        let itemProgressByBatchIndex: [Int: Double]
         let currentBatchIndex: Int
         let totalBatchCount: Int
     }
@@ -286,6 +297,10 @@ extension ContentViewModel.MediaStateSnapshot {
               currentBatchIndex > 0,
               totalBatchCount > 0 else {
             return 0
+        }
+
+        if let trackedProgress = itemProgressByBatchIndex[currentBatchIndex - 1] {
+            return Self.normalizedDisplayedProgress(trackedProgress)
         }
 
         let completedBatchCount = Double(currentBatchIndex - 1)

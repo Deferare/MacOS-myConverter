@@ -53,8 +53,13 @@ nonisolated enum IPadPhotoLibraryImporter {
                         fallbackExtension: fallbackExtension
                     )
                 }
-                try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-                return Self(url: destinationURL)
+                do {
+                    try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+                    return Self(url: destinationURL)
+                } catch {
+                    try? FileManager.default.removeItem(at: destinationURL.deletingLastPathComponent())
+                    throw error
+                }
             }
         }
     }

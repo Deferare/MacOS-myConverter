@@ -63,6 +63,9 @@ extension ContentViewModel {
         var pendingAudioSettingsSaveTask: Task<Void, Never>?
         var capabilityBootstrapTask: Task<Void, Never>?
         var preflightTasksByKind: [MediaKind: Task<Void, Never>] = [:]
+        #if os(iOS)
+        var activeBackgroundSessionsByKind: [MediaKind: IOSContinuedConversionTaskManager.Session] = [:]
+        #endif
 
         nonisolated mutating func cancelAll() {
             sourceAnalysisTask?.cancel()

@@ -309,8 +309,16 @@ extension ContentViewModel.MediaKind {
         }
 
         startState(batchContext.outputDirectoryURL, sourceSelection.shouldResumePartialBatch)
-        Task {
+        let shouldRequestNotificationsImmediately = self == .video || batchContext.preparedSources.count > 1
+        let notificationAuthTask = Task {
+            if !shouldRequestNotificationsImmediately {
+                try? await Task.sleep(for: .seconds(2))
+            }
+            guard !Task.isCancelled else { return }
             await ConversionNotificationManager.shared.requestAuthorizationIfNeeded()
+        }
+        defer {
+            notificationAuthTask.cancel()
         }
 
         let initialCompletedCount = convertedOutputURLsBySourceID(in: viewModel).count
@@ -347,8 +355,10 @@ extension ContentViewModel.MediaKind {
                 kind.cancelConversion(in: viewModel)
             }
         }
+        viewModel.taskState.activeBackgroundSessionsByKind[self] = backgroundSession
         var backgroundSessionSucceeded = false
         defer {
+            viewModel.taskState.activeBackgroundSessionsByKind.removeValue(forKey: self)
             backgroundSession.end(success: backgroundSessionSucceeded)
         }
         #endif

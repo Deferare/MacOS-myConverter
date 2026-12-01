@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 extension OutputPathUtilities {
     struct PreparedStagedInput: Sendable {
@@ -22,6 +23,15 @@ extension OutputPathUtilities {
         return filePath.hasPrefix(prefix)
     }
 
+    #if os(macOS)
+    private struct CachedReadableDirectoryEntry: Sendable {
+        let timestamp: ContinuousClock.Instant
+    }
+
+    nonisolated private static let sandboxReadableDirectoryCache = Mutex<[String: CachedReadableDirectoryEntry]>([:])
+    nonisolated private static let sandboxReadableDirectoryCacheTTL: Duration = .seconds(10)
+    #endif
+
     nonisolated static func canReadDirectlyWithoutStagingCopy(
         _ resolvedSourceURL: URL,
         using fileManager: FileManager = .default
@@ -32,6 +42,27 @@ extension OutputPathUtilities {
 
         #if os(macOS)
         if ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] == nil {
+            return true
+        }
+        let parentDirectoryPath = resolvedSourceURL.deletingLastPathComponent()
+            .standardizedFileURL
+            .path(percentEncoded: false)
+        let now = ContinuousClock.now
+        if let cached = sandboxReadableDirectoryCache.withLock({ $0[parentDirectoryPath] }),
+           cached.timestamp.duration(to: now) < sandboxReadableDirectoryCacheTTL {
+            return true
+        }
+        let directoryProbe = ProcessCommandRunner.runCommandSync(
+            path: "/bin/test",
+            arguments: ["-r", parentDirectoryPath]
+        )
+        if directoryProbe.terminationStatus == 0 {
+            sandboxReadableDirectoryCache.withLock { cache in
+                if cache.count >= 128 {
+                    cache.removeAll(keepingCapacity: true)
+                }
+                cache[parentDirectoryPath] = CachedReadableDirectoryEntry(timestamp: now)
+            }
             return true
         }
         let probe = ProcessCommandRunner.runCommandSync(

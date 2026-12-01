@@ -220,7 +220,15 @@ nonisolated enum ConversionErrorMetadataProvider {
             }
 
             let errorDescription: String
-            if output.localizedCaseInsensitiveContains("operation not permitted") ||
+            if output.localizedCaseInsensitiveContains("no space left")
+                || output.localizedCaseInsensitiveContains("out of space")
+                || output.localizedCaseInsensitiveContains("enospc") {
+                errorDescription = String(localized: "Not enough storage space to save the converted file.")
+            } else if output.localizedCaseInsensitiveContains("input/output error")
+                || output.localizedCaseInsensitiveContains("device not configured")
+                || output.localizedCaseInsensitiveContains("no such device") {
+                errorDescription = String(localized: "The output folder or external drive is no longer available.")
+            } else if output.localizedCaseInsensitiveContains("operation not permitted") ||
                 output.localizedCaseInsensitiveContains("permission denied") {
                 errorDescription = String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
             } else if output.localizedCaseInsensitiveContains("hardware accelerated av1 decoding") {
