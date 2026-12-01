@@ -8,6 +8,7 @@ extension ContentViewModel {
 
         init(viewModel: ContentViewModel) {
             isConverting = viewModel.videoRuntimeState.media.isConverting
+                || viewModel.videoRuntimeState.media.isPreparingConversion
             settings = viewModel.videoEncodingSelectionState
         }
     }
@@ -27,6 +28,7 @@ extension ContentViewModel {
 
         init(viewModel: ContentViewModel) {
             isConverting = viewModel.imageRuntimeState.media.isConverting
+                || viewModel.imageRuntimeState.media.isPreparingConversion
             selectedOutputFormat = viewModel.imageOptionsState.selectedOutputFormat
             selectedResolution = viewModel.imageOptionsState.selectedResolution
             selectedQuality = viewModel.imageOptionsState.selectedQuality
@@ -49,6 +51,7 @@ extension ContentViewModel {
 
         init(viewModel: ContentViewModel) {
             isConverting = viewModel.audioRuntimeState.media.isConverting
+                || viewModel.audioRuntimeState.media.isPreparingConversion
             selectedOutputFormat = viewModel.audioOptionsState.selectedOutputFormat
             audioSettings = viewModel.audioOutputEncodingSelectionState
             outputFormatOptions = viewModel.audioOutputFormatOptions
@@ -178,9 +181,13 @@ extension ContentViewModel {
 extension ContentViewModel.MediaKind {
     func canStartConversion(
         in viewModel: ContentViewModel,
-        validationMessage: String?
+        validationMessage: String?,
+        allowPreparing: Bool = false
     ) -> Bool {
-        mediaStateSnapshot(in: viewModel).canStartConversion(validationMessage: validationMessage)
+        mediaStateSnapshot(in: viewModel).canStartConversion(
+            validationMessage: validationMessage,
+            allowPreparing: allowPreparing
+        )
     }
 
     func converterRenderState(in viewModel: ContentViewModel) -> ContentViewModel.ConverterRenderState {

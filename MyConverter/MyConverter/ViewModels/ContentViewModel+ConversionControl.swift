@@ -8,10 +8,16 @@ extension ContentViewModel.MediaKind {
         operation: @escaping @MainActor () async -> Void
     ) {
         guard conversionTask(in: viewModel) == nil else { return }
-        guard !isConverting(in: viewModel) else { return }
+        guard !isConversionBusy(in: viewModel) else { return }
 
+        setPreparingConversion(true, in: viewModel)
         setConversionTask(Task { @MainActor [weak viewModel] in
-            defer { viewModel.map { self.clearConversionTask(in: $0) } }
+            defer {
+                if let viewModel {
+                    self.setPreparingConversion(false, in: viewModel)
+                    self.clearConversionTask(in: viewModel)
+                }
+            }
             await operation()
         }, in: viewModel)
     }
@@ -43,23 +49,27 @@ extension ContentViewModel.MediaKind {
         in viewModel: ContentViewModel,
         operation: @escaping @MainActor () async -> Void
     ) {
-        guard !isConverting(in: viewModel), !isCheckingPreflight(in: viewModel) else { return }
+        guard !isConversionBusy(in: viewModel), !isCheckingPreflight(in: viewModel) else { return }
         cancelPreflightCheck(in: viewModel)
         setCheckingPreflight(true, in: viewModel)
+        let token = UUID()
         let task = Task { @MainActor [weak viewModel] in
             defer {
-                if let viewModel {
+                if let viewModel, viewModel.taskState.preflightTasksByKind[self]?.token == token {
                     viewModel.taskState.preflightTasksByKind[self] = nil
                     self.setCheckingPreflight(false, in: viewModel)
                 }
             }
             await operation()
         }
-        viewModel.taskState.preflightTasksByKind[self] = task
+        viewModel.taskState.preflightTasksByKind[self] = ContentViewModel.TaskState.PreflightTaskEntry(
+            token: token,
+            task: task
+        )
     }
 
     func cancelPreflightCheck(in viewModel: ContentViewModel) {
-        viewModel.taskState.preflightTasksByKind[self]?.cancel()
+        viewModel.taskState.preflightTasksByKind[self]?.task.cancel()
         viewModel.taskState.preflightTasksByKind[self] = nil
         setCheckingPreflight(false, in: viewModel)
     }
@@ -172,7 +182,8 @@ extension ContentViewModel.MediaKind {
         #if os(iOS)
         if self == .video,
            viewModel.videoBatchExceeds4KOnOriginal,
-           viewModel.videoOptionsState.selectedResolution == .original {
+           viewModel.videoOptionsState.selectedResolution == .original,
+           Self.shouldOfferIOS4KDownscalePrompt(for: error) {
             viewModel.videoBatchExceeds4KOnOriginal = false
             setConversionErrorMessage(nil, in: viewModel)
             viewModel.enqueueAlert(.ios4KDownscalePrompt())
@@ -193,6 +204,26 @@ extension ContentViewModel.MediaKind {
             ContentViewModel.logger.error("\(logPrefix, privacy: .public): \(message, privacy: .public)")
         }
     }
+
+    #if os(iOS)
+    private static func shouldOfferIOS4KDownscalePrompt(for error: Error) -> Bool {
+        if error is CancellationError { return false }
+        if error is CloudAndStoragePreflight.CloudDownloadError { return false }
+        if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error) { return false }
+        if let conversionError = error as? ConversionError {
+            switch conversionError {
+            case .exportFailed, .ffmpegFailed:
+                return true
+            case .unsupportedSource, .drmProtected, .unreadableAsset,
+                 .noTracksFound, .noVideoTrackFound, .invalidCustomVideoBitRate,
+                 .noCompatiblePreset, .cannotCreateExportSession, .unsupportedOutputType,
+                 .exportCancelled, .ffmpegUnavailable, .outputSaveFailed:
+                return false
+            }
+        }
+        return false
+    }
+    #endif
 }
 
 // MARK: - BatchExecutionEnvironment

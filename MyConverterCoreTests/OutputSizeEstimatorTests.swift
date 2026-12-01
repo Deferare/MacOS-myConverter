@@ -1193,6 +1193,140 @@ struct OutputSizeEstimatorTests {
         #expect(mp3_320_at16k == mp3_160_at16k)
     }
 
+    @Test func audioExtractionFromVideoWithDurationButMissingAudioBitRateDoesNotScaleVideoSize() {
+        let mkvVideoSource = OutputSizeEstimator.SourceItem(
+            sizeBytes: 200_000_000, // 200 MB 4K video container with known duration but unprobed audio bitrate
+            pixelWidth: 3840,
+            pixelHeight: 2160,
+            durationSeconds: 120.0,
+            fileExtension: "mkv",
+            videoCodec: "hevc",
+            audioCodec: "opus",
+            audioBitRateBps: nil,
+            audioSampleRateHz: 48_000,
+            audioChannelCount: 2
+        )
+
+        let extractedOpus = OutputSizeEstimator.estimateAudio(
+            sources: [mkvVideoSource],
+            parameters: .init(
+                outputFileExtension: "opus",
+                audioEncoder: .auto,
+                explicitBitRateKbps: nil,
+                sampleRateHz: nil,
+                channelCount: nil
+            )
+        )!.estimatedBytes
+
+        // Extracting Opus audio from a 200 MB 120s MKV should estimate ~2-6 MB, never ~200 MB
+        #expect(extractedOpus < 10_000_000)
+        #expect(extractedOpus > 1_000_000)
+    }
+
+    @Test func audioAndVideoAutoEncodersReflectUpdatedContainerDefaults() {
+        let mp3Source = OutputSizeEstimator.SourceItem(
+            sizeBytes: 3_000_000,
+            durationSeconds: 120.0,
+            fileExtension: "mp3",
+            audioCodec: "mp3",
+            audioBitRateBps: 192_000,
+            audioSampleRateHz: 44_100,
+            audioChannelCount: 2
+        )
+
+        let oggAuto = OutputSizeEstimator.estimateAudio(
+            sources: [mp3Source],
+            parameters: .init(
+                outputFileExtension: "ogg",
+                audioEncoder: .auto,
+                explicitBitRateKbps: nil,
+                sampleRateHz: nil,
+                channelCount: nil
+            )
+        )!.estimatedBytes
+        let oggOpus = OutputSizeEstimator.estimateAudio(
+            sources: [mp3Source],
+            parameters: .init(
+                outputFileExtension: "ogg",
+                audioEncoder: .opus,
+                explicitBitRateKbps: nil,
+                sampleRateHz: nil,
+                channelCount: nil
+            )
+        )!.estimatedBytes
+        #expect(oggAuto == oggOpus)
+
+        let cafAuto = OutputSizeEstimator.estimateAudio(
+            sources: [mp3Source],
+            parameters: .init(
+                outputFileExtension: "caf",
+                audioEncoder: .auto,
+                explicitBitRateKbps: nil,
+                sampleRateHz: nil,
+                channelCount: nil
+            )
+        )!.estimatedBytes
+        let cafALAC = OutputSizeEstimator.estimateAudio(
+            sources: [mp3Source],
+            parameters: .init(
+                outputFileExtension: "caf",
+                audioEncoder: .alac,
+                explicitBitRateKbps: nil,
+                sampleRateHz: nil,
+                channelCount: nil
+            )
+        )!.estimatedBytes
+        #expect(cafAuto == cafALAC)
+
+        let videoSource = OutputSizeEstimator.SourceItem(
+            sizeBytes: 60_000_000,
+            pixelWidth: 1920,
+            pixelHeight: 1080,
+            durationSeconds: 60.0,
+            nominalFrameRate: 30.0,
+            fileExtension: "mkv",
+            videoCodec: "vp9",
+            videoBitRateBps: 7_800_000,
+            audioCodec: "opus",
+            audioBitRateBps: 192_000
+        )
+        let mpegAuto = OutputSizeEstimator.estimateVideo(
+            sources: [videoSource],
+            parameters: .init(
+                outputFileExtension: "mpg",
+                videoEncoder: .auto,
+                qualityPreset: .balanced,
+                explicitVideoBitRateKbps: nil,
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                targetFrameRate: nil,
+                gifPlaybackSpeed: 1.0,
+                audioEncoder: .auto,
+                audioBitRateKbps: nil,
+                audioSampleRateHz: nil,
+                audioChannelCount: nil
+            )
+        )!.estimatedBytes
+        let mpegH264 = OutputSizeEstimator.estimateVideo(
+            sources: [videoSource],
+            parameters: .init(
+                outputFileExtension: "mpg",
+                videoEncoder: .h264GPU,
+                qualityPreset: .balanced,
+                explicitVideoBitRateKbps: nil,
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                targetFrameRate: nil,
+                gifPlaybackSpeed: 1.0,
+                audioEncoder: .auto,
+                audioBitRateKbps: nil,
+                audioSampleRateHz: nil,
+                audioChannelCount: nil
+            )
+        )!.estimatedBytes
+        #expect(mpegAuto == mpegH264)
+    }
+
     @Test func estimatedSizeComparisonOmitsPercentage() {
         let formatted = FileRowMetadataFormatter.formatEstimatedSizeComparison(
             sourceBytes: 48_200_000,

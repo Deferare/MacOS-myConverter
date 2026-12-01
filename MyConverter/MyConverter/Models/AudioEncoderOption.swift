@@ -20,6 +20,15 @@ enum AudioEncoderOption: String, CaseIterable, Identifiable, Sendable {
            format.preferredFFmpegMuxer == "aiff" || format.ffmpegRequiredMuxers.contains("aiff") {
             return ["pcm_s24be", "pcm_s16be", "pcm_s32be", "pcm_f32be"]
         }
+        if self == .ac3 {
+            let preferredMuxer = format.preferredFFmpegMuxer?.lowercased()
+            if preferredMuxer == "eac3" || format.ffmpegRequiredMuxers == ["eac3"] {
+                return ["eac3"]
+            }
+            if preferredMuxer == "ac3" || format.ffmpegRequiredMuxers == ["ac3"] {
+                return ["ac3"]
+            }
+        }
         return profile.codecCandidates
     }
 
@@ -83,7 +92,7 @@ enum AudioEncoderOptionProfileCatalog {
             isVideoCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
                 return muxers.isEmpty ||
-                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "ipod", "flv", "3gp", "avi", "mpegts", "mpeg"])
+                    !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "ipod", "flv", "3gp", "avi", "mpegts"])
             },
             isAudioCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
@@ -92,7 +101,6 @@ enum AudioEncoderOptionProfileCatalog {
                     muxers.contains("ipod") ||
                     muxers.contains("mp4") ||
                     muxers.contains("mov") ||
-                    muxers.contains("caf") ||
                     muxers.contains("matroska")
             }
         ),
@@ -169,6 +177,9 @@ enum AudioEncoderOptionProfileCatalog {
             supportsAudioBitRate: true,
             isVideoCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
+                if muxers.contains("ipod") {
+                    return false
+                }
                 return muxers.isEmpty ||
                     !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "flv", "avi", "mpegts", "mpeg"])
             },

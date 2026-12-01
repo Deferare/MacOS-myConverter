@@ -164,14 +164,29 @@ extension OutputPathUtilities {
                 // External iOS File Providers (iCloud Drive, SMB, USB, third-party storage) may reject
                 // cross-container `moveItem` or hidden dotfile staging with non-EXDEV errors; fall back
                 // to a direct coordinated copy and remove the temporary working file afterward.
-                let fallbackURL = uniqueNonCollidingDestinationURL(for: coordinatedDestinationURL)
-                do {
-                    try FileManager.default.copyItem(at: sourceURL, to: fallbackURL)
-                    try? FileManager.default.removeItem(at: sourceURL)
-                    committedURL = fallbackURL
-                } catch {
-                    try? FileManager.default.removeItem(at: fallbackURL)
-                    fileOperationError = error
+                var fallbackURL = uniqueNonCollidingDestinationURL(for: coordinatedDestinationURL)
+                var didCopy = false
+                for attempt in 0..<maxUniqueCommitAttempts {
+                    do {
+                        try FileManager.default.copyItem(at: sourceURL, to: fallbackURL)
+                        try? FileManager.default.removeItem(at: sourceURL)
+                        committedURL = fallbackURL
+                        didCopy = true
+                        break
+                    } catch where isFileExistsError(error) {
+                        guard attempt + 1 < maxUniqueCommitAttempts else {
+                            fileOperationError = CocoaError(.fileWriteFileExists)
+                            break
+                        }
+                        fallbackURL = uniqueNonCollidingDestinationURL(for: coordinatedDestinationURL)
+                    } catch {
+                        try? FileManager.default.removeItem(at: fallbackURL)
+                        fileOperationError = error
+                        break
+                    }
+                }
+                if !didCopy && fileOperationError == nil {
+                    fileOperationError = CocoaError(.fileWriteFileExists)
                 }
             } catch {
                 fileOperationError = error

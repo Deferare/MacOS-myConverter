@@ -22,7 +22,7 @@ extension ContentViewModel.MediaKind {
 
     @discardableResult
     func applyImportedSources(_ urls: [URL], in viewModel: ContentViewModel) -> Bool {
-        guard !isConverting(in: viewModel) else { return false }
+        guard !isConversionBusy(in: viewModel) else { return false }
         let expanded = OutputPathUtilities.expandImportedURLs(urls)
         let acceptedURLs = ContentViewModelSupport.uniqueStandardizedURLs(expanded.files)
             .filter(acceptsInput(_:))

@@ -126,7 +126,32 @@ extension VideoConversionEngine {
                 return false
             }
 
-            return result.terminationStatus == 0
+            if result.terminationStatus == 0 {
+                return true
+            }
+
+            #if os(iOS)
+            // Bundled FFmpeg-iOS lacks libdav1d, so decoding an AV1 frame fails even when the stream
+            // is readable for lossless stream copy; confirm stream presence via `-c copy`.
+            if mapSpecifier.lowercased().contains(":v") {
+                let copyResult = try? await runtime.runCommand(
+                    arguments: [
+                        "-hide_banner",
+                        "-loglevel", "error",
+                        "-i", stagedInputURL.path(percentEncoded: false),
+                        "-map", mapSpecifier,
+                        "-c", "copy"
+                    ] + frameArguments + [
+                        "-f", "null",
+                        "-"
+                    ],
+                    outputLineHandler: nil
+                )
+                return copyResult?.terminationStatus == 0
+            }
+            #endif
+
+            return false
         }
 
         if let stagedInputLease {

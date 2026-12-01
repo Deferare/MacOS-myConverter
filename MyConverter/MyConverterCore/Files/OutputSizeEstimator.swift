@@ -593,7 +593,7 @@ nonisolated enum OutputSizeEstimator {
         case "ogg":
             return .vp8CPU
         case "mpeg":
-            return .mpeg2CPU
+            return .h264GPU
         case "mov", "matroska":
             if preferAlpha {
                 return .proResGPU
@@ -947,7 +947,8 @@ nonisolated enum OutputSizeEstimator {
         let resolvedAudioEncoder = resolveEffectiveAudioEncoder(
             requested: parameters.audioEncoder,
             muxer: muxer,
-            preferLossless: preferLossless
+            preferLossless: preferLossless,
+            isVideoContainer: true
         )
         let perTrackKbps = estimateAudioBitRateKbps(
             encoder: resolvedAudioEncoder,
@@ -1036,7 +1037,9 @@ nonisolated enum OutputSizeEstimator {
                 let bytes = (bps / 8.0) * duration * containerOverheadMultiplier(forMuxer: muxer) + artworkBytes
                 return max(1_024, Int64(bytes.rounded()))
             }
-            if let sourceBytes = source.sizeBytes, sourceBytes > 0 {
+            if let sourceBytes = source.sizeBytes, sourceBytes > 0,
+               source.videoCodec == nil,
+               !isVideoContainerExtension(source.fileExtension) {
                 let sourceMuxer = canonicalMuxer(forExtension: source.fileExtension)
                 let adjustedBytes = Double(sourceBytes)
                     * (containerOverheadMultiplier(forMuxer: muxer) / containerOverheadMultiplier(forMuxer: sourceMuxer))
@@ -1063,20 +1066,23 @@ nonisolated enum OutputSizeEstimator {
     private static func resolveEffectiveAudioEncoder(
         requested: AudioEncoderKind,
         muxer: String,
-        preferLossless: Bool = false
+        preferLossless: Bool = false,
+        isVideoContainer: Bool = false
     ) -> AudioEncoderKind {
         guard requested == .auto else { return requested }
         if preferLossless {
             switch muxer {
-            case "wav", "aiff":
+            case "wav", "aiff", "avi":
                 return .pcm
-            case "ipod", "mp4", "mov", "caf":
+            case "ipod":
+                return isVideoContainer ? .aac : .alac
+            case "mp4", "mov", "caf", "matroska":
                 return .alac
-            case "flac", "matroska", "ogg":
+            case "flac", "ogg":
                 return .flac
             case "opus", "webm":
                 return .opus
-            case "mp3", "avi":
+            case "mp3", "mpeg":
                 return .mp3
             case "ac3", "eac3":
                 return .ac3
@@ -1087,19 +1093,19 @@ nonisolated enum OutputSizeEstimator {
             }
         }
         switch muxer {
-        case "wav", "aiff", "caf":
+        case "wav", "aiff":
             return .pcm
+        case "caf":
+            return .alac
         case "flac":
             return .flac
-        case "mp3", "avi":
+        case "mp3", "mpeg":
             return .mp3
-        case "opus", "webm":
+        case "opus", "webm", "ogg":
             return .opus
-        case "ogg":
-            return .vorbis
         case "ac3", "eac3":
             return .ac3
-        case "ipod", "mp4", "mov", "adts", "flv", "3gp", "mpegts", "matroska":
+        case "ipod", "mp4", "mov", "adts", "flv", "3gp", "avi", "mpegts", "matroska":
             return .aac
         default:
             return .aac
@@ -1208,9 +1214,33 @@ nonisolated enum OutputSizeEstimator {
                 } else if effectiveSampleRate <= 24_000 {
                     kbps = min(kbps, 160.0)
                 }
+            } else if encoder == .ac3 {
+                kbps = Double(
+                    FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(
+                        explicitBitRateKbps,
+                        forAudioCodec: "ac3",
+                        channelCount: Int(channels),
+                        sampleRate: Int(effectiveSampleRate)
+                    )
+                )
             } else if encoder == .opus {
+                let clamped = FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(
+                    explicitBitRateKbps,
+                    forAudioCodec: "libopus",
+                    channelCount: Int(channels),
+                    sampleRate: Int(effectiveSampleRate)
+                )
                 // libopus VBR mode slightly exceeds low explicit targets (~1.03x)
-                kbps *= 1.03
+                kbps = Double(clamped) * 1.03
+            } else if encoder == .vorbis {
+                kbps = Double(
+                    FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(
+                        explicitBitRateKbps,
+                        forAudioCodec: "libvorbis",
+                        channelCount: Int(channels),
+                        sampleRate: Int(effectiveSampleRate)
+                    )
+                )
             }
             return kbps
         }
@@ -1255,9 +1285,9 @@ nonisolated enum OutputSizeEstimator {
            sourceAudioBitRateKbps.isFinite,
            sourceAudioBitRateKbps > 0,
            !sourceIsLossless {
-            let lowThreshold = channels <= 1 ? 96.0 : 128.0
+            let lowThreshold = channels <= 1 ? 96.0 : (channels >= 3 ? 256.0 : 128.0)
             if sourceAudioBitRateKbps <= lowThreshold {
-                let floorKbps = channels <= 1 ? 64.0 : 96.0
+                let floorKbps = channels <= 1 ? 64.0 : (channels >= 3 ? 192.0 : 96.0)
                 return min(adjustedDefaultKbps, max(floorKbps, sourceAudioBitRateKbps * 1.25))
             }
         }

@@ -20,6 +20,12 @@ extension ImageConversionEngine {
         "com.adobe.photoshop-image"
     ]
 
+    nonisolated private static let indexedCapableImageFormatIDs: Set<String> = [
+        "public.png",
+        "com.compuserve.gif",
+        "public.tiff"
+    ]
+
     nonisolated private static let exifOrientationAwareImageFormatIDs: Set<String> = [
         "public.jpeg",
         "public.heic",
@@ -84,8 +90,9 @@ extension ImageConversionEngine {
             try Task.checkCancellation()
 
             let effectiveOrientation: UInt32 = decoded.orientationAlreadyApplied ? 1 : orientation
-            let needsRGBConversion = !cmykCapableImageFormatIDs.contains(formatID)
-                && decoded.image.colorSpace?.model == .cmyk
+            let sourceColorModel = decoded.image.colorSpace?.model
+            let needsRGBConversion = (!cmykCapableImageFormatIDs.contains(formatID) && sourceColorModel == .cmyk)
+                || (!indexedCapableImageFormatIDs.contains(formatID) && sourceColorModel == .indexed)
             let transformed = try transformImageIfNeeded(
                 decoded.image,
                 orientation: effectiveOrientation,
@@ -256,8 +263,10 @@ extension ImageConversionEngine {
         let exceedsIOS16BitMemoryBudget = (Int64(rawWidth) * Int64(rawHeight) > 50_000_000)
             || max(rawWidth, rawHeight) > 10_000
         let effectiveCapToEightBit = capToEightBit || exceedsIOS16BitMemoryBudget
+        let allowSixteenBitLinearIntermediate = !exceedsIOS16BitMemoryBudget
         #else
         let effectiveCapToEightBit = capToEightBit
+        let allowSixteenBitLinearIntermediate = true
         #endif
         let needsBitDepthCap = effectiveCapToEightBit && image.bitsPerComponent > 8
         let shouldRender = geometry.needsResize || flattenAlphaToWhite || forceBakeOrientation || needsBitDepthCap || forceRGBColorSpace
@@ -275,7 +284,8 @@ extension ImageConversionEngine {
                width: geometry.rawTargetWidth,
                height: geometry.rawTargetHeight,
                keepAlpha: keepAlpha,
-               capToEightBit: effectiveCapToEightBit
+               capToEightBit: effectiveCapToEightBit,
+               allowSixteenBitLinearIntermediate: allowSixteenBitLinearIntermediate
            ) {
             return (scaledRaw, false, true)
         }
@@ -323,7 +333,8 @@ extension ImageConversionEngine {
                 width: geometry.orientedTargetWidth,
                 height: geometry.orientedTargetHeight,
                 keepAlpha: keepAlpha,
-                capToEightBit: effectiveCapToEightBit
+                capToEightBit: effectiveCapToEightBit,
+                allowSixteenBitLinearIntermediate: allowSixteenBitLinearIntermediate
             ) {
                 return (lanczosScaled, true, true)
             }

@@ -4,14 +4,21 @@ import UniformTypeIdentifiers
 
 @objc(ShareViewController)
 final class ShareViewController: UIViewController {
-    private static let preferredTypeIdentifiers: [String] = [
+    private static let preferredFileRepresentationTypeIdentifiers: [String] = [
         UTType.movie.identifier,
         UTType.video.identifier,
         UTType.audiovisualContent.identifier,
         UTType.image.identifier,
         UTType.audio.identifier,
+        UTType.folder.identifier
+    ]
+
+    private static let nonFilePayloadTypeIdentifiers: Set<String> = [
         UTType.fileURL.identifier,
-        UTType.item.identifier
+        UTType.url.identifier,
+        UTType.plainText.identifier,
+        UTType.utf8PlainText.identifier,
+        UTType.text.identifier
     ]
 
     private var didStartHandlingShare = false
@@ -96,34 +103,62 @@ final class ShareViewController: UIViewController {
         index: Int,
         into batchDirectory: URL
     ) async -> Bool {
-        guard let typeIdentifier = preferredTypeIdentifier(for: provider) else {
-            return false
+        let candidateIdentifiers = candidateFileRepresentationIdentifiers(for: provider)
+        for typeIdentifier in candidateIdentifiers {
+            if await copyRepresentation(
+                from: provider,
+                typeIdentifier: typeIdentifier,
+                inPlace: true,
+                index: index,
+                into: batchDirectory
+            ) {
+                return true
+            }
+
+            if await copyRepresentation(
+                from: provider,
+                typeIdentifier: typeIdentifier,
+                inPlace: false,
+                index: index,
+                into: batchDirectory
+            ) {
+                return true
+            }
         }
 
-        if await copyRepresentation(
-            from: provider,
-            typeIdentifier: typeIdentifier,
-            inPlace: false,
-            index: index,
-            into: batchDirectory
-        ) {
+        if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+           await copyFileURLItem(from: provider, index: index, into: batchDirectory) {
             return true
         }
 
-        return await copyRepresentation(
-            from: provider,
-            typeIdentifier: typeIdentifier,
-            inPlace: true,
-            index: index,
-            into: batchDirectory
-        )
+        return false
     }
 
-    private func preferredTypeIdentifier(for provider: NSItemProvider) -> String? {
-        for identifier in Self.preferredTypeIdentifiers where provider.hasItemConformingToTypeIdentifier(identifier) {
-            return identifier
+    private func candidateFileRepresentationIdentifiers(for provider: NSItemProvider) -> [String] {
+        var candidates: [String] = []
+        var seen: Set<String> = []
+
+        func appendCandidate(_ identifier: String) {
+            guard !Self.nonFilePayloadTypeIdentifiers.contains(identifier),
+                  identifier != UTType.item.identifier,
+                  seen.insert(identifier).inserted else {
+                return
+            }
+            candidates.append(identifier)
         }
-        return provider.registeredTypeIdentifiers.first
+
+        for identifier in Self.preferredFileRepresentationTypeIdentifiers
+        where provider.hasItemConformingToTypeIdentifier(identifier) {
+            appendCandidate(identifier)
+        }
+
+        // Preserve concrete registered file types (including dynamic UTTypes for .mkv, .webm, .opus, etc.)
+        // without falling into `public.file-url`, which writes a URL-string text file via loadFileRepresentation.
+        for identifier in provider.registeredTypeIdentifiers {
+            appendCandidate(identifier)
+        }
+
+        return candidates
     }
 
     private func copyRepresentation(
@@ -136,33 +171,19 @@ final class ShareViewController: UIViewController {
         let suggestedName = provider.suggestedName
         return await withCheckedContinuation { continuation in
             let copyHandler: @Sendable (URL?) -> Void = { sourceURL in
-                guard let sourceURL else {
+                guard let sourceURL, sourceURL.isFileURL else {
                     continuation.resume(returning: false)
                     return
                 }
-                let didStartAccess = inPlace ? sourceURL.startAccessingSecurityScopedResource() : false
-                defer {
-                    if didStartAccess {
-                        sourceURL.stopAccessingSecurityScopedResource()
-                    }
-                }
-                let destinationURL = Self.makeDestinationURL(
-                    sourceURL: sourceURL,
+                let copied = Self.copySourceURL(
+                    sourceURL,
                     suggestedName: suggestedName,
                     typeIdentifier: typeIdentifier,
+                    needsSecurityScope: inPlace,
                     index: index,
                     batchDirectory: batchDirectory
                 )
-                do {
-                    if FileManager.default.fileExists(atPath: destinationURL.path(percentEncoded: false)) {
-                        try? FileManager.default.removeItem(at: destinationURL)
-                    }
-                    try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-                    continuation.resume(returning: true)
-                } catch {
-                    try? FileManager.default.removeItem(at: destinationURL)
-                    continuation.resume(returning: false)
-                }
+                continuation.resume(returning: copied)
             }
 
             if inPlace {
@@ -174,6 +195,78 @@ final class ShareViewController: UIViewController {
                     copyHandler(sourceURL)
                 }
             }
+        }
+    }
+
+    private func copyFileURLItem(
+        from provider: NSItemProvider,
+        index: Int,
+        into batchDirectory: URL
+    ) async -> Bool {
+        let suggestedName = provider.suggestedName
+        return await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                let resolvedURL: URL?
+                if let url = item as? URL {
+                    resolvedURL = url
+                } else if let nsURL = item as? NSURL {
+                    resolvedURL = nsURL as URL
+                } else if let data = item as? Data {
+                    resolvedURL = URL(dataRepresentation: data, relativeTo: nil)
+                } else if let string = item as? String {
+                    resolvedURL = URL(string: string)
+                } else {
+                    resolvedURL = nil
+                }
+
+                guard let sourceURL = resolvedURL, sourceURL.isFileURL else {
+                    continuation.resume(returning: false)
+                    return
+                }
+
+                let copied = Self.copySourceURL(
+                    sourceURL,
+                    suggestedName: suggestedName,
+                    typeIdentifier: UTType.fileURL.identifier,
+                    needsSecurityScope: true,
+                    index: index,
+                    batchDirectory: batchDirectory
+                )
+                continuation.resume(returning: copied)
+            }
+        }
+    }
+
+    private nonisolated static func copySourceURL(
+        _ sourceURL: URL,
+        suggestedName: String?,
+        typeIdentifier: String,
+        needsSecurityScope: Bool,
+        index: Int,
+        batchDirectory: URL
+    ) -> Bool {
+        let didStartAccess = needsSecurityScope ? sourceURL.startAccessingSecurityScopedResource() : false
+        defer {
+            if didStartAccess {
+                sourceURL.stopAccessingSecurityScopedResource()
+            }
+        }
+        let destinationURL = makeDestinationURL(
+            sourceURL: sourceURL,
+            suggestedName: suggestedName,
+            typeIdentifier: typeIdentifier,
+            index: index,
+            batchDirectory: batchDirectory
+        )
+        do {
+            if FileManager.default.fileExists(atPath: destinationURL.path(percentEncoded: false)) {
+                try? FileManager.default.removeItem(at: destinationURL)
+            }
+            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+            return true
+        } catch {
+            try? FileManager.default.removeItem(at: destinationURL)
+            return false
         }
     }
 
@@ -203,7 +296,9 @@ final class ShareViewController: UIViewController {
                 .replacingOccurrences(of: "/", with: "_")
                 .replacingOccurrences(of: ":", with: "_")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            let baseFolder = sanitizedFolder.isEmpty ? "shared_\(index + 1)" : sanitizedFolder
+            let baseFolder = (sanitizedFolder.isEmpty || sanitizedFolder == "." || sanitizedFolder == "..")
+                ? "shared_\(index + 1)"
+                : sanitizedFolder
             let maxFolderBytes = max(32, maximumFilenameComponentBytes - prefix.utf8.count)
             let boundedFolder = boundedUTF8Stem(baseFolder, maxBytes: maxFolderBytes)
             return batchDirectory.appending(path: "\(prefix)\(boundedFolder)", directoryHint: .isDirectory)
@@ -219,7 +314,8 @@ final class ShareViewController: UIViewController {
             let suggestedURL = URL(filePath: rawSuggested, directoryHint: .notDirectory)
             let suggestedExt = suggestedURL.pathExtension
             if !suggestedExt.isEmpty,
-               suggestedExt.caseInsensitiveCompare(ext) == .orderedSame || UTType(filenameExtension: suggestedExt) != nil {
+               suggestedExt.caseInsensitiveCompare(ext) == .orderedSame
+                || (UTType(filenameExtension: suggestedExt)?.isDeclared == true) {
                 stemSource = suggestedURL.deletingPathExtension().lastPathComponent
             } else {
                 stemSource = rawSuggested
@@ -231,7 +327,9 @@ final class ShareViewController: UIViewController {
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: ":", with: "_")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let stem = sanitizedStem.isEmpty ? "shared_\(index + 1)" : sanitizedStem
+        let stem = (sanitizedStem.isEmpty || sanitizedStem == "." || sanitizedStem == "..")
+            ? "shared_\(index + 1)"
+            : sanitizedStem
         let reservedBytes = prefix.utf8.count + ext.utf8.count + 1
         let maxStemBytes = max(32, maximumFilenameComponentBytes - reservedBytes)
         let boundedStem = boundedUTF8Stem(stem, maxBytes: maxStemBytes)

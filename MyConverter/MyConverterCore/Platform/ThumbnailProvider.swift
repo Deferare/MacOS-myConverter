@@ -8,11 +8,11 @@ import Foundation
 import QuickLookThumbnailing
 import Synchronization
 
-protocol ThumbnailProvider: AnyObject {
+nonisolated protocol ThumbnailProvider: AnyObject, Sendable {
     func makeThumbnail(for url: URL, size: CGSize) async -> CGImage?
 }
 
-final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sendable {
+nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sendable {
     static let shared = QuickLookThumbnailProviderService()
 
     private final class CachedThumbnail: NSObject {
@@ -42,7 +42,7 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
         }
     }
 
-    private final class ThumbnailRequestState: Sendable {
+    private final class ThumbnailRequestState: @unchecked Sendable {
         private struct State: @unchecked Sendable {
             var continuation: CheckedContinuation<CGImage?, Never>?
             var isCancelled = false
@@ -52,10 +52,16 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
         private let state = Mutex(State())
         private let url: URL
         private let shouldStopAccessing: Bool
+        let request: QLThumbnailGenerator.Request
 
-        nonisolated init(url: URL, shouldStopAccessing: Bool) {
+        nonisolated init(
+            url: URL,
+            shouldStopAccessing: Bool,
+            request: QLThumbnailGenerator.Request
+        ) {
             self.url = url
             self.shouldStopAccessing = shouldStopAccessing
+            self.request = request
         }
 
         nonisolated func register(_ continuation: CheckedContinuation<CGImage?, Never>) -> Bool {
@@ -119,23 +125,20 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
 
     private init() {}
 
-    nonisolated private static func cacheKey(for url: URL, size: CGSize) -> String {
+    private static func cacheKey(for url: URL, size: CGSize, scale: CGFloat) -> String {
         let fingerprint = SecurityScopedResourceAccess.withAccess(to: url) {
             OutputPathUtilities.fileFingerprint(for: url)
         }
-        return "\(fingerprint)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"
+        let scaledPercent = max(100, Int((scale * 100).rounded()))
+        return "\(fingerprint)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))@\(scaledPercent)"
     }
 
-    nonisolated func cachedThumbnail(for url: URL, size: CGSize) -> CGImage? {
-        cache.image(forKey: Self.cacheKey(for: url, size: size))
+    func cachedThumbnail(for url: URL, size: CGSize, scale: CGFloat = 2) -> CGImage? {
+        cache.image(forKey: Self.cacheKey(for: url, size: size, scale: scale))
     }
 
+    @concurrent
     func makeThumbnail(for url: URL, size: CGSize) async -> CGImage? {
-        let key = Self.cacheKey(for: url, size: size)
-        if let cached = cache.image(forKey: key) {
-            return cached
-        }
-
         guard !Task.isCancelled else { return nil }
 
         #if os(macOS)
@@ -149,6 +152,16 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
         #else
         let scale: CGFloat = 2
         #endif
+
+        guard !Task.isCancelled else { return nil }
+
+        let key = Self.cacheKey(for: url, size: size, scale: scale)
+        if let cached = cache.image(forKey: key) {
+            return cached
+        }
+
+        guard !Task.isCancelled else { return nil }
+
         let request = QLThumbnailGenerator.Request(
             fileAt: url,
             size: size,
@@ -158,7 +171,8 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
         let shouldStopAccessing = url.startAccessingSecurityScopedResource()
         let requestState = ThumbnailRequestState(
             url: url,
-            shouldStopAccessing: shouldStopAccessing
+            shouldStopAccessing: shouldStopAccessing,
+            request: request
         )
         let cache = self.cache
 
@@ -166,7 +180,7 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
             await withCheckedContinuation { continuation in
                 guard requestState.register(continuation) else { return }
 
-                QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { thumbnail, _ in
+                QLThumbnailGenerator.shared.generateBestRepresentation(for: requestState.request) { thumbnail, _ in
                     if let cgImage = thumbnail?.cgImage {
                         let cost = max(1, cgImage.bytesPerRow * cgImage.height)
                         requestState.complete(with: cgImage) {
@@ -178,7 +192,7 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
                 }
             }
         } onCancel: {
-            QLThumbnailGenerator.shared.cancel(request)
+            QLThumbnailGenerator.shared.cancel(requestState.request)
             requestState.cancel()
         }
     }

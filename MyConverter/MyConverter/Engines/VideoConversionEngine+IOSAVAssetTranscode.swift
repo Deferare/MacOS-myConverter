@@ -15,6 +15,7 @@ extension VideoConversionEngine {
         outputSettings: VideoOutputSettings,
         inputDurationSeconds: Double?,
         preparedSourceContext: PreparedSourceContext?,
+        includeAudio: Bool = true,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL? {
         guard let outputFileType = outputSettings.containerFormat.avFileType,
@@ -56,7 +57,7 @@ extension VideoConversionEngine {
         guard let videoTrack = tracks.first(where: { $0.mediaType == .video }) else {
             return nil
         }
-        let audioTracks = outputSettings.containerFormat.supportsAudioTrack
+        let audioTracks = (includeAudio && outputSettings.containerFormat.supportsAudioTrack)
             ? tracks.filter { $0.mediaType == .audio }
             : []
 
@@ -264,8 +265,9 @@ extension VideoConversionEngine {
         )
         videoWriterInput.expectsMediaDataInRealTime = false
         videoWriterInput.transform = usesVideoComposition ? .identity : preferredTransform
-        if nominalFrameRate > 0 {
-            videoWriterInput.mediaTimeScale = CMTimeScale(max(600, Int32(nominalFrameRate.rounded()) * 100))
+        if nominalFrameRate.isFinite, nominalFrameRate > 0 {
+            let clampedFPS = min(nominalFrameRate.rounded(), 10_000)
+            videoWriterInput.mediaTimeScale = CMTimeScale(max(600, Int32(clampedFPS) * 100))
         }
         guard writer.canAdd(videoWriterInput) else { return nil }
         writer.add(videoWriterInput)
@@ -435,6 +437,7 @@ extension VideoConversionEngine {
                 outputSettings: intermediateSettings,
                 inputDurationSeconds: inputDurationSeconds,
                 preparedSourceContext: nil,
+                includeAudio: false,
                 onProgress: onProgress
             )
         } catch {
@@ -497,6 +500,7 @@ extension VideoConversionEngine {
         for candidate in settings.videoCodecCandidates {
             switch candidate.lowercased() {
             case "hevc_videotoolbox":
+                guard outputFileType != .m4v else { continue }
                 return .hevc
             case "h264_videotoolbox":
                 return .h264
@@ -1022,7 +1026,8 @@ extension VideoConversionEngine {
                 AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded()))
             ]
             if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
-                compression[AVVideoAverageBitRateKey] = explicitKbps * 1000
+                let clampedKbps = min(explicitKbps, 2_000_000)
+                compression[AVVideoAverageBitRateKey] = clampedKbps * 1000
             } else {
                 let kbps = FFmpegVideoEncodingSupport.recommendedIOSHardwareBitRateKbps(
                     isHEVC: codecType == .hevc,
@@ -1101,11 +1106,6 @@ extension VideoConversionEngine {
         }
 
         let channels = max(1, min(outputSettings.audioChannels ?? sourceChannels, 8))
-        let channelLayoutData = makeAudioChannelLayoutData(
-            channelCount: channels,
-            sourceChannels: sourceChannels,
-            sourceFormatDescriptions: sourceFormatDescriptions
-        )
         let requestedSampleRate = outputSettings.sampleRate.map(Double.init) ?? sourceSampleRate
         let candidates = outputSettings.audioCodecCandidates.map { $0.lowercased() }
         let prefersAutoLossless = candidates.isEmpty
@@ -1115,6 +1115,12 @@ extension VideoConversionEngine {
 
         if candidates.contains("alac") || prefersAutoLossless {
             let alacBitDepth = sourceBitDepth > 16 ? 24 : 16
+            let channelLayoutData = makeAudioChannelLayoutData(
+                channelCount: channels,
+                sourceChannels: sourceChannels,
+                sourceFormatDescriptions: sourceFormatDescriptions,
+                targetFormatID: kAudioFormatAppleLossless
+            )
             var writerSettings: [String: Any] = [
                 AVFormatIDKey: kAudioFormatAppleLossless,
                 AVSampleRateKey: requestedSampleRate,
@@ -1123,6 +1129,8 @@ extension VideoConversionEngine {
             ]
             var readerPCMSettings: [String: Any] = [
                 AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: requestedSampleRate,
+                AVNumberOfChannelsKey: channels,
                 AVLinearPCMBitDepthKey: alacBitDepth,
                 AVLinearPCMIsFloatKey: false,
                 AVLinearPCMIsBigEndianKey: false,
@@ -1139,6 +1147,12 @@ extension VideoConversionEngine {
             let wantsFloat32 = candidates.contains(where: { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") })
                 || (sourceIsFloat && sourceBitDepth >= 32)
             let pcmBitDepth = wantsFloat32 ? 32 : (sourceBitDepth > 16 ? 24 : 16)
+            let channelLayoutData = makeAudioChannelLayoutData(
+                channelCount: channels,
+                sourceChannels: sourceChannels,
+                sourceFormatDescriptions: sourceFormatDescriptions,
+                targetFormatID: kAudioFormatLinearPCM
+            )
             var pcmSettings: [String: Any] = [
                 AVFormatIDKey: kAudioFormatLinearPCM,
                 AVSampleRateKey: requestedSampleRate,
@@ -1150,6 +1164,8 @@ extension VideoConversionEngine {
             ]
             var readerPCMSettings: [String: Any] = [
                 AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: requestedSampleRate,
+                AVNumberOfChannelsKey: channels,
                 AVLinearPCMBitDepthKey: pcmBitDepth,
                 AVLinearPCMIsFloatKey: wantsFloat32,
                 AVLinearPCMIsBigEndianKey: false,
@@ -1162,17 +1178,28 @@ extension VideoConversionEngine {
             return (pcmSettings, readerPCMSettings)
         }
 
-        let clampedAACRate = min(max(requestedSampleRate, 8_000), 48_000)
-        let bitRateBps: Int
+        let clampedAACRate = nearestSupportedCoreAudioAACSampleRate(for: requestedSampleRate)
+        let rawBitRateBps: Int
         if let explicitKbps = outputSettings.audioBitRateKbps, explicitKbps > 0 {
-            bitRateBps = explicitKbps * 1000
+            rawBitRateBps = min(explicitKbps, 2_000) * 1000
         } else if channels <= 1 {
-            bitRateBps = 192_000
+            rawBitRateBps = 192_000
         } else if channels <= 2 {
-            bitRateBps = 320_000
+            rawBitRateBps = 320_000
         } else {
-            bitRateBps = 512_000
+            rawBitRateBps = 512_000
         }
+        let bitRateBps = clampedCoreAudioAACBitRateBps(
+            requestedBps: rawBitRateBps,
+            sampleRate: clampedAACRate,
+            channelCount: channels
+        )
+        let channelLayoutData = makeAudioChannelLayoutData(
+            channelCount: channels,
+            sourceChannels: sourceChannels,
+            sourceFormatDescriptions: sourceFormatDescriptions,
+            targetFormatID: kAudioFormatMPEG4AAC
+        )
 
         var writerSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
@@ -1182,6 +1209,8 @@ extension VideoConversionEngine {
         ]
         var readerPCMSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: clampedAACRate,
+            AVNumberOfChannelsKey: channels,
             AVLinearPCMBitDepthKey: 32,
             AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsBigEndianKey: false,
@@ -1194,32 +1223,191 @@ extension VideoConversionEngine {
         return (writerSettings, readerPCMSettings)
     }
 
+    nonisolated private static let supportedCoreAudioAACSampleRates: [Double] = [
+        8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000
+    ]
+
+    nonisolated private static func nearestSupportedCoreAudioAACSampleRate(for requested: Double) -> Double {
+        guard requested.isFinite, requested > 0 else { return 48_000 }
+        return supportedCoreAudioAACSampleRates.min(by: { lhs, rhs in
+            let lhsDelta = abs(lhs - requested)
+            let rhsDelta = abs(rhs - requested)
+            if lhsDelta == rhsDelta {
+                return lhs > rhs
+            }
+            return lhsDelta < rhsDelta
+        }) ?? 48_000
+    }
+
+    nonisolated private static func clampedCoreAudioAACBitRateBps(
+        requestedBps: Int,
+        sampleRate: Double,
+        channelCount: Int
+    ) -> Int {
+        var inDesc = AudioStreamBasicDescription(
+            mSampleRate: sampleRate,
+            mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: UInt32(4 * channelCount),
+            mFramesPerPacket: 1,
+            mBytesPerFrame: UInt32(4 * channelCount),
+            mChannelsPerFrame: UInt32(channelCount),
+            mBitsPerChannel: 32,
+            mReserved: 0
+        )
+        var outDesc = AudioStreamBasicDescription(
+            mSampleRate: sampleRate,
+            mFormatID: kAudioFormatMPEG4AAC,
+            mFormatFlags: 0,
+            mBytesPerPacket: 0,
+            mFramesPerPacket: 1024,
+            mBytesPerFrame: 0,
+            mChannelsPerFrame: UInt32(channelCount),
+            mBitsPerChannel: 0,
+            mReserved: 0
+        )
+
+        var converter: AudioConverterRef?
+        if AudioConverterNew(&inDesc, &outDesc, &converter) == noErr, let converter {
+            defer { AudioConverterDispose(converter) }
+            var size: UInt32 = 0
+            if AudioConverterGetPropertyInfo(
+                converter,
+                kAudioConverterApplicableEncodeBitRates,
+                &size,
+                nil
+            ) == noErr, size > 0 {
+                let count = Int(size) / MemoryLayout<AudioValueRange>.size
+                var ranges = [AudioValueRange](repeating: AudioValueRange(), count: count)
+                if AudioConverterGetProperty(
+                    converter,
+                    kAudioConverterApplicableEncodeBitRates,
+                    &size,
+                    &ranges
+                ) == noErr {
+                    let validRanges = ranges.filter { $0.mMaximum > 0 }
+                    if !validRanges.isEmpty {
+                        let target = Double(requestedBps)
+                        if validRanges.contains(where: { target >= $0.mMinimum && target <= $0.mMaximum }) {
+                            return requestedBps
+                        }
+                        var bestValue = validRanges[0].mMaximum
+                        var bestDistance = Double.greatestFiniteMagnitude
+                        for range in validRanges {
+                            let clamped = min(max(target, max(range.mMinimum, 8_000)), range.mMaximum)
+                            let distance = abs(clamped - target)
+                            if distance < bestDistance {
+                                bestDistance = distance
+                                bestValue = clamped
+                            }
+                        }
+                        return max(8_000, Int(bestValue.rounded()))
+                    }
+                }
+            }
+        }
+
+        // Conservative CoreAudio fallback ceilings per (sampleRate, channels).
+        let maxPerChannelBps: Int
+        switch Int(sampleRate.rounded()) {
+        case ...8_000: maxPerChannelBps = 24_000
+        case ...12_000: maxPerChannelBps = 32_000
+        case ...16_000: maxPerChannelBps = 48_000
+        case ...24_000: maxPerChannelBps = 64_000
+        case ...32_000: maxPerChannelBps = 96_000
+        default: maxPerChannelBps = channelCount <= 1 ? 256_000 : 160_000
+        }
+        let maxTotalBps = max(24_000, maxPerChannelBps * channelCount)
+        return min(max(requestedBps, 8_000), maxTotalBps)
+    }
+
+    nonisolated private static func availableEncodeChannelLayoutTags(
+        for formatID: AudioFormatID,
+        channelCount: Int
+    ) -> Set<AudioChannelLayoutTag> {
+        var asbd = AudioStreamBasicDescription(
+            mSampleRate: 48_000,
+            mFormatID: formatID,
+            mFormatFlags: 0,
+            mBytesPerPacket: 0,
+            mFramesPerPacket: 0,
+            mBytesPerFrame: 0,
+            mChannelsPerFrame: UInt32(channelCount),
+            mBitsPerChannel: 0,
+            mReserved: 0
+        )
+        var propertySize: UInt32 = 0
+        let infoStatus = AudioFormatGetPropertyInfo(
+            kAudioFormatProperty_AvailableEncodeChannelLayoutTags,
+            UInt32(MemoryLayout<AudioStreamBasicDescription>.size),
+            &asbd,
+            &propertySize
+        )
+        guard infoStatus == noErr, propertySize > 0 else { return [] }
+        let count = Int(propertySize) / MemoryLayout<AudioChannelLayoutTag>.size
+        var tags = [AudioChannelLayoutTag](repeating: 0, count: count)
+        let getStatus = AudioFormatGetProperty(
+            kAudioFormatProperty_AvailableEncodeChannelLayoutTags,
+            UInt32(MemoryLayout<AudioStreamBasicDescription>.size),
+            &asbd,
+            &propertySize,
+            &tags
+        )
+        guard getStatus == noErr else { return [] }
+        return Set(tags.filter { Int($0 & 0xFFFF) == channelCount })
+    }
+
     nonisolated private static func makeAudioChannelLayoutData(
         channelCount: Int,
         sourceChannels: Int,
-        sourceFormatDescriptions: [CMFormatDescription]
+        sourceFormatDescriptions: [CMFormatDescription],
+        targetFormatID: AudioFormatID
     ) -> Data? {
         guard channelCount > 2 else { return nil }
+
+        let supportedTags: Set<AudioChannelLayoutTag> = (targetFormatID == kAudioFormatLinearPCM)
+            ? []
+            : availableEncodeChannelLayoutTags(for: targetFormatID, channelCount: channelCount)
+
         if channelCount == sourceChannels,
            let desc = sourceFormatDescriptions.first {
             var layoutSize = 0
             if let layoutPointer = CMAudioFormatDescriptionGetChannelLayout(desc, sizeOut: &layoutSize),
-               layoutSize > 0 {
-                return Data(bytes: layoutPointer, count: layoutSize)
+               layoutSize >= MemoryLayout<AudioChannelLayout>.size {
+                if targetFormatID == kAudioFormatLinearPCM {
+                    return Data(bytes: layoutPointer, count: layoutSize)
+                }
+                let sourceTag = layoutPointer.pointee.mChannelLayoutTag
+                if sourceTag != kAudioChannelLayoutTag_UseChannelDescriptions,
+                   sourceTag != kAudioChannelLayoutTag_UseChannelBitmap,
+                   supportedTags.contains(sourceTag) {
+                    return Data(bytes: layoutPointer, count: layoutSize)
+                }
             }
         }
 
-        let tag: AudioChannelLayoutTag
+        // MPEG/AAC canonical layout tags accepted by both CoreAudio AAC and ALAC encoders.
+        let preferredTag: AudioChannelLayoutTag
         switch channelCount {
-        case 3: tag = kAudioChannelLayoutTag_MPEG_3_0_A
-        case 4: tag = kAudioChannelLayoutTag_Quadraphonic
-        case 5: tag = kAudioChannelLayoutTag_MPEG_5_0_A
-        case 6: tag = kAudioChannelLayoutTag_MPEG_5_1_A
-        case 7: tag = kAudioChannelLayoutTag_MPEG_6_1_A
-        default: tag = kAudioChannelLayoutTag_MPEG_7_1_A
+        case 3: preferredTag = kAudioChannelLayoutTag_MPEG_3_0_B
+        case 4: preferredTag = kAudioChannelLayoutTag_MPEG_4_0_B
+        case 5: preferredTag = kAudioChannelLayoutTag_MPEG_5_0_D
+        case 6: preferredTag = kAudioChannelLayoutTag_MPEG_5_1_D
+        case 7: preferredTag = kAudioChannelLayoutTag_AAC_6_1
+        default: preferredTag = kAudioChannelLayoutTag_MPEG_7_1_B
         }
+
+        let resolvedTag: AudioChannelLayoutTag
+        if supportedTags.isEmpty || supportedTags.contains(preferredTag) {
+            resolvedTag = preferredTag
+        } else if let fallbackTag = supportedTags.sorted().first {
+            resolvedTag = fallbackTag
+        } else {
+            resolvedTag = preferredTag
+        }
+
         var layout = AudioChannelLayout()
-        layout.mChannelLayoutTag = tag
+        layout.mChannelLayoutTag = resolvedTag
         return Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size)
     }
 }
@@ -1227,6 +1415,7 @@ extension VideoConversionEngine {
 private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     nonisolated private struct State: Sendable {
         var isCancelled = false
+        var didFail = false
         var didStartPumping = false
         var videoFinished = false
         var finishedAudioIndices: Set<Int> = []
@@ -1274,6 +1463,16 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         let shouldWakePumps = state.withLock { current -> Bool in
             guard !current.isCancelled else { return false }
             current.isCancelled = true
+            return current.didStartPumping
+        }
+        guard shouldWakePumps else { return }
+        abortActivePumps()
+    }
+
+    nonisolated private func abortDueToFailure() {
+        let shouldWakePumps = state.withLock { current -> Bool in
+            guard !current.didFail && !current.isCancelled else { return false }
+            current.didFail = true
             return current.didStartPumping
         }
         guard shouldWakePumps else { return }
@@ -1375,6 +1574,13 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
             throw reader.error ?? ConversionError.exportFailed(underlying: nil, preset: "AVAssetReader")
         }
 
+        if writer.status != .writing {
+            if reader.status == .reading {
+                reader.cancelReading()
+            }
+            throw writer.error ?? ConversionError.exportFailed(underlying: nil, preset: "AVAssetWriter")
+        }
+
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             writer.finishWriting {
                 continuation.resume()
@@ -1391,7 +1597,7 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     }
 
     nonisolated private func pumpVideoSamples() {
-        if state.withLock({ $0.isCancelled || $0.videoFinished }) {
+        if state.withLock({ $0.isCancelled || $0.didFail || $0.videoFinished }) {
             finishVideoTrack(markInputFinished: false)
             return
         }
@@ -1399,19 +1605,31 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         var shouldContinue = true
         while shouldContinue && videoInput.isReadyForMoreMediaData {
             autoreleasepool {
-                if state.withLock({ $0.isCancelled || $0.videoFinished }) || writer.status != .writing {
+                if state.withLock({ $0.isCancelled || $0.didFail || $0.videoFinished }) {
+                    finishVideoTrack(markInputFinished: false)
+                    shouldContinue = false
+                    return
+                }
+                if writer.status != .writing {
+                    abortDueToFailure()
                     finishVideoTrack(markInputFinished: false)
                     shouldContinue = false
                     return
                 }
 
                 guard let sampleBuffer = videoOutput.copyNextSampleBuffer() else {
-                    finishVideoTrack(markInputFinished: true)
+                    if reader.status == .failed {
+                        abortDueToFailure()
+                        finishVideoTrack(markInputFinished: false)
+                    } else {
+                        finishVideoTrack(markInputFinished: true)
+                    }
                     shouldContinue = false
                     return
                 }
 
                 if !videoInput.append(sampleBuffer) {
+                    abortDueToFailure()
                     finishVideoTrack(markInputFinished: false)
                     shouldContinue = false
                     return
@@ -1424,7 +1642,7 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     }
 
     nonisolated private func pumpAudioSamples(at index: Int) {
-        if state.withLock({ $0.isCancelled || $0.finishedAudioIndices.contains(index) }) {
+        if state.withLock({ $0.isCancelled || $0.didFail || $0.finishedAudioIndices.contains(index) }) {
             finishAudioTrack(at: index, markInputFinished: false)
             return
         }
@@ -1433,19 +1651,31 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
         var shouldContinue = true
         while shouldContinue && pair.input.isReadyForMoreMediaData {
             autoreleasepool {
-                if state.withLock({ $0.isCancelled || $0.finishedAudioIndices.contains(index) }) || writer.status != .writing {
+                if state.withLock({ $0.isCancelled || $0.didFail || $0.finishedAudioIndices.contains(index) }) {
+                    finishAudioTrack(at: index, markInputFinished: false)
+                    shouldContinue = false
+                    return
+                }
+                if writer.status != .writing {
+                    abortDueToFailure()
                     finishAudioTrack(at: index, markInputFinished: false)
                     shouldContinue = false
                     return
                 }
 
                 guard let sampleBuffer = pair.output.copyNextSampleBuffer() else {
-                    finishAudioTrack(at: index, markInputFinished: true)
+                    if reader.status == .failed {
+                        abortDueToFailure()
+                        finishAudioTrack(at: index, markInputFinished: false)
+                    } else {
+                        finishAudioTrack(at: index, markInputFinished: true)
+                    }
                     shouldContinue = false
                     return
                 }
 
                 if !pair.input.append(sampleBuffer) {
+                    abortDueToFailure()
                     finishAudioTrack(at: index, markInputFinished: false)
                     shouldContinue = false
                     return
@@ -1461,7 +1691,7 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
             return true
         }
         guard shouldFinish else { return }
-        if markInputFinished && !state.withLock({ $0.isCancelled }) && writer.status == .writing {
+        if markInputFinished && !state.withLock({ $0.isCancelled || $0.didFail }) && writer.status == .writing {
             videoInput.markAsFinished()
         }
         pumpGroup.leave()
@@ -1472,7 +1702,7 @@ private final class IOSAVTranscodeSessionBox: @unchecked Sendable {
             current.finishedAudioIndices.insert(index).inserted
         }
         guard shouldFinish else { return }
-        if markInputFinished && !state.withLock({ $0.isCancelled }) && writer.status == .writing {
+        if markInputFinished && !state.withLock({ $0.isCancelled || $0.didFail }) && writer.status == .writing {
             audioTracks[index].input.markAsFinished()
         }
         pumpGroup.leave()

@@ -46,25 +46,48 @@ if [ -z "${FFMPEG_SOURCE}" ]; then
   exit 0
 fi
 
+if command -v lipo >/dev/null 2>&1; then
+  FFMPEG_ARCHS="$(lipo -archs "${FFMPEG_SOURCE}" 2>/dev/null || true)"
+  for required_arch in ${ARCHS:-arm64}; do
+    case " ${FFMPEG_ARCHS} " in
+      *" ${required_arch} "*) ;;
+      *)
+        echo "error: Bundled ffmpeg binary (${FFMPEG_SOURCE}) has architectures '${FFMPEG_ARCHS}', missing required target architecture '${required_arch}'."
+        exit 1
+        ;;
+    esac
+  done
+fi
+
 if [ "${ALLOW_GPL_FFMPEG:-0}" != "1" ]; then
   FFMPEG_VERSION_OUTPUT="$("${FFMPEG_SOURCE}" -version 2>/dev/null || true)"
   FFMPEG_LICENSE_OUTPUT="$("${FFMPEG_SOURCE}" -L 2>/dev/null || true)"
+  FFMPEG_LICENSE_SINGLE_LINE="$(printf '%s' "${FFMPEG_LICENSE_OUTPUT}" | tr '\r\n' '  ')"
 
   if [ -n "${FFMPEG_VERSION_OUTPUT}" ] || [ -n "${FFMPEG_LICENSE_OUTPUT}" ]; then
-    if printf '%s\n' "${FFMPEG_VERSION_OUTPUT}" | grep -q -- "--enable-gpl"; then
-      echo "error: Refusing to embed GPL-enabled ffmpeg binary (${FFMPEG_SOURCE})."
-      echo "error: Use an LGPL-only build (remove --enable-gpl and GPL-only external libraries)."
+    if printf '%s\n' "${FFMPEG_VERSION_OUTPUT}" | grep -Eq -- "--enable-gpl|--enable-nonfree"; then
+      echo "error: Refusing to embed GPL/nonfree-enabled ffmpeg binary (${FFMPEG_SOURCE})."
+      echo "error: Use an LGPL-only build (remove --enable-gpl, --enable-nonfree, and GPL-only external libraries)."
       echo "error: Override only if intentional: set ALLOW_GPL_FFMPEG=1"
       exit 1
     fi
 
-    if printf '%s\n' "${FFMPEG_LICENSE_OUTPUT}" | grep -qi "GNU General Public License" &&
-      ! printf '%s\n' "${FFMPEG_LICENSE_OUTPUT}" | grep -qi "GNU Lesser General Public License"; then
+    if printf '%s\n' "${FFMPEG_LICENSE_SINGLE_LINE}" | grep -qi "nonfree and unredistributable"; then
+      echo "error: Refusing to embed nonfree ffmpeg binary (${FFMPEG_SOURCE})."
+      exit 1
+    fi
+
+    if printf '%s\n' "${FFMPEG_LICENSE_SINGLE_LINE}" | grep -qi "GNU General Public License" &&
+      ! printf '%s\n' "${FFMPEG_LICENSE_SINGLE_LINE}" | grep -qi "GNU Lesser General Public License"; then
       echo "error: Refusing to embed GPL-licensed ffmpeg binary (${FFMPEG_SOURCE})."
       echo "error: Use an LGPL-only build or explicitly set ALLOW_GPL_FFMPEG=1."
       exit 1
     fi
   else
+    if [ "${CONFIGURATION:-Debug}" = "Release" ]; then
+      echo "error: Could not inspect ffmpeg license output for ${FFMPEG_SOURCE} in Release build."
+      exit 1
+    fi
     echo "warning: Could not inspect ffmpeg license output for ${FFMPEG_SOURCE}. Skipping GPL guard."
   fi
 fi
@@ -77,7 +100,8 @@ cp "${FFMPEG_SOURCE}" "${FFMPEG_DESTINATION}"
 chmod +x "${FFMPEG_DESTINATION}"
 
 if [ "${CODE_SIGNING_ALLOWED:-NO}" = "YES" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
-  ENTITLEMENTS_TMP="$(mktemp "${TARGET_TEMP_DIR:-/tmp}/ffmpeg-entitlements.XXXXXX.plist")"
+  ENTITLEMENTS_TMP="$(mktemp "${TARGET_TEMP_DIR:-/tmp}/ffmpeg-entitlements.XXXXXX")"
+  trap 'rm -f "${ENTITLEMENTS_TMP:-}"' EXIT INT TERM
   cat >"${ENTITLEMENTS_TMP}" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -93,6 +117,7 @@ EOF
 
   /usr/bin/codesign --force --options runtime --timestamp --sign "${EXPANDED_CODE_SIGN_IDENTITY}" --entitlements "${ENTITLEMENTS_TMP}" "${FFMPEG_DESTINATION}"
   rm -f "${ENTITLEMENTS_TMP}"
+  trap - EXIT INT TERM
   echo "Signed ffmpeg with Hardened Runtime and app sandbox entitlement."
 fi
 

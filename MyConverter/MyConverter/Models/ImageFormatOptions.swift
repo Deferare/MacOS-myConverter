@@ -125,12 +125,9 @@ extension ImageFormatOption {
 
         let resolvedExtension =
             profile?.fileExtension ??
-            resolvedUTType?.preferredFilenameExtension ??
             normalizedExtension
 
-        let resolvedRequiredMuxers = FormatOptionUtilities.uniqueNonEmptyStrings(
-            (profile?.ffmpegRequiredMuxers ?? []) + [normalizedMuxer]
-        )
+        let resolvedRequiredMuxers = profile?.ffmpegRequiredMuxers ?? [normalizedMuxer]
 
         return ImageFormatOption(
             id: resolvedIdentifier,

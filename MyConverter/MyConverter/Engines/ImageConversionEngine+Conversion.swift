@@ -11,29 +11,23 @@ extension ImageConversionEngine {
         if outputSettings.containerFormat.supportsCompressionQuality {
             guard (outputSettings.compressionQuality ?? 0) >= 0.999 else { return false }
         }
-        if outputSettings.sourceIsAnimated && !outputSettings.preserveAnimation {
+        if outputSettings.sourceIsAnimated
+            && (!outputSettings.preserveAnimation || !outputSettings.containerFormat.supportsAnimation) {
             return false
         }
 
         let targetFormatID = outputSettings.containerFormat.normalizedID
         let sourceOptions: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
-        if let source = CGImageSourceCreateWithURL(inputURL as CFURL, sourceOptions),
-           let sourceType = (CGImageSourceGetType(source) as String?)?.lowercased() {
-            return sourceType == targetFormatID
+        guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, sourceOptions),
+              CGImageSourceGetCount(source) > 0,
+              let sourceType = (CGImageSourceGetType(source) as String?)?.lowercased() else {
+            return false
         }
 
-        let normalizedSourceExt = inputURL.pathExtension.lowercased()
-        let normalizedTargetExt = outputSettings.containerFormat.fileExtension.lowercased()
-        if normalizedSourceExt == normalizedTargetExt {
-            return true
+        if targetFormatID == "public.apng" {
+            return sourceType == "public.png" && outputSettings.sourceIsAnimated
         }
-        if (normalizedSourceExt == "jpeg" && normalizedTargetExt == "jpg")
-            || (normalizedSourceExt == "jpg" && normalizedTargetExt == "jpeg")
-            || (normalizedSourceExt == "tif" && normalizedTargetExt == "tiff")
-            || (normalizedSourceExt == "tiff" && normalizedTargetExt == "tif") {
-            return true
-        }
-        return false
+        return sourceType == targetFormatID
     }
 
     @concurrent static func convert(
@@ -43,6 +37,7 @@ extension ImageConversionEngine {
         ffmpegContext: FFmpegExecutionContext? = nil,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL {
+        try Task.checkCancellation()
         let resolvedInput = inputURL.resolvingSymlinksInPath().standardizedFileURL
         let resolvedOutput = outputURL.resolvingSymlinksInPath().standardizedFileURL
         if resolvedInput == resolvedOutput {
@@ -51,10 +46,16 @@ extension ImageConversionEngine {
 
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
-        if canPassthroughSourceImage(inputURL: inputURL, outputSettings: outputSettings) {
+        if canPassthroughSourceImage(inputURL: resolvedInput, outputSettings: outputSettings) {
             try Task.checkCancellation()
             await onProgress(0)
-            try FileManager.default.copyItem(at: inputURL, to: outputURL)
+            do {
+                try FileManager.default.copyItem(at: resolvedInput, to: outputURL)
+                try Task.checkCancellation()
+            } catch {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                throw error
+            }
             await onProgress(1)
             return outputURL
         }

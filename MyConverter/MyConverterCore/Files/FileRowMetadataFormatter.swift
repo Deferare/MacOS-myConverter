@@ -761,15 +761,15 @@ nonisolated enum LightweightContainerHeaderProbe {
 
         var cursor = 0
         // Skip EBML header element
-        guard let (ebmlID, ebmlSize, ebmlBodyStart) = readEBMLElement(head, at: cursor),
+        guard let (ebmlID, _, ebmlBodyEnd) = readEBMLElement(head, at: cursor, limit: head.count),
               ebmlID == 0x1A45DFA3 else {
             return nil
         }
-        cursor = ebmlBodyStart + Int(min(ebmlSize, UInt64(head.count - ebmlBodyStart)))
+        cursor = ebmlBodyEnd
 
         // Enter Segment (0x18538067)
         guard cursor < head.count,
-              let (segID, _, segBodyStart) = readEBMLElement(head, at: cursor),
+              let (segID, segBodyStart, _) = readEBMLElement(head, at: cursor, limit: head.count),
               segID == 0x18538067 else {
             return nil
         }
@@ -777,28 +777,26 @@ nonisolated enum LightweightContainerHeaderProbe {
 
         // Scan top-level Segment children (Info 0x1549A966, Tracks 0x1654AE6B) until Cluster (0x1F43B675)
         while cursor < head.count {
-            guard let (elemID, elemSize, bodyStart) = readEBMLElement(head, at: cursor) else { break }
+            guard let (elemID, bodyStart, bodyEnd) = readEBMLElement(head, at: cursor, limit: head.count) else { break }
             if elemID == 0x1F43B675 { break } // Cluster starts media payloads
 
-            let bodyEnd = min(head.count, bodyStart + Int(min(elemSize, UInt64(head.count - bodyStart))))
             if elemID == 0x1549A966 { // Info
                 var infoCursor = bodyStart
                 while infoCursor < bodyEnd {
-                    guard let (id, size, valStart) = readEBMLElement(head, at: infoCursor) else { break }
-                    let valEnd = min(bodyEnd, valStart + Int(min(size, UInt64(bodyEnd - valStart))))
+                    guard let (id, valStart, valEnd) = readEBMLElement(head, at: infoCursor, limit: bodyEnd) else { break }
                     if id == 0x2AD7B1 { // TimecodeScale
                         let scale = readEBMLUInt(head, from: valStart, to: valEnd)
                         if scale > 0 { timecodeScaleNs = Double(scale) }
                     } else if id == 0x4489 { // Duration (float32 or float64)
                         rawDuration = readEBMLFloat(head, from: valStart, to: valEnd)
                     }
+                    if valEnd <= infoCursor { break }
                     infoCursor = valEnd
                 }
             } else if elemID == 0x1654AE6B { // Tracks
                 var tracksCursor = bodyStart
                 while tracksCursor < bodyEnd {
-                    guard let (id, size, entryStart) = readEBMLElement(head, at: tracksCursor) else { break }
-                    let entryEnd = min(bodyEnd, entryStart + Int(min(size, UInt64(bodyEnd - entryStart))))
+                    guard let (id, entryStart, entryEnd) = readEBMLElement(head, at: tracksCursor, limit: bodyEnd) else { break }
                     if id == 0xAE { // TrackEntry
                         parseMatroskaTrackEntry(
                             head,
@@ -809,6 +807,7 @@ nonisolated enum LightweightContainerHeaderProbe {
                             audioTrackCount: &audioTrackCount
                         )
                     }
+                    if entryEnd <= tracksCursor { break }
                     tracksCursor = entryEnd
                 }
             }
@@ -858,8 +857,7 @@ nonisolated enum LightweightContainerHeaderProbe {
 
         var cursor = start
         while cursor < end {
-            guard let (id, size, valStart) = readEBMLElement(data, at: cursor) else { break }
-            let valEnd = min(end, valStart + Int(min(size, UInt64(end - valStart))))
+            guard let (id, valStart, valEnd) = readEBMLElement(data, at: cursor, limit: end) else { break }
             switch id {
             case 0x83: // TrackType (1 = video, 2 = audio)
                 trackType = readEBMLUInt(data, from: valStart, to: valEnd)
@@ -871,24 +869,27 @@ nonisolated enum LightweightContainerHeaderProbe {
             case 0xE0: // Video settings
                 var vc = valStart
                 while vc < valEnd {
-                    guard let (vid, vsize, vstart) = readEBMLElement(data, at: vc) else { break }
-                    let vend = min(valEnd, vstart + Int(min(vsize, UInt64(valEnd - vstart))))
-                    if vid == 0xB0 { videoW = Int(readEBMLUInt(data, from: vstart, to: vend)) }
-                    else if vid == 0xBA { videoH = Int(readEBMLUInt(data, from: vstart, to: vend)) }
+                    guard let (vid, vstart, vend) = readEBMLElement(data, at: vc, limit: valEnd) else { break }
+                    if vid == 0xB0 {
+                        videoW = Int(exactly: readEBMLUInt(data, from: vstart, to: vend))
+                    } else if vid == 0xBA {
+                        videoH = Int(exactly: readEBMLUInt(data, from: vstart, to: vend))
+                    }
                     if vend <= vc { break }
                     vc = vend
                 }
             case 0xE1: // Audio settings
                 var ac = valStart
                 while ac < valEnd {
-                    guard let (aid, asize, astart) = readEBMLElement(data, at: ac) else { break }
-                    let aend = min(valEnd, astart + Int(min(asize, UInt64(valEnd - astart))))
-                    if aid == 0xB5, let sr = readEBMLFloat(data, from: astart, to: aend), sr > 0 {
+                    guard let (aid, astart, aend) = readEBMLElement(data, at: ac, limit: valEnd) else { break }
+                    if aid == 0xB5,
+                       let sr = readEBMLFloat(data, from: astart, to: aend),
+                       sr.isFinite, sr > 0, sr <= 1_000_000 {
                         audioRate = Int(sr.rounded())
                     } else if aid == 0x9F {
-                        audioCh = Int(readEBMLUInt(data, from: astart, to: aend))
+                        audioCh = Int(exactly: readEBMLUInt(data, from: astart, to: aend))
                     } else if aid == 0x6264 {
-                        audioBits = Int(readEBMLUInt(data, from: astart, to: aend))
+                        audioBits = Int(exactly: readEBMLUInt(data, from: astart, to: aend))
                     }
                     if aend <= ac { break }
                     ac = aend
@@ -958,34 +959,44 @@ nonisolated enum LightweightContainerHeaderProbe {
         return nil
     }
 
-    private static func readEBMLElement(_ data: Data, at offset: Int) -> (id: UInt32, size: UInt64, bodyStart: Int)? {
-        guard offset < data.count else { return nil }
+    private static func readEBMLElement(
+        _ data: Data,
+        at offset: Int,
+        limit: Int
+    ) -> (id: UInt32, bodyStart: Int, bodyEnd: Int)? {
+        let bound = min(limit, data.count)
+        guard offset >= 0, offset < bound else { return nil }
         let firstIDByte = data[offset]
         guard firstIDByte != 0 else { return nil }
         let idLen = firstIDByte.leadingZeroBitCount + 1
-        guard idLen <= 4, offset + idLen < data.count else { return nil }
+        guard idLen <= 4, offset + idLen < bound else { return nil }
         var id: UInt32 = 0
         for i in 0..<idLen {
             id = (id << 8) | UInt32(data[offset + i])
         }
 
         let sizeOffset = offset + idLen
-        guard sizeOffset < data.count else { return nil }
+        guard sizeOffset < bound else { return nil }
         let firstSizeByte = data[sizeOffset]
         guard firstSizeByte != 0 else { return nil }
         let sizeLen = firstSizeByte.leadingZeroBitCount + 1
-        guard sizeLen <= 8, sizeOffset + sizeLen <= data.count else { return nil }
+        guard sizeLen <= 8, sizeOffset + sizeLen <= bound else { return nil }
 
         let mask: UInt8 = sizeLen == 8 ? 0x00 : UInt8(0xFF >> sizeLen)
         var size = UInt64(firstSizeByte & mask)
         for i in 1..<sizeLen {
             size = (size << 8) | UInt64(data[sizeOffset + i])
         }
-        return (id, size, sizeOffset + sizeLen)
+        let bodyStart = sizeOffset + sizeLen
+        let remaining = bound - bodyStart
+        guard remaining >= 0 else { return nil }
+        let bodyEnd = bodyStart + Int(min(size, UInt64(remaining)))
+        return (id, bodyStart, bodyEnd)
     }
 
     private static func readEBMLUInt(_ data: Data, from start: Int, to end: Int) -> UInt64 {
-        let len = min(8, max(0, end - start))
+        guard start >= 0, end >= start, end <= data.count else { return 0 }
+        let len = min(8, end - start)
         var value: UInt64 = 0
         for i in 0..<len {
             value = (value << 8) | UInt64(data[start + i])

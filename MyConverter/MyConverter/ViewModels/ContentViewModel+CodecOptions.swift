@@ -65,11 +65,15 @@ extension ContentViewModel {
 
     func applyPlaceholderVideoCodecOptions() {
         let format = videoOptionsState.selectedOutputFormat
-        videoRuntimeState.availableVideoEncoders = ContentViewModelSupport.placeholderVideoEncoders(for: format)
+        let placeholderEncoders = ContentViewModelSupport.placeholderVideoEncoders(for: format)
+        videoRuntimeState.availableVideoEncoders = placeholderEncoders
         applyVideoAudioDependencies(
             availableEncoders: ContentViewModelSupport.placeholderVideoAudioEncoders(for: format)
         )
         updateState(\.videoOptionsState) { state in
+            if !placeholderEncoders.contains(state.selectedVideoEncoder) {
+                state.selectedVideoEncoder = placeholderEncoders.first ?? .auto
+            }
             resetVideoBitRateIfNeeded(in: &state)
         }
     }

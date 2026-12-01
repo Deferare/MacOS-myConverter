@@ -87,7 +87,7 @@ struct IPadMediaConverterView: View {
     }
 
     private func handleStartConversionTap() {
-        guard !kind.isCheckingPreflight(in: viewModel) else { return }
+        guard !kind.isConversionBusy(in: viewModel), !kind.isCheckingPreflight(in: viewModel) else { return }
         guard kind == .video,
               viewModel.videoOptionsState.selectedResolution == .original,
               let outputSettings = try? viewModel.buildVideoOutputSettings() else {

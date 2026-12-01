@@ -231,6 +231,14 @@ extension ContentViewModel.MediaKind {
     ) {
         let selection = ContentViewModelSupport.uniqueStandardizedURLs(urls)
         let expectedSourceIDs = selection.map(viewModel.sourceIdentifier(for:))
+        let expectedSourceIDSet = Set(expectedSourceIDs)
+        let expectedPrimarySourceID = expectedSourceIDs.first
+        let matchesExpectedSelection: @MainActor (ContentViewModel) -> Bool = { viewModel in
+            let currentIDs = self.selectedSourceIDs(in: viewModel)
+            return currentIDs.count == expectedSourceIDs.count
+                && currentIDs.first == expectedPrimarySourceID
+                && Set(currentIDs) == expectedSourceIDSet
+        }
         guard !selection.isEmpty else {
             resetSourceAnalysisState(in: viewModel, formatDescriptor: formatDescriptor)
             return
@@ -242,7 +250,7 @@ extension ContentViewModel.MediaKind {
             var didCompleteResolution = false
             defer {
                 if let viewModel, !didCompleteResolution, !Task.isCancelled {
-                    if self.selectedSourceIDs(in: viewModel) == expectedSourceIDs {
+                    if matchesExpectedSelection(viewModel) {
                         self.setAnalyzing(false, in: viewModel)
                     }
                     self.setAnalysisTask(nil, in: viewModel)
@@ -255,7 +263,7 @@ extension ContentViewModel.MediaKind {
             if let resolvePreparedCapability,
                let (sourceURL, capability) = await resolvePreparedCapability(selection) {
                 guard !Task.isCancelled else { return }
-                guard self.selectedSourceIDs(in: viewModel) == expectedSourceIDs else { return }
+                guard matchesExpectedSelection(viewModel) else { return }
 
                 onCapability?(sourceURL, capability)
                 let resolvedFormats = deduplicatedAndSorted(availableFormats(capability))
@@ -285,6 +293,8 @@ extension ContentViewModel.MediaKind {
                 return
             }
 
+            guard !Task.isCancelled, matchesExpectedSelection(viewModel) else { return }
+
             let aggregated = await detachedTaskValue(priority: .userInitiated) {
                 await ContentViewModel.aggregateSourceCapabilities(
                     for: selection,
@@ -306,7 +316,7 @@ extension ContentViewModel.MediaKind {
                 return
             }
             guard !Task.isCancelled else { return }
-            guard self.selectedSourceIDs(in: viewModel) == expectedSourceIDs else { return }
+            guard matchesExpectedSelection(viewModel) else { return }
 
             aggregated.orderedResults.forEach { result in
                 onCapability?(result.source, result.capability)
@@ -374,8 +384,8 @@ extension ContentViewModel {
     ) {
         applyAvailableOutputFormats(resolvedFormats, using: formatDescriptor) {
             postSelectionUpdate()
-            persistSettings()
         }
+        persistSettings()
     }
 
     @concurrent static func aggregateSourceCapabilities<Capability: Sendable, Format: Sendable>(

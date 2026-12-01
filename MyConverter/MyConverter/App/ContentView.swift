@@ -166,7 +166,7 @@ struct ContentView: View {
     }
 
     private func handleStartConversionClick(for kind: ContentViewModel.MediaKind) {
-        guard !kind.isCheckingPreflight(in: viewModel) else { return }
+        guard !kind.isConversionBusy(in: viewModel), !kind.isCheckingPreflight(in: viewModel) else { return }
         let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
         let selectedEncoder = viewModel.videoOptionsState.selectedVideoEncoder
         let mayUseH264GPU = selectedEncoder == .h264GPU
@@ -183,9 +183,9 @@ struct ContentView: View {
         let urls = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
         let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
         kind.runPreflightCheck(in: viewModel) {
-            let needsPrompt = await Task.detached(priority: .userInitiated) {
+            let needsPrompt = await detachedTaskValue(priority: .userInitiated) {
                 await Self.anyVideoExceedsMacH264HardwareCeiling(urls: urls)
-            }.value
+            }
             guard !Task.isCancelled else { return }
             let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
                 .map(viewModel.sourceIdentifier(for:))

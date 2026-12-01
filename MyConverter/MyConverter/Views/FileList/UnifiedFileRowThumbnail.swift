@@ -108,9 +108,11 @@ private enum UnifiedFileThumbnailFallback {
     }()
 
     static func cachedThumbnail(for url: URL, size: CGSize) -> NSImage? {
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
         guard let cgImage = QuickLookThumbnailProviderService.shared.cachedThumbnail(
             for: url,
-            size: size
+            size: size,
+            scale: scale
         ) else {
             return nil
         }

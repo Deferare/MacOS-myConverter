@@ -71,9 +71,11 @@ extension ContentViewModel.MediaKind {
             applyPlaceholderCapabilities: { viewModel in
                 viewModel.applyAvailableOutputFormats(
                     ContentViewModelSupport.placeholderVideoFormats(),
-                    using: ContentViewModel.videoOutputFormatDescriptor
+                    using: ContentViewModel.videoOutputFormatDescriptor,
+                    postApply: {
+                        Self.video.applyPlaceholderCodecOptions(to: viewModel)
+                    }
                 )
-                Self.video.applyPlaceholderCodecOptions(to: viewModel)
             },
             warmedDefaultCapability: { runtimeProvider in
                 let warmedFormats = VideoConversionEngine.defaultOutputFormats(
@@ -115,9 +117,11 @@ extension ContentViewModel.MediaKind {
             applyPlaceholderCapabilities: { viewModel in
                 viewModel.applyAvailableOutputFormats(
                     ContentViewModelSupport.placeholderAudioFormats(),
-                    using: ContentViewModel.audioOutputFormatDescriptor
+                    using: ContentViewModel.audioOutputFormatDescriptor,
+                    postApply: {
+                        Self.audio.applyPlaceholderCodecOptions(to: viewModel)
+                    }
                 )
-                Self.audio.applyPlaceholderCodecOptions(to: viewModel)
             },
             warmedDefaultCapability: { runtimeProvider in
                 let warmedFormats = VideoConversionEngine.defaultAudioOutputFormats(

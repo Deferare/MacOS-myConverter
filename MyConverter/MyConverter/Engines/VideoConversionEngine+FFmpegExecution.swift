@@ -42,6 +42,7 @@ extension VideoConversionEngine {
         audioCodec: String?,
         availableMuxers: Set<String>? = nil,
         sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        secondaryAudioInputURL: URL? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
@@ -60,6 +61,12 @@ extension VideoConversionEngine {
             return
         }
 
+        let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+            preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+            required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+            availableMuxers: availableMuxers
+        )?.lowercased()
+
         #if os(iOS)
         let primaryToneMapMode: FFmpegArgumentBuilder.HDRToSDRToneMapMode = .none
         let requiresToneMapFallbackCheck = false
@@ -70,46 +77,56 @@ extension VideoConversionEngine {
             && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
         #endif
 
-        let args = FFmpegArgumentBuilder.makeVideoArguments(
-            inputURL: inputURL,
-            outputURL: outputURL,
-            settings: outputSettings,
-            videoCodec: videoCodec,
-            audioCodec: audioCodec,
-            availableMuxers: availableMuxers,
-            sourceMetadata: sourceMetadata,
-            toneMapMode: primaryToneMapMode
-        )
+        func runAttempt(
+            toneMapMode: FFmpegArgumentBuilder.HDRToSDRToneMapMode,
+            subtitleMode: FFmpegArgumentBuilder.SubtitleHandlingMode
+        ) async throws -> FFmpegCommandResult {
+            let attemptArgs = FFmpegArgumentBuilder.makeVideoArguments(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                settings: outputSettings,
+                videoCodec: videoCodec,
+                audioCodec: audioCodec,
+                availableMuxers: availableMuxers,
+                sourceMetadata: sourceMetadata,
+                toneMapMode: toneMapMode,
+                subtitleMode: subtitleMode,
+                secondaryAudioInputURL: secondaryAudioInputURL
+            )
+            return try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: attemptArgs,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: nil,
+                onProgress: onProgress
+            )
+        }
 
-        var result = try await runFFmpegCommandWithProgress(
-            runtime: runtime,
-            arguments: args,
-            inputDurationSeconds: inputDurationSeconds,
-            playbackSpeedMultiplier: nil,
-            onProgress: onProgress
-        )
+        var activeToneMapMode = primaryToneMapMode
+        var activeSubtitleMode: FFmpegArgumentBuilder.SubtitleHandlingMode = .copy
+        var result = try await runAttempt(toneMapMode: activeToneMapMode, subtitleMode: activeSubtitleMode)
+
+        // MKV rejects copying MP4/MOV `mov_text` subtitles; retry transcoding text subtitles to SRT, then stripping.
+        if result.terminationStatus != 0 && resolvedMuxer == "matroska" {
+            let loweredOutput = result.output.lowercased()
+            if loweredOutput.contains("subtitle") || loweredOutput.contains("mov_text") {
+                for fallbackSubtitleMode in [FFmpegArgumentBuilder.SubtitleHandlingMode.transcodeSRT, .strip] {
+                    try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                    activeSubtitleMode = fallbackSubtitleMode
+                    result = try await runAttempt(toneMapMode: activeToneMapMode, subtitleMode: activeSubtitleMode)
+                    if result.terminationStatus == 0 {
+                        break
+                    }
+                }
+            }
+        }
 
         if result.terminationStatus != 0 && requiresToneMapFallbackCheck {
             // Try software zscale + Hable tone mapping before falling back to untonemapped output.
             for fallbackMode in [FFmpegArgumentBuilder.HDRToSDRToneMapMode.softwareZScale, .none] {
                 try? OutputPathUtilities.removeFileIfExists(at: outputURL)
-                let fallbackArgs = FFmpegArgumentBuilder.makeVideoArguments(
-                    inputURL: inputURL,
-                    outputURL: outputURL,
-                    settings: outputSettings,
-                    videoCodec: videoCodec,
-                    audioCodec: audioCodec,
-                    availableMuxers: availableMuxers,
-                    sourceMetadata: sourceMetadata,
-                    toneMapMode: fallbackMode
-                )
-                result = try await runFFmpegCommandWithProgress(
-                    runtime: runtime,
-                    arguments: fallbackArgs,
-                    inputDurationSeconds: inputDurationSeconds,
-                    playbackSpeedMultiplier: nil,
-                    onProgress: onProgress
-                )
+                activeToneMapMode = fallbackMode
+                result = try await runAttempt(toneMapMode: activeToneMapMode, subtitleMode: activeSubtitleMode)
                 if result.terminationStatus == 0 {
                     break
                 }

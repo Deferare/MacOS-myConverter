@@ -79,6 +79,9 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
 
         let needsNewBackgroundRequest = state.withLock { current -> Bool in
             let wasEmpty = current.activeSessions.isEmpty
+            let hasActiveBackgroundProtection = current.continuedTask != nil
+                || current.hasPendingContinuedRequest
+                || current.fallbackBackgroundTaskID != .invalid
             current.activeSessions[sessionID] = SessionRegistration(
                 id: sessionID,
                 title: title,
@@ -90,7 +93,7 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
             if wasEmpty {
                 current.anySessionFailed = false
             }
-            return wasEmpty
+            return wasEmpty || !hasActiveBackgroundProtection
         }
 
         if needsNewBackgroundRequest {
@@ -112,11 +115,18 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
                 Self.logger.info("Submitted BGContinuedProcessingTask request (\(Self.taskIdentifier, privacy: .public), gpu: \(request.requiredResources.contains(.gpu), privacy: .public))")
             } catch {
                 Self.logger.error("Failed to submit BGContinuedProcessingTask request: \(error.localizedDescription, privacy: .public). Falling back to UIBackgroundTask.")
+                let fallbackTaskIDBox = Mutex<UIBackgroundTaskIdentifier>(.invalid)
                 fallbackTaskID = UIApplication.shared.beginBackgroundTask(
                     withName: "MyConverterBatchConversion"
                 ) { [weak self] in
-                    self?.handleFallbackExpiration()
+                    let boxedTaskID = fallbackTaskIDBox.withLock { current -> UIBackgroundTaskIdentifier in
+                        let existing = current
+                        current = .invalid
+                        return existing
+                    }
+                    self?.handleFallbackExpiration(boxedTaskID: boxedTaskID)
                 }
+                fallbackTaskIDBox.withLock { $0 = fallbackTaskID }
             }
 
             let orphanedFallbackTaskID = state.withLock { current -> UIBackgroundTaskIdentifier in
@@ -126,7 +136,9 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
                     }
                     return fallbackTaskID
                 }
-                current.hasPendingContinuedRequest = didSubmitContinuedRequest
+                if didSubmitContinuedRequest && current.continuedTask == nil {
+                    current.hasPendingContinuedRequest = true
+                }
                 let previousFallback = current.fallbackBackgroundTaskID
                 current.fallbackBackgroundTaskID = fallbackTaskID
                 return previousFallback
@@ -142,10 +154,10 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
         return Session(id: sessionID, manager: self)
     }
 
-    private func handleFallbackExpiration() {
+    private func handleFallbackExpiration(boxedTaskID: UIBackgroundTaskIdentifier = .invalid) {
         let (expirations, fallbackTaskID) = state.withLock { current -> ([@Sendable () -> Void], UIBackgroundTaskIdentifier) in
             let handlers = current.sessionOrder.compactMap { current.activeSessions[$0]?.onExpiration }
-            let taskID = current.fallbackBackgroundTaskID
+            let taskID = current.fallbackBackgroundTaskID != .invalid ? current.fallbackBackgroundTaskID : boxedTaskID
             current.fallbackBackgroundTaskID = .invalid
             return (handlers, taskID)
         }
@@ -155,51 +167,92 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
         }
 
         if fallbackTaskID != .invalid {
-            Task { @MainActor in
-                UIApplication.shared.endBackgroundTask(fallbackTaskID)
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    UIApplication.shared.endBackgroundTask(fallbackTaskID)
+                }
+            } else {
+                DispatchQueue.main.sync {
+                    MainActor.assumeIsolated {
+                        UIApplication.shared.endBackgroundTask(fallbackTaskID)
+                    }
+                }
             }
         }
     }
 
     private func attachContinuedTask(_ taskBox: UncheckedSendableContinuedTask) {
-        let snapshot = state.withLock { current -> (title: String, subtitle: String, progress: Double)? in
+        let initialSnapshot = state.withLock { current -> (title: String, subtitle: String, progress: Double)? in
             guard !current.activeSessions.isEmpty else {
                 current.hasPendingContinuedRequest = false
                 return nil
             }
-            current.continuedTask = taskBox
-            current.hasPendingContinuedRequest = false
             return Self.aggregatedDisplayLocked(from: current)
         }
 
-        guard let snapshot else {
+        guard let initialSnapshot else {
             taskBox.task.setTaskCompleted(success: true)
             return
         }
 
         Self.logger.info("Attached active BGContinuedProcessingTask for \(Self.taskIdentifier, privacy: .public)")
         taskBox.task.progress.totalUnitCount = 1_000
-        taskBox.task.progress.completedUnitCount = Int64((min(max(snapshot.progress, 0), 1) * 1_000).rounded())
-        taskBox.task.updateTitle(snapshot.title, subtitle: snapshot.subtitle)
-
+        taskBox.task.progress.completedUnitCount = Int64((min(max(initialSnapshot.progress, 0), 1) * 1_000).rounded())
+        taskBox.task.updateTitle(initialSnapshot.title, subtitle: initialSnapshot.subtitle)
+        let expiredBeforePublish = Mutex(false)
         taskBox.task.expirationHandler = { [weak self] in
             Self.logger.warning("BGContinuedProcessingTask expired by system")
-            let handlers = self?.clearContinuedTaskAndCollectExpirations(taskBox) ?? []
-            for handler in handlers {
+            expiredBeforePublish.withLock { $0 = true }
+            let result = self?.clearContinuedTaskAndCollectExpirations(taskBox)
+            for handler in result?.handlers ?? [] {
                 handler()
             }
+            if result?.didOwnTask == true {
+                taskBox.task.setTaskCompleted(success: false)
+            }
+        }
+
+        let publishResult = state.withLock { current -> (snapshot: (title: String, subtitle: String, progress: Double)?, didExpire: Bool) in
+            if expiredBeforePublish.withLock({ $0 }) {
+                current.hasPendingContinuedRequest = false
+                return (nil, true)
+            }
+            guard !current.activeSessions.isEmpty else {
+                current.hasPendingContinuedRequest = false
+                return (nil, false)
+            }
+            current.continuedTask = taskBox
+            current.hasPendingContinuedRequest = false
+            return (Self.aggregatedDisplayLocked(from: current), false)
+        }
+
+        if publishResult.didExpire {
             taskBox.task.setTaskCompleted(success: false)
+            return
+        }
+        guard let published = publishResult.snapshot else {
+            taskBox.task.setTaskCompleted(success: true)
+            return
+        }
+        taskBox.task.progress.completedUnitCount = Int64((min(max(published.progress, 0), 1) * 1_000).rounded())
+        if published.title != initialSnapshot.title || published.subtitle != initialSnapshot.subtitle {
+            taskBox.task.updateTitle(published.title, subtitle: published.subtitle)
         }
     }
 
     private func clearContinuedTaskAndCollectExpirations(
         _ taskBox: UncheckedSendableContinuedTask
-    ) -> [@Sendable () -> Void] {
+    ) -> (didOwnTask: Bool, handlers: [@Sendable () -> Void]) {
         state.withLock { current in
+            let didOwnTask: Bool
             if current.continuedTask?.task === taskBox.task {
                 current.continuedTask = nil
+                didOwnTask = true
+            } else {
+                didOwnTask = false
             }
-            return current.sessionOrder.compactMap { current.activeSessions[$0]?.onExpiration }
+            let handlers = current.sessionOrder.compactMap { current.activeSessions[$0]?.onExpiration }
+            return (didOwnTask, handlers)
         }
     }
 

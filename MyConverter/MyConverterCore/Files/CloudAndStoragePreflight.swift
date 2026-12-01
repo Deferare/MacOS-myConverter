@@ -35,7 +35,10 @@ nonisolated enum CloudAndStoragePreflight {
 
         func currentDownloadState() -> (status: URLUbiquitousItemDownloadingStatus?, error: NSError?) {
             SecurityScopedResourceAccess.withAccess(to: url) {
-                let values = try? url.resourceValues(
+                var mutableURL = url
+                mutableURL.removeCachedResourceValue(forKey: .ubiquitousItemDownloadingStatusKey)
+                mutableURL.removeCachedResourceValue(forKey: .ubiquitousItemDownloadingErrorKey)
+                let values = try? mutableURL.resourceValues(
                     forKeys: [.ubiquitousItemDownloadingStatusKey, .ubiquitousItemDownloadingErrorKey]
                 )
                 return (values?.ubiquitousItemDownloadingStatus, values?.ubiquitousItemDownloadingError)
@@ -127,6 +130,8 @@ nonisolated enum CloudAndStoragePreflight {
         isHEVC: Bool,
         tenBit: Bool
     ) -> Bool {
+        guard width > 0, height > 0 else { return false }
+        let safeFPS = (fps.isFinite && fps > 0) ? min(fps, 1_000.0) : 30.0
         let cmCodecType: CMVideoCodecType = isHEVC ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
         let profileLevel: CFString
         if isHEVC {
@@ -135,13 +140,21 @@ nonisolated enum CloudAndStoragePreflight {
             profileLevel = kVTProfileLevel_H264_High_AutoLevel
         }
 
+        #if os(macOS)
+        let encoderSpecification: CFDictionary? = [
+            kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: kCFBooleanTrue as Any
+        ] as CFDictionary
+        #else
+        let encoderSpecification: CFDictionary? = nil
+        #endif
+
         var session: VTCompressionSession?
         let createStatus = VTCompressionSessionCreate(
             allocator: nil,
             width: Int32(width),
             height: Int32(height),
             codecType: cmCodecType,
-            encoderSpecification: nil,
+            encoderSpecification: encoderSpecification,
             imageBufferAttributes: nil,
             compressedDataAllocator: nil,
             outputCallback: nil,
@@ -163,7 +176,7 @@ nonisolated enum CloudAndStoragePreflight {
             return false
         }
 
-        let expectedFPS = NSNumber(value: max(1, Int(fps.rounded())))
+        let expectedFPS = NSNumber(value: max(1, Int(safeFPS.rounded())))
         _ = VTSessionSetProperty(
             session,
             key: kVTCompressionPropertyKey_ExpectedFrameRate,
@@ -200,7 +213,7 @@ nonisolated enum CloudAndStoragePreflight {
             session,
             imageBuffer: pixelBuffer,
             presentationTimeStamp: .zero,
-            duration: CMTime(value: 1, timescale: CMTimeScale(max(1, Int32(fps.rounded())))),
+            duration: CMTime(value: 1, timescale: CMTimeScale(max(1, Int32(safeFPS.rounded())))),
             frameProperties: nil,
             infoFlagsOut: nil
         ) { status, _, _ in

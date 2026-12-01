@@ -116,7 +116,7 @@ extension ContentViewModel.MediaKind {
         to targetURL: URL,
         in viewModel: ContentViewModel
     ) {
-        guard !isConverting(in: viewModel) else { return }
+        guard !isConversionBusy(in: viewModel) else { return }
         let snapshot = mediaStateSnapshot(in: viewModel)
         guard let reordered = reorderedURLsByMoving(
             draggedURL,
@@ -127,6 +127,7 @@ extension ContentViewModel.MediaKind {
         }
 
         let previousPrimarySourceID = snapshot.selectedSourceURLs.first.map(viewModel.sourceIdentifier(for:))
+        cancelPreflightCheck(in: viewModel)
         assignSelection(reordered, in: viewModel)
         refreshSelectionAfterPrimarySourceChange(
             reordered,
@@ -139,7 +140,7 @@ extension ContentViewModel.MediaKind {
         _ url: URL,
         in viewModel: ContentViewModel
     ) {
-        guard !isConverting(in: viewModel) else { return }
+        guard !isConversionBusy(in: viewModel) else { return }
         let snapshot = mediaStateSnapshot(in: viewModel)
         let targetID = viewModel.sourceIdentifier(for: url)
         let remaining = snapshot.selectedSourceURLs.filter {
@@ -175,7 +176,7 @@ extension ContentViewModel.MediaKind {
 
         let previousPrimarySourceID = snapshot.selectedSourceURLs.first.map(viewModel.sourceIdentifier(for:))
         assignSelection(remaining, in: viewModel)
-        refreshSelectionAfterPrimarySourceChange(
+        refreshSelectionAfterSourceRemoval(
             remaining,
             previousPrimarySourceID: previousPrimarySourceID,
             in: viewModel

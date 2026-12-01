@@ -262,8 +262,14 @@ struct IOSRootView: View {
                 .flatMap { $0.mediaStateSnapshot(in: viewModel).selectedSourceURLs }
                 .map { $0.standardizedFileURL.path(percentEncoded: false) }
         )
-        for url in urls where !retainedPaths.contains(url.standardizedFileURL.path(percentEncoded: false)) {
-            ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+        for url in urls {
+            let path = url.standardizedFileURL.path(percentEncoded: false)
+            let prefix = path.hasSuffix("/") ? path : path + "/"
+            let isRetained = retainedPaths.contains(path)
+                || retainedPaths.contains(where: { $0.hasPrefix(prefix) })
+            if !isRetained {
+                ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+            }
         }
     }
 }

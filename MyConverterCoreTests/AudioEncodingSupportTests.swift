@@ -315,6 +315,41 @@ struct AudioEncodingSupportTests {
     }
 
     @Test
+    func audioBitRateAndCodecConstraintsClampAC3OpusVorbisNativeAACAndEAC3() {
+        #expect(FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(100, forAudioCodec: "ac3") == 112)
+        #expect(FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(700, forAudioCodec: "ac3") == 640)
+        #expect(FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(24, forAudioCodec: "ac3") == 32)
+        #expect(FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(320, forAudioCodec: "libopus", channelCount: 1) == 256)
+        #expect(FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(320, forAudioCodec: "libopus", channelCount: 2) == 320)
+        #expect(FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(320, forAudioCodec: "libvorbis", channelCount: 1, sampleRate: 16_000) == 96)
+        #expect(FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(320, forAudioCodec: "libvorbis", channelCount: 1, sampleRate: 32_000) == 160)
+        #expect(FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(320, forAudioCodec: "libvorbis", channelCount: 1, sampleRate: 48_000) == 224)
+
+        #expect(FFmpegAudioEncodingSupport.normalizedSampleRate(192_000, forAudioCodec: "aac") == 96_000)
+        #expect(FFmpegAudioEncodingSupport.normalizedSampleRate(96_000, forAudioCodec: "aac") == 96_000)
+
+        let eightChToEAC3 = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/in.mkv"],
+            outputURL: URL(filePath: "/tmp/out.eac3", directoryHint: .notDirectory),
+            audioCodec: "eac3",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "eac3",
+            sourceChannelCount: 8
+        )
+        #expect(value(after: "-ac", in: eightChToEAC3) == "6")
+
+        #expect(!FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "aac", toMuxer: "caf"))
+        #expect(!FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "opus", toMuxer: "caf"))
+        #expect(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "alac", toMuxer: "caf"))
+        #expect(!FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "pcm_s8", toMuxer: "wav"))
+        #expect(!FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "pcm_s16le_planar", toMuxer: "wav"))
+        #expect(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "pcm_u8", toMuxer: "wav"))
+        #expect(FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: "pcm_s16be", toMuxer: "aiff"))
+    }
+
+    @Test
     func ffmpegExecutionBudgetComputesPerWorkerThreadsOnlyWhenParallel() {
         #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 1, processorCount: 10) == nil)
         #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 4, processorCount: 10) == 2)

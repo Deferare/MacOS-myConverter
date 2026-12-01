@@ -21,6 +21,12 @@ extension FFmpegArgumentBuilder {
         case none
     }
 
+    nonisolated enum SubtitleHandlingMode: Equatable, Sendable {
+        case copy
+        case transcodeSRT
+        case strip
+    }
+
     nonisolated static func makeVideoArguments(
         inputURL: URL,
         outputURL: URL,
@@ -29,7 +35,9 @@ extension FFmpegArgumentBuilder {
         audioCodec: String?,
         availableMuxers: Set<String>? = nil,
         sourceMetadata: FFmpegSourceStreamMetadata? = nil,
-        toneMapMode: HDRToSDRToneMapMode = .videoToolbox
+        toneMapMode: HDRToSDRToneMapMode = .videoToolbox,
+        subtitleMode: SubtitleHandlingMode = .copy,
+        secondaryAudioInputURL: URL? = nil
     ) -> [String] {
         if settings.containerFormat.usesGIFPalettePipeline {
             return makeGIFArguments(
@@ -74,17 +82,28 @@ extension FFmpegArgumentBuilder {
             ])
         }
         args.append(contentsOf: ["-i", inputURL.path(percentEncoded: false)])
+        if let secondaryAudioInputURL {
+            args.append(contentsOf: ["-i", secondaryAudioInputURL.path(percentEncoded: false)])
+        }
 
+        let auxiliaryInputIndex = secondaryAudioInputURL == nil ? 0 : 1
         args.append(contentsOf: ["-map", "0:V:0"])
         if settings.containerFormat.supportsAudioTrack {
-            args.append(contentsOf: ["-map", "0:a?"])
+            args.append(contentsOf: ["-map", "\(auxiliaryInputIndex):a?"])
         }
         if resolvedMuxer?.lowercased() == "matroska" {
-            args.append(contentsOf: ["-map", "0:s?", "-c:s", "copy"])
+            switch subtitleMode {
+            case .copy:
+                args.append(contentsOf: ["-map", "\(auxiliaryInputIndex):s?", "-c:s", "copy"])
+            case .transcodeSRT:
+                args.append(contentsOf: ["-map", "\(auxiliaryInputIndex):s?", "-c:s", "srt"])
+            case .strip:
+                args.append("-sn")
+            }
         } else {
             args.append("-sn")
         }
-        args.append(contentsOf: ["-map_metadata", "0"])
+        args.append(contentsOf: ["-map_metadata", "\(auxiliaryInputIndex)"])
 
         if let videoCodec {
             args.append(contentsOf: ["-c:v", videoCodec])
@@ -435,14 +454,16 @@ extension FFmpegArgumentBuilder {
             filterParts.append("fps=20")
         }
         let resolvedDimensions = settings.resolution ?? (width: 1920, height: 1920)
+        let needsEvenGIFDimensions = toneMapHDRToSDR && sourceMetadata?.isHDR == true
         if resolvedDimensions.width > 0, resolvedDimensions.height > 0 {
             let longEdge = max(resolvedDimensions.width, resolvedDimensions.height)
             let shortEdge = min(resolvedDimensions.width, resolvedDimensions.height)
             let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
             let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
-            filterParts.append("scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos")
+            let divisibleClause = needsEvenGIFDimensions ? ":force_divisible_by=2" : ""
+            filterParts.append("scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease\(divisibleClause):flags=lanczos")
         }
-        if toneMapHDRToSDR, sourceMetadata?.isHDR == true {
+        if needsEvenGIFDimensions {
             filterParts.append(FFmpegVideoEncodingSupport.makeSoftwareHDRToSDRToneMapChain(sourceMetadata: sourceMetadata))
         }
 

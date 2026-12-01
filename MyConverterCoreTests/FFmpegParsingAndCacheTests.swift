@@ -207,6 +207,21 @@ struct FFmpegParsingAndCacheTests {
                 errorDescription: "Error while opening encoder - maybe incorrect parameters"
             )
         )
+        #expect(
+            !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
+                errorDescription: "Failed to get pixel format for videotoolbox encoder"
+            )
+        )
+        #expect(
+            !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
+                errorDescription: "Device doesn't support hardware accelerated encoding"
+            )
+        )
+        #expect(
+            FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(
+                errorDescription: "Your Mac doesn't support hardware accelerated AV1 decoding"
+            )
+        )
     }
 
     #if os(macOS)

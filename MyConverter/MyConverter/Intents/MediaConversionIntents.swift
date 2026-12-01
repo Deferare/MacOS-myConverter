@@ -345,16 +345,32 @@ nonisolated enum AudioChannelChoice: String, AppEnum, Sendable {
 // MARK: - Intent File & Batch Runtime Support
 
 private nonisolated final class IntentCancellationBridge: Sendable {
-    private let cancelAction = Mutex<(@Sendable () -> Void)?>(nil)
+    private struct State: Sendable {
+        var isCancelled = false
+        var cancelAction: (@Sendable () -> Void)?
+    }
+
+    private let state = Mutex(State())
 
     func setCancelAction(_ action: @escaping @Sendable () -> Void) {
-        cancelAction.withLock { $0 = action }
+        let shouldInvokeImmediately = state.withLock { current -> Bool in
+            if current.isCancelled {
+                current.cancelAction = nil
+                return true
+            }
+            current.cancelAction = action
+            return false
+        }
+        if shouldInvokeImmediately {
+            action()
+        }
     }
 
     func cancel() {
-        let action = cancelAction.withLock { current -> (@Sendable () -> Void)? in
-            let existing = current
-            current = nil
+        let action = state.withLock { current -> (@Sendable () -> Void)? in
+            current.isCancelled = true
+            let existing = current.cancelAction
+            current.cancelAction = nil
             return existing
         }
         action?()
@@ -362,9 +378,14 @@ private nonisolated final class IntentCancellationBridge: Sendable {
 }
 
 private nonisolated final class IntentProgressTracker: Sendable {
+    private struct State: Sendable {
+        var lastFileIndex: Int = -1
+        var lastUnits: Int64 = -1
+    }
+
     private let progress: Progress
     private let totalFiles: Int
-    private let lastReportedUnits = Mutex<Int64>(-1)
+    private let state = Mutex(State())
 
     init(progress: Progress, totalFiles: Int, title: String) {
         self.progress = progress
@@ -378,24 +399,27 @@ private nonisolated final class IntentProgressTracker: Sendable {
     func update(fileIndex: Int, filename: String, fileProgress: Double) {
         let clamped = min(max(fileProgress, 0.0), 1.0)
         let units = Int64(fileIndex) * 1000 + Int64((clamped * 1000.0).rounded())
-        let shouldUpdate = lastReportedUnits.withLock { last -> Bool in
-            guard units != last else { return false }
-            last = units
-            return true
-        }
-        guard shouldUpdate else { return }
-
         let percent = Int((clamped * 100.0).rounded())
-        progress.completedUnitCount = units
-        if totalFiles > 1 {
-            progress.localizedAdditionalDescription = "\(fileIndex + 1)/\(totalFiles) · \(filename) (\(percent)%)"
-        } else {
-            progress.localizedAdditionalDescription = "\(filename) (\(percent)%)"
+        let description = totalFiles > 1
+            ? "\(fileIndex + 1)/\(totalFiles) · \(filename) (\(percent)%)"
+            : "\(filename) (\(percent)%)"
+
+        state.withLock { current in
+            guard current.lastFileIndex != fileIndex || current.lastUnits != units else {
+                return
+            }
+            current.lastFileIndex = fileIndex
+            current.lastUnits = units
+            progress.completedUnitCount = units
+            progress.localizedAdditionalDescription = description
         }
     }
 
     func finish() {
-        progress.completedUnitCount = progress.totalUnitCount
+        state.withLock { current in
+            current.lastUnits = progress.totalUnitCount
+            progress.completedUnitCount = progress.totalUnitCount
+        }
     }
 }
 
@@ -431,6 +455,29 @@ private nonisolated enum MediaIntentFileSupport {
         return (tempURL, true)
     }
 
+    static func makeIntentOutputURL(
+        sourceFilename: String,
+        fileExtension: String
+    ) throws -> URL {
+        let outputDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "IntentOutputs", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(
+            at: outputDirectory,
+            withIntermediateDirectories: true,
+            attributes: nil
+        )
+        let stem = OutputPathUtilities.normalizedGeneratedBaseName(
+            (sourceFilename as NSString).deletingPathExtension,
+            fallback: "converted"
+        )
+        let filename = OutputPathUtilities.generatedFilenameComponent(
+            baseName: stem,
+            fileExtension: fileExtension,
+            suffix: "_intent_\(UUID().uuidString)"
+        )
+        return outputDirectory.appending(path: filename, directoryHint: .notDirectory)
+    }
+
     static func makeResultIntentFile(
         outputURL: URL,
         sourceFilename: String,
@@ -445,11 +492,13 @@ private nonisolated enum MediaIntentFileSupport {
             baseName: stem,
             fileExtension: fileExtension
         )
-        return IntentFile(
+        var file = IntentFile(
             fileURL: outputURL,
             filename: filename,
             type: contentType
         )
+        file.removedOnCompletion = true
+        return file
     }
 
     @available(iOS 27.0, macOS 27.0, *)
@@ -511,8 +560,8 @@ private nonisolated enum MediaIntentFileSupport {
                     }
                 }
 
-                let outputURL = OutputPathUtilities.temporaryOutputURL(
-                    for: materialized.url,
+                let outputURL = try makeIntentOutputURL(
+                    sourceFilename: inputFile.filename,
                     fileExtension: outputFileExtension
                 )
 
@@ -549,6 +598,9 @@ private nonisolated enum MediaIntentFileSupport {
         } catch {
             for url in createdOutputURLs {
                 try? OutputPathUtilities.removeFileIfExists(at: url)
+            }
+            if case ConversionError.exportCancelled = error {
+                throw CancellationError()
             }
             throw error
         }

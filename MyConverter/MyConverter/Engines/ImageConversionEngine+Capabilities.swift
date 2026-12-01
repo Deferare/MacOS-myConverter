@@ -285,6 +285,17 @@ extension ImageConversionEngine {
         )
     }
 
+    nonisolated private static let excludedImageIODestinationIDs: Set<String> = [
+        "com.microsoft.dds",
+        "public.pvr",
+        "org.khronos.ktx",
+        "org.khronos.ktx2",
+        "org.khronos.astc",
+        "com.apple.atx",
+        "com.apple.icns",
+        "com.microsoft.ico"
+    ]
+
     nonisolated private static func imageIOAvailableFormats() -> [ImageFormatOption] {
         CachedValueSupport.resolve(
             readCached: { outputFormatCache.withLock { $0.imageIOAvailableFormats } },
@@ -295,6 +306,7 @@ extension ImageConversionEngine {
             }
         ) {
             let identifiers = (CGImageDestinationCopyTypeIdentifiers() as? [String] ?? [])
+                .filter { !excludedImageIODestinationIDs.contains($0.lowercased()) }
             let options = identifiers.map { ImageFormatOption.fromImageIOTypeIdentifier($0) }
             return ImageFormatOption.deduplicatedAndSorted(options)
         }

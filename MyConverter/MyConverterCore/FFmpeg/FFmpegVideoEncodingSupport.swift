@@ -319,7 +319,7 @@ enum FFmpegVideoEncodingSupport {
             // Keep MP4 stream copy restricted to Apple QuickTime/iOS-compatible audio codecs.
             return ["aac", "alac", "mp3", "ac3", "eac3"].contains(codec)
         case "mov":
-            return ["aac", "alac", "mp3", "ac3", "eac3"].contains(codec) || codec.hasPrefix("pcm_")
+            return FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: codec, toMuxer: "mov")
         case "ipod":
             return ["aac", "alac"].contains(codec)
         case "matroska":
@@ -331,7 +331,8 @@ enum FFmpegVideoEncodingSupport {
         case "flv":
             return ["aac", "mp3"].contains(codec)
         case "avi":
-            return ["mp3", "ac3"].contains(codec) || codec.hasPrefix("pcm_")
+            return ["mp3", "ac3"].contains(codec)
+                || FFmpegAudioEncodingSupport.canStreamCopyAudio(sourceCodec: codec, toMuxer: "wav")
         case "3gp":
             return ["aac", "amr_nb", "amr_wb"].contains(codec)
         case "ogg":

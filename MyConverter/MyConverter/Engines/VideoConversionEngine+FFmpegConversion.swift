@@ -154,19 +154,48 @@ extension VideoConversionEngine {
 
             #if os(iOS)
             // Bundled iOS FFmpeg-iOS lacks `libzimg`/`zscale` and `libdav1d`.
-            // 1) For HDR -> GIF, tone-map HDR to SDR BT.709 via native AVFoundation first.
+            // 1) For HDR -> GIF or HDR -> SDR-only encoders, tone-map HDR to SDR BT.709 via native AVFoundation first.
             // 2) For AV1 re-encodes, decode AV1 via native iOS hardware AVFoundation first.
+            // Both intermediates are video-only; audio/subtitles/metadata map directly from stagedInputURL.
             var effectiveInputURL = stagedInputURL
             var effectiveSourceMetadata = sourceMetadata
             var intermediateURL: URL?
             var intermediateProgressWeight = 0.0
-            let needsVideoDecode = candidatePairs.first?.video != "copy"
-            let needsHDRGIFIntermediate = outputSettings.containerFormat.usesGIFPalettePipeline
-                && sourceMetadata?.isHDR == true
+            let firstVideoCodec = candidatePairs.first?.video
+            let needsVideoDecode = firstVideoCodec != "copy"
+            let needsHDRSDRIntermediate = sourceMetadata?.isHDR == true
+                && (outputSettings.containerFormat.usesGIFPalettePipeline
+                    || (needsVideoDecode && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(firstVideoCodec)))
             let needsAV1Intermediate = needsVideoDecode
                 && sourceMetadata?.videoCodec?.lowercased() == "av1"
 
-            if needsHDRGIFIntermediate {
+            func mergeVideoIntermediateMetadata(
+                _ videoMeta: FFmpegSourceStreamMetadata?,
+                original: FFmpegSourceStreamMetadata?
+            ) -> FFmpegSourceStreamMetadata? {
+                guard let videoMeta else { return original }
+                guard let original else { return videoMeta }
+                return FFmpegSourceStreamMetadata(
+                    videoCodec: videoMeta.videoCodec,
+                    audioCodec: original.audioCodec,
+                    audioCodecs: original.audioCodecs,
+                    audioSampleFormat: original.audioSampleFormat,
+                    audioChannelCount: original.audioChannelCount,
+                    audioBitRateKbps: original.audioBitRateKbps,
+                    pixelFormat: videoMeta.pixelFormat,
+                    colorRange: videoMeta.colorRange,
+                    colorSpace: videoMeta.colorSpace,
+                    colorPrimaries: videoMeta.colorPrimaries,
+                    colorTransfer: videoMeta.colorTransfer,
+                    width: videoMeta.width ?? original.width,
+                    height: videoMeta.height ?? original.height,
+                    frameRate: videoMeta.frameRate ?? original.frameRate,
+                    videoBitRateKbps: original.videoBitRateKbps,
+                    rotationDegrees: videoMeta.rotationDegrees
+                )
+            }
+
+            if needsHDRSDRIntermediate {
                 let stageWeight = 0.4
                 if let transcodedURL = try await transcodeIOSHDRSourceToIntermediateSDR(
                     inputURL: stagedInputURL,
@@ -179,10 +208,11 @@ extension VideoConversionEngine {
                     intermediateURL = transcodedURL
                     intermediateProgressWeight = stageWeight
                     effectiveInputURL = transcodedURL
-                    effectiveSourceMetadata = await probeSourceStreamMetadata(
+                    let probed = await probeSourceStreamMetadata(
                         runtime: runtime,
                         inputURL: transcodedURL
-                    ) ?? sourceMetadata
+                    )
+                    effectiveSourceMetadata = mergeVideoIntermediateMetadata(probed, original: sourceMetadata)
                 }
             } else if needsAV1Intermediate {
                 let stageWeight = 0.5
@@ -197,10 +227,11 @@ extension VideoConversionEngine {
                     intermediateURL = transcodedURL
                     intermediateProgressWeight = stageWeight
                     effectiveInputURL = transcodedURL
-                    effectiveSourceMetadata = await probeSourceStreamMetadata(
+                    let probed = await probeSourceStreamMetadata(
                         runtime: runtime,
                         inputURL: transcodedURL
-                    ) ?? sourceMetadata
+                    )
+                    effectiveSourceMetadata = mergeVideoIntermediateMetadata(probed, original: sourceMetadata)
                 }
             }
             defer {
@@ -216,10 +247,14 @@ extension VideoConversionEngine {
                     "Your platform doesn't support hardware accelerated AV1 decoding."
                 )
             }
+            let secondaryAudioInputURL: URL? = (intermediateURL != nil && !outputSettings.containerFormat.usesGIFPalettePipeline)
+                ? stagedInputURL
+                : nil
             let intermediateWeight = intermediateProgressWeight
             #else
             let effectiveInputURL = stagedInputURL
             let effectiveSourceMetadata = sourceMetadata
+            let secondaryAudioInputURL: URL? = nil
             let intermediateWeight = 0.0
             #endif
 
@@ -261,6 +296,7 @@ extension VideoConversionEngine {
                         audioCodec: audioCodec,
                         availableMuxers: introspection.muxers,
                         sourceMetadata: effectiveSourceMetadata,
+                        secondaryAudioInputURL: secondaryAudioInputURL,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: { progress in
                             if intermediateWeight > 0 {

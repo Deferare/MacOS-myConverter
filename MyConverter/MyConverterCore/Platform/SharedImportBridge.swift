@@ -86,9 +86,14 @@ nonisolated enum SharedImportBridge {
         for sourceURL in sortedEntries {
             let itemDirectory = destinationRootURL
                 .appending(path: UUID().uuidString, directoryHint: .isDirectory)
-            let restoredFilename = stripOrderingPrefix(from: sourceURL.lastPathComponent)
+            let rawRestored = stripOrderingPrefix(from: sourceURL.lastPathComponent)
+            let restoredFilename = (rawRestored == "." || rawRestored == ".." || rawRestored.contains("/"))
+                ? sourceURL.lastPathComponent
+                : rawRestored
+            let isDirectory = (try? sourceURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory)
+                ?? sourceURL.hasDirectoryPath
             let destinationURL = itemDirectory
-                .appending(path: restoredFilename, directoryHint: .notDirectory)
+                .appending(path: restoredFilename, directoryHint: isDirectory ? .isDirectory : .notDirectory)
             do {
                 try fileManager.createDirectory(
                     at: itemDirectory,

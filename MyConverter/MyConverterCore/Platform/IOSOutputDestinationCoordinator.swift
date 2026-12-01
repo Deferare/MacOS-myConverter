@@ -8,6 +8,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
     static let shared = IOSOutputDestinationCoordinator()
 
     private var continuation: CheckedContinuation<OutputDestinationHandle?, Never>?
+    private var activeRequestID: UUID?
     private weak var activePicker: UIDocumentPickerViewController?
     private weak var activeAlert: UIAlertController?
     private var activeSuggestedDirectory: URL?
@@ -23,13 +24,11 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
     ) async -> OutputDestinationHandle? {
         guard !Task.isCancelled else { return nil }
         guard continuation == nil else { return nil }
-        guard let presenter = topViewController(),
-              presenter.presentedViewController == nil,
-              !presenter.isBeingDismissed,
-              !presenter.isBeingPresented else {
+        guard let presenter = topViewController(), canPresent(from: presenter) else {
             return nil
         }
 
+        let requestID = UUID()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 guard !Task.isCancelled else {
@@ -37,6 +36,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
                     return
                 }
 
+                self.activeRequestID = requestID
                 self.continuation = continuation
                 self.activeSuggestedDirectory = suggestedDirectory
                 self.presentPicker(
@@ -46,15 +46,27 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
             }
         } onCancel: {
             Task { @MainActor [weak self] in
-                self?.cancelActivePresentation()
+                self?.cancelActivePresentation(for: requestID)
             }
         }
+    }
+
+    private func canPresent(from presenter: UIViewController) -> Bool {
+        presenter.viewIfLoaded?.window != nil
+            && presenter.presentedViewController == nil
+            && !presenter.isBeingDismissed
+            && !presenter.isBeingPresented
     }
 
     private func presentPicker(
         on presenter: UIViewController,
         suggestedDirectory: URL
     ) {
+        guard canPresent(from: presenter) else {
+            finish(with: nil)
+            return
+        }
+
         let picker = UIDocumentPickerViewController(
             forOpeningContentTypes: [.folder]
         )
@@ -65,6 +77,9 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
         }
 
         activePicker = picker
+        // Do not inspect `picker.presentingViewController` or `picker.isBeingPresented`
+        // synchronously after `present(...)`: UIDocumentPickerViewController delays
+        // presentation asynchronously while attaching its remote document picker view.
         presenter.present(picker, animated: true) { [weak self, weak picker] in
             guard let self else { return }
             guard let picker else {
@@ -74,7 +89,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
             // Only fail if presentation actually failed to attach after completion.
             if self.activePicker === picker,
                picker.presentingViewController == nil,
-               picker.view.window == nil {
+               picker.viewIfLoaded?.window == nil {
                 self.finish(with: nil)
             }
         }
@@ -83,13 +98,15 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
     private func finish(with handle: OutputDestinationHandle?) {
         let pending = continuation
         continuation = nil
+        activeRequestID = nil
         activePicker = nil
         activeAlert = nil
         activeSuggestedDirectory = nil
         pending?.resume(returning: handle)
     }
 
-    private func cancelActivePresentation() {
+    private func cancelActivePresentation(for requestID: UUID) {
+        guard activeRequestID == requestID else { return }
         let picker = activePicker
         let alert = activeAlert
         finish(with: nil)
@@ -130,11 +147,9 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
     }
 
     private func presentInvalidSelectionAlert(afterDismissing controller: UIDocumentPickerViewController) {
-        let showAlert: () -> Void = { [weak self] in
+        let showAlert: @MainActor () -> Void = { [weak self] in
             guard let self, self.continuation != nil else { return }
-            guard let presenter = self.topViewController(),
-                  presenter.presentedViewController == nil,
-                  !presenter.isBeingDismissed else {
+            guard let presenter = self.topViewController(), self.canPresent(from: presenter) else {
                 self.finish(with: nil)
                 return
             }
@@ -153,6 +168,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
                 guard let self, self.continuation != nil else { return }
                 self.activeAlert = nil
                 guard let retryPresenter = self.topViewController(),
+                      self.canPresent(from: retryPresenter),
                       let suggestedDirectory = self.activeSuggestedDirectory else {
                     self.finish(with: nil)
                     return
@@ -170,17 +186,37 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
             })
 
             self.activeAlert = alert
-            presenter.present(alert, animated: true)
+            presenter.present(alert, animated: true) { [weak self, weak alert] in
+                guard let self else { return }
+                guard let alert else {
+                    self.finish(with: nil)
+                    return
+                }
+                if self.activeAlert === alert,
+                   alert.presentingViewController == nil,
+                   alert.viewIfLoaded?.window == nil {
+                    self.finish(with: nil)
+                }
+            }
         }
 
         if let transitionCoordinator = controller.transitionCoordinator {
             transitionCoordinator.animate(alongsideTransition: nil) { _ in
-                showAlert()
+                Task { @MainActor in
+                    showAlert()
+                }
             }
         } else if controller.presentingViewController != nil && !controller.isBeingDismissed {
-            controller.dismiss(animated: true, completion: showAlert)
+            controller.dismiss(animated: true) {
+                Task { @MainActor in
+                    showAlert()
+                }
+            }
         } else {
-            DispatchQueue.main.async(execute: showAlert)
+            Task { @MainActor in
+                await Task.yield()
+                showAlert()
+            }
         }
     }
 
@@ -190,7 +226,9 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
             .resolvingSymlinksInPath()
             .standardizedFileURL
             .path(percentEncoded: false)
-        if standardized == tempRoot || standardized.hasPrefix(tempRoot + "/") {
+        let normalizedCandidate = standardized.hasSuffix("/") ? String(standardized.dropLast()) : standardized
+        let normalizedTempRoot = tempRoot.hasSuffix("/") ? String(tempRoot.dropLast()) : tempRoot
+        if normalizedCandidate == normalizedTempRoot || normalizedCandidate.hasPrefix(normalizedTempRoot + "/") {
             return nil
         }
         var isDirectory: ObjCBool = false

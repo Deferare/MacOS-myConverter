@@ -60,6 +60,9 @@ enum VideoEncoderOptionProfileCatalog {
             supportsVideoBitRate: true,
             isCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
+                if muxers.contains("ipod") {
+                    return false
+                }
                 return muxers.isEmpty ||
                     !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "mpegts"])
             }
@@ -70,6 +73,9 @@ enum VideoEncoderOptionProfileCatalog {
             supportsVideoBitRate: true,
             isCompatible: { format in
                 let muxers = Set(format.ffmpegRequiredMuxers)
+                if muxers.contains("ipod") {
+                    return false
+                }
                 return muxers.isEmpty ||
                     !muxers.isDisjoint(with: ["mp4", "mov", "matroska", "mpegts"])
             }
@@ -106,8 +112,7 @@ enum VideoEncoderOptionProfileCatalog {
                 return muxers.isEmpty ||
                     muxers.contains("webm") ||
                     muxers.contains("matroska") ||
-                    muxers.contains("mp4") ||
-                    muxers.contains("mov")
+                    muxers.contains("mp4")
             }
         ),
         .vp9CPU: Profile(

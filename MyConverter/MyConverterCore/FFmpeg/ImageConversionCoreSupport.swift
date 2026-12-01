@@ -131,12 +131,17 @@ enum ImageConversionCoreSupport {
     ) -> String {
         let longEdge = max(resolution.width, resolution.height)
         let shortEdge = min(resolution.width, resolution.height)
-        let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
-        let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
+        let maxW = "if(gte(iw,ih),\(longEdge),\(shortEdge))"
+        let maxH = "if(gte(iw,ih),\(shortEdge),\(longEdge))"
+        let scaleFactor = "min(1,min(\(maxW)/iw,\(maxH)/ih))"
         if needsEvenDimensions {
-            return "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
+            let widthExpr = "max(2,trunc(iw*\(scaleFactor)/2)*2)"
+            let heightExpr = "max(2,trunc(ih*\(scaleFactor)/2)*2)"
+            return "scale=w='\(widthExpr)':h='\(heightExpr)':flags=lanczos"
         }
-        return "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos"
+        let widthExpr = "max(1,floor(iw*\(scaleFactor)))"
+        let heightExpr = "max(1,floor(ih*\(scaleFactor)))"
+        return "scale=w='\(widthExpr)':h='\(heightExpr)':flags=lanczos"
     }
 
     nonisolated static func preferredWorkingColorSpace(for image: CGImage) -> CGColorSpace? {
@@ -167,7 +172,8 @@ enum ImageConversionCoreSupport {
         width: Int,
         height: Int,
         keepAlpha: Bool,
-        capToEightBit: Bool
+        capToEightBit: Bool,
+        allowSixteenBitLinearIntermediate: Bool = true
     ) -> CGImage? {
         guard width > 0, height > 0 else { return nil }
         guard let colorSpace = preferredWorkingColorSpace(for: image) else { return nil }
@@ -175,10 +181,25 @@ enum ImageConversionCoreSupport {
         let useSixteenBit = !capToEightBit && image.bitsPerComponent > 8
         let outputBitsPerComponent = useSixteenBit ? 16 : 8
 
-        // Perform Lanczos 5x5 resampling in 16-bit linear light when resizing to avoid gamma darkening
-        // and chroma shift along high-contrast edges, then convert back to the working color space.
-        // Skip 16-bit linear light when capToEightBit is enabled (e.g. 8-bit formats or iOS 50MP+ OOM guard).
+        // Preserve extended-range floating-point HDR values (> 1.0 / < 0.0) without clipping to ARGB16U.
         if !capToEightBit,
+           image.bitmapInfo.contains(.floatComponents),
+           CGColorSpaceUsesExtendedRange(colorSpace),
+           let floatScaled = performVImageLanczosFloatScale(
+               image,
+               width: width,
+               height: height,
+               colorSpace: colorSpace,
+               keepAlpha: keepAlpha
+           ) {
+            return floatScaled
+        }
+
+        // Perform Lanczos 5x5 resampling in 16-bit linear light when resizing to avoid gamma darkening
+        // and chroma shift along high-contrast edges, then convert back to the working color space
+        // (and output bit depth). Skip the 16-bit linear intermediate only when memory-budget guards
+        // (e.g. iOS 50MP+ OOM guard) disallow 16-bit intermediate buffers.
+        if allowSixteenBitLinearIntermediate,
            (image.width != width || image.height != height),
            let linearSpace = linearWorkingColorSpace(for: colorSpace),
            let linearScaled = performVImageLanczosScale(
@@ -372,6 +393,93 @@ enum ImageConversionCoreSupport {
         guard createError == kvImageNoError else {
             return nil
         }
+        return result?.takeRetainedValue()
+    }
+
+    nonisolated private static func performVImageLanczosFloatScale(
+        _ image: CGImage,
+        width: Int,
+        height: Int,
+        colorSpace: CGColorSpace,
+        keepAlpha: Bool
+    ) -> CGImage? {
+        let alphaInfo: CGImageAlphaInfo = keepAlpha ? .premultipliedLast : .noneSkipLast
+        let bitmapInfo = CGBitmapInfo(
+            rawValue: alphaInfo.rawValue
+                | CGBitmapInfo.floatComponents.rawValue
+                | CGImageByteOrderInfo.order32Host.rawValue
+        )
+        var format = vImage_CGImageFormat(
+            bitsPerComponent: 32,
+            bitsPerPixel: 128,
+            colorSpace: Unmanaged.passUnretained(colorSpace),
+            bitmapInfo: bitmapInfo,
+            version: 0,
+            decode: nil,
+            renderingIntent: .defaultIntent
+        )
+
+        var sourceBuffer = vImage_Buffer()
+        guard vImageBuffer_InitWithCGImage(
+            &sourceBuffer,
+            &format,
+            nil,
+            image,
+            vImage_Flags(kvImageNoFlags)
+        ) == kvImageNoError else {
+            return nil
+        }
+        defer {
+            free(sourceBuffer.data)
+        }
+
+        if image.width == width && image.height == height {
+            var createError = kvImageNoError
+            let converted = vImageCreateCGImageFromBuffer(
+                &sourceBuffer,
+                &format,
+                nil,
+                nil,
+                vImage_Flags(kvImageNoFlags),
+                &createError
+            )
+            guard createError == kvImageNoError else { return nil }
+            return converted?.takeRetainedValue()
+        }
+
+        var destinationBuffer = vImage_Buffer()
+        guard vImageBuffer_Init(
+            &destinationBuffer,
+            vImagePixelCount(height),
+            vImagePixelCount(width),
+            128,
+            vImage_Flags(kvImageNoFlags)
+        ) == kvImageNoError else {
+            return nil
+        }
+        defer {
+            free(destinationBuffer.data)
+        }
+
+        guard vImageScale_ARGBFFFF(
+            &sourceBuffer,
+            &destinationBuffer,
+            nil,
+            vImage_Flags(kvImageHighQualityResampling)
+        ) == kvImageNoError else {
+            return nil
+        }
+
+        var createError = kvImageNoError
+        let result = vImageCreateCGImageFromBuffer(
+            &destinationBuffer,
+            &format,
+            nil,
+            nil,
+            vImage_Flags(kvImageNoFlags),
+            &createError
+        )
+        guard createError == kvImageNoError else { return nil }
         return result?.takeRetainedValue()
     }
 

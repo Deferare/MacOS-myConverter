@@ -110,6 +110,11 @@ extension ImageConversionEngine {
             return
         }
 
+        if formatID == "public.apng", shouldPreserveAnimation {
+            args.append(contentsOf: ["-plays", "0"])
+            return
+        }
+
         if formatID == "com.compuserve.gif", shouldPreserveAnimation {
             args.append(contentsOf: ["-loop", "0"])
         }
@@ -191,6 +196,7 @@ extension ImageConversionEngine {
             "mjpeg",
             "mpjpeg",
             "smjpeg",
+            "jpeg_mpf",
             "rawvideo",
             "yuv4mpegpipe",
             "singlejpeg"
