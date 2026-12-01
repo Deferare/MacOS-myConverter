@@ -1,4 +1,6 @@
+import AudioToolbox
 import AVFoundation
+import CoreMedia
 import Foundation
 import ImageIO
 import Synchronization
@@ -69,6 +71,13 @@ nonisolated enum FileRowMetadataLoader {
         let durationSeconds: Double?
         let nominalFrameRate: Double?
         let imageFrameCount: Int?
+        let videoCodec: String?
+        let videoBitRateBps: Double?
+        let audioCodec: String?
+        let audioBitRateBps: Double?
+        let audioSampleRateHz: Int?
+        let audioChannelCount: Int?
+        let audioBitsPerChannel: Int?
 
         init(
             sizeBytes: Int64?,
@@ -78,7 +87,14 @@ nonisolated enum FileRowMetadataLoader {
             pixelHeight: Int? = nil,
             durationSeconds: Double? = nil,
             nominalFrameRate: Double? = nil,
-            imageFrameCount: Int? = nil
+            imageFrameCount: Int? = nil,
+            videoCodec: String? = nil,
+            videoBitRateBps: Double? = nil,
+            audioCodec: String? = nil,
+            audioBitRateBps: Double? = nil,
+            audioSampleRateHz: Int? = nil,
+            audioChannelCount: Int? = nil,
+            audioBitsPerChannel: Int? = nil
         ) {
             self.sizeBytes = sizeBytes
             self.dimensionsText = dimensionsText
@@ -88,6 +104,13 @@ nonisolated enum FileRowMetadataLoader {
             self.durationSeconds = durationSeconds
             self.nominalFrameRate = nominalFrameRate
             self.imageFrameCount = imageFrameCount
+            self.videoCodec = videoCodec
+            self.videoBitRateBps = videoBitRateBps
+            self.audioCodec = audioCodec
+            self.audioBitRateBps = audioBitRateBps
+            self.audioSampleRateHz = audioSampleRateHz
+            self.audioChannelCount = audioChannelCount
+            self.audioBitsPerChannel = audioBitsPerChannel
         }
 
         var detailParts: [String] {
@@ -155,6 +178,13 @@ nonisolated enum FileRowMetadataLoader {
         var pixelHeight: Int?
         var durationSeconds: Double?
         var nominalFrameRate: Double?
+        var videoCodec: String?
+        var videoBitRateBps: Double?
+        var audioCodec: String?
+        var audioBitRateBps: Double?
+        var audioSampleRateHz: Int?
+        var audioChannelCount: Int?
+        var audioBitsPerChannel: Int?
 
         if let duration = try? await asset.load(.duration) {
             let seconds = CMTimeGetSeconds(duration)
@@ -165,10 +195,12 @@ nonisolated enum FileRowMetadataLoader {
         }
 
         if let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
-           let (naturalSize, transform, fps) = try? await videoTrack.load(
+           let (naturalSize, transform, fps, dataRate, formatDescriptions) = try? await videoTrack.load(
                .naturalSize,
                .preferredTransform,
-               .nominalFrameRate
+               .nominalFrameRate,
+               .estimatedDataRate,
+               .formatDescriptions
            ) {
             let transformed = CGRect(origin: .zero, size: naturalSize).applying(transform)
             let width = Int(abs(transformed.width).rounded())
@@ -181,6 +213,36 @@ nonisolated enum FileRowMetadataLoader {
             if fps.isFinite, fps > 0 {
                 nominalFrameRate = Double(fps)
             }
+            if dataRate.isFinite, dataRate > 0 {
+                videoBitRateBps = Double(dataRate)
+            }
+            if let description = formatDescriptions.first {
+                videoCodec = videoCodecName(from: CMFormatDescriptionGetMediaSubType(description))
+            }
+        }
+
+        if let audioTrack = try? await asset.loadTracks(withMediaType: .audio).first,
+           let (dataRate, formatDescriptions) = try? await audioTrack.load(
+               .estimatedDataRate,
+               .formatDescriptions
+           ) {
+            if dataRate.isFinite, dataRate > 0 {
+                audioBitRateBps = Double(dataRate)
+            }
+            if let description = formatDescriptions.first,
+               let asbdPointer = CMAudioFormatDescriptionGetStreamBasicDescription(description) {
+                let asbd = asbdPointer.pointee
+                audioCodec = audioCodecName(from: asbd.mFormatID, bitsPerChannel: Int(asbd.mBitsPerChannel))
+                if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0 {
+                    audioSampleRateHz = Int(asbd.mSampleRate.rounded())
+                }
+                if asbd.mChannelsPerFrame > 0 {
+                    audioChannelCount = Int(asbd.mChannelsPerFrame)
+                }
+                if asbd.mBitsPerChannel > 0 {
+                    audioBitsPerChannel = Int(asbd.mBitsPerChannel)
+                }
+            }
         }
 
         return SourceMetadata(
@@ -191,8 +253,66 @@ nonisolated enum FileRowMetadataLoader {
             pixelHeight: pixelHeight,
             durationSeconds: durationSeconds,
             nominalFrameRate: nominalFrameRate,
-            imageFrameCount: nil
+            imageFrameCount: nil,
+            videoCodec: videoCodec,
+            videoBitRateBps: videoBitRateBps,
+            audioCodec: audioCodec,
+            audioBitRateBps: audioBitRateBps,
+            audioSampleRateHz: audioSampleRateHz,
+            audioChannelCount: audioChannelCount,
+            audioBitsPerChannel: audioBitsPerChannel
         )
+    }
+
+    private static func videoCodecName(from subType: FourCharCode) -> String? {
+        switch subType {
+        case kCMVideoCodecType_H264:
+            return "h264"
+        case kCMVideoCodecType_HEVC, kCMVideoCodecType_HEVCWithAlpha:
+            return "hevc"
+        case kCMVideoCodecType_AV1:
+            return "av1"
+        case kCMVideoCodecType_VP9:
+            return "vp9"
+        case kCMVideoCodecType_MPEG4Video:
+            return "mpeg4"
+        case kCMVideoCodecType_MPEG2Video:
+            return "mpeg2video"
+        case kCMVideoCodecType_AppleProRes422,
+             kCMVideoCodecType_AppleProRes422HQ,
+             kCMVideoCodecType_AppleProRes422LT,
+             kCMVideoCodecType_AppleProRes422Proxy,
+             kCMVideoCodecType_AppleProRes4444,
+             kCMVideoCodecType_AppleProRes4444XQ:
+            return "prores"
+        case kCMVideoCodecType_JPEG, kCMVideoCodecType_JPEG_OpenDML:
+            return "mjpeg"
+        default:
+            return nil
+        }
+    }
+
+    private static func audioCodecName(from formatID: AudioFormatID, bitsPerChannel: Int) -> String? {
+        switch formatID {
+        case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2, kAudioFormatMPEG4AAC_LD:
+            return "aac"
+        case kAudioFormatAppleLossless:
+            return "alac"
+        case kAudioFormatFLAC:
+            return "flac"
+        case kAudioFormatMPEGLayer3:
+            return "mp3"
+        case kAudioFormatOpus:
+            return "opus"
+        case kAudioFormatAC3:
+            return "ac3"
+        case kAudioFormatEnhancedAC3:
+            return "eac3"
+        case kAudioFormatLinearPCM:
+            return bitsPerChannel >= 24 ? "pcm_s24le" : "pcm_s16le"
+        default:
+            return nil
+        }
     }
 
     private static func extractImageInfo(

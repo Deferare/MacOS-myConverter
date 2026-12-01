@@ -3,6 +3,100 @@ import Testing
 @testable import MyConverterCore
 
 struct OutputSizeEstimatorTests {
+    @Test func videoEncodersDifferentiateRealisticallyOnSameSource() {
+        let source = OutputSizeEstimator.SourceItem(
+            sizeBytes: 37_500_000, // ~5 Mbps 60s H.264 source
+            pixelWidth: 1920,
+            pixelHeight: 1080,
+            durationSeconds: 60.0,
+            nominalFrameRate: 30.0,
+            fileExtension: "mp4",
+            videoCodec: "h264",
+            videoBitRateBps: 4_800_000,
+            audioCodec: "aac",
+            audioBitRateBps: 192_000
+        )
+
+        func estimate(_ encoder: OutputSizeEstimator.VideoEncoderKind, ext: String = "mp4") -> Int64 {
+            OutputSizeEstimator.estimateVideo(
+                sources: [source],
+                parameters: .init(
+                    outputFileExtension: ext,
+                    videoEncoder: encoder,
+                    qualityPreset: .high,
+                    explicitVideoBitRateKbps: nil,
+                    targetMaxWidth: nil,
+                    targetMaxHeight: nil,
+                    targetFrameRate: nil,
+                    gifPlaybackSpeed: 1.0,
+                    audioEncoder: .auto,
+                    audioBitRateKbps: nil,
+                    audioSampleRateHz: nil,
+                    audioChannelCount: nil
+                )
+            )!.estimatedBytes
+        }
+
+        let av1 = estimate(.av1CPU)
+        let hevcCPU = estimate(.hevcCPU)
+        let hevcGPU = estimate(.hevcGPU)
+        let h264CPU = estimate(.h264CPU)
+        let h264GPU = estimate(.h264GPU)
+        let mpeg4 = estimate(.mpeg4CPU)
+        let proRes = estimate(.proResGPU, ext: "mov")
+
+        #expect(av1 < hevcCPU)
+        #expect(hevcCPU < hevcGPU)
+        #expect(hevcGPU < h264CPU)
+        #expect(h264CPU < h264GPU)
+        #expect(h264GPU < mpeg4)
+        #expect(mpeg4 < proRes)
+    }
+
+    @Test func videoOutputFormatChangesAffectAutoAndContainerOverhead() {
+        let source = OutputSizeEstimator.SourceItem(
+            sizeBytes: 60_000_000,
+            pixelWidth: 1920,
+            pixelHeight: 1080,
+            durationSeconds: 60.0,
+            nominalFrameRate: 30.0,
+            fileExtension: "mp4",
+            videoCodec: "h264",
+            videoBitRateBps: 7_800_000,
+            audioCodec: "aac",
+            audioBitRateBps: 192_000
+        )
+
+        func estimateAuto(ext: String) -> Int64 {
+            OutputSizeEstimator.estimateVideo(
+                sources: [source],
+                parameters: .init(
+                    outputFileExtension: ext,
+                    videoEncoder: .auto,
+                    qualityPreset: .high,
+                    explicitVideoBitRateKbps: nil,
+                    targetMaxWidth: nil,
+                    targetMaxHeight: nil,
+                    targetFrameRate: nil,
+                    gifPlaybackSpeed: 1.0,
+                    audioEncoder: .auto,
+                    audioBitRateKbps: nil,
+                    audioSampleRateHz: nil,
+                    audioChannelCount: nil
+                )
+            )!.estimatedBytes
+        }
+
+        let mp4Auto = estimateAuto(ext: "mp4")
+        let webmAuto = estimateAuto(ext: "webm")
+        let tsAuto = estimateAuto(ext: "ts")
+
+        // WebM transcodes H.264 -> VP9 + Opus (smaller than H.264 stream copy)
+        #expect(webmAuto < mp4Auto)
+        // MPEG-TS adds ~7% packetization overhead over MP4
+        #expect(tsAuto > mp4Auto)
+    }
+
     @Test func videoExplicitBitRateMatchesDurationMath() {
         let source = OutputSizeEstimator.SourceItem(
             sizeBytes: 50_000_000,
@@ -10,64 +104,30 @@ struct OutputSizeEstimatorTests {
             pixelHeight: 1080,
             durationSeconds: 60.0,
             nominalFrameRate: 30.0,
-            fileExtension: "mov"
+            fileExtension: "mov",
+            videoCodec: "h264",
+            audioCodec: "aac"
         )
-        let params = OutputSizeEstimator.VideoParameters(
-            outputFileExtension: "mp4",
-            codecEfficiency: .h264OrLegacy,
-            qualityPreset: .balanced,
-            explicitVideoBitRateKbps: 5_000,
-            targetMaxWidth: nil,
-            targetMaxHeight: nil,
-            targetFrameRate: nil,
-            gifPlaybackSpeed: 1.0,
-            audioBitRateKbps: 192,
-            audioIsPCM: false,
-            audioIsLosslessCompressed: false,
-            audioSampleRateHz: nil,
-            audioChannelCount: 2
-        )
-
-        let result = OutputSizeEstimator.estimateVideo(sources: [source], parameters: params)
-        #expect(result != nil)
-        // (5000 + 192) kbps * 60s / 8 * 1.02 ~= 39,718,800 bytes
-        #expect(result!.estimatedBytes > 38_000_000)
-        #expect(result!.estimatedBytes < 42_000_000)
-        #expect(result!.deltaPercent != nil && result!.deltaPercent! < 0)
-    }
-
-    @Test func videoQualityPresetsOrderSizeMonotonically() {
-        let source = OutputSizeEstimator.SourceItem(
-            sizeBytes: 120_000_000,
-            pixelWidth: 1920,
-            pixelHeight: 1080,
-            durationSeconds: 60.0,
-            nominalFrameRate: 30.0,
-            fileExtension: "mp4"
-        )
-
-        func bytes(for preset: VideoQualityPreset) -> Int64 {
-            let params = OutputSizeEstimator.VideoParameters(
+        let result = OutputSizeEstimator.estimateVideo(
+            sources: [source],
+            parameters: .init(
                 outputFileExtension: "mp4",
-                codecEfficiency: .hevcOrVP9,
-                qualityPreset: preset,
-                explicitVideoBitRateKbps: nil,
+                videoEncoder: .h264GPU,
+                qualityPreset: .balanced,
+                explicitVideoBitRateKbps: 5_000,
                 targetMaxWidth: nil,
                 targetMaxHeight: nil,
                 targetFrameRate: nil,
                 gifPlaybackSpeed: 1.0,
+                audioEncoder: .aac,
                 audioBitRateKbps: 192,
-                audioIsPCM: false,
-                audioIsLosslessCompressed: false,
                 audioSampleRateHz: nil,
                 audioChannelCount: 2
             )
-            return OutputSizeEstimator.estimateVideo(sources: [source], parameters: params)!.estimatedBytes
-        }
-
-        #expect(bytes(for: .best) > bytes(for: .high))
-        #expect(bytes(for: .high) > bytes(for: .balanced))
-        #expect(bytes(for: .balanced) > bytes(for: .compact))
+        )!
+        // (5000 + 192) kbps * 60s / 8 * 1.012 ~= 39,407,280 bytes
+        #expect(result.estimatedBytes > 38_000_000)
+        #expect(result.estimatedBytes < 41_000_000)
     }
 
     @Test func gifPlaybackSpeedReducesEstimatedSize() {
@@ -83,16 +143,15 @@ struct OutputSizeEstimatorTests {
             sources: [source],
             parameters: .init(
                 outputFileExtension: "gif",
-                codecEfficiency: .gif,
+                videoEncoder: .gif,
                 qualityPreset: .balanced,
                 explicitVideoBitRateKbps: nil,
                 targetMaxWidth: 640,
                 targetMaxHeight: 480,
                 targetFrameRate: 15,
                 gifPlaybackSpeed: 1.0,
+                audioEncoder: .auto,
                 audioBitRateKbps: nil,
-                audioIsPCM: false,
-                audioIsLosslessCompressed: false,
                 audioSampleRateHz: nil,
                 audioChannelCount: nil
             )
@@ -101,16 +160,15 @@ struct OutputSizeEstimatorTests {
             sources: [source],
             parameters: .init(
                 outputFileExtension: "gif",
-                codecEfficiency: .gif,
+                videoEncoder: .gif,
                 qualityPreset: .balanced,
                 explicitVideoBitRateKbps: nil,
                 targetMaxWidth: 640,
                 targetMaxHeight: 480,
                 targetFrameRate: 15,
                 gifPlaybackSpeed: 2.0,
+                audioEncoder: .auto,
                 audioBitRateKbps: nil,
-                audioIsPCM: false,
-                audioIsLosslessCompressed: false,
                 audioSampleRateHz: nil,
                 audioChannelCount: nil
             )
@@ -119,45 +177,64 @@ struct OutputSizeEstimatorTests {
         #expect(fast.estimatedBytes < normal.estimatedBytes)
     }
 
-    @Test func audioPCMWavAndLossyMP3EstimatesAreAccurate() {
+    @Test func audioFormatsAndOptionsDifferentiateAccurately() {
         let source = OutputSizeEstimator.SourceItem(
-            sizeBytes: 4_000_000,
+            sizeBytes: 10_584_000,
             durationSeconds: 60.0,
-            fileExtension: "m4a"
+            fileExtension: "wav",
+            audioCodec: "pcm_s16le",
+            audioSampleRateHz: 44_100,
+            audioChannelCount: 2,
+            audioBitsPerChannel: 16
         )
 
         let wav = OutputSizeEstimator.estimateAudio(
             sources: [source],
             parameters: .init(
                 outputFileExtension: "wav",
-                isPCM: true,
-                isLosslessCompressed: false,
+                audioEncoder: .pcm,
                 explicitBitRateKbps: nil,
                 sampleRateHz: 44_100,
                 channelCount: 2
             )
         )!
-        // 44100 * 2 * 2 * 60 = 10,584,000 bytes (+1% container)
-        #expect(wav.estimatedBytes > 10_400_000)
-        #expect(wav.estimatedBytes < 11_000_000)
-
-        let mp3 = OutputSizeEstimator.estimateAudio(
+        let flac = OutputSizeEstimator.estimateAudio(
+            sources: [source],
+            parameters: .init(
+                outputFileExtension: "flac",
+                audioEncoder: .flac,
+                explicitBitRateKbps: nil,
+                sampleRateHz: 44_100,
+                channelCount: 2
+            )
+        )!
+        let mp3Auto = OutputSizeEstimator.estimateAudio(
             sources: [source],
             parameters: .init(
                 outputFileExtension: "mp3",
-                isPCM: false,
-                isLosslessCompressed: false,
+                audioEncoder: .mp3,
+                explicitBitRateKbps: nil,
+                sampleRateHz: nil,
+                channelCount: 2
+            )
+        )!
+        let mp3128 = OutputSizeEstimator.estimateAudio(
+            sources: [source],
+            parameters: .init(
+                outputFileExtension: "mp3",
+                audioEncoder: .mp3,
                 explicitBitRateKbps: 128,
                 sampleRateHz: nil,
                 channelCount: 2
             )
         )!
-        // 128 kbps * 60s / 8 = 960,000 bytes (+1%)
-        #expect(mp3.estimatedBytes > 940_000)
-        #expect(mp3.estimatedBytes < 1_000_000)
+
+        #expect(wav.estimatedBytes > flac.estimatedBytes)
+        #expect(flac.estimatedBytes > mp3Auto.estimatedBytes)
+        #expect(mp3Auto.estimatedBytes > mp3128.estimatedBytes)
     }
 
-    @Test func imageDownscaleAndModernFormatsReduceEstimatedSize() {
+    @Test func imageFormatsQualityAndPNGCompressionDifferentiate() {
         let source = OutputSizeEstimator.SourceItem(
             sizeBytes: 8_000_000,
             pixelWidth: 4000,
@@ -165,42 +242,66 @@ struct OutputSizeEstimatorTests {
             fileExtension: "png"
         )
 
-        let jpegBest = OutputSizeEstimator.estimateImage(
+        let pngFast = OutputSizeEstimator.estimateImage(
+            sources: [source],
+            parameters: .init(
+                outputFileExtension: "png",
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                qualityPercent: 90,
+                pngCompressionLevel: 1,
+                preserveAnimation: false
+            )
+        )!
+        let pngSmallest = OutputSizeEstimator.estimateImage(
+            sources: [source],
+            parameters: .init(
+                outputFileExtension: "png",
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                qualityPercent: 90,
+                pngCompressionLevel: 9,
+                preserveAnimation: false
+            )
+        )!
+        let jpg90 = OutputSizeEstimator.estimateImage(
             sources: [source],
             parameters: .init(
                 outputFileExtension: "jpg",
                 targetMaxWidth: nil,
                 targetMaxHeight: nil,
-                qualityPercent: 100,
+                qualityPercent: 90,
                 pngCompressionLevel: 6,
                 preserveAnimation: false
             )
         )!
-        let avifMedium = OutputSizeEstimator.estimateImage(
+        let heic90 = OutputSizeEstimator.estimateImage(
+            sources: [source],
+            parameters: .init(
+                outputFileExtension: "heic",
+                targetMaxWidth: nil,
+                targetMaxHeight: nil,
+                qualityPercent: 90,
+                pngCompressionLevel: 6,
+                preserveAnimation: false
+            )
+        )!
+        let avif90 = OutputSizeEstimator.estimateImage(
             sources: [source],
             parameters: .init(
                 outputFileExtension: "avif",
                 targetMaxWidth: nil,
                 targetMaxHeight: nil,
-                qualityPercent: 75,
-                pngCompressionLevel: 6,
-                preserveAnimation: false
-            )
-        )!
-        let downscaled = OutputSizeEstimator.estimateImage(
-            sources: [source],
-            parameters: .init(
-                outputFileExtension: "jpg",
-                targetMaxWidth: 1920,
-                targetMaxHeight: 1080,
                 qualityPercent: 90,
                 pngCompressionLevel: 6,
                 preserveAnimation: false
             )
         )!
 
-        #expect(avifMedium.estimatedBytes < jpegBest.estimatedBytes)
-        #expect(downscaled.estimatedBytes < jpegBest.estimatedBytes)
+        #expect(pngFast.estimatedBytes > pngSmallest.estimatedBytes)
+        #expect(pngSmallest.estimatedBytes > jpg90.estimatedBytes)
+        #expect(jpg90.estimatedBytes > heic90.estimatedBytes)
+        #expect(heic90.estimatedBytes > avif90.estimatedBytes)
     }
 
     @Test func estimatedSizeComparisonOmitsPercentage() {

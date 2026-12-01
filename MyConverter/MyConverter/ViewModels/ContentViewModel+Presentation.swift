@@ -205,22 +205,11 @@ extension ContentViewModel.MediaKind {
         case .video:
             let options = viewModel.videoOptionsState
             let ext = options.selectedOutputFormat.fileExtension.lowercased()
-            let codecEfficiency: OutputSizeEstimator.VideoParameters.CodecEfficiency
+            let videoEncoder: OutputSizeEstimator.VideoEncoderKind
             if ext == "gif" {
-                codecEfficiency = .gif
+                videoEncoder = .gif
             } else {
-                switch options.selectedVideoEncoder {
-                case .h265CPU, .h265GPU, .vp9CPU:
-                    codecEfficiency = .hevcOrVP9
-                case .av1CPU:
-                    codecEfficiency = .av1
-                case .proresGPU, .proresCPU:
-                    codecEfficiency = .proRes
-                case .auto:
-                    codecEfficiency = ext == "webm" ? .hevcOrVP9 : .h264OrLegacy
-                case .h264CPU, .h264GPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU:
-                    codecEfficiency = .h264OrLegacy
-                }
+                videoEncoder = Self.mapVideoEncoder(options.selectedVideoEncoder)
             }
 
             let explicitVideoKbps: Int?
@@ -235,21 +224,20 @@ extension ContentViewModel.MediaKind {
                 explicitVideoKbps = nil
             }
 
-            let audioEncoder = options.selectedAudioEncoder
+            let audioEncoderOption = options.selectedAudioEncoder
             let targetDims = options.selectedResolution.dimensions
             return .video(
                 OutputSizeEstimator.VideoParameters(
                     outputFileExtension: ext,
-                    codecEfficiency: codecEfficiency,
+                    videoEncoder: videoEncoder,
                     qualityPreset: options.selectedVideoQuality,
                     explicitVideoBitRateKbps: explicitVideoKbps,
                     targetMaxWidth: targetDims?.width,
                     targetMaxHeight: targetDims?.height,
                     targetFrameRate: options.selectedFrameRate.fps,
                     gifPlaybackSpeed: options.selectedGIFPlaybackSpeed.multiplier,
-                    audioBitRateKbps: audioEncoder.supportsAudioBitRate ? options.selectedAudioBitRate.kbps : nil,
-                    audioIsPCM: audioEncoder == .pcm,
-                    audioIsLosslessCompressed: audioEncoder == .flac || audioEncoder == .alac,
+                    audioEncoder: Self.mapAudioEncoder(audioEncoderOption),
+                    audioBitRateKbps: audioEncoderOption.supportsAudioBitRate ? options.selectedAudioBitRate.kbps : nil,
                     audioSampleRateHz: options.selectedSampleRate.hertz,
                     audioChannelCount: options.selectedAudioMode.channelCount
                 )
@@ -258,15 +246,12 @@ extension ContentViewModel.MediaKind {
         case .audio:
             let options = viewModel.audioOptionsState
             let ext = options.selectedOutputFormat.fileExtension.lowercased()
-            let encoder = options.selectedOutputEncoder
-            let isPCM = encoder == .pcm || (encoder == .auto && ["wav", "aiff", "aif", "caf"].contains(ext))
-            let isLosslessCompressed = encoder == .flac || encoder == .alac || (encoder == .auto && ext == "flac")
+            let encoderOption = options.selectedOutputEncoder
             return .audio(
                 OutputSizeEstimator.AudioParameters(
                     outputFileExtension: ext,
-                    isPCM: isPCM,
-                    isLosslessCompressed: isLosslessCompressed,
-                    explicitBitRateKbps: encoder.supportsAudioBitRate ? options.selectedOutputBitRate.kbps : nil,
+                    audioEncoder: Self.mapAudioEncoder(encoderOption),
+                    explicitBitRateKbps: encoderOption.supportsAudioBitRate ? options.selectedOutputBitRate.kbps : nil,
                     sampleRateHz: options.selectedOutputSampleRate.hertz,
                     channelCount: options.selectedOutputMode.channelCount
                 )
@@ -285,6 +270,37 @@ extension ContentViewModel.MediaKind {
                     preserveAnimation: options.preserveAnimation
                 )
             )
+        }
+    }
+
+    private static func mapVideoEncoder(_ option: VideoEncoderOption) -> OutputSizeEstimator.VideoEncoderKind {
+        switch option {
+        case .auto: return .auto
+        case .h264GPU: return .h264GPU
+        case .h264CPU: return .h264CPU
+        case .h265GPU: return .hevcGPU
+        case .h265CPU: return .hevcCPU
+        case .av1CPU: return .av1CPU
+        case .vp9CPU: return .vp9CPU
+        case .vp8CPU: return .vp8CPU
+        case .mpeg4CPU: return .mpeg4CPU
+        case .mpeg2CPU: return .mpeg2CPU
+        case .proresGPU: return .proResGPU
+        case .proresCPU: return .proResCPU
+        }
+    }
+
+    private static func mapAudioEncoder(_ option: AudioEncoderOption) -> OutputSizeEstimator.AudioEncoderKind {
+        switch option {
+        case .auto: return .auto
+        case .aac: return .aac
+        case .alac: return .alac
+        case .opus: return .opus
+        case .vorbis: return .vorbis
+        case .mp3: return .mp3
+        case .ac3: return .ac3
+        case .flac: return .flac
+        case .pcm: return .pcm
         }
     }
 }
