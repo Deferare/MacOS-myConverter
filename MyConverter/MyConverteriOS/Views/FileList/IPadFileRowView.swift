@@ -6,9 +6,19 @@ struct IPadFileRow: View {
     let url: URL
     let order: Int
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
+    let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let thumbnailProvider: any ThumbnailProvider
     let canRemove: Bool
     let onRemove: () -> Void
+
+    private var showsEstimatedOutputSize: Bool {
+        switch rowStatus {
+        case .pending, .converting:
+            return true
+        case .completed, .skipped:
+            return false
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: IPadFileRowStyle.Metrics.rowSpacing) {
@@ -19,6 +29,7 @@ struct IPadFileRow: View {
                     order: order,
                     completedOutputURL: rowStatus.completedOutputURL,
                     completedOutputSizeBytes: rowStatus.completedOutputSizeBytes,
+                    estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil,
                     thumbnailProvider: thumbnailProvider
                 )
                 IPadFileRowOutputSection(rowStatus: rowStatus)

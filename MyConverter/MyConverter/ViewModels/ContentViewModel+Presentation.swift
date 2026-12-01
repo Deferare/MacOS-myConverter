@@ -147,7 +147,10 @@ extension ContentViewModel {
                 statusLevel: resolvedStatus.level,
                 progressText: snapshot.progressText
             )
-            selectedFileListState = SelectedFileListState(snapshot: snapshot)
+            selectedFileListState = SelectedFileListState(
+                snapshot: snapshot,
+                estimateConfig: kind.rowEstimateConfig(in: viewModel)
+            )
         }
 
         private static func resolvedStatus(
@@ -196,6 +199,94 @@ extension ContentViewModel.MediaKind {
             status: status
         )
     }
+
+    func rowEstimateConfig(in viewModel: ContentViewModel) -> OutputSizeEstimator.RowEstimateConfig {
+        switch self {
+        case .video:
+            let options = viewModel.videoOptionsState
+            let ext = options.selectedOutputFormat.fileExtension.lowercased()
+            let codecEfficiency: OutputSizeEstimator.VideoParameters.CodecEfficiency
+            if ext == "gif" {
+                codecEfficiency = .gif
+            } else {
+                switch options.selectedVideoEncoder {
+                case .h265CPU, .h265GPU, .vp9CPU:
+                    codecEfficiency = .hevcOrVP9
+                case .av1CPU:
+                    codecEfficiency = .av1
+                case .proresGPU, .proresCPU:
+                    codecEfficiency = .proRes
+                case .auto:
+                    codecEfficiency = ext == "webm" ? .hevcOrVP9 : .h264OrLegacy
+                case .h264CPU, .h264GPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU:
+                    codecEfficiency = .h264OrLegacy
+                }
+            }
+
+            let explicitVideoKbps: Int?
+            if options.selectedVideoEncoder.supportsVideoBitRate {
+                if options.selectedVideoBitRate == .custom {
+                    let trimmed = options.customVideoBitRate.trimmingCharacters(in: .whitespacesAndNewlines)
+                    explicitVideoKbps = Int(trimmed).flatMap { $0 > 1 ? $0 : nil }
+                } else {
+                    explicitVideoKbps = options.selectedVideoBitRate.kbps
+                }
+            } else {
+                explicitVideoKbps = nil
+            }
+
+            let audioEncoder = options.selectedAudioEncoder
+            let targetDims = options.selectedResolution.dimensions
+            return .video(
+                OutputSizeEstimator.VideoParameters(
+                    outputFileExtension: ext,
+                    codecEfficiency: codecEfficiency,
+                    qualityPreset: options.selectedVideoQuality,
+                    explicitVideoBitRateKbps: explicitVideoKbps,
+                    targetMaxWidth: targetDims?.width,
+                    targetMaxHeight: targetDims?.height,
+                    targetFrameRate: options.selectedFrameRate.fps,
+                    gifPlaybackSpeed: options.selectedGIFPlaybackSpeed.multiplier,
+                    audioBitRateKbps: audioEncoder.supportsAudioBitRate ? options.selectedAudioBitRate.kbps : nil,
+                    audioIsPCM: audioEncoder == .pcm,
+                    audioIsLosslessCompressed: audioEncoder == .flac || audioEncoder == .alac,
+                    audioSampleRateHz: options.selectedSampleRate.hertz,
+                    audioChannelCount: options.selectedAudioMode.channelCount
+                )
+            )
+
+        case .audio:
+            let options = viewModel.audioOptionsState
+            let ext = options.selectedOutputFormat.fileExtension.lowercased()
+            let encoder = options.selectedOutputEncoder
+            let isPCM = encoder == .pcm || (encoder == .auto && ["wav", "aiff", "aif", "caf"].contains(ext))
+            let isLosslessCompressed = encoder == .flac || encoder == .alac || (encoder == .auto && ext == "flac")
+            return .audio(
+                OutputSizeEstimator.AudioParameters(
+                    outputFileExtension: ext,
+                    isPCM: isPCM,
+                    isLosslessCompressed: isLosslessCompressed,
+                    explicitBitRateKbps: encoder.supportsAudioBitRate ? options.selectedOutputBitRate.kbps : nil,
+                    sampleRateHz: options.selectedOutputSampleRate.hertz,
+                    channelCount: options.selectedOutputMode.channelCount
+                )
+            )
+
+        case .image:
+            let options = viewModel.imageOptionsState
+            let targetDims = options.selectedResolution.dimensions
+            return .image(
+                OutputSizeEstimator.ImageParameters(
+                    outputFileExtension: options.selectedOutputFormat.fileExtension.lowercased(),
+                    targetMaxWidth: targetDims?.width,
+                    targetMaxHeight: targetDims?.height,
+                    qualityPercent: options.selectedQuality.percent,
+                    pngCompressionLevel: options.selectedPNGCompressionLevel.level,
+                    preserveAnimation: options.preserveAnimation
+                )
+            )
+        }
+    }
 }
 
 // MARK: - SelectedFileListState
@@ -216,6 +307,7 @@ extension ContentViewModel {
         let isConverting: Bool
         let currentBatchIndex: Int
         let currentItemProgress: Double
+        let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
         private let currentConvertingSourceID: String?
         private let convertingProgressBySourceID: [String: Double]
 
@@ -227,7 +319,8 @@ extension ContentViewModel {
             isConverting: Bool,
             currentBatchIndex: Int,
             currentItemProgress: Double,
-            itemProgressByBatchIndex: [Int: Double] = [:]
+            itemProgressByBatchIndex: [Int: Double] = [:],
+            estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil
         ) {
             self.selectedURLs = selectedURLs
             self.outputURLsBySourceID = outputURLsBySourceID
@@ -236,6 +329,7 @@ extension ContentViewModel {
             self.isConverting = isConverting
             self.currentBatchIndex = currentBatchIndex
             self.currentItemProgress = currentItemProgress
+            self.estimateConfig = estimateConfig
             let resolved = Self.resolveConvertingProgress(
                 selectedURLs: selectedURLs,
                 outputURLsBySourceID: outputURLsBySourceID,
@@ -312,7 +406,10 @@ extension ContentViewModel {
             return (currentSourceID, progressBySourceID)
         }
 
-        init(snapshot: ContentViewModel.MediaStateSnapshot) {
+        init(
+            snapshot: ContentViewModel.MediaStateSnapshot,
+            estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil
+        ) {
             self.init(
                 selectedURLs: snapshot.selectedSourceURLs,
                 outputURLsBySourceID: snapshot.convertedOutputURLsBySourceID,
@@ -321,7 +418,8 @@ extension ContentViewModel {
                 isConverting: snapshot.isConverting,
                 currentBatchIndex: snapshot.currentBatchIndex,
                 currentItemProgress: snapshot.currentBatchItemProgress,
-                itemProgressByBatchIndex: snapshot.itemProgressByBatchIndex
+                itemProgressByBatchIndex: snapshot.itemProgressByBatchIndex,
+                estimateConfig: estimateConfig
             )
         }
     }

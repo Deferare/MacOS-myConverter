@@ -22,13 +22,23 @@ nonisolated enum FileRowMetadataFormatter {
         }
 
         let outputText = formatByteCount(outputBytes)
-        guard sourceBytes > 0 else {
-            return "\(sourceText) → \(outputText)"
+        return "\(sourceText) → \(outputText)"
+    }
+
+    static func formatEstimatedSizeComparison(
+        sourceBytes: Int64?,
+        estimatedOutputBytes: Int64?
+    ) -> String? {
+        guard let sourceBytes, sourceBytes >= 0 else {
+            return estimatedOutputBytes.flatMap { $0 > 0 ? "~\(formatByteCount($0))" : nil }
         }
 
-        let deltaPercent = Int((((Double(outputBytes) - Double(sourceBytes)) / Double(sourceBytes)) * 100.0).rounded())
-        let deltaText = deltaPercent > 0 ? "+\(deltaPercent)%" : "\(deltaPercent)%"
-        return "\(sourceText) → \(outputText) (\(deltaText))"
+        let sourceText = formatByteCount(sourceBytes)
+        guard let estimatedOutputBytes, estimatedOutputBytes > 0 else {
+            return sourceText
+        }
+
+        return "\(sourceText) → ~\(formatByteCount(estimatedOutputBytes))"
     }
 
     static func formatDuration(_ seconds: Double) -> String? {
@@ -54,6 +64,31 @@ nonisolated enum FileRowMetadataLoader {
         let sizeBytes: Int64?
         let dimensionsText: String?
         let durationText: String?
+        let pixelWidth: Int?
+        let pixelHeight: Int?
+        let durationSeconds: Double?
+        let nominalFrameRate: Double?
+        let imageFrameCount: Int?
+
+        init(
+            sizeBytes: Int64?,
+            dimensionsText: String?,
+            durationText: String?,
+            pixelWidth: Int? = nil,
+            pixelHeight: Int? = nil,
+            durationSeconds: Double? = nil,
+            nominalFrameRate: Double? = nil,
+            imageFrameCount: Int? = nil
+        ) {
+            self.sizeBytes = sizeBytes
+            self.dimensionsText = dimensionsText
+            self.durationText = durationText
+            self.pixelWidth = pixelWidth
+            self.pixelHeight = pixelHeight
+            self.durationSeconds = durationSeconds
+            self.nominalFrameRate = nominalFrameRate
+            self.imageFrameCount = imageFrameCount
+        }
 
         var detailParts: [String] {
             [dimensionsText, durationText].compactMap { $0 }
@@ -97,39 +132,72 @@ nonisolated enum FileRowMetadataLoader {
 
         let sizeBytes: Int64? = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
 
-        if let imageDimensions = extractImageDimensions(for: url) {
+        if let imageInfo = extractImageInfo(for: url) {
             return SourceMetadata(
                 sizeBytes: sizeBytes,
-                dimensionsText: imageDimensions,
-                durationText: nil
+                dimensionsText: FileRowMetadataFormatter.formatDimensions(
+                    width: imageInfo.width,
+                    height: imageInfo.height
+                ),
+                durationText: nil,
+                pixelWidth: imageInfo.width,
+                pixelHeight: imageInfo.height,
+                durationSeconds: nil,
+                nominalFrameRate: nil,
+                imageFrameCount: imageInfo.frameCount
             )
         }
 
         let asset = AVURLAsset(url: url)
         var dimensionsText: String?
         var durationText: String?
+        var pixelWidth: Int?
+        var pixelHeight: Int?
+        var durationSeconds: Double?
+        var nominalFrameRate: Double?
 
         if let duration = try? await asset.load(.duration) {
             let seconds = CMTimeGetSeconds(duration)
+            if seconds.isFinite, seconds > 0 {
+                durationSeconds = seconds
+            }
             durationText = FileRowMetadataFormatter.formatDuration(seconds)
         }
 
         if let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
-           let (naturalSize, transform) = try? await videoTrack.load(.naturalSize, .preferredTransform) {
+           let (naturalSize, transform, fps) = try? await videoTrack.load(
+               .naturalSize,
+               .preferredTransform,
+               .nominalFrameRate
+           ) {
             let transformed = CGRect(origin: .zero, size: naturalSize).applying(transform)
             let width = Int(abs(transformed.width).rounded())
             let height = Int(abs(transformed.height).rounded())
-            dimensionsText = FileRowMetadataFormatter.formatDimensions(width: width, height: height)
+            if width > 0, height > 0 {
+                pixelWidth = width
+                pixelHeight = height
+                dimensionsText = FileRowMetadataFormatter.formatDimensions(width: width, height: height)
+            }
+            if fps.isFinite, fps > 0 {
+                nominalFrameRate = Double(fps)
+            }
         }
 
         return SourceMetadata(
             sizeBytes: sizeBytes,
             dimensionsText: dimensionsText,
-            durationText: durationText
+            durationText: durationText,
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight,
+            durationSeconds: durationSeconds,
+            nominalFrameRate: nominalFrameRate,
+            imageFrameCount: nil
         )
     }
 
-    private static func extractImageDimensions(for url: URL) -> String? {
+    private static func extractImageInfo(
+        for url: URL
+    ) -> (width: Int, height: Int, frameCount: Int)? {
         let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options as CFDictionary) as? [CFString: Any],
@@ -152,6 +220,7 @@ nonisolated enum FileRowMetadataLoader {
         let swapsDimensions = orientation >= 5 && orientation <= 8
         let width = swapsDimensions ? pixelHeight : pixelWidth
         let height = swapsDimensions ? pixelWidth : pixelHeight
-        return FileRowMetadataFormatter.formatDimensions(width: width, height: height)
+        let frameCount = max(1, CGImageSourceGetCount(source))
+        return (width, height, frameCount)
     }
 }

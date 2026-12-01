@@ -8,6 +8,7 @@ struct IPadFileRowSourceSection: View {
     let order: Int
     let completedOutputURL: URL?
     let completedOutputSizeBytes: Int64?
+    let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let thumbnailProvider: any ThumbnailProvider
     @Environment(\.colorScheme) private var colorScheme
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
@@ -15,6 +16,19 @@ struct IPadFileRowSourceSection: View {
 
     private var resolvedOutputSizeBytes: Int64? {
         completedOutputSizeBytes ?? loadedOutputSizeBytes
+    }
+
+    private var estimatedOutputSizeBytes: Int64? {
+        guard completedOutputURL == nil,
+              let estimateConfig,
+              let sourceMetadata else {
+            return nil
+        }
+        return OutputSizeEstimator.estimateSingleFileBytes(
+            url: url,
+            metadata: sourceMetadata,
+            config: estimateConfig
+        )
     }
 
     private var subtitleText: String? {
@@ -27,8 +41,11 @@ struct IPadFileRowSourceSection: View {
         }
 
         var parts = sourceMetadata?.detailParts ?? []
-        if let sizeBytes = sourceMetadata?.sizeBytes {
-            parts.append(FileRowMetadataFormatter.formatByteCount(sizeBytes))
+        if let sizeText = FileRowMetadataFormatter.formatEstimatedSizeComparison(
+            sourceBytes: sourceMetadata?.sizeBytes,
+            estimatedOutputBytes: estimatedOutputSizeBytes
+        ) {
+            parts.append(sizeText)
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -67,9 +84,10 @@ struct IPadFileRowSourceSection: View {
 
                 if let subtitleText {
                     Text(subtitleText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .truncationMode(.tail)
                 }
             }

@@ -41,6 +41,7 @@ struct IPadFileSelectionList: View {
                         url: row.url,
                         order: row.order,
                         rowStatus: row.rowStatus,
+                        estimateConfig: state.estimateConfig,
                         thumbnailProvider: thumbnailProvider,
                         canRemove: !state.isConverting,
                         onRemove: {

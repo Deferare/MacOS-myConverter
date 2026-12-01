@@ -55,6 +55,7 @@ struct UnifiedFileListView: View {
                             sourceURL: row.url,
                             order: row.order,
                             rowStatus: row.rowStatus,
+                            estimateConfig: state.estimateConfig,
                             canRemove: !state.isConverting,
                             onRemove: {
                                 withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {

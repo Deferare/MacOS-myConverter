@@ -4,6 +4,7 @@ struct UnifiedFileRowView: View, Equatable {
     let sourceURL: URL
     let order: Int
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
+    let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let canRemove: Bool
     let onRemove: () -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -14,12 +15,14 @@ struct UnifiedFileRowView: View, Equatable {
         sourceURL: URL,
         order: Int,
         rowStatus: ContentViewModel.SelectedFileListState.RowStatus,
+        estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil,
         canRemove: Bool = false,
         onRemove: @escaping () -> Void = {}
     ) {
         self.sourceURL = sourceURL
         self.order = order
         self.rowStatus = rowStatus
+        self.estimateConfig = estimateConfig
         self.canRemove = canRemove
         self.onRemove = onRemove
         _displayedCompletedOutputURL = State(initialValue: rowStatus.completedOutputURL)
@@ -30,6 +33,7 @@ struct UnifiedFileRowView: View, Equatable {
         lhs.sourceURL == rhs.sourceURL &&
             lhs.order == rhs.order &&
             lhs.rowStatus == rhs.rowStatus &&
+            lhs.estimateConfig == rhs.estimateConfig &&
             lhs.canRemove == rhs.canRemove
     }
 
@@ -49,6 +53,7 @@ struct UnifiedFileRowView: View, Equatable {
                     order: order,
                     completedOutputURL: rowStatus.completedOutputURL,
                     completedOutputSizeBytes: rowStatus.completedOutputSizeBytes,
+                    estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil,
                     decorativeGlass: decorativeGlass
                 )
                 UnifiedFileRowOutputSection(
@@ -135,6 +140,15 @@ struct UnifiedFileRowView: View, Equatable {
 
     private var showsCompletedActions: Bool {
         displayedCompletedOutputURL != nil
+    }
+
+    private var showsEstimatedOutputSize: Bool {
+        switch rowStatus {
+        case .pending, .converting:
+            return true
+        case .completed, .skipped:
+            return false
+        }
     }
 
     private var decorativeGlass: Glass {

@@ -6,6 +6,7 @@ struct UnifiedFileRowSourceSection: View {
     let order: Int
     let completedOutputURL: URL?
     let completedOutputSizeBytes: Int64?
+    let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let decorativeGlass: Glass
 
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
@@ -13,6 +14,19 @@ struct UnifiedFileRowSourceSection: View {
 
     private var resolvedOutputSizeBytes: Int64? {
         completedOutputSizeBytes ?? loadedOutputSizeBytes
+    }
+
+    private var estimatedOutputSizeBytes: Int64? {
+        guard completedOutputURL == nil,
+              let estimateConfig,
+              let sourceMetadata else {
+            return nil
+        }
+        return OutputSizeEstimator.estimateSingleFileBytes(
+            url: sourceURL,
+            metadata: sourceMetadata,
+            config: estimateConfig
+        )
     }
 
     private var subtitleText: String? {
@@ -25,8 +39,11 @@ struct UnifiedFileRowSourceSection: View {
         }
 
         var parts = sourceMetadata?.detailParts ?? []
-        if let sizeBytes = sourceMetadata?.sizeBytes {
-            parts.append(FileRowMetadataFormatter.formatByteCount(sizeBytes))
+        if let sizeText = FileRowMetadataFormatter.formatEstimatedSizeComparison(
+            sourceBytes: sourceMetadata?.sizeBytes,
+            estimatedOutputBytes: estimatedOutputSizeBytes
+        ) {
+            parts.append(sizeText)
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -62,7 +79,7 @@ struct UnifiedFileRowSourceSection: View {
 
                 if let subtitleText {
                     Text(subtitleText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)

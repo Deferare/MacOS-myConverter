@@ -79,13 +79,14 @@ struct SharedImportAndMetadataTests {
             outputBytes: 2_500_000
         )
         #expect(reduced?.contains("→") == true)
-        #expect(reduced?.contains("(-75%)") == true)
+        #expect(reduced?.contains("%") == false)
 
         let increased = FileRowMetadataFormatter.formatSizeComparison(
             sourceBytes: 1_000_000,
             outputBytes: 1_200_000
         )
-        #expect(increased?.contains("(+20%)") == true)
+        #expect(increased?.contains("→") == true)
+        #expect(increased?.contains("%") == false)
 
         #expect(FileRowMetadataFormatter.formatDuration(42) == "0:42")
         #expect(FileRowMetadataFormatter.formatDuration(3665) == "1:01:05")
