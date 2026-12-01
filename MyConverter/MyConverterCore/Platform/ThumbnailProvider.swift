@@ -1,5 +1,7 @@
 #if os(macOS)
 import AppKit
+#elseif os(iOS)
+import UIKit
 #endif
 import CoreGraphics
 import Foundation
@@ -138,6 +140,12 @@ final class QuickLookThumbnailProviderService: ThumbnailProvider, @unchecked Sen
 
         #if os(macOS)
         let scale = await MainActor.run { NSScreen.main?.backingScaleFactor ?? 2 }
+        #elseif os(iOS)
+        let scale = await MainActor.run {
+            let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let preferredScene = windowScenes.first(where: { $0.activationState == .foregroundActive }) ?? windowScenes.first
+            return preferredScene?.screen.scale ?? 2
+        }
         #else
         let scale: CGFloat = 2
         #endif
