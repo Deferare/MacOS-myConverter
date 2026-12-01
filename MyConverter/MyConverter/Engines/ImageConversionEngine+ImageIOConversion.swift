@@ -131,12 +131,16 @@ extension ImageConversionEngine {
             }
 
             CGImageDestinationAddImage(destination, outputImage, destinationProperties as CFDictionary)
+            let didResize = decoded.didPreDownsample
+                || max(outputImage.width, outputImage.height) != max(decoded.image.width, decoded.image.height)
+                || min(outputImage.width, outputImage.height) != min(decoded.image.width, decoded.image.height)
             ImageConversionCoreSupport.copySupportedGainMaps(
                 from: source,
                 index: 0,
                 to: destination,
                 targetFormatID: formatID,
-                didChangeOrientation: didChangeOrientation
+                didChangeOrientation: didChangeOrientation,
+                didResize: didResize
             )
             guard CGImageDestinationFinalize(destination) else {
                 throw ImageConversionError.encodingFailed

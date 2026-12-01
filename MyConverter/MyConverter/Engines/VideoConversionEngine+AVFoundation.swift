@@ -86,7 +86,9 @@ extension VideoConversionEngine {
     }
 
     nonisolated private static func assetTrackProbeCacheKey(for inputURL: URL) -> String {
-        OutputPathUtilities.fileFingerprint(for: inputURL)
+        SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
     }
 
     nonisolated private static func loadAssetTrackProbe(for inputURL: URL) async -> AssetTrackProbe {
@@ -281,7 +283,10 @@ extension VideoConversionEngine {
         outputFileType: AVFileType
     ) -> String {
         let presetKey = preferredPresets.joined(separator: ",")
-        return "\(OutputPathUtilities.fileFingerprint(for: inputURL))|\(outputFileType.rawValue)|\(presetKey)"
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
+        return "\(fingerprint)|\(outputFileType.rawValue)|\(presetKey)"
     }
 }
 
