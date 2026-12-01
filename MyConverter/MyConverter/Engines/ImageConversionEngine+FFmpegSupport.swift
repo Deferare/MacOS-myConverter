@@ -41,7 +41,7 @@ extension ImageConversionEngine {
                 // Keep Best (100%) in high-fidelity lossy mode rather than forcing `-lossless 1`,
                 // which inflates lossy JPEG/GIF inputs by 5-8x.
                 let webpQuality = qualityPercent >= 100
-                    ? 92
+                    ? 96
                     : ImageQualityOption.ffmpegWebPQuality(fromPercent: qualityPercent)
                 args.append(contentsOf: ["-quality", "\(webpQuality)"])
             }
@@ -68,9 +68,9 @@ extension ImageConversionEngine {
                     let bitrateMbps = max(2, Int((Double(max(1, min(qualityPercent, 100))) * 0.25).rounded()))
                     args.append(contentsOf: ["-b:v", "\(bitrateMbps)M"])
                     #else
-                    // Map 1..100% into VideoToolbox's practical 38..75 range to avoid -q:v 100 bloat.
+                    // Map 1..100% into VideoToolbox's practical 38..82 range for high fidelity without -q:v 100 bloat.
                     let clampedPercent = Double(max(1, min(qualityPercent, 100)))
-                    let vtQuality = Int((38.0 + (clampedPercent / 100.0) * 37.0).rounded())
+                    let vtQuality = Int((38.0 + (clampedPercent / 100.0) * 44.0).rounded())
                     args.append(contentsOf: ["-q:v", "\(vtQuality)"])
                     #endif
                 } else if selectedCodec == "librav1e" {

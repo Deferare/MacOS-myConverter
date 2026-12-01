@@ -568,7 +568,7 @@ enum FFmpegVideoEncodingSupport {
                     sourceBitRateBps: sourceBitRateKbps * 1000.0,
                     sourceCodecTier: SourceVideoCodecTier.fromFFmpegCodecName(sourceMetadata?.videoCodec)
                 )
-                if Double(cappedKbps) < baselineKbps {
+                if Double(cappedKbps) < baselineKbps * 0.50 {
                     flags = ["-allow_sw", "1", "-b:v", "\(cappedKbps)k"]
                 } else {
                     let qValue: Int

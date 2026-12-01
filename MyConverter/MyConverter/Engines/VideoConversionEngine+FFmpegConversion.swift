@@ -59,11 +59,22 @@ extension VideoConversionEngine {
                 availableMuxers: introspection.muxers
             )
 
-            let prefersHighBitDepthVideo = sourceMetadata?.isHDR == true || sourceMetadata?.isTenBit == true
+            let prefersAlphaVideo = sourceMetadata?.hasAlpha == true
+            let sourceVideoCodecLower = sourceMetadata?.videoCodec?.lowercased()
+            let sourceIsHighEfficiency = sourceVideoCodecLower == "hevc"
+                || sourceVideoCodecLower == "h265"
+                || sourceVideoCodecLower == "av1"
+                || sourceVideoCodecLower == "vp9"
+            let sourceExceeds1080p = max(sourceMetadata?.width ?? 0, sourceMetadata?.height ?? 0) > 1920
+            let prefersModernHEVC = sourceMetadata?.isHDR == true
+                || sourceMetadata?.isTenBit == true
+                || sourceIsHighEfficiency
+                || sourceExceeds1080p
             let autoFallbackVideoCodecs = defaultAutoVideoCodecCandidates(
                 for: outputSettings.containerFormat,
                 introspection: introspection,
-                preferHighBitDepth: prefersHighBitDepthVideo
+                preferHighBitDepth: prefersModernHEVC,
+                preferAlpha: prefersAlphaVideo
             )
             let requestedVideoCodecs = outputSettings.videoCodecCandidates.isEmpty
                 ? autoFallbackVideoCodecs
@@ -354,12 +365,18 @@ extension VideoConversionEngine {
     nonisolated private static func defaultAutoVideoCodecCandidates(
         for format: VideoFormatOption,
         introspection: FFmpegIntrospection,
-        preferHighBitDepth: Bool = false
+        preferHighBitDepth: Bool = false,
+        preferAlpha: Bool = false
     ) -> [String] {
         guard !format.usesGIFPalettePipeline else { return [] }
-        let preferredOrder: [VideoEncoderOption] = preferHighBitDepth
-            ? [.h265GPU, .h265CPU, .av1CPU, .vp9CPU, .proresGPU, .proresCPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
-            : [.h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU]
+        let preferredOrder: [VideoEncoderOption]
+        if preferAlpha {
+            preferredOrder = [.proresGPU, .proresCPU, .vp9CPU, .h265GPU, .h265CPU, .av1CPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
+        } else if preferHighBitDepth {
+            preferredOrder = [.h265GPU, .h265CPU, .av1CPU, .vp9CPU, .proresGPU, .proresCPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
+        } else {
+            preferredOrder = [.h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU]
+        }
         var seen = Set<String>()
         var candidates: [String] = []
         for option in preferredOrder where option.isCompatible(with: format) {

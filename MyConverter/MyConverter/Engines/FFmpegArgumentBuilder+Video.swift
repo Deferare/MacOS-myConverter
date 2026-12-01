@@ -434,7 +434,7 @@ extension FFmpegArgumentBuilder {
             // GIF frame delays use 10ms ticks and degrade above ~20fps; cap Original high-FPS sources.
             filterParts.append("fps=20")
         }
-        let resolvedDimensions = settings.resolution ?? (width: 1280, height: 1280)
+        let resolvedDimensions = settings.resolution ?? (width: 1920, height: 1920)
         if resolvedDimensions.width > 0, resolvedDimensions.height > 0 {
             let longEdge = max(resolvedDimensions.width, resolvedDimensions.height)
             let shortEdge = min(resolvedDimensions.width, resolvedDimensions.height)

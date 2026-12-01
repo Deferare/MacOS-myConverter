@@ -83,10 +83,12 @@ extension VideoConversionEngine {
         let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
         let sourceIsTenBit = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
         let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
+        let sourceExceeds1080p = max(naturalSize.width, naturalSize.height) > 1920
         guard let videoCodecType = resolveIOSNativeVideoCodecType(
             for: outputSettings,
             outputFileType: outputFileType,
-            sourceIsTenBitOrHDR: sourceIsTenBit
+            sourceIsTenBitOrHDR: sourceIsTenBit,
+            preferModernHEVC: sourceCodecTier != .h264OrLegacy || sourceExceeds1080p
         ) else {
             return nil
         }
@@ -469,11 +471,12 @@ extension VideoConversionEngine {
     nonisolated private static func resolveIOSNativeVideoCodecType(
         for settings: VideoOutputSettings,
         outputFileType: AVFileType,
-        sourceIsTenBitOrHDR: Bool
+        sourceIsTenBitOrHDR: Bool,
+        preferModernHEVC: Bool = false
     ) -> AVVideoCodecType? {
         if settings.videoCodecCandidates.isEmpty {
-            // Preserve 10-bit / HDR automatically on Auto re-encodes when the container supports HEVC.
-            if sourceIsTenBitOrHDR && (outputFileType == .mp4 || outputFileType == .mov) {
+            // Prefer HEVC automatically for 10-bit/HDR, HEVC/AV1/VP9, or >1080p sources when the container supports HEVC.
+            if (sourceIsTenBitOrHDR || preferModernHEVC) && (outputFileType == .mp4 || outputFileType == .mov) {
                 return .hevc
             }
             return .h264
@@ -764,10 +767,12 @@ extension VideoConversionEngine {
                 guard sourceIsHDR else { continue }
                 videoCodecType = .h264
             } else if let outputFileType {
+                let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
                 guard let resolved = resolveIOSNativeVideoCodecType(
                     for: outputSettings,
                     outputFileType: outputFileType,
-                    sourceIsTenBitOrHDR: sourceIsTenBitOrHDR
+                    sourceIsTenBitOrHDR: sourceIsTenBitOrHDR,
+                    preferModernHEVC: sourceCodecTier != .h264OrLegacy || max(width, height) > 1920
                 ), resolved == .h264 || resolved == .hevc else {
                     continue
                 }
