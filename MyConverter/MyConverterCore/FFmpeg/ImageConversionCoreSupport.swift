@@ -404,15 +404,13 @@ enum ImageConversionCoreSupport {
         sourceHasAlpha: Bool
     ) -> String {
         let codec = selectedCodec?.lowercased() ?? ""
-        if sourceHasAlpha && codec == "libaom-av1" {
-            return "yuva420p"
-        }
         let tenBitCapableCodecs: Set<String> = [
             "libaom-av1",
             "libsvtav1",
             "librav1e",
             "libx265"
         ]
+        // Single-stream AV1/HEVC encoders (including libaom-av1) do not accept yuva420p directly.
         if !sourceHasAlpha && qualityPercent >= 90 && tenBitCapableCodecs.contains(codec) {
             return "yuv420p10le"
         }

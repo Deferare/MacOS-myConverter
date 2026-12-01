@@ -92,6 +92,7 @@ enum AudioEncoderOptionProfileCatalog {
                     muxers.contains("ipod") ||
                     muxers.contains("mp4") ||
                     muxers.contains("mov") ||
+                    muxers.contains("caf") ||
                     muxers.contains("matroska")
             }
         ),

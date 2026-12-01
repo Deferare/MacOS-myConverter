@@ -234,6 +234,37 @@ struct VideoEncodingSupportTests {
     }
 
     @Test
+    func parseSourceStreamMetadataParsesDisplayMatrixRotationForPortraitHDRToneMapping() {
+        let rotatedPortraitProbe = """
+        Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/tmp/iphone_portrait_hdr.mov':
+          Stream #0:0[0x1](und): Video: hevc (Main 10) (hvc1 / 0x31637668), yuv420p10le(tv, bt2020nc/bt2020/arib-std-b67), 3840x2160, 48000 kb/s, 60 fps
+            Side data:
+              displaymatrix: rotation of -90.00 degrees
+          Stream #0:1[0x2](und): Audio: aac (LC), 44100 Hz, stereo, fltp, 128 kb/s
+        """
+
+        let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: rotatedPortraitProbe)
+        #expect(metadata.width == 3840)
+        #expect(metadata.height == 2160)
+        #expect(metadata.rotationDegrees == -90)
+        #expect(metadata.isQuarterTurnRotated)
+        #expect(metadata.orientedDimensions?.width == 2160)
+        #expect(metadata.orientedDimensions?.height == 3840)
+
+        let vtFilter = FFmpegVideoEncodingSupport.makeVideoToolboxToneMapFilter(
+            sourceMetadata: metadata,
+            targetResolution: (width: 1920, height: 1080)
+        )
+        #expect(vtFilter.contains("scale_vt=w=1080:h=1920:"))
+
+        let swFilter = FFmpegVideoEncodingSupport.makeSoftwareToneMapFilter(
+            sourceMetadata: metadata,
+            targetResolution: (width: 1920, height: 1080)
+        )
+        #expect(swFilter.hasPrefix("scale=w=1080:h=1920:flags=lanczos,"))
+    }
+
+    @Test
     func parseSourceStreamMetadataExtractsVideoBitRateAndFrameRate() {
         let av1Probe = """
         Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/tmp/8k.mp4':

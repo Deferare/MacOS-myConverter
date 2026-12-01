@@ -669,7 +669,7 @@ struct ConvertVideoIntent: AppIntent, ProgressReportingIntent {
             containerFormat: formatOption,
             videoCodecCandidates: [],
             prefersStreamCopy: !formatOption.usesGIFPalettePipeline && dimensions == nil && fps == nil && (quality == .best || quality == .high),
-            useHEVCTag: formatOption.supportsHEVCTag,
+            useHEVCTag: false,
             resolution: dimensions,
             frameRate: fps,
             gifPlaybackSpeed: formatOption.usesGIFPalettePipeline ? gifPlaybackSpeed.multiplier : nil,
@@ -729,10 +729,31 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
     var preserveAnimation: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Convert \(\.$inputFiles) to \(\.$outputFormat)") {
-            \.$resolution
-            \.$quality
-            \.$preserveAnimation
+        Switch(\.$outputFormat) {
+            Case(.png) {
+                Summary("Convert \(\.$inputFiles) to \(\.$outputFormat)") {
+                    \.$resolution
+                }
+            }
+            Case(.gif) {
+                Summary("Convert \(\.$inputFiles) to \(\.$outputFormat)") {
+                    \.$resolution
+                    \.$preserveAnimation
+                }
+            }
+            Case(.webp) {
+                Summary("Convert \(\.$inputFiles) to \(\.$outputFormat)") {
+                    \.$resolution
+                    \.$quality
+                    \.$preserveAnimation
+                }
+            }
+            DefaultCase {
+                Summary("Convert \(\.$inputFiles) to \(\.$outputFormat)") {
+                    \.$resolution
+                    \.$quality
+                }
+            }
         }
     }
 
@@ -798,16 +819,31 @@ struct ExtractAudioIntent: AppIntent, ProgressReportingIntent {
     var audioChannels: AudioChannelChoice
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Extract audio from \(\.$inputFiles) as \(\.$outputFormat)") {
-            \.$audioBitRate
-            \.$audioChannels
+        Switch(\.$outputFormat) {
+            Case(.wav) {
+                Summary("Extract audio from \(\.$inputFiles) as \(\.$outputFormat)") {
+                    \.$audioChannels
+                }
+            }
+            Case(.flac) {
+                Summary("Extract audio from \(\.$inputFiles) as \(\.$outputFormat)") {
+                    \.$audioChannels
+                }
+            }
+            DefaultCase {
+                Summary("Extract audio from \(\.$inputFiles) as \(\.$outputFormat)") {
+                    \.$audioBitRate
+                    \.$audioChannels
+                }
+            }
         }
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
         let formatChoice = outputFormat
         let formatOption = formatChoice.audioFormatOption
-        let bitRateKbps = audioBitRate.kbps
+        let isLosslessFormat = formatChoice == .wav || formatChoice == .flac
+        let bitRateKbps = isLosslessFormat ? nil : audioBitRate.kbps
         let channelCount = audioChannels.channelCount
         let settings = AudioOutputSettings(
             containerFormat: formatOption,

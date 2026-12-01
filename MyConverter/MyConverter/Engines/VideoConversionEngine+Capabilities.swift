@@ -144,7 +144,7 @@ extension VideoConversionEngine {
         stagedInputLease: FFmpegStagingSupport.StagedInputLease?
     ) async -> VideoSourceCapabilities {
         let ffmpegAvailable = runtime != nil
-        let defaultFormats = defaultOutputFormats()
+        let defaultFormats = defaultOutputFormats(using: runtime)
         let assetTrackProbe = await assetTrackProbe(for: inputURL)
 
         if assetTrackProbe.isDRMProtected {
@@ -210,9 +210,15 @@ extension VideoConversionEngine {
     nonisolated static func defaultOutputFormats(
         runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
     ) -> [VideoFormatOption] {
+        defaultOutputFormats(using: ffmpegRuntime(using: runtimeProvider))
+    }
+
+    nonisolated static func defaultOutputFormats(
+        using providedRuntime: (any FFmpegRuntime)?
+    ) -> [VideoFormatOption] {
         let avFormats = VideoFormatOption.avFoundationDefaultFormats
 
-        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
+        guard let runtime = providedRuntime else {
             return avFormats
         }
 

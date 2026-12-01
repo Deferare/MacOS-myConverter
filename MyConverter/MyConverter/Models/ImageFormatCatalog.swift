@@ -192,6 +192,28 @@ extension ImageFormatCatalog {
             ffmpegRequiredMuxers: ["image2"],
             preferredFFmpegMuxer: "image2"
         )
+        add(
+            identifier: "public.jpeg-xl",
+            displayName: "JPEG XL",
+            fileExtension: "jxl",
+            supportsCompressionQuality: true,
+            supportsAnimation: false,
+            supportsPNGCompressionLevel: false,
+            ffmpegEncoderCandidates: ["libjxl"],
+            ffmpegRequiredMuxers: ["image2"],
+            preferredFFmpegMuxer: "image2"
+        )
+        add(
+            identifier: "public.apng",
+            displayName: "APNG",
+            fileExtension: "apng",
+            supportsCompressionQuality: false,
+            supportsAnimation: true,
+            supportsPNGCompressionLevel: false,
+            ffmpegEncoderCandidates: ["apng"],
+            ffmpegRequiredMuxers: ["apng"],
+            preferredFFmpegMuxer: "apng"
+        )
 
         return map
     }()

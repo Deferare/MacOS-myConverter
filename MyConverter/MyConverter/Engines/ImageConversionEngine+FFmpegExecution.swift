@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 extension ImageConversionEngine {
     nonisolated static func attemptFFmpegConversion(
@@ -72,6 +73,15 @@ extension ImageConversionEngine {
                 selectedCodec == nil &&
                 !outputSettings.containerFormat.allowsFFmpegAutomaticCodec {
                 throw ImageConversionError.ffmpegUnsupportedFormat(outputSettings.containerFormat)
+            }
+
+            if selectedCodec == "libsvtav1",
+               let sourceDimensions = readImageDimensionsWithImageIO(stagedInputURL),
+               min(sourceDimensions.width, sourceDimensions.height) < 64 {
+                throw ImageConversionError.ffmpegFailed(
+                    -1,
+                    "AVIF (SVT-AV1) requires image dimensions of at least 64x64 pixels."
+                )
             }
 
             let resolvedMuxer = resolveImageMuxer(
@@ -291,6 +301,19 @@ extension ImageConversionEngine {
             return preferred
         }
         return format.ffmpegRequiredMuxers.first(where: { availableMuxers.contains($0) })
+    }
+
+    nonisolated private static func readImageDimensionsWithImageIO(_ url: URL) -> (width: Int, height: Int)? {
+        let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let height = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+              width > 0,
+              height > 0 else {
+            return nil
+        }
+        return (width, height)
     }
 
     nonisolated static func makeFFmpegExecutionContext(

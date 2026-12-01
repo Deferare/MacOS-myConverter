@@ -28,14 +28,16 @@ struct AudioConverterFormSectionView: View, Equatable {
                 label: { "\($0.displayName) (.\($0.fileExtension))" }
             )
 
-            MenuPicker(
-                "Audio Encoder",
-                selection: $viewModel.audioOptionsState.selectedOutputEncoder,
-                options: state.audioSettings.encoderOptions,
-                disabledWhenEmpty: true,
-                showsDivider: true,
-                label: { $0.rawValue }
-            )
+            if state.audioSettings.encoderOptions.count > 1 {
+                MenuPicker(
+                    "Audio Encoder",
+                    selection: $viewModel.audioOptionsState.selectedOutputEncoder,
+                    options: state.audioSettings.encoderOptions,
+                    disabledWhenEmpty: true,
+                    showsDivider: true,
+                    label: { $0.rawValue }
+                )
+            }
 
             AudioModeAndRatePickers(
                 modeSelection: $viewModel.audioOptionsState.selectedOutputMode,

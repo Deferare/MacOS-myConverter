@@ -98,7 +98,15 @@ extension VideoConversionEngine {
                         preferLossless: prefersLosslessAudio
                     )
                     : outputSettings.audioCodecCandidates
-                let availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+                var availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+                if !availableAudioCodecs.isEmpty,
+                   availableAudioCodecs.allSatisfy({ $0.lowercased().hasPrefix("pcm_") }) {
+                    availableAudioCodecs = FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                        from: availableAudioCodecs,
+                        sourceAudioCodec: sourceMetadata?.audioCodec,
+                        sourceSampleFormat: sourceMetadata?.audioSampleFormat
+                    )
+                }
                 audioCodecs = codecCandidates(
                     availableCodecs: availableAudioCodecs,
                     allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticAudioCodec

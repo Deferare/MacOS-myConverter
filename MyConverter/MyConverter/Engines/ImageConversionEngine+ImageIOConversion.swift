@@ -207,19 +207,13 @@ extension ImageConversionEngine {
     }
 
     nonisolated private static func extractEXIFOrientation(from metadata: [CFString: Any]?) -> UInt32 {
-        if let raw = metadata?[kCGImagePropertyOrientation] as? UInt32, (1...8).contains(raw) {
+        if let raw = (metadata?[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value, (1...8).contains(raw) {
             return raw
         }
-        if let raw = metadata?[kCGImagePropertyOrientation] as? Int, (1...8).contains(raw) {
-            return UInt32(raw)
-        }
-        if let tiff = metadata?[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
-            if let raw = tiff[kCGImagePropertyTIFFOrientation] as? UInt32, (1...8).contains(raw) {
-                return raw
-            }
-            if let raw = tiff[kCGImagePropertyTIFFOrientation] as? Int, (1...8).contains(raw) {
-                return UInt32(raw)
-            }
+        if let tiff = metadata?[kCGImagePropertyTIFFDictionary] as? [CFString: Any],
+           let raw = (tiff[kCGImagePropertyTIFFOrientation] as? NSNumber)?.uint32Value,
+           (1...8).contains(raw) {
+            return raw
         }
         return 1
     }

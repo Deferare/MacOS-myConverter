@@ -167,9 +167,15 @@ struct ContentView: View {
 
     private func handleStartConversionClick(for kind: ContentViewModel.MediaKind) {
         guard !kind.isCheckingPreflight(in: viewModel) else { return }
+        let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
+        let selectedEncoder = viewModel.videoOptionsState.selectedVideoEncoder
+        let mayUseH264GPU = selectedEncoder == .h264GPU
+            || (selectedEncoder == .auto
+                && !VideoEncoderOption.h265GPU.isCompatible(with: selectedFormat)
+                && VideoEncoderOption.h264GPU.isCompatible(with: selectedFormat))
         guard kind == .video,
               viewModel.videoOptionsState.selectedResolution == .original,
-              viewModel.videoOptionsState.selectedVideoEncoder == .h264GPU else {
+              mayUseH264GPU else {
             kind.startConversion(in: viewModel)
             return
         }
@@ -186,7 +192,8 @@ struct ContentView: View {
             guard currentSourceIDs == expectedSourceIDs,
                   !currentSourceIDs.isEmpty,
                   viewModel.videoOptionsState.selectedResolution == .original,
-                  viewModel.videoOptionsState.selectedVideoEncoder == .h264GPU else {
+                  viewModel.videoOptionsState.selectedVideoEncoder == selectedEncoder,
+                  viewModel.videoOptionsState.selectedOutputFormat == selectedFormat else {
                 return
             }
             if needsPrompt {
