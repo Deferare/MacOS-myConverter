@@ -44,6 +44,17 @@ extension ContentViewModel.MediaKind {
         viewModel[keyPath: mediaStateDescriptor.convertedOutputURLsBySourceID] = urlsBySourceID
     }
 
+    func convertedOutputSizesBySourceID(in viewModel: ContentViewModel) -> [String: Int64] {
+        viewModel[keyPath: mediaStateDescriptor.convertedOutputSizesBySourceID]
+    }
+
+    func setConvertedOutputSizesBySourceID(
+        _ sizesBySourceID: [String: Int64],
+        in viewModel: ContentViewModel
+    ) {
+        viewModel[keyPath: mediaStateDescriptor.convertedOutputSizesBySourceID] = sizesBySourceID
+    }
+
     func processedSourceIDs(in viewModel: ContentViewModel) -> Set<String> {
         viewModel[keyPath: mediaStateDescriptor.processedSourceIDs]
     }
@@ -62,6 +73,14 @@ extension ContentViewModel.MediaKind {
 
     func isAnalyzing(in viewModel: ContentViewModel) -> Bool {
         viewModel[keyPath: mediaStateDescriptor.isAnalyzing]
+    }
+
+    func isCheckingPreflight(in viewModel: ContentViewModel) -> Bool {
+        viewModel[keyPath: mediaStateDescriptor.isCheckingPreflight]
+    }
+
+    func setCheckingPreflight(_ isChecking: Bool, in viewModel: ContentViewModel) {
+        viewModel[keyPath: mediaStateDescriptor.isCheckingPreflight] = isChecking
     }
 
     func isConverting(in viewModel: ContentViewModel) -> Bool {
@@ -163,6 +182,7 @@ extension ContentViewModel.MediaKind {
 
     func appendConvertedOutput(
         _ outputURL: URL,
+        outputSizeBytes: Int64? = nil,
         from sourceURL: URL,
         in viewModel: ContentViewModel
     ) {
@@ -170,15 +190,15 @@ extension ContentViewModel.MediaKind {
         switch self {
         case .video:
             viewModel.updateState(\.videoRuntimeState) {
-                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID, outputSizeBytes: outputSizeBytes)
             }
         case .image:
             viewModel.updateState(\.imageRuntimeState) {
-                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID, outputSizeBytes: outputSizeBytes)
             }
         case .audio:
             viewModel.updateState(\.audioRuntimeState) {
-                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID)
+                $0.media.appendConvertedOutput(outputURL, sourceID: sourceID, outputSizeBytes: outputSizeBytes)
             }
         }
     }
@@ -201,17 +221,29 @@ extension ContentViewModel.MediaKind {
     }
 
     func mediaStateSnapshot(in viewModel: ContentViewModel) -> ContentViewModel.MediaStateSnapshot {
-        ContentViewModel.MediaStateSnapshot(
+        let itemProgressByBatchIndex: [Int: Double]
+        switch self {
+        case .video:
+            itemProgressByBatchIndex = viewModel.videoRuntimeState.media.itemProgressByBatchIndex
+        case .image:
+            itemProgressByBatchIndex = viewModel.imageRuntimeState.media.itemProgressByBatchIndex
+        case .audio:
+            itemProgressByBatchIndex = viewModel.audioRuntimeState.media.itemProgressByBatchIndex
+        }
+        return ContentViewModel.MediaStateSnapshot(
             sourceURL: sourceURL(in: viewModel),
             queuedSourceURLs: queuedSourceURLs(in: viewModel),
             convertedURLs: convertedURLs(in: viewModel),
             convertedOutputURLsBySourceID: convertedOutputURLsBySourceID(in: viewModel),
+            convertedOutputSizesBySourceID: convertedOutputSizesBySourceID(in: viewModel),
             processedSourceIDs: processedSourceIDs(in: viewModel),
             conversionErrorMessage: conversionErrorMessage(in: viewModel),
             compatibilityWarningMessage: compatibilityWarningMessage(in: viewModel),
             isAnalyzing: isAnalyzing(in: viewModel),
+            isCheckingPreflight: isCheckingPreflight(in: viewModel),
             isConverting: isConverting(in: viewModel),
             progress: viewModel[keyPath: mediaStateDescriptor.progress],
+            itemProgressByBatchIndex: itemProgressByBatchIndex,
             currentBatchIndex: currentBatchIndex(in: viewModel),
             totalBatchCount: totalBatchCount(in: viewModel)
         )
@@ -226,12 +258,15 @@ extension ContentViewModel {
         let queuedSourceURLs: [URL]
         let convertedURLs: [URL]
         let convertedOutputURLsBySourceID: [String: URL]
+        let convertedOutputSizesBySourceID: [String: Int64]
         let processedSourceIDs: Set<String>
         let conversionErrorMessage: String?
         let compatibilityWarningMessage: String?
         let isAnalyzing: Bool
+        let isCheckingPreflight: Bool
         let isConverting: Bool
         let progress: Double
+        let itemProgressByBatchIndex: [Int: Double]
         let currentBatchIndex: Int
         let totalBatchCount: Int
     }
@@ -247,9 +282,14 @@ extension ContentViewModel.MediaStateSnapshot {
         sourceURL == nil ? 0 : queuedSourceURLs.count + 1
     }
 
+    private static func normalizedDisplayedProgress(_ rawProgress: Double) -> Double {
+        let clamped = ContentViewModelSupport.clampedProgress(rawProgress)
+        return clamped < 0.01 ? 0 : clamped
+    }
+
     var displayedProgress: Double {
-        let resolvedProgress = isConverting ? progress : 0
-        return resolvedProgress < 0.01 ? 0 : resolvedProgress
+        guard isConverting else { return 0 }
+        return Self.normalizedDisplayedProgress(progress)
     }
 
     var currentBatchItemProgress: Double {
@@ -259,10 +299,14 @@ extension ContentViewModel.MediaStateSnapshot {
             return 0
         }
 
+        if let trackedProgress = itemProgressByBatchIndex[currentBatchIndex - 1] {
+            return Self.normalizedDisplayedProgress(trackedProgress)
+        }
+
         let completedBatchCount = Double(currentBatchIndex - 1)
         let totalBatchCount = Double(max(totalBatchCount, 1))
         let itemProgress = (progress * totalBatchCount) - completedBatchCount
-        return ContentViewModelSupport.clampedProgress(itemProgress)
+        return Self.normalizedDisplayedProgress(itemProgress)
     }
 }
 
@@ -283,10 +327,6 @@ extension ContentViewModel.MediaStateSnapshot {
 
         if isAnalyzing {
             return (String(localized: "Analyzing source compatibility..."), .normal)
-        }
-
-        if let conversionErrorMessage, !conversionErrorMessage.isEmpty {
-            return (conversionErrorMessage, .error)
         }
 
         if let validationMessage {
@@ -313,6 +353,7 @@ extension ContentViewModel.MediaStateSnapshot {
         sourceURL != nil &&
             !isConverting &&
             !isAnalyzing &&
+            !isCheckingPreflight &&
             validationMessage == nil
     }
 }

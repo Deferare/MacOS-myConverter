@@ -91,7 +91,7 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "libsvtav1",
                 preset: .high
-            ) == ["-crf", "22", "-preset", "6"]
+            ) == ["-crf", "22", "-preset", "6", "-svtav1-params", "tune=0"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -136,6 +136,22 @@ struct VideoEncodingSupportTests {
             sourceMetadata: highBitRateMaster
         )
         #expect(masterFlags == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "main"])
+
+        // Mid-bitrate 4K source (>= 50% of baseline) should stay on constant quality (-q:v)
+        // rather than switching to average bitrate (-b:v).
+        let midBitRate4KSource = FFmpegSourceStreamMetadata(
+            videoCodec: "h264",
+            width: 3840,
+            height: 2160,
+            frameRate: 30,
+            videoBitRateKbps: 35_000
+        )
+        let midBitRateFlags = FFmpegVideoEncodingSupport.qualityArguments(
+            forVideoCodec: "hevc_videotoolbox",
+            preset: .best,
+            sourceMetadata: midBitRate4KSource
+        )
+        #expect(midBitRateFlags == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "main"])
     }
 
     @Test
@@ -194,8 +210,58 @@ struct VideoEncodingSupportTests {
         )
         #expect(
             softwareFilter ==
-                "scale=w=1080:h=1920:flags=lanczos,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+                "scale=w=1080:h=1920:flags=lanczos,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
         )
+
+        let partialMetadataHDR = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            colorTransfer: "arib-std-b67",
+            width: 1920,
+            height: 1080
+        )
+        let fallbackSoftwareFilter = FFmpegVideoEncodingSupport.makeSoftwareToneMapFilter(
+            sourceMetadata: partialMetadataHDR,
+            targetResolution: nil
+        )
+        #expect(
+            fallbackSoftwareFilter ==
+                "setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.makeSoftwareHDRToSDRToneMapChain(sourceMetadata: partialMetadataHDR) ==
+                fallbackSoftwareFilter
+        )
+    }
+
+    @Test
+    func parseSourceStreamMetadataParsesDisplayMatrixRotationForPortraitHDRToneMapping() {
+        let rotatedPortraitProbe = """
+        Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/tmp/iphone_portrait_hdr.mov':
+          Stream #0:0[0x1](und): Video: hevc (Main 10) (hvc1 / 0x31637668), yuv420p10le(tv, bt2020nc/bt2020/arib-std-b67), 3840x2160, 48000 kb/s, 60 fps
+            Side data:
+              displaymatrix: rotation of -90.00 degrees
+          Stream #0:1[0x2](und): Audio: aac (LC), 44100 Hz, stereo, fltp, 128 kb/s
+        """
+
+        let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: rotatedPortraitProbe)
+        #expect(metadata.width == 3840)
+        #expect(metadata.height == 2160)
+        #expect(metadata.rotationDegrees == -90)
+        #expect(metadata.isQuarterTurnRotated)
+        #expect(metadata.orientedDimensions?.width == 2160)
+        #expect(metadata.orientedDimensions?.height == 3840)
+
+        let vtFilter = FFmpegVideoEncodingSupport.makeVideoToolboxToneMapFilter(
+            sourceMetadata: metadata,
+            targetResolution: (width: 1920, height: 1080)
+        )
+        #expect(vtFilter.contains("scale_vt=w=1080:h=1920:"))
+
+        let swFilter = FFmpegVideoEncodingSupport.makeSoftwareToneMapFilter(
+            sourceMetadata: metadata,
+            targetResolution: (width: 1920, height: 1080)
+        )
+        #expect(swFilter.hasPrefix("scale=w=1080:h=1920:flags=lanczos,"))
     }
 
     @Test

@@ -9,6 +9,7 @@ struct MediaConverterInputSectionView: View, Equatable {
     let fileDropAreaHeight: CGFloat
     let onImport: () -> Void
     let onReorder: (_ draggedURL: URL, _ targetURL: URL) -> Void
+    let onRemove: (_ url: URL) -> Void
 
     private let fileSelectionAnimation: Animation = .easeOut(duration: 0.22)
 
@@ -29,7 +30,8 @@ struct MediaConverterInputSectionView: View, Equatable {
             inputHeaderState: renderState.inputHeaderState,
             draggedSelectedFileURL: $draggedSelectedFileURL,
             onImport: onImport,
-            onReorder: onReorder
+            onReorder: onReorder,
+            onRemove: onRemove
         )
         .animation(fileSelectionAnimation, value: renderState.selectedFileListState.selectedURLs.count)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isDropTargeted)
@@ -45,6 +47,7 @@ struct MediaConverterDetailView<FormSections: View>: View {
     let onDrop: ([URL]) -> Bool
     let onImport: () -> Void
     let onReorder: (_ draggedURL: URL, _ targetURL: URL) -> Void
+    let onRemove: (_ url: URL) -> Void
     let onClear: () -> Void
     let onPrimaryAction: () -> Void
     let formSections: FormSections
@@ -63,6 +66,7 @@ struct MediaConverterDetailView<FormSections: View>: View {
         onDrop: @escaping ([URL]) -> Bool,
         onImport: @escaping () -> Void,
         onReorder: @escaping (_ draggedURL: URL, _ targetURL: URL) -> Void,
+        onRemove: @escaping (_ url: URL) -> Void,
         onClear: @escaping () -> Void,
         onPrimaryAction: @escaping () -> Void,
         @ViewBuilder formSections: () -> FormSections
@@ -75,6 +79,7 @@ struct MediaConverterDetailView<FormSections: View>: View {
         self.onDrop = onDrop
         self.onImport = onImport
         self.onReorder = onReorder
+        self.onRemove = onRemove
         self.onClear = onClear
         self.onPrimaryAction = onPrimaryAction
         self.formSections = formSections()
@@ -97,7 +102,8 @@ struct MediaConverterDetailView<FormSections: View>: View {
                         draggedSelectedFileURL: $draggedSelectedFileURL,
                         fileDropAreaHeight: fileDropAreaHeight,
                         onImport: onImport,
-                        onReorder: onReorder
+                        onReorder: onReorder,
+                        onRemove: onRemove
                     )
                     .equatable()
                 },

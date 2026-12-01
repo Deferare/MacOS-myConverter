@@ -62,6 +62,10 @@ extension ContentViewModel {
         var pendingImageSettingsSaveTask: Task<Void, Never>?
         var pendingAudioSettingsSaveTask: Task<Void, Never>?
         var capabilityBootstrapTask: Task<Void, Never>?
+        var preflightTasksByKind: [MediaKind: Task<Void, Never>] = [:]
+        #if os(iOS)
+        var activeBackgroundSessionsByKind: [MediaKind: IOSContinuedConversionTaskManager.Session] = [:]
+        #endif
 
         nonisolated mutating func cancelAll() {
             sourceAnalysisTask?.cancel()
@@ -77,6 +81,8 @@ extension ContentViewModel {
             pendingImageSettingsSaveTask?.cancel()
             pendingAudioSettingsSaveTask?.cancel()
             capabilityBootstrapTask?.cancel()
+            preflightTasksByKind.values.forEach { $0.cancel() }
+            preflightTasksByKind.removeAll()
         }
     }
 }
@@ -96,11 +102,13 @@ extension ContentViewModel {
         var convertedURL: URL?
         var convertedURLs: [URL] = []
         var convertedOutputURLsBySourceID: [String: URL] = [:]
+        var convertedOutputSizesBySourceID: [String: Int64] = [:]
         var processedSourceIDs: Set<String> = []
         var conversionErrorMessage: String?
         var sourceCompatibilityErrorMessage: String?
         var sourceCompatibilityWarningMessage: String?
         var isAnalyzingSource = false
+        var isCheckingPreflight = false
         var isConverting = false
         var conversionProgress: Double = 0
         var itemProgressByBatchIndex: [Int: Double] = [:]
@@ -114,10 +122,12 @@ extension ContentViewModel {
 
         mutating func prepareForConversionStart(preserveCompletedOutputs: Bool) {
             isConverting = true
+            isCheckingPreflight = false
             if !preserveCompletedOutputs {
                 convertedURL = nil
                 convertedURLs = []
                 convertedOutputURLsBySourceID = [:]
+                convertedOutputSizesBySourceID = [:]
             }
             processedSourceIDs = []
             conversionErrorMessage = nil
@@ -125,16 +135,26 @@ extension ContentViewModel {
             itemProgressByBatchIndex = [:]
         }
 
-        mutating func appendConvertedOutput(_ outputURL: URL, sourceID: String) {
+        mutating func appendConvertedOutput(
+            _ outputURL: URL,
+            sourceID: String,
+            outputSizeBytes: Int64? = nil
+        ) {
             convertedURL = outputURL
             convertedURLs.append(outputURL)
             convertedOutputURLsBySourceID[sourceID] = outputURL
+            if let outputSizeBytes {
+                convertedOutputSizesBySourceID[sourceID] = outputSizeBytes
+            } else {
+                convertedOutputSizesBySourceID.removeValue(forKey: sourceID)
+            }
         }
 
         mutating func resetConversionOutputs() {
             convertedURL = nil
             convertedURLs = []
             convertedOutputURLsBySourceID = [:]
+            convertedOutputSizesBySourceID = [:]
             processedSourceIDs = []
             conversionErrorMessage = nil
         }
@@ -244,11 +264,13 @@ extension ContentViewModel {
         let convertedURL: ReferenceWritableKeyPath<ContentViewModel, URL?>
         let convertedURLs: ReferenceWritableKeyPath<ContentViewModel, [URL]>
         let convertedOutputURLsBySourceID: ReferenceWritableKeyPath<ContentViewModel, [String: URL]>
+        let convertedOutputSizesBySourceID: ReferenceWritableKeyPath<ContentViewModel, [String: Int64]>
         let processedSourceIDs: ReferenceWritableKeyPath<ContentViewModel, Set<String>>
         let conversionErrorMessage: ReferenceWritableKeyPath<ContentViewModel, String?>
         let compatibilityErrorMessage: ReferenceWritableKeyPath<ContentViewModel, String?>
         let compatibilityWarningMessage: ReferenceWritableKeyPath<ContentViewModel, String?>
         let isAnalyzing: ReferenceWritableKeyPath<ContentViewModel, Bool>
+        let isCheckingPreflight: ReferenceWritableKeyPath<ContentViewModel, Bool>
         let isConverting: ReferenceWritableKeyPath<ContentViewModel, Bool>
         let progress: ReferenceWritableKeyPath<ContentViewModel, Double>
         let currentBatchIndex: ReferenceWritableKeyPath<ContentViewModel, Int>
@@ -272,11 +294,13 @@ extension ContentViewModel {
         convertedURL: \.videoRuntimeState.media.convertedURL,
         convertedURLs: \.videoRuntimeState.media.convertedURLs,
         convertedOutputURLsBySourceID: \.videoRuntimeState.media.convertedOutputURLsBySourceID,
+        convertedOutputSizesBySourceID: \.videoRuntimeState.media.convertedOutputSizesBySourceID,
         processedSourceIDs: \.videoRuntimeState.media.processedSourceIDs,
         conversionErrorMessage: \.videoRuntimeState.media.conversionErrorMessage,
         compatibilityErrorMessage: \.videoRuntimeState.media.sourceCompatibilityErrorMessage,
         compatibilityWarningMessage: \.videoRuntimeState.media.sourceCompatibilityWarningMessage,
         isAnalyzing: \.videoRuntimeState.media.isAnalyzingSource,
+        isCheckingPreflight: \.videoRuntimeState.media.isCheckingPreflight,
         isConverting: \.videoRuntimeState.media.isConverting,
         progress: \.videoRuntimeState.media.conversionProgress,
         currentBatchIndex: \.videoRuntimeState.media.currentBatchIndex,
@@ -292,11 +316,13 @@ extension ContentViewModel {
         convertedURL: \.imageRuntimeState.media.convertedURL,
         convertedURLs: \.imageRuntimeState.media.convertedURLs,
         convertedOutputURLsBySourceID: \.imageRuntimeState.media.convertedOutputURLsBySourceID,
+        convertedOutputSizesBySourceID: \.imageRuntimeState.media.convertedOutputSizesBySourceID,
         processedSourceIDs: \.imageRuntimeState.media.processedSourceIDs,
         conversionErrorMessage: \.imageRuntimeState.media.conversionErrorMessage,
         compatibilityErrorMessage: \.imageRuntimeState.media.sourceCompatibilityErrorMessage,
         compatibilityWarningMessage: \.imageRuntimeState.media.sourceCompatibilityWarningMessage,
         isAnalyzing: \.imageRuntimeState.media.isAnalyzingSource,
+        isCheckingPreflight: \.imageRuntimeState.media.isCheckingPreflight,
         isConverting: \.imageRuntimeState.media.isConverting,
         progress: \.imageRuntimeState.media.conversionProgress,
         currentBatchIndex: \.imageRuntimeState.media.currentBatchIndex,
@@ -312,11 +338,13 @@ extension ContentViewModel {
         convertedURL: \.audioRuntimeState.media.convertedURL,
         convertedURLs: \.audioRuntimeState.media.convertedURLs,
         convertedOutputURLsBySourceID: \.audioRuntimeState.media.convertedOutputURLsBySourceID,
+        convertedOutputSizesBySourceID: \.audioRuntimeState.media.convertedOutputSizesBySourceID,
         processedSourceIDs: \.audioRuntimeState.media.processedSourceIDs,
         conversionErrorMessage: \.audioRuntimeState.media.conversionErrorMessage,
         compatibilityErrorMessage: \.audioRuntimeState.media.sourceCompatibilityErrorMessage,
         compatibilityWarningMessage: \.audioRuntimeState.media.sourceCompatibilityWarningMessage,
         isAnalyzing: \.audioRuntimeState.media.isAnalyzingSource,
+        isCheckingPreflight: \.audioRuntimeState.media.isCheckingPreflight,
         isConverting: \.audioRuntimeState.media.isConverting,
         progress: \.audioRuntimeState.media.conversionProgress,
         currentBatchIndex: \.audioRuntimeState.media.currentBatchIndex,

@@ -25,6 +25,7 @@ struct IPadFileSelectionList: View {
     @Binding var draggedSelectedFileURL: URL?
     let thumbnailProvider: any ThumbnailProvider
     let onReorder: (_ draggedURL: URL, _ targetURL: URL) -> Void
+    let onRemove: (_ url: URL) -> Void
 
     var body: some View {
         let rowDescriptors = makeRowDescriptors()
@@ -40,8 +41,25 @@ struct IPadFileSelectionList: View {
                         url: row.url,
                         order: row.order,
                         rowStatus: row.rowStatus,
-                        thumbnailProvider: thumbnailProvider
+                        thumbnailProvider: thumbnailProvider,
+                        canRemove: !state.isConverting,
+                        onRemove: {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                onRemove(row.url)
+                            }
+                        }
                     )
+                    .contextMenu {
+                        if !state.isConverting {
+                            Button(role: .destructive) {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                    onRemove(row.url)
+                                }
+                            } label: {
+                                Label("Remove File", systemImage: "trash")
+                            }
+                        }
+                    }
                     .onDrag {
                         guard !state.isConverting else {
                             return NSItemProvider()

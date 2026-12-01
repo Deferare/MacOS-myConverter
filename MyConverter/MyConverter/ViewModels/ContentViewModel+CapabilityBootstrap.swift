@@ -25,9 +25,13 @@ extension ContentViewModel {
             message: pendingKindsDescription(for: pendingKinds)
         )
 
+        let runtimeProvider = services.ffmpegRuntimeProvider
         taskState.capabilityBootstrapTask = Task { [weak self] in
             guard let self else { return }
-            let warmed = await warmDefaultCapabilities(for: pendingKinds)
+            let warmed = await warmDefaultCapabilities(
+                for: pendingKinds,
+                runtimeProvider: runtimeProvider
+            )
 
             guard !Task.isCancelled else { return }
             applyWarmedDefaultCapabilitiesIfNeeded(warmed)
@@ -59,7 +63,7 @@ extension ContentViewModel.MediaKind {
 extension ContentViewModel.MediaKind {
     private struct CapabilityBootstrapBehavior: Sendable {
         let applyPlaceholderCapabilities: @MainActor @Sendable (ContentViewModel) -> Void
-        let warmedDefaultCapability: @Sendable () -> ContentViewModel.WarmedDefaultCapability
+        let warmedDefaultCapability: @Sendable (any FFmpegRuntimeProviding) -> ContentViewModel.WarmedDefaultCapability
     }
 
     nonisolated private static let capabilityBootstrapBehaviorByKind: [Self: CapabilityBootstrapBehavior] = [
@@ -71,8 +75,10 @@ extension ContentViewModel.MediaKind {
                 )
                 Self.video.applyPlaceholderCodecOptions(to: viewModel)
             },
-            warmedDefaultCapability: {
-                let warmedFormats = VideoConversionEngine.defaultOutputFormats()
+            warmedDefaultCapability: { runtimeProvider in
+                let warmedFormats = VideoConversionEngine.defaultOutputFormats(
+                    runtimeProvider: runtimeProvider
+                )
                 return ContentViewModel.WarmedDefaultCapability { viewModel in
                     Self.video.applyWarmedOutputFormatsIfIdle(
                         warmedFormats,
@@ -92,8 +98,10 @@ extension ContentViewModel.MediaKind {
                     using: ContentViewModel.imageOutputFormatDescriptor
                 )
             },
-            warmedDefaultCapability: {
-                let warmedFormats = ImageConversionEngine.defaultOutputFormats()
+            warmedDefaultCapability: { runtimeProvider in
+                let warmedFormats = ImageConversionEngine.defaultOutputFormats(
+                    using: runtimeProvider.makeRuntime()
+                )
                 return ContentViewModel.WarmedDefaultCapability { viewModel in
                     Self.image.applyWarmedOutputFormatsIfIdle(
                         warmedFormats,
@@ -111,8 +119,10 @@ extension ContentViewModel.MediaKind {
                 )
                 Self.audio.applyPlaceholderCodecOptions(to: viewModel)
             },
-            warmedDefaultCapability: {
-                let warmedFormats = VideoConversionEngine.defaultAudioOutputFormats()
+            warmedDefaultCapability: { runtimeProvider in
+                let warmedFormats = VideoConversionEngine.defaultAudioOutputFormats(
+                    runtimeProvider: runtimeProvider
+                )
                 return ContentViewModel.WarmedDefaultCapability { viewModel in
                     Self.audio.applyWarmedOutputFormatsIfIdle(
                         warmedFormats,
@@ -153,8 +163,10 @@ extension ContentViewModel.MediaKind {
         )
     }
 
-    nonisolated func warmedDefaultCapability() -> ContentViewModel.WarmedDefaultCapability {
-        capabilityBootstrapBehavior.warmedDefaultCapability()
+    nonisolated func warmedDefaultCapability(
+        runtimeProvider: any FFmpegRuntimeProviding
+    ) -> ContentViewModel.WarmedDefaultCapability {
+        capabilityBootstrapBehavior.warmedDefaultCapability(runtimeProvider)
     }
 }
 
@@ -177,7 +189,8 @@ extension ContentViewModel {
     }
 
     func warmDefaultCapabilities(
-        for kinds: [MediaKind]
+        for kinds: [MediaKind],
+        runtimeProvider: any FFmpegRuntimeProviding
     ) async -> [WarmedDefaultCapability] {
         await detachedTaskValue(priority: .userInitiated) {
             await withTaskGroup(
@@ -186,7 +199,7 @@ extension ContentViewModel {
             ) { group in
                 for kind in kinds {
                     group.addTask {
-                        kind.warmedDefaultCapability()
+                        kind.warmedDefaultCapability(runtimeProvider: runtimeProvider)
                     }
                 }
 

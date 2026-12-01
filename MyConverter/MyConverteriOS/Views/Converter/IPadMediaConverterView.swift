@@ -61,7 +61,7 @@ struct IPadMediaConverterView: View {
                     if kind.isConverting(in: viewModel) {
                         kind.cancelConversion(in: viewModel)
                     } else {
-                        kind.startConversion(in: viewModel)
+                        handleStartConversionTap()
                     }
                 },
                 importControl: {
@@ -76,6 +76,44 @@ struct IPadMediaConverterView: View {
             )
         }
         .tint(kind.liquidGlassTint)
+    }
+
+    private func handleStartConversionTap() {
+        guard !kind.isCheckingPreflight(in: viewModel) else { return }
+        guard kind == .video,
+              viewModel.videoOptionsState.selectedResolution == .original,
+              let outputSettings = try? viewModel.buildVideoOutputSettings() else {
+            viewModel.videoBatchExceeds4KOnOriginal = false
+            kind.startConversion(in: viewModel)
+            return
+        }
+
+        let urls = renderState.selectedFileListState.selectedURLs
+        let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
+        kind.runPreflightCheck(in: viewModel) {
+            let hasOversizedVideo = await VideoConversionEngine.anyVideoExceeds4K(urls: urls)
+            let requires4KDownscale = hasOversizedVideo
+                ? await VideoConversionEngine.anyVideoRequires4KDownscaleForIOSHardwareEncoder(
+                    urls: urls,
+                    outputSettings: outputSettings
+                )
+                : false
+            guard !Task.isCancelled else { return }
+            let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+                .map(viewModel.sourceIdentifier(for:))
+            guard currentSourceIDs == expectedSourceIDs,
+                  !currentSourceIDs.isEmpty,
+                  viewModel.videoOptionsState.selectedResolution == .original else {
+                return
+            }
+            if requires4KDownscale {
+                viewModel.videoBatchExceeds4KOnOriginal = false
+                viewModel.enqueueAlert(.ios4KDownscalePrompt())
+            } else {
+                viewModel.videoBatchExceeds4KOnOriginal = hasOversizedVideo
+                kind.startConversion(in: viewModel)
+            }
+        }
     }
 
     private var emptyInputSection: some View {
@@ -114,10 +152,13 @@ struct IPadMediaConverterView: View {
                 .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : panelBorderColor, lineWidth: isDropTargeted ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
-        .dropDestination(for: URL.self) { urls, _ in
-            guard !renderState.screenState.isConverting else { return false }
-            return kind.handleDroppedURLs(urls, in: viewModel)
+        .dropDestination(for: IPadPhotoLibraryImporter.ImportedMediaFile.self) { items, _ in
+            handleDroppedItems(items)
         } isTargeted: { targeted in
+            guard draggedSelectedFileURL == nil else {
+                isDropTargeted = false
+                return
+            }
             isDropTargeted = targeted
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.78), value: isDropTargeted)
@@ -146,6 +187,9 @@ struct IPadMediaConverterView: View {
             thumbnailProvider: viewModel.services.thumbnailProvider,
             onReorder: { draggedURL, targetURL in
                 kind.moveSelectedSource(from: draggedURL, to: targetURL, in: viewModel)
+            },
+            onRemove: { url in
+                kind.removeSelectedSource(url, in: viewModel)
             }
         )
         .padding(IPadMediaConverterStyle.panelPadding)
@@ -155,11 +199,42 @@ struct IPadMediaConverterView: View {
                 .stroke(isDropTargeted ? kind.liquidGlassTint.opacity(0.45) : panelBorderColor, lineWidth: isDropTargeted ? 2 : 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
-        .dropDestination(for: URL.self) { urls, _ in
-            guard !renderState.screenState.isConverting else { return false }
-            return kind.handleDroppedURLs(urls, in: viewModel)
+        .dropDestination(for: IPadPhotoLibraryImporter.ImportedMediaFile.self) { items, _ in
+            handleDroppedItems(items)
         } isTargeted: { targeted in
+            guard draggedSelectedFileURL == nil else {
+                isDropTargeted = false
+                return
+            }
             isDropTargeted = targeted
+        }
+    }
+
+    private func handleDroppedItems(_ items: [IPadPhotoLibraryImporter.ImportedMediaFile]) -> Bool {
+        let urls = items.map(\.url)
+        guard !renderState.screenState.isConverting, draggedSelectedFileURL == nil else {
+            cleanupUnretainedManagedImports(from: urls)
+            return false
+        }
+
+        let handled = kind.handleDroppedURLs(urls, in: viewModel)
+        cleanupUnretainedManagedImports(from: urls)
+        return handled
+    }
+
+    private func cleanupUnretainedManagedImports(from urls: [URL]) {
+        let retainedPaths = Set(
+            kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+                .map { $0.standardizedFileURL.path(percentEncoded: false) }
+        )
+        for url in urls {
+            let path = url.standardizedFileURL.path(percentEncoded: false)
+            let prefix = path.hasSuffix("/") ? path : path + "/"
+            let isRetained = retainedPaths.contains(path)
+                || retainedPaths.contains(where: { $0.hasPrefix(prefix) })
+            if !isRetained {
+                ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+            }
         }
     }
 

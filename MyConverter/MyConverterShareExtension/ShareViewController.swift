@@ -84,8 +84,10 @@ final class ShareViewController: UIViewController {
             return
         }
 
-        openHostApp(with: openURL)
-        try? await Task.sleep(for: .milliseconds(150))
+        let didOpenHostApp = await openHostApp(with: openURL)
+        if !didOpenHostApp {
+            try? FileManager.default.removeItem(at: batchDirectory)
+        }
         finishExtension()
     }
 
@@ -138,6 +140,12 @@ final class ShareViewController: UIViewController {
                     continuation.resume(returning: false)
                     return
                 }
+                let didStartAccess = inPlace ? sourceURL.startAccessingSecurityScopedResource() : false
+                defer {
+                    if didStartAccess {
+                        sourceURL.stopAccessingSecurityScopedResource()
+                    }
+                }
                 let destinationURL = Self.makeDestinationURL(
                     sourceURL: sourceURL,
                     suggestedName: suggestedName,
@@ -145,16 +153,14 @@ final class ShareViewController: UIViewController {
                     index: index,
                     batchDirectory: batchDirectory
                 )
-                let didStartAccess = inPlace ? sourceURL.startAccessingSecurityScopedResource() : false
-                defer {
-                    if didStartAccess {
-                        sourceURL.stopAccessingSecurityScopedResource()
-                    }
-                }
                 do {
+                    if FileManager.default.fileExists(atPath: destinationURL.path(percentEncoded: false)) {
+                        try? FileManager.default.removeItem(at: destinationURL)
+                    }
                     try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
                     continuation.resume(returning: true)
                 } catch {
+                    try? FileManager.default.removeItem(at: destinationURL)
                     continuation.resume(returning: false)
                 }
             }
@@ -171,6 +177,8 @@ final class ShareViewController: UIViewController {
         }
     }
 
+    private nonisolated static let maximumFilenameComponentBytes = 200
+
     private nonisolated static func makeDestinationURL(
         sourceURL: URL,
         suggestedName: String?,
@@ -178,31 +186,98 @@ final class ShareViewController: UIViewController {
         index: Int,
         batchDirectory: URL
     ) -> URL {
+        let resourceValues = try? sourceURL.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        let isPackage = resourceValues?.isPackage == true
+        let isDirectory = (resourceValues?.isDirectory ?? sourceURL.hasDirectoryPath) && !isPackage
+        let prefix = String(format: "%03d_", index)
+
+        if isDirectory {
+            let folderSource: String
+            if let rawSuggested = suggestedName?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawSuggested.isEmpty {
+                folderSource = URL(filePath: rawSuggested, directoryHint: .isDirectory).lastPathComponent
+            } else {
+                folderSource = sourceURL.lastPathComponent
+            }
+            let sanitizedFolder = folderSource
+                .replacingOccurrences(of: "/", with: "_")
+                .replacingOccurrences(of: ":", with: "_")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let baseFolder = sanitizedFolder.isEmpty ? "shared_\(index + 1)" : sanitizedFolder
+            let maxFolderBytes = max(32, maximumFilenameComponentBytes - prefix.utf8.count)
+            let boundedFolder = boundedUTF8Stem(baseFolder, maxBytes: maxFolderBytes)
+            return batchDirectory.appending(path: "\(prefix)\(boundedFolder)", directoryHint: .isDirectory)
+        }
+
         let rawExt = sourceURL.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
         let ext = rawExt.isEmpty
             ? (UTType(typeIdentifier)?.preferredFilenameExtension ?? "bin")
             : rawExt
-        let stemSource = suggestedName ?? sourceURL.deletingPathExtension().lastPathComponent
+        let stemSource: String
+        if let rawSuggested = suggestedName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawSuggested.isEmpty {
+            let suggestedURL = URL(filePath: rawSuggested, directoryHint: .notDirectory)
+            let suggestedExt = suggestedURL.pathExtension
+            if !suggestedExt.isEmpty,
+               suggestedExt.caseInsensitiveCompare(ext) == .orderedSame || UTType(filenameExtension: suggestedExt) != nil {
+                stemSource = suggestedURL.deletingPathExtension().lastPathComponent
+            } else {
+                stemSource = rawSuggested
+            }
+        } else {
+            stemSource = sourceURL.deletingPathExtension().lastPathComponent
+        }
         let sanitizedStem = stemSource
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: ":", with: "_")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let stem = sanitizedStem.isEmpty ? "shared_\(index + 1)" : sanitizedStem
-        let prefix = String(format: "%03d_", index)
-        let filename = "\(prefix)\(stem).\(ext)"
+        let reservedBytes = prefix.utf8.count + ext.utf8.count + 1
+        let maxStemBytes = max(32, maximumFilenameComponentBytes - reservedBytes)
+        let boundedStem = boundedUTF8Stem(stem, maxBytes: maxStemBytes)
+        let filename = "\(prefix)\(boundedStem).\(ext)"
         return batchDirectory.appending(path: filename, directoryHint: .notDirectory)
     }
 
+    private nonisolated static func boundedUTF8Stem(_ stem: String, maxBytes: Int) -> String {
+        guard stem.utf8.count > maxBytes else { return stem }
+
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        let prime: UInt64 = 1_099_511_628_211
+        for byte in stem.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= prime
+        }
+        let suffix = "-\(String(hash, radix: 16, uppercase: false))"
+        let prefixBudget = max(16, maxBytes - suffix.utf8.count)
+
+        var utf8Count = 0
+        var endIndex = stem.startIndex
+        for character in stem {
+            let charBytes = String(character).utf8.count
+            if utf8Count + charBytes > prefixBudget {
+                break
+            }
+            utf8Count += charBytes
+            endIndex = stem.index(after: endIndex)
+        }
+        return "\(stem[..<endIndex])\(suffix)"
+    }
+
     @MainActor
-    private func openHostApp(with url: URL) {
+    private func openHostApp(with url: URL) async -> Bool {
         var responder: UIResponder? = self
         while let current = responder {
             if let application = current as? UIApplication {
-                application.open(url, options: [:], completionHandler: nil)
-                return
+                return await withCheckedContinuation { continuation in
+                    application.open(url, options: [:]) { success in
+                        continuation.resume(returning: success)
+                    }
+                }
             }
             responder = current.next
         }
+        return false
     }
 
     @MainActor

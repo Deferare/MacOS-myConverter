@@ -90,7 +90,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
         let tempRoot = FileManager.default.temporaryDirectory
             .resolvingSymlinksInPath()
             .standardizedFileURL
-            .path
+            .path(percentEncoded: false)
         if standardized == tempRoot || standardized.hasPrefix(tempRoot + "/") {
             return nil
         }

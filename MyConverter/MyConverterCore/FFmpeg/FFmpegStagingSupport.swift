@@ -25,6 +25,7 @@ enum FFmpegStagingSupport {
         nonisolated let group: DispatchGroup
         nonisolated(unsafe) var result: Result<StagedInputLease, Error>?
         nonisolated(unsafe) var waiterCount = 0
+        nonisolated(unsafe) var asyncWaiters: [UUID: CheckedContinuation<StagedInputLease, Error>] = [:]
 
         nonisolated init() {
             group = DispatchGroup()
@@ -217,23 +218,40 @@ extension FFmpegStagingSupport {
         cacheKey _: String,
         sourceURL: URL
     ) async throws -> StagedInputLease {
-        try await withCheckedThrowingContinuation { continuation in
-            inFlight.group.notify(queue: DispatchQueue.global(qos: .userInitiated)) {
-                let resolvedResult: Result<StagedInputLease, Error>? = leaseStore.withLock { _ in
-                    inFlight.result
+        let waiterID = UUID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let immediateOutcome: Result<StagedInputLease, Error>? = leaseStore.withLock { _ in
+                    if let resolvedResult = inFlight.result {
+                        return resolvedResult
+                    }
+                    if Task.isCancelled {
+                        inFlight.waiterCount = max(0, inFlight.waiterCount - 1)
+                        return .failure(CancellationError())
+                    }
+                    inFlight.asyncWaiters[waiterID] = continuation
+                    return nil
                 }
-                if let resolvedResult {
-                    switch resolvedResult {
+
+                if let immediateOutcome {
+                    switch immediateOutcome {
                     case .success(let lease):
                         PerformanceSignpost.event("FFmpegStageReuse", message: sourceURL.lastPathComponent)
                         continuation.resume(returning: lease)
                     case .failure(let error):
                         continuation.resume(throwing: error)
                     }
-                } else {
-                    continuation.resume(throwing: makeInFlightResolutionError(for: sourceURL))
                 }
             }
+        } onCancel: {
+            let cancelledContinuation: CheckedContinuation<StagedInputLease, Error>? = leaseStore.withLock { _ in
+                guard let continuation = inFlight.asyncWaiters.removeValue(forKey: waiterID) else {
+                    return nil
+                }
+                inFlight.waiterCount = max(0, inFlight.waiterCount - 1)
+                return continuation
+            }
+            cancelledContinuation?.resume(throwing: CancellationError())
         }
     }
 
@@ -287,7 +305,7 @@ extension FFmpegStagingSupport {
             PerformanceSignpost.end("FFmpegStageInput", token: token, message: "failed")
         }
 
-        leaseStore.withLock { store in
+        let pendingAsyncWaiters: [CheckedContinuation<StagedInputLease, Error>] = leaseStore.withLock { store in
             if case let .success(lease) = result {
                 store.activeLeases[cacheKey] = ActiveLease(
                     lease: lease,
@@ -296,8 +314,21 @@ extension FFmpegStagingSupport {
                 )
             }
             inFlight.result = result
+            let waiters = Array(inFlight.asyncWaiters.values)
+            inFlight.asyncWaiters.removeAll()
             store.inFlightLeases[cacheKey] = nil
             inFlight.group.leave()
+            return waiters
+        }
+
+        for continuation in pendingAsyncWaiters {
+            switch result {
+            case .success(let lease):
+                PerformanceSignpost.event("FFmpegStageReuse", message: inputURL.lastPathComponent)
+                continuation.resume(returning: lease)
+            case .failure(let error):
+                continuation.resume(throwing: error)
+            }
         }
 
         switch result {

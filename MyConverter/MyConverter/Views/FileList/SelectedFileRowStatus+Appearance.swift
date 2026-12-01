@@ -6,6 +6,29 @@ struct SelectedFileRowStatusAppearance {
     let color: Color
 }
 
+struct ExactLinearProgressViewStyle: ProgressViewStyle {
+    var tint: Color
+    var trackColor: Color = Color.primary.opacity(0.12)
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fraction = min(max(configuration.fractionCompleted ?? 0, 0), 1)
+
+        GeometryReader { proxy in
+            let fillWidth = proxy.size.width * fraction
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(trackColor)
+
+                Capsule()
+                    .fill(tint)
+                    .frame(width: fillWidth)
+            }
+            .clipShape(Capsule())
+        }
+    }
+}
+
 extension ContentViewModel.SelectedFileListState.RowStatus {
     private enum Kind: Hashable {
         case pending
@@ -87,11 +110,19 @@ extension ContentViewModel.SelectedFileListState.RowStatus {
     }
 
     var completedOutputURL: URL? {
-        guard case .completed(let outputURL) = self else {
+        guard case .completed(let outputURL, _) = self else {
             return nil
         }
 
         return outputURL
+    }
+
+    var completedOutputSizeBytes: Int64? {
+        guard case .completed(_, let outputSizeBytes) = self else {
+            return nil
+        }
+
+        return outputSizeBytes
     }
 
     var statusAppearance: SelectedFileRowStatusAppearance {

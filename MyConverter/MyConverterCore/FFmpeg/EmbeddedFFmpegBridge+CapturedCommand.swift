@@ -2,27 +2,62 @@
 import Darwin
 import FFmpegSupport
 import Foundation
+import Synchronization
 
 extension EmbeddedFFmpegBridge {
-    private final class CapturedOutputState: @unchecked Sendable {
-        nonisolated(unsafe) var accumulated = Data()
-        nonisolated(unsafe) var lineBuffer = Data()
-        nonisolated let finishedLock = NSLock()
-        nonisolated(unsafe) var didFFmpegFinish = false
+    private final class CapturedOutputState: Sendable {
+        private struct BufferState: Sendable {
+            var accumulated = Data()
+            var lineBuffer = Data()
+            var didFFmpegFinish = false
+        }
+
+        nonisolated private let mutex = Mutex(BufferState())
 
         nonisolated init() {}
 
         nonisolated func markFFmpegFinished() {
-            finishedLock.lock()
-            didFFmpegFinish = true
-            finishedLock.unlock()
+            mutex.withLock { $0.didFFmpegFinish = true }
         }
 
         nonisolated var isFFmpegFinished: Bool {
-            finishedLock.lock()
-            let value = didFFmpegFinish
-            finishedLock.unlock()
-            return value
+            mutex.withLock { $0.didFFmpegFinish }
+        }
+
+        nonisolated func appendChunk(
+            _ chunk: Data,
+            maximumRetainedBytes: Int,
+            collectLines: Bool,
+            maximumLineBytes: Int
+        ) -> [String] {
+            mutex.withLock { state in
+                EmbeddedFFmpegBridge.appendBounded(
+                    &state.accumulated,
+                    chunk: chunk,
+                    maximumBytes: maximumRetainedBytes
+                )
+                guard collectLines else { return [] }
+                EmbeddedFFmpegBridge.appendBounded(
+                    &state.lineBuffer,
+                    chunk: chunk,
+                    maximumBytes: maximumLineBytes
+                )
+                return EmbeddedFFmpegBridge.consumeCompleteLines(from: &state.lineBuffer)
+            }
+        }
+
+        nonisolated func drainTrailingLine() -> String? {
+            mutex.withLock { state in
+                guard !state.lineBuffer.isEmpty else { return nil }
+                let trailingLine = String(decoding: state.lineBuffer, as: UTF8.self)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                state.lineBuffer.removeAll(keepingCapacity: false)
+                return trailingLine.isEmpty ? nil : trailingLine
+            }
+        }
+
+        nonisolated func snapshotAccumulated() -> Data {
+            mutex.withLock { $0.accumulated }
         }
     }
 
@@ -149,18 +184,14 @@ extension EmbeddedFFmpegBridge {
                 let bytesRead = read(readDescriptor, &buffer, buffer.count)
                 if bytesRead > 0 {
                     let data = Data(buffer.prefix(Int(bytesRead)))
-                    appendBounded(
-                        &outputState.accumulated,
-                        chunk: data,
-                        maximumBytes: maximumRetainedOutputBytes
+                    let shouldCollectLines = outputLineHandler != nil && !isExecutionCancelled(executionID)
+                    let lines = outputState.appendChunk(
+                        data,
+                        maximumRetainedBytes: maximumRetainedOutputBytes,
+                        collectLines: shouldCollectLines,
+                        maximumLineBytes: maximumLineBufferBytes
                     )
-                    if let outputLineHandler, !isExecutionCancelled(executionID) {
-                        appendBounded(
-                            &outputState.lineBuffer,
-                            chunk: data,
-                            maximumBytes: maximumLineBufferBytes
-                        )
-                        let lines = consumeCompleteLines(from: &outputState.lineBuffer)
+                    if let outputLineHandler {
                         for line in lines {
                             outputLineHandler(line)
                         }
@@ -175,12 +206,8 @@ extension EmbeddedFFmpegBridge {
 
             if let outputLineHandler,
                !isExecutionCancelled(executionID),
-               !outputState.lineBuffer.isEmpty {
-                let trailingLine = String(decoding: outputState.lineBuffer, as: UTF8.self)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trailingLine.isEmpty {
-                    outputLineHandler(trailingLine)
-                }
+               let trailingLine = outputState.drainTrailingLine() {
+                outputLineHandler(trailingLine)
             }
         }
 
@@ -249,7 +276,7 @@ extension EmbeddedFFmpegBridge {
 
         return FFmpegCommandResult(
             terminationStatus: Int32(status),
-            output: String(decoding: outputState.accumulated, as: UTF8.self)
+            output: String(decoding: outputState.snapshotAccumulated(), as: UTF8.self)
         )
     }
 }

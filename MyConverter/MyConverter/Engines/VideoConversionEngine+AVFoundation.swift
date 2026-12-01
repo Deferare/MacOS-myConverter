@@ -43,7 +43,15 @@ extension VideoConversionEngine {
     nonisolated static func loadPlayableAssetSummary(
         _ asset: AVURLAsset
     ) async throws -> (durationSeconds: Double?, tracks: [AVAssetTrack]) {
-        let (isPlayable, duration, tracks) = try await asset.load(.isPlayable, .duration, .tracks)
+        let (hasProtectedContent, isPlayable, duration, tracks) = try await asset.load(
+            .hasProtectedContent,
+            .isPlayable,
+            .duration,
+            .tracks
+        )
+        if hasProtectedContent {
+            throw ConversionError.drmProtected
+        }
         guard isPlayable else {
             throw ConversionError.unreadableAsset
         }
@@ -78,29 +86,41 @@ extension VideoConversionEngine {
     }
 
     nonisolated private static func assetTrackProbeCacheKey(for inputURL: URL) -> String {
-        OutputPathUtilities.fileFingerprint(for: inputURL)
+        SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
     }
 
     nonisolated private static func loadAssetTrackProbe(for inputURL: URL) async -> AssetTrackProbe {
-        let asset = AVURLAsset(url: inputURL)
+        await SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            let asset = AVURLAsset(url: inputURL)
 
-        do {
-            let (durationSeconds, tracks) = try await loadPlayableAssetSummary(asset)
-            let hasVideoTrack = tracks.contains { $0.mediaType == .video }
-            let hasAudioTrack = tracks.contains { $0.mediaType == .audio }
-            return AssetTrackProbe(
-                isReadable: true,
-                hasVideoTrack: hasVideoTrack,
-                hasAudioTrack: hasAudioTrack,
-                durationSeconds: durationSeconds
-            )
-        } catch {
-            return AssetTrackProbe(
-                isReadable: false,
-                hasVideoTrack: false,
-                hasAudioTrack: false,
-                durationSeconds: nil
-            )
+            do {
+                let (durationSeconds, tracks) = try await loadPlayableAssetSummary(asset)
+                let hasVideoTrack = tracks.contains { $0.mediaType == .video }
+                let hasAudioTrack = tracks.contains { $0.mediaType == .audio }
+                return AssetTrackProbe(
+                    isReadable: true,
+                    hasVideoTrack: hasVideoTrack,
+                    hasAudioTrack: hasAudioTrack,
+                    durationSeconds: durationSeconds
+                )
+            } catch ConversionError.drmProtected {
+                return AssetTrackProbe(
+                    isReadable: false,
+                    hasVideoTrack: false,
+                    hasAudioTrack: false,
+                    durationSeconds: nil,
+                    isDRMProtected: true
+                )
+            } catch {
+                return AssetTrackProbe(
+                    isReadable: false,
+                    hasVideoTrack: false,
+                    hasAudioTrack: false,
+                    durationSeconds: nil
+                )
+            }
         }
     }
 }
@@ -265,7 +285,10 @@ extension VideoConversionEngine {
         outputFileType: AVFileType
     ) -> String {
         let presetKey = preferredPresets.joined(separator: ",")
-        return "\(OutputPathUtilities.fileFingerprint(for: inputURL))|\(outputFileType.rawValue)|\(presetKey)"
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
+        return "\(fingerprint)|\(outputFileType.rawValue)|\(presetKey)"
     }
 }
 

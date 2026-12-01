@@ -177,7 +177,9 @@ enum ImageConversionCoreSupport {
 
         // Perform Lanczos 5x5 resampling in 16-bit linear light when resizing to avoid gamma darkening
         // and chroma shift along high-contrast edges, then convert back to the working color space.
-        if (image.width != width || image.height != height),
+        // Skip 16-bit linear light when capToEightBit is enabled (e.g. 8-bit formats or iOS 50MP+ OOM guard).
+        if !capToEightBit,
+           (image.width != width || image.height != height),
            let linearSpace = linearWorkingColorSpace(for: colorSpace),
            let linearScaled = performVImageLanczosScale(
                image,
@@ -378,9 +380,10 @@ enum ImageConversionCoreSupport {
         index: Int = 0,
         to destination: CGImageDestination,
         targetFormatID: String,
-        didChangeOrientation: Bool
+        didChangeOrientation: Bool,
+        didResize: Bool = false
     ) {
-        guard !didChangeOrientation else { return }
+        guard !didChangeOrientation && !didResize else { return }
         guard gainMapCapableFormatIDs.contains(targetFormatID.lowercased()) else { return }
 
         let gainMapAuxiliaryTypes: [CFString] = [
@@ -401,15 +404,13 @@ enum ImageConversionCoreSupport {
         sourceHasAlpha: Bool
     ) -> String {
         let codec = selectedCodec?.lowercased() ?? ""
-        if sourceHasAlpha && codec == "libaom-av1" {
-            return "yuva420p"
-        }
         let tenBitCapableCodecs: Set<String> = [
             "libaom-av1",
             "libsvtav1",
             "librav1e",
             "libx265"
         ]
+        // Single-stream AV1/HEVC encoders (including libaom-av1) do not accept yuva420p directly.
         if !sourceHasAlpha && qualityPercent >= 90 && tenBitCapableCodecs.contains(codec) {
             return "yuv420p10le"
         }

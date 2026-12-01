@@ -24,11 +24,11 @@ extension ContentViewModel.MediaKind {
 
                     return (sourceURL, prepared.preparedSourceContext.sourceCapabilities)
                 },
-                fetchCapabilities: {
+                fetchCapabilities: { [runtimeProvider = viewModel.services.ffmpegRuntimeProvider] in
                     await VideoConversionEngine.sourceCapabilities(
                         for: $0,
                         stagedInputLease: nil,
-                        runtimeProvider: DefaultFFmpegRuntimeProvider()
+                        runtimeProvider: runtimeProvider
                     )
                 },
                 availableFormats: { $0.availableOutputFormats },
@@ -36,7 +36,7 @@ extension ContentViewModel.MediaKind {
                 errorMessage: { $0.errorMessage },
                 formatNormalizedID: { $0.normalizedID },
                 deduplicatedAndSorted: { VideoFormatOption.deduplicatedAndSorted($0) },
-                noCommonFormatsMessage: "No common output container is available for the selected files.",
+                noCommonFormatsMessage: String(localized: "No common output container is available for the selected files."),
                 onFormatsResolved: { [weak viewModel] resolvedFormats in
                     guard let viewModel else { return }
                     let pendingStoredID = viewModel.settingsState.pendingStoredSettingsSourceIDByKind[.video]
@@ -78,10 +78,10 @@ extension ContentViewModel.MediaKind {
                 in: viewModel,
                 urls: urls,
                 formatDescriptor: ContentViewModel.imageOutputFormatDescriptor,
-                fetchCapabilities: {
+                fetchCapabilities: { [runtimeProvider = viewModel.services.ffmpegRuntimeProvider] in
                     await ImageConversionEngine.sourceCapabilities(
                         for: $0,
-                        runtimeProvider: DefaultFFmpegRuntimeProvider()
+                        runtimeProvider: runtimeProvider
                     )
                 },
                 availableFormats: { $0.availableOutputFormats },
@@ -89,7 +89,7 @@ extension ContentViewModel.MediaKind {
                 errorMessage: { $0.errorMessage },
                 formatNormalizedID: { $0.normalizedID },
                 deduplicatedAndSorted: { ImageFormatOption.deduplicatedAndSorted($0) },
-                noCommonFormatsMessage: "No common output format is available for the selected files.",
+                noCommonFormatsMessage: String(localized: "No common output format is available for the selected files."),
                 onCapability: { [weak viewModel] source, capabilities in
                     if capabilities.frameCount > 1 {
                         anySourceIsAnimated = true
@@ -142,13 +142,18 @@ extension ContentViewModel.MediaKind {
                 in: viewModel,
                 urls: urls,
                 formatDescriptor: ContentViewModel.audioOutputFormatDescriptor,
-                fetchCapabilities: { await VideoConversionEngine.sourceCapabilitiesForAudio(for: $0) },
+                fetchCapabilities: { [runtimeProvider = viewModel.services.ffmpegRuntimeProvider] in
+                    await VideoConversionEngine.sourceCapabilitiesForAudio(
+                        for: $0,
+                        runtimeProvider: runtimeProvider
+                    )
+                },
                 availableFormats: { $0.availableOutputFormats },
                 warningMessage: { $0.warningMessage },
                 errorMessage: { $0.errorMessage },
                 formatNormalizedID: { $0.normalizedID },
                 deduplicatedAndSorted: { AudioFormatOption.deduplicatedAndSorted($0) },
-                noCommonFormatsMessage: "No common audio output format is available for the selected files.",
+                noCommonFormatsMessage: String(localized: "No common audio output format is available for the selected files."),
                 onFormatsResolved: { [weak viewModel] resolvedFormats in
                     guard let viewModel else { return }
                     let pendingStoredID = viewModel.settingsState.pendingStoredSettingsSourceIDByKind[.audio]

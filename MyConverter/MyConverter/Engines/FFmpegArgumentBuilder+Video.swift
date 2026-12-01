@@ -36,7 +36,8 @@ extension FFmpegArgumentBuilder {
                 inputURL: inputURL,
                 outputURL: outputURL,
                 settings: settings,
-                sourceMetadata: sourceMetadata
+                sourceMetadata: sourceMetadata,
+                toneMapHDRToSDR: toneMapMode == .softwareZScale
             )
         }
 
@@ -237,6 +238,7 @@ extension FFmpegArgumentBuilder {
         toneMapMode: HDRToSDRToneMapMode
     ) {
         var filterParts: [String] = []
+        let normalizedCodec = videoCodec?.lowercased()
         switch toneMapMode {
         case .videoToolbox:
             filterParts.append(
@@ -253,7 +255,20 @@ extension FFmpegArgumentBuilder {
                 )
             )
         case .none:
+            // MPEG-2 Main Profile @ High Level strictly caps dimensions at 1920x1080.
+            let effectiveResolution: (width: Int, height: Int)?
             if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
+                effectiveResolution = dimensions
+            } else if normalizedCodec == "mpeg2video",
+                      let srcW = sourceMetadata?.width,
+                      let srcH = sourceMetadata?.height,
+                      max(srcW, srcH) > 1920 || min(srcW, srcH) > 1080 {
+                effectiveResolution = (width: 1920, height: 1080)
+            } else {
+                effectiveResolution = nil
+            }
+
+            if let dimensions = effectiveResolution {
                 let longEdge = max(dimensions.width, dimensions.height)
                 let shortEdge = min(dimensions.width, dimensions.height)
                 let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
@@ -267,7 +282,6 @@ extension FFmpegArgumentBuilder {
             }
         }
 
-        let normalizedCodec = videoCodec?.lowercased()
         let requiresStandardCFR = normalizedCodec == "mpeg4" || normalizedCodec == "mpeg2video"
         if let fps = settings.frameRate, fps > 0 {
             filterParts.append("fps=\(fps)")
@@ -348,9 +362,14 @@ extension FFmpegArgumentBuilder {
         inputURL: URL,
         paletteURL: URL,
         settings: VideoOutputSettings,
-        sourceMetadata: FFmpegSourceStreamMetadata? = nil
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        toneMapHDRToSDR: Bool = false
     ) -> [String] {
-        let baseFilter = makeGIFBaseFilter(settings: settings, sourceMetadata: sourceMetadata)
+        let baseFilter = makeGIFBaseFilter(
+            settings: settings,
+            sourceMetadata: sourceMetadata,
+            toneMapHDRToSDR: toneMapHDRToSDR
+        )
         let paletteFilter = baseFilter.map { "\($0),palettegen=stats_mode=diff" }
             ?? "palettegen=stats_mode=diff"
 
@@ -373,9 +392,14 @@ extension FFmpegArgumentBuilder {
         paletteURL: URL,
         outputURL: URL,
         settings: VideoOutputSettings,
-        sourceMetadata: FFmpegSourceStreamMetadata? = nil
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        toneMapHDRToSDR: Bool = false
     ) -> [String] {
-        let baseFilter = makeGIFBaseFilter(settings: settings, sourceMetadata: sourceMetadata)
+        let baseFilter = makeGIFBaseFilter(
+            settings: settings,
+            sourceMetadata: sourceMetadata,
+            toneMapHDRToSDR: toneMapHDRToSDR
+        )
         let complexFilter = baseFilter.map {
             "[0:V:0]\($0)[v];[v][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
         } ?? "[0:V:0][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
@@ -394,7 +418,8 @@ extension FFmpegArgumentBuilder {
 
     nonisolated private static func makeGIFBaseFilter(
         settings: VideoOutputSettings,
-        sourceMetadata: FFmpegSourceStreamMetadata? = nil
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        toneMapHDRToSDR: Bool = false
     ) -> String? {
         var filterParts: [String] = []
         if let speed = settings.gifPlaybackSpeed,
@@ -409,13 +434,16 @@ extension FFmpegArgumentBuilder {
             // GIF frame delays use 10ms ticks and degrade above ~20fps; cap Original high-FPS sources.
             filterParts.append("fps=20")
         }
-        let resolvedDimensions = settings.resolution ?? (width: 1280, height: 1280)
+        let resolvedDimensions = settings.resolution ?? (width: 1920, height: 1920)
         if resolvedDimensions.width > 0, resolvedDimensions.height > 0 {
             let longEdge = max(resolvedDimensions.width, resolvedDimensions.height)
             let shortEdge = min(resolvedDimensions.width, resolvedDimensions.height)
             let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
             let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
             filterParts.append("scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos")
+        }
+        if toneMapHDRToSDR, sourceMetadata?.isHDR == true {
+            filterParts.append(FFmpegVideoEncodingSupport.makeSoftwareHDRToSDRToneMapChain(sourceMetadata: sourceMetadata))
         }
 
         return filterParts.isEmpty ? nil : filterParts.joined(separator: ",")
@@ -425,9 +453,14 @@ extension FFmpegArgumentBuilder {
         inputURL: URL,
         outputURL: URL,
         settings: VideoOutputSettings,
-        sourceMetadata: FFmpegSourceStreamMetadata? = nil
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        toneMapHDRToSDR: Bool = false
     ) -> [String] {
-        let baseFilter = makeGIFBaseFilter(settings: settings, sourceMetadata: sourceMetadata) ?? "null"
+        let baseFilter = makeGIFBaseFilter(
+            settings: settings,
+            sourceMetadata: sourceMetadata,
+            toneMapHDRToSDR: toneMapHDRToSDR
+        ) ?? "null"
         let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 
         var args = makeBaseArguments(inputURL: inputURL)

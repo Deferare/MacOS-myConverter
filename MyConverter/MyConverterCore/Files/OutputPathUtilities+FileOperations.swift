@@ -44,6 +44,32 @@ extension OutputPathUtilities {
         return false
     }
 
+    nonisolated static func isNonRetryableStorageOrPermissionError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSCocoaErrorDomain {
+            switch nsError.code {
+            case CocoaError.fileWriteOutOfSpace.rawValue,
+                 CocoaError.fileWriteNoPermission.rawValue,
+                 CocoaError.fileReadNoPermission.rawValue:
+                return true
+            default:
+                break
+            }
+        }
+        if nsError.domain == NSPOSIXErrorDomain {
+            switch nsError.code {
+            case Int(ENOSPC), Int(EACCES), Int(EPERM):
+                return true
+            default:
+                break
+            }
+        }
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error {
+            return isNonRetryableStorageOrPermissionError(underlying)
+        }
+        return false
+    }
+
     nonisolated static func nonDestructiveMoveOrCopy(
         from sourceURL: URL,
         to destinationURL: URL,
@@ -134,7 +160,7 @@ extension OutputPathUtilities {
                     from: sourceURL,
                     to: coordinatedDestinationURL
                 )
-            } catch where !isFileExistsError(error) {
+            } catch where !isFileExistsError(error) && !isNonRetryableStorageOrPermissionError(error) {
                 // External iOS File Providers (iCloud Drive, SMB, USB, third-party storage) may reject
                 // cross-container `moveItem` or hidden dotfile staging with non-EXDEV errors; fall back
                 // to a direct coordinated copy and remove the temporary working file afterward.
@@ -144,6 +170,7 @@ extension OutputPathUtilities {
                     try? FileManager.default.removeItem(at: sourceURL)
                     committedURL = fallbackURL
                 } catch {
+                    try? FileManager.default.removeItem(at: fallbackURL)
                     fileOperationError = error
                 }
             } catch {

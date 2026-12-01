@@ -25,8 +25,14 @@ nonisolated enum IPadPhotoLibraryImporter {
             FileRepresentation(importedContentType: .audio) { received in
                 try Self.copyReceivedFile(received.file, fallbackExtension: "m4a")
             }
+            FileRepresentation(importedContentType: .folder) { received in
+                try Self.copyReceivedFile(received.file, fallbackExtension: "")
+            }
             FileRepresentation(importedContentType: .item) { received in
                 try Self.copyReceivedFile(received.file, fallbackExtension: "bin")
+            }
+            ProxyRepresentation { (url: URL) in
+                Self(url: url)
             }
         }
 
@@ -34,14 +40,27 @@ nonisolated enum IPadPhotoLibraryImporter {
             _ sourceURL: URL,
             fallbackExtension: String
         ) throws -> Self {
-            let destinationURL = try IPadPhotoLibraryImporter.makeTemporaryImportURL(
-                sourceURL: sourceURL,
-                fallbackExtension: fallbackExtension
-            )
             try SecurityScopedResourceAccess.withAccess(to: sourceURL) {
-                try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+                let isDirectory = (try? sourceURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? sourceURL.hasDirectoryPath
+                let destinationURL: URL
+                if isDirectory {
+                    destinationURL = try IPadPhotoLibraryImporter.makeTemporaryImportDirectoryURL(
+                        sourceURL: sourceURL
+                    )
+                } else {
+                    destinationURL = try IPadPhotoLibraryImporter.makeTemporaryImportURL(
+                        sourceURL: sourceURL,
+                        fallbackExtension: fallbackExtension
+                    )
+                }
+                do {
+                    try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+                    return Self(url: destinationURL)
+                } catch {
+                    try? FileManager.default.removeItem(at: destinationURL.deletingLastPathComponent())
+                    throw error
+                }
             }
-            return Self(url: destinationURL)
         }
     }
 
@@ -132,6 +151,21 @@ nonisolated enum IPadPhotoLibraryImporter {
         )
 
         return itemDirectory.appending(path: filename, directoryHint: .notDirectory)
+    }
+
+    static func makeTemporaryImportDirectoryURL(sourceURL: URL) throws -> URL {
+        let fileManager = FileManager.default
+        let itemDirectory = ContentViewModel.managedPhotoLibraryImportRootURL
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+
+        try fileManager.createDirectory(
+            at: itemDirectory,
+            withIntermediateDirectories: true,
+            attributes: nil
+        )
+
+        let directoryName = resolvedBaseName(sourceURL: sourceURL)
+        return itemDirectory.appending(path: directoryName, directoryHint: .isDirectory)
     }
 
     private static func resolvedBaseName(sourceURL: URL?) -> String {

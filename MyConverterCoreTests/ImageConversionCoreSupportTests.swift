@@ -249,13 +249,13 @@ struct ImageConversionCoreSupportTests {
     }
 
     @Test
-    func ffmpegHEICOrAVIFPixelFormatPreservesAlphaAndTenBitWhenSupported() {
+    func ffmpegHEICOrAVIFPixelFormatAvoidsUnsupportedAlphaAndPreservesTenBitWhenSupported() {
         #expect(
             ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(
                 selectedCodec: "libaom-av1",
                 qualityPercent: 90,
                 sourceHasAlpha: true
-            ) == "yuva420p"
+            ) == "yuv420p"
         )
         #expect(
             ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(

@@ -104,14 +104,16 @@ struct VideoConverterFormSectionView: View, Equatable {
             }
 
             if settings.shouldShowAudioSettings {
-                MenuPicker(
-                    "Audio Encoder",
-                    selection: $viewModel.videoOptionsState.selectedAudioEncoder,
-                    options: settings.audioSettings.encoderOptions,
-                    disabledWhenEmpty: true,
-                    showsDivider: true,
-                    label: { $0.rawValue }
-                )
+                if settings.audioSettings.encoderOptions.count > 1 {
+                    MenuPicker(
+                        "Audio Encoder",
+                        selection: $viewModel.videoOptionsState.selectedAudioEncoder,
+                        options: settings.audioSettings.encoderOptions,
+                        disabledWhenEmpty: true,
+                        showsDivider: true,
+                        label: { $0.rawValue }
+                    )
+                }
 
                 AudioModeAndRatePickers(
                     modeSelection: $viewModel.videoOptionsState.selectedAudioMode,

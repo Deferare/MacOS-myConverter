@@ -2,6 +2,7 @@ import Foundation
 
 enum ConversionError: LocalizedError {
     case unsupportedSource
+    case drmProtected
     case unreadableAsset
     case noTracksFound
     case noVideoTrackFound
@@ -25,6 +26,7 @@ nonisolated struct ConversionErrorMetadata: Sendable {
 
 nonisolated enum ConversionErrorKind: Hashable, Sendable {
     case unsupportedSource
+    case drmProtected
     case unreadableAsset
     case noTracksFound
     case noVideoTrackFound
@@ -41,6 +43,10 @@ nonisolated enum ConversionErrorKind: Hashable, Sendable {
     private static let kindMatchers: [(kind: Self, matches: @Sendable (ConversionError) -> Bool)] = [
         (.unsupportedSource, {
             if case .unsupportedSource = $0 { return true }
+            return false
+        }),
+        (.drmProtected, {
+            if case .drmProtected = $0 { return true }
             return false
         }),
         (.unreadableAsset, {
@@ -113,6 +119,11 @@ nonisolated enum ConversionErrorMetadataProvider {
             return ConversionErrorMetadata(
                 errorDescription: String(localized: "Failed to read input files."),
                 debugInfo: "Unsupported codec/container for this source."
+            )
+        case .drmProtected:
+            return ConversionErrorMetadata(
+                errorDescription: String(localized: "This file is DRM-protected and cannot be converted."),
+                debugInfo: "AVAsset.hasProtectedContent is true."
             )
         case .unreadableAsset:
             return ConversionErrorMetadata(
@@ -187,7 +198,7 @@ nonisolated enum ConversionErrorMetadataProvider {
             }
             if let underlying {
                 return ConversionErrorMetadata(
-                    errorDescription: String(localized: "AVAssetExportSession conversion failed."),
+                    errorDescription: exportFailureDescription(for: underlying),
                     debugInfo: "Preset: \(preset), Detail: \(underlying.localizedDescription)"
                 )
             }
@@ -209,9 +220,19 @@ nonisolated enum ConversionErrorMetadataProvider {
             }
 
             let errorDescription: String
-            if output.localizedCaseInsensitiveContains("operation not permitted") ||
+            if output.localizedCaseInsensitiveContains("no space left")
+                || output.localizedCaseInsensitiveContains("out of space")
+                || output.localizedCaseInsensitiveContains("enospc") {
+                errorDescription = String(localized: "Not enough storage space to save the converted file.")
+            } else if output.localizedCaseInsensitiveContains("input/output error")
+                || output.localizedCaseInsensitiveContains("device not configured")
+                || output.localizedCaseInsensitiveContains("no such device") {
+                errorDescription = String(localized: "The output folder or external drive is no longer available.")
+            } else if output.localizedCaseInsensitiveContains("operation not permitted") ||
                 output.localizedCaseInsensitiveContains("permission denied") {
                 errorDescription = String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
+            } else if output.localizedCaseInsensitiveContains("hardware accelerated av1 decoding") {
+                errorDescription = String(localized: "This device cannot decode this AV1 video (unsupported hardware decoder or resolution).")
             } else if output.localizedCaseInsensitiveContains("unknown encoder") ||
                 output.localizedCaseInsensitiveContains("encoder not found") {
                 errorDescription = String(localized: "Selected output format is not supported by the bundled ffmpeg encoders.")
@@ -230,11 +251,57 @@ nonisolated enum ConversionErrorMetadataProvider {
                     debugInfo: "Save path unavailable."
                 )
             }
+            let description: String
+            if reason.localizedCaseInsensitiveContains("no space left")
+                || reason.localizedCaseInsensitiveContains("out of space")
+                || reason.localizedCaseInsensitiveContains("ENOSPC") {
+                description = String(localized: "Not enough storage space to save the converted file.")
+            } else if reason.localizedCaseInsensitiveContains("no such file")
+                || reason.localizedCaseInsensitiveContains("not configured")
+                || reason.localizedCaseInsensitiveContains("volume") {
+                description = String(localized: "The output folder or external drive is no longer available.")
+            } else {
+                description = String(localized: "Failed to save output file. Please check app storage permissions.")
+            }
             return ConversionErrorMetadata(
-                errorDescription: String(localized: "Failed to save output file. Please check app storage permissions."),
+                errorDescription: description,
                 debugInfo: "Save path: \(path), Detail: \(reason)"
             )
         }
+    }
+
+    private static func exportFailureDescription(for underlying: Error) -> String {
+        var current: NSError? = underlying as NSError
+        var remainingDepth = 8
+
+        while let nsError = current, remainingDepth > 0 {
+            remainingDepth -= 1
+            let message = nsError.localizedDescription
+            if (nsError.domain == NSCocoaErrorDomain && nsError.code == CocoaError.fileWriteOutOfSpace.rawValue)
+                || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(POSIXErrorCode.ENOSPC.rawValue))
+                || message.localizedCaseInsensitiveContains("no space left")
+                || message.localizedCaseInsensitiveContains("out of space")
+                || message.localizedCaseInsensitiveContains("ENOSPC") {
+                return String(localized: "Not enough storage space to save the converted file.")
+            }
+
+            if (nsError.domain == NSCocoaErrorDomain && (
+                nsError.code == CocoaError.fileWriteNoPermission.rawValue
+                || nsError.code == CocoaError.fileReadNoPermission.rawValue
+            ))
+                || (nsError.domain == NSPOSIXErrorDomain && (
+                    nsError.code == Int(POSIXErrorCode.EACCES.rawValue)
+                    || nsError.code == Int(POSIXErrorCode.EPERM.rawValue)
+                ))
+                || message.localizedCaseInsensitiveContains("operation not permitted")
+                || message.localizedCaseInsensitiveContains("permission denied") {
+                return String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
+            }
+
+            current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+
+        return String(localized: "AVAssetExportSession conversion failed.")
     }
 }
 

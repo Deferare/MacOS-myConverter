@@ -26,6 +26,7 @@ extension ContentViewModel.MediaKind {
     }
 
     func startConversion(in viewModel: ContentViewModel) {
+        cancelPreflightCheck(in: viewModel)
         launchConversionTask(in: viewModel) { [weak viewModel] in
             if let viewModel {
                 await self.performConversion(in: viewModel)
@@ -34,7 +35,33 @@ extension ContentViewModel.MediaKind {
     }
 
     func cancelConversion(in viewModel: ContentViewModel) {
+        cancelPreflightCheck(in: viewModel)
         cancelConversionTask(in: viewModel)
+    }
+
+    func runPreflightCheck(
+        in viewModel: ContentViewModel,
+        operation: @escaping @MainActor () async -> Void
+    ) {
+        guard !isConverting(in: viewModel), !isCheckingPreflight(in: viewModel) else { return }
+        cancelPreflightCheck(in: viewModel)
+        setCheckingPreflight(true, in: viewModel)
+        let task = Task { @MainActor [weak viewModel] in
+            defer {
+                if let viewModel {
+                    viewModel.taskState.preflightTasksByKind[self] = nil
+                    self.setCheckingPreflight(false, in: viewModel)
+                }
+            }
+            await operation()
+        }
+        viewModel.taskState.preflightTasksByKind[self] = task
+    }
+
+    func cancelPreflightCheck(in viewModel: ContentViewModel) {
+        viewModel.taskState.preflightTasksByKind[self]?.cancel()
+        viewModel.taskState.preflightTasksByKind[self] = nil
+        setCheckingPreflight(false, in: viewModel)
     }
 }
 
@@ -115,10 +142,14 @@ extension ContentViewModel.MediaKind {
         let subtitle = totalCount > 1
             ? String(localized: "File \(min(max(index + 1, 1), totalCount))/\(totalCount) · \(percent)%")
             : String(localized: "\(percent)%")
-        IOSContinuedConversionTaskManager.shared.updateActiveProgress(
-            aggregatedProgress,
-            subtitle: subtitle
-        )
+        if let session = viewModel.taskState.activeBackgroundSessionsByKind[self] {
+            session.updateProgress(aggregatedProgress, subtitle: subtitle)
+        } else {
+            IOSContinuedConversionTaskManager.shared.updateActiveProgress(
+                aggregatedProgress,
+                subtitle: subtitle
+            )
+        }
         #endif
     }
 }
@@ -138,8 +169,23 @@ extension ContentViewModel.MediaKind {
             return
         }
 
+        #if os(iOS)
+        if self == .video,
+           viewModel.videoBatchExceeds4KOnOriginal,
+           viewModel.videoOptionsState.selectedResolution == .original {
+            viewModel.videoBatchExceeds4KOnOriginal = false
+            setConversionErrorMessage(nil, in: viewModel)
+            viewModel.enqueueAlert(.ios4KDownscalePrompt())
+            return
+        }
+        #endif
+
         let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         setConversionErrorMessage(message, in: viewModel)
+        viewModel.enqueueMessageAlert(
+            title: String(localized: "Conversion Failed"),
+            message: message
+        )
 
         if includeDebugInfo, let conversionError = error as? ConversionError {
             ContentViewModel.logger.error("\(logPrefix, privacy: .public): \(conversionError.debugInfo, privacy: .public)")

@@ -17,8 +17,14 @@ extension ContentViewModel {
 
     func refreshVideoCodecOptions() {
         let format = videoOptionsState.selectedOutputFormat
-        let resolvedVideoEncoders = VideoConversionEngine.availableVideoEncoders(for: format)
-        let resolvedAudioEncoders = VideoConversionEngine.availableAudioEncoders(for: format)
+        let resolvedVideoEncoders = VideoConversionEngine.availableVideoEncoders(
+            for: format,
+            runtimeProvider: services.ffmpegRuntimeProvider
+        )
+        let resolvedAudioEncoders = VideoConversionEngine.availableAudioEncoders(
+            for: format,
+            runtimeProvider: services.ffmpegRuntimeProvider
+        )
         let resolvedVideoEncoderOptions = resolvedOptions(
             resolvedVideoEncoders,
             autoOption: VideoEncoderOption.auto,
@@ -71,7 +77,8 @@ extension ContentViewModel {
     func refreshAudioCodecOptions() {
         applyAudioOutputDependencies(
             availableEncoders: VideoConversionEngine.availableAudioEncoders(
-                for: audioOptionsState.selectedOutputFormat
+                for: audioOptionsState.selectedOutputFormat,
+                runtimeProvider: services.ffmpegRuntimeProvider
             )
         )
     }
@@ -357,7 +364,7 @@ extension ContentViewModel {
             guard !trimmed.isEmpty else { return nil }
 
             let sanitized = trimmed.replacingOccurrences(of: ",", with: "")
-            guard let value = Int(sanitized), value > 0 else { return nil }
+            guard let value = Int(sanitized), value > 1 else { return nil }
             return value
         }
 

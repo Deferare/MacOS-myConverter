@@ -143,7 +143,7 @@ enum FFmpegAudioEncodingSupport {
            sourceAudioBitRateKbps.isFinite,
            sourceAudioBitRateKbps > 0,
            !isLosslessAudioCodec(sourceAudioCodec) {
-            let lowThreshold = effectiveChannels <= 1 ? 128.0 : 192.0
+            let lowThreshold = effectiveChannels <= 1 ? 96.0 : 128.0
             if sourceAudioBitRateKbps <= lowThreshold {
                 let floorKbps = effectiveChannels <= 1 ? 64.0 : 96.0
                 cappedLossyBitRateKbps = Int(max(floorKbps, (sourceAudioBitRateKbps * 1.25).rounded()))

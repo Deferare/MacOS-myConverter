@@ -78,7 +78,10 @@ extension VideoConversionEngine {
 
 extension VideoConversionEngine {
     nonisolated static func makeSourceCapabilityCacheKey(for inputURL: URL, runtimeIdentity: String?) -> String {
-        "\(OutputPathUtilities.fileFingerprint(for: inputURL))|\(runtimeIdentity ?? "none")"
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
+        return "\(fingerprint)|\(runtimeIdentity ?? "none")"
     }
 
     nonisolated static func makeVideoCapabilities(
@@ -141,8 +144,15 @@ extension VideoConversionEngine {
         stagedInputLease: FFmpegStagingSupport.StagedInputLease?
     ) async -> VideoSourceCapabilities {
         let ffmpegAvailable = runtime != nil
-        let defaultFormats = defaultOutputFormats()
+        let defaultFormats = defaultOutputFormats(using: runtime)
         let assetTrackProbe = await assetTrackProbe(for: inputURL)
+
+        if assetTrackProbe.isDRMProtected {
+            return makeVideoCapabilities(
+                availableOutputFormats: [],
+                errorMessage: String(localized: "This file is DRM-protected and cannot be converted.")
+            )
+        }
 
         if assetTrackProbe.isReadable {
             guard assetTrackProbe.hasVideoTrack else {
@@ -197,10 +207,18 @@ extension VideoConversionEngine {
 // MARK: - VideoOutputCapabilities
 
 extension VideoConversionEngine {
-    nonisolated static func defaultOutputFormats() -> [VideoFormatOption] {
+    nonisolated static func defaultOutputFormats(
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> [VideoFormatOption] {
+        defaultOutputFormats(using: ffmpegRuntime(using: runtimeProvider))
+    }
+
+    nonisolated static func defaultOutputFormats(
+        using providedRuntime: (any FFmpegRuntime)?
+    ) -> [VideoFormatOption] {
         let avFormats = VideoFormatOption.avFoundationDefaultFormats
 
-        guard let runtime = ffmpegRuntime() else {
+        guard let runtime = providedRuntime else {
             return avFormats
         }
 
@@ -222,12 +240,15 @@ extension VideoConversionEngine {
         return resolved
     }
 
-    nonisolated static func availableVideoEncoders(for format: VideoFormatOption) -> [VideoEncoderOption] {
+    nonisolated static func availableVideoEncoders(
+        for format: VideoFormatOption,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> [VideoEncoderOption] {
         if !format.supportsVideoEncoderSelection {
             return [.auto]
         }
 
-        guard let runtime = ffmpegRuntime() else {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
             return automaticOptionIfEnabled(.auto, enabled: true)
         }
 
@@ -240,7 +261,7 @@ extension VideoConversionEngine {
             return automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
 
-        let resolved: [VideoEncoderOption]
+        var resolved: [VideoEncoderOption]
         if isFFmpegFormatSupported(format, introspection: introspection) {
             resolved = availableEncoderOptions(
                 availableEncoders: introspection.videoEncoders,
@@ -252,6 +273,11 @@ extension VideoConversionEngine {
         } else {
             resolved = automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
+        #if os(iOS)
+        if !VideoConversionEngine.supportsIOSHardwareProResEncoding() {
+            resolved.removeAll { $0 == .proresGPU }
+        }
+        #endif
 
         capabilityCache.withLock {
             $0.videoEncoderOptions[cacheKey] = resolved
@@ -259,12 +285,15 @@ extension VideoConversionEngine {
         return resolved
     }
 
-    nonisolated static func availableAudioEncoders(for format: VideoFormatOption) -> [AudioEncoderOption] {
+    nonisolated static func availableAudioEncoders(
+        for format: VideoFormatOption,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> [AudioEncoderOption] {
         if !format.supportsAudioTrack {
             return []
         }
 
-        guard let runtime = ffmpegRuntime() else {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
             return automaticOptionIfEnabled(.auto, enabled: true)
         }
 

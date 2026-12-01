@@ -108,16 +108,9 @@ extension EmbeddedFFmpegBridge {
                     write(inputWriteDescriptor, buffer.baseAddress, buffer.count)
                 }
             }
-
-            // Send SIGINT at most once per execution (repeating > 3 times triggers FFmpeg's hard `exit(123)`).
-            // Check live `sigaction` because `ffmpeg_main()` installs `sigterm_handler` internally even when
-            // `dlsym("term_init")` returns nil on statically linked iOS builds.
-            if !executionState.didSendCancelSignal,
-               (executionState.hasInstalledSignalHandler || hasCustomSIGINTAction()),
-               let thread = executionThread(from: executionState.executionThreadRawValue) {
-                executionState.didSendCancelSignal = true
-                pthread_kill(thread, SIGINT)
-            }
+            // Do not send `pthread_kill(thread, SIGINT)` inside the iOS app process:
+            // if FFmpeg's sigterm_handler is not installed (or triggers hard `exit(123)`),
+            // delivering SIGINT directly terminates the entire iOS/iPadOS app.
         }
     }
 }

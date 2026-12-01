@@ -74,7 +74,10 @@ extension ContentViewModel {
                 VideoConversionEngine.makeFFmpegExecutionContext(using: provider)
             },
             buildValue: { preparedSource in
-                await VideoConversionEngine.sourceCapabilitiesForAudio(for: preparedSource.sourceURL)
+                await VideoConversionEngine.sourceCapabilitiesForAudio(
+                    for: preparedSource.sourceURL,
+                    runtimeProvider: runtimeProvider
+                )
             },
             makeEnvironment: { ffmpegContext, preparedAudioCapabilities in
                 makeBatchExecutionEnvironment(
@@ -96,7 +99,10 @@ extension ContentViewModel {
                 ImageConversionEngine.makeFFmpegExecutionContext(using: provider)
             },
             buildValue: { preparedSource in
-                await ImageConversionEngine.sourceCapabilities(for: preparedSource.sourceURL)
+                await ImageConversionEngine.sourceCapabilities(
+                    for: preparedSource.sourceURL,
+                    runtimeProvider: runtimeProvider
+                )
             },
             makeEnvironment: { ffmpegContext, preparedImageCapabilities in
                 makeBatchExecutionEnvironment(
@@ -115,7 +121,8 @@ extension ContentViewModel {
         for sourceURL: URL,
         outputFileType: AVFileType?,
         stagedInputLease: FFmpegStagingSupport.StagedInputLease? = nil,
-        assetTrackProbe: VideoConversionEngine.AssetTrackProbe? = nil
+        assetTrackProbe: VideoConversionEngine.AssetTrackProbe? = nil,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
     ) async -> VideoConversionEngine.PreparedSourceContext {
         let resolvedAssetTrackProbe: VideoConversionEngine.AssetTrackProbe
         if let assetTrackProbe {
@@ -127,7 +134,8 @@ extension ContentViewModel {
         }
         let sourceCapabilities = await VideoConversionEngine.sourceCapabilities(
             for: sourceURL,
-            stagedInputLease: stagedInputLease
+            stagedInputLease: stagedInputLease,
+            runtimeProvider: runtimeProvider
         )
 
         let candidatePresets: [String]?
@@ -167,7 +175,8 @@ extension ContentViewModel {
             buildValue: { preparedSource in
                 await prepareVideoSourceContext(
                     for: preparedSource.sourceURL,
-                    outputFileType: outputFileType
+                    outputFileType: outputFileType,
+                    runtimeProvider: runtimeProvider
                 )
             },
             makeEnvironment: { ffmpegContext, preparedVideoSources in
@@ -189,10 +198,12 @@ extension ContentViewModel {
         ) {
             preparedContext = preparedSelection.preparedSourceContext
         } else {
+            let runtimeProvider = services.ffmpegRuntimeProvider
             preparedContext = await SecurityScopedResourceAccess.withAccess(to: preparedSource.sourceURL) {
                 await Self.prepareVideoSourceContext(
                     for: preparedSource.sourceURL,
-                    outputFileType: nil
+                    outputFileType: nil,
+                    runtimeProvider: runtimeProvider
                 )
             }
         }
@@ -241,7 +252,8 @@ extension ContentViewModel {
                 for: sourceURL,
                 outputFileType: nil,
                 stagedInputLease: stagedInputLease,
-                assetTrackProbe: assetTrackProbe
+                assetTrackProbe: assetTrackProbe,
+                runtimeProvider: runtimeProvider
             )
 
             guard !Task.isCancelled else {

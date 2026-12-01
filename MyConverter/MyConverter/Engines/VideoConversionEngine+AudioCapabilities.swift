@@ -43,6 +43,12 @@ extension VideoConversionEngine {
         }
 
         let assetTrackProbe = await assetTrackProbe(for: inputURL)
+        if assetTrackProbe.isDRMProtected {
+            return makeAudioCapabilities(
+                availableOutputFormats: [],
+                errorMessage: String(localized: "This file is DRM-protected and cannot be converted.")
+            )
+        }
         if assetTrackProbe.isReadable {
             if assetTrackProbe.hasAudioTrack {
                 return makeAudioCapabilities(availableOutputFormats: defaultFormats)
@@ -76,6 +82,15 @@ extension VideoConversionEngine {
 
 extension VideoConversionEngine {
     nonisolated static func defaultAudioOutputFormats(
+        runtimeProvider: any FFmpegRuntimeProviding
+    ) -> [AudioFormatOption] {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
+            return AudioFormatOption.ffmpegKnownFormats
+        }
+        return defaultAudioOutputFormats(using: runtime)
+    }
+
+    nonisolated static func defaultAudioOutputFormats(
         using providedRuntime: (any FFmpegRuntime)? = nil
     ) -> [AudioFormatOption] {
         let knownFormats = AudioFormatOption.ffmpegKnownFormats
@@ -101,8 +116,11 @@ extension VideoConversionEngine {
         return resolved
     }
 
-    nonisolated static func availableAudioEncoders(for format: AudioFormatOption) -> [AudioEncoderOption] {
-        guard let runtime = ffmpegRuntime() else {
+    nonisolated static func availableAudioEncoders(
+        for format: AudioFormatOption,
+        runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
+    ) -> [AudioEncoderOption] {
+        guard let runtime = ffmpegRuntime(using: runtimeProvider) else {
             return automaticOptionIfEnabled(.auto, enabled: format.allowsFFmpegAutomaticAudioCodec)
         }
 

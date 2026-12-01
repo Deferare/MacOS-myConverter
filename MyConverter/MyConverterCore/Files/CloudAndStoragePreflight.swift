@@ -1,0 +1,218 @@
+import AVFoundation
+import CoreMedia
+import CoreVideo
+import Foundation
+import Synchronization
+import VideoToolbox
+
+nonisolated enum CloudAndStoragePreflight {
+    enum CloudDownloadError: LocalizedError, Sendable {
+        case downloadTimedOut(String)
+
+        var errorDescription: String? {
+            switch self {
+            case let .downloadTimedOut(filename):
+                return String(localized: "Waiting for iCloud download timed out for \(filename). Please download the file first.")
+            }
+        }
+    }
+
+    struct DiskSpaceCheckResult: Equatable, Sendable {
+        let isSufficient: Bool
+        let requiredBytes: Int64
+        let availableBytes: Int64?
+    }
+
+    static func ensureUbiquitousFileDownloaded(
+        at url: URL,
+        timeout: Duration = .seconds(30),
+        pollInterval: Duration = .milliseconds(250)
+    ) async throws {
+        let isUbiquitous = SecurityScopedResourceAccess.withAccess(to: url) {
+            (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) ?? false
+        }
+        guard isUbiquitous else { return }
+
+        func currentDownloadState() -> (status: URLUbiquitousItemDownloadingStatus?, error: NSError?) {
+            SecurityScopedResourceAccess.withAccess(to: url) {
+                let values = try? url.resourceValues(
+                    forKeys: [.ubiquitousItemDownloadingStatusKey, .ubiquitousItemDownloadingErrorKey]
+                )
+                return (values?.ubiquitousItemDownloadingStatus, values?.ubiquitousItemDownloadingError)
+            }
+        }
+
+        if let status = currentDownloadState().status,
+           status == .current || status == .downloaded {
+            return
+        }
+
+        try SecurityScopedResourceAccess.withAccess(to: url) {
+            try FileManager.default.startDownloadingUbiquitousItem(at: url)
+        }
+
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while ContinuousClock.now < deadline {
+            try Task.checkCancellation()
+            let state = currentDownloadState()
+            if let status = state.status,
+               status == .current || status == .downloaded {
+                return
+            }
+            if let downloadError = state.error {
+                throw downloadError
+            }
+            try await Task.sleep(for: pollInterval)
+        }
+
+        let finalState = currentDownloadState()
+        if let status = finalState.status,
+           status == .current || status == .downloaded {
+            return
+        }
+        if let downloadError = finalState.error {
+            throw downloadError
+        }
+
+        throw CloudDownloadError.downloadTimedOut(url.lastPathComponent)
+    }
+
+    static func checkDiskSpaceSufficiency(
+        sourceURLs: [URL],
+        outputDirectory: URL,
+        estimatedOutputMultiplier: Double = 1.5,
+        minimumHeadroomBytes: Int64 = 50 * 1024 * 1024
+    ) -> DiskSpaceCheckResult {
+        var totalSourceBytes: Int64 = 0
+        for url in sourceURLs {
+            if let size = FileRowMetadataLoader.fileSizeBytes(for: url), size > 0 {
+                totalSourceBytes += size
+            }
+        }
+
+        let estimatedOutputBytes = Int64((Double(totalSourceBytes) * max(0.5, estimatedOutputMultiplier)).rounded())
+        let requiredBytes = estimatedOutputBytes + minimumHeadroomBytes
+
+        let availableBytes: Int64? = SecurityScopedResourceAccess.withAccess(to: outputDirectory) {
+            let values = try? outputDirectory.resourceValues(
+                forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
+            )
+            if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 {
+                return important
+            }
+            if let standard = values?.volumeAvailableCapacity, standard >= 0 {
+                return Int64(standard)
+            }
+            if let important = values?.volumeAvailableCapacityForImportantUsage, important >= 0 {
+                return important
+            }
+            return nil
+        }
+
+        guard let availableBytes else {
+            return DiskSpaceCheckResult(isSufficient: true, requiredBytes: requiredBytes, availableBytes: nil)
+        }
+
+        return DiskSpaceCheckResult(
+            isSufficient: availableBytes >= requiredBytes,
+            requiredBytes: requiredBytes,
+            availableBytes: availableBytes
+        )
+    }
+
+    static func supportsHardwareVideoEncoding(
+        width: Int,
+        height: Int,
+        fps: Double,
+        isHEVC: Bool,
+        tenBit: Bool
+    ) -> Bool {
+        let cmCodecType: CMVideoCodecType = isHEVC ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
+        let profileLevel: CFString
+        if isHEVC {
+            profileLevel = tenBit ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel
+        } else {
+            profileLevel = kVTProfileLevel_H264_High_AutoLevel
+        }
+
+        var session: VTCompressionSession?
+        let createStatus = VTCompressionSessionCreate(
+            allocator: nil,
+            width: Int32(width),
+            height: Int32(height),
+            codecType: cmCodecType,
+            encoderSpecification: nil,
+            imageBufferAttributes: nil,
+            compressedDataAllocator: nil,
+            outputCallback: nil,
+            refcon: nil,
+            compressionSessionOut: &session
+        )
+        guard createStatus == noErr, let session else {
+            return false
+        }
+        defer {
+            VTCompressionSessionInvalidate(session)
+        }
+
+        guard VTSessionSetProperty(
+            session,
+            key: kVTCompressionPropertyKey_ProfileLevel,
+            value: profileLevel
+        ) == noErr else {
+            return false
+        }
+
+        let expectedFPS = NSNumber(value: max(1, Int(fps.rounded())))
+        _ = VTSessionSetProperty(
+            session,
+            key: kVTCompressionPropertyKey_ExpectedFrameRate,
+            value: expectedFPS
+        )
+        _ = VTSessionSetProperty(
+            session,
+            key: kVTCompressionPropertyKey_AllowFrameReordering,
+            value: kCFBooleanTrue
+        )
+
+        guard VTCompressionSessionPrepareToEncodeFrames(session) == noErr else {
+            return false
+        }
+
+        let pixelFormat: OSType = tenBit
+            ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        var pixelBuffer: CVPixelBuffer?
+        let bufferStatus = CVPixelBufferCreate(
+            kCFAllocatorDefault,
+            width,
+            height,
+            pixelFormat,
+            [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary,
+            &pixelBuffer
+        )
+        guard bufferStatus == kCVReturnSuccess, let pixelBuffer else {
+            return false
+        }
+
+        let callbackStatus = Mutex<OSStatus>(noErr)
+        let encodeStatus = VTCompressionSessionEncodeFrame(
+            session,
+            imageBuffer: pixelBuffer,
+            presentationTimeStamp: .zero,
+            duration: CMTime(value: 1, timescale: CMTimeScale(max(1, Int32(fps.rounded())))),
+            frameProperties: nil,
+            infoFlagsOut: nil
+        ) { status, _, _ in
+            if status != noErr {
+                callbackStatus.withLock { $0 = status }
+            }
+        }
+        guard encodeStatus == noErr else {
+            return false
+        }
+
+        let completeStatus = VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
+        return completeStatus == noErr && callbackStatus.withLock { $0 == noErr }
+    }
+}

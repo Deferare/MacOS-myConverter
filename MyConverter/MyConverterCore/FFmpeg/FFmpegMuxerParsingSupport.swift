@@ -161,9 +161,9 @@ extension FFmpegParsingSupport {
 
     nonisolated private static func introspectionFingerprint(for runtime: any FFmpegRuntime) -> String {
         if let processRuntime = runtime as? ProcessFFmpegRuntime {
-            let fileFingerprint = OutputPathUtilities.fileFingerprint(
-                for: URL(filePath: processRuntime.path, directoryHint: .notDirectory)
-            )
+            let resolvedURL = URL(filePath: processRuntime.path, directoryHint: .notDirectory)
+                .resolvingSymlinksInPath()
+            let fileFingerprint = OutputPathUtilities.fileFingerprint(for: resolvedURL)
             return "\(runtime.cacheIdentity)|\(fileFingerprint)"
         }
 

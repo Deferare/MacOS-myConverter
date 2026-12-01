@@ -4,7 +4,32 @@ import SwiftUI
 struct UnifiedFileRowSourceSection: View {
     let sourceURL: URL
     let order: Int
+    let completedOutputURL: URL?
+    let completedOutputSizeBytes: Int64?
     let decorativeGlass: Glass
+
+    @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
+    @State private var loadedOutputSizeBytes: Int64?
+
+    private var resolvedOutputSizeBytes: Int64? {
+        completedOutputSizeBytes ?? loadedOutputSizeBytes
+    }
+
+    private var subtitleText: String? {
+        if completedOutputURL != nil,
+           let comparison = FileRowMetadataFormatter.formatSizeComparison(
+               sourceBytes: sourceMetadata?.sizeBytes,
+               outputBytes: resolvedOutputSizeBytes
+           ) {
+            return comparison
+        }
+
+        var parts = sourceMetadata?.detailParts ?? []
+        if let sizeBytes = sourceMetadata?.sizeBytes {
+            parts.append(FileRowMetadataFormatter.formatByteCount(sizeBytes))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     var body: some View {
         HStack(spacing: UnifiedFileRowStyle.Metrics.titleSpacing) {
@@ -29,14 +54,40 @@ struct UnifiedFileRowSourceSection: View {
             .fixedSize()
             .accessibilityHidden(true)
 
-            Text(sourceURL.lastPathComponent)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(sourceURL.lastPathComponent)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                if let subtitleText {
+                    Text(subtitleText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .task(id: sourceURL) {
+            sourceMetadata = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+        }
+        .task(id: completedOutputURL) {
+            guard let completedOutputURL else {
+                loadedOutputSizeBytes = nil
+                return
+            }
+            if completedOutputSizeBytes != nil {
+                loadedOutputSizeBytes = completedOutputSizeBytes
+                return
+            }
+            loadedOutputSizeBytes = await Task.detached(priority: .utility) {
+                FileRowMetadataLoader.fileSizeBytes(for: completedOutputURL)
+            }.value
+        }
     }
 }
 

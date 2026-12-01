@@ -11,7 +11,10 @@ extension VideoConversionEngine {
         inputURL: URL
     ) async -> FFmpegSourceStreamMetadata? {
         guard !Task.isCancelled else { return nil }
-        let cacheKey = "\(runtime.cacheIdentity)\u{1F}\(OutputPathUtilities.fileFingerprint(for: inputURL))"
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: inputURL) {
+            OutputPathUtilities.fileFingerprint(for: inputURL)
+        }
+        let cacheKey = "\(runtime.cacheIdentity)\u{1F}\(fingerprint)"
         if let cached = sourceMetadataCache.withLock({ $0[cacheKey] }) {
             return cached
         }
@@ -148,19 +151,46 @@ extension VideoConversionEngine {
         let videoCodecLabel = videoCodec ?? "auto"
         let audioCodecLabel = audioCodec ?? "auto"
 
+        #if os(iOS)
+        var useHDRToneMap = false
+        #else
+        var useHDRToneMap = sourceMetadata?.isHDR == true
+        #endif
+
         let paletteArgs = FFmpegArgumentBuilder.makeGIFPaletteGenerationArguments(
             inputURL: inputURL,
             paletteURL: paletteURL,
             settings: outputSettings,
-            sourceMetadata: sourceMetadata
+            sourceMetadata: sourceMetadata,
+            toneMapHDRToSDR: useHDRToneMap
         )
-        let paletteResult = try await runFFmpegCommandWithProgress(
+        var paletteResult = try await runFFmpegCommandWithProgress(
             runtime: runtime,
             arguments: paletteArgs,
             inputDurationSeconds: inputDurationSeconds,
             playbackSpeedMultiplier: playbackSpeed
         ) { progress in
             await onProgress(progress * 0.5)
+        }
+
+        if paletteResult.terminationStatus != 0 && useHDRToneMap {
+            try? OutputPathUtilities.removeFileIfExists(at: paletteURL)
+            useHDRToneMap = false
+            let fallbackPaletteArgs = FFmpegArgumentBuilder.makeGIFPaletteGenerationArguments(
+                inputURL: inputURL,
+                paletteURL: paletteURL,
+                settings: outputSettings,
+                sourceMetadata: sourceMetadata,
+                toneMapHDRToSDR: false
+            )
+            paletteResult = try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: fallbackPaletteArgs,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: playbackSpeed
+            ) { progress in
+                await onProgress(progress * 0.5)
+            }
         }
 
         guard paletteResult.terminationStatus == 0 else {
@@ -175,7 +205,8 @@ extension VideoConversionEngine {
             paletteURL: paletteURL,
             outputURL: outputURL,
             settings: outputSettings,
-            sourceMetadata: sourceMetadata
+            sourceMetadata: sourceMetadata,
+            toneMapHDRToSDR: useHDRToneMap
         )
         let encodeResult = try await runFFmpegCommandWithProgress(
             runtime: runtime,

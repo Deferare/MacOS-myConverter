@@ -20,20 +20,27 @@ extension ContentViewModel.MediaKind {
         }
     }
 
-    func applyImportedSources(_ urls: [URL], in viewModel: ContentViewModel) {
-        guard !isConverting(in: viewModel) else { return }
-        let acceptedURLs = ContentViewModelSupport.uniqueStandardizedURLs(urls)
+    @discardableResult
+    func applyImportedSources(_ urls: [URL], in viewModel: ContentViewModel) -> Bool {
+        guard !isConverting(in: viewModel) else { return false }
+        let expanded = OutputPathUtilities.expandImportedURLs(urls)
+        let acceptedURLs = ContentViewModelSupport.uniqueStandardizedURLs(expanded.files)
             .filter(acceptsInput(_:))
-        guard !acceptedURLs.isEmpty else { return }
+        guard !acceptedURLs.isEmpty else { return false }
 
         let existingSelection = mediaStateSnapshot(in: viewModel).selectedSourceURLs
         let mergedSelection = ContentViewModelSupport.uniqueStandardizedURLs(
             existingSelection + acceptedURLs
         )
         guard mergedSelection.map(viewModel.sourceIdentifier(for:)) != existingSelection.map(viewModel.sourceIdentifier(for:)) else {
-            return
+            return true
         }
+        viewModel.securityScopeManager.retainParentDirectoryScopes(
+            expanded.expandedDirectories,
+            for: self
+        )
         applySelectedSources(mergedSelection, in: viewModel)
+        return true
     }
 }
 
@@ -180,6 +187,25 @@ extension ContentViewModel {
     }
 
     static let mkvImportType = FormatOptionUtilities.cachedUTType(forFilenameExtension: "mkv")
+    static let extraVideoImportTypes: [UTType] = extraImportTypes(forExtensions: [
+        "mkv", "webm", "flv", "ts", "m2ts", "mts", "ogv", "wmv", "avi", "3gp", "mxf"
+    ])
+
+    static let extraAudioImportTypes: [UTType] = extraImportTypes(forExtensions: [
+        "ogg", "oga", "opus", "flac", "mka", "wma", "ac3", "caf", "aiff", "aif"
+    ])
+
+    private static func extraImportTypes(forExtensions extensions: [String]) -> [UTType] {
+        var seen = Set<String>()
+        var types: [UTType] = []
+        for ext in extensions {
+            if let type = FormatOptionUtilities.cachedUTType(forFilenameExtension: ext),
+               seen.insert(type.identifier).inserted {
+                types.append(type)
+            }
+        }
+        return types
+    }
 }
 
 extension ContentViewModel.MediaKind {
@@ -222,7 +248,14 @@ extension ContentViewModel.MediaKind {
             includeDebugInfo: true,
             acceptsInput: { ContentViewModelSupport.isVideoInputURL($0) },
             preferredImportTypes: { mkvType in
-                [.movie, .video, mkvType].compactMap { $0 }
+                var types: [UTType] = [.movie, .video]
+                if let mkvType, !types.contains(mkvType) {
+                    types.append(mkvType)
+                }
+                for extra in ContentViewModel.extraVideoImportTypes where !types.contains(extra) {
+                    types.append(extra)
+                }
+                return types
             },
             availableImportSources: [.photoLibrary, .files],
             photoLibraryFilter: .videos,
@@ -272,7 +305,14 @@ extension ContentViewModel.MediaKind {
             includeDebugInfo: false,
             acceptsInput: { ContentViewModelSupport.isAudioInputURL($0) },
             preferredImportTypes: { mkvType in
-                [.audio, .movie, .video, .audiovisualContent, mkvType].compactMap { $0 }
+                var types: [UTType] = [.audio, .movie, .video, .audiovisualContent]
+                if let mkvType, !types.contains(mkvType) {
+                    types.append(mkvType)
+                }
+                for extra in ContentViewModel.extraAudioImportTypes + ContentViewModel.extraVideoImportTypes where !types.contains(extra) {
+                    types.append(extra)
+                }
+                return types
             },
             availableImportSources: [.files, .photoLibrary],
             photoLibraryFilter: .videos,
@@ -298,11 +338,6 @@ extension ContentViewModel.MediaKind {
         _ urls: [URL],
         in viewModel: ContentViewModel
     ) -> Bool {
-        guard !isConverting(in: viewModel) else { return false }
-        let accepted = ContentViewModelSupport.uniqueStandardizedURLs(urls)
-            .filter(acceptsInput(_:))
-        guard !accepted.isEmpty else { return false }
-        applyImportedSources(accepted, in: viewModel)
-        return true
+        applyImportedSources(urls, in: viewModel)
     }
 }

@@ -205,39 +205,47 @@ extension ContentViewModel {
         enum RowStatus: Equatable {
             case pending
             case converting(progress: Double)
-            case completed(URL)
+            case completed(URL, outputSizeBytes: Int64?)
             case skipped
         }
 
         let selectedURLs: [URL]
         let outputURLsBySourceID: [String: URL]
+        let outputSizesBySourceID: [String: Int64]
         let processedSourceIDs: Set<String>
         let isConverting: Bool
         let currentBatchIndex: Int
         let currentItemProgress: Double
         private let currentConvertingSourceID: String?
+        private let convertingProgressBySourceID: [String: Double]
 
         init(
             selectedURLs: [URL],
             outputURLsBySourceID: [String: URL],
+            outputSizesBySourceID: [String: Int64] = [:],
             processedSourceIDs: Set<String>,
             isConverting: Bool,
             currentBatchIndex: Int,
-            currentItemProgress: Double
+            currentItemProgress: Double,
+            itemProgressByBatchIndex: [Int: Double] = [:]
         ) {
             self.selectedURLs = selectedURLs
             self.outputURLsBySourceID = outputURLsBySourceID
+            self.outputSizesBySourceID = outputSizesBySourceID
             self.processedSourceIDs = processedSourceIDs
             self.isConverting = isConverting
             self.currentBatchIndex = currentBatchIndex
             self.currentItemProgress = currentItemProgress
-            self.currentConvertingSourceID = Self.resolveCurrentConvertingSourceID(
+            let resolved = Self.resolveConvertingProgress(
                 selectedURLs: selectedURLs,
                 outputURLsBySourceID: outputURLsBySourceID,
                 processedSourceIDs: processedSourceIDs,
                 isConverting: isConverting,
-                currentBatchIndex: currentBatchIndex
+                currentBatchIndex: currentBatchIndex,
+                itemProgressByBatchIndex: itemProgressByBatchIndex
             )
+            self.currentConvertingSourceID = resolved.currentSourceID
+            self.convertingProgressBySourceID = resolved.progressBySourceID
         }
 
         func rowStatus(for url: URL) -> RowStatus {
@@ -246,11 +254,16 @@ extension ContentViewModel {
 
         func rowStatus(forSourceID sourceID: String) -> RowStatus {
             if let outputURL = outputURLsBySourceID[sourceID] {
-                return .completed(outputURL)
+                return .completed(outputURL, outputSizeBytes: outputSizesBySourceID[sourceID])
             }
 
-            if isConverting, sourceID == currentConvertingSourceID {
-                return .converting(progress: currentItemProgress)
+            if isConverting {
+                if let trackedProgress = convertingProgressBySourceID[sourceID] {
+                    return .converting(progress: trackedProgress)
+                }
+                if sourceID == currentConvertingSourceID {
+                    return .converting(progress: currentItemProgress)
+                }
             }
 
             if processedSourceIDs.contains(sourceID) {
@@ -260,21 +273,24 @@ extension ContentViewModel {
             return .pending
         }
 
-        private static func resolveCurrentConvertingSourceID(
+        private static func resolveConvertingProgress(
             selectedURLs: [URL],
             outputURLsBySourceID: [String: URL],
             processedSourceIDs: Set<String>,
             isConverting: Bool,
-            currentBatchIndex: Int
-        ) -> String? {
-            guard isConverting, currentBatchIndex > 0 else {
-                return nil
+            currentBatchIndex: Int,
+            itemProgressByBatchIndex: [Int: Double]
+        ) -> (currentSourceID: String?, progressBySourceID: [String: Double]) {
+            guard isConverting else {
+                return (nil, [:])
             }
 
-            let targetRemainingIndex = currentBatchIndex - 1
+            let targetRemainingIndex = currentBatchIndex > 0 ? currentBatchIndex - 1 : -1
             let completedBeforeCurrentRunSourceIDs = Set(outputURLsBySourceID.keys)
                 .subtracting(processedSourceIDs)
 
+            var currentSourceID: String?
+            var progressBySourceID: [String: Double] = [:]
             var activeIndex = 0
             for sourceURL in selectedURLs {
                 let sourceID = ContentViewModelSupport.sourceIdentifier(for: sourceURL)
@@ -282,22 +298,30 @@ extension ContentViewModel {
                     continue
                 }
                 if activeIndex == targetRemainingIndex {
-                    return sourceID
+                    currentSourceID = sourceID
+                }
+                if !processedSourceIDs.contains(sourceID),
+                   outputURLsBySourceID[sourceID] == nil,
+                   let rawProgress = itemProgressByBatchIndex[activeIndex] {
+                    let clamped = ContentViewModelSupport.clampedProgress(rawProgress)
+                    progressBySourceID[sourceID] = clamped < 0.01 ? 0 : clamped
                 }
                 activeIndex += 1
             }
 
-            return nil
+            return (currentSourceID, progressBySourceID)
         }
 
         init(snapshot: ContentViewModel.MediaStateSnapshot) {
             self.init(
                 selectedURLs: snapshot.selectedSourceURLs,
                 outputURLsBySourceID: snapshot.convertedOutputURLsBySourceID,
+                outputSizesBySourceID: snapshot.convertedOutputSizesBySourceID,
                 processedSourceIDs: snapshot.processedSourceIDs,
                 isConverting: snapshot.isConverting,
                 currentBatchIndex: snapshot.currentBatchIndex,
-                currentItemProgress: snapshot.currentBatchItemProgress
+                currentItemProgress: snapshot.currentBatchItemProgress,
+                itemProgressByBatchIndex: snapshot.itemProgressByBatchIndex
             )
         }
     }

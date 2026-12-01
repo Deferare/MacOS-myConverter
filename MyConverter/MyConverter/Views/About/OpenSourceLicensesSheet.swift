@@ -7,29 +7,42 @@ struct OpenSourceLicensesSheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
+                    #if os(macOS)
                     licenseSection(
                         title: "FFmpeg",
-                        description: "This app bundles an LGPL-only FFmpeg 7.1 build with permissive static codec libraries.",
+                        description: "This app bundles an LGPL-only FFmpeg 9.1 build with permissive static codec libraries.",
                         licenseSummary: "License: GNU Lesser General Public License v2.1 or later.",
                         links: [
                             ("FFmpeg Project", "https://ffmpeg.org"),
                             ("GNU LGPL v2.1 Text", "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html")
                         ]
                     )
+                    #else
+                    licenseSection(
+                        title: "FFmpeg",
+                        description: "This app uses LGPL-licensed FFmpeg libraries via FFmpeg-iOS for in-process media conversion.",
+                        licenseSummary: "License: GNU Lesser General Public License v2.1 or later.",
+                        links: [
+                            ("FFmpeg Project", "https://ffmpeg.org"),
+                            ("GNU LGPL v2.1 Text", "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html")
+                        ]
+                    )
+                    #endif
 
                     #if os(macOS)
                     Divider()
 
                     licenseSection(
                         title: "Bundled Audio & Video Codec Libraries",
-                        description: "The macOS FFmpeg binary statically links LAME (libmp3lame) under LGPL v2+, and BSD-licensed codec libraries including libopus, libogg, libvorbis, libwebp, libvpx, dav1d, and SVT-AV1.",
-                        licenseSummary: "Licenses: GNU LGPL v2+ (LAME) and BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia).",
+                        description: "The macOS FFmpeg binary statically links LAME (libmp3lame) under LGPL v2+, BSD-licensed codec libraries including libopus, libogg, libvorbis, libwebp, libvpx, dav1d, and SVT-AV1, and zimg (WTFPL).",
+                        licenseSummary: "Licenses: GNU LGPL v2+ (LAME), BSD 2-Clause / 3-Clause (Xiph, WebM, VideoLAN, AOMedia), and WTFPL (zimg).",
                         links: [
                             ("LAME Project (LGPL)", "https://lame.sourceforge.io"),
                             ("Xiph.Org Foundation (Opus, Ogg, Vorbis)", "https://xiph.org"),
                             ("WebM Project (libvpx, libwebp)", "https://www.webmproject.org"),
                             ("VideoLAN dav1d", "https://code.videolan.org/videolan/dav1d"),
-                            ("AOMedia SVT-AV1", "https://gitlab.com/AOMediaCodec/SVT-AV1")
+                            ("AOMedia SVT-AV1", "https://gitlab.com/AOMediaCodec/SVT-AV1"),
+                            ("zimg (WTFPL)", "https://github.com/sekrit-twc/zimg")
                         ]
                     )
                     #endif

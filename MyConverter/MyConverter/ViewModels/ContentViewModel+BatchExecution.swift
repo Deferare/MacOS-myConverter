@@ -70,7 +70,7 @@ extension ContentViewModel.MediaKind {
             Int,
             Int
         ) async throws -> URL,
-        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSavedOutput: @escaping (URL, URL, Int64?) -> Void,
         onSourceProcessed: @escaping (URL) -> Void,
         onError: (Error) -> Void
     ) async {
@@ -113,6 +113,10 @@ extension ContentViewModel.MediaKind {
                 entries: skippedEntries
             ) {
                 self.setConversionErrorMessage(summary, in: viewModel)
+                viewModel.enqueueMessageAlert(
+                    title: String(localized: "Some Files Skipped"),
+                    message: summary
+                )
             }
         }
     }
@@ -122,7 +126,7 @@ extension ContentViewModel.MediaKind {
 
 extension ContentViewModel {
     enum PreparedSourceExecutionResult: Sendable {
-        case saved(URL)
+        case saved(URL, outputSizeBytes: Int64?)
         case skipped(String)
     }
 
@@ -140,6 +144,10 @@ extension ContentViewModel {
         runConversion: @escaping @MainActor @Sendable () async throws -> URL
     ) async throws -> PreparedSourceExecutionResult {
         try await withSourceSecurityScope(for: preparedSource.sourceURL) {
+            try await CloudAndStoragePreflight.ensureUbiquitousFileDownloaded(
+                at: preparedSource.sourceURL
+            )
+
             if let validationMessage = await validate(preparedSource, batchEnvironment) {
                 return .skipped(
                     "\(preparedSource.sourceURL.lastPathComponent): \(validationMessage)"
@@ -157,13 +165,17 @@ extension ContentViewModel {
             let output = try await runConversion()
             try Task.checkCancellation()
 
-            let savedURL = try await throwingDetachedTaskValue(priority: .userInitiated) {
-                try BatchConversionSupport.savePreparedConvertedOutput(
+            let (savedURL, savedSizeBytes) = try await throwingDetachedTaskValue(priority: .userInitiated) {
+                let savedURL = try BatchConversionSupport.savePreparedConvertedOutput(
                     from: output,
                     preparedSource: preparedSource
                 )
+                let sizeBytes = SecurityScopedResourceAccess.withAccess(to: directoryAccessURL) {
+                    FileRowMetadataLoader.fileSizeBytes(for: savedURL)
+                }
+                return (savedURL, sizeBytes)
             }
-            return .saved(savedURL)
+            return .saved(savedURL, outputSizeBytes: savedSizeBytes)
         }
     }
 
@@ -173,7 +185,7 @@ extension ContentViewModel {
         maxConcurrency: Int = 1,
         validate: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment) async -> String?,
         runConversion: @escaping @MainActor @Sendable (PreparedSourceConversion, BatchExecutionEnvironment, Int, Int) async throws -> URL,
-        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSavedOutput: @escaping (URL, URL, Int64?) -> Void,
         onSourceProcessed: @escaping (URL) -> Void,
         onItemProgressCompleted: @escaping (Int, Int) -> Void = { _, _ in },
         onBatchIndexChanged: @escaping (Int) -> Void
@@ -201,8 +213,8 @@ extension ContentViewModel {
                 switch result {
                 case let .skipped(skippedEntry):
                     skippedEntries.append(skippedEntry)
-                case let .saved(savedURL):
-                    onSavedOutput(preparedSource.sourceURL, savedURL)
+                case let .saved(savedURL, outputSizeBytes):
+                    onSavedOutput(preparedSource.sourceURL, savedURL, outputSizeBytes)
                 }
                 onSourceProcessed(preparedSource.sourceURL)
             }
@@ -247,8 +259,8 @@ extension ContentViewModel {
                     switch completed.result {
                     case let .skipped(skippedEntry):
                         skippedByIndex.append((completed.index, skippedEntry))
-                    case let .saved(savedURL):
-                        onSavedOutput(completed.sourceURL, savedURL)
+                    case let .saved(savedURL, outputSizeBytes):
+                        onSavedOutput(completed.sourceURL, savedURL, outputSizeBytes)
                     }
                     onSourceProcessed(completed.sourceURL)
                     onBatchIndexChanged(min(completedCount + 1, totalCount))

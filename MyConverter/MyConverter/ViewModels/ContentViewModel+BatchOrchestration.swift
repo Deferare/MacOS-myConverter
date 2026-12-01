@@ -225,7 +225,7 @@ extension ContentViewModel.MediaKind {
             Int,
             Int
         ) async throws -> URL,
-        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSavedOutput: @escaping (URL, URL, Int64?) -> Void,
         onSourceProcessed: @escaping (URL) -> Void,
         onError: (Error) -> Void,
         onSingleSourceCompletion: (() -> Void)? = nil
@@ -266,6 +266,31 @@ extension ContentViewModel.MediaKind {
             return
         }
 
+        let estimatedMultiplier: Double
+        if self == .video {
+            let usesProRes = viewModel.videoOptionsState.selectedVideoEncoder == .proresGPU
+                || viewModel.videoOptionsState.selectedVideoEncoder == .proresCPU
+            estimatedMultiplier = usesProRes ? 3.0 : 1.5
+        } else {
+            estimatedMultiplier = 1.2
+        }
+        let diskCheck = CloudAndStoragePreflight.checkDiskSpaceSufficiency(
+            sourceURLs: sourceSelection.sourceURLs,
+            outputDirectory: resolvedOutputDirectory.outputDirectoryAccessURL,
+            estimatedOutputMultiplier: estimatedMultiplier
+        )
+        if !diskCheck.isSufficient {
+            let requiredText = FileRowMetadataFormatter.formatByteCount(diskCheck.requiredBytes)
+            let availableText = diskCheck.availableBytes.map(FileRowMetadataFormatter.formatByteCount) ?? "0 B"
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Not Enough Storage Space"),
+                message: String(
+                    localized: "Available storage (\(availableText)) may not be enough for this conversion (estimated \(requiredText) needed). Free up space and try again."
+                )
+            )
+            return
+        }
+
         let batchContext = await prepareBatchConversionContext(
             sourceURLs: sourceSelection.sourceURLs,
             fileExtension: fileExtension,
@@ -284,6 +309,20 @@ extension ContentViewModel.MediaKind {
         }
 
         startState(batchContext.outputDirectoryURL, sourceSelection.shouldResumePartialBatch)
+        let shouldRequestNotificationsImmediately = self == .video || batchContext.preparedSources.count > 1
+        let notificationAuthTask = Task {
+            if !shouldRequestNotificationsImmediately {
+                try? await Task.sleep(for: .seconds(2))
+            }
+            guard !Task.isCancelled else { return }
+            await ConversionNotificationManager.shared.requestAuthorizationIfNeeded()
+        }
+        defer {
+            notificationAuthTask.cancel()
+        }
+
+        let initialCompletedCount = convertedOutputURLsBySourceID(in: viewModel).count
+        let initialProcessedCount = processedSourceIDs(in: viewModel).count
 
         #if os(macOS)
         let activityToken = ProcessInfo.processInfo.beginActivity(
@@ -312,11 +351,15 @@ extension ContentViewModel.MediaKind {
                 : String(localized: "\(fileCount) files")
         ) { [weak viewModel] in
             if let viewModel {
+                viewModel.enqueueAlert(.iosBackgroundExpiration())
                 kind.cancelConversion(in: viewModel)
             }
         }
+        viewModel.taskState.activeBackgroundSessionsByKind[self] = backgroundSession
+        var backgroundSessionSucceeded = false
         defer {
-            backgroundSession.end(success: !Task.isCancelled)
+            viewModel.taskState.activeBackgroundSessionsByKind.removeValue(forKey: self)
+            backgroundSession.end(success: backgroundSessionSucceeded)
         }
         #endif
 
@@ -337,28 +380,47 @@ extension ContentViewModel.MediaKind {
                 onSourceProcessed: onSourceProcessed,
                 onError: onError
             )
-            return
-        }
-
-        let batchEnvironment = await detachedTaskValue(priority: .userInitiated) {
-            await prepareBatchEnvironment(
-                batchContext.preparedSources,
-                outputSettings
+        } else {
+            let batchEnvironment = await detachedTaskValue(priority: .userInitiated) {
+                await prepareBatchEnvironment(
+                    batchContext.preparedSources,
+                    outputSettings
+                )
+            }
+            await executeBatchConversion(
+                in: viewModel,
+                preparedSources: batchContext.preparedSources,
+                batchEnvironment: batchEnvironment,
+                skippedSummaryPrefix: skippedSummaryPrefix,
+                treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
+                validate: validate,
+                runConversion: { preparedSource, environment, index, totalCount in
+                    try await runConversion(preparedSource, environment, outputSettings, index, totalCount)
+                },
+                onSavedOutput: onSavedOutput,
+                onSourceProcessed: onSourceProcessed,
+                onError: onError
             )
         }
-        await executeBatchConversion(
-            in: viewModel,
-            preparedSources: batchContext.preparedSources,
-            batchEnvironment: batchEnvironment,
-            skippedSummaryPrefix: skippedSummaryPrefix,
-            treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
-            validate: validate,
-            runConversion: { preparedSource, environment, index, totalCount in
-                try await runConversion(preparedSource, environment, outputSettings, index, totalCount)
-            },
-            onSavedOutput: onSavedOutput,
-            onSourceProcessed: onSourceProcessed,
-            onError: onError
+
+        guard !Task.isCancelled else { return }
+        let newlyConvertedCount = max(
+            0,
+            convertedOutputURLsBySourceID(in: viewModel).count - initialCompletedCount
+        )
+        let newlyProcessedCount = max(
+            0,
+            processedSourceIDs(in: viewModel).count - initialProcessedCount
+        )
+        let skippedCount = max(0, newlyProcessedCount - newlyConvertedCount)
+        let errorMessage = conversionErrorMessage(in: viewModel)
+        #if os(iOS)
+        backgroundSessionSucceeded = newlyConvertedCount > 0 || errorMessage == nil
+        #endif
+        await ConversionNotificationManager.shared.postCompletionNotificationIfInBackground(
+            convertedCount: newlyConvertedCount,
+            skippedCount: skippedCount,
+            errorMessage: errorMessage
         )
     }
 }
@@ -422,8 +484,13 @@ extension ContentViewModel.MediaKind {
                 )
             },
             runConversion: runConversion,
-            onSavedOutput: { sourceURL, savedURL in
-                self.appendConvertedOutput(savedURL, from: sourceURL, in: viewModel)
+            onSavedOutput: { sourceURL, savedURL, outputSizeBytes in
+                self.appendConvertedOutput(
+                    savedURL,
+                    outputSizeBytes: outputSizeBytes,
+                    from: sourceURL,
+                    in: viewModel
+                )
             },
             onSourceProcessed: { sourceURL in
                 self.markProcessedSource(sourceURL, in: viewModel)
@@ -468,7 +535,7 @@ extension ContentViewModel.MediaKind {
             Int,
             Int
         ) async throws -> URL,
-        onSavedOutput: @escaping (URL, URL) -> Void,
+        onSavedOutput: @escaping (URL, URL, Int64?) -> Void,
         onSourceProcessed: @escaping (URL) -> Void,
         onError: (Error) -> Void
     ) async {
@@ -505,12 +572,18 @@ extension ContentViewModel.MediaKind {
             switch result {
             case let .skipped(entry):
                 onSourceProcessed(preparedSource.sourceURL)
-                self.setConversionErrorMessage(BatchConversionSupport.skippedFilesSummary(
+                if let summary = BatchConversionSupport.skippedFilesSummary(
                     prefix: skippedSummaryPrefix,
                     entries: [entry]
-                ), in: viewModel)
-            case let .saved(savedURL):
-                onSavedOutput(preparedSource.sourceURL, savedURL)
+                ) {
+                    self.setConversionErrorMessage(summary, in: viewModel)
+                    viewModel.enqueueMessageAlert(
+                        title: String(localized: "Some Files Skipped"),
+                        message: summary
+                    )
+                }
+            case let .saved(savedURL, outputSizeBytes):
+                onSavedOutput(preparedSource.sourceURL, savedURL, outputSizeBytes)
                 onSourceProcessed(preparedSource.sourceURL)
             }
         }

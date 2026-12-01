@@ -12,6 +12,7 @@ enum VideoQualityPreset: String, CaseIterable, Identifiable, Sendable {
 struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let videoCodec: String?
     let audioCodec: String?
+    let audioCodecs: [String]
     let audioSampleFormat: String?
     let audioChannelCount: Int?
     let audioBitRateKbps: Double?
@@ -24,10 +25,12 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let height: Int?
     let frameRate: Double?
     let videoBitRateKbps: Double?
+    let rotationDegrees: Int?
 
     nonisolated init(
         videoCodec: String? = nil,
         audioCodec: String? = nil,
+        audioCodecs: [String]? = nil,
         audioSampleFormat: String? = nil,
         audioChannelCount: Int? = nil,
         audioBitRateKbps: Double? = nil,
@@ -39,10 +42,12 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         width: Int? = nil,
         height: Int? = nil,
         frameRate: Double? = nil,
-        videoBitRateKbps: Double? = nil
+        videoBitRateKbps: Double? = nil,
+        rotationDegrees: Int? = nil
     ) {
         self.videoCodec = videoCodec
-        self.audioCodec = audioCodec
+        self.audioCodec = audioCodec ?? audioCodecs?.first
+        self.audioCodecs = audioCodecs ?? (audioCodec.map { [$0] } ?? [])
         self.audioSampleFormat = audioSampleFormat
         self.audioChannelCount = audioChannelCount
         self.audioBitRateKbps = audioBitRateKbps
@@ -55,6 +60,18 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.height = height
         self.frameRate = frameRate
         self.videoBitRateKbps = videoBitRateKbps
+        self.rotationDegrees = rotationDegrees
+    }
+
+    nonisolated var isQuarterTurnRotated: Bool {
+        guard let rotationDegrees else { return false }
+        let normalized = ((rotationDegrees % 360) + 360) % 360
+        return normalized == 90 || normalized == 270
+    }
+
+    nonisolated var orientedDimensions: (width: Int, height: Int)? {
+        guard let width, let height, width > 0, height > 0 else { return nil }
+        return isQuarterTurnRotated ? (height, width) : (width, height)
     }
 
     nonisolated var isHDR: Bool {
@@ -102,6 +119,7 @@ enum FFmpegVideoEncodingSupport {
     ) -> FFmpegSourceStreamMetadata {
         var videoCodec: String?
         var audioCodec: String?
+        var audioCodecs: [String] = []
         var audioSampleFormat: String?
         var audioChannelCount: Int?
         var audioBitRateKbps: Double?
@@ -115,6 +133,8 @@ enum FFmpegVideoEncodingSupport {
         var frameRate: Double?
         var videoBitRateKbps: Double?
         var containerBitRateKbps: Double?
+        var rotationDegrees: Int?
+        var inPrimaryVideoStream = false
 
         let lines = probeOutput.split(whereSeparator: \.isNewline)
         for rawLine in lines {
@@ -126,12 +146,20 @@ enum FFmpegVideoEncodingSupport {
                     containerBitRateKbps = kbps
                 }
             }
-            guard line.contains("Stream #") else { continue }
+            if !line.contains("Stream #") {
+                if inPrimaryVideoStream && rotationDegrees == nil,
+                   let parsedRotation = parseRotationDegrees(in: line) {
+                    rotationDegrees = parsedRotation
+                }
+                continue
+            }
             if line.localizedCaseInsensitiveContains("(attached pic)") {
+                inPrimaryVideoStream = false
                 continue
             }
 
             if videoCodec == nil, let videoRange = line.range(of: "Video: ") {
+                inPrimaryVideoStream = true
                 let detail = String(line[videoRange.upperBound...])
                 let segments = splitTopLevelCommaSegments(detail)
                 if let firstSegment = segments.first {
@@ -185,26 +213,31 @@ enum FFmpegVideoEncodingSupport {
                         videoBitRateKbps = kbps
                     }
                 }
-            } else if audioCodec == nil, let audioRange = line.range(of: "Audio: ") {
+            } else if let audioRange = line.range(of: "Audio: ") {
+                inPrimaryVideoStream = false
                 let detail = String(line[audioRange.upperBound...])
                 let segments = splitTopLevelCommaSegments(detail)
-                if let firstSegment = segments.first {
-                    audioCodec = firstTokenLowercased(firstSegment)
+                let parsedTrackCodec = segments.first.flatMap(firstTokenLowercased)
+                if let parsedTrackCodec {
+                    audioCodecs.append(parsedTrackCodec)
                 }
-                if segments.count >= 3 {
-                    audioChannelCount = parseAudioChannelCount(from: segments[2])
-                }
-                if segments.count >= 4 {
-                    let sampleSegment = segments[3].trimmingCharacters(in: .whitespaces).lowercased()
-                    if sampleSegment.contains("24 bit") {
-                        audioSampleFormat = "s24"
-                    } else if let parsedSample = firstTokenBeforeParenLowercased(sampleSegment) {
-                        audioSampleFormat = parsedSample
+                if audioCodec == nil {
+                    audioCodec = parsedTrackCodec
+                    if segments.count >= 3 {
+                        audioChannelCount = parseAudioChannelCount(from: segments[2])
                     }
-                }
-                for segment in segments.dropFirst(2) {
-                    if audioBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
-                        audioBitRateKbps = kbps
+                    if segments.count >= 4 {
+                        let sampleSegment = segments[3].trimmingCharacters(in: .whitespaces).lowercased()
+                        if sampleSegment.contains("24 bit") {
+                            audioSampleFormat = "s24"
+                        } else if let parsedSample = firstTokenBeforeParenLowercased(sampleSegment) {
+                            audioSampleFormat = parsedSample
+                        }
+                    }
+                    for segment in segments.dropFirst(2) {
+                        if audioBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
+                            audioBitRateKbps = kbps
+                        }
                     }
                 }
             }
@@ -219,6 +252,7 @@ enum FFmpegVideoEncodingSupport {
         return FFmpegSourceStreamMetadata(
             videoCodec: videoCodec,
             audioCodec: audioCodec,
+            audioCodecs: audioCodecs,
             audioSampleFormat: audioSampleFormat,
             audioChannelCount: audioChannelCount,
             audioBitRateKbps: audioBitRateKbps,
@@ -230,7 +264,8 @@ enum FFmpegVideoEncodingSupport {
             width: width,
             height: height,
             frameRate: frameRate,
-            videoBitRateKbps: videoBitRateKbps
+            videoBitRateKbps: videoBitRateKbps,
+            rotationDegrees: rotationDegrees
         )
     }
 
@@ -304,6 +339,14 @@ enum FFmpegVideoEncodingSupport {
         default:
             return false
         }
+    }
+
+    nonisolated static func canStreamCopyAllAudio(
+        sourceCodecs: [String],
+        toMuxer resolvedMuxer: String?
+    ) -> Bool {
+        guard !sourceCodecs.isEmpty else { return false }
+        return sourceCodecs.allSatisfy { canStreamCopyAudio(sourceCodec: $0, toMuxer: resolvedMuxer) }
     }
 
     nonisolated static func shouldApplyHEVCTagForStreamCopy(
@@ -489,15 +532,15 @@ enum FFmpegVideoEncodingSupport {
         if codec.hasSuffix("_videotoolbox") {
             let isHEVC = codec == "hevc_videotoolbox"
             let outDims: (width: Int, height: Int)
-            if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height, srcW > 0, srcH > 0 {
+            if let oriented = sourceMetadata?.orientedDimensions {
                 if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
                     outDims = computeEvenPortraitAwareDimensions(
-                        sourceWidth: srcW,
-                        sourceHeight: srcH,
+                        sourceWidth: oriented.width,
+                        sourceHeight: oriented.height,
                         maxDimensions: targetResolution
                     )
                 } else {
-                    outDims = (srcW, srcH)
+                    outDims = oriented
                 }
             } else if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
                 outDims = targetResolution
@@ -551,7 +594,7 @@ enum FFmpegVideoEncodingSupport {
                     sourceBitRateBps: sourceBitRateKbps * 1000.0,
                     sourceCodecTier: SourceVideoCodecTier.fromFFmpegCodecName(sourceMetadata?.videoCodec)
                 )
-                if Double(cappedKbps) < baselineKbps {
+                if Double(cappedKbps) < baselineKbps * 0.50 {
                     flags = ["-allow_sw", "1", "-b:v", "\(cappedKbps)k"]
                 } else {
                     let qValue: Int
@@ -585,10 +628,10 @@ enum FFmpegVideoEncodingSupport {
         switch codec {
         case "libsvtav1":
             switch preset {
-            case .best: return ["-crf", "18", "-preset", "5"]
-            case .high: return ["-crf", "22", "-preset", "6"]
-            case .balanced: return ["-crf", "28", "-preset", "6"]
-            case .compact: return ["-crf", "35", "-preset", "7"]
+            case .best: return ["-crf", "18", "-preset", "5", "-svtav1-params", "tune=0"]
+            case .high: return ["-crf", "22", "-preset", "6", "-svtav1-params", "tune=0"]
+            case .balanced: return ["-crf", "28", "-preset", "6", "-svtav1-params", "tune=0"]
+            case .compact: return ["-crf", "35", "-preset", "7", "-svtav1-params", "tune=0"]
             }
         case "libaom-av1":
             switch preset {
@@ -690,13 +733,13 @@ enum FFmpegVideoEncodingSupport {
     ) -> String {
         var scaleOptions: [String] = []
         if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
-            if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height, srcW > 0, srcH > 0 {
+            if let oriented = sourceMetadata?.orientedDimensions {
                 let evenTarget = computeEvenPortraitAwareDimensions(
-                    sourceWidth: srcW,
-                    sourceHeight: srcH,
+                    sourceWidth: oriented.width,
+                    sourceHeight: oriented.height,
                     maxDimensions: targetResolution
                 )
-                if evenTarget.width != srcW || evenTarget.height != srcH {
+                if evenTarget.width != oriented.width || evenTarget.height != oriented.height {
                     scaleOptions.append("w=\(evenTarget.width)")
                     scaleOptions.append("h=\(evenTarget.height)")
                 }
@@ -706,10 +749,10 @@ enum FFmpegVideoEncodingSupport {
                 scaleOptions.append("w=\(evenW)")
                 scaleOptions.append("h=\(evenH)")
             }
-        } else if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height,
-                  srcW > 0, srcH > 0, (!srcW.isMultiple(of: 2) || !srcH.isMultiple(of: 2)) {
-            scaleOptions.append("w=\(max(2, (srcW / 2) * 2))")
-            scaleOptions.append("h=\(max(2, (srcH / 2) * 2))")
+        } else if let oriented = sourceMetadata?.orientedDimensions,
+                  !oriented.width.isMultiple(of: 2) || !oriented.height.isMultiple(of: 2) {
+            scaleOptions.append("w=\(max(2, (oriented.width / 2) * 2))")
+            scaleOptions.append("h=\(max(2, (oriented.height / 2) * 2))")
         }
 
         scaleOptions.append(contentsOf: [
@@ -727,13 +770,13 @@ enum FFmpegVideoEncodingSupport {
     ) -> String {
         var parts: [String] = []
         if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
-            if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height, srcW > 0, srcH > 0 {
+            if let oriented = sourceMetadata?.orientedDimensions {
                 let evenTarget = computeEvenPortraitAwareDimensions(
-                    sourceWidth: srcW,
-                    sourceHeight: srcH,
+                    sourceWidth: oriented.width,
+                    sourceHeight: oriented.height,
                     maxDimensions: targetResolution
                 )
-                if evenTarget.width != srcW || evenTarget.height != srcH {
+                if evenTarget.width != oriented.width || evenTarget.height != oriented.height {
                     parts.append("scale=w=\(evenTarget.width):h=\(evenTarget.height):flags=lanczos")
                 }
             } else {
@@ -743,18 +786,30 @@ enum FFmpegVideoEncodingSupport {
                 let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
                 parts.append("scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos")
             }
-        } else if let srcW = sourceMetadata?.width, let srcH = sourceMetadata?.height,
-                  srcW > 0, srcH > 0, (!srcW.isMultiple(of: 2) || !srcH.isMultiple(of: 2)) {
-            parts.append("scale=w=\(max(2, (srcW / 2) * 2)):h=\(max(2, (srcH / 2) * 2)):flags=lanczos")
+        } else if let oriented = sourceMetadata?.orientedDimensions,
+                  !oriented.width.isMultiple(of: 2) || !oriented.height.isMultiple(of: 2) {
+            parts.append("scale=w=\(max(2, (oriented.width / 2) * 2)):h=\(max(2, (oriented.height / 2) * 2)):flags=lanczos")
         }
 
-        parts.append("zscale=t=linear:npl=100")
-        parts.append("format=gbrpf32le")
-        parts.append("zscale=p=bt709")
-        parts.append("tonemap=tonemap=hable:desat=0")
-        parts.append("zscale=t=bt709:m=bt709:r=tv")
-        parts.append("format=yuv420p")
+        parts.append(makeSoftwareHDRToSDRToneMapChain(sourceMetadata: sourceMetadata))
         return parts.joined(separator: ",")
+    }
+
+    nonisolated static func makeSoftwareHDRToSDRToneMapChain(
+        sourceMetadata: FFmpegSourceStreamMetadata?
+    ) -> String {
+        let inputTransfer = sourceMetadata?.colorTransfer?.lowercased() ?? "smpte2084"
+        let inputPrimaries = sourceMetadata?.colorPrimaries?.lowercased() ?? "bt2020"
+        let inputMatrix = sourceMetadata?.colorSpace?.lowercased() ?? "bt2020nc"
+        return [
+            "setparams=color_primaries=\(inputPrimaries):color_trc=\(inputTransfer):colorspace=\(inputMatrix)",
+            "zscale=t=linear:npl=100",
+            "format=gbrpf32le",
+            "zscale=p=bt709",
+            "tonemap=tonemap=hable:desat=0",
+            "zscale=t=bt709:m=bt709:r=tv",
+            "format=yuv420p"
+        ].joined(separator: ",")
     }
 
     nonisolated static func computeEvenPortraitAwareDimensions(
@@ -864,6 +919,28 @@ enum FFmpegVideoEncodingSupport {
             return nil
         }
         return kbps
+    }
+
+    nonisolated private static func parseRotationDegrees(in line: String) -> Int? {
+        let lower = line.lowercased()
+        if let range = lower.range(of: "displaymatrix: rotation of ") {
+            let tail = lower[range.upperBound...].trimmingCharacters(in: .whitespaces)
+            if let token = tail.split(whereSeparator: \.isWhitespace).first,
+               let degrees = Double(token),
+               degrees.isFinite {
+                return Int(degrees.rounded())
+            }
+        }
+        if lower.hasPrefix("rotate") {
+            let parts = lower.split(separator: ":", maxSplits: 1)
+            if parts.count == 2,
+               parts[0].trimmingCharacters(in: .whitespaces) == "rotate",
+               let degrees = Double(parts[1].trimmingCharacters(in: .whitespaces)),
+               degrees.isFinite {
+                return Int(degrees.rounded())
+            }
+        }
+        return nil
     }
 
     nonisolated private static func parseAudioChannelCount(from segment: String) -> Int? {

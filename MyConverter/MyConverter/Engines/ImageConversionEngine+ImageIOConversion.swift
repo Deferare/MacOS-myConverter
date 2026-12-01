@@ -30,7 +30,11 @@ extension ImageConversionEngine {
         "public.jpeg-xl"
     ]
 
+    #if os(iOS)
+    nonisolated private static let directFullDecodeMaxPixelDimension = 4096
+    #else
     nonisolated private static let directFullDecodeMaxPixelDimension = 8192
+    #endif
 
     nonisolated static func convertSyncUsingImageIO(
         inputURL: URL,
@@ -127,12 +131,16 @@ extension ImageConversionEngine {
             }
 
             CGImageDestinationAddImage(destination, outputImage, destinationProperties as CFDictionary)
+            let didResize = decoded.didPreDownsample
+                || max(outputImage.width, outputImage.height) != max(decoded.image.width, decoded.image.height)
+                || min(outputImage.width, outputImage.height) != min(decoded.image.width, decoded.image.height)
             ImageConversionCoreSupport.copySupportedGainMaps(
                 from: source,
                 index: 0,
                 to: destination,
                 targetFormatID: formatID,
-                didChangeOrientation: didChangeOrientation
+                didChangeOrientation: didChangeOrientation,
+                didResize: didResize
             )
             guard CGImageDestinationFinalize(destination) else {
                 throw ImageConversionError.encodingFailed
@@ -199,19 +207,13 @@ extension ImageConversionEngine {
     }
 
     nonisolated private static func extractEXIFOrientation(from metadata: [CFString: Any]?) -> UInt32 {
-        if let raw = metadata?[kCGImagePropertyOrientation] as? UInt32, (1...8).contains(raw) {
+        if let raw = (metadata?[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value, (1...8).contains(raw) {
             return raw
         }
-        if let raw = metadata?[kCGImagePropertyOrientation] as? Int, (1...8).contains(raw) {
-            return UInt32(raw)
-        }
-        if let tiff = metadata?[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
-            if let raw = tiff[kCGImagePropertyTIFFOrientation] as? UInt32, (1...8).contains(raw) {
-                return raw
-            }
-            if let raw = tiff[kCGImagePropertyTIFFOrientation] as? Int, (1...8).contains(raw) {
-                return UInt32(raw)
-            }
+        if let tiff = metadata?[kCGImagePropertyTIFFDictionary] as? [CFString: Any],
+           let raw = (tiff[kCGImagePropertyTIFFOrientation] as? NSNumber)?.uint32Value,
+           (1...8).contains(raw) {
+            return raw
         }
         return 1
     }
@@ -249,7 +251,15 @@ extension ImageConversionEngine {
             orientation: orientation,
             maxDimensions: resolution
         )
-        let needsBitDepthCap = capToEightBit && image.bitsPerComponent > 8
+        #if os(iOS)
+        // Guard against Jetsam OOM on iOS when rendering 50MP+ / 10K+ images in 16-bit RGBA64.
+        let exceedsIOS16BitMemoryBudget = (Int64(rawWidth) * Int64(rawHeight) > 50_000_000)
+            || max(rawWidth, rawHeight) > 10_000
+        let effectiveCapToEightBit = capToEightBit || exceedsIOS16BitMemoryBudget
+        #else
+        let effectiveCapToEightBit = capToEightBit
+        #endif
+        let needsBitDepthCap = effectiveCapToEightBit && image.bitsPerComponent > 8
         let shouldRender = geometry.needsResize || flattenAlphaToWhite || forceBakeOrientation || needsBitDepthCap || forceRGBColorSpace
         guard shouldRender else {
             return (image, false, false)
@@ -265,46 +275,72 @@ extension ImageConversionEngine {
                width: geometry.rawTargetWidth,
                height: geometry.rawTargetHeight,
                keepAlpha: keepAlpha,
-               capToEightBit: capToEightBit
+               capToEightBit: effectiveCapToEightBit
            ) {
             return (scaledRaw, false, true)
         }
 
-        // Bake orientation / white background at full unscaled resolution first, then resize once with vImage Lanczos 5x5.
-        let orientedFullRes = try renderOrientedImage(
+        // When resizing alongside orientation baking or white-matte flattening, cap the intermediate
+        // render to 2x target dimensions so large images avoid allocating a full-resolution bitmap
+        // while still preserving Lanczos 5x5 downscaling sharpness.
+        let intermediateWidth: Int
+        let intermediateHeight: Int
+        if geometry.needsResize {
+            let maxIntermediateW = max(geometry.orientedTargetWidth * 2, geometry.orientedTargetWidth)
+            let maxIntermediateH = max(geometry.orientedTargetHeight * 2, geometry.orientedTargetHeight)
+            if geometry.orientedSourceWidth > maxIntermediateW || geometry.orientedSourceHeight > maxIntermediateH {
+                let scale = min(
+                    Double(maxIntermediateW) / Double(geometry.orientedSourceWidth),
+                    Double(maxIntermediateH) / Double(geometry.orientedSourceHeight)
+                )
+                intermediateWidth = max(geometry.orientedTargetWidth, Int((Double(geometry.orientedSourceWidth) * scale).rounded()))
+                intermediateHeight = max(geometry.orientedTargetHeight, Int((Double(geometry.orientedSourceHeight) * scale).rounded()))
+            } else {
+                intermediateWidth = geometry.orientedSourceWidth
+                intermediateHeight = geometry.orientedSourceHeight
+            }
+        } else {
+            intermediateWidth = geometry.orientedSourceWidth
+            intermediateHeight = geometry.orientedSourceHeight
+        }
+
+        let orientedIntermediate = try renderOrientedImage(
             image,
             orientation: orientation,
-            outputWidth: geometry.orientedSourceWidth,
-            outputHeight: geometry.orientedSourceHeight,
+            outputWidth: intermediateWidth,
+            outputHeight: intermediateHeight,
             keepAlpha: keepAlpha,
             fillWhiteBackground: flattenAlphaToWhite,
-            capToEightBit: capToEightBit
+            capToEightBit: effectiveCapToEightBit
         )
 
         if geometry.needsResize {
+            if intermediateWidth == geometry.orientedTargetWidth && intermediateHeight == geometry.orientedTargetHeight {
+                return (orientedIntermediate, true, true)
+            }
             if let lanczosScaled = ImageConversionCoreSupport.scaleCGImageWithLanczos(
-                orientedFullRes,
+                orientedIntermediate,
                 width: geometry.orientedTargetWidth,
                 height: geometry.orientedTargetHeight,
                 keepAlpha: keepAlpha,
-                capToEightBit: capToEightBit
+                capToEightBit: effectiveCapToEightBit
             ) {
                 return (lanczosScaled, true, true)
             }
 
             let fallbackRendered = try renderOrientedImage(
-                orientedFullRes,
+                orientedIntermediate,
                 orientation: 1,
                 outputWidth: geometry.orientedTargetWidth,
                 outputHeight: geometry.orientedTargetHeight,
                 keepAlpha: keepAlpha,
                 fillWhiteBackground: false,
-                capToEightBit: capToEightBit
+                capToEightBit: effectiveCapToEightBit
             )
             return (fallbackRendered, true, true)
         }
 
-        return (orientedFullRes, true, true)
+        return (orientedIntermediate, true, true)
     }
 
     nonisolated private static func renderOrientedImage(

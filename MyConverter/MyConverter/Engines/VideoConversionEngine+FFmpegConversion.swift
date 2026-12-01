@@ -59,11 +59,22 @@ extension VideoConversionEngine {
                 availableMuxers: introspection.muxers
             )
 
-            let prefersHighBitDepthVideo = sourceMetadata?.isHDR == true || sourceMetadata?.isTenBit == true
+            let prefersAlphaVideo = sourceMetadata?.hasAlpha == true
+            let sourceVideoCodecLower = sourceMetadata?.videoCodec?.lowercased()
+            let sourceIsHighEfficiency = sourceVideoCodecLower == "hevc"
+                || sourceVideoCodecLower == "h265"
+                || sourceVideoCodecLower == "av1"
+                || sourceVideoCodecLower == "vp9"
+            let sourceExceeds1080p = max(sourceMetadata?.width ?? 0, sourceMetadata?.height ?? 0) > 1920
+            let prefersModernHEVC = sourceMetadata?.isHDR == true
+                || sourceMetadata?.isTenBit == true
+                || sourceIsHighEfficiency
+                || sourceExceeds1080p
             let autoFallbackVideoCodecs = defaultAutoVideoCodecCandidates(
                 for: outputSettings.containerFormat,
                 introspection: introspection,
-                preferHighBitDepth: prefersHighBitDepthVideo
+                preferHighBitDepth: prefersModernHEVC,
+                preferAlpha: prefersAlphaVideo
             )
             let requestedVideoCodecs = outputSettings.videoCodecCandidates.isEmpty
                 ? autoFallbackVideoCodecs
@@ -87,7 +98,15 @@ extension VideoConversionEngine {
                         preferLossless: prefersLosslessAudio
                     )
                     : outputSettings.audioCodecCandidates
-                let availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+                var availableAudioCodecs = requestedAudioCodecs.filter { introspection.audioEncoders.contains($0) }
+                if !availableAudioCodecs.isEmpty,
+                   availableAudioCodecs.allSatisfy({ $0.lowercased().hasPrefix("pcm_") }) {
+                    availableAudioCodecs = FFmpegAudioEncodingSupport.prioritizedPCMCodecs(
+                        from: availableAudioCodecs,
+                        sourceAudioCodec: sourceMetadata?.audioCodec,
+                        sourceSampleFormat: sourceMetadata?.audioSampleFormat
+                    )
+                }
                 audioCodecs = codecCandidates(
                     availableCodecs: availableAudioCodecs,
                     allowAutomatic: outputSettings.containerFormat.allowsFFmpegAutomaticAudioCodec
@@ -113,8 +132,8 @@ extension VideoConversionEngine {
                 && outputSettings.audioChannels == nil
                 && outputSettings.sampleRate == nil
                 && outputSettings.audioBitRateKbps == nil
-                && FFmpegVideoEncodingSupport.canStreamCopyAudio(
-                    sourceCodec: sourceMetadata?.audioCodec,
+                && FFmpegVideoEncodingSupport.canStreamCopyAllAudio(
+                    sourceCodecs: sourceMetadata?.audioCodecs ?? [],
                     toMuxer: resolvedMuxer
                 )
             let effectiveAudioCodecs: [String?] = allowsAudioCopy
@@ -134,22 +153,49 @@ extension VideoConversionEngine {
             candidatePairs.append(contentsOf: codecPairs(videoCodecs: videoCodecs, audioCodecs: effectiveAudioCodecs))
 
             #if os(iOS)
-            // Bundled iOS FFmpeg-iOS lacks a software AV1 decoder (`libdav1d`), so when re-encoding an AV1
-            // source (e.g., to MPEG-4, GIF, MKV), decode it first with native iOS hardware AVFoundation.
+            // Bundled iOS FFmpeg-iOS lacks `libzimg`/`zscale` and `libdav1d`.
+            // 1) For HDR -> GIF, tone-map HDR to SDR BT.709 via native AVFoundation first.
+            // 2) For AV1 re-encodes, decode AV1 via native iOS hardware AVFoundation first.
             var effectiveInputURL = stagedInputURL
             var effectiveSourceMetadata = sourceMetadata
-            var intermediateAV1URL: URL?
+            var intermediateURL: URL?
+            var intermediateProgressWeight = 0.0
             let needsVideoDecode = candidatePairs.first?.video != "copy"
-            if needsVideoDecode && sourceMetadata?.videoCodec?.lowercased() == "av1" {
+            let needsHDRGIFIntermediate = outputSettings.containerFormat.usesGIFPalettePipeline
+                && sourceMetadata?.isHDR == true
+            let needsAV1Intermediate = needsVideoDecode
+                && sourceMetadata?.videoCodec?.lowercased() == "av1"
+
+            if needsHDRGIFIntermediate {
+                let stageWeight = 0.4
+                if let transcodedURL = try await transcodeIOSHDRSourceToIntermediateSDR(
+                    inputURL: stagedInputURL,
+                    outputSettings: outputSettings,
+                    inputDurationSeconds: inputDurationSeconds,
+                    onProgress: { progress in
+                        await onProgress(progress * stageWeight)
+                    }
+                ) {
+                    intermediateURL = transcodedURL
+                    intermediateProgressWeight = stageWeight
+                    effectiveInputURL = transcodedURL
+                    effectiveSourceMetadata = await probeSourceStreamMetadata(
+                        runtime: runtime,
+                        inputURL: transcodedURL
+                    ) ?? sourceMetadata
+                }
+            } else if needsAV1Intermediate {
+                let stageWeight = 0.5
                 if let transcodedURL = try await transcodeIOSAV1SourceToIntermediateHEVC(
                     inputURL: stagedInputURL,
                     outputSettings: outputSettings,
                     inputDurationSeconds: inputDurationSeconds,
                     onProgress: { progress in
-                        await onProgress(progress * 0.5)
+                        await onProgress(progress * stageWeight)
                     }
                 ) {
-                    intermediateAV1URL = transcodedURL
+                    intermediateURL = transcodedURL
+                    intermediateProgressWeight = stageWeight
                     effectiveInputURL = transcodedURL
                     effectiveSourceMetadata = await probeSourceStreamMetadata(
                         runtime: runtime,
@@ -158,15 +204,23 @@ extension VideoConversionEngine {
                 }
             }
             defer {
-                if let intermediateAV1URL {
-                    try? OutputPathUtilities.removeFileIfExists(at: intermediateAV1URL)
+                if let intermediateURL {
+                    try? OutputPathUtilities.removeFileIfExists(at: intermediateURL)
                 }
             }
-            let usesIntermediateAV1Stage = intermediateAV1URL != nil
+            // Bundled FFmpeg-iOS has no software AV1 decoder (libdav1d) and no AV1 VideoToolbox hwaccel.
+            // If native AVFoundation could not decode the AV1 source on this device, fail fast with a clear message.
+            if needsAV1Intermediate && intermediateURL == nil {
+                throw ConversionError.ffmpegFailed(
+                    -1,
+                    "Your platform doesn't support hardware accelerated AV1 decoding."
+                )
+            }
+            let intermediateWeight = intermediateProgressWeight
             #else
             let effectiveInputURL = stagedInputURL
             let effectiveSourceMetadata = sourceMetadata
-            let usesIntermediateAV1Stage = false
+            let intermediateWeight = 0.0
             #endif
 
             try await performFFmpegAttempts(
@@ -209,8 +263,8 @@ extension VideoConversionEngine {
                         sourceMetadata: effectiveSourceMetadata,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: { progress in
-                            if usesIntermediateAV1Stage {
-                                await onProgress(0.5 + (progress * 0.5))
+                            if intermediateWeight > 0 {
+                                await onProgress(intermediateWeight + (progress * (1.0 - intermediateWeight)))
                             } else {
                                 await onProgress(progress)
                             }
@@ -319,12 +373,18 @@ extension VideoConversionEngine {
     nonisolated private static func defaultAutoVideoCodecCandidates(
         for format: VideoFormatOption,
         introspection: FFmpegIntrospection,
-        preferHighBitDepth: Bool = false
+        preferHighBitDepth: Bool = false,
+        preferAlpha: Bool = false
     ) -> [String] {
         guard !format.usesGIFPalettePipeline else { return [] }
-        let preferredOrder: [VideoEncoderOption] = preferHighBitDepth
-            ? [.h265GPU, .h265CPU, .av1CPU, .vp9CPU, .proresGPU, .proresCPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
-            : [.h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU]
+        let preferredOrder: [VideoEncoderOption]
+        if preferAlpha {
+            preferredOrder = [.proresGPU, .proresCPU, .vp9CPU, .h265GPU, .h265CPU, .av1CPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
+        } else if preferHighBitDepth {
+            preferredOrder = [.h265GPU, .h265CPU, .av1CPU, .vp9CPU, .proresGPU, .proresCPU, .h264GPU, .h264CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU]
+        } else {
+            preferredOrder = [.h264GPU, .h264CPU, .h265GPU, .h265CPU, .vp9CPU, .av1CPU, .vp8CPU, .mpeg4CPU, .mpeg2CPU, .proresGPU, .proresCPU]
+        }
         var seen = Set<String>()
         var candidates: [String] = []
         for option in preferredOrder where option.isCompatible(with: format) {

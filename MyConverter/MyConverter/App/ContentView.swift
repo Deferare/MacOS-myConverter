@@ -5,6 +5,7 @@
 //  Created by JiHoon K on 2/14/26.
 //
 
+import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -18,21 +19,78 @@ struct ContentView: View {
         468
     }
 
+    private var activeAlertTitle: String {
+        switch viewModel.activeAlert {
+        case let .message(_, title, _):
+            return title
+        case .macH2644KDownscalePrompt:
+            return String(localized: "Original Resolution Unsupported")
+        case .none:
+            return ""
+        }
+    }
+
     var body: some View {
         rootNavigationView
+            .onAppear {
+                MyConverterAppDelegate.isConversionActiveProvider = { [weak viewModel] in
+                    viewModel?.isAnyConversionActive ?? false
+                }
+            }
             .task(id: selectedTab) {
                 if let kind = selectedTab.mediaKind {
                     kind.scheduleCapabilityBootstrap(in: viewModel)
                 }
             }
-        .fileImporter(
-            isPresented: $viewModel.isImporting,
-            allowedContentTypes: selectedTab.mediaKind.map {
+            .fileImporter(
+                isPresented: $viewModel.isImporting,
+                allowedContentTypes: selectedTab.mediaKind.map {
                     $0.preferredImportTypes()
                 } ?? [.item],
-            allowsMultipleSelection: true
-        ) { result in
+                allowsMultipleSelection: true
+            ) { result in
                 selectedTab.mediaKind?.handleFileImportResult(result, in: viewModel)
+            }
+            .alert(
+                activeAlertTitle,
+                isPresented: Binding(
+                    get: { viewModel.activeAlert != nil },
+                    set: { isPresented in
+                        if !isPresented {
+                            viewModel.dismissActiveAlert()
+                        }
+                    }
+                ),
+                presenting: viewModel.activeAlert
+            ) { alert in
+                switch alert {
+                case .message:
+                    Button("OK", role: .cancel) {}
+                case .macH2644KDownscalePrompt:
+                    if viewModel.videoEncodingSelectionState.videoEncoderOptions.contains(.h265GPU) {
+                        Button("Use H.265(GPU)") {
+                            viewModel.videoOptionsState.selectedVideoEncoder = .h265GPU
+                            viewModel.normalizeVideoOptionDependencies()
+                            ContentViewModel.MediaKind.video.startConversion(in: viewModel)
+                        }
+                    }
+                    Button("Convert at 4K") {
+                        viewModel.videoOptionsState.selectedResolution = .r3840x2160
+                        ContentViewModel.MediaKind.video.startConversion(in: viewModel)
+                    }
+                    Button("Cancel", role: .cancel) {}
+                }
+            } message: { alert in
+                switch alert {
+                case let .message(_, _, message):
+                    Text(message)
+                case .macH2644KDownscalePrompt:
+                    if viewModel.videoEncodingSelectionState.videoEncoderOptions.contains(.h265GPU) {
+                        Text("H.264(GPU) hardware encoding does not support this video's original resolution. Switch to H.265(GPU) or convert at 4K (3840×2160)?")
+                    } else {
+                        Text("This device's hardware encoder does not support the original resolution. Convert at 4K (3840×2160) instead?")
+                    }
+                }
             }
     }
 
@@ -46,7 +104,6 @@ struct ContentView: View {
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 880, minHeight: 620)
     }
-
 
     @ViewBuilder
     private func detailView(for tab: ConverterTab) -> some View {
@@ -90,6 +147,9 @@ struct ContentView: View {
             onReorder: { draggedURL, targetURL in
                 kind.moveSelectedSource(from: draggedURL, to: targetURL, in: viewModel)
             },
+            onRemove: { url in
+                kind.removeSelectedSource(url, in: viewModel)
+            },
             onClear: {
                 kind.clearSelectedSource(in: viewModel)
             },
@@ -97,11 +157,98 @@ struct ContentView: View {
                 if kind.isConverting(in: viewModel) {
                     kind.cancelConversion(in: viewModel)
                 } else {
-                    kind.startConversion(in: viewModel)
+                    handleStartConversionClick(for: kind)
                 }
             }
         ) {
             mediaFormSections(for: kind, screenState: renderState.screenState)
+        }
+    }
+
+    private func handleStartConversionClick(for kind: ContentViewModel.MediaKind) {
+        guard !kind.isCheckingPreflight(in: viewModel) else { return }
+        let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
+        let selectedEncoder = viewModel.videoOptionsState.selectedVideoEncoder
+        let mayUseH264GPU = selectedEncoder == .h264GPU
+            || (selectedEncoder == .auto
+                && !VideoEncoderOption.h265GPU.isCompatible(with: selectedFormat)
+                && VideoEncoderOption.h264GPU.isCompatible(with: selectedFormat))
+        guard kind == .video,
+              viewModel.videoOptionsState.selectedResolution == .original,
+              mayUseH264GPU else {
+            kind.startConversion(in: viewModel)
+            return
+        }
+
+        let urls = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+        let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
+        kind.runPreflightCheck(in: viewModel) {
+            let needsPrompt = await Task.detached(priority: .userInitiated) {
+                await Self.anyVideoExceedsMacH264HardwareCeiling(urls: urls)
+            }.value
+            guard !Task.isCancelled else { return }
+            let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+                .map(viewModel.sourceIdentifier(for:))
+            guard currentSourceIDs == expectedSourceIDs,
+                  !currentSourceIDs.isEmpty,
+                  viewModel.videoOptionsState.selectedResolution == .original,
+                  viewModel.videoOptionsState.selectedVideoEncoder == selectedEncoder,
+                  viewModel.videoOptionsState.selectedOutputFormat == selectedFormat else {
+                return
+            }
+            if needsPrompt {
+                viewModel.enqueueAlert(.macH2644KDownscalePrompt())
+            } else {
+                kind.startConversion(in: viewModel)
+            }
+        }
+    }
+
+    private nonisolated static func anyVideoExceedsMacH264HardwareCeiling(urls: [URL]) async -> Bool {
+        for url in urls {
+            if Task.isCancelled { return false }
+            guard let (width, height, fps) = await probeVideoDimensionsAndFPS(for: url) else {
+                continue
+            }
+            let maxDimension = max(width, height)
+            let minDimension = min(width, height)
+            let exceeds4KDimensions = maxDimension > 3840 || minDimension > 2160
+            let exceeds4K60FPS = maxDimension >= 3840 && fps > 60.5
+            guard exceeds4KDimensions || exceeds4K60FPS else { continue }
+            if !CloudAndStoragePreflight.supportsHardwareVideoEncoding(
+                width: width,
+                height: height,
+                fps: fps,
+                isHEVC: false,
+                tenBit: false
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private nonisolated static func probeVideoDimensionsAndFPS(for url: URL) async -> (Int, Int, Double)? {
+        await SecurityScopedResourceAccess.withAccess(to: url) {
+            let asset = AVURLAsset(url: url)
+            if let track = try? await asset.loadTracks(withMediaType: .video).first,
+               let naturalSize = try? await track.load(.naturalSize),
+               let preferredTransform = try? await track.load(.preferredTransform) {
+                let transformed = naturalSize.applying(preferredTransform)
+                let width = Int(abs(transformed.width).rounded())
+                let height = Int(abs(transformed.height).rounded())
+                let nominalFPS = (try? await track.load(.nominalFrameRate)).map(Double.init) ?? 0
+                let fps = nominalFPS > 1 ? nominalFPS : 30.0
+                if width > 0, height > 0 {
+                    return (width, height, fps)
+                }
+            }
+
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            guard let dimsText = metadata.dimensionsText else { return nil }
+            let parts = dimsText.split(separator: "×").compactMap { Int($0) }
+            guard parts.count == 2, parts[0] > 0, parts[1] > 0 else { return nil }
+            return (parts[0], parts[1], 30.0)
         }
     }
 
@@ -116,7 +263,6 @@ struct ContentView: View {
             viewModel: viewModel
         )
     }
-
 }
 
 #Preview {
