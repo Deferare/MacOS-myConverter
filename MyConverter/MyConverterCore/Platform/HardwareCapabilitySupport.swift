@@ -139,7 +139,8 @@ nonisolated enum HardwareCapabilitySupport {
             return min(max(2, cores), 16)
         }
         if supportsParallelNativeAudio {
-            return min(max(2, cores / 2), 4)
+            // Native CoreAudio streams use only a few MB each; saturate all iPhone cores and up to 8 iPad cores.
+            return min(max(2, cores), 8)
         }
         return 1
     }
@@ -157,8 +158,16 @@ nonisolated enum HardwareCapabilitySupport {
         if usesAnimatedFFmpeg {
             return 1
         }
-        let sixGigabytes: UInt64 = 6 * 1024 * 1024 * 1024
-        if physicalMemoryBytes >= sixGigabytes {
+        let gigabyte: UInt64 = 1024 * 1024 * 1024
+        if physicalMemoryBytes >= 12 * gigabyte {
+            // High-RAM iPad Pro (16GB, 8-10 cores): up to 8 parallel workers with comfortable Jetsam headroom.
+            return min(max(4, cores - 2), 8)
+        }
+        if physicalMemoryBytes >= 8 * gigabyte {
+            // 8GB iPhone Pro (6 cores -> 4) and 8GB M-series iPad Air/Pro (8-10 cores -> 5-6).
+            return min(max(4, (cores * 2) / 3), 6)
+        }
+        if physicalMemoryBytes >= 6 * gigabyte {
             return min(max(2, cores / 2), 4)
         }
         return 2

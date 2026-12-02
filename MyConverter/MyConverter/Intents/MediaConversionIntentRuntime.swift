@@ -43,17 +43,18 @@ private nonisolated final class IntentCancellationBridge: Sendable {
 
 private nonisolated final class IntentProgressTracker: Sendable {
     private struct State: Sendable {
-        var lastFileIndex: Int = -1
+        var progresses: [Double]
         var lastUnits: Int64 = -1
     }
 
     private let progress: Progress
     private let totalFiles: Int
-    private let state = Mutex(State())
+    private let state: Mutex<State>
 
     init(progress: Progress, totalFiles: Int, title: String) {
         self.progress = progress
         self.totalFiles = max(1, totalFiles)
+        self.state = Mutex(State(progresses: Array(repeating: 0.0, count: self.totalFiles)))
         progress.totalUnitCount = Int64(self.totalFiles) * 1000
         progress.completedUnitCount = 0
         progress.localizedDescription = title
@@ -62,18 +63,24 @@ private nonisolated final class IntentProgressTracker: Sendable {
 
     func update(fileIndex: Int, filename: String, fileProgress: Double) {
         let clamped = min(max(fileProgress, 0.0), 1.0)
-        let units = Int64(fileIndex) * 1000 + Int64((clamped * 1000.0).rounded())
-        let percent = Int((clamped * 100.0).rounded())
-        let description = totalFiles > 1
-            ? "\(fileIndex + 1)/\(totalFiles) · \(filename) (\(percent)%)"
-            : "\(filename) (\(percent)%)"
-
         state.withLock { current in
-            guard current.lastFileIndex != fileIndex || current.lastUnits != units else {
+            guard fileIndex >= 0 && fileIndex < current.progresses.count else {
                 return
             }
-            current.lastFileIndex = fileIndex
+            if clamped > current.progresses[fileIndex] {
+                current.progresses[fileIndex] = clamped
+            }
+            let totalProgress = current.progresses.reduce(0.0, +)
+            let units = min(progress.totalUnitCount, Int64((totalProgress * 1000.0).rounded()))
+            guard units > current.lastUnits || current.lastUnits < 0 else {
+                return
+            }
             current.lastUnits = units
+            let percent = Int(((totalProgress / Double(totalFiles)) * 100.0).rounded())
+            let completedCount = current.progresses.filter { $0 >= 0.999 }.count
+            let description = totalFiles > 1
+                ? "\(min(completedCount + 1, totalFiles))/\(totalFiles) · \(filename) (\(percent)%)"
+                : "\(filename) (\(percent)%)"
             progress.completedUnitCount = units
             progress.localizedAdditionalDescription = description
         }
@@ -83,6 +90,25 @@ private nonisolated final class IntentProgressTracker: Sendable {
         state.withLock { current in
             current.lastUnits = progress.totalUnitCount
             progress.completedUnitCount = progress.totalUnitCount
+        }
+    }
+}
+
+private nonisolated final class IntentCreatedOutputCollector: Sendable {
+    private let urls = Mutex<[URL]>([])
+
+    func append(_ url: URL) {
+        urls.withLock { $0.append(url) }
+    }
+
+    func removeAll() {
+        let targets = urls.withLock { current -> [URL] in
+            let snapshot = current
+            current.removeAll()
+            return snapshot
+        }
+        for url in targets {
+            try? OutputPathUtilities.removeFileIfExists(at: url)
         }
     }
 }
@@ -200,8 +226,71 @@ private nonisolated enum MediaIntentFileSupport {
         }
     }
 
+    private static func convertOneIntentFile(
+        index: Int,
+        inputFile: IntentFile,
+        fallbackInputExtension: String,
+        outputFileExtension: String,
+        outputContentType: UTType,
+        tracker: IntentProgressTracker,
+        createdOutputURLs: IntentCreatedOutputCollector,
+        convertSingle: @escaping @Sendable (
+            _ inputURL: URL,
+            _ outputURL: URL,
+            _ onProgress: @escaping @Sendable (Double) async -> Void
+        ) async throws -> URL
+    ) async throws -> (index: Int, file: IntentFile) {
+        try Task.checkCancellation()
+        tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 0.0)
+
+        let materialized = try materializeInputURL(
+            from: inputFile,
+            fallbackExtension: fallbackInputExtension
+        )
+        defer {
+            if materialized.ownsTemporaryFile {
+                try? OutputPathUtilities.removeFileIfExists(at: materialized.url)
+            }
+        }
+
+        let outputURL = try makeIntentOutputURL(
+            sourceFilename: inputFile.filename,
+            fileExtension: outputFileExtension
+        )
+
+        let convertedURL: URL
+        do {
+            convertedURL = try await SecurityScopedResourceAccess.withAccess(to: materialized.url) {
+                try await CloudAndStoragePreflight.ensureUbiquitousFileDownloaded(
+                    at: materialized.url
+                )
+                return try await convertSingle(materialized.url, outputURL) { fileProgress in
+                    tracker.update(
+                        fileIndex: index,
+                        filename: inputFile.filename,
+                        fileProgress: fileProgress
+                    )
+                }
+            }
+        } catch {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            throw error
+        }
+
+        createdOutputURLs.append(convertedURL)
+        tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 1.0)
+        let resultFile = makeResultIntentFile(
+            outputURL: convertedURL,
+            sourceFilename: inputFile.filename,
+            fileExtension: outputFileExtension,
+            contentType: outputContentType
+        )
+        return (index, resultFile)
+    }
+
     static func convertBatch(
         files: [IntentFile],
+        maxConcurrency: Int = 1,
         fallbackInputExtension: String,
         outputFileExtension: String,
         outputContentType: UTType,
@@ -212,73 +301,102 @@ private nonisolated enum MediaIntentFileSupport {
             _ onProgress: @escaping @Sendable (Double) async -> Void
         ) async throws -> URL
     ) async throws -> [IntentFile] {
-        var results: [IntentFile] = []
-        results.reserveCapacity(files.count)
-        var createdOutputURLs: [URL] = []
-        createdOutputURLs.reserveCapacity(files.count)
+        let effectiveConcurrency = max(1, min(maxConcurrency, files.count))
+        let threadsPerWorker = FFmpegExecutionBudget.recommendedThreadsPerWorker(
+            activeWorkers: effectiveConcurrency
+        )
 
-        do {
-            for (index, inputFile) in files.enumerated() {
-                try Task.checkCancellation()
-                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 0.0)
+        return try await FFmpegExecutionBudget.$preferredThreadCount.withValue(threadsPerWorker) {
+            let createdOutputURLs = IntentCreatedOutputCollector()
 
-                let materialized = try materializeInputURL(
-                    from: inputFile,
-                    fallbackExtension: fallbackInputExtension
-                )
-                defer {
-                    if materialized.ownsTemporaryFile {
-                        try? OutputPathUtilities.removeFileIfExists(at: materialized.url)
-                    }
-                }
-
-                let outputURL = try makeIntentOutputURL(
-                    sourceFilename: inputFile.filename,
-                    fileExtension: outputFileExtension
-                )
-
-                let convertedURL: URL
-                do {
-                    convertedURL = try await SecurityScopedResourceAccess.withAccess(to: materialized.url) {
-                        try await CloudAndStoragePreflight.ensureUbiquitousFileDownloaded(
-                            at: materialized.url
+            do {
+                let orderedResults: [IntentFile]
+                if effectiveConcurrency == 1 {
+                    var results: [IntentFile] = []
+                    results.reserveCapacity(files.count)
+                    for (index, inputFile) in files.enumerated() {
+                        let converted = try await convertOneIntentFile(
+                            index: index,
+                            inputFile: inputFile,
+                            fallbackInputExtension: fallbackInputExtension,
+                            outputFileExtension: outputFileExtension,
+                            outputContentType: outputContentType,
+                            tracker: tracker,
+                            createdOutputURLs: createdOutputURLs,
+                            convertSingle: convertSingle
                         )
-                        return try await convertSingle(materialized.url, outputURL) { fileProgress in
-                            tracker.update(
-                                fileIndex: index,
-                                filename: inputFile.filename,
-                                fileProgress: fileProgress
-                            )
+                        results.append(converted.file)
+                    }
+                    orderedResults = results
+                } else {
+                    var indexedResults: [(index: Int, file: IntentFile)] = []
+                    indexedResults.reserveCapacity(files.count)
+
+                    try await withThrowingTaskGroup(
+                        of: (index: Int, file: IntentFile).self
+                    ) { group in
+                        var nextIndex = 0
+                        while nextIndex < effectiveConcurrency {
+                            let itemIndex = nextIndex
+                            let itemFile = files[itemIndex]
+                            nextIndex += 1
+                            group.addTask {
+                                try await convertOneIntentFile(
+                                    index: itemIndex,
+                                    inputFile: itemFile,
+                                    fallbackInputExtension: fallbackInputExtension,
+                                    outputFileExtension: outputFileExtension,
+                                    outputContentType: outputContentType,
+                                    tracker: tracker,
+                                    createdOutputURLs: createdOutputURLs,
+                                    convertSingle: convertSingle
+                                )
+                            }
+                        }
+
+                        do {
+                            while let completed = try await group.next() {
+                                indexedResults.append(completed)
+
+                                if nextIndex < files.count {
+                                    let itemIndex = nextIndex
+                                    let itemFile = files[itemIndex]
+                                    nextIndex += 1
+                                    group.addTask {
+                                        try await convertOneIntentFile(
+                                            index: itemIndex,
+                                            inputFile: itemFile,
+                                            fallbackInputExtension: fallbackInputExtension,
+                                            outputFileExtension: outputFileExtension,
+                                            outputContentType: outputContentType,
+                                            tracker: tracker,
+                                            createdOutputURLs: createdOutputURLs,
+                                            convertSingle: convertSingle
+                                        )
+                                    }
+                                }
+                            }
+                        } catch {
+                            group.cancelAll()
+                            throw error
                         }
                     }
-                } catch {
-                    try? OutputPathUtilities.removeFileIfExists(at: outputURL)
-                    throw error
+
+                    orderedResults = indexedResults
+                        .sorted { $0.index < $1.index }
+                        .map(\.file)
                 }
 
-                createdOutputURLs.append(convertedURL)
-                tracker.update(fileIndex: index, filename: inputFile.filename, fileProgress: 1.0)
-                results.append(
-                    makeResultIntentFile(
-                        outputURL: convertedURL,
-                        sourceFilename: inputFile.filename,
-                        fileExtension: outputFileExtension,
-                        contentType: outputContentType
-                    )
-                )
+                tracker.finish()
+                return orderedResults
+            } catch {
+                createdOutputURLs.removeAll()
+                if case ConversionError.exportCancelled = error {
+                    throw CancellationError()
+                }
+                throw error
             }
-        } catch {
-            for url in createdOutputURLs {
-                try? OutputPathUtilities.removeFileIfExists(at: url)
-            }
-            if case ConversionError.exportCancelled = error {
-                throw CancellationError()
-            }
-            throw error
         }
-
-        tracker.finish()
-        return results
     }
 }
 
@@ -287,6 +405,7 @@ extension ProgressReportingIntent {
         files: [IntentFile],
         progressTitle: String,
         prefersGPU: Bool,
+        maxConcurrency: Int = 1,
         fallbackInputExtension: String,
         outputFileExtension: String,
         outputContentType: UTType,
@@ -298,6 +417,21 @@ extension ProgressReportingIntent {
     ) async throws -> [IntentFile] {
         guard !files.isEmpty else { return [] }
 
+        #if os(macOS)
+        let activityToken = ProcessInfo.processInfo.beginActivity(
+            options: [
+                .userInitiated,
+                .idleSystemSleepDisabled,
+                .automaticTerminationDisabled,
+                .suddenTerminationDisabled
+            ],
+            reason: "Converting media files"
+        )
+        defer {
+            ProcessInfo.processInfo.endActivity(activityToken)
+        }
+        #endif
+
         let tracker = IntentProgressTracker(
             progress: progress,
             totalFiles: files.count,
@@ -308,6 +442,7 @@ extension ProgressReportingIntent {
         let operation: @Sendable () async throws -> [IntentFile] = {
             try await MediaIntentFileSupport.convertBatch(
                 files: files,
+                maxConcurrency: maxConcurrency,
                 fallbackInputExtension: fallbackInputExtension,
                 outputFileExtension: outputFileExtension,
                 outputContentType: outputContentType,

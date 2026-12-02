@@ -398,7 +398,11 @@ extension ContentViewModel {
     ) async -> AggregatedSourceCapabilities<Capability, Format>? {
         var isInitialized = false
         var aggregated = AggregatedSourceCapabilities<Capability, Format>()
+        #if os(macOS)
+        let maxConcurrentAnalyses = min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
+        #else
         let maxConcurrentAnalyses = max(1, min(4, ProcessInfo.processInfo.activeProcessorCount))
+        #endif
         let indexedResults = await withTaskGroup(
             of: IndexedCapabilityResult<Capability>?.self,
             returning: [IndexedCapabilityResult<Capability>].self

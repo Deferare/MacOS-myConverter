@@ -594,7 +594,8 @@ struct VideoEncodingSupportTests {
             ) == 1
         )
         #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: true, processorCount: 12) == 12)
-        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: true) == 3)
+        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: true) == 6)
+        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 10, supportsParallelNativeAudio: true) == 8)
         #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: false) == 1)
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -607,10 +608,34 @@ struct VideoEncodingSupportTests {
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
                 isMacOS: false,
+                processorCount: 10,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 8
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: false,
                 processorCount: 8,
                 physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
+            ) == 5
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: false,
+                processorCount: 6,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
             ) == 4
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: false,
+                processorCount: 6,
+                physicalMemoryBytes: 6 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 3
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(

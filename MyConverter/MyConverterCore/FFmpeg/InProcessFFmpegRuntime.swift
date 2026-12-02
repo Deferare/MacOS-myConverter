@@ -1,6 +1,16 @@
 import Foundation
 
 enum EmbeddedFFmpegBridge {
+    #if os(iOS) && MYCONVERTER_IOS_FFMPEG_BRIDGE
+    // Dedicated concurrent user-initiated queue keeps blocking in-process FFmpeg execution
+    // and lock acquisition off Swift Concurrency's cooperative thread pool.
+    nonisolated private static let executionQueue = DispatchQueue(
+        label: "myconverter.ios.ffmpeg.exec",
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
+    #endif
+
     nonisolated static var isConfigured: Bool {
         #if os(iOS) && MYCONVERTER_IOS_FFMPEG_BRIDGE
         true
@@ -17,19 +27,23 @@ enum EmbeddedFFmpegBridge {
         try Task.checkCancellation()
         let executionID = UUID()
         registerPendingExecution(executionID)
-        let task = Task.detached(priority: .userInitiated) {
-            try runCapturedCommand(
-                executionID: executionID,
-                arguments: arguments,
-                outputLineHandler: outputLineHandler
-            )
-        }
-
         return try await withTaskCancellationHandler {
-            try await task.value
+            try await withCheckedThrowingContinuation { continuation in
+                executionQueue.async {
+                    do {
+                        let result = try runCapturedCommand(
+                            executionID: executionID,
+                            arguments: arguments,
+                            outputLineHandler: outputLineHandler
+                        )
+                        continuation.resume(returning: result)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
         } onCancel: {
             cancelCommand(executionID: executionID)
-            task.cancel()
         }
         #else
         throw FFmpegRuntimeError.unavailable(

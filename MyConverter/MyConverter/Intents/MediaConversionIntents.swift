@@ -67,10 +67,26 @@ struct ConvertVideoIntent: AppIntent, ProgressReportingIntent {
             audioBitRateKbps: nil
         )
 
+        #if os(macOS)
+        let isMacOS = true
+        #else
+        let isMacOS = false
+        #endif
+        let isHardwareVideoPath = !formatOption.usesGIFPalettePipeline
+            && (VideoEncoderOption.h264GPU.isCompatible(with: formatOption)
+                || VideoEncoderOption.h265GPU.isCompatible(with: formatOption)
+                || VideoEncoderOption.proresGPU.isCompatible(with: formatOption))
+        let maxConcurrency = HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+            isMacOS: isMacOS,
+            isHardwareVideoEncoder: isHardwareVideoPath
+        )
+        let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext()
+
         let convertedFiles = try await performBatchConversion(
             files: inputFiles,
             progressTitle: String(localized: "Converting Video"),
             prefersGPU: true,
+            maxConcurrency: maxConcurrency,
             fallbackInputExtension: "mov",
             outputFileExtension: formatOption.fileExtension,
             outputContentType: formatChoice.contentType
@@ -80,6 +96,7 @@ struct ConvertVideoIntent: AppIntent, ProgressReportingIntent {
                 outputURL: outputURL,
                 outputSettings: settings,
                 inputDurationSeconds: nil,
+                ffmpegContext: ffmpegContext,
                 onProgress: onProgress
             )
         }
@@ -150,10 +167,22 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
         let compressionQuality = formatOption.supportsCompressionQuality ? quality.compressionQuality : nil
         let keepAnimation = formatOption.supportsAnimation && preserveAnimation
 
+        #if os(macOS)
+        let isMacOS = true
+        #else
+        let isMacOS = false
+        #endif
+        let maxConcurrency = HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+            isMacOS: isMacOS,
+            usesAnimatedFFmpeg: keepAnimation
+        )
+        let ffmpegContext = ImageConversionEngine.makeFFmpegExecutionContext()
+
         let convertedFiles = try await performBatchConversion(
             files: inputFiles,
             progressTitle: String(localized: "Converting Image"),
             prefersGPU: true,
+            maxConcurrency: maxConcurrency,
             fallbackInputExtension: "png",
             outputFileExtension: formatOption.fileExtension,
             outputContentType: formatChoice.contentType
@@ -173,6 +202,7 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
                 inputURL: inputURL,
                 outputURL: outputURL,
                 outputSettings: settings,
+                ffmpegContext: ffmpegContext,
                 onProgress: onProgress
             )
         }
@@ -240,10 +270,27 @@ struct ExtractAudioIntent: AppIntent, ProgressReportingIntent {
             audioBitRateKbps: bitRateKbps
         )
 
+        #if os(macOS)
+        let isMacOS = true
+        let supportsParallelNativeAudio = false
+        #else
+        let isMacOS = false
+        let supportsParallelNativeAudio = VideoConversionEngine.supportsIOSNativeParallelAudioConversion(
+            format: formatOption,
+            encoder: .auto
+        )
+        #endif
+        let maxConcurrency = HardwareCapabilitySupport.recommendedAudioBatchConcurrency(
+            isMacOS: isMacOS,
+            supportsParallelNativeAudio: supportsParallelNativeAudio
+        )
+        let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext()
+
         let convertedFiles = try await performBatchConversion(
             files: inputFiles,
             progressTitle: String(localized: "Extracting Audio"),
             prefersGPU: false,
+            maxConcurrency: maxConcurrency,
             fallbackInputExtension: "m4a",
             outputFileExtension: formatOption.fileExtension,
             outputContentType: formatChoice.contentType
@@ -253,6 +300,7 @@ struct ExtractAudioIntent: AppIntent, ProgressReportingIntent {
                 outputURL: outputURL,
                 outputSettings: settings,
                 inputDurationSeconds: nil,
+                ffmpegContext: ffmpegContext,
                 onProgress: onProgress
             )
         }
