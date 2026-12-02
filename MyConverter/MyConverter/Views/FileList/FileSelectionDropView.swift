@@ -1,53 +1,34 @@
 import AppKit
 import SwiftUI
 
-struct ConverterInputAreaBackground: View {
-    let isDropTargeted: Bool
-    let usesDashedBorder: Bool
-    @Environment(\.colorScheme) private var colorScheme
-
-    private let cornerRadius: CGFloat = 24
-
-    private var surfaceBaseColor: Color {
-        colorScheme == .dark ? .white : .primary
-    }
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius)
-            .fill(
-                LinearGradient(
-                    colors: [
-                        isDropTargeted ? Color.accentColor.opacity(0.10) : surfaceBaseColor.opacity(0.05),
-                        isDropTargeted ? Color.accentColor.opacity(0.03) : .clear
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .overlay {
-                if isDropTargeted {
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1.5)
-                }
-            }
-            .overlay {
-                if isDropTargeted {
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .stroke(surfaceBaseColor.opacity(0.10), lineWidth: 1)
-                }
-            }
-    }
-}
-
 struct DropFileView: View {
+    let kind: ContentViewModel.MediaKind
     let isDropTargeted: Bool
     let placeholder: LocalizedStringKey
     let fileDropAreaHeight: CGFloat
     let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hoverLocation: CGPoint?
+    @State private var cardSize: CGSize = .zero
     @State private var hasPushedPointingCursor = false
 
-    private var decorativeGlass: Glass {
-        Glass.regular.interactive(false)
+    private var isHovered: Bool {
+        hoverLocation != nil
+    }
+
+    private var pointerOffset: CGSize {
+        guard !reduceMotion, let loc = hoverLocation, cardSize.width > 0, cardSize.height > 0 else {
+            return .zero
+        }
+        let dx = ((loc.x / cardSize.width) - 0.5) * 10
+        let dy = ((loc.y / cardSize.height) - 0.5) * 8
+        return CGSize(width: dx, height: dy)
+    }
+
+    private var supportedFormatsSummary: String {
+        kind.supportedFormatBadges.joined(separator: " · ")
     }
 
     private func setPointingCursor(_ active: Bool) {
@@ -68,42 +49,70 @@ struct DropFileView: View {
             ? "Release to add the files to this queue"
             : "Drop files here or click anywhere in this area to browse."
 
-        VStack(spacing: 16) {
-            Image(systemName: isDropTargeted ? "arrow.down.circle.fill" : "plus.circle.fill")
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(.primary)
-                .symbolRenderingMode(.hierarchical)
-                .padding(24)
-                .glassEffect(decorativeGlass, in: Circle())
-                .scaleEffect(isDropTargeted ? 1.08 : 1.0)
-                .accessibilityHidden(true)
+        LiquidGlassSurfaceCard(
+            tint: kind.liquidGlassTint,
+            secondaryTint: kind.secondaryGlassTint,
+            cornerRadius: 26,
+            contentPadding: 0,
+            isDropTargeted: isDropTargeted,
+            isHovered: isHovered
+        ) {
+            ZStack {
+                if let loc = hoverLocation, !reduceMotion {
+                    RadialGradient(
+                        colors: [
+                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.14 : 0.085),
+                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.06 : 0.035),
+                            .clear
+                        ],
+                        center: UnitPoint(
+                            x: cardSize.width > 0 ? loc.x / cardSize.width : 0.5,
+                            y: cardSize.height > 0 ? loc.y / cardSize.height : 0.5
+                        ),
+                        startRadius: 12,
+                        endRadius: 240
+                    )
+                    .allowsHitTesting(false)
+                }
 
-            VStack(spacing: 10) {
-                Text(titleKey)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.primary)
+                VStack(spacing: 20) {
+                    MorphingLensHeroEmblem(
+                        primaryTint: kind.liquidGlassTint,
+                        secondaryTint: kind.secondaryGlassTint,
+                        isDropTargeted: isDropTargeted,
+                        isHovered: isHovered,
+                        scale: 1.04
+                    )
+                    .offset(pointerOffset)
 
-                Text(subtitleKey)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    VStack(spacing: 6) {
+                        Text(titleKey)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.primary)
+
+                        Text(subtitleKey)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+
+                    Text(supportedFormatsSummary)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.tertiary)
+                        .tracking(0.3)
+                        .padding(.top, 4)
+                }
+                .padding(32)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: fileDropAreaHeight)
+            }
+            .onGeometryChange(for: CGSize.self) { proxy in
+                proxy.size
+            } action: { newSize in
+                cardSize = newSize
             }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity)
-        .frame(height: fileDropAreaHeight)
-        .background(
-            ConverterInputAreaBackground(
-                isDropTargeted: isDropTargeted,
-                usesDashedBorder: true
-            )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.white.opacity(0.03))
-                .blur(radius: isDropTargeted ? 18 : 0)
-                .opacity(isDropTargeted ? 1 : 0)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .onTapGesture(perform: action)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -111,13 +120,24 @@ struct DropFileView: View {
         .accessibilityAction {
             action()
         }
-        .onHover { isHovering in
-            setPointingCursor(isHovering)
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case let .active(location):
+                setPointingCursor(true)
+                hoverLocation = location
+            case .ended:
+                setPointingCursor(false)
+                withAnimation(.easeOut(duration: 0.25)) {
+                    hoverLocation = nil
+                }
+            }
         }
         .onDisappear {
             setPointingCursor(false)
+            hoverLocation = nil
         }
-        .scaleEffect(isDropTargeted ? 1.005 : 1.0)
-        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: isDropTargeted)
+        .scaleEffect(isDropTargeted ? 1.006 : 1.0)
+        .animation(.spring(response: 0.34, dampingFraction: 0.74), value: isDropTargeted)
+        .animation(.easeOut(duration: 0.16), value: isHovered)
     }
 }

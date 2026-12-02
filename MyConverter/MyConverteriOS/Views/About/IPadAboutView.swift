@@ -4,39 +4,46 @@ import UIKit
 
 struct IPadAboutView: View {
     @State private var isShowingLicenses = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var horizontalPadding: CGFloat {
+        horizontalSizeClass == .compact
+            ? IPadAboutThemeMetrics.compactHorizontalPadding
+            : IPadAboutThemeMetrics.horizontalPadding
+    }
 
     var body: some View {
-        ZStack {
-            IPadAboutBackground()
-                .ignoresSafeArea()
+        ScrollView {
+            VStack(spacing: 16) {
+                IPadAboutHeroSection(appVersionText: appVersionText)
 
-            ScrollView {
-                VStack(spacing: 20) {
-                    IPadAboutHeroSection(appVersionText: appVersionText)
-
-                    AboutInfoSection {
-                        isShowingLicenses = true
-                    }
-
-                    Text("Built with SwiftUI & FFmpeg")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.tertiary)
-                        .padding(.bottom, 8)
+                AboutInfoSection {
+                    isShowingLicenses = true
                 }
-                .padding(.horizontal, IPadAboutThemeMetrics.horizontalPadding)
-                .padding(.top, 12)
-                .padding(.bottom, IPadAboutThemeMetrics.verticalPadding)
-                .frame(maxWidth: 960)
-                .frame(maxWidth: .infinity)
+
+                Text("Built with SwiftUI & FFmpeg")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 6)
             }
+            .padding(.horizontal, horizontalPadding)
+            .padding(.top, 12)
+            .padding(.bottom, IPadAboutThemeMetrics.verticalPadding)
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
         }
+        .background {
+            IPadAboutBackground()
+                .equatable()
+        }
+        .backgroundExtensionEffect()
         .navigationTitle("About")
         .sheet(isPresented: $isShowingLicenses) {
             OpenSourceLicensesSheet(isPresented: $isShowingLicenses)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
-        .tint(.blue)
+        .tint(LiquidGlassBrandPalette.cobaltTop)
     }
 
     private var appVersionText: String {

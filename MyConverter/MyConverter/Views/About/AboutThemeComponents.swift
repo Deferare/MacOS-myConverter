@@ -1,83 +1,42 @@
 import SwiftUI
 
 private enum AboutThemeMetrics {
-    static let cardCornerRadius: CGFloat = 28
-    static let rowIconSize: CGFloat = 38
-    static let rowVerticalPadding: CGFloat = 14
-    static let dividerLeadingInset: CGFloat = 52
+    static let cardCornerRadius: CGFloat = 24
+    static let rowIconWidth: CGFloat = 22
+    static let rowIconSpacing: CGFloat = 14
+    static let rowHorizontalPadding: CGFloat = 12
+    static let rowVerticalPadding: CGFloat = 13
+    static let dividerLeadingInset: CGFloat = rowHorizontalPadding + rowIconWidth + rowIconSpacing
 }
 
 struct AboutPanelCard<Content: View>: View {
+    let contentPadding: CGFloat
     let content: Content
 
-    init(@ViewBuilder content: () -> Content) {
+    init(
+        contentPadding: CGFloat = 22,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.contentPadding = contentPadding
         self.content = content()
     }
 
     var body: some View {
-        content
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: AboutThemeMetrics.cardCornerRadius, style: .continuous)
-                    .fill(.white.opacity(0.05))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AboutThemeMetrics.cardCornerRadius, style: .continuous)
-                            .stroke(.white.opacity(0.10), lineWidth: 1)
-                    )
-            )
-    }
-}
-
-struct AboutSectionHeader: View {
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey
-    let systemImage: String
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
-                sectionIcon
-                sectionText
-                Spacer(minLength: 0)
-            }
-
-            VStack(alignment: .leading, spacing: 14) {
-                sectionIcon
-                sectionText
-            }
-        }
-    }
-
-    private var sectionIcon: some View {
-        Image(systemName: systemImage)
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(width: 44, height: 44)
-            .glassEffect(.regular.interactive(false), in: Circle())
-            .accessibilityHidden(true)
-    }
-
-    private var sectionText: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.title3.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        LiquidGlassSurfaceCard(
+            tint: LiquidGlassBrandPalette.cobaltTop,
+            secondaryTint: LiquidGlassBrandPalette.tealTop,
+            cornerRadius: AboutThemeMetrics.cardCornerRadius,
+            contentPadding: contentPadding
+        ) {
+            content
         }
     }
 }
 
 struct AboutSectionDivider: View {
     var body: some View {
-        Rectangle()
-            .fill(.white.opacity(0.08))
-            .frame(height: 1)
-            .padding(.leading, AboutThemeMetrics.dividerLeadingInset)
+        LiquidGlassHairlineDivider(leadingInset: AboutThemeMetrics.dividerLeadingInset)
+            .padding(.trailing, AboutThemeMetrics.rowHorizontalPadding)
     }
 }
 
@@ -87,16 +46,23 @@ struct AboutMetadataRow: View {
     let systemImage: String
     var trailingSystemImage: String? = nil
     var emphasizesValue = false
+    var isInteractive = false
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            rowIcon(symbolName: systemImage)
+        HStack(alignment: .center, spacing: AboutThemeMetrics.rowIconSpacing) {
+            Image(systemName: systemImage)
+                .font(.body.weight(.medium))
+                .foregroundStyle(emphasizesValue ? Color.accentColor : .secondary)
+                .frame(width: AboutThemeMetrics.rowIconWidth, alignment: .center)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.caption.weight(.semibold))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
 
                 Text(value)
                     .font(.body.weight(.medium))
@@ -108,30 +74,32 @@ struct AboutMetadataRow: View {
 
             if let trailingSystemImage {
                 Image(systemName: trailingSystemImage)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isHovered ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
                     .accessibilityHidden(true)
             }
         }
+        .padding(.horizontal, AboutThemeMetrics.rowHorizontalPadding)
         .padding(.vertical, AboutThemeMetrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func rowIcon(symbolName: String) -> some View {
-        Image(systemName: symbolName)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(width: AboutThemeMetrics.rowIconSize, height: AboutThemeMetrics.rowIconSize)
-            .background(
-                Circle()
-                    .fill(.white.opacity(0.12))
-                    .overlay(
-                        Circle()
-                            .stroke(.white.opacity(0.20), lineWidth: 1)
+        .background {
+            if isInteractive && isHovered {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(
+                        colorScheme == .dark
+                            ? Color.white.opacity(0.06)
+                            : Color.black.opacity(0.04)
                     )
-            )
-            .accessibilityHidden(true)
+            }
+        }
+        #if os(macOS)
+        .onHover { hovering in
+            guard isInteractive else { return }
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        #endif
+        .accessibilityElement(children: .combine)
     }
 }

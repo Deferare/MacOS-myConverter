@@ -8,23 +8,43 @@ struct SelectedFileRowStatusAppearance {
 
 struct ExactLinearProgressViewStyle: ProgressViewStyle {
     var tint: Color
-    var trackColor: Color = Color.primary.opacity(0.12)
+    var secondaryTint: Color? = nil
+    var trackColor: Color = Color.primary.opacity(0.10)
 
     func makeBody(configuration: Configuration) -> some View {
         let fraction = min(max(configuration.fractionCompleted ?? 0, 0), 1)
+        let trailingTint = secondaryTint ?? LiquidGlassBrandPalette.tealTop
 
         GeometryReader { proxy in
-            let fillWidth = proxy.size.width * fraction
+            let fillWidth = max(fraction > 0 ? 6 : 0, proxy.size.width * fraction)
 
             ZStack(alignment: .leading) {
-                Capsule()
+                Capsule(style: .continuous)
                     .fill(trackColor)
 
-                Capsule()
-                    .fill(tint)
-                    .frame(width: fillWidth)
+                Capsule(style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [tint, trailingTint],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .overlay(alignment: .top) {
+                        Capsule(style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.45), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .padding(.horizontal, 1)
+                            .frame(height: max(1.5, proxy.size.height * 0.45))
+                    }
+                    .frame(width: min(proxy.size.width, fillWidth))
             }
-            .clipShape(Capsule())
+            .clipShape(Capsule(style: .continuous))
         }
     }
 }
@@ -32,6 +52,13 @@ struct ExactLinearProgressViewStyle: ProgressViewStyle {
 extension ContentViewModel.SelectedFileListState.RowStatus {
     var showsProgressBar: Bool {
         if case .converting = self {
+            return true
+        }
+        return false
+    }
+
+    var isCompleted: Bool {
+        if case .completed = self {
             return true
         }
         return false
@@ -46,6 +73,10 @@ extension ContentViewModel.SelectedFileListState.RowStatus {
         case .completed, .skipped:
             1
         }
+    }
+
+    var progressPercentageText: String {
+        "\(max(0, min(Int((progressValue * 100).rounded()), 100)))%"
     }
 
     var completedOutputURL: URL? {

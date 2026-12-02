@@ -33,6 +33,7 @@ struct IPadFileRowSourceSection: View {
 
         HStack(spacing: metrics.titleSpacing) {
             IPadThumbnailView(
+                kind: kind,
                 url: url,
                 provider: thumbnailProvider,
                 fallbackSystemImage: kind.sidebarSystemImage,
@@ -44,13 +45,14 @@ struct IPadFileRowSourceSection: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(url.lastPathComponent)
-                    .font((isCompact ? Font.callout : Font.body).weight(.semibold))
+                    .font((isCompact ? Font.subheadline : Font.body).weight(.semibold))
+                    .foregroundStyle(.primary)
                     .lineLimit(isCompact ? 2 : 1)
                     .truncationMode(.middle)
 
                 if let subtitleText {
                     Text(subtitleText)
-                        .font((isCompact ? Font.footnote : Font.subheadline).monospacedDigit())
+                        .font((isCompact ? Font.caption : Font.subheadline).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -79,6 +81,7 @@ struct IPadFileRowSourceSection: View {
 }
 
 struct IPadFileRowOutputSection: View {
+    let kind: ContentViewModel.MediaKind
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     @Environment(\.colorScheme) private var colorScheme
 
@@ -91,10 +94,13 @@ struct IPadFileRowOutputSection: View {
                 } label: {
                     Label("Show in Files", systemImage: "folder")
                         .labelStyle(.iconOnly)
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(actionLabelColor)
-                        .frame(width: 38, height: 36)
-                        .background(actionButtonBackground)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(kind.accessibleTint(for: colorScheme))
+                        .frame(width: 36, height: 36)
+                        .glassEffect(
+                            .regular.tint(kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.20 : 0.10)).interactive(),
+                            in: Circle()
+                        )
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, IPadFileRowStyle.Metrics.accessorySpacing)
@@ -113,26 +119,13 @@ struct IPadFileRowOutputSection: View {
         }
     }
 
-    private var actionLabelColor: Color {
-        colorScheme == .dark ? .white.opacity(0.84) : .primary.opacity(0.85)
-    }
-
-    private var actionButtonBackground: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.07))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(colorScheme == .dark ? Color.white.opacity(0.08) : Color.primary.opacity(0.12), lineWidth: 1)
-            )
-    }
-
     private func statusPill(title: LocalizedStringKey, color: Color) -> some View {
         Text(title)
-            .font(.caption.weight(.medium))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .glassEffect(Glass.regular.tint(color).interactive(false), in: Capsule())
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .glassEffect(Glass.regular.tint(color.opacity(0.22)).interactive(false), in: Capsule())
     }
 
     private func openContainingFolderInFiles(for outputURL: URL) {
@@ -153,20 +146,39 @@ struct IPadFileRowOutputSection: View {
 }
 
 struct IPadFileRowStatusIndicator: View {
+    let kind: ContentViewModel.MediaKind
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let metrics = IPadFileRowStyle.metrics(isCompact: horizontalSizeClass == .compact)
-        Image(systemName: rowStatus.statusAppearance.symbolName)
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(rowStatus.statusAppearance.color)
-            .frame(width: metrics.statusIndicatorWidth)
-            .accessibilityLabel(rowStatus.accessibilityLabel)
+        Group {
+            switch rowStatus {
+            case .converting:
+                Text(rowStatus.progressPercentageText)
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(kind.accessibleTint(for: colorScheme))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background {
+                        Capsule(style: .continuous)
+                            .fill(kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+            case .pending, .completed, .skipped:
+                Image(systemName: rowStatus.statusAppearance.symbolName)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(rowStatus.statusAppearance.color)
+                    .frame(width: metrics.statusIndicatorWidth)
+            }
+        }
+        .accessibilityLabel(rowStatus.accessibilityLabel)
     }
 }
 
 struct IPadThumbnailView: View {
+    let kind: ContentViewModel.MediaKind
     let url: URL
     let provider: any ThumbnailProvider
     let fallbackSystemImage: String
@@ -175,8 +187,10 @@ struct IPadThumbnailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var cgImage: CGImage?
 
-    private var surfaceBase: Color {
-        colorScheme == .dark ? .white : .primary
+    private var strokeColor: Color {
+        colorScheme == .dark
+            ? Color.white.opacity(IPadFileRowStyle.Metrics.thumbnailBorderOpacity)
+            : Color.black.opacity(IPadFileRowStyle.Metrics.thumbnailBorderOpacity * 0.72)
     }
 
     var body: some View {
@@ -193,13 +207,6 @@ struct IPadThumbnailView: View {
             width: size.width,
             height: size.height
         )
-        .background(
-            RoundedRectangle(
-                cornerRadius: cornerRadius,
-                style: .continuous
-            )
-            .fill(surfaceBase.opacity(0.05))
-        )
         .clipShape(
             RoundedRectangle(
                 cornerRadius: cornerRadius,
@@ -211,7 +218,7 @@ struct IPadThumbnailView: View {
                 cornerRadius: cornerRadius,
                 style: .continuous
             )
-            .stroke(surfaceBase.opacity(IPadFileRowStyle.Metrics.thumbnailBorderOpacity), lineWidth: 1)
+            .strokeBorder(strokeColor, lineWidth: 1)
         )
         .task(id: "\(url.path(percentEncoded: false))|\(Int(size.width))x\(Int(size.height))") {
             cgImage = await provider.makeThumbnail(
@@ -227,11 +234,20 @@ struct IPadThumbnailView: View {
                 cornerRadius: cornerRadius,
                 style: .continuous
             )
-            .fill(surfaceBase.opacity(0.05))
+            .fill(
+                LinearGradient(
+                    colors: [
+                        kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.22 : 0.14),
+                        kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.10 : 0.06)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
 
             Image(systemName: fallbackSystemImage)
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(kind.accessibleTint(for: colorScheme))
         }
     }
 }

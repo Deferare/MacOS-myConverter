@@ -13,7 +13,7 @@ struct IPadFileSelectionList: View {
     }
 
     private enum Metrics {
-        static let rowSpacing: CGFloat = 8
+        static let rowSpacing: CGFloat = 10
     }
 
     let kind: ContentViewModel.MediaKind
@@ -28,48 +28,48 @@ struct IPadFileSelectionList: View {
         let availableURLPaths = Set(rowDescriptors.map { $0.url.path(percentEncoded: false) })
 
         return LazyVStack(spacing: Metrics.rowSpacing) {
-                ForEach(rowDescriptors) { row in
-                    IPadFileRow(
-                        kind: kind,
-                        url: row.url,
-                        rowStatus: row.rowStatus,
-                        estimateConfig: state.estimateConfig,
-                        thumbnailProvider: thumbnailProvider
-                    )
-                    .contextMenu {
-                        if !state.isConverting {
-                            Button(role: .destructive) {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                    onRemove(row.url)
-                                }
-                            } label: {
-                                Label("Remove File", systemImage: "trash")
+            ForEach(rowDescriptors) { row in
+                IPadFileRow(
+                    kind: kind,
+                    url: row.url,
+                    rowStatus: row.rowStatus,
+                    estimateConfig: state.estimateConfig,
+                    thumbnailProvider: thumbnailProvider
+                )
+                .contextMenu {
+                    if !state.isConverting {
+                        Button(role: .destructive) {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                onRemove(row.url)
                             }
+                        } label: {
+                            Label("Remove File", systemImage: "trash")
                         }
                     }
-                    .onDrag {
-                        guard !state.isConverting else {
-                            return NSItemProvider()
-                        }
-
-                        draggedSelectedFileURL = row.url
-                        return NSItemProvider(object: NSString(string: row.url.path(percentEncoded: false)))
-                    }
-                    .onDrop(
-                        of: [.text],
-                        delegate: SelectedFileReorderDropDelegate(
-                            targetURL: row.url,
-                            availableURLPaths: availableURLPaths,
-                            draggedURL: $draggedSelectedFileURL,
-                            isEnabled: !state.isConverting,
-                            onMove: { draggedURL, targetURL in
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                    onReorder(draggedURL, targetURL)
-                                }
-                            }
-                        )
-                    )
                 }
+                .onDrag {
+                    guard !state.isConverting else {
+                        return NSItemProvider()
+                    }
+
+                    draggedSelectedFileURL = row.url
+                    return NSItemProvider(object: NSString(string: row.url.path(percentEncoded: false)))
+                }
+                .onDrop(
+                    of: [.text],
+                    delegate: SelectedFileReorderDropDelegate(
+                        targetURL: row.url,
+                        availableURLPaths: availableURLPaths,
+                        draggedURL: $draggedSelectedFileURL,
+                        isEnabled: !state.isConverting,
+                        onMove: { draggedURL, targetURL in
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                onReorder(draggedURL, targetURL)
+                            }
+                        }
+                    )
+                )
+            }
         }
     }
 

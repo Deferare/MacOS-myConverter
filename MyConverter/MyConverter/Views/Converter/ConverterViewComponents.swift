@@ -3,10 +3,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct MediaConverterInputSectionView: View, Equatable {
+    let kind: ContentViewModel.MediaKind
     let renderState: ContentViewModel.ConverterRenderState
     let isDropTargeted: Bool
     @Binding var draggedSelectedFileURL: URL?
     let fileDropAreaHeight: CGFloat
+    let usesExpandedListHeight: Bool
     let onImport: () -> Void
     let onReorder: (_ draggedURL: URL, _ targetURL: URL) -> Void
     let onRemove: (_ url: URL) -> Void
@@ -14,18 +16,24 @@ struct MediaConverterInputSectionView: View, Equatable {
     private let fileSelectionAnimation: Animation = .easeOut(duration: 0.22)
 
     static func == (lhs: MediaConverterInputSectionView, rhs: MediaConverterInputSectionView) -> Bool {
-        lhs.renderState == rhs.renderState &&
+        lhs.kind == rhs.kind &&
+            lhs.renderState == rhs.renderState &&
             lhs.isDropTargeted == rhs.isDropTargeted &&
-            lhs.fileDropAreaHeight == rhs.fileDropAreaHeight
+            lhs.fileDropAreaHeight == rhs.fileDropAreaHeight &&
+            lhs.usesExpandedListHeight == rhs.usesExpandedListHeight
     }
 
     var body: some View {
         let _ = PerformanceSignpost.event("InputSectionRender")
 
         UnifiedFileListView(
+            kind: kind,
+            screenState: renderState.screenState,
+            inputHeaderState: renderState.inputHeaderState,
             state: renderState.selectedFileListState,
             dropPlaceholder: "Drop Files Here",
             fileDropAreaHeight: fileDropAreaHeight,
+            usesExpandedListHeight: usesExpandedListHeight,
             isDropTargeted: isDropTargeted,
             draggedSelectedFileURL: $draggedSelectedFileURL,
             onImport: onImport,
@@ -33,7 +41,7 @@ struct MediaConverterInputSectionView: View, Equatable {
             onRemove: onRemove
         )
         .animation(fileSelectionAnimation, value: renderState.selectedFileListState.selectedURLs.count)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isDropTargeted)
+        .animation(.spring(response: 0.3, dampingFraction: 0.72), value: isDropTargeted)
     }
 }
 
@@ -51,10 +59,6 @@ struct MediaConverterDetailView<FormSections: View>: View {
     let onPrimaryAction: () -> Void
     let formSections: FormSections
     private let fileSelectionAnimation: Animation = .easeOut(duration: 0.22)
-
-    private var toolbarUtilityTint: Color {
-        .white.opacity(0.14)
-    }
 
     init(
         kind: ContentViewModel.MediaKind,
@@ -91,15 +95,18 @@ struct MediaConverterDetailView<FormSections: View>: View {
                 .ignoresSafeArea()
 
             ConverterDetailContainer(
+                kind: kind,
                 screenState: renderState.screenState,
                 isDropTargeted: $isDropTargeted,
                 onDrop: onDrop,
-                inputArea: {
+                inputArea: { usesTwoColumnLayout in
                     MediaConverterInputSectionView(
+                        kind: kind,
                         renderState: renderState,
                         isDropTargeted: isDropTargeted,
                         draggedSelectedFileURL: $draggedSelectedFileURL,
                         fileDropAreaHeight: fileDropAreaHeight,
+                        usesExpandedListHeight: usesTwoColumnLayout,
                         onImport: onImport,
                         onReorder: onReorder,
                         onRemove: onRemove
@@ -116,7 +123,6 @@ struct MediaConverterDetailView<FormSections: View>: View {
             MediaConverterToolbarContent(
                 kind: kind,
                 screenState: renderState.screenState,
-                utilityTint: toolbarUtilityTint,
                 clearAnimation: fileSelectionAnimation,
                 onClear: onClear,
                 onImport: onImport,

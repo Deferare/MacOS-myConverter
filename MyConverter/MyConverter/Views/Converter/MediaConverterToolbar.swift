@@ -5,7 +5,6 @@ import SwiftUI
 struct MediaConverterToolbarContent: ToolbarContent {
     let kind: ContentViewModel.MediaKind
     let screenState: ContentViewModel.ConverterScreenState
-    let utilityTint: Color
     let clearAnimation: Animation
     let onClear: () -> Void
     let onImport: () -> Void
@@ -14,8 +13,8 @@ struct MediaConverterToolbarContent: ToolbarContent {
     @ToolbarContentBuilder
     var body: some ToolbarContent {
         if screenState.selectedFileCount > 0 {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if !screenState.isConverting {
+            if !screenState.isConverting {
+                ToolbarItemGroup(placement: .primaryAction) {
                     Button {
                         withAnimation(clearAnimation) {
                             onClear()
@@ -24,23 +23,36 @@ struct MediaConverterToolbarContent: ToolbarContent {
                         Label("Clear Files", systemImage: "trash")
                             .labelStyle(.iconOnly)
                     }
-                    .tint(utilityTint)
                     .help("Clear Files")
                     .accessibilityHint(Text("Removes all files from the conversion queue."))
 
-                    Button("Add Files", systemImage: "plus") {
+                    Button {
                         onImport()
+                    } label: {
+                        Label("Add Files", systemImage: "plus")
                     }
-                    .tint(utilityTint)
+                    .help("Add Files")
                     .accessibilityHint(Text("Opens a file picker to add media files."))
                 }
 
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
+
+            ToolbarItem(placement: .primaryAction) {
                 Button(action: onPrimaryAction) {
-                    Text(screenState.primaryActionTitle)
-                        .foregroundStyle(.white)
+                    HStack(spacing: 5) {
+                        Image(systemName: screenState.isConverting ? "stop.fill" : "play.fill")
+                            .font(.caption.weight(.bold))
+                            .accessibilityHidden(true)
+
+                        Text(screenState.primaryActionTitle)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(kind.liquidGlassTint)
+                .buttonStyle(.glassProminent)
+                .tint(screenState.isConverting ? .red : kind.liquidGlassTint)
                 .disabled(!screenState.isConverting && !screenState.canConvert)
                 .accessibilityHint(
                     Text(

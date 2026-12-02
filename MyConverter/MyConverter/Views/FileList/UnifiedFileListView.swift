@@ -3,9 +3,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct UnifiedFileListView: View {
+    let kind: ContentViewModel.MediaKind
+    let screenState: ContentViewModel.ConverterScreenState
+    let inputHeaderState: ContentViewModel.ConverterInputHeaderState
     let state: ContentViewModel.SelectedFileListState
     let dropPlaceholder: LocalizedStringKey
     let fileDropAreaHeight: CGFloat
+    let usesExpandedListHeight: Bool
     let isDropTargeted: Bool
     @Binding var draggedSelectedFileURL: URL?
     let onImport: () -> Void
@@ -16,6 +20,7 @@ struct UnifiedFileListView: View {
         Group {
             if state.selectedURLs.isEmpty {
                 DropFileView(
+                    kind: kind,
                     isDropTargeted: isDropTargeted,
                     placeholder: dropPlaceholder,
                     fileDropAreaHeight: fileDropAreaHeight,
@@ -34,63 +39,85 @@ struct UnifiedFileListView: View {
     private var populatedListView: some View {
         let rowDescriptors = makeRowDescriptors()
         let availableURLPaths = Set(rowDescriptors.map { $0.url.path(percentEncoded: false) })
+        let maxListHeight: CGFloat = usesExpandedListHeight ? 660 : fileDropAreaHeight
         let layout = UnifiedFileListLayout(
-            fileDropAreaHeight: fileDropAreaHeight,
+            fileDropAreaHeight: maxListHeight,
             rowDescriptors: rowDescriptors
         )
 
-        return ScrollView(.vertical, showsIndicators: true) {
-                LazyVStack(spacing: UnifiedFileListLayout.rowSpacing) {
-                    ForEach(rowDescriptors) { row in
-                        UnifiedFileRowView(
-                            sourceURL: row.url,
-                            rowStatus: row.rowStatus,
-                            estimateConfig: state.estimateConfig
-                        )
-                        .equatable()
-                        .contextMenu {
-                            if !state.isConverting {
-                                Button(role: .destructive) {
+        return LiquidGlassSurfaceCard(
+            tint: kind.liquidGlassTint,
+            secondaryTint: kind.secondaryGlassTint,
+            cornerRadius: 24,
+            contentPadding: 20,
+            isDropTargeted: isDropTargeted
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                ConverterFlowHeader(
+                    kind: kind,
+                    screenState: screenState,
+                    inputHeaderState: inputHeaderState
+                )
+                .equatable()
+
+                LiquidGlassHairlineDivider()
+
+                ScrollView(.vertical, showsIndicators: true) {
+                    LazyVStack(spacing: UnifiedFileListLayout.rowSpacing) {
+                        ForEach(rowDescriptors) { row in
+                            UnifiedFileRowView(
+                                kind: kind,
+                                sourceURL: row.url,
+                                rowStatus: row.rowStatus,
+                                estimateConfig: state.estimateConfig,
+                                canRemove: !state.isConverting,
+                                onRemove: {
                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                         onRemove(row.url)
                                     }
-                                } label: {
-                                    Label("Remove File", systemImage: "trash")
-                                }
-                            }
-                        }
-                        .transition(.identity)
-                        .onDrag {
-                            guard !state.isConverting else {
-                                return NSItemProvider()
-                            }
-                            draggedSelectedFileURL = row.url
-                            return NSItemProvider(object: NSString(string: row.url.path(percentEncoded: false)))
-                        }
-                        .onDrop(
-                            of: [UTType.text],
-                            delegate: SelectedFileReorderDropDelegate(
-                                targetURL: row.url,
-                                availableURLPaths: availableURLPaths,
-                                draggedURL: $draggedSelectedFileURL,
-                                isEnabled: !state.isConverting,
-                                onMove: { draggedURL, targetURL in
-                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                        onReorder(draggedURL, targetURL)
-                                    }
                                 }
                             )
-                        )
+                            .equatable()
+                            .contextMenu {
+                                if !state.isConverting {
+                                    Button(role: .destructive) {
+                                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                            onRemove(row.url)
+                                        }
+                                    } label: {
+                                        Label("Remove File", systemImage: "trash")
+                                    }
+                                }
+                            }
+                            .transition(.identity)
+                            .onDrag {
+                                guard !state.isConverting else {
+                                    return NSItemProvider()
+                                }
+                                draggedSelectedFileURL = row.url
+                                return NSItemProvider(object: NSString(string: row.url.path(percentEncoded: false)))
+                            }
+                            .onDrop(
+                                of: [UTType.text],
+                                delegate: SelectedFileReorderDropDelegate(
+                                    targetURL: row.url,
+                                    availableURLPaths: availableURLPaths,
+                                    draggedURL: $draggedSelectedFileURL,
+                                    isEnabled: !state.isConverting,
+                                    onMove: { draggedURL, targetURL in
+                                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                            onReorder(draggedURL, targetURL)
+                                        }
+                                    }
+                                )
+                            )
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: layout.visibleRowsHeight)
             }
-        .frame(height: layout.visibleRowsHeight)
-        .padding(UnifiedFileListLayout.contentPadding)
-        .frame(maxWidth: .infinity)
-        .frame(height: layout.populatedListHeight)
-        .background(ConverterInputAreaBackground(isDropTargeted: isDropTargeted, usesDashedBorder: false))
-        .clipShape(RoundedRectangle(cornerRadius: 24))
+        }
         .onChange(of: state.isConverting) { _, isConverting in
             if isConverting {
                 draggedSelectedFileURL = nil

@@ -2,36 +2,24 @@ import SwiftUI
 
 struct ConverterControlBackground: View {
     let isDisabled: Bool
+    var isHighlighted: Bool = false
+    var accentTint: Color = .accentColor
+
     @Environment(\.converterSettingMetrics) private var metrics
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let base: Color = colorScheme == .dark ? .white : .primary
-        RoundedRectangle(cornerRadius: metrics.controlCornerRadius, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [
-                        base.opacity(isDisabled ? 0.03 : (colorScheme == .dark ? 0.09 : 0.07)),
-                        base.opacity(isDisabled ? 0.02 : (colorScheme == .dark ? 0.05 : 0.04))
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: metrics.controlCornerRadius, style: .continuous)
-                    .stroke(base.opacity(isDisabled ? 0.05 : (colorScheme == .dark ? 0.12 : 0.14)), lineWidth: 1)
-            )
+        LiquidGlassControlSurface(
+            cornerRadius: metrics.controlCornerRadius,
+            isDisabled: isDisabled,
+            isHighlighted: isHighlighted,
+            accentTint: accentTint
+        )
     }
 }
 
 private struct ConverterRowDivider: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
-        Rectangle()
-            .fill((colorScheme == .dark ? Color.white : Color.primary).opacity(colorScheme == .dark ? 0.08 : 0.10))
-            .frame(height: 1)
+        LiquidGlassHairlineDivider()
     }
 }
 
@@ -89,11 +77,43 @@ struct ConverterSettingRow<Control: View>: View {
 
     private var titleLabel: some View {
         Text(title)
-            .font(.body.weight(.medium))
-            .foregroundStyle(.primary)
-            .lineLimit(metrics.stacksControlsVertically ? nil : 1)
-            .minimumScaleFactor(metrics.stacksControlsVertically ? 1 : 0.8)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.primary.opacity(0.92))
+            .lineLimit(metrics.stacksControlsVertically ? nil : 2)
+            .minimumScaleFactor(metrics.stacksControlsVertically ? 1 : 0.85)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Subtle visual divider header inside long conversion forms (e.g., Audio track settings within Video).
+struct ConverterSettingsSubheader: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+
+    @Environment(\.converterSettingMetrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            Text(title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+                .tracking(0.6)
+
+            Rectangle()
+                .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.07))
+                .frame(height: 1)
+        }
+        .padding(.horizontal, metrics.rowHorizontalPadding)
+        .padding(.top, 14)
+        .padding(.bottom, 6)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -101,22 +121,44 @@ struct ConverterSettingsHint: View {
     let text: String
     var showsDivider = true
     @Environment(\.converterSettingMetrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "info.circle")
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info.circle.fill")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.accentColor)
+                .symbolRenderingMode(.hierarchical)
+                .padding(.top, 1)
                 .accessibilityHidden(true)
 
             Text(text)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, metrics.rowHorizontalPadding)
+        .padding(.horizontal, 12)
         .padding(.vertical, metrics.hintVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.055)
+                        : Color.black.opacity(0.035)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.09)
+                                : Color.black.opacity(0.06),
+                            lineWidth: 1
+                        )
+                }
+        }
+        .padding(.top, 10)
         .accessibilityElement(children: .combine)
         .overlay(alignment: .bottom) {
             if showsDivider {

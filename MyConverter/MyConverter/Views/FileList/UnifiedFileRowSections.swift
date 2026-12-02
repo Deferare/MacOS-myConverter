@@ -2,6 +2,7 @@
 import SwiftUI
 
 struct UnifiedFileRowSourceSection: View {
+    let kind: ContentViewModel.MediaKind
     let sourceURL: URL
     let completedOutputURL: URL?
     let completedOutputSizeBytes: Int64?
@@ -27,6 +28,7 @@ struct UnifiedFileRowSourceSection: View {
     var body: some View {
         HStack(spacing: UnifiedFileRowStyle.Metrics.titleSpacing) {
             UnifiedFileRowThumbnailView(
+                kind: kind,
                 sourceURL: sourceURL,
                 size: CGSize(
                     width: UnifiedFileRowStyle.Metrics.thumbnailWidth,
@@ -41,6 +43,7 @@ struct UnifiedFileRowSourceSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(sourceURL.lastPathComponent)
                     .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
 
@@ -74,24 +77,20 @@ struct UnifiedFileRowSourceSection: View {
 }
 
 struct UnifiedFileRowOutputSection: View {
+    let kind: ContentViewModel.MediaKind
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     let displayedCompletedOutputURL: URL?
-    let actionLabelColor: Color
-    let actionButtonFillColor: Color
-    let actionButtonBorderColor: Color
 
     var body: some View {
         HStack(spacing: UnifiedFileRowStyle.Metrics.outputSectionSpacing) {
             if let outputURL = displayedCompletedOutputURL {
                 UnifiedFileRowCompletedActionsView(
                     url: outputURL,
+                    tint: kind.liquidGlassTint,
                     spacing: UnifiedFileRowStyle.Metrics.outputSectionSpacing,
-                    buttonHeight: UnifiedFileRowStyle.Metrics.completedActionHeight,
-                    labelColor: actionLabelColor,
-                    fillColor: actionButtonFillColor,
-                    borderColor: actionButtonBorderColor
+                    buttonHeight: UnifiedFileRowStyle.Metrics.completedActionHeight
                 )
-                .transition(.offset(x: UnifiedFileRowStyle.Metrics.completionAccessoryOffset))
+                .transition(.offset(x: UnifiedFileRowStyle.Metrics.completionAccessoryOffset).combined(with: .opacity))
             } else if case .skipped = rowStatus {
                 UnifiedFileRowStatusPlaceholderView(title: "Skipped", color: .orange)
             }
@@ -112,28 +111,32 @@ struct UnifiedFileRowOutputSection: View {
 }
 
 struct UnifiedFileRowStatusIndicator: View {
+    let kind: ContentViewModel.MediaKind
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
-
-    var body: some View {
-        Image(systemName: rowStatus.statusAppearance.symbolName)
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(rowStatus.statusAppearance.color)
-            .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
-            .accessibilityLabel(rowStatus.accessibilityLabel)
-    }
-}
-
-struct UnifiedFileRowBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let base: Color = colorScheme == .dark ? .white : .primary
-        RoundedRectangle(cornerRadius: UnifiedFileRowStyle.Metrics.rowCornerRadius, style: .continuous)
-            .fill(base.opacity(colorScheme == .dark ? 0.06 : 0.05))
-            .overlay(
-                RoundedRectangle(cornerRadius: UnifiedFileRowStyle.Metrics.rowCornerRadius, style: .continuous)
-                    .stroke(base.opacity(colorScheme == .dark ? 0.10 : 0.12), lineWidth: 1)
-            )
+        Group {
+            switch rowStatus {
+            case .converting:
+                Text(rowStatus.progressPercentageText)
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(kind.accessibleTint(for: colorScheme))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background {
+                        Capsule(style: .continuous)
+                            .fill(kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.20 : 0.12))
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+            case .pending, .completed, .skipped:
+                Image(systemName: rowStatus.statusAppearance.symbolName)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(rowStatus.statusAppearance.color)
+                    .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
+            }
+        }
+        .accessibilityLabel(rowStatus.accessibilityLabel)
     }
 }
 #endif

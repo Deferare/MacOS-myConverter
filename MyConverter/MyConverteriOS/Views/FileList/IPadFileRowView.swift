@@ -9,6 +9,7 @@ struct IPadFileRow: View {
     let thumbnailProvider: any ThumbnailProvider
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     private var layoutMetrics: IPadFileRowStyle.LayoutMetrics {
         IPadFileRowStyle.metrics(isCompact: horizontalSizeClass == .compact)
@@ -34,26 +35,45 @@ struct IPadFileRow: View {
                     estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil,
                     thumbnailProvider: thumbnailProvider
                 )
-                IPadFileRowOutputSection(rowStatus: rowStatus)
-                IPadFileRowStatusIndicator(rowStatus: rowStatus)
+                IPadFileRowOutputSection(
+                    kind: kind,
+                    rowStatus: rowStatus
+                )
+                IPadFileRowStatusIndicator(
+                    kind: kind,
+                    rowStatus: rowStatus
+                )
+                .padding(.leading, 4)
             }
             .frame(minHeight: layoutMetrics.thumbnailHeight)
 
             if rowStatus.showsProgressBar {
                 ProgressView(value: rowStatus.progressValue, total: 1.0)
                     .progressViewStyle(
-                        ExactLinearProgressViewStyle(tint: rowStatus.statusAppearance.color)
+                        ExactLinearProgressViewStyle(
+                            tint: kind.liquidGlassTint,
+                            secondaryTint: kind.secondaryGlassTint,
+                            trackColor: colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.08)
+                        )
                     )
                     .frame(height: IPadFileRowStyle.Metrics.progressBarHeight)
                     .transition(IPadFileRowStyle.progressTransition)
                     .accessibilityLabel(Text("Conversion progress"))
-                    .accessibilityValue(Text("\(max(0, min(Int((rowStatus.progressValue * 100).rounded()), 100)))%"))
+                    .accessibilityValue(Text(rowStatus.progressPercentageText))
             }
         }
         .padding(.horizontal, layoutMetrics.rowHorizontalPadding)
         .padding(.vertical, layoutMetrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(IPadFileRowBackground())
+        .background(
+            LiquidGlassRowSurface(
+                tint: kind.liquidGlassTint,
+                secondaryTint: kind.secondaryGlassTint,
+                cornerRadius: IPadFileRowStyle.Metrics.rowCornerRadius,
+                isConverting: rowStatus.showsProgressBar,
+                isCompleted: rowStatus.isCompleted
+            )
+        )
         .animation(.spring(response: 0.24, dampingFraction: 0.86), value: rowStatus.showsProgressBar)
     }
 }

@@ -16,7 +16,7 @@ struct ContentView: View {
     @State private var draggedSelectedFileURL: URL?
 
     private var fileDropAreaHeight: CGFloat {
-        468
+        412
     }
 
     private var activeAlertTitle: String {
@@ -28,6 +28,18 @@ struct ContentView: View {
         case .none:
             return ""
         }
+    }
+
+    private var sidebarStatusByKind: [ContentViewModel.MediaKind: SidebarTabStatus] {
+        var result: [ContentViewModel.MediaKind: SidebarTabStatus] = [:]
+        for kind in ContentViewModel.MediaKind.allCases {
+            let snapshot = kind.mediaStateSnapshot(in: viewModel)
+            result[kind] = SidebarTabStatus(
+                fileCount: snapshot.selectedFileCount,
+                isConverting: snapshot.isConverting
+            )
+        }
+        return result
     }
 
     var body: some View {
@@ -97,7 +109,10 @@ struct ContentView: View {
     @ViewBuilder
     private var rootNavigationView: some View {
         NavigationSplitView {
-            SidebarView(selectedTab: $selectedTab)
+            SidebarView(
+                selectedTab: $selectedTab,
+                statusByKind: sidebarStatusByKind
+            )
         } detail: {
             detailView(for: selectedTab)
         }

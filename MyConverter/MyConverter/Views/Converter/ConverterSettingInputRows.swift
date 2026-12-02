@@ -6,6 +6,7 @@ struct ConverterTextFieldRow: View {
     let showsDivider: Bool
     @Binding var text: String
     @Environment(\.converterSettingMetrics) private var metrics
+    @FocusState private var isFocused: Bool
 
     init(
         _ title: LocalizedStringKey,
@@ -22,12 +23,18 @@ struct ConverterTextFieldRow: View {
     var body: some View {
         ConverterSettingRow(title, showsDivider: showsDivider) {
             TextField(prompt, text: $text)
+                .focused($isFocused)
                 .textFieldStyle(.plain)
-                .font(.subheadline.weight(.medium))
+                .font(.subheadline.weight(.semibold).monospacedDigit())
                 .padding(.horizontal, metrics.controlHorizontalPadding)
                 .padding(.vertical, metrics.controlVerticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(ConverterControlBackground(isDisabled: false))
+                .background(
+                    ConverterControlBackground(
+                        isDisabled: false,
+                        isHighlighted: isFocused
+                    )
+                )
                 .converterControlFrame(using: metrics)
                 .accessibilityLabel(Text(title))
         }
@@ -40,51 +47,44 @@ struct OutputFolderSelectionRow: View {
     let tint: Color
     let isDisabled: Bool
     let onChoose: () -> Void
+
     @Environment(\.converterSettingMetrics) private var metrics
 
     var body: some View {
-        Group {
-            if metrics.stacksControlsVertically {
-                VStack(alignment: .leading, spacing: metrics.rowSpacing) {
-                    pathSummary
-                    chooseButton
-                }
-            } else {
-                HStack(spacing: metrics.rowSpacing) {
-                    pathSummary
-                    chooseButton
-                }
-            }
+        HStack(spacing: 12) {
+            pathSummary
+            chooseButton
         }
         .padding(.horizontal, metrics.rowHorizontalPadding)
         .padding(.vertical, metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            LiquidGlassHairlineDivider()
+        }
         .disabled(isDisabled)
-        .opacity(isDisabled ? 0.7 : 1)
+        .opacity(isDisabled ? 0.65 : 1)
     }
 
     private var pathSummary: some View {
         HStack(spacing: 10) {
-            Image(systemName: "folder")
+            Image(systemName: hasSelection ? "folder.fill" : "folder")
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.72))
-                .frame(width: metrics.folderIconSize, height: metrics.folderIconSize)
-                .background(
-                    RoundedRectangle(cornerRadius: metrics.folderIconCornerRadius, style: .continuous)
-                        .fill(.black.opacity(0.18))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: metrics.folderIconCornerRadius, style: .continuous)
-                                .stroke(.white.opacity(0.06), lineWidth: 1)
-                        )
-                )
+                .foregroundStyle(hasSelection ? tint : .secondary)
+                .frame(width: 20, alignment: .center)
                 .accessibilityHidden(true)
 
-            Text(pathText)
-                .font(.subheadline.weight(hasSelection ? .semibold : .medium))
-                .foregroundStyle(hasSelection ? Color.primary : Color.secondary.opacity(0.82))
-                .lineLimit(metrics.stacksControlsVertically ? 3 : 1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Output Folder")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+
+                Text(pathText)
+                    .font(.subheadline.weight(hasSelection ? .medium : .regular))
+                    .foregroundStyle(hasSelection ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -100,23 +100,14 @@ struct OutputFolderSelectionRow: View {
 
         return Button(action: onChoose) {
             Text(buttonTitle)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(tint)
+                .font(.caption.weight(.semibold))
                 .lineLimit(1)
-                .padding(.horizontal, metrics.chooseButtonHorizontalPadding)
-                .padding(.vertical, metrics.chooseButtonVerticalPadding)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(.white.opacity(0.04))
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .stroke(.white.opacity(0.085), lineWidth: 1)
-                        )
-                )
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
         }
-        .buttonStyle(.plain)
-        .fixedSize(horizontal: !metrics.stacksControlsVertically, vertical: false)
-        .frame(maxWidth: metrics.stacksControlsVertically ? .infinity : nil, alignment: .leading)
+        .buttonStyle(.glass)
+        .tint(tint)
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel(Text(accessibilityLabel))
         .accessibilityHint(Text("Selects the destination folder for converted files."))
     }

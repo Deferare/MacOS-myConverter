@@ -13,7 +13,7 @@ struct UnifiedFileListRowDescriptor: Identifiable {
 
 struct UnifiedFileListLayout {
     private enum Metrics {
-        static let rowSpacing: CGFloat = 8
+        static let rowSpacing: CGFloat = 10
         static let contentPadding: CGFloat = 20
     }
 
@@ -37,7 +37,7 @@ struct UnifiedFileListLayout {
     }
 
     private var maximumScrollHeight: CGFloat {
-        max(0, fileDropAreaHeight - (Metrics.contentPadding * 2))
+        max(120, fileDropAreaHeight - (Metrics.contentPadding * 2))
     }
 
     private var totalRowsHeight: CGFloat {

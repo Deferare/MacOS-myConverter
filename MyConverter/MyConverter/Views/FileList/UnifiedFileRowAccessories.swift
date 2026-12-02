@@ -4,50 +4,47 @@ import SwiftUI
 
 struct UnifiedFileRowCompletedActionsView: View {
     let url: URL
+    let tint: Color
     let spacing: CGFloat
     let buttonHeight: CGFloat
-    let labelColor: Color
-    let fillColor: Color
-    let borderColor: Color
+
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: spacing) {
-            Button {
-                NSWorkspace.shared.activateFileViewerSelecting([url])
-            } label: {
-                Label("Show in Finder", systemImage: "folder")
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(labelColor)
-                    .frame(width: 42, height: buttonHeight)
-                    .background(actionButtonBackground)
-            }
-            .buttonStyle(HoverScaleButtonStyle())
-            .help("Show in Finder")
-            .accessibilityHint(Text("Reveals the converted file in Finder."))
+        GlassEffectContainer(spacing: spacing) {
+            HStack(spacing: spacing) {
+                Button {
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                } label: {
+                    Label("Show in Finder", systemImage: "folder")
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 36, height: buttonHeight)
+                        .glassEffect(.regular.interactive(), in: Capsule())
+                }
+                .buttonStyle(HoverScaleButtonStyle())
+                .help("Show in Finder")
+                .accessibilityHint(Text("Reveals the converted file in Finder."))
 
-            Button {
-                NSWorkspace.shared.open(url)
-            } label: {
-                Text("Open")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(labelColor)
-                    .padding(.horizontal, 18)
-                    .frame(height: buttonHeight)
-                    .background(actionButtonBackground)
+                Button {
+                    NSWorkspace.shared.open(url)
+                } label: {
+                    Text("Open")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 14)
+                        .frame(height: buttonHeight)
+                        .glassEffect(
+                            .regular.tint(tint.opacity(colorScheme == .dark ? 0.22 : 0.12)).interactive(),
+                            in: Capsule()
+                        )
+                }
+                .buttonStyle(HoverScaleButtonStyle())
+                .accessibilityHint(Text("Opens the converted file in its default app."))
             }
-            .buttonStyle(HoverScaleButtonStyle())
-            .accessibilityHint(Text("Opens the converted file in its default app."))
         }
         .fixedSize(horizontal: true, vertical: false)
-    }
-
-    private var actionButtonBackground: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(fillColor)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(borderColor, lineWidth: 1)
-            )
     }
 }
 
@@ -57,11 +54,11 @@ struct UnifiedFileRowStatusPlaceholderView: View {
 
     var body: some View {
         Text(title)
-            .font(.caption.weight(.medium))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .glassEffect(Glass.regular.tint(color).interactive(false), in: Capsule())
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .glassEffect(Glass.regular.tint(color.opacity(0.22)).interactive(false), in: Capsule())
             .fixedSize(horizontal: true, vertical: false)
     }
 }
@@ -83,12 +80,10 @@ private struct HoverScaleButtonBody<Label: View>: View {
     var body: some View {
         label
             .scaleEffect(isPressed ? 0.94 : (isHovered ? 1.04 : 1.0))
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHovered)
-            .animation(.spring(response: 0.2, dampingFraction: 0.8), value: isPressed)
+            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
+            .animation(.spring(response: 0.20, dampingFraction: 0.80), value: isPressed)
             .onHover { hovering in
-                withAnimation {
-                    isHovered = hovering
-                }
+                isHovered = hovering
             }
     }
 }

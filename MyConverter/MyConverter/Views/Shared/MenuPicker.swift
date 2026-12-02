@@ -7,8 +7,10 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
     let disabledWhenEmpty: Bool
     let showsDivider: Bool
     let label: (Option) -> String
+
     @Environment(\.converterSettingMetrics) private var metrics
     @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered = false
 
     init(
         _ title: LocalizedStringKey,
@@ -55,30 +57,43 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
                     }
                 }
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Text(LocalizedStringKey(label(selection)))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isDisabled ? Color.secondary.opacity(0.82) : Color.primary)
+                        .foregroundStyle(isDisabled ? Color.secondary.opacity(0.80) : Color.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption.weight(.semibold))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(
                             (colorScheme == .dark ? Color.white : Color.primary)
-                                .opacity(isDisabled ? 0.42 : 0.68)
+                                .opacity(isDisabled ? 0.35 : (isHovered ? 0.85 : 0.56))
                         )
                         .accessibilityHidden(true)
                 }
                 .padding(.horizontal, metrics.controlHorizontalPadding)
                 .padding(.vertical, metrics.controlVerticalPadding)
                 .converterControlFrame(using: metrics)
-                .background(ConverterControlBackground(isDisabled: isDisabled))
+                .background(
+                    ConverterControlBackground(
+                        isDisabled: isDisabled,
+                        isHighlighted: isHovered
+                    )
+                )
+                .contentShape(RoundedRectangle(cornerRadius: metrics.controlCornerRadius, style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(isDisabled)
             .opacity(isDisabled ? 0.55 : 1)
+            #if os(macOS)
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.14)) {
+                    isHovered = hovering
+                }
+            }
+            #endif
             .accessibilityLabel(Text(title))
             .accessibilityValue(Text(LocalizedStringKey(label(selection))))
         }

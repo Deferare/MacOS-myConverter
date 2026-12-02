@@ -4,7 +4,6 @@ import SwiftUI
 struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
     let screenState: ContentViewModel.ConverterScreenState
     let selectedURLs: [URL]
-    let utilityTint: Color
     let actionTint: Color
     let onClear: () -> Void
     let onPrimaryAction: () -> Void
@@ -13,7 +12,6 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
     init(
         screenState: ContentViewModel.ConverterScreenState,
         selectedURLs: [URL],
-        utilityTint: Color,
         actionTint: Color,
         onClear: @escaping () -> Void,
         onPrimaryAction: @escaping () -> Void,
@@ -21,7 +19,6 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
     ) {
         self.screenState = screenState
         self.selectedURLs = selectedURLs
-        self.utilityTint = utilityTint
         self.actionTint = actionTint
         self.onClear = onClear
         self.onPrimaryAction = onPrimaryAction
@@ -31,12 +28,11 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
     @ToolbarContentBuilder
     var body: some ToolbarContent {
         if screenState.selectedFileCount > 0 {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if !screenState.isConverting {
+            if !screenState.isConverting {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     Button(action: onClear) {
                         Label("Clear Files", systemImage: "trash")
                             .labelStyle(.iconOnly)
-                            .foregroundStyle(utilityTint)
                     }
                     .disabled(selectedURLs.isEmpty)
                     .accessibilityLabel(Text("Clear Files"))
@@ -45,12 +41,24 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
                     importControl
                 }
 
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
+
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(action: onPrimaryAction) {
-                    Text(screenState.primaryActionTitle)
-                        .foregroundStyle(.white)
+                    HStack(spacing: 5) {
+                        Image(systemName: screenState.isConverting ? "stop.fill" : "play.fill")
+                            .font(.caption.weight(.bold))
+                            .accessibilityHidden(true)
+
+                        Text(screenState.primaryActionTitle)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(actionTint)
+                .tint(screenState.isConverting ? .red : actionTint)
                 .disabled(!screenState.isConverting && !screenState.canConvert)
                 .accessibilityHint(
                     Text(

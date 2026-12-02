@@ -2,85 +2,63 @@
 import SwiftUI
 
 enum IPadMediaConverterStyle {
-    static let sectionTitleFont = Font.headline.weight(.semibold)
-    static let panelCornerRadius: CGFloat = 28
-    static let panelPadding: CGFloat = 24
+    static let sectionTitleFont = Font.subheadline.weight(.semibold)
+    static let panelCornerRadius: CGFloat = 24
+    static let compactPanelCornerRadius: CGFloat = 22
+    static let panelPadding: CGFloat = 22
+    static let compactPanelPadding: CGFloat = 16
     static let settingsSectionSpacing: CGFloat = 14
 }
 
-struct IPadMediaConverterBackground: View {
-    let tint: Color
+struct IPadMediaConverterBackground: View, Equatable {
+    let kind: ContentViewModel.MediaKind
 
-    var body: some View {
-        LinearGradient(
-            colors: [
-                tint.opacity(0.32),
-                Color(.systemBackground),
-                tint.opacity(0.08),
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.kind == rhs.kind
     }
-}
-
-struct IPadMediaConverterPanelBackground: View {
-    let tint: Color
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let base: Color = colorScheme == .dark ? .white : .primary
-        RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
-            .fill(base.opacity(colorScheme == .dark ? 0.05 : 0.04))
-            .overlay {
-                RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                tint.opacity(0.08),
-                                .clear,
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-            }
+        LiquidGlassCanvasBackdrop(
+            primaryTint: kind.liquidGlassTint,
+            secondaryTint: kind.secondaryGlassTint
+        )
     }
 }
 
 struct IPadEmptySettingsPanel: View {
+    let kind: ContentViewModel.MediaKind
     let settingMetrics: ConverterSettingMetrics
+    let isCompact: Bool
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let base: Color = colorScheme == .dark ? .white : .primary
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 14) {
+        LiquidGlassSurfaceCard(
+            tint: kind.liquidGlassTint,
+            secondaryTint: kind.secondaryGlassTint,
+            cornerRadius: isCompact ? IPadMediaConverterStyle.compactPanelCornerRadius : IPadMediaConverterStyle.panelCornerRadius,
+            contentPadding: isCompact ? 16 : 18
+        ) {
+            HStack(spacing: 12) {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 64, height: 64)
-                    .glassEffect(.regular.interactive(false), in: Circle())
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(kind.accessibleTint(for: colorScheme))
+                    .frame(width: 24, alignment: .center)
                     .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("Conversion Settings")
                         .font(IPadMediaConverterStyle.sectionTitleFont)
                         .accessibilityAddTraits(.isHeader)
+
                     Text("Import files to unlock compatible conversion settings.")
-                        .font(.subheadline)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+
+                Spacer(minLength: 0)
             }
         }
-        .padding(IPadMediaConverterStyle.panelPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(IPadMediaConverterPanelBackground(tint: .clear))
-        .overlay(
-            RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous)
-                .stroke(base.opacity(colorScheme == .dark ? 0.10 : 0.12), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: IPadMediaConverterStyle.panelCornerRadius, style: .continuous))
         .converterSettingMetrics(settingMetrics)
     }
 }

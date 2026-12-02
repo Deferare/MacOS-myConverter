@@ -4,6 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct UnifiedFileRowThumbnailView: View {
+    let kind: ContentViewModel.MediaKind
     let sourceURL: URL
     let size: CGSize
     let cornerRadius: CGFloat
@@ -13,11 +14,13 @@ struct UnifiedFileRowThumbnailView: View {
     @State private var thumbnailImage: NSImage?
 
     init(
+        kind: ContentViewModel.MediaKind,
         sourceURL: URL,
         size: CGSize,
         cornerRadius: CGFloat,
         borderOpacity: CGFloat
     ) {
+        self.kind = kind
         self.sourceURL = sourceURL
         self.size = size
         self.cornerRadius = cornerRadius
@@ -31,13 +34,7 @@ struct UnifiedFileRowThumbnailView: View {
     private var strokeColor: Color {
         colorScheme == .dark
             ? .white.opacity(borderOpacity)
-            : .primary.opacity(borderOpacity)
-    }
-
-    private var placeholderFillColor: Color {
-        colorScheme == .dark
-            ? .white.opacity(0.05)
-            : .primary.opacity(0.06)
+            : .black.opacity(borderOpacity * 0.75)
     }
 
     var body: some View {
@@ -62,7 +59,7 @@ struct UnifiedFileRowThumbnailView: View {
                 cornerRadius: cornerRadius,
                 style: .continuous
             )
-            .stroke(strokeColor, lineWidth: 1)
+            .strokeBorder(strokeColor, lineWidth: 1)
         )
         .task(id: sourceURL.path(percentEncoded: false)) {
             await loadThumbnail()
@@ -72,11 +69,20 @@ struct UnifiedFileRowThumbnailView: View {
     private var placeholderThumbnail: some View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(placeholderFillColor)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.22 : 0.14),
+                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.10 : 0.06)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
 
-            Image(systemName: "doc")
+            Image(systemName: kind.sidebarSystemImage)
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(kind.accessibleTint(for: colorScheme))
         }
     }
 

@@ -4,19 +4,19 @@ import SwiftUI
 enum UnifiedFileRowStyle {
     enum Metrics {
         static let rowSpacing: CGFloat = 10
-        static let rowHorizontalPadding: CGFloat = 18
-        static let rowVerticalPadding: CGFloat = 20
-        static let rowCornerRadius: CGFloat = 16
+        static let rowHorizontalPadding: CGFloat = 14
+        static let rowVerticalPadding: CGFloat = 14
+        static let rowCornerRadius: CGFloat = 18
         static let progressBarHeight: CGFloat = 6
-        static let titleSpacing: CGFloat = 12
-        static let thumbnailWidth: CGFloat = 92
-        static let thumbnailHeight: CGFloat = 64
-        static let thumbnailCornerRadius: CGFloat = 10
-        static let thumbnailBorderOpacity: CGFloat = 0.12
+        static let titleSpacing: CGFloat = 13
+        static let thumbnailWidth: CGFloat = 86
+        static let thumbnailHeight: CGFloat = 58
+        static let thumbnailCornerRadius: CGFloat = 11
+        static let thumbnailBorderOpacity: CGFloat = 0.14
         static let outputSectionSpacing: CGFloat = 8
-        static let primaryContentMinHeight: CGFloat = 64
-        static let completedActionHeight: CGFloat = 36
-        static let statusIndicatorWidth: CGFloat = 36
+        static let primaryContentMinHeight: CGFloat = 58
+        static let completedActionHeight: CGFloat = 32
+        static let statusIndicatorWidth: CGFloat = 34
         static let completionAccessoryOffset: CGFloat = 12
         static let completionAccessoryRevealDelay: Duration = .milliseconds(180)
         static let visibilityTransitionAnimation = Animation.spring(response: 0.24, dampingFraction: 0.86)

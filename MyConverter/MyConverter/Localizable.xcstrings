@@ -4929,6 +4929,7 @@
       }
     },
     "Developer details, contact, and licensing information." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

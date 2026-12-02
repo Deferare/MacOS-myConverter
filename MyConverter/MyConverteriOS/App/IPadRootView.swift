@@ -5,6 +5,14 @@ struct IOSRegularRootContent: View {
     let viewModel: ContentViewModel
     @Binding var selectedTab: ConverterTab
 
+    private var activeTint: Color {
+        selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
+    }
+
+    private func badgeCount(for kind: ContentViewModel.MediaKind) -> Int {
+        kind.mediaStateSnapshot(in: viewModel).selectedFileCount
+    }
+
     var body: some View {
         TabView(selection: $selectedTab) {
             TabSection("Media") {
@@ -16,6 +24,7 @@ struct IOSRegularRootContent: View {
                         )
                     }
                 }
+                .badge(badgeCount(for: .video))
 
                 Tab(ConverterTab.audio.title, systemImage: ConverterTab.audio.systemImage, value: ConverterTab.audio) {
                     NavigationStack {
@@ -25,6 +34,7 @@ struct IOSRegularRootContent: View {
                         )
                     }
                 }
+                .badge(badgeCount(for: .audio))
 
                 Tab(ConverterTab.image.title, systemImage: ConverterTab.image.systemImage, value: ConverterTab.image) {
                     NavigationStack {
@@ -34,6 +44,7 @@ struct IOSRegularRootContent: View {
                         )
                     }
                 }
+                .badge(badgeCount(for: .image))
             }
 
             TabSection("App") {
@@ -45,6 +56,8 @@ struct IOSRegularRootContent: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .tint(activeTint)
     }
 }
 #endif

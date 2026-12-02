@@ -1,10 +1,18 @@
 import SwiftUI
 
+struct SidebarTabStatus: Equatable {
+    let fileCount: Int
+    let isConverting: Bool
+}
+
 struct SidebarView: View {
     @Binding var selectedTab: ConverterTab
+    let statusByKind: [ContentViewModel.MediaKind: SidebarTabStatus]
+
+    @Environment(\.colorScheme) private var colorScheme
 
     private var sidebarSelectionTint: Color {
-        selectedTab.mediaKind?.liquidGlassTint ?? .accentColor
+        selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
     }
 
     var body: some View {
@@ -20,16 +28,45 @@ struct SidebarView: View {
         .listStyle(.sidebar)
         .tint(sidebarSelectionTint)
         .navigationTitle("MyConverter")
-        .navigationSplitViewColumnWidth(min: 220, ideal: 240)
+        .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 272)
     }
 
     @ViewBuilder
     private func sidebarTabItems(for tabs: [ConverterTab]) -> some View {
         ForEach(tabs) { tab in
-            Label(tab.title, systemImage: tab.systemImage)
-                .font(.body.weight(.medium))
-                .padding(.vertical, 2)
-                .tag(tab)
+            let kind = tab.mediaKind
+            let status = kind.flatMap { statusByKind[$0] }
+            let isSelected = selectedTab == tab
+            let badgeCount = (status?.isConverting == false) ? (status?.fileCount ?? 0) : 0
+
+            HStack(spacing: 8) {
+                Label {
+                    Text(tab.title)
+                        .font(.body.weight(.medium))
+                } icon: {
+                    Image(systemName: tab.systemImage)
+                        .foregroundStyle(iconColor(for: tab, isSelected: isSelected))
+                }
+
+                if status?.isConverting == true {
+                    Spacer(minLength: 6)
+                    ProgressView()
+                        .controlSize(.mini)
+                }
+            }
+            .padding(.vertical, 2)
+            .badge(badgeCount)
+            .tag(tab)
         }
+    }
+
+    private func iconColor(for tab: ConverterTab, isSelected: Bool) -> Color {
+        if isSelected {
+            return .primary
+        }
+        if let kind = tab.mediaKind {
+            return kind.accessibleTint(for: colorScheme)
+        }
+        return .secondary
     }
 }
