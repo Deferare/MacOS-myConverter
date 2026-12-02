@@ -367,7 +367,7 @@ extension ContentViewModel {
             let trimmed = customVideoBitRate.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return nil }
 
-            let sanitized = trimmed.replacingOccurrences(of: ",", with: "")
+            let sanitized = trimmed.replacing(",", with: "")
             guard let value = Int(sanitized), value > 1 else { return nil }
             return value
         }

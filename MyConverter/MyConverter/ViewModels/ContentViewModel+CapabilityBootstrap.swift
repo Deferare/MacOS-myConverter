@@ -187,8 +187,8 @@ extension ContentViewModel {
     }
 
     func applyWarmedDefaultCapabilitiesIfNeeded(_ warmedCapabilities: [WarmedDefaultCapability]) {
-        warmedCapabilities.forEach {
-            $0.applyIfIdle(self)
+        for capability in warmedCapabilities {
+            capability.applyIfIdle(self)
         }
     }
 

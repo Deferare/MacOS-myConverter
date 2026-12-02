@@ -424,6 +424,18 @@ private nonisolated final class IntentProgressTracker: Sendable {
 }
 
 private nonisolated enum MediaIntentFileSupport {
+    private static func filenameStem(of filename: String) -> String {
+        URL(filePath: filename, directoryHint: .notDirectory)
+            .deletingPathExtension()
+            .lastPathComponent
+    }
+
+    private static func filenameExtension(of filename: String) -> String {
+        URL(filePath: filename, directoryHint: .notDirectory)
+            .pathExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func materializeInputURL(
         from intentFile: IntentFile,
         fallbackExtension: String
@@ -433,17 +445,13 @@ private nonisolated enum MediaIntentFileSupport {
         }
 
         let baseName = OutputPathUtilities.normalizedGeneratedBaseName(
-            (intentFile.filename as NSString).deletingPathExtension,
+            filenameStem(of: intentFile.filename),
             fallback: "input"
         )
-        let ext = {
-            let candidate = (intentFile.filename as NSString).pathExtension
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !candidate.isEmpty {
-                return candidate
-            }
-            return intentFile.type?.preferredFilenameExtension ?? fallbackExtension
-        }()
+        let candidateExt = filenameExtension(of: intentFile.filename)
+        let ext = candidateExt.isEmpty
+            ? (intentFile.type?.preferredFilenameExtension ?? fallbackExtension)
+            : candidateExt
         let filename = OutputPathUtilities.generatedFilenameComponent(
             baseName: baseName,
             fileExtension: ext,
@@ -459,7 +467,7 @@ private nonisolated enum MediaIntentFileSupport {
         sourceFilename: String,
         fileExtension: String
     ) throws -> URL {
-        let outputDirectory = FileManager.default.temporaryDirectory
+        let outputDirectory = URL.temporaryDirectory
             .appending(path: "IntentOutputs", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(
             at: outputDirectory,
@@ -467,7 +475,7 @@ private nonisolated enum MediaIntentFileSupport {
             attributes: nil
         )
         let stem = OutputPathUtilities.normalizedGeneratedBaseName(
-            (sourceFilename as NSString).deletingPathExtension,
+            filenameStem(of: sourceFilename),
             fallback: "converted"
         )
         let filename = OutputPathUtilities.generatedFilenameComponent(
@@ -485,7 +493,7 @@ private nonisolated enum MediaIntentFileSupport {
         contentType: UTType
     ) -> IntentFile {
         let stem = OutputPathUtilities.normalizedGeneratedBaseName(
-            (sourceFilename as NSString).deletingPathExtension,
+            filenameStem(of: sourceFilename),
             fallback: "converted"
         )
         let filename = OutputPathUtilities.generatedFilenameComponent(

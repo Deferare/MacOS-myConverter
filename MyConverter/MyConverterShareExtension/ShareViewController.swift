@@ -293,8 +293,8 @@ final class ShareViewController: UIViewController {
                 folderSource = sourceURL.lastPathComponent
             }
             let sanitizedFolder = folderSource
-                .replacingOccurrences(of: "/", with: "_")
-                .replacingOccurrences(of: ":", with: "_")
+                .replacing("/", with: "_")
+                .replacing(":", with: "_")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let baseFolder = (sanitizedFolder.isEmpty || sanitizedFolder == "." || sanitizedFolder == "..")
                 ? "shared_\(index + 1)"
@@ -324,8 +324,8 @@ final class ShareViewController: UIViewController {
             stemSource = sourceURL.deletingPathExtension().lastPathComponent
         }
         let sanitizedStem = stemSource
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: ":", with: "_")
+            .replacing("/", with: "_")
+            .replacing(":", with: "_")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let stem = (sanitizedStem.isEmpty || sanitizedStem == "." || sanitizedStem == "..")
             ? "shared_\(index + 1)"

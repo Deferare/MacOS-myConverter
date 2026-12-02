@@ -17,7 +17,7 @@ final class SecurityScopeManager {
     nonisolated private static let currentLaunchSessionDirectoryName = "session-\(UUID().uuidString)"
 
     nonisolated static var managedPhotoLibraryImportsBaseURL: URL {
-        FileManager.default.temporaryDirectory
+        URL.temporaryDirectory
             .appending(path: "PhotoLibraryImports", directoryHint: .isDirectory)
             .standardizedFileURL
     }

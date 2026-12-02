@@ -86,7 +86,9 @@ extension ContentViewModel {
             pendingImageSettingsSaveTask?.cancel()
             pendingAudioSettingsSaveTask?.cancel()
             capabilityBootstrapTask?.cancel()
-            preflightTasksByKind.values.forEach { $0.task.cancel() }
+            for entry in preflightTasksByKind.values {
+                entry.task.cancel()
+            }
             preflightTasksByKind.removeAll()
         }
     }

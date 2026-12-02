@@ -318,7 +318,7 @@ extension ContentViewModel.MediaKind {
             guard !Task.isCancelled else { return }
             guard matchesExpectedSelection(viewModel) else { return }
 
-            aggregated.orderedResults.forEach { result in
+            for result in aggregated.orderedResults {
                 onCapability?(result.source, result.capability)
             }
 

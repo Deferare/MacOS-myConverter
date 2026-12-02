@@ -192,8 +192,8 @@ nonisolated enum IPadPhotoLibraryImporter {
     private static func resolvedBaseName(sourceURL: URL?) -> String {
         if let candidate = sourceURL?.deletingPathExtension().lastPathComponent {
             let sanitized = candidate
-                .replacingOccurrences(of: "/", with: "_")
-                .replacingOccurrences(of: ":", with: "_")
+                .replacing("/", with: "_")
+                .replacing(":", with: "_")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if !sanitized.isEmpty, sanitized != ".", sanitized != ".." {
                 return OutputPathUtilities.normalizedGeneratedBaseName(

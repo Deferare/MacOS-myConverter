@@ -225,7 +225,7 @@ extension ContentViewModel.MediaKind {
                 if options.selectedVideoBitRate == .custom {
                     let sanitized = options.customVideoBitRate
                         .trimmingCharacters(in: .whitespacesAndNewlines)
-                        .replacingOccurrences(of: ",", with: "")
+                        .replacing(",", with: "")
                     explicitVideoKbps = Int(sanitized).flatMap { $0 > 1 ? $0 : nil }
                 } else {
                     explicitVideoKbps = options.selectedVideoBitRate.kbps

@@ -72,15 +72,8 @@ struct ConverterSettingMetrics {
     )
 }
 
-private struct ConverterSettingMetricsKey: EnvironmentKey {
-    static let defaultValue = ConverterSettingMetrics.regular
-}
-
 extension EnvironmentValues {
-    var converterSettingMetrics: ConverterSettingMetrics {
-        get { self[ConverterSettingMetricsKey.self] }
-        set { self[ConverterSettingMetricsKey.self] = newValue }
-    }
+    @Entry var converterSettingMetrics: ConverterSettingMetrics = .regular
 }
 
 extension View {

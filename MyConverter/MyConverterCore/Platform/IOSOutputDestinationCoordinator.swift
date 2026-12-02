@@ -222,7 +222,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
 
     private func sanitizedSuggestedDirectory(_ suggestedDirectory: URL) -> URL? {
         let standardized = suggestedDirectory.resolvingSymlinksInPath().standardizedFileURL.path(percentEncoded: false)
-        let tempRoot = FileManager.default.temporaryDirectory
+        let tempRoot = URL.temporaryDirectory
             .resolvingSymlinksInPath()
             .standardizedFileURL
             .path(percentEncoded: false)

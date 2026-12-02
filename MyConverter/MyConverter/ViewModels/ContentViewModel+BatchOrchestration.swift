@@ -8,7 +8,7 @@ extension ContentViewModel {
     private var defaultSuggestedOutputDirectory: URL {
         #if os(iOS)
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
+            ?? URL.temporaryDirectory
         #else
         FileManager.default.homeDirectoryForCurrentUser
         #endif

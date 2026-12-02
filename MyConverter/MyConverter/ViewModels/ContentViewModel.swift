@@ -224,7 +224,9 @@ final class ContentViewModel {
     init(services: PlatformServices) {
         self.services = services
         loadPersistedSourceSettingsState()
-        MediaKind.allCases.forEach { $0.applyPlaceholderCapabilities(to: self) }
+        for kind in MediaKind.allCases {
+            kind.applyPlaceholderCapabilities(to: self)
+        }
     }
 
     convenience init() {

@@ -2,19 +2,9 @@ import Foundation
 import Synchronization
 
 enum FFmpegCommandCache {
-    final class InFlightCommand: @unchecked Sendable {
-        nonisolated let group: DispatchGroup
-        nonisolated(unsafe) var result: FFmpegCommandResult?
-
-        nonisolated init() {
-            group = DispatchGroup()
-            group.enter()
-        }
-    }
-
     private struct CacheState: Sendable {
         var cache: [String: FFmpegCommandResult] = [:]
-        var inFlight: [String: InFlightCommand] = [:]
+        var inFlight: [String: InFlightGroupedResult<FFmpegCommandResult>] = [:]
     }
 
     nonisolated private static let state = Mutex(CacheState())
@@ -27,8 +17,8 @@ enum FFmpegCommandCache {
 
         enum Lookup {
             case cached(FFmpegCommandResult)
-            case wait(InFlightCommand)
-            case run(InFlightCommand)
+            case wait(InFlightGroupedResult<FFmpegCommandResult>)
+            case run(InFlightGroupedResult<FFmpegCommandResult>)
         }
 
         let lookup = state.withLock { current -> Lookup in
@@ -38,7 +28,7 @@ enum FFmpegCommandCache {
             if let existing = current.inFlight[cacheKey] {
                 return .wait(existing)
             }
-            let created = InFlightCommand()
+            let created = InFlightGroupedResult<FFmpegCommandResult>()
             current.inFlight[cacheKey] = created
             return .run(created)
         }
@@ -49,7 +39,7 @@ enum FFmpegCommandCache {
         case .wait(let command):
             command.group.wait()
             let resolved = state.withLock { _ in command.result }
-            return resolved ?? FFmpegCommandResult(terminationStatus: -1, output: "")
+            return (try? resolved?.get()) ?? FFmpegCommandResult(terminationStatus: -1, output: "")
         case .run(let command):
             let result = runtime.runCommandSync(arguments: arguments)
 
@@ -57,7 +47,7 @@ enum FFmpegCommandCache {
                 if result.terminationStatus == 0 {
                     current.cache[cacheKey] = result
                 }
-                command.result = result
+                command.result = .success(result)
                 current.inFlight[cacheKey] = nil
                 command.group.leave()
             }

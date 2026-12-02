@@ -56,7 +56,7 @@ extension ProcessCommandRunner {
 
                 let drainTrailingLines: @Sendable (inout Data) -> [String] = { lineBuffer in
                     guard outputLineHandler != nil else { return [] }
-                    var lines = consumeCompleteLines(from: &lineBuffer)
+                    var lines = OutputStreamBufferUtilities.consumeCompleteLines(from: &lineBuffer)
                     if !lineBuffer.isEmpty {
                         let trailingLine = String(decoding: lineBuffer, as: UTF8.self)
                             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -77,20 +77,18 @@ extension ProcessCommandRunner {
                     }
                     current.didResume = true
 
-                    let wasCancelled = cancellationController.wasCancelled
-                    if wasCancelled {
+                    if cancellationController.wasCancelled {
                         return .cancelled
                     }
 
                     let trailingLines = drainTrailingLines(&current.stdoutLineBuffer)
                         + drainTrailingLines(&current.stderrLineBuffer)
-                    let retainedData: Data
-                    if current.terminationStatus == 0 {
-                        retainedData = current.stdoutAccumulated.isEmpty
+                    let retainedData = if current.terminationStatus == 0 {
+                        current.stdoutAccumulated.isEmpty
                             ? current.stderrAccumulated
                             : current.stdoutAccumulated
                     } else {
-                        retainedData = current.stderrAccumulated.isEmpty
+                        current.stderrAccumulated.isEmpty
                             ? current.stdoutAccumulated
                             : current.stderrAccumulated
                     }
@@ -130,67 +128,65 @@ extension ProcessCommandRunner {
                     }
                 }
 
-                stdoutReadHandle.readabilityHandler = { handle in
-                    let data = handle.availableData
-                    if data.isEmpty {
-                        handle.readabilityHandler = nil
-                        let outcome = state.withLock { current -> CompletionOutcome in
-                            guard !current.didFinishStdout else { return .none }
-                            current.didFinishStdout = true
-                            return finishIfReadyLocked(&current)
+                let makeReadabilityHandler: (_ isStdout: Bool) -> @Sendable (FileHandle) -> Void = { isStdout in
+                    { handle in
+                        let data = handle.availableData
+                        if data.isEmpty {
+                            handle.readabilityHandler = nil
+                            let outcome = state.withLock { current -> CompletionOutcome in
+                                if isStdout {
+                                    guard !current.didFinishStdout else { return .none }
+                                    current.didFinishStdout = true
+                                } else {
+                                    guard !current.didFinishStderr else { return .none }
+                                    current.didFinishStderr = true
+                                }
+                                return finishIfReadyLocked(&current)
+                            }
+                            deliverOutcome(outcome)
+                            return
                         }
-                        deliverOutcome(outcome)
-                        return
-                    }
 
-                    let lines = state.withLock { current -> [String] in
-                        guard !current.didResume, !cancellationController.wasCancelled else { return [] }
-                        appendRetainedOutput(
-                            &current.stdoutAccumulated,
-                            chunk: data,
-                            maximumRetainedOutputBytes: maximumRetainedOutputBytes
-                        )
-                        guard outputLineHandler != nil else { return [] }
-                        appendToLineBuffer(&current.stdoutLineBuffer, chunk: data)
-                        return consumeCompleteLines(from: &current.stdoutLineBuffer)
-                    }
-                    if let outputLineHandler {
-                        for line in lines {
-                            outputLineHandler(line)
+                        let lines = state.withLock { current -> [String] in
+                            guard !current.didResume, !cancellationController.wasCancelled else { return [] }
+                            if isStdout {
+                                OutputStreamBufferUtilities.appendBounded(
+                                    &current.stdoutAccumulated,
+                                    chunk: data,
+                                    maximumBytes: maximumRetainedOutputBytes
+                                )
+                                guard outputLineHandler != nil else { return [] }
+                                OutputStreamBufferUtilities.appendBounded(
+                                    &current.stdoutLineBuffer,
+                                    chunk: data,
+                                    maximumBytes: maximumLineBufferBytes
+                                )
+                                return OutputStreamBufferUtilities.consumeCompleteLines(from: &current.stdoutLineBuffer)
+                            } else {
+                                OutputStreamBufferUtilities.appendBounded(
+                                    &current.stderrAccumulated,
+                                    chunk: data,
+                                    maximumBytes: maximumRetainedOutputBytes
+                                )
+                                guard outputLineHandler != nil else { return [] }
+                                OutputStreamBufferUtilities.appendBounded(
+                                    &current.stderrLineBuffer,
+                                    chunk: data,
+                                    maximumBytes: maximumLineBufferBytes
+                                )
+                                return OutputStreamBufferUtilities.consumeCompleteLines(from: &current.stderrLineBuffer)
+                            }
+                        }
+                        if let outputLineHandler {
+                            for line in lines {
+                                outputLineHandler(line)
+                            }
                         }
                     }
                 }
 
-                stderrReadHandle.readabilityHandler = { handle in
-                    let data = handle.availableData
-                    if data.isEmpty {
-                        handle.readabilityHandler = nil
-                        let outcome = state.withLock { current -> CompletionOutcome in
-                            guard !current.didFinishStderr else { return .none }
-                            current.didFinishStderr = true
-                            return finishIfReadyLocked(&current)
-                        }
-                        deliverOutcome(outcome)
-                        return
-                    }
-
-                    let lines = state.withLock { current -> [String] in
-                        guard !current.didResume, !cancellationController.wasCancelled else { return [] }
-                        appendRetainedOutput(
-                            &current.stderrAccumulated,
-                            chunk: data,
-                            maximumRetainedOutputBytes: maximumRetainedOutputBytes
-                        )
-                        guard outputLineHandler != nil else { return [] }
-                        appendToLineBuffer(&current.stderrLineBuffer, chunk: data)
-                        return consumeCompleteLines(from: &current.stderrLineBuffer)
-                    }
-                    if let outputLineHandler {
-                        for line in lines {
-                            outputLineHandler(line)
-                        }
-                    }
-                }
+                stdoutReadHandle.readabilityHandler = makeReadabilityHandler(true)
+                stderrReadHandle.readabilityHandler = makeReadabilityHandler(false)
 
                 process.terminationHandler = { proc in
                     let status = proc.terminationStatus
@@ -230,67 +226,6 @@ extension ProcessCommandRunner {
         } onCancel: {
             cancellationController.terminateIfNeeded()
         }
-    }
-
-    nonisolated private static func appendToLineBuffer(
-        _ lineBuffer: inout Data,
-        chunk: Data
-    ) {
-        if chunk.count >= maximumLineBufferBytes {
-            lineBuffer = Data(chunk.suffix(maximumLineBufferBytes))
-            return
-        }
-
-        lineBuffer.append(chunk)
-        let overflow = lineBuffer.count - maximumLineBufferBytes
-        if overflow > 0 {
-            lineBuffer.removeSubrange(lineBuffer.startIndex..<(lineBuffer.startIndex + overflow))
-        }
-    }
-
-    nonisolated private static func appendRetainedOutput(
-        _ accumulated: inout Data,
-        chunk: Data,
-        maximumRetainedOutputBytes: Int
-    ) {
-        guard maximumRetainedOutputBytes > 0 else {
-            accumulated.removeAll(keepingCapacity: true)
-            return
-        }
-
-        if chunk.count >= maximumRetainedOutputBytes {
-            accumulated = Data(chunk.suffix(maximumRetainedOutputBytes))
-            return
-        }
-
-        accumulated.append(chunk)
-        let overflow = accumulated.count - maximumRetainedOutputBytes
-        if overflow > 0 {
-            accumulated.removeSubrange(accumulated.startIndex..<(accumulated.startIndex + overflow))
-        }
-    }
-
-    nonisolated private static func consumeCompleteLines(from buffer: inout Data) -> [String] {
-        var lines: [String] = []
-        let lineFeed: UInt8 = 0x0A
-        let carriageReturn: UInt8 = 0x0D
-        var lineStart = buffer.startIndex
-
-        while let delimiterIndex = buffer[lineStart...].firstIndex(where: { $0 == lineFeed || $0 == carriageReturn }) {
-            let lineData = buffer[lineStart..<delimiterIndex]
-            let text = String(decoding: lineData, as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !text.isEmpty {
-                lines.append(text)
-            }
-            lineStart = buffer.index(after: delimiterIndex)
-        }
-
-        if lineStart > buffer.startIndex {
-            buffer.removeSubrange(buffer.startIndex..<lineStart)
-        }
-
-        return lines
     }
 }
 #endif

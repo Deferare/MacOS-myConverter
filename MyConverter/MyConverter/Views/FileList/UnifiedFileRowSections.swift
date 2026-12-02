@@ -90,9 +90,7 @@ struct UnifiedFileRowSourceSection: View {
                 loadedOutputSizeBytes = completedOutputSizeBytes
                 return
             }
-            loadedOutputSizeBytes = await Task.detached(priority: .utility) {
-                FileRowMetadataLoader.fileSizeBytes(for: completedOutputURL)
-            }.value
+            loadedOutputSizeBytes = await FileRowMetadataLoader.loadFileSizeBytes(for: completedOutputURL)
         }
     }
 }

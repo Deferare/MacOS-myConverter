@@ -105,3 +105,50 @@ enum FFmpegAttemptErrorClassifier {
         return fatalNonCodecErrorMarkers.contains { normalized.contains($0) }
     }
 }
+
+enum OutputStreamBufferUtilities {
+    nonisolated static func appendBounded(
+        _ buffer: inout Data,
+        chunk: Data,
+        maximumBytes: Int
+    ) {
+        guard maximumBytes > 0 else {
+            buffer.removeAll(keepingCapacity: true)
+            return
+        }
+
+        if chunk.count >= maximumBytes {
+            buffer = Data(chunk.suffix(maximumBytes))
+            return
+        }
+
+        buffer.append(chunk)
+        let overflow = buffer.count - maximumBytes
+        if overflow > 0 {
+            buffer.removeSubrange(buffer.startIndex..<(buffer.startIndex + overflow))
+        }
+    }
+
+    nonisolated static func consumeCompleteLines(from buffer: inout Data) -> [String] {
+        var lines: [String] = []
+        let lineFeed: UInt8 = 0x0A
+        let carriageReturn: UInt8 = 0x0D
+        var lineStart = buffer.startIndex
+
+        while let delimiterIndex = buffer[lineStart...].firstIndex(where: { $0 == lineFeed || $0 == carriageReturn }) {
+            let lineData = buffer[lineStart..<delimiterIndex]
+            let text = String(decoding: lineData, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty {
+                lines.append(text)
+            }
+            lineStart = buffer.index(after: delimiterIndex)
+        }
+
+        if lineStart > buffer.startIndex {
+            buffer.removeSubrange(buffer.startIndex..<lineStart)
+        }
+
+        return lines
+    }
+}

@@ -174,8 +174,8 @@ extension FormatOptionUtilities {
         }
 
         normalized = normalized
-            .replacingOccurrences(of: "-", with: "")
-            .replacingOccurrences(of: "_", with: "")
+            .replacing("-", with: "")
+            .replacing("_", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         return normalized
@@ -201,8 +201,8 @@ extension FormatOptionUtilities {
             .map(String.init) ?? identifier
 
         return token
-            .replacingOccurrences(of: "-", with: " ")
-            .replacingOccurrences(of: "_", with: " ")
+            .replacing("-", with: " ")
+            .replacing("_", with: " ")
             .uppercased()
     }
 

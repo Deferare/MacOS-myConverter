@@ -101,7 +101,7 @@ struct UnifiedFileRowThumbnailView: View {
 }
 
 private enum UnifiedFileThumbnailFallback {
-    nonisolated(unsafe) private static let fallbackIconCache: NSCache<NSString, NSImage> = {
+    private static let fallbackIconCache: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>()
         cache.countLimit = 64
         return cache

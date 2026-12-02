@@ -7,7 +7,7 @@ import Synchronization
 
 nonisolated enum FileRowMetadataFormatter {
     static func formatByteCount(_ byteCount: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: max(0, byteCount), countStyle: .file)
+        max(0, byteCount).formatted(.byteCount(style: .file))
     }
 
     static func formatSizeComparison(
@@ -46,13 +46,9 @@ nonisolated enum FileRowMetadataFormatter {
     static func formatDuration(_ seconds: Double) -> String? {
         guard seconds.isFinite, seconds >= 0.5 else { return nil }
         let totalSeconds = Int(seconds.rounded())
-        let hours = totalSeconds / 3600
-        let minutes = (totalSeconds % 3600) / 60
-        let secs = totalSeconds % 60
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, secs)
-        }
-        return String(format: "%d:%02d", minutes, secs)
+        return Duration.seconds(totalSeconds).formatted(
+            .time(pattern: totalSeconds >= 3600 ? .hourMinuteSecond : .minuteSecond)
+        )
     }
 
     static func formatDimensions(width: Int, height: Int) -> String? {
@@ -167,6 +163,11 @@ nonisolated enum FileRowMetadataLoader {
             }
             return Int64(size)
         }
+    }
+
+    @concurrent
+    static func loadFileSizeBytes(for url: URL) async -> Int64? {
+        fileSizeBytes(for: url)
     }
 
     static func loadSourceMetadata(for url: URL) async -> SourceMetadata {
@@ -930,33 +931,37 @@ nonisolated enum LightweightContainerHeaderProbe {
 
     private static func mapMatroskaVideoCodec(_ codecID: String?) -> String? {
         guard let id = codecID?.uppercased() else { return nil }
-        if id == "V_VP9" { return "vp9" }
-        if id == "V_VP8" { return "vp8" }
-        if id == "V_AV1" { return "av1" }
-        if id == "V_MPEG4/ISO/AVC" { return "h264" }
-        if id == "V_MPEGH/ISO/HEVC" { return "hevc" }
-        if id.hasPrefix("V_MPEG4/") { return "mpeg4" }
-        if id == "V_MPEG2" { return "mpeg2video" }
-        if id == "V_PRORES" { return "prores" }
-        if id == "V_MJPEG" { return "mjpeg" }
-        if id == "V_THEORA" { return "theora" }
-        return nil
+        return switch id {
+        case "V_VP9": "vp9"
+        case "V_VP8": "vp8"
+        case "V_AV1": "av1"
+        case "V_MPEG4/ISO/AVC": "h264"
+        case "V_MPEGH/ISO/HEVC": "hevc"
+        case _ where id.hasPrefix("V_MPEG4/"): "mpeg4"
+        case "V_MPEG2": "mpeg2video"
+        case "V_PRORES": "prores"
+        case "V_MJPEG": "mjpeg"
+        case "V_THEORA": "theora"
+        default: nil
+        }
     }
 
     private static func mapMatroskaAudioCodec(_ codecID: String?, bits: Int?) -> String? {
         guard let id = codecID?.uppercased() else { return nil }
-        if id == "A_OPUS" { return "opus" }
-        if id == "A_VORBIS" { return "vorbis" }
-        if id.hasPrefix("A_AAC") { return "aac" }
-        if id == "A_FLAC" { return "flac" }
-        if id == "A_ALAC" { return "alac" }
-        if id == "A_MPEG/L3" { return "mp3" }
-        if id == "A_AC3" { return "ac3" }
-        if id == "A_EAC3" { return "eac3" }
-        if id == "A_PCM/FLOAT/IEEE" { return "pcm_f32le" }
-        if id == "A_PCM/INT/LIT" { return (bits ?? 16) >= 24 ? "pcm_s24le" : "pcm_s16le" }
-        if id == "A_PCM/INT/BIG" { return (bits ?? 16) >= 24 ? "pcm_s24be" : "pcm_s16be" }
-        return nil
+        return switch id {
+        case "A_OPUS": "opus"
+        case "A_VORBIS": "vorbis"
+        case _ where id.hasPrefix("A_AAC"): "aac"
+        case "A_FLAC": "flac"
+        case "A_ALAC": "alac"
+        case "A_MPEG/L3": "mp3"
+        case "A_AC3": "ac3"
+        case "A_EAC3": "eac3"
+        case "A_PCM/FLOAT/IEEE": "pcm_f32le"
+        case "A_PCM/INT/LIT": (bits ?? 16) >= 24 ? "pcm_s24le" : "pcm_s16le"
+        case "A_PCM/INT/BIG": (bits ?? 16) >= 24 ? "pcm_s24be" : "pcm_s16be"
+        default: nil
+        }
     }
 
     private static func readEBMLElement(
