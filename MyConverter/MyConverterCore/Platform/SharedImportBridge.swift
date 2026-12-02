@@ -42,6 +42,14 @@ nonisolated enum SharedImportBridge {
         return stripped.isEmpty ? filename : stripped
     }
 
+    @concurrent
+    static func consumeSharedBatchAsync(
+        batchID: String,
+        into destinationRootURL: URL
+    ) async -> [URL] {
+        consumeSharedBatch(batchID: batchID, into: destinationRootURL)
+    }
+
     static func consumeSharedBatch(
         batchID: String,
         into destinationRootURL: URL

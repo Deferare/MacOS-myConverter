@@ -14,36 +14,14 @@ struct UnifiedFileRowSourceSection: View {
         completedOutputSizeBytes ?? loadedOutputSizeBytes
     }
 
-    private var estimatedOutputSizeBytes: Int64? {
-        guard completedOutputURL == nil,
-              let estimateConfig,
-              let sourceMetadata else {
-            return nil
-        }
-        return OutputSizeEstimator.estimateSingleFileBytes(
-            url: sourceURL,
-            metadata: sourceMetadata,
-            config: estimateConfig
-        )
-    }
-
     private var subtitleText: String? {
-        if completedOutputURL != nil,
-           let comparison = FileRowMetadataFormatter.formatSizeComparison(
-               sourceBytes: sourceMetadata?.sizeBytes,
-               outputBytes: resolvedOutputSizeBytes
-           ) {
-            return comparison
-        }
-
-        var parts = sourceMetadata?.detailParts ?? []
-        if let sizeText = FileRowMetadataFormatter.formatEstimatedSizeComparison(
-            sourceBytes: sourceMetadata?.sizeBytes,
-            estimatedOutputBytes: estimatedOutputSizeBytes
-        ) {
-            parts.append(sizeText)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        FileRowMetadataFormatter.formatRowSubtitle(
+            sourceURL: sourceURL,
+            sourceMetadata: sourceMetadata,
+            completedOutputURL: completedOutputURL,
+            resolvedOutputSizeBytes: resolvedOutputSizeBytes,
+            estimateConfig: estimateConfig
+        )
     }
 
     var body: some View {

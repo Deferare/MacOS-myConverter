@@ -94,7 +94,7 @@ struct ConcurrencyAndCachingSupportTests {
 
     @Test
     func ffmpegStagingSupportReusesAndReleasesLeasesCleanly() throws {
-        let tempDir = FileManager.default.temporaryDirectory
+        let tempDir = URL.temporaryDirectory
             .appending(path: "FFmpegStagingSupportTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }

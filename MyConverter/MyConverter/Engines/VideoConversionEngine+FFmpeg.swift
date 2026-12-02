@@ -366,6 +366,18 @@ struct VideoOutputSettings: Sendable {
         self.sampleRate = sampleRate
         self.audioBitRateKbps = audioBitRateKbps
     }
+
+    nonisolated var isPureAutoSettings: Bool {
+        videoCodecCandidates.isEmpty
+            && resolution == nil
+            && frameRate == nil
+            && videoBitRateKbps == nil
+            && (videoQuality == .best || videoQuality == .high)
+            && audioCodecCandidates.isEmpty
+            && audioChannels == nil
+            && sampleRate == nil
+            && audioBitRateKbps == nil
+    }
 }
 
 struct VideoSourceCapabilities: Sendable {

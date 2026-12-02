@@ -105,7 +105,9 @@ struct IOSRootView: View {
                 )
 
                 if let activeRequest = viewModel.activeImportRequest, activeRequest.id != request.id {
-                    urls.forEach(ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for:))
+                    for url in urls {
+                        ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+                    }
                     return
                 }
 
@@ -159,12 +161,10 @@ struct IOSRootView: View {
         if let batchID = SharedImportBridge.extractBatchID(from: url) {
             let importRootURL = ContentViewModel.managedPhotoLibraryImportRootURL
             Task {
-                let sharedURLs = await Task.detached(priority: .userInitiated) {
-                    SharedImportBridge.consumeSharedBatch(
-                        batchID: batchID,
-                        into: importRootURL
-                    )
-                }.value
+                let sharedURLs = await SharedImportBridge.consumeSharedBatchAsync(
+                    batchID: batchID,
+                    into: importRootURL
+                )
                 routeIncomingMediaURLs(sharedURLs, cleanupUnretainedManagedImports: true)
             }
             return

@@ -30,83 +30,22 @@ struct ExactLinearProgressViewStyle: ProgressViewStyle {
 }
 
 extension ContentViewModel.SelectedFileListState.RowStatus {
-    private enum Kind: Hashable {
-        case pending
-        case converting
-        case completed
-        case skipped
-
-        private static let kindMatchers: [(kind: Self, matches: (ContentViewModel.SelectedFileListState.RowStatus) -> Bool)] = [
-            (.pending, {
-                if case .pending = $0 { return true }
-                return false
-            }),
-            (.converting, {
-                if case .converting = $0 { return true }
-                return false
-            }),
-            (.completed, {
-                if case .completed = $0 { return true }
-                return false
-            }),
-            (.skipped, {
-                if case .skipped = $0 { return true }
-                return false
-            })
-        ]
-
-        private static let appearanceByKind: [Self: SelectedFileRowStatusAppearance] = [
-            .pending: SelectedFileRowStatusAppearance(
-                symbolName: "circle.dashed",
-                color: .secondary.opacity(0.45)
-            ),
-            .converting: SelectedFileRowStatusAppearance(
-                symbolName: "circle.fill",
-                color: .accentColor
-            ),
-            .completed: SelectedFileRowStatusAppearance(
-                symbolName: "checkmark.circle.fill",
-                color: .green
-            ),
-            .skipped: SelectedFileRowStatusAppearance(
-                symbolName: "exclamationmark.triangle.fill",
-                color: .orange
-            )
-        ]
-
-        private static let progressByKind: [Self: Double] = [
-            .pending: 0,
-            .completed: 1,
-            .skipped: 1
-        ]
-
-        var appearance: SelectedFileRowStatusAppearance {
-            Self.appearanceByKind[self] ?? Self.appearanceByKind[.pending]!
-        }
-
-        var defaultProgressValue: Double {
-            Self.progressByKind[self] ?? 0
-        }
-
-        static func resolve(from status: ContentViewModel.SelectedFileListState.RowStatus) -> Self {
-            Self.kindMatchers.first(where: { $0.matches(status) })?.kind ?? .pending
-        }
-    }
-
-    private var kind: Kind {
-        Kind.resolve(from: self)
-    }
-
     var showsProgressBar: Bool {
-        kind == .converting
+        if case .converting = self {
+            return true
+        }
+        return false
     }
 
     var progressValue: Double {
-        if case .converting(let progress) = self {
-            return progress
+        switch self {
+        case .pending:
+            0
+        case .converting(let progress):
+            progress
+        case .completed, .skipped:
+            1
         }
-
-        return kind.defaultProgressValue
     }
 
     var completedOutputURL: URL? {
@@ -126,20 +65,40 @@ extension ContentViewModel.SelectedFileListState.RowStatus {
     }
 
     var statusAppearance: SelectedFileRowStatusAppearance {
-        kind.appearance
+        switch self {
+        case .pending:
+            SelectedFileRowStatusAppearance(
+                symbolName: "circle.dashed",
+                color: .secondary.opacity(0.45)
+            )
+        case .converting:
+            SelectedFileRowStatusAppearance(
+                symbolName: "circle.fill",
+                color: .accentColor
+            )
+        case .completed:
+            SelectedFileRowStatusAppearance(
+                symbolName: "checkmark.circle.fill",
+                color: .green
+            )
+        case .skipped:
+            SelectedFileRowStatusAppearance(
+                symbolName: "exclamationmark.triangle.fill",
+                color: .orange
+            )
+        }
     }
 
     var accessibilityLabel: String {
         switch self {
         case .pending:
-            return String(localized: "Pending")
+            String(localized: "Pending")
         case .converting(let progress):
-            let percent = max(0, min(Int((progress * 100).rounded()), 100))
-            return String(localized: "Converting, \(percent)%")
+            String(localized: "Converting, \(max(0, min(Int((progress * 100).rounded()), 100)))%")
         case .completed:
-            return String(localized: "Completed")
+            String(localized: "Completed")
         case .skipped:
-            return String(localized: "Skipped")
+            String(localized: "Skipped")
         }
     }
 }

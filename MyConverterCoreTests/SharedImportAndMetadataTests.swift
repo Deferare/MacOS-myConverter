@@ -16,7 +16,7 @@ struct SharedImportAndMetadataTests {
 
     @Test
     func consumeBatchDirectoryPreservesOrderAndRestoresOriginalNames() throws {
-        let tempRoot = FileManager.default.temporaryDirectory
+        let tempRoot = URL.temporaryDirectory
             .appending(path: "SharedImportTest-\(UUID().uuidString)", directoryHint: .isDirectory)
         let batchDir = tempRoot.appending(path: "batch", directoryHint: .isDirectory)
         let destDir = tempRoot.appending(path: "dest", directoryHint: .isDirectory)
@@ -34,7 +34,7 @@ struct SharedImportAndMetadataTests {
 
     @Test
     func cleanupOrphanedSharedBatchesRemovesOnlyStaleEntries() throws {
-        let tempRoot = FileManager.default.temporaryDirectory
+        let tempRoot = URL.temporaryDirectory
             .appending(path: "SharedCleanupTest-\(UUID().uuidString)", directoryHint: .isDirectory)
         let staleDir = tempRoot.appending(path: "stale", directoryHint: .isDirectory)
         let freshDir = tempRoot.appending(path: "fresh", directoryHint: .isDirectory)
@@ -54,7 +54,7 @@ struct SharedImportAndMetadataTests {
 
     @Test
     func expandImportedURLsRecursivelyExpandsDirectoriesAndSkipsHiddenFiles() throws {
-        let tempRoot = FileManager.default.temporaryDirectory
+        let tempRoot = URL.temporaryDirectory
             .appending(path: "FolderExpandTest-\(UUID().uuidString)", directoryHint: .isDirectory)
         let nestedDir = tempRoot.appending(path: "sub", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: nestedDir, withIntermediateDirectories: true)
@@ -113,14 +113,14 @@ struct SharedImportAndMetadataTests {
 
     @Test
     func diskSpacePreflightEvaluatesSufficiencyAgainstTempDirectory() throws {
-        let tempFile = FileManager.default.temporaryDirectory
+        let tempFile = URL.temporaryDirectory
             .appending(path: "DiskPreflightTest-\(UUID().uuidString).bin")
         try Data(repeating: 0, count: 1024).write(to: tempFile)
         defer { try? FileManager.default.removeItem(at: tempFile) }
 
         let result = CloudAndStoragePreflight.checkDiskSpaceSufficiency(
             sourceURLs: [tempFile],
-            outputDirectory: FileManager.default.temporaryDirectory,
+            outputDirectory: URL.temporaryDirectory,
             estimatedOutputMultiplier: 1.5,
             minimumHeadroomBytes: 1024
         )
@@ -157,7 +157,7 @@ struct SharedImportAndMetadataTests {
         )
         let image = try #require(context.makeImage())
 
-        let fileURL = FileManager.default.temporaryDirectory
+        let fileURL = URL.temporaryDirectory
             .appending(path: "PortraitOrientationTest-\(UUID().uuidString).jpg")
         defer { try? FileManager.default.removeItem(at: fileURL) }
 
@@ -176,7 +176,7 @@ struct SharedImportAndMetadataTests {
 
     @Test
     func matroskaHeaderProbeHandlesMalformedBoundariesAndOverflowValuesWithoutCrashing() throws {
-        let tempDir = FileManager.default.temporaryDirectory
+        let tempDir = URL.temporaryDirectory
             .appending(path: "MalformedEBMLTest-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }

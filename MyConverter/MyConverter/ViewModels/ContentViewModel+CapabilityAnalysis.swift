@@ -269,7 +269,7 @@ extension ContentViewModel.MediaKind {
                 let resolvedFormats = deduplicatedAndSorted(availableFormats(capability))
                 let joinedWarnings = ContentViewModelSupport.joinedCapabilityMessages([
                     warningMessage(capability)
-                ].compactMap { $0 })
+                ].compactMap(\.self))
 
                 let joinedErrors: String?
                 if let capabilityError = errorMessage(capability) {

@@ -17,36 +17,14 @@ struct IPadFileRowSourceSection: View {
         completedOutputSizeBytes ?? loadedOutputSizeBytes
     }
 
-    private var estimatedOutputSizeBytes: Int64? {
-        guard completedOutputURL == nil,
-              let estimateConfig,
-              let sourceMetadata else {
-            return nil
-        }
-        return OutputSizeEstimator.estimateSingleFileBytes(
-            url: url,
-            metadata: sourceMetadata,
-            config: estimateConfig
-        )
-    }
-
     private var subtitleText: String? {
-        if completedOutputURL != nil,
-           let comparison = FileRowMetadataFormatter.formatSizeComparison(
-               sourceBytes: sourceMetadata?.sizeBytes,
-               outputBytes: resolvedOutputSizeBytes
-           ) {
-            return comparison
-        }
-
-        var parts = sourceMetadata?.detailParts ?? []
-        if let sizeText = FileRowMetadataFormatter.formatEstimatedSizeComparison(
-            sourceBytes: sourceMetadata?.sizeBytes,
-            estimatedOutputBytes: estimatedOutputSizeBytes
-        ) {
-            parts.append(sizeText)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        FileRowMetadataFormatter.formatRowSubtitle(
+            sourceURL: url,
+            sourceMetadata: sourceMetadata,
+            completedOutputURL: completedOutputURL,
+            resolvedOutputSizeBytes: resolvedOutputSizeBytes,
+            estimateConfig: estimateConfig
+        )
     }
 
     var body: some View {
@@ -165,9 +143,11 @@ struct IPadFileRowOutputSection: View {
         components?.scheme = "shareddocuments"
         guard let targetURL = components?.url ?? fallbackURL else { return }
 
-        UIApplication.shared.open(targetURL, options: [:]) { opened in
-            guard !opened, let fallbackURL, targetURL != fallbackURL else { return }
-            UIApplication.shared.open(fallbackURL, options: [:], completionHandler: nil)
+        Task {
+            let opened = await UIApplication.shared.open(targetURL)
+            if !opened, let fallbackURL, targetURL != fallbackURL {
+                _ = await UIApplication.shared.open(fallbackURL)
+            }
         }
     }
 }

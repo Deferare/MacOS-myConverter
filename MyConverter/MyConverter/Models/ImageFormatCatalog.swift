@@ -27,7 +27,7 @@ extension ImageFormatCatalog {
             byIdentifier["org.webmproject.webp"],
             byIdentifier["public.avif"],
             byIdentifier["public.heic"]
-        ].compactMap { $0 }
+        ].compactMap(\.self)
     }()
 }
 

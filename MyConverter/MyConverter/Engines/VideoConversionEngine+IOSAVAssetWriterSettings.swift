@@ -1,0 +1,429 @@
+#if os(iOS)
+import AudioToolbox
+import AVFoundation
+import CoreMedia
+import CoreVideo
+import Foundation
+import VideoToolbox
+
+extension VideoConversionEngine {
+    nonisolated static func makeIOSVideoWriterSettings(
+        codecType: AVVideoCodecType,
+        width: Int,
+        height: Int,
+        effectiveFPS: Double,
+        outputSettings: VideoOutputSettings,
+        preservesHDR: Bool,
+        preservesTenBit: Bool,
+        sourceFormatDescriptions: [CMFormatDescription],
+        sourceWidth: Int?,
+        sourceHeight: Int?,
+        sourceFPS: Double?,
+        sourceBitRateBps: Double?,
+        sourceCodecTier: FFmpegVideoEncodingSupport.SourceVideoCodecTier
+    ) -> [String: Any] {
+        var settings: [String: Any] = [
+            AVVideoCodecKey: codecType,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height,
+            AVVideoScalingModeKey: AVVideoScalingModeResizeAspectFill
+        ]
+
+        let isProRes = codecType == .proRes422
+            || codecType == .proRes422HQ
+            || codecType == .proRes422LT
+            || codecType == .proRes422Proxy
+            || codecType == .proRes4444
+
+        if !isProRes {
+            var compression: [String: Any] = [
+                AVVideoAllowFrameReorderingKey: true,
+                AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded()))
+            ]
+            if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
+                let clampedKbps = min(explicitKbps, 2_000_000)
+                compression[AVVideoAverageBitRateKey] = clampedKbps * 1000
+            } else {
+                let kbps = FFmpegVideoEncodingSupport.recommendedIOSHardwareBitRateKbps(
+                    isHEVC: codecType == .hevc,
+                    outputWidth: width,
+                    outputHeight: height,
+                    outputFPS: effectiveFPS,
+                    quality: outputSettings.videoQuality,
+                    preservesHDR: preservesHDR,
+                    sourceWidth: sourceWidth,
+                    sourceHeight: sourceHeight,
+                    sourceFPS: sourceFPS,
+                    sourceBitRateBps: sourceBitRateBps,
+                    sourceCodecTier: sourceCodecTier
+                )
+                compression[AVVideoAverageBitRateKey] = kbps * 1000
+            }
+            if codecType == .h264 {
+                compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel
+            } else if codecType == .hevc {
+                compression[AVVideoProfileLevelKey] = preservesTenBit
+                    ? (kVTProfileLevel_HEVC_Main10_AutoLevel as String)
+                    : (kVTProfileLevel_HEVC_Main_AutoLevel as String)
+            }
+            settings[AVVideoCompressionPropertiesKey] = compression
+        }
+
+        if preservesHDR {
+            var colorProps: [String: Any] = [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_2100_HLG,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020
+            ]
+            if let desc = sourceFormatDescriptions.first,
+               let ext = CMFormatDescriptionGetExtensions(desc) as? [String: Any] {
+                if let primaries = ext[kCVImageBufferColorPrimariesKey as String] as? String {
+                    colorProps[AVVideoColorPrimariesKey] = primaries
+                }
+                if let transfer = ext[kCVImageBufferTransferFunctionKey as String] as? String {
+                    colorProps[AVVideoTransferFunctionKey] = transfer
+                }
+                if let matrix = ext[kCVImageBufferYCbCrMatrixKey as String] as? String {
+                    colorProps[AVVideoYCbCrMatrixKey] = matrix
+                }
+            }
+            settings[AVVideoColorPropertiesKey] = colorProps
+        }
+
+        return settings
+    }
+
+    nonisolated static func makeIOSAudioWriterSettings(
+        outputSettings: VideoOutputSettings,
+        outputFileType: AVFileType,
+        sourceFormatDescriptions: [CMFormatDescription]
+    ) -> (writerSettings: [String: Any], readerPCMSettings: [String: Any]) {
+        var sourceSampleRate: Double = 48_000
+        var sourceChannels: Int = 2
+        var sourceBitDepth: Int = 16
+        var sourceIsFloat = false
+        var sourceIsLossless = false
+        if let desc = sourceFormatDescriptions.first,
+           let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
+            if asbd.mSampleRate > 0 {
+                sourceSampleRate = asbd.mSampleRate
+            }
+            if asbd.mChannelsPerFrame > 0 {
+                sourceChannels = Int(asbd.mChannelsPerFrame)
+            }
+            if asbd.mBitsPerChannel > 0 {
+                sourceBitDepth = Int(asbd.mBitsPerChannel)
+            }
+            sourceIsFloat = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
+            sourceIsLossless = asbd.mFormatID == kAudioFormatAppleLossless
+                || asbd.mFormatID == kAudioFormatLinearPCM
+                || asbd.mFormatID == kAudioFormatFLAC
+        }
+
+        let channels = max(1, min(outputSettings.audioChannels ?? sourceChannels, 8))
+        let requestedSampleRate = outputSettings.sampleRate.map(Double.init) ?? sourceSampleRate
+        let candidates = outputSettings.audioCodecCandidates.map { $0.lowercased() }
+        let prefersAutoLossless = candidates.isEmpty
+            && outputSettings.audioBitRateKbps == nil
+            && sourceIsLossless
+            && (outputFileType == .mp4 || outputFileType == .mov || outputFileType == .m4v)
+
+        if candidates.contains("alac") || prefersAutoLossless {
+            let alacBitDepth = sourceBitDepth > 16 ? 24 : 16
+            let channelLayoutData = makeAudioChannelLayoutData(
+                channelCount: channels,
+                sourceChannels: sourceChannels,
+                sourceFormatDescriptions: sourceFormatDescriptions,
+                targetFormatID: kAudioFormatAppleLossless
+            )
+            var writerSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatAppleLossless,
+                AVSampleRateKey: requestedSampleRate,
+                AVNumberOfChannelsKey: channels,
+                AVEncoderBitDepthHintKey: alacBitDepth
+            ]
+            var readerPCMSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: requestedSampleRate,
+                AVNumberOfChannelsKey: channels,
+                AVLinearPCMBitDepthKey: alacBitDepth,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            if let channelLayoutData {
+                writerSettings[AVChannelLayoutKey] = channelLayoutData
+                readerPCMSettings[AVChannelLayoutKey] = channelLayoutData
+            }
+            return (writerSettings, readerPCMSettings)
+        }
+
+        if outputFileType == .mov, candidates.contains(where: { $0.hasPrefix("pcm_") }) {
+            let wantsFloat32 = candidates.contains(where: { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") })
+                || (sourceIsFloat && sourceBitDepth >= 32)
+            let pcmBitDepth = wantsFloat32 ? 32 : (sourceBitDepth > 16 ? 24 : 16)
+            let channelLayoutData = makeAudioChannelLayoutData(
+                channelCount: channels,
+                sourceChannels: sourceChannels,
+                sourceFormatDescriptions: sourceFormatDescriptions,
+                targetFormatID: kAudioFormatLinearPCM
+            )
+            var pcmSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: requestedSampleRate,
+                AVNumberOfChannelsKey: channels,
+                AVLinearPCMBitDepthKey: pcmBitDepth,
+                AVLinearPCMIsFloatKey: wantsFloat32,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            var readerPCMSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: requestedSampleRate,
+                AVNumberOfChannelsKey: channels,
+                AVLinearPCMBitDepthKey: pcmBitDepth,
+                AVLinearPCMIsFloatKey: wantsFloat32,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            if let channelLayoutData {
+                pcmSettings[AVChannelLayoutKey] = channelLayoutData
+                readerPCMSettings[AVChannelLayoutKey] = channelLayoutData
+            }
+            return (pcmSettings, readerPCMSettings)
+        }
+
+        let clampedAACRate = nearestSupportedCoreAudioAACSampleRate(for: requestedSampleRate)
+        let rawBitRateBps: Int
+        if let explicitKbps = outputSettings.audioBitRateKbps, explicitKbps > 0 {
+            rawBitRateBps = min(explicitKbps, 2_000) * 1000
+        } else if channels <= 1 {
+            rawBitRateBps = 192_000
+        } else if channels <= 2 {
+            rawBitRateBps = 320_000
+        } else {
+            rawBitRateBps = 512_000
+        }
+        let bitRateBps = clampedCoreAudioAACBitRateBps(
+            requestedBps: rawBitRateBps,
+            sampleRate: clampedAACRate,
+            channelCount: channels
+        )
+        let channelLayoutData = makeAudioChannelLayoutData(
+            channelCount: channels,
+            sourceChannels: sourceChannels,
+            sourceFormatDescriptions: sourceFormatDescriptions,
+            targetFormatID: kAudioFormatMPEG4AAC
+        )
+
+        var writerSettings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: clampedAACRate,
+            AVNumberOfChannelsKey: channels,
+            AVEncoderBitRateKey: bitRateBps
+        ]
+        var readerPCMSettings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: clampedAACRate,
+            AVNumberOfChannelsKey: channels,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false
+        ]
+        if let channelLayoutData {
+            writerSettings[AVChannelLayoutKey] = channelLayoutData
+            readerPCMSettings[AVChannelLayoutKey] = channelLayoutData
+        }
+        return (writerSettings, readerPCMSettings)
+    }
+
+    nonisolated private static let supportedCoreAudioAACSampleRates: [Double] = [
+        8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000
+    ]
+
+    nonisolated private static func nearestSupportedCoreAudioAACSampleRate(for requested: Double) -> Double {
+        guard requested.isFinite, requested > 0 else { return 48_000 }
+        return supportedCoreAudioAACSampleRates.min(by: { lhs, rhs in
+            let lhsDelta = abs(lhs - requested)
+            let rhsDelta = abs(rhs - requested)
+            if lhsDelta == rhsDelta {
+                return lhs > rhs
+            }
+            return lhsDelta < rhsDelta
+        }) ?? 48_000
+    }
+
+    nonisolated private static func clampedCoreAudioAACBitRateBps(
+        requestedBps: Int,
+        sampleRate: Double,
+        channelCount: Int
+    ) -> Int {
+        var inDesc = AudioStreamBasicDescription(
+            mSampleRate: sampleRate,
+            mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: UInt32(4 * channelCount),
+            mFramesPerPacket: 1,
+            mBytesPerFrame: UInt32(4 * channelCount),
+            mChannelsPerFrame: UInt32(channelCount),
+            mBitsPerChannel: 32,
+            mReserved: 0
+        )
+        var outDesc = AudioStreamBasicDescription(
+            mSampleRate: sampleRate,
+            mFormatID: kAudioFormatMPEG4AAC,
+            mFormatFlags: 0,
+            mBytesPerPacket: 0,
+            mFramesPerPacket: 1024,
+            mBytesPerFrame: 0,
+            mChannelsPerFrame: UInt32(channelCount),
+            mBitsPerChannel: 0,
+            mReserved: 0
+        )
+
+        var converter: AudioConverterRef?
+        if AudioConverterNew(&inDesc, &outDesc, &converter) == noErr, let converter {
+            defer { AudioConverterDispose(converter) }
+            var size: UInt32 = 0
+            if AudioConverterGetPropertyInfo(
+                converter,
+                kAudioConverterApplicableEncodeBitRates,
+                &size,
+                nil
+            ) == noErr, size > 0 {
+                let count = Int(size) / MemoryLayout<AudioValueRange>.size
+                var ranges = [AudioValueRange](repeating: AudioValueRange(), count: count)
+                if AudioConverterGetProperty(
+                    converter,
+                    kAudioConverterApplicableEncodeBitRates,
+                    &size,
+                    &ranges
+                ) == noErr {
+                    let validRanges = ranges.filter { $0.mMaximum > 0 }
+                    if !validRanges.isEmpty {
+                        let target = Double(requestedBps)
+                        if validRanges.contains(where: { target >= $0.mMinimum && target <= $0.mMaximum }) {
+                            return requestedBps
+                        }
+                        var bestValue = validRanges[0].mMaximum
+                        var bestDistance = Double.greatestFiniteMagnitude
+                        for range in validRanges {
+                            let clamped = min(max(target, max(range.mMinimum, 8_000)), range.mMaximum)
+                            let distance = abs(clamped - target)
+                            if distance < bestDistance {
+                                bestDistance = distance
+                                bestValue = clamped
+                            }
+                        }
+                        return max(8_000, Int(bestValue.rounded()))
+                    }
+                }
+            }
+        }
+
+        // Conservative CoreAudio fallback ceilings per (sampleRate, channels).
+        let maxPerChannelBps: Int
+        switch Int(sampleRate.rounded()) {
+        case ...8_000: maxPerChannelBps = 24_000
+        case ...12_000: maxPerChannelBps = 32_000
+        case ...16_000: maxPerChannelBps = 48_000
+        case ...24_000: maxPerChannelBps = 64_000
+        case ...32_000: maxPerChannelBps = 96_000
+        default: maxPerChannelBps = channelCount <= 1 ? 256_000 : 160_000
+        }
+        let maxTotalBps = max(24_000, maxPerChannelBps * channelCount)
+        return min(max(requestedBps, 8_000), maxTotalBps)
+    }
+
+    nonisolated private static func availableEncodeChannelLayoutTags(
+        for formatID: AudioFormatID,
+        channelCount: Int
+    ) -> Set<AudioChannelLayoutTag> {
+        var asbd = AudioStreamBasicDescription(
+            mSampleRate: 48_000,
+            mFormatID: formatID,
+            mFormatFlags: 0,
+            mBytesPerPacket: 0,
+            mFramesPerPacket: 0,
+            mBytesPerFrame: 0,
+            mChannelsPerFrame: UInt32(channelCount),
+            mBitsPerChannel: 0,
+            mReserved: 0
+        )
+        var propertySize: UInt32 = 0
+        let infoStatus = AudioFormatGetPropertyInfo(
+            kAudioFormatProperty_AvailableEncodeChannelLayoutTags,
+            UInt32(MemoryLayout<AudioStreamBasicDescription>.size),
+            &asbd,
+            &propertySize
+        )
+        guard infoStatus == noErr, propertySize > 0 else { return [] }
+        let count = Int(propertySize) / MemoryLayout<AudioChannelLayoutTag>.size
+        var tags = [AudioChannelLayoutTag](repeating: 0, count: count)
+        let getStatus = AudioFormatGetProperty(
+            kAudioFormatProperty_AvailableEncodeChannelLayoutTags,
+            UInt32(MemoryLayout<AudioStreamBasicDescription>.size),
+            &asbd,
+            &propertySize,
+            &tags
+        )
+        guard getStatus == noErr else { return [] }
+        return Set(tags.filter { Int($0 & 0xFFFF) == channelCount })
+    }
+
+    nonisolated private static func makeAudioChannelLayoutData(
+        channelCount: Int,
+        sourceChannels: Int,
+        sourceFormatDescriptions: [CMFormatDescription],
+        targetFormatID: AudioFormatID
+    ) -> Data? {
+        guard channelCount > 2 else { return nil }
+
+        let supportedTags: Set<AudioChannelLayoutTag> = (targetFormatID == kAudioFormatLinearPCM)
+            ? []
+            : availableEncodeChannelLayoutTags(for: targetFormatID, channelCount: channelCount)
+
+        if channelCount == sourceChannels,
+           let desc = sourceFormatDescriptions.first {
+            var layoutSize = 0
+            if let layoutPointer = CMAudioFormatDescriptionGetChannelLayout(desc, sizeOut: &layoutSize),
+               layoutSize >= MemoryLayout<AudioChannelLayout>.size {
+                if targetFormatID == kAudioFormatLinearPCM {
+                    return Data(bytes: layoutPointer, count: layoutSize)
+                }
+                let sourceTag = layoutPointer.pointee.mChannelLayoutTag
+                if sourceTag != kAudioChannelLayoutTag_UseChannelDescriptions,
+                   sourceTag != kAudioChannelLayoutTag_UseChannelBitmap,
+                   supportedTags.contains(sourceTag) {
+                    return Data(bytes: layoutPointer, count: layoutSize)
+                }
+            }
+        }
+
+        // MPEG/AAC canonical layout tags accepted by both CoreAudio AAC and ALAC encoders.
+        let preferredTag: AudioChannelLayoutTag
+        switch channelCount {
+        case 3: preferredTag = kAudioChannelLayoutTag_MPEG_3_0_B
+        case 4: preferredTag = kAudioChannelLayoutTag_MPEG_4_0_B
+        case 5: preferredTag = kAudioChannelLayoutTag_MPEG_5_0_D
+        case 6: preferredTag = kAudioChannelLayoutTag_MPEG_5_1_D
+        case 7: preferredTag = kAudioChannelLayoutTag_AAC_6_1
+        default: preferredTag = kAudioChannelLayoutTag_MPEG_7_1_B
+        }
+
+        let resolvedTag: AudioChannelLayoutTag
+        if supportedTags.isEmpty || supportedTags.contains(preferredTag) {
+            resolvedTag = preferredTag
+        } else if let fallbackTag = supportedTags.sorted().first {
+            resolvedTag = fallbackTag
+        } else {
+            resolvedTag = preferredTag
+        }
+
+        var layout = AudioChannelLayout()
+        layout.mChannelLayoutTag = resolvedTag
+        return Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size)
+    }
+}
+#endif

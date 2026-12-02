@@ -367,11 +367,7 @@ final class ShareViewController: UIViewController {
         var responder: UIResponder? = self
         while let current = responder {
             if let application = current as? UIApplication {
-                return await withCheckedContinuation { continuation in
-                    application.open(url, options: [:]) { success in
-                        continuation.resume(returning: success)
-                    }
-                }
+                return await application.open(url)
             }
             responder = current.next
         }

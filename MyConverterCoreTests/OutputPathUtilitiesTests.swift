@@ -8,7 +8,7 @@ final class OutputPathUtilitiesTests {
     private let tempDirectory: URL
 
     init() throws {
-        tempDirectory = FileManager.default.temporaryDirectory
+        tempDirectory = URL.temporaryDirectory
             .appending(path: "MyConverterCoreTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
     }
