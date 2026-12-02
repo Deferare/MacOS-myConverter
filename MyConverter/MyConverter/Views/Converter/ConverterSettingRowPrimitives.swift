@@ -24,13 +24,8 @@ private struct ConverterRowDivider: View {
 }
 
 extension View {
-    @ViewBuilder
     func converterControlFrame(using metrics: ConverterSettingMetrics) -> some View {
-        if metrics.stacksControlsVertically {
-            self.frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            self.frame(maxWidth: metrics.controlColumnWidth, alignment: .trailing)
-        }
+        frame(maxWidth: metrics.controlColumnWidth, alignment: .trailing)
     }
 }
 
@@ -53,20 +48,10 @@ struct ConverterSettingRow<Control: View>: View {
     }
 
     var body: some View {
-        Group {
-            if metrics.stacksControlsVertically {
-                VStack(alignment: .leading, spacing: metrics.rowSpacing) {
-                    titleLabel
-                    control
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } else {
-                HStack(spacing: metrics.rowSpacing) {
-                    titleLabel
-                    Spacer(minLength: 4)
-                    control
-                }
-            }
+        HStack(spacing: metrics.rowSpacing) {
+            titleLabel
+            Spacer(minLength: 4)
+            control
         }
         .padding(.horizontal, metrics.rowHorizontalPadding)
         .padding(.vertical, metrics.rowVerticalPadding)
@@ -101,8 +86,8 @@ struct ConverterSettingRow<Control: View>: View {
         Text(title)
             .font(.subheadline.weight(.medium))
             .foregroundStyle(.primary.opacity(0.90))
-            .lineLimit(metrics.stacksControlsVertically ? nil : 2)
-            .minimumScaleFactor(metrics.stacksControlsVertically ? 1 : 0.85)
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
             .layoutPriority(1)
     }
 }
@@ -110,7 +95,6 @@ struct ConverterSettingRow<Control: View>: View {
 /// Subtle visual divider header inside long conversion forms (e.g., Audio track settings within Video).
 struct ConverterSettingsSubheader: View {
     let title: LocalizedStringKey
-    let systemImage: String
 
     @Environment(\.converterSettingMetrics) private var metrics
     @Environment(\.colorScheme) private var colorScheme

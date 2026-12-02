@@ -78,15 +78,6 @@ final class SecurityScopeManager {
         outputDestinationHandleByKind[kind] = handle
     }
 
-    func clearOutputDestinationHandleIfPathChanged(
-        for kind: ContentViewModel.MediaKind,
-        newURL: URL?
-    ) {
-        if outputDestinationHandleByKind[kind]?.url.standardizedFileURL.path(percentEncoded: false) != newURL?.standardizedFileURL.path(percentEncoded: false) {
-            outputDestinationHandleByKind[kind] = nil
-        }
-    }
-
     func retainParentDirectoryScopes(
         _ directoryURLs: [URL],
         for kind: ContentViewModel.MediaKind

@@ -87,10 +87,6 @@ nonisolated enum OutputSizeEstimator {
         let estimatedBytes: Int64
         let totalSourceBytes: Int64
         let estimatedItemCount: Int
-
-        var formattedSizeText: String {
-            "~\(FileRowMetadataFormatter.formatByteCount(estimatedBytes))"
-        }
     }
 
     enum VideoEncoderKind: Equatable, Sendable {

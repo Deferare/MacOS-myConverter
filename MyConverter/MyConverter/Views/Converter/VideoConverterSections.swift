@@ -105,10 +105,7 @@ struct VideoConverterFormSectionView: View, Equatable {
             }
 
             if showsAudioSettings {
-                ConverterSettingsSubheader(
-                    title: "Audio",
-                    systemImage: "waveform"
-                )
+                ConverterSettingsSubheader(title: "Audio")
 
                 if settings.audioSettings.encoderOptions.count > 1 {
                     MenuPicker(

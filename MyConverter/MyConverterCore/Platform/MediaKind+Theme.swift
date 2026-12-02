@@ -45,14 +45,6 @@ extension ContentViewModel.MediaKind {
         }
     }
 
-    var opticalGradient: LinearGradient {
-        LinearGradient(
-            colors: [liquidGlassTint, secondaryGlassTint],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
     /// Concise curated format labels shown on the empty Morphing Lens drop stage.
     var supportedFormatBadges: [String] {
         switch self {
