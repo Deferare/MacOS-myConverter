@@ -39,20 +39,6 @@ extension ContentViewModel.MediaKind {
         }
     }
 
-    func validateSourceOutputSettings(
-        in viewModel: ContentViewModel,
-        sourceURL: URL
-    ) async -> String? {
-        switch self {
-        case .video:
-            await viewModel.validateVideoSourceOutputSettings(sourceURL)
-        case .image:
-            await viewModel.validateImageSourceOutputSettings(sourceURL)
-        case .audio:
-            await viewModel.validateAudioSourceOutputSettings(sourceURL)
-        }
-    }
-
     func validatePreparedSourceOutputSettings(
         in viewModel: ContentViewModel,
         source: PreparedSourceConversion,
@@ -81,11 +67,6 @@ extension ContentViewModel.MediaKind {
 // MARK: - OutputValidationSupport
 
 extension ContentViewModel {
-    enum PreparedSourceOutputValidationResult {
-        case handled(String?)
-        case unavailable
-    }
-
     func nonEmptyMessage(_ message: String?) -> String? {
         guard let message, !message.isEmpty else { return nil }
         return message
@@ -151,25 +132,6 @@ extension ContentViewModel {
         return nil
     }
 
-    func validateCachedOutputFormatAvailability<Capability, Format>(
-        capabilities: Capability,
-        selectedFormatNormalizedID: String,
-        unavailableMessage: String,
-        availableFormats: (Capability) -> [Format],
-        errorMessage: (Capability) -> String?,
-        formatNormalizedID: (Format) -> String,
-        additionalValidation: (Capability) -> String? = { _ in nil }
-    ) -> String? {
-        validateResolvedOutputFormatAvailability(
-            capabilities: capabilities,
-            selectedFormatNormalizedID: selectedFormatNormalizedID,
-            unavailableMessage: unavailableMessage,
-            availableFormats: availableFormats,
-            errorMessage: errorMessage,
-            formatNormalizedID: formatNormalizedID,
-            additionalValidation: additionalValidation
-        )
-    }
 }
 
 // MARK: - VideoOutputValidation
@@ -253,7 +215,7 @@ extension ContentViewModel {
             return message
         }
 
-        return validateCachedOutputFormatAvailability(
+        return validateResolvedOutputFormatAvailability(
             capabilities: cached.sourceCapabilities,
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.videoOutputFormatDescriptor
@@ -327,7 +289,7 @@ extension ContentViewModel {
             return await validateAudioSourceOutputSettings(source.sourceURL)
         }
 
-        return validateCachedOutputFormatAvailability(
+        return validateResolvedOutputFormatAvailability(
             capabilities: cached,
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.audioOutputFormatDescriptor
@@ -405,7 +367,7 @@ extension ContentViewModel {
             return await validateImageSourceOutputSettings(source.sourceURL)
         }
 
-        return validateCachedOutputFormatAvailability(
+        return validateResolvedOutputFormatAvailability(
             capabilities: cached,
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.imageOutputFormatDescriptor

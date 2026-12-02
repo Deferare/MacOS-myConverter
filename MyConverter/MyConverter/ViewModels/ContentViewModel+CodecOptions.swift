@@ -151,17 +151,6 @@ extension ContentViewModel.MediaKind {
             viewModel.applyPlaceholderAudioCodecOptions()
         }
     }
-
-    func normalizeOptionDependencies(in viewModel: ContentViewModel) {
-        switch self {
-        case .video:
-            viewModel.normalizeVideoOptionDependencies()
-        case .image:
-            break
-        case .audio:
-            viewModel.normalizeAudioOptionDependencies()
-        }
-    }
 }
 
 // MARK: - CodecDependencySupport

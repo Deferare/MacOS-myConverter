@@ -45,18 +45,6 @@ extension ContentViewModel.MediaKind {
         viewModel[keyPath: outputDirectoryURLKeyPath]
     }
 
-    func setSelectedOutputDirectoryURL(_ url: URL?, in viewModel: ContentViewModel) {
-        let previousURL = selectedOutputDirectoryURL(in: viewModel)?.standardizedFileURL
-        let nextURL = url?.standardizedFileURL
-        viewModel.securityScopeManager.clearOutputDestinationHandleIfPathChanged(for: self, newURL: url)
-        let accessURL = viewModel.securityScopeManager.outputDestinationHandle(for: self)?.accessURL ?? url
-        synchronizeOutputDirectorySecurityScope(for: accessURL, in: viewModel)
-        viewModel[keyPath: outputDirectoryURLKeyPath] = nextURL
-        if !isConversionBusy(in: viewModel), previousURL != nextURL {
-            resetConversionOutputs(in: viewModel)
-        }
-    }
-
     func hasSelectedOutputDirectory(in viewModel: ContentViewModel) -> Bool {
         selectedOutputDirectoryURL(in: viewModel) != nil
     }

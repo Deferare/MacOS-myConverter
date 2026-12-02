@@ -86,15 +86,6 @@ extension ContentViewModel {
         PerformanceSignpost.event("ProgressPublish")
     }
 
-    func normalizedBatchProgress(
-        itemProgress: Double,
-        index: Int,
-        totalCount: Int
-    ) -> Double {
-        let base = Double(index)
-        let total = Double(max(totalCount, 1))
-        return (base + itemProgress) / total
-    }
 }
 
 extension ContentViewModel.MediaKind {

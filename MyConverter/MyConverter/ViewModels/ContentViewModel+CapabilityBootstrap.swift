@@ -234,13 +234,6 @@ extension ContentViewModel {
         )
     }
 
-    func scheduleDeferredTask(
-        _ taskKeyPath: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>,
-        action: @escaping @MainActor (ContentViewModel) -> Void
-    ) {
-        replaceScheduledTask(taskKeyPath, delay: nil, action: action)
-    }
-
     func scheduleDebouncedTask(
         _ taskKeyPath: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>,
         delay: Duration = .milliseconds(250),

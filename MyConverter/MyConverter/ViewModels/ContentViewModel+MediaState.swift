@@ -127,10 +127,6 @@ extension ContentViewModel.MediaKind {
         viewModel.cancelTask(at: mediaStateDescriptor.analysisTask)
     }
 
-    func setConverting(_ isConverting: Bool, in viewModel: ContentViewModel) {
-        viewModel[keyPath: mediaStateDescriptor.isConverting] = isConverting
-    }
-
     func setCurrentBatchIndex(_ index: Int, in viewModel: ContentViewModel) {
         viewModel[keyPath: mediaStateDescriptor.currentBatchIndex] = index
     }

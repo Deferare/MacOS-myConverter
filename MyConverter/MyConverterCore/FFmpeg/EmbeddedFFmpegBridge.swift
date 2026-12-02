@@ -19,10 +19,6 @@ extension EmbeddedFFmpegBridge {
     nonisolated static let executionLock = NSLock()
     nonisolated private static let stateMutex = Mutex(BridgeExecutionState())
 
-    nonisolated static func currentExecutionState() -> BridgeExecutionState {
-        stateMutex.withLock { $0 }
-    }
-
     nonisolated static func updateExecutionState<Result: Sendable>(
         _ update: (inout BridgeExecutionState) -> Result
     ) -> Result {
@@ -46,12 +42,6 @@ extension EmbeddedFFmpegBridge {
         }
     }
 
-    nonisolated static func executionThread(
-        from rawValue: UInt?
-    ) -> pthread_t? {
-        rawValue.flatMap { pthread_t(bitPattern: $0) }
-    }
-
     nonisolated static func hasCustomSIGINTAction() -> Bool {
         var action = sigaction()
         guard sigaction(SIGINT, nil, &action) == 0 else {
@@ -68,10 +58,6 @@ extension EmbeddedFFmpegBridge {
     nonisolated static func resetFFmpegCancellationGlobals() {
         resolveMutableInt32Symbol("received_sigterm")?.pointee = 0
         resolveMutableInt32Symbol("received_nb_signals")?.pointee = 0
-    }
-
-    nonisolated static func cancelCurrentCommand() {
-        cancelCommand(executionID: nil)
     }
 
     nonisolated static func cancelCommand(executionID: UUID?) {

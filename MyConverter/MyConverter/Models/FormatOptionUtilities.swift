@@ -188,12 +188,6 @@ extension FormatOptionUtilities {
         }
     }
 
-    nonisolated static func uniqueNonEmptyStrings(_ values: [String]) -> [String] {
-        uniqueStrings(values) { value in
-            value.isEmpty ? nil : value
-        }
-    }
-
     nonisolated static func prettifiedIdentifier(_ identifier: String) -> String {
         let token = identifier
             .split(separator: ".")

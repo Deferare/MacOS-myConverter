@@ -96,12 +96,6 @@ extension ContentViewModel {
 
 // MARK: - MediaStateTypes
 
-@MainActor
-protocol MediaRuntimeStateContainer {
-    associatedtype Format: Equatable
-    var media: ContentViewModel.MediaRuntimeState<Format> { get set }
-}
-
 extension ContentViewModel {
     struct MediaRuntimeState<Format: Equatable>: Equatable {
         var sourceURL: URL?
@@ -260,10 +254,6 @@ extension ContentViewModel {
         var selectedOutputDirectoryURL: URL?
     }
 }
-
-extension ContentViewModel.VideoRuntimeState: @MainActor MediaRuntimeStateContainer {}
-extension ContentViewModel.ImageRuntimeState: @MainActor MediaRuntimeStateContainer {}
-extension ContentViewModel.AudioRuntimeState: @MainActor MediaRuntimeStateContainer {}
 
 // MARK: - MediaStateDescriptorDefinitions
 

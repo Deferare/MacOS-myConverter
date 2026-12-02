@@ -109,18 +109,6 @@ extension ContentViewModel {
         savePersistedSettings()
     }
 
-    static func flushPersistedSettingsSync<Settings, Persisted: Encodable>(
-        settingsBySourceID: [String: Settings],
-        mapToPersisted: (Settings) -> Persisted,
-        storageKey: String
-    ) {
-        SourceSettingsStore.flushSync(
-            settingsBySourceID: settingsBySourceID,
-            mapToPersisted: mapToPersisted,
-            storageKey: storageKey
-        )
-    }
-
     func savePersistedSourceSettings<Settings: Equatable, Persisted: Encodable>(
         settingsBySourceID: [String: Settings],
         mapToPersisted: (Settings) -> Persisted,
@@ -194,10 +182,6 @@ enum ContentViewModelSettingsDefaults {
 }
 
 extension KeyedDecodingContainer {
-    func decodeRequiredString(forKey key: Key) throws -> String {
-        try decode(String.self, forKey: key)
-    }
-
     func decodeString(forKey key: Key, default defaultValue: String) throws -> String {
         try decodeIfPresent(String.self, forKey: key) ?? defaultValue
     }

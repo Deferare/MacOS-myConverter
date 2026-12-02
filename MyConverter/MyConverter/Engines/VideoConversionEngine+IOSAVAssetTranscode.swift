@@ -704,10 +704,6 @@ extension VideoConversionEngine {
 
     nonisolated private static let proResHardwareEncodeSupportCache = Mutex<Bool?>(nil)
 
-    nonisolated static func supportsIOSHardwareAV1Decoding() -> Bool {
-        VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1)
-    }
-
     nonisolated static func supportsIOSHardwareProResEncoding() -> Bool {
         if let cached = proResHardwareEncodeSupportCache.withLock({ $0 }) {
             return cached

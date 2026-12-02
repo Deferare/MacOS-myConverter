@@ -128,18 +128,6 @@ extension OutputPathUtilities {
         throw CocoaError(.fileWriteFileExists)
     }
 
-    nonisolated static func moveItemOrCopyFallback(
-        from sourceURL: URL,
-        to destinationURL: URL,
-        using fileManager: FileManager = .default
-    ) throws -> URL {
-        try nonDestructiveMoveOrCopy(
-            from: sourceURL,
-            to: destinationURL,
-            using: fileManager
-        )
-    }
-
     nonisolated static func saveConvertedOutput(from sourceURL: URL, to destinationURL: URL) throws(SaveOutputError) -> URL {
         let resolvedSource = sourceURL.resolvingSymlinksInPath().standardizedFileURL
         let resolvedDestination = destinationURL.resolvingSymlinksInPath().standardizedFileURL

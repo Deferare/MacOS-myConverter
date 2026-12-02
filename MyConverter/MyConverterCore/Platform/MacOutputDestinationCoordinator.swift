@@ -32,33 +32,28 @@ final class MacOutputDestinationCoordinator: OutputDestinationCoordinator {
             : String(localized: "Select the folder where the converted file will be saved. The converted file is saved to this folder using the original file name.")
 
         let requestID = UUID()
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                guard !Task.isCancelled else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-
-                self.activeRequestID = requestID
-                self.activePanel = panel
-                panel.begin { [weak self] response in
-                    if let self, self.activeRequestID == requestID {
-                        self.activeRequestID = nil
-                        self.activePanel = nil
-                    }
-                    guard response == .OK, let url = panel.url else {
-                        continuation.resume(returning: nil)
-                        return
-                    }
-                    continuation.resume(returning: OutputDestinationHandle(url: url))
-                }
+        activeRequestID = requestID
+        activePanel = panel
+        defer {
+            if activeRequestID == requestID {
+                activeRequestID = nil
+                activePanel = nil
             }
+        }
+
+        let response = await withTaskCancellationHandler {
+            await panel.begin()
         } onCancel: {
             Task { @MainActor [weak self] in
                 guard let self, self.activeRequestID == requestID else { return }
                 self.activePanel?.cancel(nil)
             }
         }
+
+        guard response == .OK, let url = panel.url else {
+            return nil
+        }
+        return OutputDestinationHandle(url: url)
     }
 }
 #endif

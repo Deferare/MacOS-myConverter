@@ -60,9 +60,6 @@ extension VideoConversionEngine {
         return (validDuration, tracks)
     }
 
-    nonisolated static func validatePlayableAsset(_ asset: AVURLAsset) async throws {
-        _ = try await loadPlayableAssetSummary(asset)
-    }
 }
 
 // MARK: - AssetTrackProbe
