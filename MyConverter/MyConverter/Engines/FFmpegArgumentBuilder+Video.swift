@@ -532,12 +532,13 @@ extension FFmpegArgumentBuilder {
         return filterParts.isEmpty ? nil : filterParts.joined(separator: ",")
     }
 
-    nonisolated private static func makeGIFArguments(
+    nonisolated static func makeGIFArguments(
         inputURL: URL,
         outputURL: URL,
         settings: VideoOutputSettings,
         sourceMetadata: FFmpegSourceStreamMetadata? = nil,
-        toneMapHDRToSDR: Bool = false
+        toneMapHDRToSDR: Bool = false,
+        useHardwareDecode: Bool = false
     ) -> [String] {
         let baseFilter = makeGIFBaseFilter(
             settings: settings,
@@ -546,7 +547,8 @@ extension FFmpegArgumentBuilder {
         ) ?? "null"
         let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 
-        var args = makeBaseArguments(inputURL: inputURL)
+        var args = makeBaseArguments(inputURL: inputURL, useHardwareDecode: useHardwareDecode)
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         args.append(contentsOf: [
             "-an",
             "-sn",

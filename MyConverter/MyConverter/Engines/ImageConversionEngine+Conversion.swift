@@ -1,7 +1,47 @@
 import Foundation
 import ImageIO
+import Synchronization
 
 extension ImageConversionEngine {
+    // Dedicated concurrent user-initiated queue keeps blocking ImageIO / vImage work off
+    // Swift Concurrency's cooperative thread pool while saturating all P-cores.
+    nonisolated private static let imageIOWorkQueue = DispatchQueue(
+        label: "myconverter.image.imageio.work",
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
+
+    nonisolated private static func convertUsingImageIOOffCooperativePool(
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: ImageOutputSettings
+    ) async throws -> URL {
+        try Task.checkCancellation()
+        let cancellationState = Mutex(false)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                imageIOWorkQueue.async {
+                    do {
+                        if cancellationState.withLock({ $0 }) {
+                            throw CancellationError()
+                        }
+                        let result = try convertSyncUsingImageIO(
+                            inputURL: inputURL,
+                            outputURL: outputURL,
+                            outputSettings: outputSettings,
+                            isCancelled: { cancellationState.withLock { $0 } }
+                        )
+                        continuation.resume(returning: result)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+        } onCancel: {
+            cancellationState.withLock { $0 = true }
+        }
+    }
+
     nonisolated private static func canPassthroughSourceImage(
         inputURL: URL,
         outputSettings: ImageOutputSettings
@@ -72,7 +112,7 @@ extension ImageConversionEngine {
         if !requiresAnimatedOutput && imageIOCanEncode && imageIOCanRead {
             do {
                 await onProgress(0)
-                let result = try convertSyncUsingImageIO(
+                let result = try await convertUsingImageIOOffCooperativePool(
                     inputURL: inputURL,
                     outputURL: outputURL,
                     outputSettings: outputSettings

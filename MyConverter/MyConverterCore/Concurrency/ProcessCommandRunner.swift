@@ -135,6 +135,7 @@ extension ProcessCommandRunner {
         let process = Process()
         process.executableURL = URL(filePath: path, directoryHint: .notDirectory)
         process.arguments = arguments
+        process.qualityOfService = .userInitiated
         process.standardInput = FileHandle.nullDevice
 
         let outputPipe = Pipe()

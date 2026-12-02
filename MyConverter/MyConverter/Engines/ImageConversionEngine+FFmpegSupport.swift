@@ -36,8 +36,8 @@ extension ImageConversionEngine {
         }
 
         if formatID == "org.webmproject.webp" {
-            // Use level 4 (standard high-quality fast preset) instead of slowest level 6 for faster static/animated WebP.
-            args.append(contentsOf: ["-compression_level", "4"])
+            // Keep level 6 for maximum WebP compression efficiency (level 4 bloats output by ~20% at equal quality).
+            args.append(contentsOf: ["-compression_level", "6"])
             if outputSettings.compressionQuality != nil {
                 // Keep Best (100%) in high-fidelity lossy mode rather than forcing `-lossless 1`,
                 // which inflates lossy JPEG/GIF inputs by 5-8x.

@@ -259,7 +259,7 @@ extension VideoConversionEngine {
            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
             if asbd.mSampleRate > 0 { sourceSampleRate = asbd.mSampleRate }
             if asbd.mChannelsPerFrame > 0 { sourceChannels = Int(asbd.mChannelsPerFrame) }
-            if asbd.mBitsPerChannel > 0 { sourceBitDepth = Int(asbd.mBitsPerChannel) }
+            sourceBitDepth = resolvedLosslessSourceBitDepth(from: asbd)
             sourceIsFloat = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
             sourceIsLossless = asbd.mFormatID == kAudioFormatAppleLossless
                 || asbd.mFormatID == kAudioFormatLinearPCM

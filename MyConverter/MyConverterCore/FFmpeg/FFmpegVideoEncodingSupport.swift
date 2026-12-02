@@ -258,7 +258,7 @@ enum FFmpegVideoEncodingSupport {
             #if os(iOS)
             return ["-profile:v", profile]
             #else
-            return ["-allow_sw", "1", "-profile:v", profile]
+            return ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", profile]
             #endif
         }
 
@@ -342,7 +342,7 @@ enum FFmpegVideoEncodingSupport {
                     sourceCodecTier: SourceVideoCodecTier.fromFFmpegCodecName(sourceMetadata?.videoCodec)
                 )
                 if Double(cappedKbps) < baselineKbps * 0.50 {
-                    flags = ["-allow_sw", "1", "-b:v", "\(cappedKbps)k"]
+                    flags = ["-allow_sw", "1", "-power_efficient", "0", "-b:v", "\(cappedKbps)k"]
                 } else {
                     let qValue: Int
                     switch preset {
@@ -351,7 +351,7 @@ enum FFmpegVideoEncodingSupport {
                     case .balanced: qValue = 54
                     case .compact: qValue = 44
                     }
-                    flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
+                    flags = ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "\(qValue)"]
                 }
             } else {
                 let qValue: Int
@@ -361,13 +361,13 @@ enum FFmpegVideoEncodingSupport {
                 case .balanced: qValue = 54
                 case .compact: qValue = 44
                 }
-                flags = ["-allow_sw", "1", "-q:v", "\(qValue)"]
+                flags = ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "\(qValue)"]
             }
             #endif
             if codec == "h264_videotoolbox" {
                 flags.append(contentsOf: ["-profile:v", "high"])
             } else if codec == "hevc_videotoolbox" {
-                flags.append(contentsOf: ["-prio_speed", "1", "-profile:v", preserveTenBitHDR ? "main10" : "main"])
+                flags.append(contentsOf: ["-profile:v", preserveTenBitHDR ? "main10" : "main"])
             }
             return flags
         }
@@ -397,10 +397,10 @@ enum FFmpegVideoEncodingSupport {
             }
         case "libvpx-vp9", "vp9":
             switch preset {
-            case .best: return ["-b:v", "0", "-crf", "18", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "1"]
-            case .high: return ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
-            case .balanced: return ["-b:v", "0", "-crf", "28", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "3"]
-            case .compact: return ["-b:v", "0", "-crf", "35", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "4"]
+            case .best: return ["-b:v", "0", "-crf", "18", "-row-mt", "1", "-cpu-used", "1"]
+            case .high: return ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
+            case .balanced: return ["-b:v", "0", "-crf", "28", "-row-mt", "1", "-cpu-used", "3"]
+            case .compact: return ["-b:v", "0", "-crf", "35", "-row-mt", "1", "-cpu-used", "4"]
             }
         case "libvpx", "vp8":
             switch preset {
@@ -441,7 +441,7 @@ enum FFmpegVideoEncodingSupport {
     ) -> [String] {
         guard let codec = videoCodec?.lowercased() else { return [] }
         if codec == "libvpx-vp9" || codec == "vp9" {
-            return ["-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+            return ["-row-mt", "1", "-cpu-used", "2"]
         }
         if codec == "libsvtav1" {
             if let threads = FFmpegExecutionBudget.preferredThreadCount, threads > 0 {
@@ -453,12 +453,12 @@ enum FFmpegVideoEncodingSupport {
         #if os(iOS)
         var flags: [String] = []
         #else
-        var flags = ["-allow_sw", "1"]
+        var flags = ["-allow_sw", "1", "-power_efficient", "0"]
         #endif
         if codec == "h264_videotoolbox" {
             flags.append(contentsOf: ["-profile:v", "high"])
         } else if codec == "hevc_videotoolbox" {
-            flags.append(contentsOf: ["-prio_speed", "1", "-profile:v", preserveTenBitHDR ? "main10" : "main"])
+            flags.append(contentsOf: ["-profile:v", preserveTenBitHDR ? "main10" : "main"])
         }
         return flags
     }
@@ -682,5 +682,64 @@ enum FFmpegVideoEncodingSupport {
         let evenW = max(2, (rawW / 2) * 2)
         let evenH = max(2, (rawH / 2) * 2)
         return (evenW, evenH)
+    }
+
+    nonisolated static func canUseSinglePassGIFPalette(
+        durationSeconds: Double?,
+        playbackSpeed: Double?,
+        targetFrameRate: Int?,
+        targetResolution: (width: Int, height: Int)?,
+        sourceMetadata: FFmpegSourceStreamMetadata?,
+        physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory,
+        isMacOS: Bool = {
+            #if os(macOS)
+            true
+            #else
+            false
+            #endif
+        }()
+    ) -> Bool {
+        guard let durationSeconds, durationSeconds.isFinite, durationSeconds > 0 else {
+            return false
+        }
+        let effectiveSpeed = (playbackSpeed.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }) ?? 1.0
+        let outputDuration = durationSeconds / effectiveSpeed
+        guard outputDuration.isFinite, outputDuration > 0, outputDuration <= 60 else {
+            return false
+        }
+
+        let effectiveFPS: Double
+        if let targetFrameRate {
+            effectiveFPS = Double(max(1, min(targetFrameRate, 50)))
+        } else {
+            let sourceFPS = sourceMetadata?.frameRate ?? 30.0
+            effectiveFPS = sourceFPS > 20.0 ? 20.0 : max(1.0, sourceFPS)
+        }
+
+        let maxBounds = targetResolution ?? (width: 1920, height: 1920)
+        guard maxBounds.width > 0, maxBounds.height > 0 else { return false }
+
+        let outputDims: (width: Int, height: Int)
+        if let oriented = sourceMetadata?.orientedDimensions {
+            outputDims = computeEvenPortraitAwareDimensions(
+                sourceWidth: oriented.width,
+                sourceHeight: oriented.height,
+                maxDimensions: maxBounds
+            )
+        } else if let targetResolution {
+            outputDims = targetResolution
+        } else {
+            return false
+        }
+
+        let estimatedFrames = ceil(outputDuration * effectiveFPS) + 2
+        let bytesPerFrame = Double(outputDims.width) * Double(outputDims.height) * 4.0
+        let estimatedBufferBytes = estimatedFrames * bytesPerFrame
+
+        let capBytes: UInt64 = isMacOS
+            ? min(256 * 1024 * 1024, physicalMemoryBytes / 32)
+            : min(64 * 1024 * 1024, physicalMemoryBytes / 64)
+        guard capBytes > 0 else { return false }
+        return estimatedBufferBytes <= Double(capBytes)
     }
 }

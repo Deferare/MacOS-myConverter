@@ -41,9 +41,6 @@ extension VideoConversionEngine {
                 AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded())),
                 kVTCompressionPropertyKey_MaximizePowerEfficiency as String: false
             ]
-            if codecType == .hevc {
-                compression[kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality as String] = true
-            }
             if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
                 let clampedKbps = min(explicitKbps, 2_000_000)
                 compression[AVVideoAverageBitRateKey] = clampedKbps * 1000
@@ -115,9 +112,7 @@ extension VideoConversionEngine {
             if asbd.mChannelsPerFrame > 0 {
                 sourceChannels = Int(asbd.mChannelsPerFrame)
             }
-            if asbd.mBitsPerChannel > 0 {
-                sourceBitDepth = Int(asbd.mBitsPerChannel)
-            }
+            sourceBitDepth = resolvedLosslessSourceBitDepth(from: asbd)
             sourceIsFloat = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
             sourceIsLossless = asbd.mFormatID == kAudioFormatAppleLossless
                 || asbd.mFormatID == kAudioFormatLinearPCM
@@ -240,6 +235,27 @@ extension VideoConversionEngine {
             readerPCMSettings[AVChannelLayoutKey] = channelLayoutData
         }
         return (writerSettings, readerPCMSettings)
+    }
+
+    nonisolated static func resolvedLosslessSourceBitDepth(
+        from asbd: AudioStreamBasicDescription
+    ) -> Int {
+        if asbd.mBitsPerChannel > 0 {
+            return Int(asbd.mBitsPerChannel)
+        }
+        if asbd.mFormatID == kAudioFormatAppleLossless || asbd.mFormatID == kAudioFormatFLAC {
+            switch asbd.mFormatFlags {
+            case kAppleLosslessFormatFlag_16BitSourceData:
+                return 16
+            case kAppleLosslessFormatFlag_20BitSourceData, kAppleLosslessFormatFlag_24BitSourceData:
+                return 24
+            case kAppleLosslessFormatFlag_32BitSourceData:
+                return 32
+            default:
+                return 24
+            }
+        }
+        return 16
     }
 
     nonisolated private static let supportedCoreAudioAACSampleRates: [Double] = [

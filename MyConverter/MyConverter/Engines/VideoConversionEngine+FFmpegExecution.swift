@@ -47,6 +47,26 @@ extension VideoConversionEngine {
         onProgress: @escaping ProgressHandler
     ) async throws {
         if outputSettings.containerFormat.usesGIFPalettePipeline {
+            if FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: inputDurationSeconds,
+                playbackSpeed: outputSettings.gifPlaybackSpeed,
+                targetFrameRate: outputSettings.frameRate,
+                targetResolution: outputSettings.resolution,
+                sourceMetadata: sourceMetadata
+            ) {
+                if try await attemptSinglePassGIF(
+                    runtime: runtime,
+                    inputURL: inputURL,
+                    outputURL: outputURL,
+                    outputSettings: outputSettings,
+                    sourceMetadata: sourceMetadata,
+                    inputDurationSeconds: inputDurationSeconds,
+                    onProgress: onProgress
+                ) {
+                    return
+                }
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            }
             try await runTwoPassGIF(
                 runtime: runtime,
                 inputURL: inputURL,
@@ -178,6 +198,73 @@ extension VideoConversionEngine {
         }
 
         await onProgress(1)
+    }
+
+    nonisolated private static func attemptSinglePassGIF(
+        runtime: any FFmpegRuntime,
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: VideoOutputSettings,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        inputDurationSeconds: Double?,
+        onProgress: @escaping ProgressHandler
+    ) async throws -> Bool {
+        let playbackSpeed = outputSettings.gifPlaybackSpeed
+        #if os(iOS)
+        var useHDRToneMap = false
+        #else
+        var useHDRToneMap = sourceMetadata?.isHDR == true
+        #endif
+        var useHardwareDecode = sourceMetadata?.hasAlpha != true
+            && FFmpegVideoEncodingSupport.supportsVideoToolboxHardwareDecode(
+                sourceVideoCodec: sourceMetadata?.videoCodec
+            )
+
+        func runAttempt(toneMap: Bool, hwDecode: Bool) async throws -> FFmpegCommandResult {
+            let args = FFmpegArgumentBuilder.makeGIFArguments(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                settings: outputSettings,
+                sourceMetadata: sourceMetadata,
+                toneMapHDRToSDR: toneMap,
+                useHardwareDecode: hwDecode
+            )
+            return try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: args,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: playbackSpeed,
+                onProgress: onProgress
+            )
+        }
+
+        var result = try await runAttempt(toneMap: useHDRToneMap, hwDecode: useHardwareDecode)
+        if result.terminationStatus != 0
+            && useHardwareDecode
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            useHardwareDecode = false
+            result = try await runAttempt(toneMap: useHDRToneMap, hwDecode: false)
+        }
+        if result.terminationStatus != 0
+            && useHDRToneMap
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            useHDRToneMap = false
+            result = try await runAttempt(toneMap: false, hwDecode: useHardwareDecode)
+        }
+
+        guard result.terminationStatus == 0 else {
+            if FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+                throw ConversionError.ffmpegFailed(
+                    result.terminationStatus,
+                    "[gif-1pass] \(result.output)"
+                )
+            }
+            return false
+        }
+        await onProgress(1)
+        return true
     }
 
     nonisolated private static func runTwoPassGIF(

@@ -66,20 +66,20 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "h264_videotoolbox",
                 preset: .best
-            ) == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "high"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "70", "-profile:v", "high"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "hevc_videotoolbox",
                 preset: .high,
                 preserveTenBitHDR: true
-            ) == ["-allow_sw", "1", "-q:v", "62", "-prio_speed", "1", "-profile:v", "main10"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "62", "-profile:v", "main10"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "prores_videotoolbox",
                 preset: .best
-            ) == ["-allow_sw", "1", "-profile:v", "hq"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", "hq"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -97,19 +97,19 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "libvpx-vp9",
                 preset: .high
-            ) == ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+            ) == ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
         )
         #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "libvpx-vp9",
                 preserveTenBitHDR: false
-            ) == ["-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+            ) == ["-row-mt", "1", "-cpu-used", "2"]
         )
         #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "hevc_videotoolbox",
                 preserveTenBitHDR: true
-            ) == ["-allow_sw", "1", "-prio_speed", "1", "-profile:v", "main10"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", "main10"]
         )
     }
 
@@ -127,7 +127,7 @@ struct VideoEncodingSupportTests {
             preset: .best,
             sourceMetadata: compressed4KSource
         )
-        #expect(cappedFlags == ["-allow_sw", "1", "-b:v", "9200k", "-prio_speed", "1", "-profile:v", "main"])
+        #expect(cappedFlags == ["-allow_sw", "1", "-power_efficient", "0", "-b:v", "9200k", "-profile:v", "main"])
 
         let highBitRateMaster = FFmpegSourceStreamMetadata(
             videoCodec: "hevc",
@@ -141,7 +141,7 @@ struct VideoEncodingSupportTests {
             preset: .best,
             sourceMetadata: highBitRateMaster
         )
-        #expect(masterFlags == ["-allow_sw", "1", "-q:v", "70", "-prio_speed", "1", "-profile:v", "main"])
+        #expect(masterFlags == ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "70", "-profile:v", "main"])
 
         // Mid-bitrate 4K source (>= 50% of baseline) should stay on constant quality (-q:v)
         // rather than switching to average bitrate (-b:v).
@@ -157,7 +157,7 @@ struct VideoEncodingSupportTests {
             preset: .best,
             sourceMetadata: midBitRate4KSource
         )
-        #expect(midBitRateFlags == ["-allow_sw", "1", "-q:v", "70", "-prio_speed", "1", "-profile:v", "main"])
+        #expect(midBitRateFlags == ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "70", "-profile:v", "main"])
     }
 
     @Test
@@ -177,7 +177,7 @@ struct VideoEncodingSupportTests {
                 forVideoCodec: "prores_videotoolbox",
                 preset: .high,
                 sourceMetadata: metadata
-            ) == ["-allow_sw", "1", "-profile:v", "4444"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", "4444"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -619,6 +619,79 @@ struct VideoEncodingSupportTests {
                 physicalMemoryBytes: 4 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
             ) == 2
+        )
+    }
+
+    @Test
+    func singlePassGIFPaletteRespectsMemoryBudgetAcrossMacOSAndIOS() {
+        let source1080 = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            width: 1920,
+            height: 1080,
+            frameRate: 30
+        )
+
+        // Short 640p clip fits easily within macOS 256MB budget (~55MB).
+        #expect(
+            FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 3.0,
+                playbackSpeed: 1.0,
+                targetFrameRate: 20,
+                targetResolution: (width: 640, height: 640),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                isMacOS: true
+            )
+        )
+
+        // Long 1080p clip exceeds macOS 256MB budget (~1.6GB) and stays on 2-pass.
+        #expect(
+            !FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 10.0,
+                playbackSpeed: 1.0,
+                targetFrameRate: 20,
+                targetResolution: nil,
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                isMacOS: true
+            )
+        )
+
+        // Faster playback (2x) halves output frames, keeping a 6s 640p clip inside iOS 64MB budget.
+        #expect(
+            FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 6.0,
+                playbackSpeed: 2.0,
+                targetFrameRate: 20,
+                targetResolution: (width: 640, height: 640),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                isMacOS: false
+            )
+        )
+
+        // Unknown duration or unknown dimensions stay safely on 2-pass.
+        #expect(
+            !FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: nil,
+                playbackSpeed: nil,
+                targetFrameRate: 20,
+                targetResolution: (width: 640, height: 640),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                isMacOS: true
+            )
+        )
+        #expect(
+            !FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 3.0,
+                playbackSpeed: nil,
+                targetFrameRate: 20,
+                targetResolution: nil,
+                sourceMetadata: nil,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                isMacOS: true
+            )
         )
     }
 }

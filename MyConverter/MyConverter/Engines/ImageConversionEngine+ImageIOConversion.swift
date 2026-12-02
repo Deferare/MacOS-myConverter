@@ -45,9 +45,16 @@ extension ImageConversionEngine {
     nonisolated static func convertSyncUsingImageIO(
         inputURL: URL,
         outputURL: URL,
-        outputSettings: ImageOutputSettings
+        outputSettings: ImageOutputSettings,
+        isCancelled: () -> Bool = { Task.isCancelled }
     ) throws -> URL {
         try autoreleasepool {
+            func checkCancelled() throws {
+                if isCancelled() {
+                    throw CancellationError()
+                }
+            }
+
             let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
             defer {
                 PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
@@ -59,7 +66,7 @@ extension ImageConversionEngine {
             }
 
             try OutputPathUtilities.removeFileIfExists(at: outputURL)
-            try Task.checkCancellation()
+            try checkCancelled()
 
             let sourceOptions: CFDictionary = [
                 kCGImageSourceShouldCache: false
@@ -87,7 +94,7 @@ extension ImageConversionEngine {
             )
             let sourceHasAlpha = imageHasAlpha(decoded.image)
 
-            try Task.checkCancellation()
+            try checkCancelled()
 
             let effectiveOrientation: UInt32 = decoded.orientationAlreadyApplied ? 1 : orientation
             let sourceColorModel = decoded.image.colorSpace?.model
@@ -107,7 +114,7 @@ extension ImageConversionEngine {
             let didChangeOrientation = orientation != 1 && normalizedOrientation
             let didReRender = decoded.didPreDownsample || transformed.didRender
 
-            try Task.checkCancellation()
+            try checkCancelled()
 
             guard let destination = CGImageDestinationCreateWithURL(
                 outputURL as CFURL,
