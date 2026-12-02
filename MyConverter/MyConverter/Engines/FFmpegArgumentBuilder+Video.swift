@@ -89,7 +89,8 @@ extension FFmpegArgumentBuilder {
                 usesCPUScaleFilter: usesCPUScaleFilter,
                 usesVideoToolboxToneMap: effectiveToneMapMode == .videoToolbox,
                 usesSoftwareToneMap: effectiveToneMapMode == .softwareZScale,
-                preservesTenBit: preservesTenBit
+                preservesTenBit: preservesTenBit,
+                resolvedMuxer: resolvedMuxer
             )
         let usesZeroCopyHardwareFrames = resolvedHardwareDecodeMode == .zeroCopy
         let normalizedVideoCodec = videoCodec?.lowercased()
@@ -253,6 +254,12 @@ extension FFmpegArgumentBuilder {
         sourceMetadata: FFmpegSourceStreamMetadata?
     ) -> (width: Int, height: Int)? {
         if let dimensions = settings.resolution, dimensions.width > 0, dimensions.height > 0 {
+            guard FFmpegVideoEncodingSupport.needsDownscale(
+                sourceMetadata: sourceMetadata,
+                targetResolution: dimensions
+            ) else {
+                return nil
+            }
             return dimensions
         }
         if videoCodec?.lowercased() == "mpeg2video",

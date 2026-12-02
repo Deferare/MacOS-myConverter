@@ -120,13 +120,7 @@ extension VideoConversionEngine {
                 throw ConversionError.ffmpegFailed(-1, "No supported audio encoder found for selected format.")
             }
 
-            let allowsAutoVideoStreamCopy = outputSettings.prefersStreamCopy
-                || (outputSettings.videoCodecCandidates.isEmpty
-                    && outputSettings.resolution == nil
-                    && outputSettings.frameRate == nil
-                    && outputSettings.videoBitRateKbps == nil
-                    && (outputSettings.videoQuality == .best || outputSettings.videoQuality == .high)
-                    && !outputSettings.containerFormat.usesGIFPalettePipeline)
+            let allowsAutoVideoStreamCopy = outputSettings.allowsAutoVideoStreamCopy
             let allowsAudioCopy = outputSettings.containerFormat.supportsAudioTrack
                 && outputSettings.audioCodecCandidates.isEmpty
                 && outputSettings.audioChannels == nil
@@ -196,10 +190,17 @@ extension VideoConversionEngine {
             }
 
             if needsHDRSDRIntermediate {
-                let stageWeight = 0.4
+                let canStreamCopyHDRIntermediate = !outputSettings.containerFormat.usesGIFPalettePipeline
+                    && firstVideoCodec?.lowercased() == "h264_videotoolbox"
+                    && FFmpegVideoEncodingSupport.canStreamCopyVideo(
+                        sourceCodec: "h264",
+                        toMuxer: resolvedMuxer
+                    )
+                let stageWeight = canStreamCopyHDRIntermediate ? 0.85 : 0.4
                 if let transcodedURL = try await transcodeIOSHDRSourceToIntermediateSDR(
                     inputURL: stagedInputURL,
                     outputSettings: outputSettings,
+                    matchesFinalOutputSettings: canStreamCopyHDRIntermediate,
                     inputDurationSeconds: inputDurationSeconds,
                     onProgress: { progress in
                         await onProgress(progress * stageWeight)
@@ -213,12 +214,23 @@ extension VideoConversionEngine {
                         inputURL: transcodedURL
                     )
                     effectiveSourceMetadata = mergeVideoIntermediateMetadata(probed, original: sourceMetadata)
+                    if canStreamCopyHDRIntermediate {
+                        let copyPairs = effectiveAudioCodecs.map { (video: Optional("copy"), audio: $0) }
+                        candidatePairs.insert(contentsOf: copyPairs, at: 0)
+                    }
                 }
             } else if needsAV1Intermediate {
-                let stageWeight = 0.5
+                let canStreamCopyAV1Intermediate = !outputSettings.containerFormat.usesGIFPalettePipeline
+                    && firstVideoCodec?.lowercased() == "hevc_videotoolbox"
+                    && FFmpegVideoEncodingSupport.canStreamCopyVideo(
+                        sourceCodec: "hevc",
+                        toMuxer: resolvedMuxer
+                    )
+                let stageWeight = canStreamCopyAV1Intermediate ? 0.85 : 0.5
                 if let transcodedURL = try await transcodeIOSAV1SourceToIntermediateHEVC(
                     inputURL: stagedInputURL,
                     outputSettings: outputSettings,
+                    matchesFinalOutputSettings: canStreamCopyAV1Intermediate,
                     inputDurationSeconds: inputDurationSeconds,
                     onProgress: { progress in
                         await onProgress(progress * stageWeight)
@@ -232,6 +244,10 @@ extension VideoConversionEngine {
                         inputURL: transcodedURL
                     )
                     effectiveSourceMetadata = mergeVideoIntermediateMetadata(probed, original: sourceMetadata)
+                    if canStreamCopyAV1Intermediate {
+                        let copyPairs = effectiveAudioCodecs.map { (video: Optional("copy"), audio: $0) }
+                        candidatePairs.insert(contentsOf: copyPairs, at: 0)
+                    }
                 }
             }
             defer {

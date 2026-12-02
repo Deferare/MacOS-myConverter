@@ -719,4 +719,115 @@ struct VideoEncodingSupportTests {
             )
         )
     }
+
+    @Test
+    func needsDownscaleSkipsNoOpTargetsAndRespectsPortraitOrientation() {
+        let landscape1080 = FFmpegSourceStreamMetadata(videoCodec: "h264", width: 1920, height: 1080)
+        let rotatedPortrait1080 = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            width: 1920,
+            height: 1080,
+            rotationDegrees: -90
+        )
+        let landscape4K = FFmpegSourceStreamMetadata(videoCodec: "hevc", width: 3840, height: 2160)
+        let ultrawide = FFmpegSourceStreamMetadata(videoCodec: "h264", width: 2560, height: 1080)
+        let square1500 = FFmpegSourceStreamMetadata(videoCodec: "h264", width: 1500, height: 1500)
+
+        // Same or larger targets do not require CPU scaling (preserving zero-copy HW decode).
+        #expect(!FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: landscape1080, targetResolution: (1920, 1080)))
+        #expect(!FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: landscape1080, targetResolution: (3840, 2160)))
+        #expect(!FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: rotatedPortrait1080, targetResolution: (1920, 1080)))
+
+        // Sources exceeding either long or short edge require downscaling.
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: landscape4K, targetResolution: (1920, 1080)))
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: landscape1080, targetResolution: (1280, 720)))
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: ultrawide, targetResolution: (1920, 1080)))
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: square1500, targetResolution: (1920, 1080)))
+
+        // Unknown source dimensions conservatively keep the scale filter.
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: nil, targetResolution: (1920, 1080)))
+    }
+
+    @Test
+    func rotatedVideosAvoidZeroCopyWhenScaleVTOrNonDisplayMatrixContainerWouldCorruptOrientation() {
+        let rotatedPortraitHDR = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            pixelFormat: "yuv420p10le",
+            colorSpace: "bt2020nc",
+            colorPrimaries: "bt2020",
+            colorTransfer: "smpte2084",
+            width: 3840,
+            height: 2160,
+            rotationDegrees: -90
+        )
+        let rotatedPortraitSDR = FFmpegSourceStreamMetadata(
+            videoCodec: "h264",
+            pixelFormat: "yuv420p",
+            width: 1920,
+            height: 1080,
+            rotationDegrees: 90
+        )
+
+        #expect(rotatedPortraitHDR.hasNonZeroRotation)
+        #expect(rotatedPortraitSDR.hasNonZeroRotation)
+        #expect(!FFmpegSourceStreamMetadata(videoCodec: "h264", width: 1920, height: 1080, rotationDegrees: 0).hasNonZeroRotation)
+        #expect(!FFmpegSourceStreamMetadata(videoCodec: "h264", width: 1920, height: 1080, rotationDegrees: 360).hasNonZeroRotation)
+
+        // Rotated portrait HDR -> SDR scale_vt must decode to system memory so FFmpeg autorotates
+        // before applying portrait-aware scale_vt dimensions (prevents SAR squishing).
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: rotatedPortraitHDR,
+                videoCodec: "h264_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: true,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+
+        // Rotated SDR -> MP4/MOV/MKV keeps zero-copy because those containers preserve displaymatrix.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: rotatedPortraitSDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .zeroCopy
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: rotatedPortraitSDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "matroska",
+                isMacOS: true
+            ) == .zeroCopy
+        )
+
+        // Rotated SDR -> AVI/TS/FLV drops displaymatrix, so HW decode goes to system memory for upright autorotate.
+        for muxer in ["avi", "mpegts", "flv", "3gp"] {
+            #expect(
+                FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                    sourceMetadata: rotatedPortraitSDR,
+                    videoCodec: "h264_videotoolbox",
+                    usesCPUScaleFilter: false,
+                    usesVideoToolboxToneMap: false,
+                    usesSoftwareToneMap: false,
+                    preservesTenBit: false,
+                    resolvedMuxer: muxer,
+                    isMacOS: true
+                ) == .hardwareToSystemMemory
+            )
+        }
+    }
 }

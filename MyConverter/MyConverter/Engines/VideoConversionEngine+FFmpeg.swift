@@ -395,6 +395,16 @@ struct VideoOutputSettings: Sendable {
         self.audioBitRateKbps = audioBitRateKbps
     }
 
+    nonisolated var allowsAutoVideoStreamCopy: Bool {
+        prefersStreamCopy
+            || (videoCodecCandidates.isEmpty
+                && resolution == nil
+                && frameRate == nil
+                && videoBitRateKbps == nil
+                && (videoQuality == .best || videoQuality == .high)
+                && !containerFormat.usesGIFPalettePipeline)
+    }
+
     nonisolated var isPureAutoSettings: Bool {
         videoCodecCandidates.isEmpty
             && resolution == nil

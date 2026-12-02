@@ -500,6 +500,13 @@ enum FFmpegVideoEncodingSupport {
         return isMacOS && codec == "av1"
     }
 
+    nonisolated private static let displayMatrixCapableMuxers: Set<String> = [
+        "mp4",
+        "mov",
+        "ipod",
+        "matroska"
+    ]
+
     nonisolated static func recommendedVideoToolboxHardwareDecodeMode(
         sourceMetadata: FFmpegSourceStreamMetadata?,
         videoCodec: String?,
@@ -507,6 +514,7 @@ enum FFmpegVideoEncodingSupport {
         usesVideoToolboxToneMap: Bool,
         usesSoftwareToneMap: Bool,
         preservesTenBit: Bool,
+        resolvedMuxer: String? = nil,
         isMacOS: Bool = {
             #if os(macOS)
             true
@@ -529,8 +537,11 @@ enum FFmpegVideoEncodingSupport {
         }
 
         let targetIsVideoToolbox = targetCodec.hasSuffix("_videotoolbox")
+        let hasNonZeroRotation = sourceMetadata?.hasNonZeroRotation == true
         if usesVideoToolboxToneMap {
-            return .zeroCopy
+            // Zero-copy videotoolbox_vld bypasses FFmpeg autorotate; rotated sources must decode
+            // to system memory first so autorotate runs before portrait-aware scale_vt dimensions.
+            return hasNonZeroRotation ? .hardwareToSystemMemory : .zeroCopy
         }
         if usesSoftwareToneMap {
             return .hardwareToSystemMemory
@@ -546,6 +557,13 @@ enum FFmpegVideoEncodingSupport {
         }
 
         if targetIsVideoToolbox {
+            if hasNonZeroRotation,
+               let muxer = resolvedMuxer?.lowercased(),
+               !displayMatrixCapableMuxers.contains(muxer) {
+                // Containers like AVI/FLV/MPEG-TS/3GP drop display-matrix rotation tags; decode
+                // to system memory so FFmpeg autorotates frames upright before HW encoding.
+                return .hardwareToSystemMemory
+            }
             if sourceMetadata?.isTenBit == true {
                 let targetSupportsTenBitZeroCopy =
                     (targetCodec == "hevc_videotoolbox" && preservesTenBit)
@@ -682,6 +700,23 @@ enum FFmpegVideoEncodingSupport {
         let evenW = max(2, (rawW / 2) * 2)
         let evenH = max(2, (rawH / 2) * 2)
         return (evenW, evenH)
+    }
+
+    nonisolated static func needsDownscale(
+        sourceMetadata: FFmpegSourceStreamMetadata?,
+        targetResolution: (width: Int, height: Int)
+    ) -> Bool {
+        guard targetResolution.width > 0, targetResolution.height > 0 else {
+            return false
+        }
+        guard let oriented = sourceMetadata?.orientedDimensions else {
+            return true
+        }
+        let longEdge = max(targetResolution.width, targetResolution.height)
+        let shortEdge = min(targetResolution.width, targetResolution.height)
+        let boundW = oriented.width >= oriented.height ? longEdge : shortEdge
+        let boundH = oriented.width >= oriented.height ? shortEdge : longEdge
+        return oriented.width > boundW || oriented.height > boundH
     }
 
     nonisolated static func canUseSinglePassGIFPalette(

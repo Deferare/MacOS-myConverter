@@ -72,7 +72,7 @@ extension ImageConversionEngine {
                     // Map 1..100% into VideoToolbox's practical 38..82 range for high fidelity without -q:v 100 bloat.
                     let clampedPercent = Double(max(1, min(qualityPercent, 100)))
                     let vtQuality = Int((38.0 + (clampedPercent / 100.0) * 44.0).rounded())
-                    args.append(contentsOf: ["-q:v", "\(vtQuality)"])
+                    args.append(contentsOf: ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "\(vtQuality)"])
                     #endif
                 } else if selectedCodec == "librav1e" {
                     args.append(contentsOf: ["-qp", "\(ImageQualityOption.ffmpegRav1eQP(fromPercent: qualityPercent))"])

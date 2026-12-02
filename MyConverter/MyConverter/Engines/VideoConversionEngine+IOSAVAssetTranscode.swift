@@ -74,24 +74,16 @@ extension VideoConversionEngine {
         // Only defer to FFmpeg lossless stream copy when the source video codec can actually be
         // remuxed into outputFileType without re-encoding (e.g., avoid falling back to FFmpeg-iOS
         // hardware re-encoding for HEVC -> M4V, ProRes -> MP4, or AV1 -> MOV/M4V).
-        if isPureAutoSettings && canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
+        let canStreamCopyVideo = canStreamCopyIOSVideo(formatDescriptions, to: outputFileType)
+        if isPureAutoSettings && canStreamCopyVideo {
             return nil
         }
 
-        let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
-        let sourceIsTenBit = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
-        let sourceHasAlpha = isAlphaFormatDescriptions(formatDescriptions)
-        let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
-        let sourceExceeds1080p = max(naturalSize.width, naturalSize.height) > 1920
-        guard let videoCodecType = resolveIOSNativeVideoCodecType(
-            for: outputSettings,
-            outputFileType: outputFileType,
-            sourceIsTenBitOrHDR: sourceIsTenBit,
-            sourceHasAlpha: sourceHasAlpha,
-            preferModernHEVC: sourceCodecTier != .h264OrLegacy || sourceExceeds1080p
-        ) else {
-            return nil
-        }
+        // When only audio options changed and the video stream is already compatible with outputFileType,
+        // pass the compressed video samples through bit-for-bit while CoreAudio transcodes only audio.
+        let usesVideoPassthrough = outputSettings.allowsAutoVideoStreamCopy
+            && canStreamCopyVideo
+            && !formatDescriptions.isEmpty
 
         guard canHandleIOSNativeAudioSettings(
             outputSettings,
@@ -100,39 +92,78 @@ extension VideoConversionEngine {
             return nil
         }
 
-        let preservesHDR = sourceIsHDR && videoCodecType == .hevc
-        let preservesTenBit = sourceIsTenBit && videoCodecType == .hevc
-        let needsHDRToSDRToneMap = sourceIsHDR && !preservesHDR
-        let targetFPS = outputSettings.frameRate.flatMap { $0 > 0 ? $0 : nil }
-        let sourceFPS: Double? = nominalFrameRate > 0 ? Double(nominalFrameRate) : nil
-        let effectiveFPS = targetFPS.map(Double.init) ?? sourceFPS ?? 30.0
-        let usesVideoComposition = targetFPS != nil || needsHDRToSDRToneMap
+        let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
+        let sourceIsTenBit = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
+        let sourceHasAlpha = isAlphaFormatDescriptions(formatDescriptions)
+        let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
+        let sourceExceeds1080p = max(naturalSize.width, naturalSize.height) > 1920
 
-        let orientedSize = computeOrientedSize(
-            naturalSize: naturalSize,
-            preferredTransform: preferredTransform
-        )
-        let renderBasisSize = usesVideoComposition ? orientedSize : naturalSize
-        let encodedDimensions = computeEncodedDimensions(
-            sourceSize: renderBasisSize,
-            targetResolution: outputSettings.resolution
-        )
+        let resolvedVideoCodecType: AVVideoCodecType?
+        let preservesHDR: Bool
+        let preservesTenBit: Bool
+        let needsHDRToSDRToneMap: Bool
+        let targetFPS: Int?
+        let effectiveFPS: Double
+        let usesVideoComposition: Bool
+        let encodedDimensions: (width: Int, height: Int)
+        let videoOutputSettings: [String: Any]?
 
-        let videoOutputSettings = makeIOSVideoWriterSettings(
-            codecType: videoCodecType,
-            width: encodedDimensions.width,
-            height: encodedDimensions.height,
-            effectiveFPS: effectiveFPS,
-            outputSettings: outputSettings,
-            preservesHDR: preservesHDR,
-            preservesTenBit: preservesTenBit,
-            sourceFormatDescriptions: formatDescriptions,
-            sourceWidth: Int(renderBasisSize.width.rounded()),
-            sourceHeight: Int(renderBasisSize.height.rounded()),
-            sourceFPS: sourceFPS,
-            sourceBitRateBps: estimatedDataRate > 0 ? Double(estimatedDataRate) : nil,
-            sourceCodecTier: sourceCodecTier
-        )
+        if usesVideoPassthrough {
+            resolvedVideoCodecType = nil
+            preservesHDR = false
+            preservesTenBit = false
+            needsHDRToSDRToneMap = false
+            targetFPS = nil
+            effectiveFPS = nominalFrameRate > 0 ? Double(nominalFrameRate) : 30.0
+            usesVideoComposition = false
+            encodedDimensions = (Int(naturalSize.width.rounded()), Int(naturalSize.height.rounded()))
+            videoOutputSettings = nil
+        } else {
+            guard let videoCodecType = resolveIOSNativeVideoCodecType(
+                for: outputSettings,
+                outputFileType: outputFileType,
+                sourceIsTenBitOrHDR: sourceIsTenBit,
+                sourceHasAlpha: sourceHasAlpha,
+                preferModernHEVC: sourceCodecTier != .h264OrLegacy || sourceExceeds1080p
+            ) else {
+                return nil
+            }
+
+            resolvedVideoCodecType = videoCodecType
+            preservesHDR = sourceIsHDR && videoCodecType == .hevc
+            preservesTenBit = sourceIsTenBit && videoCodecType == .hevc
+            needsHDRToSDRToneMap = sourceIsHDR && !preservesHDR
+            targetFPS = outputSettings.frameRate.flatMap { $0 > 0 ? $0 : nil }
+            let sourceFPS: Double? = nominalFrameRate > 0 ? Double(nominalFrameRate) : nil
+            effectiveFPS = targetFPS.map(Double.init) ?? sourceFPS ?? 30.0
+            usesVideoComposition = targetFPS != nil || needsHDRToSDRToneMap
+
+            let orientedSize = computeOrientedSize(
+                naturalSize: naturalSize,
+                preferredTransform: preferredTransform
+            )
+            let renderBasisSize = usesVideoComposition ? orientedSize : naturalSize
+            encodedDimensions = computeEncodedDimensions(
+                sourceSize: renderBasisSize,
+                targetResolution: outputSettings.resolution
+            )
+
+            videoOutputSettings = makeIOSVideoWriterSettings(
+                codecType: videoCodecType,
+                width: encodedDimensions.width,
+                height: encodedDimensions.height,
+                effectiveFPS: effectiveFPS,
+                outputSettings: outputSettings,
+                preservesHDR: preservesHDR,
+                preservesTenBit: preservesTenBit,
+                sourceFormatDescriptions: formatDescriptions,
+                sourceWidth: Int(renderBasisSize.width.rounded()),
+                sourceHeight: Int(renderBasisSize.height.rounded()),
+                sourceFPS: sourceFPS,
+                sourceBitRateBps: estimatedDataRate > 0 ? Double(estimatedDataRate) : nil,
+                sourceCodecTier: sourceCodecTier
+            )
+        }
 
         struct PreparedAudioTrackConfig {
             let track: AVAssetTrack
@@ -190,79 +221,97 @@ extension VideoConversionEngine {
             writer.metadata = preservedMetadata
         }
 
-        let readerPixelFormat: OSType
-        if videoCodecType == .proRes4444 && sourceHasAlpha {
-            readerPixelFormat = kCVPixelFormatType_32BGRA
-        } else if preservesTenBit {
-            readerPixelFormat = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-        } else {
-            readerPixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        }
-        let readerVideoSettings: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: readerPixelFormat
-        ]
-
         let videoReaderOutput: AVAssetReaderOutput
-        if usesVideoComposition {
-            let composition = AVMutableVideoComposition()
-            let compositionFPS = targetFPS ?? max(1, Int(effectiveFPS.rounded()))
-            composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(compositionFPS))
-            composition.renderSize = CGSize(
-                width: encodedDimensions.width,
-                height: encodedDimensions.height
-            )
-            if needsHDRToSDRToneMap {
-                composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
-                composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
-                composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
-            }
-
-            let instruction = AVMutableVideoCompositionInstruction()
-            let fullDuration = (try? await asset.load(.duration)) ?? CMTime(
-                seconds: max(durationSeconds ?? 1, 0.1),
-                preferredTimescale: 600
-            )
-            instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
-
-            let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
-            let normalizedTransform = makeNormalizedCompositionTransform(
-                naturalSize: naturalSize,
-                preferredTransform: preferredTransform,
-                targetRenderSize: composition.renderSize
-            )
-            layerInstruction.setTransform(normalizedTransform, at: .zero)
-            instruction.layerInstructions = [layerInstruction]
-            composition.instructions = [instruction]
-
-            let compOutput = AVAssetReaderVideoCompositionOutput(
-                videoTracks: [videoTrack],
-                videoSettings: readerVideoSettings
-            )
-            compOutput.videoComposition = composition
-            compOutput.alwaysCopiesSampleData = false
-            videoReaderOutput = compOutput
-        } else {
+        let videoWriterInput: AVAssetWriterInput
+        if usesVideoPassthrough {
             let trackOutput = AVAssetReaderTrackOutput(
                 track: videoTrack,
-                outputSettings: readerVideoSettings
+                outputSettings: nil
             )
             trackOutput.alwaysCopiesSampleData = false
             videoReaderOutput = trackOutput
+
+            videoWriterInput = AVAssetWriterInput(
+                mediaType: .video,
+                outputSettings: nil,
+                sourceFormatHint: formatDescriptions.first
+            )
+            videoWriterInput.expectsMediaDataInRealTime = false
+            videoWriterInput.transform = preferredTransform
+        } else {
+            let readerPixelFormat: OSType
+            if resolvedVideoCodecType == .proRes4444 && sourceHasAlpha {
+                readerPixelFormat = kCVPixelFormatType_32BGRA
+            } else if preservesTenBit {
+                readerPixelFormat = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+            } else {
+                readerPixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+            }
+            let readerVideoSettings: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: readerPixelFormat
+            ]
+
+            if usesVideoComposition {
+                let composition = AVMutableVideoComposition()
+                let compositionFPS = targetFPS ?? max(1, Int(effectiveFPS.rounded()))
+                composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(compositionFPS))
+                composition.renderSize = CGSize(
+                    width: encodedDimensions.width,
+                    height: encodedDimensions.height
+                )
+                if needsHDRToSDRToneMap {
+                    composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+                    composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+                    composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+                }
+
+                let instruction = AVMutableVideoCompositionInstruction()
+                let fullDuration = (try? await asset.load(.duration)) ?? CMTime(
+                    seconds: max(durationSeconds ?? 1, 0.1),
+                    preferredTimescale: 600
+                )
+                instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
+
+                let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
+                let normalizedTransform = makeNormalizedCompositionTransform(
+                    naturalSize: naturalSize,
+                    preferredTransform: preferredTransform,
+                    targetRenderSize: composition.renderSize
+                )
+                layerInstruction.setTransform(normalizedTransform, at: .zero)
+                instruction.layerInstructions = [layerInstruction]
+                composition.instructions = [instruction]
+
+                let compOutput = AVAssetReaderVideoCompositionOutput(
+                    videoTracks: [videoTrack],
+                    videoSettings: readerVideoSettings
+                )
+                compOutput.videoComposition = composition
+                compOutput.alwaysCopiesSampleData = false
+                videoReaderOutput = compOutput
+            } else {
+                let trackOutput = AVAssetReaderTrackOutput(
+                    track: videoTrack,
+                    outputSettings: readerVideoSettings
+                )
+                trackOutput.alwaysCopiesSampleData = false
+                videoReaderOutput = trackOutput
+            }
+
+            videoWriterInput = AVAssetWriterInput(
+                mediaType: .video,
+                outputSettings: videoOutputSettings
+            )
+            videoWriterInput.expectsMediaDataInRealTime = false
+            videoWriterInput.transform = usesVideoComposition ? .identity : preferredTransform
+            if nominalFrameRate.isFinite, nominalFrameRate > 0 {
+                let clampedFPS = min(nominalFrameRate.rounded(), 10_000)
+                videoWriterInput.mediaTimeScale = CMTimeScale(max(600, Int32(clampedFPS) * 100))
+            }
         }
 
         guard reader.canAdd(videoReaderOutput) else { return nil }
         reader.add(videoReaderOutput)
-
-        let videoWriterInput = AVAssetWriterInput(
-            mediaType: .video,
-            outputSettings: videoOutputSettings
-        )
-        videoWriterInput.expectsMediaDataInRealTime = false
-        videoWriterInput.transform = usesVideoComposition ? .identity : preferredTransform
-        if nominalFrameRate.isFinite, nominalFrameRate > 0 {
-            let clampedFPS = min(nominalFrameRate.rounded(), 10_000)
-            videoWriterInput.mediaTimeScale = CMTimeScale(max(600, Int32(clampedFPS) * 100))
-        }
         guard writer.canAdd(videoWriterInput) else { return nil }
         writer.add(videoWriterInput)
 
@@ -306,7 +355,8 @@ extension VideoConversionEngine {
 
         try Task.checkCancellation()
         await onProgress(0)
-        let token = PerformanceSignpost.begin("VideoEncode", message: "AVAssetWriter:\(videoCodecType.rawValue)")
+        let videoCodecLabel = resolvedVideoCodecType?.rawValue ?? "passthrough"
+        let token = PerformanceSignpost.begin("VideoEncode", message: "AVAssetWriter:\(videoCodecLabel)")
 
         let (progressStream, progressContinuation) = AsyncStream<Double>.makeStream(
             bufferingPolicy: .bufferingNewest(1)
@@ -353,14 +403,15 @@ extension VideoConversionEngine {
             )
             try rethrowIfExportCancelled(error)
             let nsError = error as NSError
-            Self.iosTranscodeLogger.error("iOS AVAssetWriter(\(videoCodecType.rawValue, privacy: .public)) failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(nsError.localizedDescription, privacy: .public)")
-            throw ConversionError.exportFailed(underlying: error, preset: "AVAssetWriter(\(videoCodecType.rawValue))")
+            Self.iosTranscodeLogger.error("iOS AVAssetWriter(\(videoCodecLabel, privacy: .public)) failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(nsError.localizedDescription, privacy: .public)")
+            throw ConversionError.exportFailed(underlying: error, preset: "AVAssetWriter(\(videoCodecLabel))")
         }
     }
 
     nonisolated static func transcodeIOSAV1SourceToIntermediateHEVC(
         inputURL: URL,
         outputSettings: VideoOutputSettings,
+        matchesFinalOutputSettings: Bool = false,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL? {
@@ -370,6 +421,8 @@ extension VideoConversionEngine {
             useHEVCTag: true,
             resolution: outputSettings.resolution,
             frameRate: outputSettings.frameRate,
+            videoQuality: matchesFinalOutputSettings ? outputSettings.videoQuality : .best,
+            videoBitRateKbps: matchesFinalOutputSettings ? outputSettings.videoBitRateKbps : nil,
             inputDurationSeconds: inputDurationSeconds,
             onProgress: onProgress
         )
@@ -378,6 +431,7 @@ extension VideoConversionEngine {
     nonisolated static func transcodeIOSHDRSourceToIntermediateSDR(
         inputURL: URL,
         outputSettings: VideoOutputSettings,
+        matchesFinalOutputSettings: Bool = false,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL? {
@@ -386,7 +440,9 @@ extension VideoConversionEngine {
             videoCodecCandidate: "h264_videotoolbox",
             useHEVCTag: false,
             resolution: outputSettings.resolution,
-            frameRate: nil,
+            frameRate: matchesFinalOutputSettings ? outputSettings.frameRate : nil,
+            videoQuality: matchesFinalOutputSettings ? outputSettings.videoQuality : .best,
+            videoBitRateKbps: matchesFinalOutputSettings ? outputSettings.videoBitRateKbps : nil,
             inputDurationSeconds: inputDurationSeconds,
             onProgress: onProgress
         )
@@ -398,6 +454,8 @@ extension VideoConversionEngine {
         useHEVCTag: Bool,
         resolution: (width: Int, height: Int)?,
         frameRate: Int?,
+        videoQuality: VideoQualityPreset = .best,
+        videoBitRateKbps: Int? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL? {
@@ -415,8 +473,8 @@ extension VideoConversionEngine {
             resolution: resolution,
             frameRate: frameRate,
             gifPlaybackSpeed: nil,
-            videoQuality: .best,
-            videoBitRateKbps: nil,
+            videoQuality: videoQuality,
+            videoBitRateKbps: videoBitRateKbps,
             audioCodecCandidates: [],
             audioChannels: nil,
             sampleRate: nil,
@@ -715,7 +773,7 @@ extension VideoConversionEngine {
         }
 
         let outputFileType = outputSettings.containerFormat.avFileType
-        let isPureAutoSettings = outputSettings.isPureAutoSettings
+        let allowsAutoVideoCopy = outputSettings.allowsAutoVideoStreamCopy
 
         for url in urls {
             let didStartAccess = url.startAccessingSecurityScopedResource()
@@ -735,8 +793,8 @@ extension VideoConversionEngine {
                 continue
             }
 
-            // Pure Auto lossless stream copy does not invoke the hardware encoder.
-            if let outputFileType, isPureAutoSettings, canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
+            // Auto lossless video stream copy does not invoke the hardware encoder.
+            if let outputFileType, allowsAutoVideoCopy, canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
                 continue
             }
 

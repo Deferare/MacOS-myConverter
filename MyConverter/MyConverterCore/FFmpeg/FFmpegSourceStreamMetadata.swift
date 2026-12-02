@@ -63,6 +63,11 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.rotationDegrees = rotationDegrees
     }
 
+    nonisolated var hasNonZeroRotation: Bool {
+        guard let rotationDegrees else { return false }
+        return ((rotationDegrees % 360) + 360) % 360 != 0
+    }
+
     nonisolated var isQuarterTurnRotated: Bool {
         guard let rotationDegrees else { return false }
         let normalized = ((rotationDegrees % 360) + 360) % 360
