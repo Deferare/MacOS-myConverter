@@ -68,24 +68,27 @@ extension ContentViewModel.MediaKind {
         case .video:
             let format = viewModel.videoOptionsState.selectedOutputFormat
             let encoder = viewModel.videoOptionsState.selectedVideoEncoder
-            let isHardwareVideoPath: Bool
+            let workload: HardwareCapabilitySupport.VideoBatchWorkload
             if format.usesGIFPalettePipeline {
-                isHardwareVideoPath = false
+                workload = .gifPalette
             } else {
                 switch encoder {
                 case .h265GPU, .h264GPU, .proresGPU:
-                    isHardwareVideoPath = true
+                    workload = .hardwareEncoded
+                case .mpeg4CPU, .mpeg2CPU:
+                    workload = .lowThreadCPU
                 case .auto:
-                    isHardwareVideoPath = VideoEncoderOption.h264GPU.isCompatible(with: format)
+                    let usesHardwareAuto = VideoEncoderOption.h264GPU.isCompatible(with: format)
                         || VideoEncoderOption.h265GPU.isCompatible(with: format)
                         || VideoEncoderOption.proresGPU.isCompatible(with: format)
+                    workload = usesHardwareAuto ? .hardwareEncoded : .multiThreadedCPU
                 default:
-                    isHardwareVideoPath = false
+                    workload = .multiThreadedCPU
                 }
             }
             return HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
                 isMacOS: isMacOS,
-                isHardwareVideoEncoder: isHardwareVideoPath,
+                workload: workload,
                 processorCount: cores
             )
         }
@@ -119,27 +122,29 @@ extension ContentViewModel.MediaKind {
             treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
             onError: onError
         ) {
-            let skippedEntries = try await FFmpegExecutionBudget.$preferredThreadCount.withValue(threadsPerWorker) {
-                try await viewModel.runBatchConversionLoop(
-                    preparedSources: preparedSources,
-                    batchEnvironment: batchEnvironment,
-                    maxConcurrency: concurrency,
-                    validate: validate,
-                    runConversion: runConversion,
-                    onSavedOutput: onSavedOutput,
-                    onSourceProcessed: onSourceProcessed,
-                    onItemProgressCompleted: { index, totalCount in
-                        self.updateBatchProgress(
-                            in: viewModel,
-                            itemProgress: 1,
-                            index: index,
-                            totalCount: totalCount
-                        )
-                    },
-                    onBatchIndexChanged: { index in
-                        self.setCurrentBatchIndex(index, in: viewModel)
-                    }
-                )
+            let skippedEntries = try await FFmpegExecutionBudget.$activeBatchWorkerCount.withValue(effectiveConcurrency) {
+                try await FFmpegExecutionBudget.$preferredThreadCount.withValue(threadsPerWorker) {
+                    try await viewModel.runBatchConversionLoop(
+                        preparedSources: preparedSources,
+                        batchEnvironment: batchEnvironment,
+                        maxConcurrency: concurrency,
+                        validate: validate,
+                        runConversion: runConversion,
+                        onSavedOutput: onSavedOutput,
+                        onSourceProcessed: onSourceProcessed,
+                        onItemProgressCompleted: { index, totalCount in
+                            self.updateBatchProgress(
+                                in: viewModel,
+                                itemProgress: 1,
+                                index: index,
+                                totalCount: totalCount
+                            )
+                        },
+                        onBatchIndexChanged: { index in
+                            self.setCurrentBatchIndex(index, in: viewModel)
+                        }
+                    )
+                }
             }
 
             self.setProgress(1, in: viewModel)

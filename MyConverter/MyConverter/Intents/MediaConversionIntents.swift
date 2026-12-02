@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import ImageIO
 import UniformTypeIdentifiers
 
 // MARK: - App Intents
@@ -72,13 +73,19 @@ struct ConvertVideoIntent: AppIntent, ProgressReportingIntent {
         #else
         let isMacOS = false
         #endif
-        let isHardwareVideoPath = !formatOption.usesGIFPalettePipeline
-            && (VideoEncoderOption.h264GPU.isCompatible(with: formatOption)
-                || VideoEncoderOption.h265GPU.isCompatible(with: formatOption)
-                || VideoEncoderOption.proresGPU.isCompatible(with: formatOption))
+        let workload: HardwareCapabilitySupport.VideoBatchWorkload
+        if formatOption.usesGIFPalettePipeline {
+            workload = .gifPalette
+        } else if VideoEncoderOption.h264GPU.isCompatible(with: formatOption)
+            || VideoEncoderOption.h265GPU.isCompatible(with: formatOption)
+            || VideoEncoderOption.proresGPU.isCompatible(with: formatOption) {
+            workload = .hardwareEncoded
+        } else {
+            workload = .multiThreadedCPU
+        }
         let maxConcurrency = HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
             isMacOS: isMacOS,
-            isHardwareVideoEncoder: isHardwareVideoPath
+            workload: workload
         )
         let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext()
 
@@ -172,9 +179,28 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
         #else
         let isMacOS = false
         #endif
+        let usesAnimatedFFmpeg: Bool
+        if !keepAnimation {
+            usesAnimatedFFmpeg = false
+        } else if !ImageConversionEngine.canEncodeWithImageIO(formatOption) {
+            usesAnimatedFFmpeg = true
+        } else {
+            // Static photos targeting GIF encode in parallel via ImageIO; only serialize when
+            // at least one input is actually multi-frame animated (or in-memory with unknown frames).
+            usesAnimatedFFmpeg = inputFiles.contains { file in
+                guard let fileURL = file.fileURL else { return true }
+                return SecurityScopedResourceAccess.withAccess(to: fileURL) {
+                    let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
+                    guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, options) else {
+                        return false
+                    }
+                    return CGImageSourceGetCount(source) > 1
+                }
+            }
+        }
         let maxConcurrency = HardwareCapabilitySupport.recommendedImageBatchConcurrency(
             isMacOS: isMacOS,
-            usesAnimatedFFmpeg: keepAnimation
+            usesAnimatedFFmpeg: usesAnimatedFFmpeg
         )
         let ffmpegContext = ImageConversionEngine.makeFFmpegExecutionContext()
 

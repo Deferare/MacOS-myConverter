@@ -362,6 +362,103 @@ struct ImageConversionCoreSupportTests {
         #expect(evenFilter.contains("max(2,"))
     }
 
+    @Test
+    func vImageLinearLanczosResizePreservesDisplayP3ColorAndCenterPixels() throws {
+        let displayP3 = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let width = 64
+        let height = 64
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: displayP3,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGImageByteOrderInfo.order32Big.rawValue
+            )
+        )
+        context.setFillColor(CGColor(colorSpace: displayP3, components: [0.8, 0.25, 0.5, 0.5])!)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let source = try #require(context.makeImage())
+
+        let scaled = try #require(
+            ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                source,
+                width: 32,
+                height: 32,
+                keepAlpha: true,
+                capToEightBit: true
+            )
+        )
+        #expect(scaled.width == 32)
+        #expect(scaled.height == 32)
+        #expect(scaled.bitsPerComponent == 8)
+        #expect(scaled.colorSpace?.name == CGColorSpace.displayP3)
+
+        let data = try #require(scaled.dataProvider?.data) as Data
+        let centerOffset = (16 * scaled.bytesPerRow) + (16 * 4)
+        let r = data[centerOffset]
+        let g = data[centerOffset + 1]
+        let b = data[centerOffset + 2]
+        let a = data[centerOffset + 3]
+        #expect(abs(Int(a) - 128) <= 2)
+        #expect(r > g && b > g)
+    }
+
+    @Test
+    func singlePassAnimatedGIFRespectsMemoryBudgetAndWorkerCount() {
+        // 45-frame 640x360 animation (~43MB RGBA) fits easily on macOS and iOS.
+        #expect(
+            ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+                frameCount: 45,
+                rawWidth: 640,
+                rawHeight: 360,
+                targetResolution: nil,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                activeWorkerCount: 1,
+                isMacOS: true
+            )
+        )
+        #expect(
+            ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+                frameCount: 45,
+                rawWidth: 640,
+                rawHeight: 360,
+                targetResolution: nil,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                activeWorkerCount: 1,
+                isMacOS: false
+            )
+        )
+
+        // 200-frame 1080p animation (~1.6GB) exceeds budget and falls back to 2-pass.
+        #expect(
+            !ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+                frameCount: 200,
+                rawWidth: 1920,
+                rawHeight: 1080,
+                targetResolution: nil,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                activeWorkerCount: 1,
+                isMacOS: true
+            )
+        )
+
+        // Downscaling a 1080p animation to 480p brings it cleanly back inside budget.
+        #expect(
+            ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+                frameCount: 60,
+                rawWidth: 1920,
+                rawHeight: 1080,
+                targetResolution: (width: 480, height: 480),
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                activeWorkerCount: 4,
+                isMacOS: true
+            )
+        )
+    }
+
     private func encodePNG(image: CGImage, level: Int) throws -> Data {
         let mutableData = NSMutableData()
         let destination = try #require(

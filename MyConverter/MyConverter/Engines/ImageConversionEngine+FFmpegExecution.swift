@@ -94,6 +94,23 @@ extension ImageConversionEngine {
 
             let usesGIFPalette = formatID == "com.compuserve.gif"
             if usesGIFPalette && shouldPreserveAnimation {
+                if canUseSinglePassAnimatedGIF(
+                    for: stagedInputURL,
+                    resolution: outputSettings.resolution
+                ) {
+                    if try await attemptSinglePassAnimatedGIFConversion(
+                        ffmpegContext: ffmpegContext,
+                        inputURL: inputURL,
+                        stagedInputURL: stagedInputURL,
+                        outputURL: outputURL,
+                        outputSettings: outputSettings,
+                        resolvedMuxer: resolvedMuxer,
+                        onProgress: onProgress
+                    ) {
+                        return
+                    }
+                    try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                }
                 try await runTwoPassAnimatedGIFConversion(
                     ffmpegContext: ffmpegContext,
                     inputURL: inputURL,
@@ -200,6 +217,95 @@ extension ImageConversionEngine {
             }
 
             await reportProgress(1.0, onProgress: onProgress)
+        }
+    }
+
+    nonisolated private static func canUseSinglePassAnimatedGIF(
+        for inputURL: URL,
+        resolution: (width: Int, height: Int)?
+    ) -> Bool {
+        let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, options) else {
+            return false
+        }
+        let frameCount = CGImageSourceGetCount(source)
+        guard frameCount > 1,
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let height = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+              width > 0,
+              height > 0 else {
+            return false
+        }
+        let orientation = (props[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value ?? 1
+        return ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+            frameCount: frameCount,
+            rawWidth: width,
+            rawHeight: height,
+            orientation: orientation,
+            targetResolution: resolution
+        )
+    }
+
+    nonisolated private static func attemptSinglePassAnimatedGIFConversion(
+        ffmpegContext: FFmpegExecutionContext,
+        inputURL: URL,
+        stagedInputURL: URL,
+        outputURL: URL,
+        outputSettings: ImageOutputSettings,
+        resolvedMuxer: String?,
+        onProgress: @escaping ProgressHandler
+    ) async throws -> Bool {
+        let scaleFilter: String? = outputSettings.resolution.map { resolution in
+            ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                resolution: resolution,
+                needsEvenDimensions: false
+            )
+        }
+        let basePrefix = scaleFilter.map { "[0:v]\($0),split[v0][v1]" } ?? "[0:v]split[v0][v1]"
+        let complexFilter = "\(basePrefix);[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a"
+
+        var args = [
+            "-y",
+            "-hide_banner",
+            "-loglevel", "error"
+        ]
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        args.append(contentsOf: [
+            "-i", stagedInputURL.path(percentEncoded: false)
+        ])
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        args.append(contentsOf: [
+            "-filter_complex", complexFilter,
+            "-loop", "0"
+        ])
+        if let resolvedMuxer {
+            args.append(contentsOf: ["-f", resolvedMuxer])
+        }
+        args.append(outputURL.path(percentEncoded: false))
+
+        try Task.checkCancellation()
+        await reportProgress(0.05, onProgress: onProgress)
+        let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
+        do {
+            let result = try await ffmpegContext.runtime.runCommand(
+                arguments: args,
+                outputLineHandler: nil
+            )
+            try Task.checkCancellation()
+            guard result.terminationStatus == 0 else {
+                PerformanceSignpost.end("ImageEncode", token: token, message: "1pass-fallback")
+                if FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+                    throw ImageConversionError.ffmpegFailed(result.terminationStatus, result.output)
+                }
+                return false
+            }
+            PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
+            await reportProgress(1.0, onProgress: onProgress)
+            return true
+        } catch {
+            PerformanceSignpost.end("ImageEncode", token: token, message: "failed")
+            throw error
         }
     }
 

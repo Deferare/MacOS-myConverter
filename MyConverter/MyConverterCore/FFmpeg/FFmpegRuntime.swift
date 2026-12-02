@@ -46,6 +46,7 @@ enum FFmpegRuntimeError: LocalizedError {
 
 enum FFmpegExecutionBudget {
     @TaskLocal nonisolated static var preferredThreadCount: Int?
+    @TaskLocal nonisolated static var activeBatchWorkerCount: Int = 1
 
     nonisolated static func recommendedThreadsPerWorker(
         activeWorkers: Int,

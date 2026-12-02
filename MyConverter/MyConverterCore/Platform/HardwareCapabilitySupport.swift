@@ -106,9 +106,16 @@ nonisolated enum HardwareCapabilitySupport {
         return supported
     }
 
+    enum VideoBatchWorkload: Equatable, Sendable {
+        case hardwareEncoded
+        case multiThreadedCPU
+        case lowThreadCPU
+        case gifPalette
+    }
+
     static func recommendedVideoBatchConcurrency(
         isMacOS: Bool,
-        isHardwareVideoEncoder: Bool,
+        workload: VideoBatchWorkload,
         processorCount: Int = ProcessInfo.processInfo.activeProcessorCount,
         mediaEngineCount: Int = estimatedVideoMediaEngineCount(),
         isAppleSilicon: Bool = isAppleSiliconHost
@@ -118,15 +125,50 @@ nonisolated enum HardwareCapabilitySupport {
             return 1
         }
         let cores = max(1, processorCount)
-        if isHardwareVideoEncoder {
+        switch workload {
+        case .hardwareEncoded:
             guard isAppleSilicon else { return 1 }
-            let target = max(mediaEngineCount, cores >= 8 ? 2 : 1)
-            return min(max(1, target), 4)
+            if mediaEngineCount >= 4 {
+                return min(mediaEngineCount + 1, 5)
+            }
+            let target: Int
+            if cores >= 10 {
+                target = max(mediaEngineCount, 3)
+            } else if cores >= 8 {
+                target = max(mediaEngineCount, 2)
+            } else {
+                target = mediaEngineCount
+            }
+            return min(max(1, target), 5)
+        case .multiThreadedCPU:
+            if cores < 4 {
+                return 1
+            }
+            return min(max(2, cores / 3), 6)
+        case .lowThreadCPU:
+            if cores < 4 {
+                return 1
+            }
+            return min(max(2, cores / 2), 8)
+        case .gifPalette:
+            return min(max(2, (cores * 2) / 3), 10)
         }
-        if cores < 4 {
-            return 1
-        }
-        return min(max(2, cores / 4), 4)
+    }
+
+    static func recommendedVideoBatchConcurrency(
+        isMacOS: Bool,
+        isHardwareVideoEncoder: Bool,
+        processorCount: Int = ProcessInfo.processInfo.activeProcessorCount,
+        mediaEngineCount: Int = estimatedVideoMediaEngineCount(),
+        isAppleSilicon: Bool = isAppleSiliconHost
+    ) -> Int {
+        recommendedVideoBatchConcurrency(
+            isMacOS: isMacOS,
+            workload: isHardwareVideoEncoder ? .hardwareEncoded : .multiThreadedCPU,
+            processorCount: processorCount,
+            mediaEngineCount: mediaEngineCount,
+            isAppleSilicon: isAppleSilicon
+        )
     }
 
     static func recommendedAudioBatchConcurrency(
@@ -153,7 +195,7 @@ nonisolated enum HardwareCapabilitySupport {
     ) -> Int {
         let cores = max(1, processorCount)
         if isMacOS {
-            return min(max(2, cores), 12)
+            return min(max(2, cores), 16)
         }
         if usesAnimatedFFmpeg {
             return 1

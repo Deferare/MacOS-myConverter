@@ -15,6 +15,7 @@ extension VideoConversionEngine {
         outputSettings: VideoOutputSettings,
         preservesHDR: Bool,
         preservesTenBit: Bool,
+        needsHDRToSDRToneMap: Bool = false,
         sourceFormatDescriptions: [CMFormatDescription],
         sourceWidth: Int?,
         sourceHeight: Int?,
@@ -34,6 +35,7 @@ extension VideoConversionEngine {
             || codecType == .proRes422LT
             || codecType == .proRes422Proxy
             || codecType == .proRes4444
+        let isHEVCFamily = codecType == .hevc || codecType == .hevcWithAlpha
 
         if !isProRes {
             var compression: [String: Any] = [
@@ -46,7 +48,7 @@ extension VideoConversionEngine {
                 compression[AVVideoAverageBitRateKey] = clampedKbps * 1000
             } else {
                 let kbps = FFmpegVideoEncodingSupport.recommendedIOSHardwareBitRateKbps(
-                    isHEVC: codecType == .hevc,
+                    isHEVC: isHEVCFamily,
                     outputWidth: width,
                     outputHeight: height,
                     outputFPS: effectiveFPS,
@@ -66,10 +68,67 @@ extension VideoConversionEngine {
                 compression[AVVideoProfileLevelKey] = preservesTenBit
                     ? (kVTProfileLevel_HEVC_Main10_AutoLevel as String)
                     : (kVTProfileLevel_HEVC_Main_AutoLevel as String)
+            } else if codecType == .hevcWithAlpha {
+                compression[kVTCompressionPropertyKey_TargetQualityForAlpha as String] =
+                    FFmpegVideoEncodingSupport.hevcAlphaQuality(for: outputSettings.videoQuality)
             }
             settings[AVVideoCompressionPropertiesKey] = compression
         }
 
+        if let colorProps = resolvedIOSWriterColorProperties(
+            from: sourceFormatDescriptions,
+            preservesHDR: preservesHDR,
+            needsHDRToSDRToneMap: needsHDRToSDRToneMap
+        ) {
+            settings[AVVideoColorPropertiesKey] = colorProps
+        }
+
+        return settings
+    }
+
+    nonisolated private static let supportedIOSWriterColorPrimaries: Set<String> = [
+        AVVideoColorPrimaries_ITU_R_709_2,
+        AVVideoColorPrimaries_P3_D65,
+        AVVideoColorPrimaries_SMPTE_C,
+        AVVideoColorPrimaries_ITU_R_2020
+    ]
+
+    nonisolated private static let supportedIOSWriterSDRTransfers: Set<String> = [
+        AVVideoTransferFunction_ITU_R_709_2
+    ]
+
+    nonisolated private static let supportedIOSWriterHDRTransfers: Set<String> = [
+        AVVideoTransferFunction_ITU_R_2100_HLG,
+        AVVideoTransferFunction_SMPTE_ST_2084_PQ
+    ]
+
+    nonisolated private static let supportedIOSWriterColorMatrices: Set<String> = [
+        AVVideoYCbCrMatrix_ITU_R_709_2,
+        AVVideoYCbCrMatrix_ITU_R_601_4,
+        AVVideoYCbCrMatrix_ITU_R_2020
+    ]
+
+    nonisolated static func resolvedIOSCompositionColorProperties(
+        from sourceFormatDescriptions: [CMFormatDescription]
+    ) -> (primaries: String, transfer: String, matrix: String)? {
+        guard let desc = sourceFormatDescriptions.first,
+              let ext = CMFormatDescriptionGetExtensions(desc) as? [String: Any],
+              let primaries = ext[kCVImageBufferColorPrimariesKey as String] as? String,
+              let transfer = ext[kCVImageBufferTransferFunctionKey as String] as? String,
+              let matrix = ext[kCVImageBufferYCbCrMatrixKey as String] as? String,
+              supportedIOSWriterColorPrimaries.contains(primaries),
+              supportedIOSWriterSDRTransfers.contains(transfer) || supportedIOSWriterHDRTransfers.contains(transfer),
+              supportedIOSWriterColorMatrices.contains(matrix) else {
+            return nil
+        }
+        return (primaries, transfer, matrix)
+    }
+
+    nonisolated private static func resolvedIOSWriterColorProperties(
+        from sourceFormatDescriptions: [CMFormatDescription],
+        preservesHDR: Bool,
+        needsHDRToSDRToneMap: Bool
+    ) -> [String: Any]? {
         if preservesHDR {
             var colorProps: [String: Any] = [
                 AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020,
@@ -78,20 +137,47 @@ extension VideoConversionEngine {
             ]
             if let desc = sourceFormatDescriptions.first,
                let ext = CMFormatDescriptionGetExtensions(desc) as? [String: Any] {
-                if let primaries = ext[kCVImageBufferColorPrimariesKey as String] as? String {
+                if let primaries = ext[kCVImageBufferColorPrimariesKey as String] as? String,
+                   supportedIOSWriterColorPrimaries.contains(primaries) {
                     colorProps[AVVideoColorPrimariesKey] = primaries
                 }
-                if let transfer = ext[kCVImageBufferTransferFunctionKey as String] as? String {
+                if let transfer = ext[kCVImageBufferTransferFunctionKey as String] as? String,
+                   supportedIOSWriterHDRTransfers.contains(transfer) {
                     colorProps[AVVideoTransferFunctionKey] = transfer
                 }
-                if let matrix = ext[kCVImageBufferYCbCrMatrixKey as String] as? String {
+                if let matrix = ext[kCVImageBufferYCbCrMatrixKey as String] as? String,
+                   supportedIOSWriterColorMatrices.contains(matrix) {
                     colorProps[AVVideoYCbCrMatrixKey] = matrix
                 }
             }
-            settings[AVVideoColorPropertiesKey] = colorProps
+            return colorProps
         }
 
-        return settings
+        if needsHDRToSDRToneMap {
+            return [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2
+            ]
+        }
+
+        // Preserve source SDR color gamut (notably Display P3 on iPhone/iPad) instead of letting
+        // AVAssetWriter default to BT.709.
+        guard let desc = sourceFormatDescriptions.first,
+              let ext = CMFormatDescriptionGetExtensions(desc) as? [String: Any],
+              let primaries = ext[kCVImageBufferColorPrimariesKey as String] as? String,
+              let transfer = ext[kCVImageBufferTransferFunctionKey as String] as? String,
+              let matrix = ext[kCVImageBufferYCbCrMatrixKey as String] as? String,
+              supportedIOSWriterColorPrimaries.contains(primaries),
+              supportedIOSWriterSDRTransfers.contains(transfer),
+              supportedIOSWriterColorMatrices.contains(matrix) else {
+            return nil
+        }
+        return [
+            AVVideoColorPrimariesKey: primaries,
+            AVVideoTransferFunctionKey: transfer,
+            AVVideoYCbCrMatrixKey: matrix
+        ]
     }
 
     nonisolated static func makeIOSAudioWriterSettings(
@@ -219,7 +305,8 @@ extension VideoConversionEngine {
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: clampedAACRate,
             AVNumberOfChannelsKey: channels,
-            AVEncoderBitRateKey: bitRateBps
+            AVEncoderBitRateKey: bitRateBps,
+            AVEncoderAudioQualityKey: AVAudioQuality.max.rawValue
         ]
         var readerPCMSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,

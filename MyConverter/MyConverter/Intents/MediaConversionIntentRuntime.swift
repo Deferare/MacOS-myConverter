@@ -306,95 +306,97 @@ private nonisolated enum MediaIntentFileSupport {
             activeWorkers: effectiveConcurrency
         )
 
-        return try await FFmpegExecutionBudget.$preferredThreadCount.withValue(threadsPerWorker) {
-            let createdOutputURLs = IntentCreatedOutputCollector()
+        return try await FFmpegExecutionBudget.$activeBatchWorkerCount.withValue(effectiveConcurrency) {
+            try await FFmpegExecutionBudget.$preferredThreadCount.withValue(threadsPerWorker) {
+                let createdOutputURLs = IntentCreatedOutputCollector()
 
-            do {
-                let orderedResults: [IntentFile]
-                if effectiveConcurrency == 1 {
-                    var results: [IntentFile] = []
-                    results.reserveCapacity(files.count)
-                    for (index, inputFile) in files.enumerated() {
-                        let converted = try await convertOneIntentFile(
-                            index: index,
-                            inputFile: inputFile,
-                            fallbackInputExtension: fallbackInputExtension,
-                            outputFileExtension: outputFileExtension,
-                            outputContentType: outputContentType,
-                            tracker: tracker,
-                            createdOutputURLs: createdOutputURLs,
-                            convertSingle: convertSingle
-                        )
-                        results.append(converted.file)
-                    }
-                    orderedResults = results
-                } else {
-                    var indexedResults: [(index: Int, file: IntentFile)] = []
-                    indexedResults.reserveCapacity(files.count)
-
-                    try await withThrowingTaskGroup(
-                        of: (index: Int, file: IntentFile).self
-                    ) { group in
-                        var nextIndex = 0
-                        while nextIndex < effectiveConcurrency {
-                            let itemIndex = nextIndex
-                            let itemFile = files[itemIndex]
-                            nextIndex += 1
-                            group.addTask {
-                                try await convertOneIntentFile(
-                                    index: itemIndex,
-                                    inputFile: itemFile,
-                                    fallbackInputExtension: fallbackInputExtension,
-                                    outputFileExtension: outputFileExtension,
-                                    outputContentType: outputContentType,
-                                    tracker: tracker,
-                                    createdOutputURLs: createdOutputURLs,
-                                    convertSingle: convertSingle
-                                )
-                            }
+                do {
+                    let orderedResults: [IntentFile]
+                    if effectiveConcurrency == 1 {
+                        var results: [IntentFile] = []
+                        results.reserveCapacity(files.count)
+                        for (index, inputFile) in files.enumerated() {
+                            let converted = try await convertOneIntentFile(
+                                index: index,
+                                inputFile: inputFile,
+                                fallbackInputExtension: fallbackInputExtension,
+                                outputFileExtension: outputFileExtension,
+                                outputContentType: outputContentType,
+                                tracker: tracker,
+                                createdOutputURLs: createdOutputURLs,
+                                convertSingle: convertSingle
+                            )
+                            results.append(converted.file)
                         }
+                        orderedResults = results
+                    } else {
+                        var indexedResults: [(index: Int, file: IntentFile)] = []
+                        indexedResults.reserveCapacity(files.count)
 
-                        do {
-                            while let completed = try await group.next() {
-                                indexedResults.append(completed)
-
-                                if nextIndex < files.count {
-                                    let itemIndex = nextIndex
-                                    let itemFile = files[itemIndex]
-                                    nextIndex += 1
-                                    group.addTask {
-                                        try await convertOneIntentFile(
-                                            index: itemIndex,
-                                            inputFile: itemFile,
-                                            fallbackInputExtension: fallbackInputExtension,
-                                            outputFileExtension: outputFileExtension,
-                                            outputContentType: outputContentType,
-                                            tracker: tracker,
-                                            createdOutputURLs: createdOutputURLs,
-                                            convertSingle: convertSingle
-                                        )
-                                    }
+                        try await withThrowingTaskGroup(
+                            of: (index: Int, file: IntentFile).self
+                        ) { group in
+                            var nextIndex = 0
+                            while nextIndex < effectiveConcurrency {
+                                let itemIndex = nextIndex
+                                let itemFile = files[itemIndex]
+                                nextIndex += 1
+                                group.addTask {
+                                    try await convertOneIntentFile(
+                                        index: itemIndex,
+                                        inputFile: itemFile,
+                                        fallbackInputExtension: fallbackInputExtension,
+                                        outputFileExtension: outputFileExtension,
+                                        outputContentType: outputContentType,
+                                        tracker: tracker,
+                                        createdOutputURLs: createdOutputURLs,
+                                        convertSingle: convertSingle
+                                    )
                                 }
                             }
-                        } catch {
-                            group.cancelAll()
-                            throw error
+
+                            do {
+                                while let completed = try await group.next() {
+                                    indexedResults.append(completed)
+
+                                    if nextIndex < files.count {
+                                        let itemIndex = nextIndex
+                                        let itemFile = files[itemIndex]
+                                        nextIndex += 1
+                                        group.addTask {
+                                            try await convertOneIntentFile(
+                                                index: itemIndex,
+                                                inputFile: itemFile,
+                                                fallbackInputExtension: fallbackInputExtension,
+                                                outputFileExtension: outputFileExtension,
+                                                outputContentType: outputContentType,
+                                                tracker: tracker,
+                                                createdOutputURLs: createdOutputURLs,
+                                                convertSingle: convertSingle
+                                            )
+                                        }
+                                    }
+                                }
+                            } catch {
+                                group.cancelAll()
+                                throw error
+                            }
                         }
+
+                        orderedResults = indexedResults
+                            .sorted { $0.index < $1.index }
+                            .map(\.file)
                     }
 
-                    orderedResults = indexedResults
-                        .sorted { $0.index < $1.index }
-                        .map(\.file)
+                    tracker.finish()
+                    return orderedResults
+                } catch {
+                    createdOutputURLs.removeAll()
+                    if case ConversionError.exportCancelled = error {
+                        throw CancellationError()
+                    }
+                    throw error
                 }
-
-                tracker.finish()
-                return orderedResults
-            } catch {
-                createdOutputURLs.removeAll()
-                if case ConversionError.exportCancelled = error {
-                    throw CancellationError()
-                }
-                throw error
             }
         }
     }

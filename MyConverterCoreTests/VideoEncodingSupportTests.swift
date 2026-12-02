@@ -548,9 +548,21 @@ struct VideoEncodingSupportTests {
                 FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                     forVideoCodec: "libsvtav1",
                     preserveTenBitHDR: false
-                ) == ["-svtav1-params", "tune=0:lp=4"]
+                ) == ["-preset", "6", "-svtav1-params", "tune=0:lp=4"]
             )
         }
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libsvtav1",
+                preserveTenBitHDR: false
+            ) == ["-preset", "6", "-svtav1-params", "tune=0"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libaom-av1",
+                preserveTenBitHDR: false
+            ) == ["-cpu-used", "4", "-row-mt", "1"]
+        )
 
         #expect(HardwareCapabilitySupport.estimatedVideoMediaEngineCount(cpuBrandString: "Apple M4", isAppleSilicon: true) == 1)
         #expect(HardwareCapabilitySupport.estimatedVideoMediaEngineCount(cpuBrandString: "Apple M4 Max", isAppleSilicon: true) == 2)
@@ -561,7 +573,7 @@ struct VideoEncodingSupportTests {
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
                 isMacOS: true,
                 isHardwareVideoEncoder: true,
-                processorCount: 12,
+                processorCount: 8,
                 mediaEngineCount: 1,
                 isAppleSilicon: true
             ) == 2
@@ -570,10 +582,19 @@ struct VideoEncodingSupportTests {
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
                 isMacOS: true,
                 isHardwareVideoEncoder: true,
+                processorCount: 12,
+                mediaEngineCount: 1,
+                isAppleSilicon: true
+            ) == 3
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: true,
                 processorCount: 24,
                 mediaEngineCount: 4,
                 isAppleSilicon: true
-            ) == 4
+            ) == 5
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
@@ -582,7 +603,28 @@ struct VideoEncodingSupportTests {
                 processorCount: 12,
                 mediaEngineCount: 1,
                 isAppleSilicon: true
-            ) == 3
+            ) == 4
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                workload: .lowThreadCPU,
+                processorCount: 12
+            ) == 6
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                workload: .gifPalette,
+                processorCount: 12
+            ) == 8
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: false,
+                workload: .gifPalette,
+                processorCount: 10
+            ) == 1
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
@@ -604,6 +646,14 @@ struct VideoEncodingSupportTests {
                 physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
             ) == 12
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: true,
+                processorCount: 16,
+                physicalMemoryBytes: 64 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 16
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -718,6 +768,34 @@ struct VideoEncodingSupportTests {
                 isMacOS: true
             )
         )
+
+        // High parallel GIF batch worker count on an 8GB Mac tightens per-worker RAM cap (~128MB).
+        #expect(
+            FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 3.0,
+                playbackSpeed: 1.0,
+                targetFrameRate: 20,
+                targetResolution: (width: 1080, height: 1080),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                activeWorkerCount: 1,
+                isMacOS: true
+            )
+        )
+        #expect(
+            !FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 3.0,
+                playbackSpeed: 1.0,
+                targetFrameRate: 20,
+                targetResolution: (width: 1080, height: 1080),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                activeWorkerCount: 8,
+                isMacOS: true
+            )
+        )
+
+        #expect(FFmpegVideoEncodingSupport.hevcAlphaQuality(for: .best) > FFmpegVideoEncodingSupport.hevcAlphaQuality(for: .compact))
     }
 
     @Test

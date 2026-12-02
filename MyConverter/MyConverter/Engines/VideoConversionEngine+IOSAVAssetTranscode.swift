@@ -71,15 +71,27 @@ extension VideoConversionEngine {
             return nil
         }
 
-        // Only defer to FFmpeg lossless stream copy when the source video codec can actually be
-        // remuxed into outputFileType without re-encoding (e.g., avoid falling back to FFmpeg-iOS
-        // hardware re-encoding for HEVC -> M4V, ProRes -> MP4, or AV1 -> MOV/M4V).
+        // Only defer to FFmpeg lossless stream copy when BOTH the video stream and all audio streams
+        // can be remuxed losslessly (or there is no audio). If audio needs transcoding, stay in native
+        // AVAssetReader/AVAssetWriter so video passes through bit-for-bit while CoreAudio encodes audio.
         let canStreamCopyVideo = canStreamCopyIOSVideo(formatDescriptions, to: outputFileType)
-        if isPureAutoSettings && canStreamCopyVideo {
+        var loadedAudioFormatDescriptions: [[CMFormatDescription]] = []
+        loadedAudioFormatDescriptions.reserveCapacity(audioTracks.count)
+        for audioTrack in audioTracks {
+            loadedAudioFormatDescriptions.append((try? await audioTrack.load(.formatDescriptions)) ?? [])
+        }
+        let allAudioCanPassthrough = loadedAudioFormatDescriptions.allSatisfy {
+            canPassthroughIOSAudio(
+                outputSettings: outputSettings,
+                outputFileType: outputFileType,
+                sourceFormatDescriptions: $0
+            )
+        }
+        if isPureAutoSettings && canStreamCopyVideo && allAudioCanPassthrough {
             return nil
         }
 
-        // When only audio options changed and the video stream is already compatible with outputFileType,
+        // When video is already compatible with outputFileType and no video transforms are requested,
         // pass the compressed video samples through bit-for-bit while CoreAudio transcodes only audio.
         let usesVideoPassthrough = outputSettings.allowsAutoVideoStreamCopy
             && canStreamCopyVideo
@@ -156,6 +168,7 @@ extension VideoConversionEngine {
                 outputSettings: outputSettings,
                 preservesHDR: preservesHDR,
                 preservesTenBit: preservesTenBit,
+                needsHDRToSDRToneMap: needsHDRToSDRToneMap,
                 sourceFormatDescriptions: formatDescriptions,
                 sourceWidth: Int(renderBasisSize.width.rounded()),
                 sourceHeight: Int(renderBasisSize.height.rounded()),
@@ -173,23 +186,22 @@ extension VideoConversionEngine {
         }
 
         var preparedAudioTracks: [PreparedAudioTrackConfig] = []
-        for audioTrack in audioTracks {
-            let formatDescriptions = (try? await audioTrack.load(.formatDescriptions)) ?? []
+        for (audioTrack, trackFormatDescriptions) in zip(audioTracks, loadedAudioFormatDescriptions) {
             let usesPassthrough = canPassthroughIOSAudio(
                 outputSettings: outputSettings,
                 outputFileType: outputFileType,
-                sourceFormatDescriptions: formatDescriptions
+                sourceFormatDescriptions: trackFormatDescriptions
             )
             let writerConfig = usesPassthrough
                 ? nil
                 : makeIOSAudioWriterSettings(
                     outputSettings: outputSettings,
                     outputFileType: outputFileType,
-                    sourceFormatDescriptions: formatDescriptions
+                    sourceFormatDescriptions: trackFormatDescriptions
                 )
             preparedAudioTracks.append(PreparedAudioTrackConfig(
                 track: audioTrack,
-                formatDescriptions: formatDescriptions,
+                formatDescriptions: trackFormatDescriptions,
                 usesPassthrough: usesPassthrough,
                 writerConfig: writerConfig
             ))
@@ -240,7 +252,7 @@ extension VideoConversionEngine {
             videoWriterInput.transform = preferredTransform
         } else {
             let readerPixelFormat: OSType
-            if resolvedVideoCodecType == .proRes4444 && sourceHasAlpha {
+            if (resolvedVideoCodecType == .proRes4444 || resolvedVideoCodecType == .hevcWithAlpha) && sourceHasAlpha {
                 readerPixelFormat = kCVPixelFormatType_32BGRA
             } else if preservesTenBit {
                 readerPixelFormat = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
@@ -263,6 +275,10 @@ extension VideoConversionEngine {
                     composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
                     composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
                     composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+                } else if let sourceColor = resolvedIOSCompositionColorProperties(from: formatDescriptions) {
+                    composition.colorPrimaries = sourceColor.primaries
+                    composition.colorTransferFunction = sourceColor.transfer
+                    composition.colorYCbCrMatrix = sourceColor.matrix
                 }
 
                 let instruction = AVMutableVideoCompositionInstruction()
@@ -408,19 +424,24 @@ extension VideoConversionEngine {
         }
     }
 
-    nonisolated static func transcodeIOSAV1SourceToIntermediateHEVC(
+    nonisolated static func transcodeIOSAV1SourceToIntermediate(
         inputURL: URL,
         outputSettings: VideoOutputSettings,
+        targetVideoCodec: String = "hevc_videotoolbox",
         matchesFinalOutputSettings: Bool = false,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL? {
-        try await transcodeIOSIntermediateMOV(
+        let normalizedCodec = targetVideoCodec.lowercased()
+        let intermediateFPS = outputSettings.containerFormat.usesGIFPalettePipeline
+            ? nil
+            : outputSettings.frameRate
+        return try await transcodeIOSIntermediateMOV(
             inputURL: inputURL,
-            videoCodecCandidate: "hevc_videotoolbox",
-            useHEVCTag: true,
+            videoCodecCandidate: normalizedCodec,
+            useHEVCTag: normalizedCodec == "hevc_videotoolbox",
             resolution: outputSettings.resolution,
-            frameRate: outputSettings.frameRate,
+            frameRate: intermediateFPS,
             videoQuality: matchesFinalOutputSettings ? outputSettings.videoQuality : .best,
             videoBitRateKbps: matchesFinalOutputSettings ? outputSettings.videoBitRateKbps : nil,
             inputDurationSeconds: inputDurationSeconds,
@@ -551,6 +572,9 @@ extension VideoConversionEngine {
             switch candidate.lowercased() {
             case "hevc_videotoolbox":
                 guard outputFileType != .m4v else { continue }
+                if sourceHasAlpha && outputFileType == .mov {
+                    return .hevcWithAlpha
+                }
                 return .hevc
             case "h264_videotoolbox":
                 return .h264
@@ -829,8 +853,9 @@ extension VideoConversionEngine {
                 }
                 videoCodecType = resolved
             } else if sourceIsAV1 {
-                // Non-AVFoundation containers (MKV/WebM/AVI/etc.) transcode AV1 via intermediate HEVC MOV.
-                videoCodecType = .hevc
+                // Non-AVFoundation containers (MKV/WebM/AVI/etc.) transcode AV1 via a direct hardware intermediate.
+                let prefersH264 = outputSettings.videoCodecCandidates.first?.lowercased() == "h264_videotoolbox"
+                videoCodecType = prefersH264 ? .h264 : .hevc
             } else {
                 continue
             }

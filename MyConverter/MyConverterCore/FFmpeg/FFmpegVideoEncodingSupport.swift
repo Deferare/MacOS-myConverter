@@ -383,10 +383,10 @@ enum FFmpegVideoEncodingSupport {
             }
         case "libaom-av1":
             switch preset {
-            case .best: return ["-b:v", "0", "-crf", "18", "-cpu-used", "4"]
-            case .high: return ["-b:v", "0", "-crf", "22", "-cpu-used", "5"]
-            case .balanced: return ["-b:v", "0", "-crf", "28", "-cpu-used", "6"]
-            case .compact: return ["-b:v", "0", "-crf", "35", "-cpu-used", "6"]
+            case .best: return ["-b:v", "0", "-crf", "18", "-cpu-used", "4", "-row-mt", "1"]
+            case .high: return ["-b:v", "0", "-crf", "22", "-cpu-used", "5", "-row-mt", "1"]
+            case .balanced: return ["-b:v", "0", "-crf", "28", "-cpu-used", "6", "-row-mt", "1"]
+            case .compact: return ["-b:v", "0", "-crf", "35", "-cpu-used", "6", "-row-mt", "1"]
             }
         case "librav1e":
             switch preset {
@@ -444,10 +444,10 @@ enum FFmpegVideoEncodingSupport {
             return ["-row-mt", "1", "-cpu-used", "2"]
         }
         if codec == "libsvtav1" {
-            if let threads = FFmpegExecutionBudget.preferredThreadCount, threads > 0 {
-                return ["-svtav1-params", FFmpegExecutionBudget.svtAV1Params(threadCount: threads)]
-            }
-            return []
+            return ["-preset", "6", "-svtav1-params", FFmpegExecutionBudget.svtAV1Params()]
+        }
+        if codec == "libaom-av1" {
+            return ["-cpu-used", "4", "-row-mt", "1"]
         }
         guard codec.hasSuffix("_videotoolbox") else { return [] }
         #if os(iOS)
@@ -719,6 +719,15 @@ enum FFmpegVideoEncodingSupport {
         return oriented.width > boundW || oriented.height > boundH
     }
 
+    nonisolated static func hevcAlphaQuality(for preset: VideoQualityPreset) -> Double {
+        switch preset {
+        case .best: return 0.90
+        case .high: return 0.85
+        case .balanced: return 0.75
+        case .compact: return 0.65
+        }
+    }
+
     nonisolated static func canUseSinglePassGIFPalette(
         durationSeconds: Double?,
         playbackSpeed: Double?,
@@ -726,6 +735,7 @@ enum FFmpegVideoEncodingSupport {
         targetResolution: (width: Int, height: Int)?,
         sourceMetadata: FFmpegSourceStreamMetadata?,
         physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory,
+        activeWorkerCount: Int = FFmpegExecutionBudget.activeBatchWorkerCount,
         isMacOS: Bool = {
             #if os(macOS)
             true
@@ -771,8 +781,9 @@ enum FFmpegVideoEncodingSupport {
         let bytesPerFrame = Double(outputDims.width) * Double(outputDims.height) * 4.0
         let estimatedBufferBytes = estimatedFrames * bytesPerFrame
 
+        let workerDivisor = UInt64(max(32, max(1, activeWorkerCount) * 8))
         let capBytes: UInt64 = isMacOS
-            ? min(256 * 1024 * 1024, physicalMemoryBytes / 32)
+            ? min(256 * 1024 * 1024, physicalMemoryBytes / workerDivisor)
             : min(64 * 1024 * 1024, physicalMemoryBytes / 64)
         guard capBytes > 0 else { return false }
         return estimatedBufferBytes <= Double(capBytes)

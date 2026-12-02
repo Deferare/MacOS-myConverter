@@ -57,22 +57,31 @@ extension FFmpegArgumentBuilder {
         )
         let isVideoStreamCopy = videoCodec?.lowercased() == "copy"
         let isAudioStreamCopy = audioCodec?.lowercased() == "copy"
+        let normalizedVideoCodec = videoCodec?.lowercased()
         let sourceIsHDR = sourceMetadata?.isHDR == true
+        let preservesHEVCAlpha = !isVideoStreamCopy
+            && sourceMetadata?.hasAlpha == true
+            && normalizedVideoCodec == "hevc_videotoolbox"
+            && resolvedMuxer?.lowercased() == "mov"
         let preservesHDR = !isVideoStreamCopy
+            && !preservesHEVCAlpha
             && sourceIsHDR
             && FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
         let preservesTenBit = !isVideoStreamCopy
+            && !preservesHEVCAlpha
             && (preservesHDR
                 || (sourceMetadata?.isTenBit == true
                     && FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)))
-        let effectiveToneMapMode: HDRToSDRToneMapMode = (!isVideoStreamCopy && sourceIsHDR && !preservesHDR)
+        let effectiveToneMapMode: HDRToSDRToneMapMode = (!isVideoStreamCopy && !preservesHEVCAlpha && sourceIsHDR && !preservesHDR)
             ? toneMapMode
             : .none
         let usesToneMapToSDR = effectiveToneMapMode != .none
         let requiresYUV420P = !isVideoStreamCopy && shouldForceYUV420P(
             videoCodec: videoCodec,
-            preservesTenBit: preservesTenBit
+            preservesTenBit: preservesTenBit,
+            preservesAlpha: preservesHEVCAlpha
         )
+        let requiresEvenDimensions = requiresYUV420P || preservesHEVCAlpha
         let effectiveResolution = resolvedCPUTargetResolution(
             settings: settings,
             videoCodec: videoCodec,
@@ -80,7 +89,7 @@ extension FFmpegArgumentBuilder {
         )
         let usesCPUScaleFilter = !isVideoStreamCopy
             && effectiveToneMapMode == .none
-            && (effectiveResolution != nil || (requiresYUV420P && sourceMetadata?.hasEvenDimensions != true))
+            && (effectiveResolution != nil || (requiresEvenDimensions && sourceMetadata?.hasEvenDimensions != true))
 
         let resolvedHardwareDecodeMode = hardwareDecodeMode
             ?? FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
@@ -93,7 +102,6 @@ extension FFmpegArgumentBuilder {
                 resolvedMuxer: resolvedMuxer
             )
         let usesZeroCopyHardwareFrames = resolvedHardwareDecodeMode == .zeroCopy
-        let normalizedVideoCodec = videoCodec?.lowercased()
         let toneMapOutputPixelFormat = (normalizedVideoCodec?.hasSuffix("_videotoolbox") == true)
             ? "nv12"
             : "yuv420p"
@@ -168,10 +176,11 @@ extension FFmpegArgumentBuilder {
                 &args,
                 settings: settings,
                 videoCodec: videoCodec,
-                requiresYUV420P: requiresYUV420P,
+                requiresEvenDimensions: requiresEvenDimensions,
                 effectiveResolution: effectiveResolution,
                 sourceMetadata: sourceMetadata,
                 preservesTenBit: preservesTenBit,
+                preservesHEVCAlpha: preservesHEVCAlpha,
                 toneMapMode: effectiveToneMapMode,
                 usesZeroCopyHardwareFrames: usesZeroCopyHardwareFrames,
                 toneMapOutputPixelFormat: toneMapOutputPixelFormat
@@ -206,6 +215,8 @@ extension FFmpegArgumentBuilder {
             if preservesProResAlpha {
                 let alphaPixFmt = normalizedVideoCodec == "prores_videotoolbox" ? "bgra" : "yuva444p10le"
                 args.append(contentsOf: ["-pix_fmt", alphaPixFmt])
+            } else if preservesHEVCAlpha {
+                args.append(contentsOf: ["-pix_fmt", "bgra"])
             } else if preservesHDR {
                 if !keepsHardwarePixelFormat,
                    let hdrPixFmt = FFmpegVideoEncodingSupport.tenBitHDRPixelFormat(forVideoCodec: videoCodec) {
@@ -273,11 +284,12 @@ extension FFmpegArgumentBuilder {
 
     nonisolated private static func shouldForceYUV420P(
         videoCodec: String?,
-        preservesTenBit: Bool = false
+        preservesTenBit: Bool = false,
+        preservesAlpha: Bool = false
     ) -> Bool {
         guard let codec = videoCodec?.lowercased() else { return true }
-        if codec == "hevc_videotoolbox" && !preservesTenBit {
-            return true
+        if codec == "hevc_videotoolbox" {
+            return !preservesTenBit && !preservesAlpha
         }
         return !highBitDepthOrAlphaCapableCodecs.contains(codec)
     }
@@ -322,10 +334,11 @@ extension FFmpegArgumentBuilder {
         _ args: inout [String],
         settings: VideoOutputSettings,
         videoCodec: String?,
-        requiresYUV420P: Bool,
+        requiresEvenDimensions: Bool,
         effectiveResolution: (width: Int, height: Int)?,
         sourceMetadata: FFmpegSourceStreamMetadata?,
         preservesTenBit: Bool,
+        preservesHEVCAlpha: Bool,
         toneMapMode: HDRToSDRToneMapMode,
         usesZeroCopyHardwareFrames: Bool,
         toneMapOutputPixelFormat: String
@@ -355,11 +368,11 @@ extension FFmpegArgumentBuilder {
                 let shortEdge = min(dimensions.width, dimensions.height)
                 let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
                 let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
-                let scaleFilter = requiresYUV420P
+                let scaleFilter = requiresEvenDimensions
                     ? "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
                     : "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos"
                 filterParts.append(scaleFilter)
-            } else if requiresYUV420P && sourceMetadata?.hasEvenDimensions != true {
+            } else if requiresEvenDimensions && sourceMetadata?.hasEvenDimensions != true {
                 filterParts.append("scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'")
             }
         }
@@ -397,6 +410,14 @@ extension FFmpegArgumentBuilder {
                     sourceMetadata: sourceMetadata
                 )
             )
+        }
+
+        if preservesHEVCAlpha {
+            let alphaQuality = String(
+                format: "%.2f",
+                FFmpegVideoEncodingSupport.hevcAlphaQuality(for: settings.videoQuality)
+            )
+            args.append(contentsOf: ["-alpha_quality", alphaQuality])
         }
 
         let codecUsesHEVC = normalizedCodec == "hevc_videotoolbox" || normalizedCodec == "libx265"

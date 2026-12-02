@@ -380,7 +380,8 @@ extension VideoConversionEngine {
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: clampedAACRate,
             AVNumberOfChannelsKey: channels,
-            AVEncoderBitRateKey: bitRateBps
+            AVEncoderBitRateKey: bitRateBps,
+            AVEncoderAudioQualityKey: AVAudioQuality.max.rawValue
         ]
         var readerPCMSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
