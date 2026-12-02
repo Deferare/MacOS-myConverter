@@ -1,13 +1,11 @@
 import SwiftUI
 
 extension ContentViewModel.MediaKind {
-    private static let liquidGlassTintByKind: [Self: Color] = [
-        .video: .blue,
-        .image: .orange,
-        .audio: .teal
-    ]
-
     var liquidGlassTint: Color {
-        Self.liquidGlassTintByKind[self] ?? .blue
+        switch self {
+        case .video: .blue
+        case .image: .orange
+        case .audio: .teal
+        }
     }
 }

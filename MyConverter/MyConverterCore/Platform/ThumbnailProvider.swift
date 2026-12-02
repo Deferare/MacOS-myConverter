@@ -6,7 +6,6 @@ import UIKit
 import CoreGraphics
 import Foundation
 import QuickLookThumbnailing
-import Synchronization
 
 nonisolated protocol ThumbnailProvider: AnyObject, Sendable {
     func makeThumbnail(for url: URL, size: CGSize) async -> CGImage?
@@ -42,83 +41,8 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
         }
     }
 
-    private final class ThumbnailRequestState: @unchecked Sendable {
-        private struct State: @unchecked Sendable {
-            var continuation: CheckedContinuation<CGImage?, Never>?
-            var isCancelled = false
-            var didFinish = false
-        }
-
-        private let state = Mutex(State())
-        private let url: URL
-        private let shouldStopAccessing: Bool
+    private struct SendableThumbnailRequest: @unchecked Sendable {
         let request: QLThumbnailGenerator.Request
-
-        nonisolated init(
-            url: URL,
-            shouldStopAccessing: Bool,
-            request: QLThumbnailGenerator.Request
-        ) {
-            self.url = url
-            self.shouldStopAccessing = shouldStopAccessing
-            self.request = request
-        }
-
-        nonisolated func register(_ continuation: CheckedContinuation<CGImage?, Never>) -> Bool {
-            let outcome = state.withLock { current -> (registered: Bool, shouldCleanup: Bool) in
-                if current.didFinish || current.isCancelled {
-                    let shouldCleanup = !current.didFinish
-                    current.didFinish = true
-                    return (false, shouldCleanup)
-                }
-                current.continuation = continuation
-                return (true, false)
-            }
-
-            if !outcome.registered {
-                if outcome.shouldCleanup && shouldStopAccessing {
-                    url.stopAccessingSecurityScopedResource()
-                }
-                continuation.resume(returning: nil)
-                return false
-            }
-            return true
-        }
-
-        nonisolated func complete(with image: CGImage?, onCommit: () -> Void = {}) {
-            let pending = state.withLock { current -> (didTransition: Bool, continuation: CheckedContinuation<CGImage?, Never>?) in
-                guard !current.didFinish else { return (false, nil) }
-                current.didFinish = true
-                let pending = current.continuation
-                current.continuation = nil
-                return (true, pending)
-            }
-            guard pending.didTransition else { return }
-
-            if shouldStopAccessing {
-                url.stopAccessingSecurityScopedResource()
-            }
-            onCommit()
-            pending.continuation?.resume(returning: image)
-        }
-
-        nonisolated func cancel() {
-            let pending = state.withLock { current -> CheckedContinuation<CGImage?, Never>? in
-                current.isCancelled = true
-                guard !current.didFinish, let pending = current.continuation else {
-                    return nil
-                }
-                current.didFinish = true
-                current.continuation = nil
-                return pending
-            }
-            guard let pending else { return }
-
-            if shouldStopAccessing {
-                url.stopAccessingSecurityScopedResource()
-            }
-            pending.resume(returning: nil)
-        }
     }
 
     private let cache = ThumbnailMemoryCache()
@@ -162,38 +86,33 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
 
         guard !Task.isCancelled else { return nil }
 
-        let request = QLThumbnailGenerator.Request(
-            fileAt: url,
-            size: size,
-            scale: scale,
-            representationTypes: .thumbnail
+        let sendableRequest = SendableThumbnailRequest(
+            request: QLThumbnailGenerator.Request(
+                fileAt: url,
+                size: size,
+                scale: scale,
+                representationTypes: .thumbnail
+            )
         )
         let shouldStopAccessing = url.startAccessingSecurityScopedResource()
-        let requestState = ThumbnailRequestState(
-            url: url,
-            shouldStopAccessing: shouldStopAccessing,
-            request: request
-        )
-        let cache = self.cache
-
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                guard requestState.register(continuation) else { return }
-
-                QLThumbnailGenerator.shared.generateBestRepresentation(for: requestState.request) { thumbnail, _ in
-                    if let cgImage = thumbnail?.cgImage {
-                        let cost = max(1, cgImage.bytesPerRow * cgImage.height)
-                        requestState.complete(with: cgImage) {
-                            cache.store(cgImage, forKey: key, cost: cost)
-                        }
-                    } else {
-                        requestState.complete(with: nil)
-                    }
-                }
+        defer {
+            if shouldStopAccessing {
+                url.stopAccessingSecurityScopedResource()
             }
-        } onCancel: {
-            QLThumbnailGenerator.shared.cancel(requestState.request)
-            requestState.cancel()
         }
+
+        let representation = try? await withTaskCancellationHandler {
+            try await QLThumbnailGenerator.shared.generateBestRepresentation(for: sendableRequest.request)
+        } onCancel: {
+            QLThumbnailGenerator.shared.cancel(sendableRequest.request)
+        }
+
+        guard !Task.isCancelled, let cgImage = representation?.cgImage else {
+            return nil
+        }
+
+        let cost = max(1, cgImage.bytesPerRow * cgImage.height)
+        cache.store(cgImage, forKey: key, cost: cost)
+        return cgImage
     }
 }

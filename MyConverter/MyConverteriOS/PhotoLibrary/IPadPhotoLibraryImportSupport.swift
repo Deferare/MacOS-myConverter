@@ -164,7 +164,11 @@ nonisolated enum IPadPhotoLibraryImporter {
         )
 
         let existingExtension = sourceURL?.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fileExtension = (existingExtension?.isEmpty == false) ? existingExtension! : fallbackExtension
+        let fileExtension = if let existingExtension, !existingExtension.isEmpty {
+            existingExtension
+        } else {
+            fallbackExtension
+        }
         let preferredStem = resolvedBaseName(sourceURL: sourceURL)
         let filename = OutputPathUtilities.generatedFilenameComponent(
             baseName: preferredStem,

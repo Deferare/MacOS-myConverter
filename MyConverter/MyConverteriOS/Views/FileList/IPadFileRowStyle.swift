@@ -44,11 +44,8 @@ enum IPadFileRowStyle {
         )
     }
 
-    static var progressTransition: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.combined(with: .move(edge: .top)),
-            removal: .opacity.combined(with: .move(edge: .top))
-        )
+    static var progressTransition: some Transition {
+        .opacity.combined(with: .move(edge: .top))
     }
 }
 

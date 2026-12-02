@@ -76,7 +76,6 @@ struct UnifiedFileRowSourceSection: View {
 struct UnifiedFileRowOutputSection: View {
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     let displayedCompletedOutputURL: URL?
-    let completedActionsTransition: AnyTransition
     let actionLabelColor: Color
     let actionButtonFillColor: Color
     let actionButtonBorderColor: Color
@@ -92,7 +91,7 @@ struct UnifiedFileRowOutputSection: View {
                     fillColor: actionButtonFillColor,
                     borderColor: actionButtonBorderColor
                 )
-                .transition(completedActionsTransition)
+                .transition(.offset(x: UnifiedFileRowStyle.Metrics.completionAccessoryOffset))
             } else if case .skipped = rowStatus {
                 UnifiedFileRowStatusPlaceholderView(title: "Skipped", color: .orange)
             }

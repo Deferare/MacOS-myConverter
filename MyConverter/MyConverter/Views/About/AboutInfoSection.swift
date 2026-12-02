@@ -21,18 +21,20 @@ struct AboutInfoSection: View {
 
                     AboutSectionDivider()
 
-                    Link(destination: URL(string: "mailto:deferare@icloud.com")!) {
-                        AboutMetadataRow(
-                            title: "Contact",
-                            value: "deferare@icloud.com",
-                            systemImage: "envelope",
-                            trailingSystemImage: "arrow.up.right",
-                            emphasizesValue: true
-                        )
-                        .contentShape(Rectangle())
+                    if let contactURL = URL(string: "mailto:deferare@icloud.com") {
+                        Link(destination: contactURL) {
+                            AboutMetadataRow(
+                                title: "Contact",
+                                value: "deferare@icloud.com",
+                                systemImage: "envelope",
+                                trailingSystemImage: "arrow.up.right",
+                                emphasizesValue: true
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(Text("Opens your default mail app."))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text("Opens your default mail app."))
 
                     AboutSectionDivider()
 

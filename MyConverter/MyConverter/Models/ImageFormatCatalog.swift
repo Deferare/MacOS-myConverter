@@ -14,6 +14,22 @@ struct ImageFormatProfile {
     let ffmpegRequiredMuxers: [String]
     let preferredFFmpegMuxer: String?
     let allowsFFmpegAutomaticCodec: Bool
+
+    nonisolated var asOption: ImageFormatOption {
+        ImageFormatOption(
+            id: id,
+            displayName: displayName,
+            fileExtension: fileExtension,
+            imageIOUTTypeIdentifier: imageIOUTTypeIdentifier,
+            supportsCompressionQuality: supportsCompressionQuality,
+            supportsAnimation: supportsAnimation,
+            supportsPNGCompressionLevel: supportsPNGCompressionLevel,
+            ffmpegEncoderCandidates: ffmpegEncoderCandidates,
+            ffmpegRequiredMuxers: ffmpegRequiredMuxers,
+            preferredFFmpegMuxer: preferredFFmpegMuxer,
+            allowsFFmpegAutomaticCodec: allowsFFmpegAutomaticCodec
+        )
+    }
 }
 
 enum ImageFormatCatalog {

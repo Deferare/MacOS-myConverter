@@ -12,8 +12,6 @@ struct UnifiedFileListView: View {
     let onReorder: (_ draggedURL: URL, _ targetURL: URL) -> Void
     let onRemove: (_ url: URL) -> Void
 
-    private let contentTransition: AnyTransition = .identity
-
     var body: some View {
         Group {
             if state.selectedURLs.isEmpty {
@@ -23,10 +21,10 @@ struct UnifiedFileListView: View {
                     fileDropAreaHeight: fileDropAreaHeight,
                     action: onImport
                 )
-                .transition(contentTransition)
+                .transition(.identity)
             } else {
                 populatedListView
-                    .transition(contentTransition)
+                    .transition(.identity)
             }
         }
     }

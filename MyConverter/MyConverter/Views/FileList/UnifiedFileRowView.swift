@@ -46,7 +46,6 @@ struct UnifiedFileRowView: View, Equatable {
                 UnifiedFileRowOutputSection(
                     rowStatus: rowStatus,
                     displayedCompletedOutputURL: displayedCompletedOutputURL,
-                    completedActionsTransition: completedActionsTransition,
                     actionLabelColor: actionLabelColor,
                     actionButtonFillColor: actionButtonFillColor,
                     actionButtonBorderColor: actionButtonBorderColor
@@ -91,24 +90,17 @@ struct UnifiedFileRowView: View, Equatable {
         UnifiedFileRowStyle.Metrics.visibilityTransitionAnimation
     }
 
-    private var progressTransition: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.combined(with: .move(edge: .top)),
-            removal: .opacity.combined(with: .move(edge: .top))
-        )
+    private var progressTransition: some Transition {
+        .opacity.combined(with: .move(edge: .top))
     }
 
     private var progressAnimation: Animation? {
         switch rowStatus {
         case .converting:
-            return .linear(duration: UnifiedFileRowStyle.Metrics.progressAnimationDuration)
+            .linear(duration: UnifiedFileRowStyle.Metrics.progressAnimationDuration)
         case .pending, .completed, .skipped:
-            return nil
+            nil
         }
-    }
-
-    private var completedActionsTransition: AnyTransition {
-        .offset(x: UnifiedFileRowStyle.Metrics.completionAccessoryOffset)
     }
 
     private var showsCompletedActions: Bool {
