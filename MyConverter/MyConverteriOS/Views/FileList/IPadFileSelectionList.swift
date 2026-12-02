@@ -31,7 +31,8 @@ struct IPadFileSelectionList: View {
                     rowStatus: row.rowStatus,
                     estimateConfig: state.estimateConfig,
                     thumbnailProvider: thumbnailProvider,
-                    showsDivider: index < rowDescriptors.count - 1
+                    showsDivider: index < rowDescriptors.count - 1,
+                    isBeingDragged: draggedSelectedFileURL == row.url
                 )
                 .contextMenu {
                     if !state.isConverting {

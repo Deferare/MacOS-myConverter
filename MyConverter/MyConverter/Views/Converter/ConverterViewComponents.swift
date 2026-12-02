@@ -89,35 +89,29 @@ struct MediaConverterDetailView<FormSections: View>: View {
     }
 
     var body: some View {
-        ZStack {
-            MediaKindBackdrop(kind: kind)
+        ConverterDetailContainer(
+            kind: kind,
+            screenState: renderState.screenState,
+            isDropTargeted: $isDropTargeted,
+            onDrop: onDrop,
+            inputArea: { usesTwoColumnLayout in
+                MediaConverterInputSectionView(
+                    kind: kind,
+                    renderState: renderState,
+                    isDropTargeted: isDropTargeted,
+                    draggedSelectedFileURL: $draggedSelectedFileURL,
+                    fileDropAreaHeight: fileDropAreaHeight,
+                    usesExpandedListHeight: usesTwoColumnLayout,
+                    onImport: onImport,
+                    onReorder: onReorder,
+                    onRemove: onRemove
+                )
                 .equatable()
-                .ignoresSafeArea()
-
-            ConverterDetailContainer(
-                kind: kind,
-                screenState: renderState.screenState,
-                isDropTargeted: $isDropTargeted,
-                onDrop: onDrop,
-                inputArea: { usesTwoColumnLayout in
-                    MediaConverterInputSectionView(
-                        kind: kind,
-                        renderState: renderState,
-                        isDropTargeted: isDropTargeted,
-                        draggedSelectedFileURL: $draggedSelectedFileURL,
-                        fileDropAreaHeight: fileDropAreaHeight,
-                        usesExpandedListHeight: usesTwoColumnLayout,
-                        onImport: onImport,
-                        onReorder: onReorder,
-                        onRemove: onRemove
-                    )
-                    .equatable()
-                },
-                formSections: {
-                    formSections
-                }
-            )
-        }
+            },
+            formSections: {
+                formSections
+            }
+        )
         .navigationTitle(kind.converterTitle)
         .toolbar {
             MediaConverterToolbarContent(
@@ -129,7 +123,6 @@ struct MediaConverterDetailView<FormSections: View>: View {
                 onPrimaryAction: onPrimaryAction
             )
         }
-        .backgroundExtensionEffect()
         .tint(kind.liquidGlassTint)
     }
 }

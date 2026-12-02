@@ -73,6 +73,7 @@ struct ConverterFlowHeader: View, Equatable {
             Text(fileCountLabel)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.primary)
+                .contentTransition(.numericText())
                 .lineLimit(1)
 
             MorphingLensMiniBridge(
@@ -82,11 +83,27 @@ struct ConverterFlowHeader: View, Equatable {
             )
 
             Text(screenState.selectedFormatLabel)
-                .font(.subheadline.weight(.semibold))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(kind.accessibleTint(for: colorScheme))
+                .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3.5)
+                .background {
+                    Capsule(style: .continuous)
+                        .fill(kind.liquidGlassTint.opacity(colorScheme == .dark ? (inputHeaderState.isConverting ? 0.22 : 0.14) : (inputHeaderState.isConverting ? 0.15 : 0.10)))
+                        .overlay {
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    kind.liquidGlassTint.opacity(colorScheme == .dark ? (inputHeaderState.isConverting ? 0.40 : 0.22) : (inputHeaderState.isConverting ? 0.30 : 0.18)),
+                                    lineWidth: 0.85
+                                )
+                        }
+                }
         }
+        .animation(.spring(response: 0.28, dampingFraction: 0.82), value: screenState.selectedFileCount)
+        .animation(.spring(response: 0.28, dampingFraction: 0.82), value: screenState.selectedFormatLabel)
         .accessibilityElement(children: .combine)
     }
 

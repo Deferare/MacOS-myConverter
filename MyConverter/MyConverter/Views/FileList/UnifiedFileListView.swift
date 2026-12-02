@@ -26,10 +26,10 @@ struct UnifiedFileListView: View {
                     fileDropAreaHeight: fileDropAreaHeight,
                     action: onImport
                 )
-                .transition(.identity)
+                .transition(.opacity.combined(with: .scale(scale: 0.985)))
             } else {
                 populatedListView
-                    .transition(.identity)
+                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
             }
         }
     }
@@ -75,6 +75,7 @@ struct UnifiedFileListView: View {
                                 estimateConfig: state.estimateConfig,
                                 canRemove: !state.isConverting,
                                 showsDivider: index < rowDescriptors.count - 1,
+                                isBeingDragged: draggedSelectedFileURL == row.url,
                                 onRemove: {
                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                         onRemove(row.url)
@@ -123,6 +124,7 @@ struct UnifiedFileListView: View {
                 .padding(.vertical, 6)
             }
         }
+        .scaleEffect(isDropTargeted ? 1.008 : 1.0)
         .onChange(of: state.isConverting) { _, isConverting in
             if isConverting {
                 draggedSelectedFileURL = nil

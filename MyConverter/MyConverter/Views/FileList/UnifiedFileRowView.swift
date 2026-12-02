@@ -7,9 +7,11 @@ struct UnifiedFileRowView: View, Equatable {
     let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let canRemove: Bool
     let showsDivider: Bool
+    let isBeingDragged: Bool
     let onRemove: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var displayedCompletedOutputURL: URL?
     @State private var completionAccessoryRevealTask: Task<Void, Never>?
     @State private var isHovered = false
@@ -21,6 +23,7 @@ struct UnifiedFileRowView: View, Equatable {
         estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil,
         canRemove: Bool = true,
         showsDivider: Bool = false,
+        isBeingDragged: Bool = false,
         onRemove: @escaping () -> Void = {}
     ) {
         self.kind = kind
@@ -29,6 +32,7 @@ struct UnifiedFileRowView: View, Equatable {
         self.estimateConfig = estimateConfig
         self.canRemove = canRemove
         self.showsDivider = showsDivider
+        self.isBeingDragged = isBeingDragged
         self.onRemove = onRemove
         _displayedCompletedOutputURL = State(initialValue: rowStatus.completedOutputURL)
         _completionAccessoryRevealTask = State(initialValue: nil)
@@ -40,7 +44,8 @@ struct UnifiedFileRowView: View, Equatable {
             lhs.rowStatus == rhs.rowStatus &&
             lhs.estimateConfig == rhs.estimateConfig &&
             lhs.canRemove == rhs.canRemove &&
-            lhs.showsDivider == rhs.showsDivider
+            lhs.showsDivider == rhs.showsDivider &&
+            lhs.isBeingDragged == rhs.isBeingDragged
     }
 
     static func estimatedHeight(for rowStatus: ContentViewModel.SelectedFileListState.RowStatus) -> CGFloat {
@@ -59,7 +64,8 @@ struct UnifiedFileRowView: View, Equatable {
                     sourceURL: sourceURL,
                     completedOutputURL: rowStatus.completedOutputURL,
                     completedOutputSizeBytes: rowStatus.completedOutputSizeBytes,
-                    estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil
+                    estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil,
+                    isHovered: isHovered
                 )
 
                 UnifiedFileRowOutputSection(
@@ -76,7 +82,7 @@ struct UnifiedFileRowView: View, Equatable {
                             .frame(width: 26, height: 26)
                             .glassEffect(.regular.interactive(), in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.08, pressedScale: 0.90))
                     .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
                     .help("Remove File")
                     .accessibilityLabel(Text("Remove File"))
@@ -120,9 +126,12 @@ struct UnifiedFileRowView: View, Equatable {
                     .padding(.trailing, UnifiedFileRowStyle.Metrics.rowHorizontalPadding)
             }
         }
+        .opacity(isBeingDragged ? 0.45 : 1.0)
+        .scaleEffect(reduceMotion ? 1.0 : (isBeingDragged ? 0.985 : 1.0))
         .animation(visibilityTransitionAnimation, value: rowStatus.showsProgressBar)
         .animation(visibilityTransitionAnimation, value: showsCompletedActions)
         .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.80), value: isBeingDragged)
         .onHover { hovering in
             isHovered = hovering
         }

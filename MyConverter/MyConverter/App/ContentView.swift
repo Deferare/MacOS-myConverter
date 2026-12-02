@@ -106,6 +106,14 @@ struct ContentView: View {
             }
     }
 
+    private var activeBackdropPrimaryTint: Color {
+        selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
+    }
+
+    private var activeBackdropSecondaryTint: Color {
+        selectedTab.mediaKind?.secondaryGlassTint ?? LiquidGlassBrandPalette.tealTop
+    }
+
     @ViewBuilder
     private var rootNavigationView: some View {
         NavigationSplitView {
@@ -114,7 +122,16 @@ struct ContentView: View {
                 statusByKind: sidebarStatusByKind
             )
         } detail: {
-            detailView(for: selectedTab)
+            ZStack {
+                LiquidGlassCanvasBackdrop(
+                    primaryTint: activeBackdropPrimaryTint,
+                    secondaryTint: activeBackdropSecondaryTint
+                )
+                .ignoresSafeArea()
+
+                detailView(for: selectedTab)
+            }
+            .backgroundExtensionEffect()
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 880, minHeight: 620)

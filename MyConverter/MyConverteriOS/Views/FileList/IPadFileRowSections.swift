@@ -102,7 +102,7 @@ struct IPadFileRowOutputSection: View {
                             in: Circle()
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.06, pressedScale: 0.90))
                 .padding(.leading, IPadFileRowStyle.Metrics.accessorySpacing)
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(1)
@@ -159,6 +159,7 @@ struct IPadFileRowStatusIndicator: View {
                 Text(rowStatus.progressPercentageText)
                     .font(.caption.weight(.bold).monospacedDigit())
                     .foregroundStyle(kind.accessibleTint(for: colorScheme))
+                    .contentTransition(.numericText())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background {
@@ -166,10 +167,12 @@ struct IPadFileRowStatusIndicator: View {
                             .fill(kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.22 : 0.12))
                     }
                     .fixedSize(horizontal: true, vertical: false)
+                    .animation(.linear(duration: 0.08), value: rowStatus.progressPercentageText)
             case .pending, .completed, .skipped:
                 Image(systemName: rowStatus.statusAppearance.symbolName)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(rowStatus.statusAppearance.color)
+                    .symbolEffect(.bounce, value: rowStatus.isCompleted)
                     .frame(width: metrics.statusIndicatorWidth)
             }
         }
@@ -199,10 +202,13 @@ struct IPadThumbnailView: View {
                 Image(decorative: cgImage, scale: 1.0)
                     .resizable()
                     .scaledToFill()
+                    .transition(.opacity)
             } else {
                 placeholderThumbnail
+                    .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.20), value: cgImage != nil)
         .frame(
             width: size.width,
             height: size.height

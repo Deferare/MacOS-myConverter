@@ -12,11 +12,27 @@ struct ExactLinearProgressViewStyle: ProgressViewStyle {
     var trackColor: Color = Color.primary.opacity(0.10)
 
     func makeBody(configuration: Configuration) -> some View {
-        let fraction = min(max(configuration.fractionCompleted ?? 0, 0), 1)
-        let trailingTint = secondaryTint ?? LiquidGlassBrandPalette.tealTop
+        LiquidProgressBarBody(
+            fraction: min(max(configuration.fractionCompleted ?? 0, 0), 1),
+            tint: tint,
+            trailingTint: secondaryTint ?? LiquidGlassBrandPalette.tealTop,
+            trackColor: trackColor
+        )
+    }
+}
 
+private struct LiquidProgressBarBody: View {
+    let fraction: Double
+    let tint: Color
+    let trailingTint: Color
+    let trackColor: Color
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shimmerPhase: CGFloat = -0.6
+
+    var body: some View {
         GeometryReader { proxy in
-            let fillWidth = max(fraction > 0 ? 6 : 0, proxy.size.width * fraction)
+            let fillWidth = min(proxy.size.width, max(fraction > 0 ? 6 : 0, proxy.size.width * fraction))
 
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
@@ -30,11 +46,25 @@ struct ExactLinearProgressViewStyle: ProgressViewStyle {
                             endPoint: .trailing
                         )
                     )
+                    .overlay {
+                        if !reduceMotion && fraction > 0.01 && fraction < 0.995 {
+                            GeometryReader { fillProxy in
+                                LinearGradient(
+                                    colors: [.clear, .white.opacity(0.45), .clear],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                                .frame(width: max(28, fillProxy.size.width * 0.35))
+                                .offset(x: shimmerPhase * fillProxy.size.width)
+                            }
+                            .clipped()
+                        }
+                    }
                     .overlay(alignment: .top) {
                         Capsule(style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [.white.opacity(0.45), .clear],
+                                    colors: [.white.opacity(0.48), .clear],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
@@ -42,9 +72,17 @@ struct ExactLinearProgressViewStyle: ProgressViewStyle {
                             .padding(.horizontal, 1)
                             .frame(height: max(1.5, proxy.size.height * 0.45))
                     }
-                    .frame(width: min(proxy.size.width, fillWidth))
+                    .frame(width: fillWidth)
+                    .clipShape(Capsule(style: .continuous))
             }
             .clipShape(Capsule(style: .continuous))
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            shimmerPhase = -0.6
+            withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: false)) {
+                shimmerPhase = 1.4
+            }
         }
     }
 }

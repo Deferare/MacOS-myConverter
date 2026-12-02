@@ -126,23 +126,58 @@ struct OpenSourceLicensesSheet: View {
                 LiquidGlassHairlineDivider()
                     .padding(.vertical, 2)
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(links.enumerated()), id: \.offset) { _, link in
                         if let url = URL(string: link.urlString) {
-                            Link(destination: url) {
-                                HStack(spacing: 5) {
-                                    Text(link.label)
-                                        .font(.subheadline)
-                                    Image(systemName: "arrow.up.right")
-                                        .font(.caption2.weight(.semibold))
-                                        .accessibilityHidden(true)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
+                            InteractiveLicenseLinkRow(label: link.label, url: url)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private struct InteractiveLicenseLinkRow: View {
+    let label: LocalizedStringKey
+    let url: URL
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: 6) {
+                Text(label)
+                    .font(.subheadline.weight(.medium))
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2.weight(.semibold))
+                    .offset(x: isHovered && !reduceMotion ? 2 : 0)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if isHovered {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.065)
+                                : Color.black.opacity(0.04)
+                        )
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        #endif
     }
 }

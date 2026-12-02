@@ -58,6 +58,7 @@ struct IOSRegularRootContent: View {
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(activeTint)
+        .sensoryFeedback(.selection, trigger: selectedTab)
     }
 }
 #endif

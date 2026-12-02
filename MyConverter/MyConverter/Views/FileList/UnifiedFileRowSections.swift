@@ -7,6 +7,7 @@ struct UnifiedFileRowSourceSection: View {
     let completedOutputURL: URL?
     let completedOutputSizeBytes: Int64?
     let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
+    var isHovered: Bool = false
 
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
     @State private var loadedOutputSizeBytes: Int64?
@@ -35,7 +36,8 @@ struct UnifiedFileRowSourceSection: View {
                     height: UnifiedFileRowStyle.Metrics.thumbnailHeight
                 ),
                 cornerRadius: UnifiedFileRowStyle.Metrics.thumbnailCornerRadius,
-                borderOpacity: UnifiedFileRowStyle.Metrics.thumbnailBorderOpacity
+                borderOpacity: UnifiedFileRowStyle.Metrics.thumbnailBorderOpacity,
+                isHovered: isHovered
             )
             .fixedSize()
             .accessibilityHidden(true)
@@ -122,6 +124,7 @@ struct UnifiedFileRowStatusIndicator: View {
                 Text(rowStatus.progressPercentageText)
                     .font(.caption.weight(.bold).monospacedDigit())
                     .foregroundStyle(kind.accessibleTint(for: colorScheme))
+                    .contentTransition(.numericText())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background {
@@ -129,10 +132,12 @@ struct UnifiedFileRowStatusIndicator: View {
                             .fill(kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.20 : 0.12))
                     }
                     .fixedSize(horizontal: true, vertical: false)
+                    .animation(.linear(duration: 0.08), value: rowStatus.progressPercentageText)
             case .pending, .completed, .skipped:
                 Image(systemName: rowStatus.statusAppearance.symbolName)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(rowStatus.statusAppearance.color)
+                    .symbolEffect(.bounce, value: rowStatus.isCompleted)
                     .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
             }
         }

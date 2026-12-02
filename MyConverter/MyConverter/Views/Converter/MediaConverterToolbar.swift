@@ -44,6 +44,7 @@ struct MediaConverterToolbarContent: ToolbarContent {
                     HStack(spacing: 5) {
                         Image(systemName: screenState.isConverting ? "stop.fill" : "play.fill")
                             .font(.caption.weight(.bold))
+                            .contentTransition(.symbolEffect(.replace))
                             .accessibilityHidden(true)
 
                         Text(screenState.primaryActionTitle)
@@ -51,6 +52,7 @@ struct MediaConverterToolbarContent: ToolbarContent {
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 4)
+                    .animation(.spring(response: 0.28, dampingFraction: 0.82), value: screenState.isConverting)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(screenState.isConverting ? .red : kind.liquidGlassTint)

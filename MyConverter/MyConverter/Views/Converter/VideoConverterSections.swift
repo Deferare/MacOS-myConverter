@@ -3,6 +3,7 @@ import SwiftUI
 struct VideoConverterFormSectionView: View, Equatable {
     let state: ContentViewModel.VideoFormPresentationState
     @Bindable private var viewModel: ContentViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: ContentViewModel) {
         self.viewModel = viewModel
@@ -131,5 +132,6 @@ struct VideoConverterFormSectionView: View, Equatable {
                 )
             }
         }
+        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84), value: state.settings)
     }
 }

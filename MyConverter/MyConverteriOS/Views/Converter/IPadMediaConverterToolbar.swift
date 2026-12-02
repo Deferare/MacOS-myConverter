@@ -49,6 +49,7 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
                     HStack(spacing: 5) {
                         Image(systemName: screenState.isConverting ? "stop.fill" : "play.fill")
                             .font(.caption.weight(.bold))
+                            .contentTransition(.symbolEffect(.replace))
                             .accessibilityHidden(true)
 
                         Text(screenState.primaryActionTitle)
@@ -56,10 +57,12 @@ struct IPadMediaConverterToolbarContent<ImportControl: View>: ToolbarContent {
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 4)
+                    .animation(.spring(response: 0.28, dampingFraction: 0.82), value: screenState.isConverting)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(screenState.isConverting ? .red : actionTint)
                 .disabled(!screenState.isConverting && !screenState.canConvert)
+                .sensoryFeedback(.impact(weight: .medium), trigger: screenState.isConverting)
                 .accessibilityHint(
                     Text(
                         screenState.isConverting

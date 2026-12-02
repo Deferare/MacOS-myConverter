@@ -33,8 +33,8 @@ struct DropFileView: View {
             return .zero
         }
         return CGSize(
-            width: (unit.x - 0.5) * 14,
-            height: (unit.y - 0.5) * 10
+            width: (unit.x - 0.5) * 18,
+            height: (unit.y - 0.5) * 12
         )
     }
 
@@ -60,30 +60,17 @@ struct DropFileView: View {
             ? "Release to add the files to this queue"
             : "Drop files here or click anywhere in this area to browse."
 
-        LiquidGlassSurfaceCard(
-            tint: kind.liquidGlassTint,
-            secondaryTint: kind.secondaryGlassTint,
-            cornerRadius: 28,
-            contentPadding: 0,
-            isDropTargeted: isDropTargeted,
-            isHovered: isHovered,
-            hoverUnitPoint: hoverUnitPoint
-        ) {
-            ZStack {
-                if let unit = hoverUnitPoint {
-                    RadialGradient(
-                        colors: [
-                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.14 : 0.08),
-                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.055 : 0.03),
-                            .clear
-                        ],
-                        center: unit,
-                        startRadius: 10,
-                        endRadius: 260
-                    )
-                    .allowsHitTesting(false)
-                }
-
+        Button(action: action) {
+            LiquidGlassSurfaceCard(
+                tint: kind.liquidGlassTint,
+                secondaryTint: kind.secondaryGlassTint,
+                cornerRadius: 28,
+                contentPadding: 0,
+                isDropTargeted: isDropTargeted,
+                isHovered: isHovered,
+                hoverUnitPoint: hoverUnitPoint,
+                tracksPointerCatchlight: false
+            ) {
                 VStack(spacing: 22) {
                     MorphingLensHeroEmblem(
                         primaryTint: kind.liquidGlassTint,
@@ -112,23 +99,35 @@ struct DropFileView: View {
                         .padding(.top, 4)
                 }
                 .padding(.horizontal, 36)
-                .padding(.vertical, 44)
+                .padding(.vertical, 40)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: fileDropAreaHeight)
+                .frame(height: fileDropAreaHeight)
+                .overlay {
+                    if let unit = hoverUnitPoint {
+                        RadialGradient(
+                            colors: [
+                                kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.16 : 0.09),
+                                kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.07 : 0.035),
+                                .clear
+                            ],
+                            center: unit,
+                            startRadius: 10,
+                            endRadius: 270
+                        )
+                        .allowsHitTesting(false)
+                    }
+                }
             }
-            .onGeometryChange(for: CGSize.self) { proxy in
-                proxy.size
-            } action: { newSize in
+            .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.016 : (isHovered ? 1.01 : 1.0)))
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.0, pressedScale: 0.986))
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            if abs(newSize.width - cardSize.width) > 1 || abs(newSize.height - cardSize.height) > 1 {
                 cardSize = newSize
             }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .onTapGesture(perform: action)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(Text("Click to browse for files to convert."))
-        .accessibilityAction {
-            action()
         }
         .onContinuousHover(coordinateSpace: .local) { phase in
             switch phase {
@@ -137,7 +136,7 @@ struct DropFileView: View {
                 hoverLocation = location
             case .ended:
                 setPointingCursor(false)
-                withAnimation(.easeOut(duration: 0.28)) {
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
                     hoverLocation = nil
                 }
             }
@@ -146,8 +145,9 @@ struct DropFileView: View {
             setPointingCursor(false)
             hoverLocation = nil
         }
-        .scaleEffect(isDropTargeted ? 1.008 : 1.0)
-        .animation(.spring(response: 0.34, dampingFraction: 0.74), value: isDropTargeted)
-        .animation(.easeOut(duration: 0.16), value: isHovered)
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76), value: isDropTargeted)
+        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.78), value: isHovered)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("Click to browse for files to convert."))
     }
 }

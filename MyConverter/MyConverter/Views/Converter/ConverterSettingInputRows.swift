@@ -49,6 +49,8 @@ struct OutputFolderSelectionRow: View {
     let onChoose: () -> Void
 
     @Environment(\.converterSettingMetrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -60,10 +62,12 @@ struct OutputFolderSelectionRow: View {
                 Text(pathText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(.easeOut(duration: 0.18), value: pathText)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text("Output Folder"))
             .accessibilityValue(Text(pathText))
@@ -73,9 +77,28 @@ struct OutputFolderSelectionRow: View {
         .padding(.horizontal, metrics.rowHorizontalPadding)
         .padding(.vertical, metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if isHovered && !isDisabled {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(
+                        colorScheme == .dark
+                            ? Color.white.opacity(0.045)
+                            : Color.black.opacity(0.03)
+                    )
+                    .padding(.horizontal, -6)
+                    .padding(.vertical, 2)
+            }
+        }
         .overlay(alignment: .bottom) {
             LiquidGlassHairlineDivider()
         }
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        #endif
         .disabled(isDisabled)
         .opacity(isDisabled ? 0.65 : 1)
     }

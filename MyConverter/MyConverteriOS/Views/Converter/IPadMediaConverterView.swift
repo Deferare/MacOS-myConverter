@@ -75,8 +75,8 @@ struct IPadMediaConverterView: View {
             return .zero
         }
         return CGSize(
-            width: (unit.x - 0.5) * 14,
-            height: (unit.y - 0.5) * 10
+            width: (unit.x - 0.5) * 18,
+            height: (unit.y - 0.5) * 12
         )
     }
 
@@ -98,6 +98,7 @@ struct IPadMediaConverterView: View {
                         minHeight: max(isCompactLayout ? 360 : 420, containerSize.height - (isCompactLayout ? 72 : 84)),
                         alignment: .center
                     )
+                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 } else if usesTwoColumnLayout {
                     HStack(alignment: .top, spacing: 18) {
                         filesSection
@@ -107,18 +108,22 @@ struct IPadMediaConverterView: View {
                             .frame(width: 376)
                     }
                     .frame(maxWidth: 1200)
+                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 } else {
                     VStack(spacing: 16) {
                         filesSection
                         settingsSection
                     }
                     .frame(maxWidth: 840)
+                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 }
             }
             .padding(.horizontal, contentHorizontalPadding)
             .padding(.top, isCompactLayout ? 8 : 12)
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity)
+            .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.84), value: renderState.selectedFileListState.selectedURLs.isEmpty)
+            .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84), value: usesTwoColumnLayout)
         }
         .onGeometryChange(for: CGSize.self) { proxy in
             proxy.size
@@ -214,14 +219,51 @@ struct IPadMediaConverterView: View {
             contentPadding: 0,
             isDropTargeted: isDropTargeted,
             isHovered: isEmptyCardHovered,
-            hoverUnitPoint: emptyCardHoverUnitPoint
+            hoverUnitPoint: emptyCardHoverUnitPoint,
+            tracksPointerCatchlight: false
         ) {
-            ZStack {
+            VStack(spacing: isCompactLayout ? 20 : 22) {
+                importSourceControl {
+                    IPadImportTriggerCircle(
+                        kind: kind,
+                        isDropTargeted: isDropTargeted,
+                        isHovered: isEmptyCardHovered,
+                        pointerParallax: emptyCardPointerParallax,
+                        scale: isCompactLayout ? 0.98 : 1.08
+                    )
+                }
+                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.95))
+                .accessibilityLabel(Text("Add Files"))
+                .accessibilityHint(Text("Choose media files to import."))
+
+                VStack(spacing: 6) {
+                    Text(titleKey)
+                        .font((isCompactLayout ? Font.headline : Font.title3).weight(.semibold))
+                        .foregroundStyle(.primary)
+
+                    Text(subtitleKey)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 12)
+
+                Text(supportedFormatsSummary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.tertiary)
+                    .tracking(0.35)
+                    .padding(.top, 4)
+            }
+            .padding(.horizontal, isCompactLayout ? 24 : 36)
+            .padding(.vertical, isCompactLayout ? 36 : 44)
+            .frame(maxWidth: .infinity)
+            .frame(height: isCompactLayout ? 344 : 400)
+            .overlay {
                 if let unit = emptyCardHoverUnitPoint {
                     RadialGradient(
                         colors: [
-                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.14 : 0.08),
-                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.055 : 0.03),
+                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.16 : 0.09),
+                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.065 : 0.035),
                             .clear
                         ],
                         center: unit,
@@ -230,47 +272,13 @@ struct IPadMediaConverterView: View {
                     )
                     .allowsHitTesting(false)
                 }
-
-                VStack(spacing: isCompactLayout ? 20 : 22) {
-                    importSourceControl {
-                        IPadImportTriggerCircle(
-                            kind: kind,
-                            isDropTargeted: isDropTargeted,
-                            isHovered: isEmptyCardHovered,
-                            pointerParallax: emptyCardPointerParallax,
-                            scale: isCompactLayout ? 0.98 : 1.08
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Add Files"))
-                    .accessibilityHint(Text("Choose media files to import."))
-
-                    VStack(spacing: 6) {
-                        Text(titleKey)
-                            .font((isCompactLayout ? Font.headline : Font.title3).weight(.semibold))
-                            .foregroundStyle(.primary)
-
-                        Text(subtitleKey)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.horizontal, 12)
-
-                    Text(supportedFormatsSummary)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.tertiary)
-                        .tracking(0.35)
-                        .padding(.top, 4)
-                }
-                .padding(.horizontal, isCompactLayout ? 24 : 36)
-                .padding(.vertical, isCompactLayout ? 40 : 48)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: isCompactLayout ? 336 : 396)
             }
-            .onGeometryChange(for: CGSize.self) { proxy in
-                proxy.size
-            } action: { newSize in
+        }
+        .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.016 : (isEmptyCardHovered ? 1.01 : 1.0)))
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            if abs(newSize.width - emptyCardSize.width) > 1 || abs(newSize.height - emptyCardSize.height) > 1 {
                 emptyCardSize = newSize
             }
         }
@@ -279,7 +287,7 @@ struct IPadMediaConverterView: View {
             case let .active(location):
                 emptyCardHoverLocation = location
             case .ended:
-                withAnimation(.easeOut(duration: 0.28)) {
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
                     emptyCardHoverLocation = nil
                 }
             }
@@ -293,8 +301,8 @@ struct IPadMediaConverterView: View {
             }
             isDropTargeted = targeted
         }
-        .animation(.spring(response: 0.34, dampingFraction: 0.76), value: isDropTargeted)
-        .animation(.easeOut(duration: 0.16), value: isEmptyCardHovered)
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76), value: isDropTargeted)
+        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.78), value: isEmptyCardHovered)
     }
 
     private func importSourceControl<Label: View>(
@@ -346,6 +354,8 @@ struct IPadMediaConverterView: View {
                 .padding(.vertical, 6)
             }
         }
+        .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.008 : 1.0))
+        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.78), value: isDropTargeted)
         .dropDestination(for: IPadPhotoLibraryImporter.ImportedMediaFile.self) { items, _ in
             handleDroppedItems(items)
         } isTargeted: { targeted in

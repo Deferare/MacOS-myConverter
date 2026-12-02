@@ -14,8 +14,8 @@ enum LiquidGlassBrandPalette {
 
     static let lightCanvasTop = Color(red: 0.968, green: 0.978, blue: 0.996)
     static let lightCanvasBottom = Color(red: 0.916, green: 0.938, blue: 0.978)
-    static let darkCanvasTop = Color(red: 0.052, green: 0.064, blue: 0.090)
-    static let darkCanvasBottom = Color(red: 0.030, green: 0.040, blue: 0.060)
+    static let darkCanvasTop = Color(red: 0.048, green: 0.062, blue: 0.092)
+    static let darkCanvasBottom = Color(red: 0.026, green: 0.036, blue: 0.058)
 
     static let inputGradient = LinearGradient(
         colors: [cobaltTop, cobaltBottom],
@@ -30,13 +30,15 @@ enum LiquidGlassBrandPalette {
     )
 }
 
-/// GPU-friendly optical backdrop with soft Cobalt/Teal caustics that real translucent glass catches.
+/// GPU-friendly optical backdrop with soft Cobalt/Teal caustics that cross-fade smoothly across tabs.
+/// Includes a gentle central refraction glow so centered glass cards on both macOS and iPadOS catch rich color.
 struct LiquidGlassCanvasBackdrop: View, Equatable {
     let primaryTint: Color
     let secondaryTint: Color
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         primaryTint: Color = LiquidGlassBrandPalette.cobaltTop,
@@ -58,6 +60,8 @@ struct LiquidGlassCanvasBackdrop: View, Equatable {
                 causticLayer
             }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.42), value: primaryTint)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.42), value: secondaryTint)
         .ignoresSafeArea()
     }
 
@@ -86,34 +90,50 @@ struct LiquidGlassCanvasBackdrop: View, Equatable {
             let isDark = colorScheme == .dark
 
             ZStack {
+                // Upper-right primary caustic
                 RadialGradient(
                     colors: [
-                        primaryTint.opacity(isDark ? 0.20 : 0.12),
-                        primaryTint.opacity(isDark ? 0.06 : 0.035),
+                        primaryTint.opacity(isDark ? 0.24 : 0.14),
+                        primaryTint.opacity(isDark ? 0.08 : 0.045),
                         .clear
                     ],
-                    center: UnitPoint(x: 0.84, y: 0.10),
+                    center: UnitPoint(x: 0.82, y: 0.12),
                     startRadius: maxDimension * 0.02,
-                    endRadius: maxDimension * 0.60
+                    endRadius: maxDimension * 0.62
                 )
 
+                // Lower-left secondary caustic
                 RadialGradient(
                     colors: [
-                        secondaryTint.opacity(isDark ? 0.16 : 0.10),
-                        secondaryTint.opacity(isDark ? 0.045 : 0.025),
+                        secondaryTint.opacity(isDark ? 0.19 : 0.12),
+                        secondaryTint.opacity(isDark ? 0.06 : 0.035),
                         .clear
                     ],
-                    center: UnitPoint(x: 0.14, y: 0.88),
+                    center: UnitPoint(x: 0.16, y: 0.86),
                     startRadius: maxDimension * 0.02,
-                    endRadius: maxDimension * 0.56
+                    endRadius: maxDimension * 0.58
+                )
+
+                // Subtle central refractive wash so centered glass cards feel luminous on large iPad/Mac canvases
+                RadialGradient(
+                    colors: [
+                        primaryTint.opacity(isDark ? 0.10 : 0.06),
+                        secondaryTint.opacity(isDark ? 0.06 : 0.035),
+                        .clear
+                    ],
+                    center: UnitPoint(x: 0.50, y: 0.46),
+                    startRadius: maxDimension * 0.01,
+                    endRadius: maxDimension * 0.48
                 )
             }
         }
     }
 }
 
-/// True translucent Liquid Glass content surface with optical top-edge specular bevel
-/// and optional interactive pointer-tracking rim highlight.
+/// True translucent Liquid Glass content surface calibrated per platform:
+/// - macOS uses vibrant `.ultraThinMaterial` paired with crisp specular rim highlights.
+/// - iOS/iPadOS avoids UIKit's muddy desaturated gray material fog by rendering a pure,
+///   luminous crystal-glass tint layer that lets the Cobalt/Teal optical canvas breathe cleanly.
 struct LiquidGlassSurfaceCard<Content: View>: View {
     let tint: Color
     let secondaryTint: Color
@@ -122,10 +142,14 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
     let isDropTargeted: Bool
     let isHovered: Bool
     let hoverUnitPoint: UnitPoint?
+    let tracksPointerCatchlight: Bool
     let content: Content
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var internalHoverLocation: CGPoint?
+    @State private var internalCardSize: CGSize = .zero
 
     init(
         tint: Color = LiquidGlassBrandPalette.cobaltTop,
@@ -135,6 +159,7 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
         isDropTargeted: Bool = false,
         isHovered: Bool = false,
         hoverUnitPoint: UnitPoint? = nil,
+        tracksPointerCatchlight: Bool = true,
         @ViewBuilder content: () -> Content
     ) {
         self.tint = tint
@@ -144,7 +169,33 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
         self.isDropTargeted = isDropTargeted
         self.isHovered = isHovered
         self.hoverUnitPoint = hoverUnitPoint
+        self.tracksPointerCatchlight = tracksPointerCatchlight
         self.content = content()
+    }
+
+    private var effectiveHoverUnitPoint: UnitPoint? {
+        if let hoverUnitPoint {
+            return hoverUnitPoint
+        }
+        guard tracksPointerCatchlight,
+              !reduceMotion,
+              let loc = internalHoverLocation,
+              internalCardSize.width > 0,
+              internalCardSize.height > 0 else {
+            return nil
+        }
+        return UnitPoint(
+            x: min(max(loc.x / internalCardSize.width, 0), 1),
+            y: min(max(loc.y / internalCardSize.height, 0), 1)
+        )
+    }
+
+    private var effectiveIsHovered: Bool {
+        isHovered || (tracksPointerCatchlight && internalHoverLocation != nil)
+    }
+
+    private var usesProminentRimGlint: Bool {
+        hoverUnitPoint != nil
     }
 
     var body: some View {
@@ -166,6 +217,25 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
                 x: 0,
                 y: isDropTargeted ? 10 : 6
             )
+            .onGeometryChange(for: CGSize.self) { proxy in
+                proxy.size
+            } action: { newSize in
+                guard tracksPointerCatchlight, hoverUnitPoint == nil else { return }
+                if abs(newSize.width - internalCardSize.width) > 1 || abs(newSize.height - internalCardSize.height) > 1 {
+                    internalCardSize = newSize
+                }
+            }
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                guard tracksPointerCatchlight, hoverUnitPoint == nil, !reduceMotion else { return }
+                switch phase {
+                case let .active(location):
+                    internalHoverLocation = location
+                case .ended:
+                    withAnimation(.easeOut(duration: 0.28)) {
+                        internalHoverLocation = nil
+                    }
+                }
+            }
     }
 
     @ViewBuilder
@@ -177,19 +247,19 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
             shape.fill(Color(uiColor: .secondarySystemGroupedBackground))
             #endif
         } else {
+            #if os(macOS)
             ZStack {
                 shape.fill(.ultraThinMaterial)
 
-                // Optical top-down frost sheen
                 shape.fill(
                     LinearGradient(
                         colors: colorScheme == .dark
                             ? [
-                                Color.white.opacity(isDropTargeted ? 0.085 : (isHovered ? 0.068 : 0.055)),
+                                Color.white.opacity(isDropTargeted ? 0.075 : 0.052),
                                 Color.white.opacity(0.012)
                             ]
                             : [
-                                Color.white.opacity(isDropTargeted ? 0.72 : (isHovered ? 0.64 : 0.56)),
+                                Color.white.opacity(isDropTargeted ? 0.72 : (isHovered ? 0.66 : 0.58)),
                                 Color.white.opacity(0.28)
                             ],
                         startPoint: .top,
@@ -197,12 +267,12 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
                     )
                 )
 
-                if isDropTargeted {
+                if isDropTargeted || isHovered {
                     shape.fill(
                         LinearGradient(
                             colors: [
-                                tint.opacity(colorScheme == .dark ? 0.14 : 0.08),
-                                secondaryTint.opacity(colorScheme == .dark ? 0.09 : 0.05)
+                                tint.opacity(isDropTargeted ? (colorScheme == .dark ? 0.16 : 0.09) : (colorScheme == .dark ? 0.07 : 0.04)),
+                                secondaryTint.opacity(isDropTargeted ? (colorScheme == .dark ? 0.10 : 0.055) : (colorScheme == .dark ? 0.04 : 0.02))
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -210,6 +280,51 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
                     )
                 }
             }
+            #else
+            // Pure optical crystal translucency on iOS/iPadOS — avoids UIKit's gray-veiled blur fog
+            ZStack {
+                shape.fill(
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [
+                                Color(red: 0.11, green: 0.15, blue: 0.23).opacity(isDropTargeted ? 0.54 : (isHovered ? 0.46 : 0.38)),
+                                Color(red: 0.06, green: 0.09, blue: 0.15).opacity(isDropTargeted ? 0.46 : 0.32)
+                            ]
+                            : [
+                                Color.white.opacity(isDropTargeted ? 0.84 : (isHovered ? 0.78 : 0.70)),
+                                Color.white.opacity(isDropTargeted ? 0.68 : 0.52)
+                            ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+                // Subtle Cobalt/Teal chromatic glass depth matching macOS vibrancy
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            tint.opacity(isDropTargeted ? (colorScheme == .dark ? 0.18 : 0.11) : (colorScheme == .dark ? 0.085 : 0.045)),
+                            secondaryTint.opacity(isDropTargeted ? (colorScheme == .dark ? 0.12 : 0.07) : (colorScheme == .dark ? 0.045 : 0.025)),
+                            .clear
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+                // Crisp top-down glass sheen
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(colorScheme == .dark ? 0.09 : 0.42),
+                            .clear
+                        ],
+                        startPoint: .top,
+                        endPoint: .center
+                    )
+                )
+            }
+            #endif
         }
     }
 
@@ -226,19 +341,18 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
                     lineWidth: 1.75
                 )
             } else {
-                // Crisp Liquid Glass top-leading specular bevel fading softly toward bottom
                 shape.strokeBorder(
                     LinearGradient(
                         colors: colorScheme == .dark
                             ? [
-                                Color.white.opacity(0.22),
-                                Color.white.opacity(0.07),
-                                Color.white.opacity(0.03)
+                                Color.white.opacity(0.24),
+                                tint.opacity(0.14),
+                                Color.white.opacity(0.05)
                             ]
                             : [
-                                Color.white.opacity(0.95),
-                                Color.white.opacity(0.42),
-                                Color.black.opacity(0.06)
+                                Color.white.opacity(0.96),
+                                Color.white.opacity(0.50),
+                                tint.opacity(0.14)
                             ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -246,20 +360,26 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
                     lineWidth: 1
                 )
 
-                // Interactive specular edge glint tracking pointer position on hover
-                if let hoverUnitPoint, isHovered {
+                if let unit = effectiveHoverUnitPoint, effectiveIsHovered {
+                    let whiteStrength: Double = usesProminentRimGlint
+                        ? (colorScheme == .dark ? 0.52 : 0.95)
+                        : (colorScheme == .dark ? 0.28 : 0.75)
+                    let tintStrength: Double = usesProminentRimGlint
+                        ? (colorScheme == .dark ? 0.42 : 0.36)
+                        : (colorScheme == .dark ? 0.20 : 0.20)
+
                     shape.strokeBorder(
                         RadialGradient(
                             colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.48 : 0.95),
-                                tint.opacity(colorScheme == .dark ? 0.38 : 0.34),
+                                Color.white.opacity(whiteStrength),
+                                tint.opacity(tintStrength),
                                 .clear
                             ],
-                            center: hoverUnitPoint,
+                            center: unit,
                             startRadius: 4,
-                            endRadius: 210
+                            endRadius: usesProminentRimGlint ? 210 : 170
                         ),
-                        lineWidth: 1.25
+                        lineWidth: usesProminentRimGlint ? 1.25 : 1.0
                     )
                 }
             }
@@ -268,9 +388,46 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
 
     private var shadowColor: Color {
         if isDropTargeted {
-            return tint.opacity(colorScheme == .dark ? 0.24 : 0.15)
+            return tint.opacity(colorScheme == .dark ? 0.28 : 0.16)
         }
         return Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05)
+    }
+}
+
+/// Tactile press-scale button style shared across macOS, iPhone, and iPad glass controls.
+struct TactileGlassButtonStyle: ButtonStyle {
+    var hoverScale: CGFloat = 1.035
+    var pressedScale: CGFloat = 0.94
+
+    func makeBody(configuration: Configuration) -> some View {
+        TactileGlassButtonBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            hoverScale: hoverScale,
+            pressedScale: pressedScale
+        )
+    }
+}
+
+private struct TactileGlassButtonBody<Label: View>: View {
+    let label: Label
+    let isPressed: Bool
+    let hoverScale: CGFloat
+    let pressedScale: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        label
+            .scaleEffect(reduceMotion ? 1.0 : (isPressed ? pressedScale : (isHovered ? hoverScale : 1.0)))
+            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.72), value: isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.76), value: isHovered)
+            #if os(macOS)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+            #endif
     }
 }
 
@@ -312,8 +469,8 @@ struct LiquidGlassControlSurface: View {
             return AnyShapeStyle(
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(isDisabled ? 0.03 : (isHighlighted ? 0.14 : 0.095)),
-                        Color.white.opacity(isDisabled ? 0.02 : (isHighlighted ? 0.08 : 0.055))
+                        Color.white.opacity(isDisabled ? 0.03 : (isHighlighted ? 0.15 : 0.095)),
+                        Color.white.opacity(isDisabled ? 0.02 : (isHighlighted ? 0.09 : 0.055))
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -324,7 +481,7 @@ struct LiquidGlassControlSurface: View {
             LinearGradient(
                 colors: [
                     Color.white.opacity(isDisabled ? 0.45 : (isHighlighted ? 0.98 : 0.88)),
-                    Color.white.opacity(isDisabled ? 0.35 : (isHighlighted ? 0.88 : 0.72))
+                    Color.white.opacity(isDisabled ? 0.35 : (isHighlighted ? 0.90 : 0.72))
                 ],
                 startPoint: .top,
                 endPoint: .bottom

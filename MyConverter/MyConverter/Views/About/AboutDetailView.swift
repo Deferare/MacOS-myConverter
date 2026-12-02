@@ -3,40 +3,30 @@ import SwiftUI
 
 struct AboutDetailView: View {
     @State private var isShowingOpenSourceLicenses = false
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ZStack {
-            LiquidGlassCanvasBackdrop(
-                primaryTint: LiquidGlassBrandPalette.cobaltTop,
-                secondaryTint: LiquidGlassBrandPalette.tealTop
-            )
-            .equatable()
+        ScrollView(.vertical, showsIndicators: true) {
+            VStack(spacing: 16) {
+                aboutHeroCard
 
-            ScrollView(.vertical, showsIndicators: true) {
-                VStack(spacing: 16) {
-                    aboutHeroCard
+                AboutInfoSection(
+                    onOpenLicenses: {
+                        isShowingOpenSourceLicenses = true
+                    }
+                )
 
-                    AboutInfoSection(
-                        onOpenLicenses: {
-                            isShowingOpenSourceLicenses = true
-                        }
-                    )
-
-                    Text("Built with SwiftUI & FFmpeg")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .padding(.top, 6)
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .padding(.bottom, 28)
-                .frame(maxWidth: 780)
-                .frame(maxWidth: .infinity)
+                Text("Built with SwiftUI & FFmpeg")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 6)
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 28)
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
         }
         .navigationTitle("About")
-        .backgroundExtensionEffect()
         .sheet(isPresented: $isShowingOpenSourceLicenses) {
             OpenSourceLicensesSheet(
                 isPresented: $isShowingOpenSourceLicenses
@@ -63,32 +53,15 @@ struct AboutDetailView: View {
     }
 
     private var heroIcon: some View {
-        Group {
+        InteractiveAboutAppIcon(size: 100) {
             if let image = NSImage(named: "AppIcon") {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
             } else {
                 MorphingLensAppMark(size: 100)
             }
         }
-        .frame(width: 100, height: 100)
-        .background {
-            HStack(spacing: -12) {
-                Circle()
-                    .fill(LiquidGlassBrandPalette.cobaltTop.opacity(colorScheme == .dark ? 0.24 : 0.12))
-                    .frame(width: 62, height: 62)
-                    .blur(radius: 20)
-
-                Circle()
-                    .fill(LiquidGlassBrandPalette.tealTop.opacity(colorScheme == .dark ? 0.22 : 0.12))
-                    .frame(width: 62, height: 62)
-                    .blur(radius: 20)
-            }
-        }
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.10), radius: 14, y: 7)
-        .accessibilityHidden(true)
     }
 
     private var heroDetails: some View {

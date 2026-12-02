@@ -8,9 +8,11 @@ struct IPadFileRow: View {
     let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let thumbnailProvider: any ThumbnailProvider
     var showsDivider: Bool = false
+    var isBeingDragged: Bool = false
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var layoutMetrics: IPadFileRowStyle.LayoutMetrics {
         IPadFileRowStyle.metrics(isCompact: horizontalSizeClass == .compact)
@@ -90,7 +92,11 @@ struct IPadFileRow: View {
                     .padding(.trailing, layoutMetrics.rowHorizontalPadding)
             }
         }
+        .opacity(isBeingDragged ? 0.45 : 1.0)
+        .scaleEffect(reduceMotion ? 1.0 : (isBeingDragged ? 0.985 : 1.0))
         .animation(.spring(response: 0.24, dampingFraction: 0.86), value: rowStatus.showsProgressBar)
+        .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.80), value: isBeingDragged)
+        .sensoryFeedback(.success, trigger: rowStatus.isCompleted)
     }
 }
 #endif

@@ -39,6 +39,8 @@ struct ConverterSettingRow<Control: View>: View {
     let control: Control
     let showsDivider: Bool
     @Environment(\.converterSettingMetrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered = false
 
     init(
         _ title: LocalizedStringKey,
@@ -69,11 +71,30 @@ struct ConverterSettingRow<Control: View>: View {
         .padding(.horizontal, metrics.rowHorizontalPadding)
         .padding(.vertical, metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if isHovered {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(
+                        colorScheme == .dark
+                            ? Color.white.opacity(0.045)
+                            : Color.black.opacity(0.03)
+                    )
+                    .padding(.horizontal, -6)
+                    .padding(.vertical, 2)
+            }
+        }
         .overlay(alignment: .bottom) {
             if showsDivider {
                 ConverterRowDivider()
             }
         }
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        #endif
     }
 
     private var titleLabel: some View {

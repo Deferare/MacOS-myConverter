@@ -5,16 +5,11 @@ struct IPadAboutHeroSection: View {
     let appVersionText: String
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.colorScheme) private var colorScheme
 
     private var iconSize: CGFloat {
         horizontalSizeClass == .compact
             ? IPadAboutThemeMetrics.compactHeroIconSize
             : IPadAboutThemeMetrics.heroIconSize
-    }
-
-    private var iconCornerRadius: CGFloat {
-        iconSize * 0.225
     }
 
     var body: some View {
@@ -35,36 +30,15 @@ struct IPadAboutHeroSection: View {
     }
 
     private var heroIcon: some View {
-        Group {
+        InteractiveAboutAppIcon(size: iconSize) {
             if let appIconImage = IOSAppIconProvider.primaryIconImage() {
                 Image(uiImage: appIconImage)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: iconCornerRadius, style: .continuous)
-                            .strokeBorder(.white.opacity(colorScheme == .dark ? 0.14 : 0.80), lineWidth: 1)
-                    )
             } else {
                 MorphingLensAppMark(size: iconSize)
             }
         }
-        .frame(width: iconSize, height: iconSize)
-        .background {
-            HStack(spacing: -12) {
-                Circle()
-                    .fill(LiquidGlassBrandPalette.cobaltTop.opacity(colorScheme == .dark ? 0.24 : 0.12))
-                    .frame(width: iconSize * 0.62, height: iconSize * 0.62)
-                    .blur(radius: 20)
-
-                Circle()
-                    .fill(LiquidGlassBrandPalette.tealTop.opacity(colorScheme == .dark ? 0.22 : 0.12))
-                    .frame(width: iconSize * 0.62, height: iconSize * 0.62)
-                    .blur(radius: 20)
-            }
-        }
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.10), radius: 14, y: 7)
-        .accessibilityHidden(true)
     }
 
     private var heroDetails: some View {

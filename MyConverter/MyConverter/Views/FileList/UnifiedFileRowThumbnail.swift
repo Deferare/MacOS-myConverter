@@ -9,8 +9,10 @@ struct UnifiedFileRowThumbnailView: View {
     let size: CGSize
     let cornerRadius: CGFloat
     let borderOpacity: CGFloat
+    var isHovered: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var thumbnailImage: NSImage?
 
     init(
@@ -18,13 +20,15 @@ struct UnifiedFileRowThumbnailView: View {
         sourceURL: URL,
         size: CGSize,
         cornerRadius: CGFloat,
-        borderOpacity: CGFloat
+        borderOpacity: CGFloat,
+        isHovered: Bool = false
     ) {
         self.kind = kind
         self.sourceURL = sourceURL
         self.size = size
         self.cornerRadius = cornerRadius
         self.borderOpacity = borderOpacity
+        self.isHovered = isHovered
         _thumbnailImage = State(
             initialValue: UnifiedFileThumbnailFallback.cachedThumbnail(for: sourceURL, size: size)
                 ?? UnifiedFileThumbnailFallback.cachedFallbackIcon(for: sourceURL, size: size)
@@ -33,7 +37,7 @@ struct UnifiedFileRowThumbnailView: View {
 
     private var strokeColor: Color {
         colorScheme == .dark
-            ? .white.opacity(borderOpacity)
+            ? .white.opacity(isHovered ? borderOpacity * 1.5 : borderOpacity)
             : .black.opacity(borderOpacity * 0.75)
     }
 
@@ -43,10 +47,15 @@ struct UnifiedFileRowThumbnailView: View {
                 Image(nsImage: thumbnailImage)
                     .resizable()
                     .scaledToFill()
+                    .scaleEffect(reduceMotion ? 1.0 : (isHovered ? 1.04 : 1.0))
+                    .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.78), value: isHovered)
+                    .transition(.opacity)
             } else {
                 placeholderThumbnail
+                    .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.20), value: thumbnailImage != nil)
         .frame(width: size.width, height: size.height)
         .clipShape(
             RoundedRectangle(

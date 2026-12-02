@@ -41,6 +41,7 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
     let inputArea: (_ usesTwoColumnLayout: Bool) -> InputArea
     let formSections: FormSections
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var containerSize: CGSize = .zero
 
     private var usesTwoColumnLayout: Bool {
@@ -110,6 +111,8 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
             .padding(.top, 12)
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity)
+            .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.84), value: screenState.showsSettings)
+            .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84), value: usesTwoColumnLayout)
         }
         .onGeometryChange(for: CGSize.self) { proxy in
             proxy.size

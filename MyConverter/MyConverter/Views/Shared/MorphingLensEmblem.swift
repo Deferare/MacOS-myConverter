@@ -179,6 +179,24 @@ struct MorphingLensHeroEmblem: View {
             }
             .offset(plateOffset)
 
+            // Subtle concentric optical aperture halo blooming on hover / drag-over
+            Capsule(style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            primaryTint.opacity(colorScheme == .dark ? 0.55 : 0.42),
+                            secondaryTint.opacity(colorScheme == .dark ? 0.55 : 0.42)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.25
+                )
+                .frame(width: 48 * scale, height: 102 * scale)
+                .scaleEffect(isDropTargeted ? 1.22 : (isHovered ? 1.14 : 0.88))
+                .opacity(isDropTargeted ? 0.72 : (isHovered ? 0.45 : 0))
+                .offset(lensOffset)
+
             // Front layer: Floating Central Refractive Liquid Glass Lens Capsule
             ZStack {
                 Image(systemName: isDropTargeted ? "arrow.down" : "plus")
@@ -225,42 +243,72 @@ struct MorphingLensHeroEmblem: View {
 }
 
 /// Compact inline Morphing Lens connector bridging Input Count -> Output Format.
+/// Plays a serene refractive breathing pulse while conversion is active.
 struct MorphingLensMiniBridge: View {
     let primaryTint: Color
     let secondaryTint: Color
     let isConverting: Bool
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPulsing = false
 
     var body: some View {
+        let activePulse = isConverting && !reduceMotion && isPulsing
+
         HStack(spacing: 3) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(primaryTint.opacity(0.85))
+                .fill(primaryTint.opacity(activePulse ? 1.0 : 0.78))
                 .frame(width: 7, height: 9)
+                .scaleEffect(activePulse ? 1.06 : 0.96)
 
             Capsule(style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: colorScheme == .dark
-                            ? [Color.white.opacity(0.48), Color.white.opacity(0.18)]
-                            : [Color.white.opacity(0.95), Color(red: 0.86, green: 0.93, blue: 1.0).opacity(0.85)],
+                            ? [Color.white.opacity(activePulse ? 0.68 : 0.44), Color.white.opacity(0.18)]
+                            : [Color.white.opacity(0.98), Color(red: 0.86, green: 0.93, blue: 1.0).opacity(0.85)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 .overlay {
                     Capsule(style: .continuous)
-                        .strokeBorder(.white.opacity(colorScheme == .dark ? 0.48 : 0.85), lineWidth: 0.75)
+                        .strokeBorder(.white.opacity(colorScheme == .dark ? (activePulse ? 0.72 : 0.45) : 0.88), lineWidth: 0.75)
                 }
                 .frame(width: 5, height: 14)
-                .shadow(color: primaryTint.opacity(isConverting ? 0.5 : 0.12), radius: isConverting ? 4 : 1.5)
+                .shadow(
+                    color: (activePulse ? secondaryTint : primaryTint).opacity(isConverting ? (activePulse ? 0.72 : 0.35) : 0.12),
+                    radius: isConverting ? (activePulse ? 6 : 3) : 1.5
+                )
+                .scaleEffect(y: activePulse ? 1.08 : 1.0)
 
             Circle()
-                .fill(secondaryTint.opacity(0.88))
+                .fill(secondaryTint.opacity(activePulse ? 1.0 : 0.82))
                 .frame(width: 8, height: 8)
+                .scaleEffect(activePulse ? 1.12 : 0.96)
         }
         .padding(.horizontal, 3)
+        .onAppear {
+            updatePulseState()
+        }
+        .onChange(of: isConverting) { _, _ in
+            updatePulseState()
+        }
         .accessibilityHidden(true)
+    }
+
+    private func updatePulseState() {
+        guard isConverting, !reduceMotion else {
+            withAnimation(.easeOut(duration: 0.25)) {
+                isPulsing = false
+            }
+            return
+        }
+        isPulsing = false
+        withAnimation(.easeInOut(duration: 1.15).repeatForever(autoreverses: true)) {
+            isPulsing = true
+        }
     }
 }
 
