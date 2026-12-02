@@ -1,3 +1,6 @@
+#if os(iOS)
+import AVFoundation
+#endif
 import Foundation
 
 extension VideoConversionEngine {
@@ -120,13 +123,7 @@ extension VideoConversionEngine {
                 throw ConversionError.ffmpegFailed(-1, "No supported audio encoder found for selected format.")
             }
 
-            let allowsAutoVideoStreamCopy = outputSettings.prefersStreamCopy
-                || (outputSettings.videoCodecCandidates.isEmpty
-                    && outputSettings.resolution == nil
-                    && outputSettings.frameRate == nil
-                    && outputSettings.videoBitRateKbps == nil
-                    && (outputSettings.videoQuality == .best || outputSettings.videoQuality == .high)
-                    && !outputSettings.containerFormat.usesGIFPalettePipeline)
+            let allowsAutoVideoStreamCopy = outputSettings.allowsAutoVideoStreamCopy
             let allowsAudioCopy = outputSettings.containerFormat.supportsAudioTrack
                 && outputSettings.audioCodecCandidates.isEmpty
                 && outputSettings.audioChannels == nil
@@ -154,58 +151,150 @@ extension VideoConversionEngine {
 
             #if os(iOS)
             // Bundled iOS FFmpeg-iOS lacks `libzimg`/`zscale` and `libdav1d`.
-            // 1) For HDR -> GIF, tone-map HDR to SDR BT.709 via native AVFoundation first.
+            // 1) For HDR -> GIF or HDR -> SDR-only encoders, tone-map HDR to SDR BT.709 via native AVFoundation first.
             // 2) For AV1 re-encodes, decode AV1 via native iOS hardware AVFoundation first.
+            // Both intermediates are video-only; audio/subtitles/metadata map directly from stagedInputURL.
             var effectiveInputURL = stagedInputURL
             var effectiveSourceMetadata = sourceMetadata
             var intermediateURL: URL?
             var intermediateProgressWeight = 0.0
-            let needsVideoDecode = candidatePairs.first?.video != "copy"
-            let needsHDRGIFIntermediate = outputSettings.containerFormat.usesGIFPalettePipeline
-                && sourceMetadata?.isHDR == true
+            let firstVideoCodec = candidatePairs.first?.video
+            let needsVideoDecode = firstVideoCodec != "copy"
+            let needsHDRSDRIntermediate = sourceMetadata?.isHDR == true
+                && (outputSettings.containerFormat.usesGIFPalettePipeline
+                    || (needsVideoDecode && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(firstVideoCodec)))
             let needsAV1Intermediate = needsVideoDecode
                 && sourceMetadata?.videoCodec?.lowercased() == "av1"
 
-            if needsHDRGIFIntermediate {
-                let stageWeight = 0.4
-                if let transcodedURL = try await transcodeIOSHDRSourceToIntermediateSDR(
-                    inputURL: stagedInputURL,
-                    outputSettings: outputSettings,
-                    inputDurationSeconds: inputDurationSeconds,
-                    onProgress: { progress in
-                        await onProgress(progress * stageWeight)
-                    }
-                ) {
-                    intermediateURL = transcodedURL
-                    intermediateProgressWeight = stageWeight
-                    effectiveInputURL = transcodedURL
-                    effectiveSourceMetadata = await probeSourceStreamMetadata(
-                        runtime: runtime,
-                        inputURL: transcodedURL
-                    ) ?? sourceMetadata
-                }
-            } else if needsAV1Intermediate {
-                let stageWeight = 0.5
-                if let transcodedURL = try await transcodeIOSAV1SourceToIntermediateHEVC(
-                    inputURL: stagedInputURL,
-                    outputSettings: outputSettings,
-                    inputDurationSeconds: inputDurationSeconds,
-                    onProgress: { progress in
-                        await onProgress(progress * stageWeight)
-                    }
-                ) {
-                    intermediateURL = transcodedURL
-                    intermediateProgressWeight = stageWeight
-                    effectiveInputURL = transcodedURL
-                    effectiveSourceMetadata = await probeSourceStreamMetadata(
-                        runtime: runtime,
-                        inputURL: transcodedURL
-                    ) ?? sourceMetadata
-                }
+            func mergeVideoIntermediateMetadata(
+                _ videoMeta: FFmpegSourceStreamMetadata?,
+                original: FFmpegSourceStreamMetadata?
+            ) -> FFmpegSourceStreamMetadata? {
+                guard let videoMeta else { return original }
+                guard let original else { return videoMeta }
+                return FFmpegSourceStreamMetadata(
+                    videoCodec: videoMeta.videoCodec,
+                    audioCodec: original.audioCodec,
+                    audioCodecs: original.audioCodecs,
+                    audioSampleFormat: original.audioSampleFormat,
+                    audioChannelCount: original.audioChannelCount,
+                    audioBitRateKbps: original.audioBitRateKbps,
+                    pixelFormat: videoMeta.pixelFormat,
+                    colorRange: videoMeta.colorRange,
+                    colorSpace: videoMeta.colorSpace,
+                    colorPrimaries: videoMeta.colorPrimaries,
+                    colorTransfer: videoMeta.colorTransfer,
+                    width: videoMeta.width ?? original.width,
+                    height: videoMeta.height ?? original.height,
+                    frameRate: videoMeta.frameRate ?? original.frameRate,
+                    videoBitRateKbps: original.videoBitRateKbps,
+                    rotationDegrees: videoMeta.rotationDegrees
+                )
             }
+
+            var remuxedAVFoundationSourceURL: URL?
             defer {
+                if let remuxedAVFoundationSourceURL {
+                    try? OutputPathUtilities.removeFileIfExists(at: remuxedAVFoundationSourceURL)
+                }
                 if let intermediateURL {
                     try? OutputPathUtilities.removeFileIfExists(at: intermediateURL)
+                }
+            }
+
+            if needsHDRSDRIntermediate {
+                let canStreamCopyHDRIntermediate = !outputSettings.containerFormat.usesGIFPalettePipeline
+                    && firstVideoCodec?.lowercased() == "h264_videotoolbox"
+                    && FFmpegVideoEncodingSupport.canStreamCopyVideo(
+                        sourceCodec: "h264",
+                        toMuxer: resolvedMuxer
+                    )
+                let stageWeight = canStreamCopyHDRIntermediate ? 0.85 : 0.4
+                remuxedAVFoundationSourceURL = await remuxIOSVideoTrackForAVFoundationIfNeeded(
+                    runtime: runtime,
+                    inputURL: stagedInputURL,
+                    sourceMetadata: sourceMetadata
+                )
+                let avFoundationInputURL = remuxedAVFoundationSourceURL ?? stagedInputURL
+                if let transcodedURL = try await transcodeIOSHDRSourceToIntermediateSDR(
+                    inputURL: avFoundationInputURL,
+                    outputSettings: outputSettings,
+                    matchesFinalOutputSettings: canStreamCopyHDRIntermediate,
+                    inputDurationSeconds: inputDurationSeconds,
+                    onProgress: { progress in
+                        await onProgress(progress * stageWeight)
+                    }
+                ) {
+                    intermediateURL = transcodedURL
+                    intermediateProgressWeight = stageWeight
+                    effectiveInputURL = transcodedURL
+                    let probed = await probeSourceStreamMetadata(
+                        runtime: runtime,
+                        inputURL: transcodedURL
+                    )
+                    effectiveSourceMetadata = mergeVideoIntermediateMetadata(probed, original: sourceMetadata)
+                    if canStreamCopyHDRIntermediate {
+                        let copyPairs = effectiveAudioCodecs.map { (video: Optional("copy"), audio: $0) }
+                        candidatePairs.insert(contentsOf: copyPairs, at: 0)
+                    }
+                }
+                if let remuxURL = remuxedAVFoundationSourceURL {
+                    try? OutputPathUtilities.removeFileIfExists(at: remuxURL)
+                    remuxedAVFoundationSourceURL = nil
+                }
+            } else if needsAV1Intermediate {
+                let normalizedTargetCodec = firstVideoCodec?.lowercased()
+                let resolvedAV1IntermediateTarget: (codec: String, canStreamCopy: Bool)
+                if !outputSettings.containerFormat.usesGIFPalettePipeline,
+                   let normalizedTargetCodec {
+                    switch normalizedTargetCodec {
+                    case "h264_videotoolbox" where FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "h264", toMuxer: resolvedMuxer):
+                        resolvedAV1IntermediateTarget = ("h264_videotoolbox", true)
+                    case "hevc_videotoolbox" where FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "hevc", toMuxer: resolvedMuxer):
+                        resolvedAV1IntermediateTarget = ("hevc_videotoolbox", true)
+                    case "prores_videotoolbox" where supportsIOSHardwareProResEncoding()
+                        && FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: "prores", toMuxer: resolvedMuxer):
+                        resolvedAV1IntermediateTarget = ("prores_videotoolbox", true)
+                    default:
+                        resolvedAV1IntermediateTarget = ("hevc_videotoolbox", false)
+                    }
+                } else {
+                    resolvedAV1IntermediateTarget = ("hevc_videotoolbox", false)
+                }
+
+                let stageWeight = resolvedAV1IntermediateTarget.canStreamCopy ? 0.85 : 0.5
+                remuxedAVFoundationSourceURL = await remuxIOSVideoTrackForAVFoundationIfNeeded(
+                    runtime: runtime,
+                    inputURL: stagedInputURL,
+                    sourceMetadata: sourceMetadata
+                )
+                let avFoundationInputURL = remuxedAVFoundationSourceURL ?? stagedInputURL
+                if let transcodedURL = try await transcodeIOSAV1SourceToIntermediate(
+                    inputURL: avFoundationInputURL,
+                    outputSettings: outputSettings,
+                    targetVideoCodec: resolvedAV1IntermediateTarget.codec,
+                    matchesFinalOutputSettings: resolvedAV1IntermediateTarget.canStreamCopy,
+                    inputDurationSeconds: inputDurationSeconds,
+                    onProgress: { progress in
+                        await onProgress(progress * stageWeight)
+                    }
+                ) {
+                    intermediateURL = transcodedURL
+                    intermediateProgressWeight = stageWeight
+                    effectiveInputURL = transcodedURL
+                    let probed = await probeSourceStreamMetadata(
+                        runtime: runtime,
+                        inputURL: transcodedURL
+                    )
+                    effectiveSourceMetadata = mergeVideoIntermediateMetadata(probed, original: sourceMetadata)
+                    if resolvedAV1IntermediateTarget.canStreamCopy {
+                        let copyPairs = effectiveAudioCodecs.map { (video: Optional("copy"), audio: $0) }
+                        candidatePairs.insert(contentsOf: copyPairs, at: 0)
+                    }
+                }
+                if let remuxURL = remuxedAVFoundationSourceURL {
+                    try? OutputPathUtilities.removeFileIfExists(at: remuxURL)
+                    remuxedAVFoundationSourceURL = nil
                 }
             }
             // Bundled FFmpeg-iOS has no software AV1 decoder (libdav1d) and no AV1 VideoToolbox hwaccel.
@@ -216,10 +305,14 @@ extension VideoConversionEngine {
                     "Your platform doesn't support hardware accelerated AV1 decoding."
                 )
             }
+            let secondaryAudioInputURL: URL? = (intermediateURL != nil && !outputSettings.containerFormat.usesGIFPalettePipeline)
+                ? stagedInputURL
+                : nil
             let intermediateWeight = intermediateProgressWeight
             #else
             let effectiveInputURL = stagedInputURL
             let effectiveSourceMetadata = sourceMetadata
+            let secondaryAudioInputURL: URL? = nil
             let intermediateWeight = 0.0
             #endif
 
@@ -261,6 +354,7 @@ extension VideoConversionEngine {
                         audioCodec: audioCodec,
                         availableMuxers: introspection.muxers,
                         sourceMetadata: effectiveSourceMetadata,
+                        secondaryAudioInputURL: secondaryAudioInputURL,
                         inputDurationSeconds: inputDurationSeconds,
                         onProgress: { progress in
                             if intermediateWeight > 0 {
@@ -436,4 +530,64 @@ extension VideoConversionEngine {
         }
         return candidates
     }
+
+    #if os(iOS)
+    /// Losslessly remuxes video-only streams from non-AVFoundation containers (e.g. MKV/WebM/MPEG-TS)
+    /// into a temporary MP4 or MOV so iOS AVFoundation can run hardware AV1 decode or GPU HDR->SDR tone-mapping.
+    nonisolated private static func remuxIOSVideoTrackForAVFoundationIfNeeded(
+        runtime: any FFmpegRuntime,
+        inputURL: URL,
+        sourceMetadata: FFmpegSourceStreamMetadata?
+    ) async -> URL? {
+        guard !Task.isCancelled else { return nil }
+        let asset = AVURLAsset(url: inputURL)
+        if let summary = try? await loadPlayableAssetSummary(asset),
+           summary.tracks.contains(where: { $0.mediaType == .video }) {
+            return nil
+        }
+
+        let sourceCodec = sourceMetadata?.videoCodec?.lowercased()
+        let fileExtension: String
+        let muxer: String
+        var extraVideoArgs: [String] = []
+        if sourceCodec == "av1" {
+            fileExtension = "mp4"
+            muxer = "mp4"
+        } else if FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: sourceCodec, toMuxer: "mov") {
+            fileExtension = "mov"
+            muxer = "mov"
+            if sourceCodec == "hevc" || sourceCodec == "h265" {
+                extraVideoArgs = ["-tag:v", "hvc1"]
+            }
+        } else {
+            return nil
+        }
+
+        let tempURL = OutputPathUtilities.temporaryOutputURL(
+            for: inputURL,
+            fileExtension: fileExtension
+        )
+        let args = [
+            "-y",
+            "-hide_banner",
+            "-loglevel", "error",
+            "-i", inputURL.path(percentEncoded: false),
+            "-map", "0:V:0",
+            "-an",
+            "-sn",
+            "-c:v", "copy"
+        ] + extraVideoArgs + [
+            "-f", muxer,
+            tempURL.path(percentEncoded: false)
+        ]
+
+        guard let result = try? await runtime.runCommand(arguments: args, outputLineHandler: nil),
+              result.terminationStatus == 0,
+              FileManager.default.fileExists(atPath: tempURL.path(percentEncoded: false)) else {
+            try? OutputPathUtilities.removeFileIfExists(at: tempURL)
+            return nil
+        }
+        return tempURL
+    }
+    #endif
 }

@@ -8,7 +8,7 @@ extension ContentViewModel {
     private var defaultSuggestedOutputDirectory: URL {
         #if os(iOS)
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
+            ?? URL.temporaryDirectory
         #else
         FileManager.default.homeDirectoryForCurrentUser
         #endif
@@ -31,20 +31,18 @@ extension ContentViewModel.MediaKind {
         _ handle: OutputDestinationHandle?,
         in viewModel: ContentViewModel
     ) {
+        let previousURL = selectedOutputDirectoryURL(in: viewModel)?.standardizedFileURL
+        let nextURL = handle?.url.standardizedFileURL
         viewModel.securityScopeManager.setOutputDestinationHandle(handle, for: self)
         synchronizeOutputDirectorySecurityScope(for: handle?.accessURL, in: viewModel)
         viewModel[keyPath: outputDirectoryURLKeyPath] = handle?.url
+        if !isConversionBusy(in: viewModel), previousURL != nextURL {
+            resetConversionOutputs(in: viewModel)
+        }
     }
 
     func selectedOutputDirectoryURL(in viewModel: ContentViewModel) -> URL? {
         viewModel[keyPath: outputDirectoryURLKeyPath]
-    }
-
-    func setSelectedOutputDirectoryURL(_ url: URL?, in viewModel: ContentViewModel) {
-        viewModel.securityScopeManager.clearOutputDestinationHandleIfPathChanged(for: self, newURL: url)
-        let accessURL = viewModel.securityScopeManager.outputDestinationHandle(for: self)?.accessURL ?? url
-        synchronizeOutputDirectorySecurityScope(for: accessURL, in: viewModel)
-        viewModel[keyPath: outputDirectoryURLKeyPath] = url?.standardizedFileURL
     }
 
     func hasSelectedOutputDirectory(in viewModel: ContentViewModel) -> Bool {
@@ -53,6 +51,7 @@ extension ContentViewModel.MediaKind {
 
     @discardableResult
     func chooseOutputDirectory(in viewModel: ContentViewModel) async -> Bool {
+        guard !isConversionBusy(in: viewModel) else { return false }
         let snapshot = mediaStateSnapshot(in: viewModel)
         let suggestedDirectory = selectedOutputDirectoryURL(in: viewModel)
             ?? snapshot.selectedSourceURLs.first?.deletingLastPathComponent()
@@ -202,7 +201,7 @@ extension ContentViewModel.MediaKind {
         preferredOutputDirectory: URL?,
         skippedSummaryPrefix: String,
         treatExportCancellationAsCancelled: Bool = false,
-        startState: (URL, Bool) -> Void,
+        startState: (OutputDestinationHandle, Bool) -> Void,
         buildOutputSettings: () throws -> OutputSettings,
         prepareBatchEnvironment: @escaping @Sendable (
             [PreparedSourceConversion],
@@ -230,6 +229,21 @@ extension ContentViewModel.MediaKind {
         onError: (Error) -> Void,
         onSingleSourceCompletion: (() -> Void)? = nil
     ) async {
+        let wasAlreadyPreparing = isPreparingConversion(in: viewModel)
+        if !wasAlreadyPreparing {
+            setPreparingConversion(true, in: viewModel)
+        }
+        defer {
+            if !wasAlreadyPreparing {
+                setPreparingConversion(false, in: viewModel)
+            }
+            #if os(iOS)
+            if self == .video {
+                viewModel.videoBatchExceeds4KOnOriginal = false
+            }
+            #endif
+        }
+
         let primarySourceURL = sourceURL(in: viewModel)
         guard
             canConvert,
@@ -308,7 +322,7 @@ extension ContentViewModel.MediaKind {
             return
         }
 
-        startState(batchContext.outputDirectoryURL, sourceSelection.shouldResumePartialBatch)
+        startState(resolvedOutputDirectory.destinationHandle, sourceSelection.shouldResumePartialBatch)
         let shouldRequestNotificationsImmediately = self == .video || batchContext.preparedSources.count > 1
         let notificationAuthTask = Task {
             if !shouldRequestNotificationsImmediately {
@@ -363,6 +377,20 @@ extension ContentViewModel.MediaKind {
         }
         #endif
 
+        var didEncounterError = false
+        let handleError: (Error) -> Void = { error in
+            let isTreatedAsCancelled: Bool
+            if treatExportCancellationAsCancelled, case ConversionError.exportCancelled = error {
+                isTreatedAsCancelled = true
+            } else {
+                isTreatedAsCancelled = false
+            }
+            if !isTreatedAsCancelled {
+                didEncounterError = true
+            }
+            onError(error)
+        }
+
         if batchContext.preparedSources.count == 1,
            let preparedSource = batchContext.preparedSources.first,
            let prepareSingleSourceEnvironment {
@@ -378,7 +406,7 @@ extension ContentViewModel.MediaKind {
                 runConversion: runConversion,
                 onSavedOutput: onSavedOutput,
                 onSourceProcessed: onSourceProcessed,
-                onError: onError
+                onError: handleError
             )
         } else {
             let batchEnvironment = await detachedTaskValue(priority: .userInitiated) {
@@ -399,7 +427,7 @@ extension ContentViewModel.MediaKind {
                 },
                 onSavedOutput: onSavedOutput,
                 onSourceProcessed: onSourceProcessed,
-                onError: onError
+                onError: handleError
             )
         }
 
@@ -415,12 +443,16 @@ extension ContentViewModel.MediaKind {
         let skippedCount = max(0, newlyProcessedCount - newlyConvertedCount)
         let errorMessage = conversionErrorMessage(in: viewModel)
         #if os(iOS)
-        backgroundSessionSucceeded = newlyConvertedCount > 0 || errorMessage == nil
+        backgroundSessionSucceeded = !didEncounterError && (newlyConvertedCount > 0 || errorMessage == nil)
         #endif
+        let notificationErrorMessage = errorMessage
+            ?? (didEncounterError
+                ? String(localized: "Conversion could not complete with the current settings.")
+                : nil)
         await ConversionNotificationManager.shared.postCompletionNotificationIfInBackground(
             convertedCount: newlyConvertedCount,
             skippedCount: skippedCount,
-            errorMessage: errorMessage
+            errorMessage: notificationErrorMessage
         )
     }
 }
@@ -453,7 +485,8 @@ extension ContentViewModel.MediaKind {
         let validationMessage = validationMessage(in: viewModel)
         let canConvert = canStartConversion(
             in: viewModel,
-            validationMessage: validationMessage
+            validationMessage: validationMessage,
+            allowPreparing: true
         )
 
         await performMediaBatchConversion(
@@ -466,8 +499,8 @@ extension ContentViewModel.MediaKind {
             preferredOutputDirectory: selectedOutputDirectoryURL(in: viewModel),
             skippedSummaryPrefix: skippedSummaryPrefix,
             treatExportCancellationAsCancelled: treatExportCancellationAsCancelled,
-            startState: { outputDirectoryURL, preserveCompletedOutputs in
-                self.setSelectedOutputDirectoryURL(outputDirectoryURL, in: viewModel)
+            startState: { destinationHandle, preserveCompletedOutputs in
+                self.setSelectedOutputDestinationHandle(destinationHandle, in: viewModel)
                 self.prepareConversionStartState(
                     in: viewModel,
                     preserveCompletedOutputs: preserveCompletedOutputs

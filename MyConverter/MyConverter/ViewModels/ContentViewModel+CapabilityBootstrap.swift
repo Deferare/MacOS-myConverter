@@ -61,88 +61,30 @@ extension ContentViewModel.MediaKind {
 // MARK: - CapabilityBootstrapBehavior
 
 extension ContentViewModel.MediaKind {
-    private struct CapabilityBootstrapBehavior: Sendable {
-        let applyPlaceholderCapabilities: @MainActor @Sendable (ContentViewModel) -> Void
-        let warmedDefaultCapability: @Sendable (any FFmpegRuntimeProviding) -> ContentViewModel.WarmedDefaultCapability
-    }
-
-    nonisolated private static let capabilityBootstrapBehaviorByKind: [Self: CapabilityBootstrapBehavior] = [
-        .video: CapabilityBootstrapBehavior(
-            applyPlaceholderCapabilities: { viewModel in
-                viewModel.applyAvailableOutputFormats(
-                    ContentViewModelSupport.placeholderVideoFormats(),
-                    using: ContentViewModel.videoOutputFormatDescriptor
-                )
-                Self.video.applyPlaceholderCodecOptions(to: viewModel)
-            },
-            warmedDefaultCapability: { runtimeProvider in
-                let warmedFormats = VideoConversionEngine.defaultOutputFormats(
-                    runtimeProvider: runtimeProvider
-                )
-                return ContentViewModel.WarmedDefaultCapability { viewModel in
-                    Self.video.applyWarmedOutputFormatsIfIdle(
-                        warmedFormats,
-                        in: viewModel,
-                        formatDescriptor: ContentViewModel.videoOutputFormatDescriptor,
-                        postApply: {
-                            Self.video.refreshCodecOptions(in: viewModel)
-                        }
-                    )
-                }
-            }
-        ),
-        .image: CapabilityBootstrapBehavior(
-            applyPlaceholderCapabilities: { viewModel in
-                viewModel.applyAvailableOutputFormats(
-                    ContentViewModelSupport.placeholderImageFormats(),
-                    using: ContentViewModel.imageOutputFormatDescriptor
-                )
-            },
-            warmedDefaultCapability: { runtimeProvider in
-                let warmedFormats = ImageConversionEngine.defaultOutputFormats(
-                    using: runtimeProvider.makeRuntime()
-                )
-                return ContentViewModel.WarmedDefaultCapability { viewModel in
-                    Self.image.applyWarmedOutputFormatsIfIdle(
-                        warmedFormats,
-                        in: viewModel,
-                        formatDescriptor: ContentViewModel.imageOutputFormatDescriptor
-                    )
-                }
-            }
-        ),
-        .audio: CapabilityBootstrapBehavior(
-            applyPlaceholderCapabilities: { viewModel in
-                viewModel.applyAvailableOutputFormats(
-                    ContentViewModelSupport.placeholderAudioFormats(),
-                    using: ContentViewModel.audioOutputFormatDescriptor
-                )
-                Self.audio.applyPlaceholderCodecOptions(to: viewModel)
-            },
-            warmedDefaultCapability: { runtimeProvider in
-                let warmedFormats = VideoConversionEngine.defaultAudioOutputFormats(
-                    runtimeProvider: runtimeProvider
-                )
-                return ContentViewModel.WarmedDefaultCapability { viewModel in
-                    Self.audio.applyWarmedOutputFormatsIfIdle(
-                        warmedFormats,
-                        in: viewModel,
-                        formatDescriptor: ContentViewModel.audioOutputFormatDescriptor,
-                        postApply: {
-                            Self.audio.refreshCodecOptions(in: viewModel)
-                        }
-                    )
-                }
-            }
-        )
-    ]
-
-    nonisolated private var capabilityBootstrapBehavior: CapabilityBootstrapBehavior {
-        Self.capabilityBootstrapBehaviorByKind[self] ?? Self.capabilityBootstrapBehaviorByKind[.video]!
-    }
-
     func applyPlaceholderCapabilities(to viewModel: ContentViewModel) {
-        capabilityBootstrapBehavior.applyPlaceholderCapabilities(viewModel)
+        switch self {
+        case .video:
+            viewModel.applyAvailableOutputFormats(
+                ContentViewModelSupport.placeholderVideoFormats(),
+                using: ContentViewModel.videoOutputFormatDescriptor,
+                postApply: {
+                    Self.video.applyPlaceholderCodecOptions(to: viewModel)
+                }
+            )
+        case .image:
+            viewModel.applyAvailableOutputFormats(
+                ContentViewModelSupport.placeholderImageFormats(),
+                using: ContentViewModel.imageOutputFormatDescriptor
+            )
+        case .audio:
+            viewModel.applyAvailableOutputFormats(
+                ContentViewModelSupport.placeholderAudioFormats(),
+                using: ContentViewModel.audioOutputFormatDescriptor,
+                postApply: {
+                    Self.audio.applyPlaceholderCodecOptions(to: viewModel)
+                }
+            )
+        }
     }
 
     func applyWarmedOutputFormatsIfIdle<Format>(
@@ -166,7 +108,47 @@ extension ContentViewModel.MediaKind {
     nonisolated func warmedDefaultCapability(
         runtimeProvider: any FFmpegRuntimeProviding
     ) -> ContentViewModel.WarmedDefaultCapability {
-        capabilityBootstrapBehavior.warmedDefaultCapability(runtimeProvider)
+        switch self {
+        case .video:
+            let warmedFormats = VideoConversionEngine.defaultOutputFormats(
+                runtimeProvider: runtimeProvider
+            )
+            return ContentViewModel.WarmedDefaultCapability { viewModel in
+                Self.video.applyWarmedOutputFormatsIfIdle(
+                    warmedFormats,
+                    in: viewModel,
+                    formatDescriptor: ContentViewModel.videoOutputFormatDescriptor,
+                    postApply: {
+                        Self.video.refreshCodecOptions(in: viewModel)
+                    }
+                )
+            }
+        case .image:
+            let warmedFormats = ImageConversionEngine.defaultOutputFormats(
+                using: runtimeProvider.makeRuntime()
+            )
+            return ContentViewModel.WarmedDefaultCapability { viewModel in
+                Self.image.applyWarmedOutputFormatsIfIdle(
+                    warmedFormats,
+                    in: viewModel,
+                    formatDescriptor: ContentViewModel.imageOutputFormatDescriptor
+                )
+            }
+        case .audio:
+            let warmedFormats = VideoConversionEngine.defaultAudioOutputFormats(
+                runtimeProvider: runtimeProvider
+            )
+            return ContentViewModel.WarmedDefaultCapability { viewModel in
+                Self.audio.applyWarmedOutputFormatsIfIdle(
+                    warmedFormats,
+                    in: viewModel,
+                    formatDescriptor: ContentViewModel.audioOutputFormatDescriptor,
+                    postApply: {
+                        Self.audio.refreshCodecOptions(in: viewModel)
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -183,8 +165,8 @@ extension ContentViewModel {
     }
 
     func applyWarmedDefaultCapabilitiesIfNeeded(_ warmedCapabilities: [WarmedDefaultCapability]) {
-        warmedCapabilities.forEach {
-            $0.applyIfIdle(self)
+        for capability in warmedCapabilities {
+            capability.applyIfIdle(self)
         }
     }
 
@@ -250,13 +232,6 @@ extension ContentViewModel {
             delay: delay,
             action: action
         )
-    }
-
-    func scheduleDeferredTask(
-        _ taskKeyPath: ReferenceWritableKeyPath<ContentViewModel, Task<Void, Never>?>,
-        action: @escaping @MainActor (ContentViewModel) -> Void
-    ) {
-        replaceScheduledTask(taskKeyPath, delay: nil, action: action)
     }
 
     func scheduleDebouncedTask(

@@ -131,12 +131,17 @@ enum ImageConversionCoreSupport {
     ) -> String {
         let longEdge = max(resolution.width, resolution.height)
         let shortEdge = min(resolution.width, resolution.height)
-        let widthExpr = "if(gte(iw,ih),min(iw,\(longEdge)),min(iw,\(shortEdge)))"
-        let heightExpr = "if(gte(iw,ih),min(ih,\(shortEdge)),min(ih,\(longEdge)))"
+        let maxW = "if(gte(iw,ih),\(longEdge),\(shortEdge))"
+        let maxH = "if(gte(iw,ih),\(shortEdge),\(longEdge))"
+        let scaleFactor = "min(1,min(\(maxW)/iw,\(maxH)/ih))"
         if needsEvenDimensions {
-            return "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"
+            let widthExpr = "max(2,trunc(iw*\(scaleFactor)/2)*2)"
+            let heightExpr = "max(2,trunc(ih*\(scaleFactor)/2)*2)"
+            return "scale=w='\(widthExpr)':h='\(heightExpr)':flags=lanczos"
         }
-        return "scale=w='\(widthExpr)':h='\(heightExpr)':force_original_aspect_ratio=decrease:flags=lanczos"
+        let widthExpr = "max(1,floor(iw*\(scaleFactor)))"
+        let heightExpr = "max(1,floor(ih*\(scaleFactor)))"
+        return "scale=w='\(widthExpr)':h='\(heightExpr)':flags=lanczos"
     }
 
     nonisolated static func preferredWorkingColorSpace(for image: CGImage) -> CGColorSpace? {
@@ -167,7 +172,8 @@ enum ImageConversionCoreSupport {
         width: Int,
         height: Int,
         keepAlpha: Bool,
-        capToEightBit: Bool
+        capToEightBit: Bool,
+        allowSixteenBitLinearIntermediate: Bool = true
     ) -> CGImage? {
         guard width > 0, height > 0 else { return nil }
         guard let colorSpace = preferredWorkingColorSpace(for: image) else { return nil }
@@ -175,24 +181,33 @@ enum ImageConversionCoreSupport {
         let useSixteenBit = !capToEightBit && image.bitsPerComponent > 8
         let outputBitsPerComponent = useSixteenBit ? 16 : 8
 
-        // Perform Lanczos 5x5 resampling in 16-bit linear light when resizing to avoid gamma darkening
-        // and chroma shift along high-contrast edges, then convert back to the working color space.
-        // Skip 16-bit linear light when capToEightBit is enabled (e.g. 8-bit formats or iOS 50MP+ OOM guard).
+        // Preserve extended-range floating-point HDR values (> 1.0 / < 0.0) without clipping to ARGB16U.
         if !capToEightBit,
-           (image.width != width || image.height != height),
-           let linearSpace = linearWorkingColorSpace(for: colorSpace),
-           let linearScaled = performVImageLanczosScale(
+           image.bitmapInfo.contains(.floatComponents),
+           CGColorSpaceUsesExtendedRange(colorSpace),
+           let floatScaled = performVImageLanczosFloatScale(
                image,
                width: width,
                height: height,
-               bitsPerComponent: 16,
-               colorSpace: linearSpace,
-               keepAlpha: keepAlpha
-           ),
-           let outputImage = convertCGImageColorSpace(
-               linearScaled,
-               bitsPerComponent: outputBitsPerComponent,
                colorSpace: colorSpace,
+               keepAlpha: keepAlpha
+           ) {
+            return floatScaled
+        }
+
+        // Perform Lanczos 5x5 resampling in 16-bit linear light when resizing to avoid gamma darkening
+        // and chroma shift along high-contrast edges, converting directly back to the working color
+        // space in vImage without materializing an intermediate CGImage.
+        if allowSixteenBitLinearIntermediate,
+           (image.width != width || image.height != height),
+           let linearSpace = linearWorkingColorSpace(for: colorSpace),
+           let outputImage = performVImageLinearLanczosScale(
+               image,
+               width: width,
+               height: height,
+               linearSpace: linearSpace,
+               outputColorSpace: colorSpace,
+               outputBitsPerComponent: outputBitsPerComponent,
                keepAlpha: keepAlpha
            ) {
             return outputImage
@@ -220,55 +235,139 @@ enum ImageConversionCoreSupport {
         )
     }
 
-    nonisolated private static func convertCGImageColorSpace(
+    nonisolated private static func performVImageLinearLanczosScale(
         _ image: CGImage,
-        bitsPerComponent: Int,
-        colorSpace: CGColorSpace,
+        width: Int,
+        height: Int,
+        linearSpace: CGColorSpace,
+        outputColorSpace: CGColorSpace,
+        outputBitsPerComponent: Int,
         keepAlpha: Bool
     ) -> CGImage? {
         let alphaInfo: CGImageAlphaInfo = keepAlpha ? .premultipliedLast : .noneSkipLast
-        let byteOrder: UInt32 = bitsPerComponent == 16
-            ? CGImageByteOrderInfo.order16Host.rawValue
-            : CGImageByteOrderInfo.order32Big.rawValue
-        let bitmapInfo = CGBitmapInfo(rawValue: alphaInfo.rawValue | byteOrder)
-        let bitsPerPixel = bitsPerComponent * 4
-
-        var format = vImage_CGImageFormat(
-            bitsPerComponent: UInt32(bitsPerComponent),
-            bitsPerPixel: UInt32(bitsPerPixel),
-            colorSpace: Unmanaged.passUnretained(colorSpace),
-            bitmapInfo: bitmapInfo,
+        let linearBitmapInfo = CGBitmapInfo(rawValue: alphaInfo.rawValue | CGImageByteOrderInfo.order16Host.rawValue)
+        var linearFormat = vImage_CGImageFormat(
+            bitsPerComponent: 16,
+            bitsPerPixel: 64,
+            colorSpace: Unmanaged.passUnretained(linearSpace),
+            bitmapInfo: linearBitmapInfo,
             version: 0,
             decode: nil,
             renderingIntent: .defaultIntent
         )
 
-        var buffer = vImage_Buffer()
-        let initError = vImageBuffer_InitWithCGImage(
-            &buffer,
-            &format,
+        var sourceBuffer = vImage_Buffer()
+        guard vImageBuffer_InitWithCGImage(
+            &sourceBuffer,
+            &linearFormat,
             nil,
             image,
             vImage_Flags(kvImageNoFlags)
-        )
-        guard initError == kvImageNoError else {
+        ) == kvImageNoError else {
             return nil
         }
-        defer {
-            free(buffer.data)
+
+        var scaledLinearBuffer = vImage_Buffer()
+        let initScaledError = vImageBuffer_Init(
+            &scaledLinearBuffer,
+            vImagePixelCount(height),
+            vImagePixelCount(width),
+            64,
+            vImage_Flags(kvImageNoFlags)
+        )
+        guard initScaledError == kvImageNoError else {
+            free(sourceBuffer.data)
+            return nil
         }
 
+        let scaleError = vImageScale_ARGB16U(
+            &sourceBuffer,
+            &scaledLinearBuffer,
+            nil,
+            vImage_Flags(kvImageHighQualityResampling)
+        )
+        // Release the full-resolution source buffer before allocating the final output buffer.
+        free(sourceBuffer.data)
+        guard scaleError == kvImageNoError else {
+            free(scaledLinearBuffer.data)
+            return nil
+        }
+
+        let outputByteOrder: UInt32 = outputBitsPerComponent == 16
+            ? CGImageByteOrderInfo.order16Host.rawValue
+            : CGImageByteOrderInfo.order32Big.rawValue
+        let outputBitmapInfo = CGBitmapInfo(rawValue: alphaInfo.rawValue | outputByteOrder)
+        let outputBitsPerPixel = outputBitsPerComponent * 4
+        var outputFormat = vImage_CGImageFormat(
+            bitsPerComponent: UInt32(outputBitsPerComponent),
+            bitsPerPixel: UInt32(outputBitsPerPixel),
+            colorSpace: Unmanaged.passUnretained(outputColorSpace),
+            bitmapInfo: outputBitmapInfo,
+            version: 0,
+            decode: nil,
+            renderingIntent: .defaultIntent
+        )
+
+        var converterError = kvImageNoError
+        guard let converter = vImageConverter_CreateWithCGImageFormat(
+            &linearFormat,
+            &outputFormat,
+            nil,
+            vImage_Flags(kvImageNoFlags),
+            &converterError
+        )?.takeRetainedValue(),
+        converterError == kvImageNoError else {
+            free(scaledLinearBuffer.data)
+            return nil
+        }
+
+        var outputBuffer = vImage_Buffer()
+        let initOutputError = vImageBuffer_Init(
+            &outputBuffer,
+            vImagePixelCount(height),
+            vImagePixelCount(width),
+            UInt32(outputBitsPerPixel),
+            vImage_Flags(kvImageNoFlags)
+        )
+        guard initOutputError == kvImageNoError else {
+            free(scaledLinearBuffer.data)
+            return nil
+        }
+
+        let convertError = vImageConvert_AnyToAny(
+            converter,
+            &scaledLinearBuffer,
+            &outputBuffer,
+            nil,
+            vImage_Flags(kvImageNoFlags)
+        )
+        free(scaledLinearBuffer.data)
+        guard convertError == kvImageNoError else {
+            free(outputBuffer.data)
+            return nil
+        }
+
+        return makeZeroCopyCGImage(from: &outputBuffer, format: &outputFormat)
+    }
+
+    nonisolated private static func makeZeroCopyCGImage(
+        from buffer: inout vImage_Buffer,
+        format: inout vImage_CGImageFormat
+    ) -> CGImage? {
         var createError = kvImageNoError
-        let converted = vImageCreateCGImageFromBuffer(
+        let result = vImageCreateCGImageFromBuffer(
             &buffer,
             &format,
             nil,
             nil,
-            vImage_Flags(kvImageNoFlags),
+            vImage_Flags(kvImageNoAllocate),
             &createError
         )
-        guard createError == kvImageNoError else { return nil }
-        return converted?.takeRetainedValue()
+        guard createError == kvImageNoError, let retained = result?.takeRetainedValue() else {
+            free(buffer.data)
+            return nil
+        }
+        return retained
     }
 
     nonisolated private static func performVImageLanczosScale(
@@ -307,22 +406,9 @@ enum ImageConversionCoreSupport {
         guard initSourceError == kvImageNoError else {
             return nil
         }
-        defer {
-            free(sourceBuffer.data)
-        }
 
         if image.width == width && image.height == height {
-            var createError = kvImageNoError
-            let converted = vImageCreateCGImageFromBuffer(
-                &sourceBuffer,
-                &format,
-                nil,
-                nil,
-                vImage_Flags(kvImageNoFlags),
-                &createError
-            )
-            guard createError == kvImageNoError else { return nil }
-            return converted?.takeRetainedValue()
+            return makeZeroCopyCGImage(from: &sourceBuffer, format: &format)
         }
 
         var destinationBuffer = vImage_Buffer()
@@ -334,10 +420,8 @@ enum ImageConversionCoreSupport {
             vImage_Flags(kvImageNoFlags)
         )
         guard initDestError == kvImageNoError else {
+            free(sourceBuffer.data)
             return nil
-        }
-        defer {
-            free(destinationBuffer.data)
         }
 
         let scaleError: vImage_Error
@@ -356,23 +440,78 @@ enum ImageConversionCoreSupport {
                 vImage_Flags(kvImageHighQualityResampling)
             )
         }
+        free(sourceBuffer.data)
         guard scaleError == kvImageNoError else {
+            free(destinationBuffer.data)
             return nil
         }
 
-        var createError = kvImageNoError
-        let result = vImageCreateCGImageFromBuffer(
-            &destinationBuffer,
+        return makeZeroCopyCGImage(from: &destinationBuffer, format: &format)
+    }
+
+    nonisolated private static func performVImageLanczosFloatScale(
+        _ image: CGImage,
+        width: Int,
+        height: Int,
+        colorSpace: CGColorSpace,
+        keepAlpha: Bool
+    ) -> CGImage? {
+        let alphaInfo: CGImageAlphaInfo = keepAlpha ? .premultipliedLast : .noneSkipLast
+        let bitmapInfo = CGBitmapInfo(
+            rawValue: alphaInfo.rawValue
+                | CGBitmapInfo.floatComponents.rawValue
+                | CGImageByteOrderInfo.order32Host.rawValue
+        )
+        var format = vImage_CGImageFormat(
+            bitsPerComponent: 32,
+            bitsPerPixel: 128,
+            colorSpace: Unmanaged.passUnretained(colorSpace),
+            bitmapInfo: bitmapInfo,
+            version: 0,
+            decode: nil,
+            renderingIntent: .defaultIntent
+        )
+
+        var sourceBuffer = vImage_Buffer()
+        guard vImageBuffer_InitWithCGImage(
+            &sourceBuffer,
             &format,
             nil,
-            nil,
-            vImage_Flags(kvImageNoFlags),
-            &createError
-        )
-        guard createError == kvImageNoError else {
+            image,
+            vImage_Flags(kvImageNoFlags)
+        ) == kvImageNoError else {
             return nil
         }
-        return result?.takeRetainedValue()
+
+        if image.width == width && image.height == height {
+            return makeZeroCopyCGImage(from: &sourceBuffer, format: &format)
+        }
+
+        var destinationBuffer = vImage_Buffer()
+        guard vImageBuffer_Init(
+            &destinationBuffer,
+            vImagePixelCount(height),
+            vImagePixelCount(width),
+            128,
+            vImage_Flags(kvImageNoFlags)
+        ) == kvImageNoError else {
+            free(sourceBuffer.data)
+            return nil
+        }
+
+        let scaleError = vImageScale_ARGBFFFF(
+            &sourceBuffer,
+            &destinationBuffer,
+            nil,
+            vImage_Flags(kvImageHighQualityResampling)
+        )
+        free(sourceBuffer.data)
+        guard scaleError == kvImageNoError else {
+            free(destinationBuffer.data)
+            return nil
+        }
+
+        return makeZeroCopyCGImage(from: &destinationBuffer, format: &format)
     }
 
     nonisolated static func copySupportedGainMaps(
@@ -396,6 +535,41 @@ enum ImageConversionCoreSupport {
                 CGImageDestinationAddAuxiliaryDataInfo(destination, auxType, auxInfo)
             }
         }
+    }
+
+    nonisolated static func canUseSinglePassAnimatedGIF(
+        frameCount: Int,
+        rawWidth: Int,
+        rawHeight: Int,
+        orientation: UInt32 = 1,
+        targetResolution: (width: Int, height: Int)?,
+        physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory,
+        activeWorkerCount: Int = FFmpegExecutionBudget.activeBatchWorkerCount,
+        isMacOS: Bool = {
+            #if os(macOS)
+            true
+            #else
+            false
+            #endif
+        }()
+    ) -> Bool {
+        guard frameCount > 1, frameCount <= 600, rawWidth > 0, rawHeight > 0 else {
+            return false
+        }
+        let geometry = resolveResizeGeometry(
+            rawWidth: rawWidth,
+            rawHeight: rawHeight,
+            orientation: orientation,
+            maxDimensions: targetResolution
+        )
+        let bytesPerFrame = Double(geometry.orientedTargetWidth) * Double(geometry.orientedTargetHeight) * 4.0
+        let estimatedBufferBytes = Double(frameCount + 2) * bytesPerFrame
+        let workerDivisor = UInt64(max(32, max(1, activeWorkerCount) * 8))
+        let capBytes: UInt64 = isMacOS
+            ? min(256 * 1024 * 1024, physicalMemoryBytes / workerDivisor)
+            : min(64 * 1024 * 1024, physicalMemoryBytes / 64)
+        guard capBytes > 0 else { return false }
+        return estimatedBufferBytes <= Double(capBytes)
     }
 
     nonisolated static func preferredFFmpegHEICOrAVIFPixelFormat(

@@ -38,7 +38,7 @@ extension AudioFormatCatalog {
             byIdentifier["ffmpeg.aiff"],
             byIdentifier["ffmpeg.caf"],
             byIdentifier["ffmpeg.mka"]
-        ].compactMap { $0 }
+        ].compactMap(\.self)
     }()
 }
 

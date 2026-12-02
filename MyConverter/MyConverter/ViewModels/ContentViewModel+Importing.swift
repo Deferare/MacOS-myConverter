@@ -22,7 +22,7 @@ extension ContentViewModel.MediaKind {
 
     @discardableResult
     func applyImportedSources(_ urls: [URL], in viewModel: ContentViewModel) -> Bool {
-        guard !isConverting(in: viewModel) else { return false }
+        guard !isConversionBusy(in: viewModel) else { return false }
         let expanded = OutputPathUtilities.expandImportedURLs(urls)
         let acceptedURLs = ContentViewModelSupport.uniqueStandardizedURLs(expanded.files)
             .filter(acceptsInput(_:))
@@ -59,13 +59,13 @@ extension ContentViewModel.MediaKind {
 
 #if os(iOS)
 extension ContentViewModel.IOSPhotoLibraryFilter {
-    private static let pickerFilters: [Self: PHPickerFilter?] = [
-        .images: .images,
-        .videos: .videos,
-        .none: nil
-    ]
-
-    var pickerFilter: PHPickerFilter? { Self.pickerFilters[self] ?? nil }
+    var pickerFilter: PHPickerFilter? {
+        switch self {
+        case .images: .images
+        case .videos: .videos
+        case .none: nil
+        }
+    }
 }
 
 extension ContentViewModel.MediaKind {
@@ -230,104 +230,108 @@ extension ContentViewModel.MediaKind {
         let temporaryImportFallbackFileExtension: String
     }
 
-    static let importMetadataByKind: [Self: ImportMetadata] = [
-        .video: ImportMetadata(
-            sidebarSystemImage: "film",
-            outputDirectoryURLKeyPath: \.videoOptionsState.selectedOutputDirectoryURL,
-            selectedOutputFormatLabel: {
-                $0.selectedOutputFormatLabel(using: ContentViewModel.videoOutputFormatDescriptor)
-            },
-            saveSettingsFailureContext: "Failed to persist video settings",
-            loadSettingsFailureContext: "Failed to load persisted video settings",
-            outputLabel: "Video",
-            missingSourceLog: "No file to convert.",
-            destinationErrorCode: -1001,
-            skippedSummaryPrefix: "Some video files were skipped:",
-            treatExportCancellationAsCancelled: true,
-            errorLogPrefix: "Conversion failed",
-            includeDebugInfo: true,
-            acceptsInput: { ContentViewModelSupport.isVideoInputURL($0) },
-            preferredImportTypes: { mkvType in
-                var types: [UTType] = [.movie, .video]
-                if let mkvType, !types.contains(mkvType) {
-                    types.append(mkvType)
-                }
-                for extra in ContentViewModel.extraVideoImportTypes where !types.contains(extra) {
-                    types.append(extra)
-                }
-                return types
-            },
-            availableImportSources: [.photoLibrary, .files],
-            photoLibraryFilter: .videos,
-            preferredPhotoLibraryItemTypeIdentifiers: [
-                UTType.movie.identifier,
-                UTType.video.identifier,
-                UTType.audiovisualContent.identifier
-            ],
-            temporaryImportFallbackFileExtension: "mov"
-        ),
-        .image: ImportMetadata(
-            sidebarSystemImage: "photo",
-            outputDirectoryURLKeyPath: \.imageOptionsState.selectedOutputDirectoryURL,
-            selectedOutputFormatLabel: {
-                $0.selectedOutputFormatLabel(using: ContentViewModel.imageOutputFormatDescriptor)
-            },
-            saveSettingsFailureContext: "Failed to persist image settings",
-            loadSettingsFailureContext: "Failed to load persisted image settings",
-            outputLabel: "Image",
-            missingSourceLog: "No image file to convert.",
-            destinationErrorCode: -1002,
-            skippedSummaryPrefix: "Some image files were skipped:",
-            treatExportCancellationAsCancelled: false,
-            errorLogPrefix: "Image conversion failed",
-            includeDebugInfo: false,
-            acceptsInput: { ContentViewModelSupport.isImageInputURL($0) },
-            preferredImportTypes: { _ in [.image] },
-            availableImportSources: [.photoLibrary, .files],
-            photoLibraryFilter: .images,
-            preferredPhotoLibraryItemTypeIdentifiers: [UTType.image.identifier],
-            temporaryImportFallbackFileExtension: "jpg"
-        ),
-        .audio: ImportMetadata(
-            sidebarSystemImage: "waveform",
-            outputDirectoryURLKeyPath: \.audioOptionsState.selectedOutputDirectoryURL,
-            selectedOutputFormatLabel: {
-                $0.selectedOutputFormatLabel(using: ContentViewModel.audioOutputFormatDescriptor)
-            },
-            saveSettingsFailureContext: "Failed to persist audio settings",
-            loadSettingsFailureContext: "Failed to load persisted audio settings",
-            outputLabel: "Audio",
-            missingSourceLog: "No audio file to convert.",
-            destinationErrorCode: -1003,
-            skippedSummaryPrefix: "Some audio files were skipped:",
-            treatExportCancellationAsCancelled: true,
-            errorLogPrefix: "Audio conversion failed",
-            includeDebugInfo: false,
-            acceptsInput: { ContentViewModelSupport.isAudioInputURL($0) },
-            preferredImportTypes: { mkvType in
-                var types: [UTType] = [.audio, .movie, .video, .audiovisualContent]
-                if let mkvType, !types.contains(mkvType) {
-                    types.append(mkvType)
-                }
-                for extra in ContentViewModel.extraAudioImportTypes + ContentViewModel.extraVideoImportTypes where !types.contains(extra) {
-                    types.append(extra)
-                }
-                return types
-            },
-            availableImportSources: [.files, .photoLibrary],
-            photoLibraryFilter: .videos,
-            preferredPhotoLibraryItemTypeIdentifiers: [
-                UTType.movie.identifier,
-                UTType.video.identifier,
-                UTType.audiovisualContent.identifier,
-                UTType.audio.identifier
-            ],
-            temporaryImportFallbackFileExtension: "mov"
-        )
-    ]
+    private static let videoImportMetadata = ImportMetadata(
+        sidebarSystemImage: "film",
+        outputDirectoryURLKeyPath: \.videoOptionsState.selectedOutputDirectoryURL,
+        selectedOutputFormatLabel: {
+            $0.selectedOutputFormatLabel(using: ContentViewModel.videoOutputFormatDescriptor)
+        },
+        saveSettingsFailureContext: "Failed to persist video settings",
+        loadSettingsFailureContext: "Failed to load persisted video settings",
+        outputLabel: "Video",
+        missingSourceLog: "No file to convert.",
+        destinationErrorCode: -1001,
+        skippedSummaryPrefix: "Some video files were skipped:",
+        treatExportCancellationAsCancelled: true,
+        errorLogPrefix: "Conversion failed",
+        includeDebugInfo: true,
+        acceptsInput: { ContentViewModelSupport.isVideoInputURL($0) },
+        preferredImportTypes: { mkvType in
+            var types: [UTType] = [.movie, .video]
+            if let mkvType, !types.contains(mkvType) {
+                types.append(mkvType)
+            }
+            for extra in ContentViewModel.extraVideoImportTypes where !types.contains(extra) {
+                types.append(extra)
+            }
+            return types
+        },
+        availableImportSources: [.photoLibrary, .files],
+        photoLibraryFilter: .videos,
+        preferredPhotoLibraryItemTypeIdentifiers: [
+            UTType.movie.identifier,
+            UTType.video.identifier,
+            UTType.audiovisualContent.identifier
+        ],
+        temporaryImportFallbackFileExtension: "mov"
+    )
+
+    private static let imageImportMetadata = ImportMetadata(
+        sidebarSystemImage: "photo",
+        outputDirectoryURLKeyPath: \.imageOptionsState.selectedOutputDirectoryURL,
+        selectedOutputFormatLabel: {
+            $0.selectedOutputFormatLabel(using: ContentViewModel.imageOutputFormatDescriptor)
+        },
+        saveSettingsFailureContext: "Failed to persist image settings",
+        loadSettingsFailureContext: "Failed to load persisted image settings",
+        outputLabel: "Image",
+        missingSourceLog: "No image file to convert.",
+        destinationErrorCode: -1002,
+        skippedSummaryPrefix: "Some image files were skipped:",
+        treatExportCancellationAsCancelled: false,
+        errorLogPrefix: "Image conversion failed",
+        includeDebugInfo: false,
+        acceptsInput: { ContentViewModelSupport.isImageInputURL($0) },
+        preferredImportTypes: { _ in [.image] },
+        availableImportSources: [.photoLibrary, .files],
+        photoLibraryFilter: .images,
+        preferredPhotoLibraryItemTypeIdentifiers: [UTType.image.identifier],
+        temporaryImportFallbackFileExtension: "jpg"
+    )
+
+    private static let audioImportMetadata = ImportMetadata(
+        sidebarSystemImage: "waveform",
+        outputDirectoryURLKeyPath: \.audioOptionsState.selectedOutputDirectoryURL,
+        selectedOutputFormatLabel: {
+            $0.selectedOutputFormatLabel(using: ContentViewModel.audioOutputFormatDescriptor)
+        },
+        saveSettingsFailureContext: "Failed to persist audio settings",
+        loadSettingsFailureContext: "Failed to load persisted audio settings",
+        outputLabel: "Audio",
+        missingSourceLog: "No audio file to convert.",
+        destinationErrorCode: -1003,
+        skippedSummaryPrefix: "Some audio files were skipped:",
+        treatExportCancellationAsCancelled: true,
+        errorLogPrefix: "Audio conversion failed",
+        includeDebugInfo: false,
+        acceptsInput: { ContentViewModelSupport.isAudioInputURL($0) },
+        preferredImportTypes: { mkvType in
+            var types: [UTType] = [.audio, .movie, .video, .audiovisualContent]
+            if let mkvType, !types.contains(mkvType) {
+                types.append(mkvType)
+            }
+            for extra in ContentViewModel.extraAudioImportTypes + ContentViewModel.extraVideoImportTypes where !types.contains(extra) {
+                types.append(extra)
+            }
+            return types
+        },
+        availableImportSources: [.photoLibrary, .files],
+        photoLibraryFilter: .videos,
+        preferredPhotoLibraryItemTypeIdentifiers: [
+            UTType.movie.identifier,
+            UTType.video.identifier,
+            UTType.audiovisualContent.identifier,
+            UTType.audio.identifier
+        ],
+        temporaryImportFallbackFileExtension: "mov"
+    )
 
     var importMetadata: ImportMetadata {
-        Self.importMetadataByKind[self] ?? Self.importMetadataByKind[.video]!
+        switch self {
+        case .video: Self.videoImportMetadata
+        case .image: Self.imageImportMetadata
+        case .audio: Self.audioImportMetadata
+        }
     }
 }
 

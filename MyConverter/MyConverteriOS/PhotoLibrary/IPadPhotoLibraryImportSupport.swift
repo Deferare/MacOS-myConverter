@@ -32,7 +32,10 @@ nonisolated enum IPadPhotoLibraryImporter {
                 try Self.copyReceivedFile(received.file, fallbackExtension: "bin")
             }
             ProxyRepresentation { (url: URL) in
-                Self(url: url)
+                guard url.isFileURL else {
+                    throw CocoaError(.fileReadUnsupportedScheme)
+                }
+                return Self(url: url)
             }
         }
 
@@ -70,11 +73,20 @@ nonisolated enum IPadPhotoLibraryImporter {
     ) async -> [URL] {
         guard !items.isEmpty else { return [] }
 
+        let maxConcurrentImports = 3
         return await withTaskGroup(
             of: (Int, URL?).self,
             returning: [URL].self
         ) { group in
-            for (index, item) in items.enumerated() {
+            var nextIndex = 0
+            var resolved: [(Int, URL)] = []
+            resolved.reserveCapacity(items.count)
+
+            func enqueueNext() {
+                guard !Task.isCancelled, nextIndex < items.count else { return }
+                let index = nextIndex
+                let item = items[index]
+                nextIndex += 1
                 group.addTask {
                     let url = await loadTemporaryURL(
                         from: item,
@@ -84,11 +96,15 @@ nonisolated enum IPadPhotoLibraryImporter {
                 }
             }
 
-            var resolved: [(Int, URL)] = []
+            for _ in 0..<min(maxConcurrentImports, items.count) {
+                enqueueNext()
+            }
+
             for await (index, url) in group {
                 if let url {
                     resolved.append((index, url))
                 }
+                enqueueNext()
             }
 
             return resolved
@@ -116,14 +132,19 @@ nonisolated enum IPadPhotoLibraryImporter {
             .compactMap(\.preferredFilenameExtension)
             .first ?? fallbackExtension
 
+        var destinationURL: URL?
         do {
-            let destinationURL = try makeTemporaryImportURL(
+            let targetURL = try makeTemporaryImportURL(
                 sourceURL: nil,
                 fallbackExtension: preferredExtension
             )
-            try data.write(to: destinationURL, options: .atomic)
-            return destinationURL
+            destinationURL = targetURL
+            try data.write(to: targetURL, options: .atomic)
+            return targetURL
         } catch {
+            if let destinationURL {
+                try? FileManager.default.removeItem(at: destinationURL.deletingLastPathComponent())
+            }
             return nil
         }
     }
@@ -143,7 +164,11 @@ nonisolated enum IPadPhotoLibraryImporter {
         )
 
         let existingExtension = sourceURL?.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fileExtension = (existingExtension?.isEmpty == false) ? existingExtension! : fallbackExtension
+        let fileExtension = if let existingExtension, !existingExtension.isEmpty {
+            existingExtension
+        } else {
+            fallbackExtension
+        }
         let preferredStem = resolvedBaseName(sourceURL: sourceURL)
         let filename = OutputPathUtilities.generatedFilenameComponent(
             baseName: preferredStem,
@@ -171,8 +196,8 @@ nonisolated enum IPadPhotoLibraryImporter {
     private static func resolvedBaseName(sourceURL: URL?) -> String {
         if let candidate = sourceURL?.deletingPathExtension().lastPathComponent {
             let sanitized = candidate
-                .replacingOccurrences(of: "/", with: "_")
-                .replacingOccurrences(of: ":", with: "_")
+                .replacing("/", with: "_")
+                .replacing(":", with: "_")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if !sanitized.isEmpty, sanitized != ".", sanitized != ".." {
                 return OutputPathUtilities.normalizedGeneratedBaseName(

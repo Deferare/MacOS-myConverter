@@ -60,9 +60,6 @@ extension VideoConversionEngine {
         return (validDuration, tracks)
     }
 
-    nonisolated static func validatePlayableAsset(_ asset: AVURLAsset) async throws {
-        _ = try await loadPlayableAssetSummary(asset)
-    }
 }
 
 // MARK: - AssetTrackProbe
@@ -322,15 +319,26 @@ extension VideoConversionEngine {
         }
 
         #if os(iOS)
-        if let nativeConverted = try await attemptIOSNativeAVAssetTranscode(
-            inputURL: inputURL,
-            outputURL: outputURL,
-            outputSettings: outputSettings,
-            inputDurationSeconds: effectiveDurationSeconds,
-            preparedSourceContext: preparedSourceContext,
-            onProgress: onProgress
-        ) {
-            return nativeConverted
+        var nativeTranscodeError: Error?
+        do {
+            if let nativeConverted = try await attemptIOSNativeAVAssetTranscode(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                outputSettings: outputSettings,
+                inputDurationSeconds: effectiveDurationSeconds,
+                preparedSourceContext: preparedSourceContext,
+                onProgress: onProgress
+            ) {
+                return nativeConverted
+            }
+        } catch {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            try rethrowIfExportCancelled(error)
+            if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error)
+                || !shouldFallbackToFFmpeg(after: error) {
+                throw error
+            }
+            nativeTranscodeError = error
         }
         #endif
 
@@ -345,6 +353,12 @@ extension VideoConversionEngine {
         ) {
             return converted
         }
+
+        #if os(iOS)
+        if let nativeTranscodeError {
+            throw nativeTranscodeError
+        }
+        #endif
 
         // FFmpeg was either unavailable or did not support this container format; fall back to AVFoundation.
         let ffmpegMissing = ffmpegContext == nil && !isFFmpegAvailable()

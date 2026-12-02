@@ -65,11 +65,15 @@ extension ContentViewModel {
 
     func applyPlaceholderVideoCodecOptions() {
         let format = videoOptionsState.selectedOutputFormat
-        videoRuntimeState.availableVideoEncoders = ContentViewModelSupport.placeholderVideoEncoders(for: format)
+        let placeholderEncoders = ContentViewModelSupport.placeholderVideoEncoders(for: format)
+        videoRuntimeState.availableVideoEncoders = placeholderEncoders
         applyVideoAudioDependencies(
             availableEncoders: ContentViewModelSupport.placeholderVideoAudioEncoders(for: format)
         )
         updateState(\.videoOptionsState) { state in
+            if !placeholderEncoders.contains(state.selectedVideoEncoder) {
+                state.selectedVideoEncoder = placeholderEncoders.first ?? .auto
+            }
             resetVideoBitRateIfNeeded(in: &state)
         }
     }
@@ -126,44 +130,26 @@ extension ContentViewModel {
 // MARK: - CodecBehavior
 
 extension ContentViewModel.MediaKind {
-    private struct CodecBehavior {
-        let refreshCodecOptions: (ContentViewModel) -> Void
-        let applyPlaceholderCodecOptions: (ContentViewModel) -> Void
-        let normalizeOptionDependencies: (ContentViewModel) -> Void
-    }
-
-    private static let codecBehaviorByKind: [Self: CodecBehavior] = [
-        .video: CodecBehavior(
-            refreshCodecOptions: { $0.refreshVideoCodecOptions() },
-            applyPlaceholderCodecOptions: { $0.applyPlaceholderVideoCodecOptions() },
-            normalizeOptionDependencies: { $0.normalizeVideoOptionDependencies() }
-        ),
-        .image: CodecBehavior(
-            refreshCodecOptions: { _ in },
-            applyPlaceholderCodecOptions: { _ in },
-            normalizeOptionDependencies: { _ in }
-        ),
-        .audio: CodecBehavior(
-            refreshCodecOptions: { $0.refreshAudioCodecOptions() },
-            applyPlaceholderCodecOptions: { $0.applyPlaceholderAudioCodecOptions() },
-            normalizeOptionDependencies: { $0.normalizeAudioOptionDependencies() }
-        )
-    ]
-
-    private var codecBehavior: CodecBehavior {
-        Self.codecBehaviorByKind[self] ?? Self.codecBehaviorByKind[.video]!
-    }
-
     func refreshCodecOptions(in viewModel: ContentViewModel) {
-        codecBehavior.refreshCodecOptions(viewModel)
+        switch self {
+        case .video:
+            viewModel.refreshVideoCodecOptions()
+        case .image:
+            break
+        case .audio:
+            viewModel.refreshAudioCodecOptions()
+        }
     }
 
     func applyPlaceholderCodecOptions(to viewModel: ContentViewModel) {
-        codecBehavior.applyPlaceholderCodecOptions(viewModel)
-    }
-
-    func normalizeOptionDependencies(in viewModel: ContentViewModel) {
-        codecBehavior.normalizeOptionDependencies(viewModel)
+        switch self {
+        case .video:
+            viewModel.applyPlaceholderVideoCodecOptions()
+        case .image:
+            break
+        case .audio:
+            viewModel.applyPlaceholderAudioCodecOptions()
+        }
     }
 }
 
@@ -363,7 +349,7 @@ extension ContentViewModel {
             let trimmed = customVideoBitRate.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return nil }
 
-            let sanitized = trimmed.replacingOccurrences(of: ",", with: "")
+            let sanitized = trimmed.replacing(",", with: "")
             guard let value = Int(sanitized), value > 1 else { return nil }
             return value
         }

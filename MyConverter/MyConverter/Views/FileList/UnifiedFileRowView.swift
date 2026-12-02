@@ -1,36 +1,51 @@
 import SwiftUI
 
 struct UnifiedFileRowView: View, Equatable {
+    let kind: ContentViewModel.MediaKind
     let sourceURL: URL
-    let order: Int
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
+    let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let canRemove: Bool
+    let showsDivider: Bool
+    let isBeingDragged: Bool
     let onRemove: () -> Void
+
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var displayedCompletedOutputURL: URL?
     @State private var completionAccessoryRevealTask: Task<Void, Never>?
+    @State private var isHovered = false
 
     init(
+        kind: ContentViewModel.MediaKind,
         sourceURL: URL,
-        order: Int,
         rowStatus: ContentViewModel.SelectedFileListState.RowStatus,
-        canRemove: Bool = false,
+        estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil,
+        canRemove: Bool = true,
+        showsDivider: Bool = false,
+        isBeingDragged: Bool = false,
         onRemove: @escaping () -> Void = {}
     ) {
+        self.kind = kind
         self.sourceURL = sourceURL
-        self.order = order
         self.rowStatus = rowStatus
+        self.estimateConfig = estimateConfig
         self.canRemove = canRemove
+        self.showsDivider = showsDivider
+        self.isBeingDragged = isBeingDragged
         self.onRemove = onRemove
         _displayedCompletedOutputURL = State(initialValue: rowStatus.completedOutputURL)
         _completionAccessoryRevealTask = State(initialValue: nil)
     }
 
     static func == (lhs: UnifiedFileRowView, rhs: UnifiedFileRowView) -> Bool {
-        lhs.sourceURL == rhs.sourceURL &&
-            lhs.order == rhs.order &&
+        lhs.kind == rhs.kind &&
+            lhs.sourceURL == rhs.sourceURL &&
             lhs.rowStatus == rhs.rowStatus &&
-            lhs.canRemove == rhs.canRemove
+            lhs.estimateConfig == rhs.estimateConfig &&
+            lhs.canRemove == rhs.canRemove &&
+            lhs.showsDivider == rhs.showsDivider &&
+            lhs.isBeingDragged == rhs.isBeingDragged
     }
 
     static func estimatedHeight(for rowStatus: ContentViewModel.SelectedFileListState.RowStatus) -> CGFloat {
@@ -45,34 +60,40 @@ struct UnifiedFileRowView: View, Equatable {
         VStack(alignment: .leading, spacing: UnifiedFileRowStyle.Metrics.rowSpacing) {
             HStack(spacing: 0) {
                 UnifiedFileRowSourceSection(
+                    kind: kind,
                     sourceURL: sourceURL,
-                    order: order,
                     completedOutputURL: rowStatus.completedOutputURL,
                     completedOutputSizeBytes: rowStatus.completedOutputSizeBytes,
-                    decorativeGlass: decorativeGlass
+                    estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil,
+                    isHovered: isHovered
                 )
+
                 UnifiedFileRowOutputSection(
+                    kind: kind,
                     rowStatus: rowStatus,
-                    displayedCompletedOutputURL: displayedCompletedOutputURL,
-                    completedActionsTransition: completedActionsTransition,
-                    actionLabelColor: actionLabelColor,
-                    actionButtonFillColor: actionButtonFillColor,
-                    actionButtonBorderColor: actionButtonBorderColor
+                    displayedCompletedOutputURL: displayedCompletedOutputURL
                 )
-                UnifiedFileRowStatusIndicator(rowStatus: rowStatus)
-                if canRemove {
+
+                if isHovered && canRemove {
                     Button(action: onRemove) {
                         Image(systemName: "xmark")
-                            .font(.caption.weight(.semibold))
+                            .font(.caption2.weight(.bold))
                             .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
+                            .frame(width: 26, height: 26)
+                            .glassEffect(.regular.interactive(), in: Circle())
                     }
-                    .buttonStyle(.plain)
-                    .padding(.leading, 4)
+                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.08, pressedScale: 0.90))
+                    .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
                     .help("Remove File")
                     .accessibilityLabel(Text("Remove File"))
-                    .accessibilityHint(Text("Removes this file from the conversion queue."))
+                    .padding(.leading, 4)
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                } else {
+                    UnifiedFileRowStatusIndicator(
+                        kind: kind,
+                        rowStatus: rowStatus
+                    )
+                    .padding(.leading, 4)
                 }
             }
             .frame(minHeight: primaryContentMinHeight)
@@ -80,21 +101,40 @@ struct UnifiedFileRowView: View, Equatable {
             if rowStatus.showsProgressBar {
                 ProgressView(value: rowStatus.progressValue, total: 1.0)
                     .progressViewStyle(
-                        ExactLinearProgressViewStyle(tint: rowStatus.statusAppearance.color)
+                        ExactLinearProgressViewStyle(
+                            tint: kind.liquidGlassTint,
+                            secondaryTint: kind.secondaryGlassTint,
+                            trackColor: colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075)
+                        )
                     )
                     .frame(height: UnifiedFileRowStyle.Metrics.progressBarHeight)
                     .animation(progressAnimation, value: rowStatus.progressValue)
                     .transition(progressTransition)
                     .accessibilityLabel(Text("Conversion progress"))
-                    .accessibilityValue(Text("\(max(0, min(Int((rowStatus.progressValue * 100).rounded()), 100)))%"))
+                    .accessibilityValue(Text(rowStatus.progressPercentageText))
             }
         }
         .padding(.horizontal, UnifiedFileRowStyle.Metrics.rowHorizontalPadding)
         .padding(.vertical, UnifiedFileRowStyle.Metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(UnifiedFileRowBackground())
+        .background {
+            rowHighlightBackdrop
+        }
+        .overlay(alignment: .bottom) {
+            if showsDivider {
+                LiquidGlassHairlineDivider(leadingInset: UnifiedFileRowStyle.Metrics.dividerLeadingInset)
+                    .padding(.trailing, UnifiedFileRowStyle.Metrics.rowHorizontalPadding)
+            }
+        }
+        .opacity(isBeingDragged ? 0.45 : 1.0)
+        .scaleEffect(reduceMotion ? 1.0 : (isBeingDragged ? 0.985 : 1.0))
         .animation(visibilityTransitionAnimation, value: rowStatus.showsProgressBar)
         .animation(visibilityTransitionAnimation, value: showsCompletedActions)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.80), value: isBeingDragged)
+        .onHover { hovering in
+            isHovered = hovering
+        }
         .onAppear {
             if let outputURL = rowStatus.completedOutputURL,
                displayedCompletedOutputURL != outputURL {
@@ -109,48 +149,63 @@ struct UnifiedFileRowView: View, Equatable {
         }
     }
 
+    @ViewBuilder
+    private var rowHighlightBackdrop: some View {
+        if rowStatus.showsProgressBar {
+            RoundedRectangle(cornerRadius: UnifiedFileRowStyle.Metrics.hoverCornerRadius, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.12 : 0.07),
+                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.04 : 0.025),
+                            .clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+        } else if isHovered {
+            RoundedRectangle(cornerRadius: UnifiedFileRowStyle.Metrics.hoverCornerRadius, style: .continuous)
+                .fill(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.055)
+                        : Color.black.opacity(0.035)
+                )
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+        }
+    }
+
     private var visibilityTransitionAnimation: Animation {
         UnifiedFileRowStyle.Metrics.visibilityTransitionAnimation
     }
 
-    private var progressTransition: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.combined(with: .move(edge: .top)),
-            removal: .opacity.combined(with: .move(edge: .top))
-        )
+    private var progressTransition: some Transition {
+        .opacity.combined(with: .move(edge: .top))
     }
 
     private var progressAnimation: Animation? {
         switch rowStatus {
         case .converting:
-            return .linear(duration: UnifiedFileRowStyle.Metrics.progressAnimationDuration)
+            .linear(duration: UnifiedFileRowStyle.Metrics.progressAnimationDuration)
         case .pending, .completed, .skipped:
-            return nil
+            nil
         }
-    }
-
-    private var completedActionsTransition: AnyTransition {
-        .offset(x: UnifiedFileRowStyle.Metrics.completionAccessoryOffset)
     }
 
     private var showsCompletedActions: Bool {
         displayedCompletedOutputURL != nil
     }
 
-    private var decorativeGlass: Glass {
-        Glass.regular.interactive(false)
-    }
-
-    private var actionLabelColor: Color {
-        colorScheme == .dark ? .white.opacity(0.82) : .primary.opacity(0.85)
-    }
-
-    private var actionButtonFillColor: Color {
-        colorScheme == .dark ? .white.opacity(0.08) : .primary.opacity(0.07)
-    }
-
-    private var actionButtonBorderColor: Color {
-        colorScheme == .dark ? .white.opacity(0.06) : .primary.opacity(0.12)
+    private var showsEstimatedOutputSize: Bool {
+        switch rowStatus {
+        case .pending, .converting:
+            return true
+        case .completed, .skipped:
+            return false
+        }
     }
 
     private func cancelCompletionAccessoryReveal() {

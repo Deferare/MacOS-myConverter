@@ -16,7 +16,7 @@ struct ContentView: View {
     @State private var draggedSelectedFileURL: URL?
 
     private var fileDropAreaHeight: CGFloat {
-        468
+        412
     }
 
     private var activeAlertTitle: String {
@@ -28,6 +28,18 @@ struct ContentView: View {
         case .none:
             return ""
         }
+    }
+
+    private var sidebarStatusByKind: [ContentViewModel.MediaKind: SidebarTabStatus] {
+        var result: [ContentViewModel.MediaKind: SidebarTabStatus] = [:]
+        for kind in ContentViewModel.MediaKind.allCases {
+            let snapshot = kind.mediaStateSnapshot(in: viewModel)
+            result[kind] = SidebarTabStatus(
+                fileCount: snapshot.selectedFileCount,
+                isConverting: snapshot.isConverting
+            )
+        }
+        return result
     }
 
     var body: some View {
@@ -94,12 +106,32 @@ struct ContentView: View {
             }
     }
 
+    private var activeBackdropPrimaryTint: Color {
+        selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
+    }
+
+    private var activeBackdropSecondaryTint: Color {
+        selectedTab.mediaKind?.secondaryGlassTint ?? LiquidGlassBrandPalette.tealTop
+    }
+
     @ViewBuilder
     private var rootNavigationView: some View {
         NavigationSplitView {
-            SidebarView(selectedTab: $selectedTab)
+            SidebarView(
+                selectedTab: $selectedTab,
+                statusByKind: sidebarStatusByKind
+            )
         } detail: {
-            detailView(for: selectedTab)
+            ZStack {
+                LiquidGlassCanvasBackdrop(
+                    primaryTint: activeBackdropPrimaryTint,
+                    secondaryTint: activeBackdropSecondaryTint
+                )
+                .ignoresSafeArea()
+
+                detailView(for: selectedTab)
+            }
+            .backgroundExtensionEffect()
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 880, minHeight: 620)
@@ -166,7 +198,7 @@ struct ContentView: View {
     }
 
     private func handleStartConversionClick(for kind: ContentViewModel.MediaKind) {
-        guard !kind.isCheckingPreflight(in: viewModel) else { return }
+        guard !kind.isConversionBusy(in: viewModel), !kind.isCheckingPreflight(in: viewModel) else { return }
         let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
         let selectedEncoder = viewModel.videoOptionsState.selectedVideoEncoder
         let mayUseH264GPU = selectedEncoder == .h264GPU
@@ -183,9 +215,9 @@ struct ContentView: View {
         let urls = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
         let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
         kind.runPreflightCheck(in: viewModel) {
-            let needsPrompt = await Task.detached(priority: .userInitiated) {
+            let needsPrompt = await detachedTaskValue(priority: .userInitiated) {
                 await Self.anyVideoExceedsMacH264HardwareCeiling(urls: urls)
-            }.value
+            }
             guard !Task.isCancelled else { return }
             let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
                 .map(viewModel.sourceIdentifier(for:))

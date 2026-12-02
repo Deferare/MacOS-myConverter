@@ -24,8 +24,10 @@ struct IPadImportSourceControl<Label: View>: View {
             if sources.count > 1 {
                 Menu {
                     ForEach(sources) { source in
-                        Button(source.buttonTitle) {
+                        Button {
                             startImport(source)
+                        } label: {
+                            SwiftUI.Label(source.buttonTitle, systemImage: symbolName(for: source))
                         }
                     }
                 } label: {
@@ -42,37 +44,34 @@ struct IPadImportSourceControl<Label: View>: View {
             }
         }
     }
+
+    private func symbolName(for source: ContentViewModel.ImportSource) -> String {
+        switch source {
+        case .files:
+            "folder"
+        case .photoLibrary:
+            "photo.on.rectangle"
+        }
+    }
 }
 
 struct IPadImportTriggerCircle: View {
-    let tint: Color
+    let kind: ContentViewModel.MediaKind
     let isDropTargeted: Bool
+    var isHovered: Bool = false
+    var pointerParallax: CGSize = .zero
+    var scale: CGFloat = 1.0
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(.black.opacity(isDropTargeted ? 0.20 : 0.14))
-                .overlay(
-                    Circle()
-                        .stroke(
-                            isDropTargeted ? tint.opacity(0.34) : .white.opacity(0.10),
-                            lineWidth: isDropTargeted ? 1.6 : 1
-                        )
-                )
-                .shadow(color: .black.opacity(0.18), radius: 22, y: 12)
-
-            Circle()
-                .fill(.white.opacity(isDropTargeted ? 0.24 : 0.20))
-                .frame(width: 56, height: 56)
-
-            Image(systemName: isDropTargeted ? "arrow.down" : "plus")
-                .font(.system(size: 25, weight: .bold))
-                .foregroundStyle(.white.opacity(0.96))
-                .accessibilityHidden(true)
-        }
-        .frame(width: 140, height: 140)
-        .scaleEffect(isDropTargeted ? 1.03 : 1.0)
-        .contentShape(Circle())
+        MorphingLensHeroEmblem(
+            primaryTint: kind.liquidGlassTint,
+            secondaryTint: kind.secondaryGlassTint,
+            isDropTargeted: isDropTargeted,
+            isHovered: isHovered,
+            pointerParallax: pointerParallax,
+            scale: scale
+        )
+        .contentShape(.interaction, Capsule(style: .continuous))
     }
 }
 #endif

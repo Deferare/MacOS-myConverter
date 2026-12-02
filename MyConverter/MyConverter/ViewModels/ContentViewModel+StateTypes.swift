@@ -49,6 +49,11 @@ extension ContentViewModel {
     }
 
     struct TaskState {
+        struct PreflightTaskEntry {
+            let token: UUID
+            let task: Task<Void, Never>
+        }
+
         var sourceAnalysisTask: Task<Void, Never>?
         var conversionTask: Task<Void, Never>?
         var imageSourceAnalysisTask: Task<Void, Never>?
@@ -62,7 +67,7 @@ extension ContentViewModel {
         var pendingImageSettingsSaveTask: Task<Void, Never>?
         var pendingAudioSettingsSaveTask: Task<Void, Never>?
         var capabilityBootstrapTask: Task<Void, Never>?
-        var preflightTasksByKind: [MediaKind: Task<Void, Never>] = [:]
+        var preflightTasksByKind: [MediaKind: PreflightTaskEntry] = [:]
         #if os(iOS)
         var activeBackgroundSessionsByKind: [MediaKind: IOSContinuedConversionTaskManager.Session] = [:]
         #endif
@@ -81,19 +86,15 @@ extension ContentViewModel {
             pendingImageSettingsSaveTask?.cancel()
             pendingAudioSettingsSaveTask?.cancel()
             capabilityBootstrapTask?.cancel()
-            preflightTasksByKind.values.forEach { $0.cancel() }
+            for entry in preflightTasksByKind.values {
+                entry.task.cancel()
+            }
             preflightTasksByKind.removeAll()
         }
     }
 }
 
 // MARK: - MediaStateTypes
-
-@MainActor
-protocol MediaRuntimeStateContainer {
-    associatedtype Format: Equatable
-    var media: ContentViewModel.MediaRuntimeState<Format> { get set }
-}
 
 extension ContentViewModel {
     struct MediaRuntimeState<Format: Equatable>: Equatable {
@@ -109,6 +110,7 @@ extension ContentViewModel {
         var sourceCompatibilityWarningMessage: String?
         var isAnalyzingSource = false
         var isCheckingPreflight = false
+        var isPreparingConversion = false
         var isConverting = false
         var conversionProgress: Double = 0
         var itemProgressByBatchIndex: [Int: Double] = [:]
@@ -121,6 +123,7 @@ extension ContentViewModel {
         }
 
         mutating func prepareForConversionStart(preserveCompletedOutputs: Bool) {
+            isPreparingConversion = false
             isConverting = true
             isCheckingPreflight = false
             if !preserveCompletedOutputs {
@@ -160,6 +163,7 @@ extension ContentViewModel {
         }
 
         mutating func finishConversion() {
+            isPreparingConversion = false
             isConverting = false
             itemProgressByBatchIndex = [:]
             currentBatchIndex = 0
@@ -251,10 +255,6 @@ extension ContentViewModel {
     }
 }
 
-extension ContentViewModel.VideoRuntimeState: @MainActor MediaRuntimeStateContainer {}
-extension ContentViewModel.ImageRuntimeState: @MainActor MediaRuntimeStateContainer {}
-extension ContentViewModel.AudioRuntimeState: @MainActor MediaRuntimeStateContainer {}
-
 // MARK: - MediaStateDescriptorDefinitions
 
 extension ContentViewModel {
@@ -271,6 +271,7 @@ extension ContentViewModel {
         let compatibilityWarningMessage: ReferenceWritableKeyPath<ContentViewModel, String?>
         let isAnalyzing: ReferenceWritableKeyPath<ContentViewModel, Bool>
         let isCheckingPreflight: ReferenceWritableKeyPath<ContentViewModel, Bool>
+        let isPreparingConversion: ReferenceWritableKeyPath<ContentViewModel, Bool>
         let isConverting: ReferenceWritableKeyPath<ContentViewModel, Bool>
         let progress: ReferenceWritableKeyPath<ContentViewModel, Double>
         let currentBatchIndex: ReferenceWritableKeyPath<ContentViewModel, Int>
@@ -301,6 +302,7 @@ extension ContentViewModel {
         compatibilityWarningMessage: \.videoRuntimeState.media.sourceCompatibilityWarningMessage,
         isAnalyzing: \.videoRuntimeState.media.isAnalyzingSource,
         isCheckingPreflight: \.videoRuntimeState.media.isCheckingPreflight,
+        isPreparingConversion: \.videoRuntimeState.media.isPreparingConversion,
         isConverting: \.videoRuntimeState.media.isConverting,
         progress: \.videoRuntimeState.media.conversionProgress,
         currentBatchIndex: \.videoRuntimeState.media.currentBatchIndex,
@@ -323,6 +325,7 @@ extension ContentViewModel {
         compatibilityWarningMessage: \.imageRuntimeState.media.sourceCompatibilityWarningMessage,
         isAnalyzing: \.imageRuntimeState.media.isAnalyzingSource,
         isCheckingPreflight: \.imageRuntimeState.media.isCheckingPreflight,
+        isPreparingConversion: \.imageRuntimeState.media.isPreparingConversion,
         isConverting: \.imageRuntimeState.media.isConverting,
         progress: \.imageRuntimeState.media.conversionProgress,
         currentBatchIndex: \.imageRuntimeState.media.currentBatchIndex,
@@ -345,6 +348,7 @@ extension ContentViewModel {
         compatibilityWarningMessage: \.audioRuntimeState.media.sourceCompatibilityWarningMessage,
         isAnalyzing: \.audioRuntimeState.media.isAnalyzingSource,
         isCheckingPreflight: \.audioRuntimeState.media.isCheckingPreflight,
+        isPreparingConversion: \.audioRuntimeState.media.isPreparingConversion,
         isConverting: \.audioRuntimeState.media.isConverting,
         progress: \.audioRuntimeState.media.conversionProgress,
         currentBatchIndex: \.audioRuntimeState.media.currentBatchIndex,

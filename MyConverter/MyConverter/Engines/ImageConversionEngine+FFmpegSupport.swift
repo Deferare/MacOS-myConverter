@@ -36,6 +36,7 @@ extension ImageConversionEngine {
         }
 
         if formatID == "org.webmproject.webp" {
+            // Keep level 6 for maximum WebP compression efficiency (level 4 bloats output by ~20% at equal quality).
             args.append(contentsOf: ["-compression_level", "6"])
             if outputSettings.compressionQuality != nil {
                 // Keep Best (100%) in high-fidelity lossy mode rather than forcing `-lossless 1`,
@@ -71,7 +72,7 @@ extension ImageConversionEngine {
                     // Map 1..100% into VideoToolbox's practical 38..82 range for high fidelity without -q:v 100 bloat.
                     let clampedPercent = Double(max(1, min(qualityPercent, 100)))
                     let vtQuality = Int((38.0 + (clampedPercent / 100.0) * 44.0).rounded())
-                    args.append(contentsOf: ["-q:v", "\(vtQuality)"])
+                    args.append(contentsOf: ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "\(vtQuality)"])
                     #endif
                 } else if selectedCodec == "librav1e" {
                     args.append(contentsOf: ["-qp", "\(ImageQualityOption.ffmpegRav1eQP(fromPercent: qualityPercent))"])
@@ -83,7 +84,7 @@ extension ImageConversionEngine {
                             args.append(contentsOf: ["-still-picture", "1"])
                         }
                     } else if selectedCodec == "libsvtav1" {
-                        args.append(contentsOf: ["-preset", "6", "-svtav1-params", "tune=0"])
+                        args.append(contentsOf: ["-preset", "6", "-svtav1-params", FFmpegExecutionBudget.svtAV1Params()])
                     }
                 }
             } else if selectedCodec == "libaom-av1" {
@@ -92,7 +93,7 @@ extension ImageConversionEngine {
                     args.append(contentsOf: ["-still-picture", "1"])
                 }
             } else if selectedCodec == "libsvtav1" {
-                args.append(contentsOf: ["-preset", "6", "-svtav1-params", "tune=0"])
+                args.append(contentsOf: ["-preset", "6", "-svtav1-params", FFmpegExecutionBudget.svtAV1Params()])
             }
             let pixelFormat = ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(
                 selectedCodec: selectedCodec,
@@ -107,6 +108,11 @@ extension ImageConversionEngine {
             if formatID == "public.heic" {
                 args.append(contentsOf: ["-tag:v", "hvc1"])
             }
+            return
+        }
+
+        if formatID == "public.apng", shouldPreserveAnimation {
+            args.append(contentsOf: ["-plays", "0"])
             return
         }
 
@@ -191,6 +197,7 @@ extension ImageConversionEngine {
             "mjpeg",
             "mpjpeg",
             "smjpeg",
+            "jpeg_mpf",
             "rawvideo",
             "yuv4mpegpipe",
             "singlejpeg"

@@ -2,11 +2,12 @@
 import SwiftUI
 
 struct UnifiedFileRowSourceSection: View {
+    let kind: ContentViewModel.MediaKind
     let sourceURL: URL
-    let order: Int
     let completedOutputURL: URL?
     let completedOutputSizeBytes: Int64?
-    let decorativeGlass: Glass
+    let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
+    var isHovered: Bool = false
 
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
     @State private var loadedOutputSizeBytes: Int64?
@@ -16,53 +17,41 @@ struct UnifiedFileRowSourceSection: View {
     }
 
     private var subtitleText: String? {
-        if completedOutputURL != nil,
-           let comparison = FileRowMetadataFormatter.formatSizeComparison(
-               sourceBytes: sourceMetadata?.sizeBytes,
-               outputBytes: resolvedOutputSizeBytes
-           ) {
-            return comparison
-        }
-
-        var parts = sourceMetadata?.detailParts ?? []
-        if let sizeBytes = sourceMetadata?.sizeBytes {
-            parts.append(FileRowMetadataFormatter.formatByteCount(sizeBytes))
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        FileRowMetadataFormatter.formatRowSubtitle(
+            sourceURL: sourceURL,
+            sourceMetadata: sourceMetadata,
+            completedOutputURL: completedOutputURL,
+            resolvedOutputSizeBytes: resolvedOutputSizeBytes,
+            estimateConfig: estimateConfig
+        )
     }
 
     var body: some View {
         HStack(spacing: UnifiedFileRowStyle.Metrics.titleSpacing) {
-            Text("\(order)")
-                .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 3)
-                .glassEffect(decorativeGlass, in: Capsule())
-                .fixedSize(horizontal: true, vertical: false)
-                .layoutPriority(1)
-
             UnifiedFileRowThumbnailView(
+                kind: kind,
                 sourceURL: sourceURL,
                 size: CGSize(
                     width: UnifiedFileRowStyle.Metrics.thumbnailWidth,
                     height: UnifiedFileRowStyle.Metrics.thumbnailHeight
                 ),
                 cornerRadius: UnifiedFileRowStyle.Metrics.thumbnailCornerRadius,
-                borderOpacity: UnifiedFileRowStyle.Metrics.thumbnailBorderOpacity
+                borderOpacity: UnifiedFileRowStyle.Metrics.thumbnailBorderOpacity,
+                isHovered: isHovered
             )
             .fixedSize()
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(sourceURL.lastPathComponent)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
 
                 if let subtitleText {
                     Text(subtitleText)
-                        .font(.caption)
+                        .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -84,33 +73,26 @@ struct UnifiedFileRowSourceSection: View {
                 loadedOutputSizeBytes = completedOutputSizeBytes
                 return
             }
-            loadedOutputSizeBytes = await Task.detached(priority: .utility) {
-                FileRowMetadataLoader.fileSizeBytes(for: completedOutputURL)
-            }.value
+            loadedOutputSizeBytes = await FileRowMetadataLoader.loadFileSizeBytes(for: completedOutputURL)
         }
     }
 }
 
 struct UnifiedFileRowOutputSection: View {
+    let kind: ContentViewModel.MediaKind
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     let displayedCompletedOutputURL: URL?
-    let completedActionsTransition: AnyTransition
-    let actionLabelColor: Color
-    let actionButtonFillColor: Color
-    let actionButtonBorderColor: Color
 
     var body: some View {
         HStack(spacing: UnifiedFileRowStyle.Metrics.outputSectionSpacing) {
             if let outputURL = displayedCompletedOutputURL {
                 UnifiedFileRowCompletedActionsView(
                     url: outputURL,
+                    tint: kind.liquidGlassTint,
                     spacing: UnifiedFileRowStyle.Metrics.outputSectionSpacing,
-                    buttonHeight: UnifiedFileRowStyle.Metrics.completedActionHeight,
-                    labelColor: actionLabelColor,
-                    fillColor: actionButtonFillColor,
-                    borderColor: actionButtonBorderColor
+                    buttonHeight: UnifiedFileRowStyle.Metrics.completedActionHeight
                 )
-                .transition(completedActionsTransition)
+                .transition(.offset(x: UnifiedFileRowStyle.Metrics.completionAccessoryOffset).combined(with: .opacity))
             } else if case .skipped = rowStatus {
                 UnifiedFileRowStatusPlaceholderView(title: "Skipped", color: .orange)
             }
@@ -131,28 +113,35 @@ struct UnifiedFileRowOutputSection: View {
 }
 
 struct UnifiedFileRowStatusIndicator: View {
+    let kind: ContentViewModel.MediaKind
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
-
-    var body: some View {
-        Image(systemName: rowStatus.statusAppearance.symbolName)
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(rowStatus.statusAppearance.color)
-            .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
-            .accessibilityLabel(rowStatus.accessibilityLabel)
-    }
-}
-
-struct UnifiedFileRowBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let base: Color = colorScheme == .dark ? .white : .primary
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(base.opacity(colorScheme == .dark ? 0.06 : 0.05))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(base.opacity(colorScheme == .dark ? 0.10 : 0.12), lineWidth: 1)
-            )
+        Group {
+            switch rowStatus {
+            case .converting:
+                Text(rowStatus.progressPercentageText)
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(kind.accessibleTint(for: colorScheme))
+                    .contentTransition(.numericText())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background {
+                        Capsule(style: .continuous)
+                            .fill(kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.20 : 0.12))
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .animation(.linear(duration: 0.08), value: rowStatus.progressPercentageText)
+            case .pending, .completed, .skipped:
+                Image(systemName: rowStatus.statusAppearance.symbolName)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(rowStatus.statusAppearance.color)
+                    .symbolEffect(.bounce, value: rowStatus.isCompleted)
+                    .frame(width: UnifiedFileRowStyle.Metrics.statusIndicatorWidth)
+            }
+        }
+        .accessibilityLabel(rowStatus.accessibilityLabel)
     }
 }
 #endif

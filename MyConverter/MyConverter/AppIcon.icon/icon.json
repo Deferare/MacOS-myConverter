@@ -1,0 +1,148 @@
+{
+  "color-space-for-untagged-svg-colors": "display-p3",
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.97500,0.98200,0.99600,1.00000",
+          "extended-srgb:0.89500,0.92200,0.96800,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": "system-dark"
+    }
+  ],
+  "groups": [
+    {
+      "blur-material": 0.65,
+      "layers": [
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "extended-srgb:1.00000,1.00000,1.00000,0.78000",
+                  "extended-srgb:0.90000,0.95500,1.00000,0.68000"
+                ]
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "extended-srgb:0.95000,0.98000,1.00000,0.52000",
+                  "extended-srgb:0.75000,0.88000,1.00000,0.38000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,0.92000"
+              }
+            }
+          ],
+          "glass": true,
+          "hidden": false,
+          "image-name": "converter-lens.svg",
+          "name": "Converter Lens",
+          "opacity": 1
+        }
+      ],
+      "lighting": "individual",
+      "name": "Glass Lens",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.42
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.72
+      }
+    },
+    {
+      "blur-material": 0.35,
+      "layers": [
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "extended-srgb:0.00000,0.84000,0.76000,1.00000",
+                  "extended-srgb:0.00000,0.62000,0.78000,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,0.68000"
+              }
+            }
+          ],
+          "glass": true,
+          "hidden": false,
+          "image-name": "output-circle.svg",
+          "name": "Output Circle",
+          "opacity": 1
+        }
+      ],
+      "lighting": "individual",
+      "name": "Output Form",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.38
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    },
+    {
+      "blur-material": 0.35,
+      "layers": [
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "extended-srgb:0.12000,0.48000,1.00000,1.00000",
+                  "extended-srgb:0.04000,0.26000,0.88000,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,0.52000"
+              }
+            }
+          ],
+          "glass": true,
+          "hidden": false,
+          "image-name": "input-square.svg",
+          "name": "Input Square",
+          "opacity": 1
+        }
+      ],
+      "lighting": "individual",
+      "name": "Input Form",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.38
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

@@ -14,9 +14,17 @@ final class SecurityScopeManager {
     private var outputDirectoryPathByKind: [ContentViewModel.MediaKind: String] = [:]
     private var outputDestinationHandleByKind: [ContentViewModel.MediaKind: OutputDestinationHandle] = [:]
 
-    nonisolated static var managedPhotoLibraryImportRootURL: URL {
-        FileManager.default.temporaryDirectory
+    nonisolated private static let currentLaunchSessionDirectoryName = "session-\(UUID().uuidString)"
+
+    nonisolated static var managedPhotoLibraryImportsBaseURL: URL {
+        URL.temporaryDirectory
             .appending(path: "PhotoLibraryImports", directoryHint: .isDirectory)
+            .standardizedFileURL
+    }
+
+    nonisolated static var managedPhotoLibraryImportRootURL: URL {
+        managedPhotoLibraryImportsBaseURL
+            .appending(path: currentLaunchSessionDirectoryName, directoryHint: .isDirectory)
             .standardizedFileURL
     }
 
@@ -44,9 +52,19 @@ final class SecurityScopeManager {
     }
 
     nonisolated static func cleanupOrphanedTemporaryImports() {
-        let rootURL = managedPhotoLibraryImportRootURL
-        guard FileManager.default.fileExists(atPath: rootURL.path(percentEncoded: false)) else { return }
-        try? FileManager.default.removeItem(at: rootURL)
+        let baseURL = managedPhotoLibraryImportsBaseURL
+        let fileManager = FileManager.default
+        guard let entries = try? fileManager.contentsOfDirectory(
+            at: baseURL,
+            includingPropertiesForKeys: nil,
+            options: []
+        ) else {
+            return
+        }
+
+        for entry in entries where entry.lastPathComponent != currentLaunchSessionDirectoryName {
+            try? fileManager.removeItem(at: entry)
+        }
     }
 
     func outputDestinationHandle(for kind: ContentViewModel.MediaKind) -> OutputDestinationHandle? {
@@ -58,15 +76,6 @@ final class SecurityScopeManager {
         for kind: ContentViewModel.MediaKind
     ) {
         outputDestinationHandleByKind[kind] = handle
-    }
-
-    func clearOutputDestinationHandleIfPathChanged(
-        for kind: ContentViewModel.MediaKind,
-        newURL: URL?
-    ) {
-        if outputDestinationHandleByKind[kind]?.url.standardizedFileURL.path(percentEncoded: false) != newURL?.standardizedFileURL.path(percentEncoded: false) {
-            outputDestinationHandleByKind[kind] = nil
-        }
     }
 
     func retainParentDirectoryScopes(

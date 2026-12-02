@@ -3,6 +3,7 @@ import SwiftUI
 struct ImageConverterFormSectionView: View, Equatable {
     let state: ContentViewModel.ImageFormPresentationState
     @Bindable private var viewModel: ContentViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: ContentViewModel) {
         self.viewModel = viewModel
@@ -72,5 +73,6 @@ struct ImageConverterFormSectionView: View, Equatable {
                 ConverterSettingsHint(text: hint, showsDivider: false)
             }
         }
+        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84), value: state)
     }
 }

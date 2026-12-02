@@ -34,67 +34,34 @@ extension ContentViewModel {
 // MARK: - MediaKindBehavior
 
 extension ContentViewModel.MediaKind {
-    private struct MediaBehavior {
-        let descriptor: ContentViewModel.MediaStateDescriptor
-        let performConversion: @MainActor (ContentViewModel) async -> Void
-        let analyzeSelectedSources: (ContentViewModel, [URL]) -> Void
-        let resetCompatibilityMetadata: (ContentViewModel) -> Void
-    }
-
-    private static let mediaBehaviorByKind: [Self: MediaBehavior] = [
-        .video: MediaBehavior(
-            descriptor: ContentViewModel.videoStateDescriptor,
-            performConversion: { viewModel in
-                await viewModel.performVideoConversion()
-            },
-            analyzeSelectedSources: { viewModel, urls in
-                Self.video.analyzeSelectionCompatibility(in: viewModel, urls: urls)
-            },
-            resetCompatibilityMetadata: { _ in }
-        ),
-        .image: MediaBehavior(
-            descriptor: ContentViewModel.imageStateDescriptor,
-            performConversion: { viewModel in
-                await viewModel.performImageConversion()
-            },
-            analyzeSelectedSources: { viewModel, urls in
-                Self.image.analyzeSelectionCompatibility(in: viewModel, urls: urls)
-            },
-            resetCompatibilityMetadata: { viewModel in
-                ContentViewModel.resetImageCompatibilityMetadata(viewModel)
-            }
-        ),
-        .audio: MediaBehavior(
-            descriptor: ContentViewModel.audioStateDescriptor,
-            performConversion: { viewModel in
-                await viewModel.performAudioConversion()
-            },
-            analyzeSelectedSources: { viewModel, urls in
-                Self.audio.analyzeSelectionCompatibility(in: viewModel, urls: urls)
-            },
-            resetCompatibilityMetadata: { _ in }
-        )
-    ]
-
-    private var mediaBehavior: MediaBehavior {
-        Self.mediaBehaviorByKind[self] ?? Self.mediaBehaviorByKind[.video]!
-    }
-
     var mediaStateDescriptor: ContentViewModel.MediaStateDescriptor {
-        mediaBehavior.descriptor
+        switch self {
+        case .video: ContentViewModel.videoStateDescriptor
+        case .image: ContentViewModel.imageStateDescriptor
+        case .audio: ContentViewModel.audioStateDescriptor
+        }
     }
 
     @MainActor
     func performConversion(in viewModel: ContentViewModel) async {
-        await mediaBehavior.performConversion(viewModel)
+        switch self {
+        case .video:
+            await viewModel.performVideoConversion()
+        case .image:
+            await viewModel.performImageConversion()
+        case .audio:
+            await viewModel.performAudioConversion()
+        }
     }
 
     func analyzeSelectedSources(_ urls: [URL], in viewModel: ContentViewModel) {
-        mediaBehavior.analyzeSelectedSources(viewModel, urls)
+        analyzeSelectionCompatibility(in: viewModel, urls: urls)
     }
 
     func resetCompatibilityMetadata(in viewModel: ContentViewModel) {
-        mediaBehavior.resetCompatibilityMetadata(viewModel)
+        if self == .image {
+            ContentViewModel.resetImageCompatibilityMetadata(viewModel)
+        }
     }
 }
 
@@ -116,7 +83,7 @@ extension ContentViewModel.MediaKind {
         to targetURL: URL,
         in viewModel: ContentViewModel
     ) {
-        guard !isConverting(in: viewModel) else { return }
+        guard !isConversionBusy(in: viewModel) else { return }
         let snapshot = mediaStateSnapshot(in: viewModel)
         guard let reordered = reorderedURLsByMoving(
             draggedURL,
@@ -127,6 +94,7 @@ extension ContentViewModel.MediaKind {
         }
 
         let previousPrimarySourceID = snapshot.selectedSourceURLs.first.map(viewModel.sourceIdentifier(for:))
+        cancelPreflightCheck(in: viewModel)
         assignSelection(reordered, in: viewModel)
         refreshSelectionAfterPrimarySourceChange(
             reordered,
@@ -139,7 +107,7 @@ extension ContentViewModel.MediaKind {
         _ url: URL,
         in viewModel: ContentViewModel
     ) {
-        guard !isConverting(in: viewModel) else { return }
+        guard !isConversionBusy(in: viewModel) else { return }
         let snapshot = mediaStateSnapshot(in: viewModel)
         let targetID = viewModel.sourceIdentifier(for: url)
         let remaining = snapshot.selectedSourceURLs.filter {
@@ -175,7 +143,7 @@ extension ContentViewModel.MediaKind {
 
         let previousPrimarySourceID = snapshot.selectedSourceURLs.first.map(viewModel.sourceIdentifier(for:))
         assignSelection(remaining, in: viewModel)
-        refreshSelectionAfterPrimarySourceChange(
+        refreshSelectionAfterSourceRemoval(
             remaining,
             previousPrimarySourceID: previousPrimarySourceID,
             in: viewModel

@@ -183,8 +183,11 @@ final class ContentViewModel {
 
     var isAnyConversionActive: Bool {
         videoRuntimeState.media.isConverting
+            || videoRuntimeState.media.isPreparingConversion
             || imageRuntimeState.media.isConverting
+            || imageRuntimeState.media.isPreparingConversion
             || audioRuntimeState.media.isConverting
+            || audioRuntimeState.media.isPreparingConversion
     }
 
     func enqueueAlert(_ alert: AppAlert) {
@@ -221,7 +224,9 @@ final class ContentViewModel {
     init(services: PlatformServices) {
         self.services = services
         loadPersistedSourceSettingsState()
-        MediaKind.allCases.forEach { $0.applyPlaceholderCapabilities(to: self) }
+        for kind in MediaKind.allCases {
+            kind.applyPlaceholderCapabilities(to: self)
+        }
     }
 
     convenience init() {
@@ -290,11 +295,23 @@ final class ContentViewModel {
         persist: () -> Void
     ) {
         guard !self[keyPath: isApplyingKeyPath] else { return }
+        if !kind.isConversionBusy(in: self),
+           oldValue[keyPath: outputDirectoryKeyPath]?.standardizedFileURL != currentValue[keyPath: outputDirectoryKeyPath]?.standardizedFileURL {
+            kind.resetConversionOutputs(in: self)
+        }
         var oldWithoutDirectory = oldValue
         oldWithoutDirectory[keyPath: outputDirectoryKeyPath] = currentValue[keyPath: outputDirectoryKeyPath]
         guard oldWithoutDirectory != currentValue else { return }
 
         kind.cancelPreflightCheck(in: self)
+        if !kind.isConversionBusy(in: self) {
+            kind.resetConversionOutputs(in: self)
+            #if os(iOS)
+            if kind == .video {
+                videoBatchExceeds4KOnOriginal = false
+            }
+            #endif
+        }
         settingsState.pendingStoredSettingsSourceIDByKind[kind] = nil
         if let updateDependencies {
             withSettingsApplicationFlag(isApplyingKeyPath, operation: updateDependencies)

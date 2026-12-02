@@ -26,7 +26,11 @@ extension ContentViewModel {
 }
 
 extension ContentViewModel.MediaKind {
-    func scheduleSelectedSourceAnalysis(_ urls: [URL], in viewModel: ContentViewModel) {
+    func scheduleSelectedSourceAnalysis(
+        _ urls: [URL],
+        applyPlaceholders: Bool = true,
+        in viewModel: ContentViewModel
+    ) {
         let selection = ContentViewModelSupport.uniqueStandardizedURLs(urls)
         guard !selection.isEmpty else {
             analyzeSelectedSources(selection, in: viewModel)
@@ -34,7 +38,9 @@ extension ContentViewModel.MediaKind {
         }
 
         setAnalyzing(true, in: viewModel)
-        applyPlaceholderCapabilities(to: viewModel)
+        if applyPlaceholders {
+            applyPlaceholderCapabilities(to: viewModel)
+        }
         viewModel.scheduleDebouncedTask(
             pendingSelectionAnalysisTaskKeyPath,
             delay: ContentViewModel.selectionAnalysisDebounceDelay
@@ -44,12 +50,17 @@ extension ContentViewModel.MediaKind {
     }
 
     func applySelectedSources(_ urls: [URL], in viewModel: ContentViewModel) {
-        guard !isConverting(in: viewModel) else { return }
+        guard !isConversionBusy(in: viewModel) else { return }
         let uniqueURLs = ContentViewModelSupport.uniqueStandardizedURLs(urls)
         guard let primaryURL = uniqueURLs.first else { return }
         let primarySourceID = viewModel.sourceIdentifier(for: primaryURL)
 
         cancelPreflightCheck(in: viewModel)
+        #if os(iOS)
+        if self == .video {
+            viewModel.videoBatchExceeds4KOnOriginal = false
+        }
+        #endif
         clearPreparedSingleVideoSelection(in: viewModel)
         cancelSelectionAnalysis(in: viewModel)
         assignSelection(uniqueURLs, in: viewModel)
@@ -81,6 +92,29 @@ extension ContentViewModel.MediaKind {
         viewModel.settingsState.pendingStoredSettingsSourceIDByKind[self] = primarySourceID
         applyStoredSourceSettings(sourceID: primarySourceID, to: viewModel)
         scheduleSelectedSourceAnalysis(urls, in: viewModel)
+    }
+
+    func refreshSelectionAfterSourceRemoval(
+        _ urls: [URL],
+        previousPrimarySourceID: String?,
+        in viewModel: ContentViewModel
+    ) {
+        guard let primaryURL = urls.first else { return }
+
+        let primarySourceID = viewModel.sourceIdentifier(for: primaryURL)
+        if previousPrimarySourceID != primarySourceID {
+            refreshSelectionAfterPrimarySourceChange(
+                urls,
+                previousPrimarySourceID: previousPrimarySourceID,
+                in: viewModel
+            )
+            return
+        }
+
+        clearPreparedSingleVideoSelection(in: viewModel)
+        cancelSelectionAnalysis(in: viewModel)
+        resetSelectionCompatibilityState(in: viewModel)
+        scheduleSelectedSourceAnalysis(urls, applyPlaceholders: false, in: viewModel)
     }
 
     func cancelPendingSelectionAnalysis(in viewModel: ContentViewModel) {
@@ -182,8 +216,13 @@ extension ContentViewModel.MediaKind {
     }
 
     func clearSelectedSource(in viewModel: ContentViewModel) {
-        guard !isConverting(in: viewModel) else { return }
+        guard !isConversionBusy(in: viewModel) else { return }
         cancelPreflightCheck(in: viewModel)
+        #if os(iOS)
+        if self == .video {
+            viewModel.videoBatchExceeds4KOnOriginal = false
+        }
+        #endif
         viewModel.settingsState.pendingStoredSettingsSourceIDByKind[self] = nil
         clearPreparedSingleVideoSelection(in: viewModel)
         cancelSelectionAnalysis(in: viewModel)

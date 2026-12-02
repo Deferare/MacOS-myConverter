@@ -273,11 +273,9 @@ extension VideoConversionEngine {
         } else {
             resolved = automaticOptionIfEnabled(.auto, enabled: format.avFileType != nil)
         }
-        #if os(iOS)
-        if !VideoConversionEngine.supportsIOSHardwareProResEncoding() {
+        if !HardwareCapabilitySupport.supportsHardwareProResEncoding() {
             resolved.removeAll { $0 == .proresGPU }
         }
-        #endif
 
         capabilityCache.withLock {
             $0.videoEncoderOptions[cacheKey] = resolved

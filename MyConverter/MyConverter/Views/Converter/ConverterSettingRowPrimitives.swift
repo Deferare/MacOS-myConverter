@@ -2,47 +2,30 @@ import SwiftUI
 
 struct ConverterControlBackground: View {
     let isDisabled: Bool
+    var isHighlighted: Bool = false
+    var accentTint: Color = .accentColor
+
     @Environment(\.converterSettingMetrics) private var metrics
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let base: Color = colorScheme == .dark ? .white : .primary
-        RoundedRectangle(cornerRadius: metrics.controlCornerRadius, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [
-                        base.opacity(isDisabled ? 0.03 : (colorScheme == .dark ? 0.09 : 0.07)),
-                        base.opacity(isDisabled ? 0.02 : (colorScheme == .dark ? 0.05 : 0.04))
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: metrics.controlCornerRadius, style: .continuous)
-                    .stroke(base.opacity(isDisabled ? 0.05 : (colorScheme == .dark ? 0.12 : 0.14)), lineWidth: 1)
-            )
+        LiquidGlassControlSurface(
+            cornerRadius: metrics.controlCornerRadius,
+            isDisabled: isDisabled,
+            isHighlighted: isHighlighted,
+            accentTint: accentTint
+        )
     }
 }
 
 private struct ConverterRowDivider: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
-        Rectangle()
-            .fill((colorScheme == .dark ? Color.white : Color.primary).opacity(colorScheme == .dark ? 0.08 : 0.10))
-            .frame(height: 1)
+        LiquidGlassHairlineDivider()
     }
 }
 
 extension View {
-    @ViewBuilder
     func converterControlFrame(using metrics: ConverterSettingMetrics) -> some View {
-        if metrics.stacksControlsVertically {
-            self.frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            self.frame(width: metrics.controlColumnWidth, alignment: .leading)
-        }
+        frame(maxWidth: metrics.controlColumnWidth, alignment: .trailing)
     }
 }
 
@@ -51,6 +34,8 @@ struct ConverterSettingRow<Control: View>: View {
     let control: Control
     let showsDivider: Bool
     @Environment(\.converterSettingMetrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered = false
 
     init(
         _ title: LocalizedStringKey,
@@ -63,37 +48,73 @@ struct ConverterSettingRow<Control: View>: View {
     }
 
     var body: some View {
-        Group {
-            if metrics.stacksControlsVertically {
-                VStack(alignment: .leading, spacing: metrics.rowSpacing) {
-                    titleLabel
-                    control
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } else {
-                HStack(spacing: metrics.rowSpacing) {
-                    titleLabel
-                    control
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-            }
+        HStack(spacing: metrics.rowSpacing) {
+            titleLabel
+            Spacer(minLength: 4)
+            control
         }
         .padding(.horizontal, metrics.rowHorizontalPadding)
         .padding(.vertical, metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if isHovered {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(
+                        colorScheme == .dark
+                            ? Color.white.opacity(0.045)
+                            : Color.black.opacity(0.03)
+                    )
+                    .padding(.horizontal, -6)
+                    .padding(.vertical, 2)
+            }
+        }
         .overlay(alignment: .bottom) {
             if showsDivider {
                 ConverterRowDivider()
             }
         }
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        #endif
     }
 
     private var titleLabel: some View {
         Text(title)
-            .font(.body.weight(.medium))
-            .foregroundStyle(.primary)
-            .lineLimit(metrics.stacksControlsVertically ? nil : 1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.primary.opacity(0.90))
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
+            .layoutPriority(1)
+    }
+}
+
+/// Subtle visual divider header inside long conversion forms (e.g., Audio track settings within Video).
+struct ConverterSettingsSubheader: View {
+    let title: LocalizedStringKey
+
+    @Environment(\.converterSettingMetrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+                .tracking(0.5)
+
+            Rectangle()
+                .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.065))
+                .frame(height: 1)
+        }
+        .padding(.horizontal, metrics.rowHorizontalPadding)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -103,15 +124,17 @@ struct ConverterSettingsHint: View {
     @Environment(\.converterSettingMetrics) private var metrics
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(alignment: .top, spacing: 8) {
             Image(systemName: "info.circle")
-                .font(.caption.weight(.semibold))
+                .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
+                .padding(.top, 1)
                 .accessibilityHidden(true)
 
             Text(text)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, metrics.rowHorizontalPadding)

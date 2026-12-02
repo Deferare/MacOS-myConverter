@@ -20,7 +20,35 @@ extension VideoConversionEngine {
         try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
+        #if os(iOS)
+        var nativeAudioError: Error?
+        do {
+            if let nativeConverted = try await attemptIOSNativeAudioTranscode(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                outputSettings: outputSettings,
+                inputDurationSeconds: inputDurationSeconds,
+                onProgress: onProgress
+            ) {
+                return nativeConverted
+            }
+        } catch {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            try rethrowIfExportCancelled(error)
+            if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error)
+                || !shouldFallbackToFFmpeg(after: error) {
+                throw error
+            }
+            nativeAudioError = error
+        }
+        #endif
+
         guard let ffmpegContext = ffmpegContext ?? makeFFmpegExecutionContext(using: runtimeProvider) else {
+            #if os(iOS)
+            if let nativeAudioError {
+                throw nativeAudioError
+            }
+            #endif
             throw ConversionError.ffmpegUnavailable
         }
 
@@ -126,7 +154,32 @@ extension VideoConversionEngine {
                 return false
             }
 
-            return result.terminationStatus == 0
+            if result.terminationStatus == 0 {
+                return true
+            }
+
+            #if os(iOS)
+            // Bundled FFmpeg-iOS lacks libdav1d, so decoding an AV1 frame fails even when the stream
+            // is readable for lossless stream copy; confirm stream presence via `-c copy`.
+            if mapSpecifier.lowercased().contains(":v") {
+                let copyResult = try? await runtime.runCommand(
+                    arguments: [
+                        "-hide_banner",
+                        "-loglevel", "error",
+                        "-i", stagedInputURL.path(percentEncoded: false),
+                        "-map", mapSpecifier,
+                        "-c", "copy"
+                    ] + frameArguments + [
+                        "-f", "null",
+                        "-"
+                    ],
+                    outputLineHandler: nil
+                )
+                return copyResult?.terminationStatus == 0
+            }
+            #endif
+
+            return false
         }
 
         if let stagedInputLease {
@@ -340,6 +393,28 @@ struct VideoOutputSettings: Sendable {
         self.audioChannels = audioChannels
         self.sampleRate = sampleRate
         self.audioBitRateKbps = audioBitRateKbps
+    }
+
+    nonisolated var allowsAutoVideoStreamCopy: Bool {
+        prefersStreamCopy
+            || (videoCodecCandidates.isEmpty
+                && resolution == nil
+                && frameRate == nil
+                && videoBitRateKbps == nil
+                && (videoQuality == .best || videoQuality == .high)
+                && !containerFormat.usesGIFPalettePipeline)
+    }
+
+    nonisolated var isPureAutoSettings: Bool {
+        videoCodecCandidates.isEmpty
+            && resolution == nil
+            && frameRate == nil
+            && videoBitRateKbps == nil
+            && (videoQuality == .best || videoQuality == .high)
+            && audioCodecCandidates.isEmpty
+            && audioChannels == nil
+            && sampleRate == nil
+            && audioBitRateKbps == nil
     }
 }
 

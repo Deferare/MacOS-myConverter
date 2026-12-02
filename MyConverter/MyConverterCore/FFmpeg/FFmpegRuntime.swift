@@ -46,6 +46,7 @@ enum FFmpegRuntimeError: LocalizedError {
 
 enum FFmpegExecutionBudget {
     @TaskLocal nonisolated static var preferredThreadCount: Int?
+    @TaskLocal nonisolated static var activeBatchWorkerCount: Int = 1
 
     nonisolated static func recommendedThreadsPerWorker(
         activeWorkers: Int,
@@ -58,6 +59,16 @@ enum FFmpegExecutionBudget {
     nonisolated static var threadArguments: [String] {
         guard let threads = preferredThreadCount, threads > 0 else { return [] }
         return ["-threads", "\(threads)"]
+    }
+
+    nonisolated static func svtAV1Params(
+        base: String = "tune=0",
+        threadCount: Int? = preferredThreadCount
+    ) -> String {
+        guard let threadCount, threadCount > 0 else {
+            return base
+        }
+        return base.isEmpty ? "lp=\(threadCount)" : "\(base):lp=\(threadCount)"
     }
 }
 

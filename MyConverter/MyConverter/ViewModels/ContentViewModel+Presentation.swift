@@ -8,6 +8,7 @@ extension ContentViewModel {
 
         init(viewModel: ContentViewModel) {
             isConverting = viewModel.videoRuntimeState.media.isConverting
+                || viewModel.videoRuntimeState.media.isPreparingConversion
             settings = viewModel.videoEncodingSelectionState
         }
     }
@@ -27,6 +28,7 @@ extension ContentViewModel {
 
         init(viewModel: ContentViewModel) {
             isConverting = viewModel.imageRuntimeState.media.isConverting
+                || viewModel.imageRuntimeState.media.isPreparingConversion
             selectedOutputFormat = viewModel.imageOptionsState.selectedOutputFormat
             selectedResolution = viewModel.imageOptionsState.selectedResolution
             selectedQuality = viewModel.imageOptionsState.selectedQuality
@@ -49,6 +51,7 @@ extension ContentViewModel {
 
         init(viewModel: ContentViewModel) {
             isConverting = viewModel.audioRuntimeState.media.isConverting
+                || viewModel.audioRuntimeState.media.isPreparingConversion
             selectedOutputFormat = viewModel.audioOptionsState.selectedOutputFormat
             audioSettings = viewModel.audioOutputEncodingSelectionState
             outputFormatOptions = viewModel.audioOutputFormatOptions
@@ -147,7 +150,10 @@ extension ContentViewModel {
                 statusLevel: resolvedStatus.level,
                 progressText: snapshot.progressText
             )
-            selectedFileListState = SelectedFileListState(snapshot: snapshot)
+            selectedFileListState = SelectedFileListState(
+                snapshot: snapshot,
+                estimateConfig: kind.rowEstimateConfig(in: viewModel)
+            )
         }
 
         private static func resolvedStatus(
@@ -175,9 +181,13 @@ extension ContentViewModel {
 extension ContentViewModel.MediaKind {
     func canStartConversion(
         in viewModel: ContentViewModel,
-        validationMessage: String?
+        validationMessage: String?,
+        allowPreparing: Bool = false
     ) -> Bool {
-        mediaStateSnapshot(in: viewModel).canStartConversion(validationMessage: validationMessage)
+        mediaStateSnapshot(in: viewModel).canStartConversion(
+            validationMessage: validationMessage,
+            allowPreparing: allowPreparing
+        )
     }
 
     func converterRenderState(in viewModel: ContentViewModel) -> ContentViewModel.ConverterRenderState {
@@ -195,6 +205,119 @@ extension ContentViewModel.MediaKind {
             validationMessage: validationMessage,
             status: status
         )
+    }
+
+    func rowEstimateConfig(in viewModel: ContentViewModel) -> OutputSizeEstimator.RowEstimateConfig {
+        switch self {
+        case .video:
+            let options = viewModel.videoOptionsState
+            let format = options.selectedOutputFormat
+            let ext = format.fileExtension.lowercased()
+            let videoEncoder: OutputSizeEstimator.VideoEncoderKind
+            if format.usesGIFPalettePipeline || ext == "gif" {
+                videoEncoder = .gif
+            } else {
+                videoEncoder = Self.mapVideoEncoder(options.selectedVideoEncoder)
+            }
+
+            let explicitVideoKbps: Int?
+            if options.selectedVideoEncoder.supportsVideoBitRate {
+                if options.selectedVideoBitRate == .custom {
+                    let sanitized = options.customVideoBitRate
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .replacing(",", with: "")
+                    explicitVideoKbps = Int(sanitized).flatMap { $0 > 1 ? $0 : nil }
+                } else {
+                    explicitVideoKbps = options.selectedVideoBitRate.kbps
+                }
+            } else {
+                explicitVideoKbps = nil
+            }
+
+            let audioEncoderOption = options.selectedAudioEncoder
+            let supportsAudio = format.supportsAudioTrack
+            let targetDims = options.selectedResolution.dimensions
+            return .video(
+                OutputSizeEstimator.VideoParameters(
+                    outputFileExtension: ext,
+                    videoEncoder: videoEncoder,
+                    qualityPreset: options.selectedVideoQuality,
+                    explicitVideoBitRateKbps: explicitVideoKbps,
+                    targetMaxWidth: targetDims?.width,
+                    targetMaxHeight: targetDims?.height,
+                    targetFrameRate: options.selectedFrameRate.fps,
+                    gifPlaybackSpeed: options.selectedGIFPlaybackSpeed.multiplier,
+                    audioEncoder: supportsAudio ? Self.mapAudioEncoder(audioEncoderOption) : .auto,
+                    audioBitRateKbps: (supportsAudio && audioEncoderOption.supportsAudioBitRate)
+                        ? options.selectedAudioBitRate.kbps
+                        : nil,
+                    audioSampleRateHz: (supportsAudio && audioEncoderOption.supportsSampleRate)
+                        ? options.selectedSampleRate.hertz
+                        : nil,
+                    audioChannelCount: supportsAudio ? options.selectedAudioMode.channelCount : nil
+                )
+            )
+
+        case .audio:
+            let options = viewModel.audioOptionsState
+            let ext = options.selectedOutputFormat.fileExtension.lowercased()
+            let encoderOption = options.selectedOutputEncoder
+            return .audio(
+                OutputSizeEstimator.AudioParameters(
+                    outputFileExtension: ext,
+                    audioEncoder: Self.mapAudioEncoder(encoderOption),
+                    explicitBitRateKbps: encoderOption.supportsAudioBitRate ? options.selectedOutputBitRate.kbps : nil,
+                    sampleRateHz: encoderOption.supportsSampleRate ? options.selectedOutputSampleRate.hertz : nil,
+                    channelCount: options.selectedOutputMode.channelCount
+                )
+            )
+
+        case .image:
+            let options = viewModel.imageOptionsState
+            let format = options.selectedOutputFormat
+            let targetDims = options.selectedResolution.dimensions
+            return .image(
+                OutputSizeEstimator.ImageParameters(
+                    outputFileExtension: format.fileExtension.lowercased(),
+                    targetMaxWidth: targetDims?.width,
+                    targetMaxHeight: targetDims?.height,
+                    qualityPercent: options.selectedQuality.percent,
+                    pngCompressionLevel: options.selectedPNGCompressionLevel.level,
+                    preserveAnimation: options.preserveAnimation && format.supportsAnimation
+                )
+            )
+        }
+    }
+
+    private static func mapVideoEncoder(_ option: VideoEncoderOption) -> OutputSizeEstimator.VideoEncoderKind {
+        switch option {
+        case .auto: return .auto
+        case .h264GPU: return .h264GPU
+        case .h264CPU: return .h264CPU
+        case .h265GPU: return .hevcGPU
+        case .h265CPU: return .hevcCPU
+        case .av1CPU: return .av1CPU
+        case .vp9CPU: return .vp9CPU
+        case .vp8CPU: return .vp8CPU
+        case .mpeg4CPU: return .mpeg4CPU
+        case .mpeg2CPU: return .mpeg2CPU
+        case .proresGPU: return .proResGPU
+        case .proresCPU: return .proResCPU
+        }
+    }
+
+    private static func mapAudioEncoder(_ option: AudioEncoderOption) -> OutputSizeEstimator.AudioEncoderKind {
+        switch option {
+        case .auto: return .auto
+        case .aac: return .aac
+        case .alac: return .alac
+        case .opus: return .opus
+        case .vorbis: return .vorbis
+        case .mp3: return .mp3
+        case .ac3: return .ac3
+        case .flac: return .flac
+        case .pcm: return .pcm
+        }
     }
 }
 
@@ -216,6 +339,7 @@ extension ContentViewModel {
         let isConverting: Bool
         let currentBatchIndex: Int
         let currentItemProgress: Double
+        let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
         private let currentConvertingSourceID: String?
         private let convertingProgressBySourceID: [String: Double]
 
@@ -227,7 +351,8 @@ extension ContentViewModel {
             isConverting: Bool,
             currentBatchIndex: Int,
             currentItemProgress: Double,
-            itemProgressByBatchIndex: [Int: Double] = [:]
+            itemProgressByBatchIndex: [Int: Double] = [:],
+            estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil
         ) {
             self.selectedURLs = selectedURLs
             self.outputURLsBySourceID = outputURLsBySourceID
@@ -236,6 +361,7 @@ extension ContentViewModel {
             self.isConverting = isConverting
             self.currentBatchIndex = currentBatchIndex
             self.currentItemProgress = currentItemProgress
+            self.estimateConfig = estimateConfig
             let resolved = Self.resolveConvertingProgress(
                 selectedURLs: selectedURLs,
                 outputURLsBySourceID: outputURLsBySourceID,
@@ -312,7 +438,10 @@ extension ContentViewModel {
             return (currentSourceID, progressBySourceID)
         }
 
-        init(snapshot: ContentViewModel.MediaStateSnapshot) {
+        init(
+            snapshot: ContentViewModel.MediaStateSnapshot,
+            estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil
+        ) {
             self.init(
                 selectedURLs: snapshot.selectedSourceURLs,
                 outputURLsBySourceID: snapshot.convertedOutputURLsBySourceID,
@@ -321,7 +450,8 @@ extension ContentViewModel {
                 isConverting: snapshot.isConverting,
                 currentBatchIndex: snapshot.currentBatchIndex,
                 currentItemProgress: snapshot.currentBatchItemProgress,
-                itemProgressByBatchIndex: snapshot.itemProgressByBatchIndex
+                itemProgressByBatchIndex: snapshot.itemProgressByBatchIndex,
+                estimateConfig: estimateConfig
             )
         }
     }

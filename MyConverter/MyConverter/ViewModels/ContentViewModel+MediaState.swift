@@ -83,8 +83,20 @@ extension ContentViewModel.MediaKind {
         viewModel[keyPath: mediaStateDescriptor.isCheckingPreflight] = isChecking
     }
 
+    func isPreparingConversion(in viewModel: ContentViewModel) -> Bool {
+        viewModel[keyPath: mediaStateDescriptor.isPreparingConversion]
+    }
+
+    func setPreparingConversion(_ isPreparing: Bool, in viewModel: ContentViewModel) {
+        viewModel[keyPath: mediaStateDescriptor.isPreparingConversion] = isPreparing
+    }
+
     func isConverting(in viewModel: ContentViewModel) -> Bool {
         viewModel[keyPath: mediaStateDescriptor.isConverting]
+    }
+
+    func isConversionBusy(in viewModel: ContentViewModel) -> Bool {
+        isConverting(in: viewModel) || isPreparingConversion(in: viewModel)
     }
 
     func compatibilityErrorMessage(in viewModel: ContentViewModel) -> String? {
@@ -113,10 +125,6 @@ extension ContentViewModel.MediaKind {
 
     func cancelAnalysisTask(in viewModel: ContentViewModel) {
         viewModel.cancelTask(at: mediaStateDescriptor.analysisTask)
-    }
-
-    func setConverting(_ isConverting: Bool, in viewModel: ContentViewModel) {
-        viewModel[keyPath: mediaStateDescriptor.isConverting] = isConverting
     }
 
     func setCurrentBatchIndex(_ index: Int, in viewModel: ContentViewModel) {
@@ -241,6 +249,7 @@ extension ContentViewModel.MediaKind {
             compatibilityWarningMessage: compatibilityWarningMessage(in: viewModel),
             isAnalyzing: isAnalyzing(in: viewModel),
             isCheckingPreflight: isCheckingPreflight(in: viewModel),
+            isPreparingConversion: isPreparingConversion(in: viewModel),
             isConverting: isConverting(in: viewModel),
             progress: viewModel[keyPath: mediaStateDescriptor.progress],
             itemProgressByBatchIndex: itemProgressByBatchIndex,
@@ -264,6 +273,7 @@ extension ContentViewModel {
         let compatibilityWarningMessage: String?
         let isAnalyzing: Bool
         let isCheckingPreflight: Bool
+        let isPreparingConversion: Bool
         let isConverting: Bool
         let progress: Double
         let itemProgressByBatchIndex: [Int: Double]
@@ -349,9 +359,13 @@ extension ContentViewModel.MediaStateSnapshot {
         return "\(max(0, min(percent, 100)))%"
     }
 
-    func canStartConversion(validationMessage: String?) -> Bool {
+    func canStartConversion(
+        validationMessage: String?,
+        allowPreparing: Bool = false
+    ) -> Bool {
         sourceURL != nil &&
             !isConverting &&
+            (allowPreparing || !isPreparingConversion) &&
             !isAnalyzing &&
             !isCheckingPreflight &&
             validationMessage == nil

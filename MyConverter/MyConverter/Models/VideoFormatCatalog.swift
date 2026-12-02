@@ -46,7 +46,7 @@ extension VideoFormatCatalog {
             byIdentifier[AVFileType.mp4.rawValue.lowercased()],
             byIdentifier[AVFileType.mov.rawValue.lowercased()],
             byIdentifier[AVFileType.m4v.rawValue.lowercased()]
-        ].compactMap { $0 }
+        ].compactMap(\.self)
     }()
 
     nonisolated static let ffmpegOnlyProfiles: [VideoFormatProfile] = {
@@ -59,7 +59,7 @@ extension VideoFormatCatalog {
             byIdentifier["ffmpeg.ts"],
             byIdentifier["ffmpeg.ogv"],
             byIdentifier["ffmpeg.gif"]
-        ].compactMap { $0 }
+        ].compactMap(\.self)
     }()
 }
 

@@ -23,76 +23,20 @@ extension ContentViewModel.MediaKind {
         return additionalValidation()
     }
 
-    private struct ValidationBehavior {
-        let validationMessage: (ContentViewModel) -> String?
-        let hintMessage: (ContentViewModel) -> String?
-        let validateSourceOutputSettings: (ContentViewModel, URL) async -> String?
-        let validatePreparedSourceOutputSettings: (
-            ContentViewModel,
-            PreparedSourceConversion,
-            ContentViewModel.BatchExecutionEnvironment
-        ) async -> String?
-    }
-
-    private static let validationBehaviorByKind: [Self: ValidationBehavior] = [
-        .video: ValidationBehavior(
-            validationMessage: { $0.videoValidationMessage() },
-            hintMessage: { _ in nil },
-            validateSourceOutputSettings: { viewModel, sourceURL in
-                await viewModel.validateVideoSourceOutputSettings(sourceURL)
-            },
-            validatePreparedSourceOutputSettings: { viewModel, source, environment in
-                await viewModel.validatePreparedVideoSourceOutputSettings(
-                    source: source,
-                    environment: environment
-                )
-            }
-        ),
-        .image: ValidationBehavior(
-            validationMessage: { $0.imageValidationMessage() },
-            hintMessage: { $0.imageHintMessage() },
-            validateSourceOutputSettings: { viewModel, sourceURL in
-                await viewModel.validateImageSourceOutputSettings(sourceURL)
-            },
-            validatePreparedSourceOutputSettings: { viewModel, source, environment in
-                await viewModel.validatePreparedImageSourceOutputSettings(
-                    source: source,
-                    environment: environment
-                )
-            }
-        ),
-        .audio: ValidationBehavior(
-            validationMessage: { $0.audioValidationMessage() },
-            hintMessage: { $0.audioHintMessage() },
-            validateSourceOutputSettings: { viewModel, sourceURL in
-                await viewModel.validateAudioSourceOutputSettings(sourceURL)
-            },
-            validatePreparedSourceOutputSettings: { viewModel, source, environment in
-                await viewModel.validatePreparedAudioSourceOutputSettings(
-                    source: source,
-                    environment: environment
-                )
-            }
-        )
-    ]
-
-    private var validationBehavior: ValidationBehavior {
-        Self.validationBehaviorByKind[self] ?? Self.validationBehaviorByKind[.video]!
-    }
-
     func validationMessage(in viewModel: ContentViewModel) -> String? {
-        validationBehavior.validationMessage(viewModel)
+        switch self {
+        case .video: viewModel.videoValidationMessage()
+        case .image: viewModel.imageValidationMessage()
+        case .audio: viewModel.audioValidationMessage()
+        }
     }
 
     func hintMessage(in viewModel: ContentViewModel) -> String? {
-        validationBehavior.hintMessage(viewModel)
-    }
-
-    func validateSourceOutputSettings(
-        in viewModel: ContentViewModel,
-        sourceURL: URL
-    ) async -> String? {
-        await validationBehavior.validateSourceOutputSettings(viewModel, sourceURL)
+        switch self {
+        case .video: nil
+        case .image: viewModel.imageHintMessage()
+        case .audio: viewModel.audioHintMessage()
+        }
     }
 
     func validatePreparedSourceOutputSettings(
@@ -100,22 +44,29 @@ extension ContentViewModel.MediaKind {
         source: PreparedSourceConversion,
         environment: ContentViewModel.BatchExecutionEnvironment
     ) async -> String? {
-        await validationBehavior.validatePreparedSourceOutputSettings(
-            viewModel,
-            source,
-            environment
-        )
+        switch self {
+        case .video:
+            await viewModel.validatePreparedVideoSourceOutputSettings(
+                source: source,
+                environment: environment
+            )
+        case .image:
+            await viewModel.validatePreparedImageSourceOutputSettings(
+                source: source,
+                environment: environment
+            )
+        case .audio:
+            await viewModel.validatePreparedAudioSourceOutputSettings(
+                source: source,
+                environment: environment
+            )
+        }
     }
 }
 
 // MARK: - OutputValidationSupport
 
 extension ContentViewModel {
-    enum PreparedSourceOutputValidationResult {
-        case handled(String?)
-        case unavailable
-    }
-
     func nonEmptyMessage(_ message: String?) -> String? {
         guard let message, !message.isEmpty else { return nil }
         return message
@@ -181,25 +132,6 @@ extension ContentViewModel {
         return nil
     }
 
-    func validateCachedOutputFormatAvailability<Capability, Format>(
-        capabilities: Capability,
-        selectedFormatNormalizedID: String,
-        unavailableMessage: String,
-        availableFormats: (Capability) -> [Format],
-        errorMessage: (Capability) -> String?,
-        formatNormalizedID: (Format) -> String,
-        additionalValidation: (Capability) -> String? = { _ in nil }
-    ) -> String? {
-        validateResolvedOutputFormatAvailability(
-            capabilities: capabilities,
-            selectedFormatNormalizedID: selectedFormatNormalizedID,
-            unavailableMessage: unavailableMessage,
-            availableFormats: availableFormats,
-            errorMessage: errorMessage,
-            formatNormalizedID: formatNormalizedID,
-            additionalValidation: additionalValidation
-        )
-    }
 }
 
 // MARK: - VideoOutputValidation
@@ -283,7 +215,7 @@ extension ContentViewModel {
             return message
         }
 
-        return validateCachedOutputFormatAvailability(
+        return validateResolvedOutputFormatAvailability(
             capabilities: cached.sourceCapabilities,
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.videoOutputFormatDescriptor
@@ -357,7 +289,7 @@ extension ContentViewModel {
             return await validateAudioSourceOutputSettings(source.sourceURL)
         }
 
-        return validateCachedOutputFormatAvailability(
+        return validateResolvedOutputFormatAvailability(
             capabilities: cached,
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.audioOutputFormatDescriptor
@@ -435,7 +367,7 @@ extension ContentViewModel {
             return await validateImageSourceOutputSettings(source.sourceURL)
         }
 
-        return validateCachedOutputFormatAvailability(
+        return validateResolvedOutputFormatAvailability(
             capabilities: cached,
             selectedFormatNormalizedID: selectedOutputFormatNormalizedID(
                 using: Self.imageOutputFormatDescriptor

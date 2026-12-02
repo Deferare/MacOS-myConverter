@@ -183,7 +183,7 @@ extension VideoConversionEngine {
     nonisolated static func parseFFmpegTimestampSeconds(_ timestamp: String) -> Double? {
         let normalized = timestamp
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ",", with: ".")
+            .replacing(",", with: ".")
         guard !normalized.hasPrefix("-") else { return nil }
         let components = normalized.split(separator: ":")
         guard components.count == 3 else { return nil }

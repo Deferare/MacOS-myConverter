@@ -2,7 +2,13 @@ import AVFoundation
 import Foundation
 
 extension ContentViewModel {
-    nonisolated private static let maxConcurrentPreparationTasks = 4
+    nonisolated private static var maxConcurrentPreparationTasks: Int {
+        #if os(macOS)
+        min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
+        #else
+        4
+        #endif
+    }
 
     @concurrent static func collectPreparedSourceValues<Value: Sendable>(
         from preparedSources: [PreparedSourceConversion],
@@ -342,9 +348,11 @@ extension ContentViewModel.MediaKind {
 // MARK: - BatchDestinationResolution
 
 extension ContentViewModel {
-    struct ResolvedBatchOutputDirectory: Sendable {
-        let outputDirectoryURL: URL
-        let outputDirectoryAccessURL: URL
+    nonisolated struct ResolvedBatchOutputDirectory: Sendable {
+        let destinationHandle: OutputDestinationHandle
+
+        var outputDirectoryURL: URL { destinationHandle.url }
+        var outputDirectoryAccessURL: URL { destinationHandle.accessURL }
     }
 }
 
@@ -358,10 +366,15 @@ extension ContentViewModel.MediaKind {
         fileCount: Int
     ) async -> ContentViewModel.ResolvedBatchOutputDirectory? {
         if let preferredOutputDirectory {
-            return ContentViewModel.ResolvedBatchOutputDirectory(
-                outputDirectoryURL: preferredOutputDirectory.standardizedFileURL,
-                outputDirectoryAccessURL: preferredOutputDestination?.accessURL ?? preferredOutputDirectory
-            )
+            let standardizedDirectory = preferredOutputDirectory.standardizedFileURL
+            let handle: OutputDestinationHandle
+            if let preferredOutputDestination,
+               preferredOutputDestination.url.standardizedFileURL == standardizedDirectory {
+                handle = preferredOutputDestination
+            } else {
+                handle = OutputDestinationHandle(url: standardizedDirectory)
+            }
+            return ContentViewModel.ResolvedBatchOutputDirectory(destinationHandle: handle)
         }
 
         guard let selectedDestination = await viewModel.services.outputDestinationCoordinator.chooseOutputDestination(
@@ -372,10 +385,7 @@ extension ContentViewModel.MediaKind {
             return nil
         }
 
-        return ContentViewModel.ResolvedBatchOutputDirectory(
-            outputDirectoryURL: selectedDestination.url,
-            outputDirectoryAccessURL: selectedDestination.accessURL
-        )
+        return ContentViewModel.ResolvedBatchOutputDirectory(destinationHandle: selectedDestination)
     }
 
     func prepareBatchConversionContext(

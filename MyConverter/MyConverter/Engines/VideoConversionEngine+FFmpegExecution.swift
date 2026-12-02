@@ -42,10 +42,31 @@ extension VideoConversionEngine {
         audioCodec: String?,
         availableMuxers: Set<String>? = nil,
         sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        secondaryAudioInputURL: URL? = nil,
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws {
         if outputSettings.containerFormat.usesGIFPalettePipeline {
+            if FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: inputDurationSeconds,
+                playbackSpeed: outputSettings.gifPlaybackSpeed,
+                targetFrameRate: outputSettings.frameRate,
+                targetResolution: outputSettings.resolution,
+                sourceMetadata: sourceMetadata
+            ) {
+                if try await attemptSinglePassGIF(
+                    runtime: runtime,
+                    inputURL: inputURL,
+                    outputURL: outputURL,
+                    outputSettings: outputSettings,
+                    sourceMetadata: sourceMetadata,
+                    inputDurationSeconds: inputDurationSeconds,
+                    onProgress: onProgress
+                ) {
+                    return
+                }
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            }
             try await runTwoPassGIF(
                 runtime: runtime,
                 inputURL: inputURL,
@@ -60,6 +81,12 @@ extension VideoConversionEngine {
             return
         }
 
+        let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+            preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+            required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+            availableMuxers: availableMuxers
+        )?.lowercased()
+
         #if os(iOS)
         let primaryToneMapMode: FFmpegArgumentBuilder.HDRToSDRToneMapMode = .none
         let requiresToneMapFallbackCheck = false
@@ -70,46 +97,91 @@ extension VideoConversionEngine {
             && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(videoCodec)
         #endif
 
-        let args = FFmpegArgumentBuilder.makeVideoArguments(
-            inputURL: inputURL,
-            outputURL: outputURL,
-            settings: outputSettings,
-            videoCodec: videoCodec,
-            audioCodec: audioCodec,
-            availableMuxers: availableMuxers,
-            sourceMetadata: sourceMetadata,
-            toneMapMode: primaryToneMapMode
-        )
+        func runAttempt(
+            toneMapMode: FFmpegArgumentBuilder.HDRToSDRToneMapMode,
+            subtitleMode: FFmpegArgumentBuilder.SubtitleHandlingMode,
+            hardwareDecodeMode: FFmpegVideoEncodingSupport.VideoToolboxHardwareDecodeMode?
+        ) async throws -> (result: FFmpegCommandResult, usedHardwareDecode: Bool) {
+            let attemptArgs = FFmpegArgumentBuilder.makeVideoArguments(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                settings: outputSettings,
+                videoCodec: videoCodec,
+                audioCodec: audioCodec,
+                availableMuxers: availableMuxers,
+                sourceMetadata: sourceMetadata,
+                toneMapMode: toneMapMode,
+                subtitleMode: subtitleMode,
+                secondaryAudioInputURL: secondaryAudioInputURL,
+                hardwareDecodeMode: hardwareDecodeMode
+            )
+            let usedHW = attemptArgs.contains("-hwaccel")
+            let result = try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: attemptArgs,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: nil,
+                onProgress: onProgress
+            )
+            return (result, usedHW)
+        }
 
-        var result = try await runFFmpegCommandWithProgress(
-            runtime: runtime,
-            arguments: args,
-            inputDurationSeconds: inputDurationSeconds,
-            playbackSpeedMultiplier: nil,
-            onProgress: onProgress
+        var activeToneMapMode = primaryToneMapMode
+        var activeSubtitleMode: FFmpegArgumentBuilder.SubtitleHandlingMode = .copy
+        var activeHardwareDecodeMode: FFmpegVideoEncodingSupport.VideoToolboxHardwareDecodeMode? = nil
+        var attempt = try await runAttempt(
+            toneMapMode: activeToneMapMode,
+            subtitleMode: activeSubtitleMode,
+            hardwareDecodeMode: activeHardwareDecodeMode
         )
+        var result = attempt.result
+
+        // MKV rejects copying MP4/MOV `mov_text` subtitles; handle subtitle fallback first so HW decode stays active.
+        if result.terminationStatus != 0 && resolvedMuxer == "matroska" {
+            let loweredOutput = result.output.lowercased()
+            if loweredOutput.contains("subtitle") || loweredOutput.contains("mov_text") {
+                for fallbackSubtitleMode in [FFmpegArgumentBuilder.SubtitleHandlingMode.transcodeSRT, .strip] {
+                    try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                    activeSubtitleMode = fallbackSubtitleMode
+                    attempt = try await runAttempt(
+                        toneMapMode: activeToneMapMode,
+                        subtitleMode: activeSubtitleMode,
+                        hardwareDecodeMode: activeHardwareDecodeMode
+                    )
+                    result = attempt.result
+                    if result.terminationStatus == 0 {
+                        break
+                    }
+                }
+            }
+        }
+
+        // If hardware VideoToolbox decoding fails on an unsupported profile/pixel format (e.g. 4:2:2/4:4:4/12-bit/AV1 on M1-M2),
+        // retry cleanly with software decoding before falling back on tone mapping or codecs.
+        if result.terminationStatus != 0
+            && attempt.usedHardwareDecode
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            activeHardwareDecodeMode = .disabled
+            attempt = try await runAttempt(
+                toneMapMode: activeToneMapMode,
+                subtitleMode: activeSubtitleMode,
+                hardwareDecodeMode: activeHardwareDecodeMode
+            )
+            result = attempt.result
+        }
 
         if result.terminationStatus != 0 && requiresToneMapFallbackCheck {
             // Try software zscale + Hable tone mapping before falling back to untonemapped output.
             for fallbackMode in [FFmpegArgumentBuilder.HDRToSDRToneMapMode.softwareZScale, .none] {
                 try? OutputPathUtilities.removeFileIfExists(at: outputURL)
-                let fallbackArgs = FFmpegArgumentBuilder.makeVideoArguments(
-                    inputURL: inputURL,
-                    outputURL: outputURL,
-                    settings: outputSettings,
-                    videoCodec: videoCodec,
-                    audioCodec: audioCodec,
-                    availableMuxers: availableMuxers,
-                    sourceMetadata: sourceMetadata,
-                    toneMapMode: fallbackMode
+                activeToneMapMode = fallbackMode
+                attempt = try await runAttempt(
+                    toneMapMode: activeToneMapMode,
+                    subtitleMode: activeSubtitleMode,
+                    hardwareDecodeMode: activeHardwareDecodeMode
                 )
-                result = try await runFFmpegCommandWithProgress(
-                    runtime: runtime,
-                    arguments: fallbackArgs,
-                    inputDurationSeconds: inputDurationSeconds,
-                    playbackSpeedMultiplier: nil,
-                    onProgress: onProgress
-                )
+                result = attempt.result
                 if result.terminationStatus == 0 {
                     break
                 }
@@ -126,6 +198,73 @@ extension VideoConversionEngine {
         }
 
         await onProgress(1)
+    }
+
+    nonisolated private static func attemptSinglePassGIF(
+        runtime: any FFmpegRuntime,
+        inputURL: URL,
+        outputURL: URL,
+        outputSettings: VideoOutputSettings,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil,
+        inputDurationSeconds: Double?,
+        onProgress: @escaping ProgressHandler
+    ) async throws -> Bool {
+        let playbackSpeed = outputSettings.gifPlaybackSpeed
+        #if os(iOS)
+        var useHDRToneMap = false
+        #else
+        var useHDRToneMap = sourceMetadata?.isHDR == true
+        #endif
+        var useHardwareDecode = sourceMetadata?.hasAlpha != true
+            && FFmpegVideoEncodingSupport.supportsVideoToolboxHardwareDecode(
+                sourceVideoCodec: sourceMetadata?.videoCodec
+            )
+
+        func runAttempt(toneMap: Bool, hwDecode: Bool) async throws -> FFmpegCommandResult {
+            let args = FFmpegArgumentBuilder.makeGIFArguments(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                settings: outputSettings,
+                sourceMetadata: sourceMetadata,
+                toneMapHDRToSDR: toneMap,
+                useHardwareDecode: hwDecode
+            )
+            return try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: args,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: playbackSpeed,
+                onProgress: onProgress
+            )
+        }
+
+        var result = try await runAttempt(toneMap: useHDRToneMap, hwDecode: useHardwareDecode)
+        if result.terminationStatus != 0
+            && useHardwareDecode
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            useHardwareDecode = false
+            result = try await runAttempt(toneMap: useHDRToneMap, hwDecode: false)
+        }
+        if result.terminationStatus != 0
+            && useHDRToneMap
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            useHDRToneMap = false
+            result = try await runAttempt(toneMap: false, hwDecode: useHardwareDecode)
+        }
+
+        guard result.terminationStatus == 0 else {
+            if FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+                throw ConversionError.ffmpegFailed(
+                    result.terminationStatus,
+                    "[gif-1pass] \(result.output)"
+                )
+            }
+            return false
+        }
+        await onProgress(1)
+        return true
     }
 
     nonisolated private static func runTwoPassGIF(
@@ -156,13 +295,18 @@ extension VideoConversionEngine {
         #else
         var useHDRToneMap = sourceMetadata?.isHDR == true
         #endif
+        var useHardwareDecode = sourceMetadata?.hasAlpha != true
+            && FFmpegVideoEncodingSupport.supportsVideoToolboxHardwareDecode(
+                sourceVideoCodec: sourceMetadata?.videoCodec
+            )
 
         let paletteArgs = FFmpegArgumentBuilder.makeGIFPaletteGenerationArguments(
             inputURL: inputURL,
             paletteURL: paletteURL,
             settings: outputSettings,
             sourceMetadata: sourceMetadata,
-            toneMapHDRToSDR: useHDRToneMap
+            toneMapHDRToSDR: useHDRToneMap,
+            useHardwareDecode: useHardwareDecode
         )
         var paletteResult = try await runFFmpegCommandWithProgress(
             runtime: runtime,
@@ -173,6 +317,29 @@ extension VideoConversionEngine {
             await onProgress(progress * 0.5)
         }
 
+        if paletteResult.terminationStatus != 0
+            && useHardwareDecode
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: paletteResult.output) {
+            try? OutputPathUtilities.removeFileIfExists(at: paletteURL)
+            useHardwareDecode = false
+            let swDecodePaletteArgs = FFmpegArgumentBuilder.makeGIFPaletteGenerationArguments(
+                inputURL: inputURL,
+                paletteURL: paletteURL,
+                settings: outputSettings,
+                sourceMetadata: sourceMetadata,
+                toneMapHDRToSDR: useHDRToneMap,
+                useHardwareDecode: false
+            )
+            paletteResult = try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: swDecodePaletteArgs,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: playbackSpeed
+            ) { progress in
+                await onProgress(progress * 0.5)
+            }
+        }
+
         if paletteResult.terminationStatus != 0 && useHDRToneMap {
             try? OutputPathUtilities.removeFileIfExists(at: paletteURL)
             useHDRToneMap = false
@@ -181,7 +348,8 @@ extension VideoConversionEngine {
                 paletteURL: paletteURL,
                 settings: outputSettings,
                 sourceMetadata: sourceMetadata,
-                toneMapHDRToSDR: false
+                toneMapHDRToSDR: false,
+                useHardwareDecode: useHardwareDecode
             )
             paletteResult = try await runFFmpegCommandWithProgress(
                 runtime: runtime,
@@ -206,7 +374,8 @@ extension VideoConversionEngine {
             outputURL: outputURL,
             settings: outputSettings,
             sourceMetadata: sourceMetadata,
-            toneMapHDRToSDR: useHDRToneMap
+            toneMapHDRToSDR: useHDRToneMap,
+            useHardwareDecode: useHardwareDecode
         )
         let encodeResult = try await runFFmpegCommandWithProgress(
             runtime: runtime,

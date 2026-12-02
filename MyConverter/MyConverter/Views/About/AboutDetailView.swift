@@ -5,46 +5,40 @@ struct AboutDetailView: View {
     @State private var isShowingOpenSourceLicenses = false
 
     var body: some View {
-        ZStack {
-            LiquidGlassBackdrop(tint: .blue)
-                .ignoresSafeArea()
+        ScrollView(.vertical, showsIndicators: true) {
+            VStack(spacing: 16) {
+                aboutHeroCard
 
-            ScrollView(.vertical, showsIndicators: true) {
-                VStack(spacing: 20) {
-                    aboutHeroCard
+                AboutInfoSection(
+                    onOpenLicenses: {
+                        isShowingOpenSourceLicenses = true
+                    }
+                )
 
-                    AboutInfoSection(
-                        onOpenLicenses: {
-                            isShowingOpenSourceLicenses = true
-                        }
-                    )
-
-                    Text("Built with SwiftUI & FFmpeg")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.tertiary)
-                        .padding(.bottom, 8)
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
-                .frame(maxWidth: 960)
-                .frame(maxWidth: .infinity)
+                Text("Built with SwiftUI & FFmpeg")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 6)
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 28)
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
         }
         .navigationTitle("About")
-        .backgroundExtensionEffect()
         .sheet(isPresented: $isShowingOpenSourceLicenses) {
             OpenSourceLicensesSheet(
                 isPresented: $isShowingOpenSourceLicenses
             )
         }
-        .tint(.blue)
+        .tint(LiquidGlassBrandPalette.cobaltTop)
     }
 
     private var aboutHeroCard: some View {
-        AboutPanelCard {
+        AboutPanelCard(contentPadding: 24) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 24) {
+                HStack(spacing: 22) {
                     heroIcon
                     heroDetails
                     Spacer(minLength: 0)
@@ -59,42 +53,47 @@ struct AboutDetailView: View {
     }
 
     private var heroIcon: some View {
-        appIconImage
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: 120, height: 120)
-            .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
-            .accessibilityHidden(true)
+        InteractiveAboutAppIcon(size: 100) {
+            if let image = NSImage(named: "AppIcon") {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            } else {
+                MorphingLensAppMark(size: 100)
+            }
+        }
     }
 
     private var heroDetails: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("MyConverter")
-                .font(.system(size: 34, weight: .black))
+                .font(.system(size: 28, weight: .bold, design: .rounded))
 
             Text("Personal Media Tool")
-                .font(.headline)
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
 
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .center, spacing: 10) {
                     versionBadge
                     heroTagline
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     versionBadge
                     heroTagline
                 }
             }
+            .padding(.top, 2)
         }
     }
 
     private var versionBadge: some View {
         Text(appVersionText)
             .font(.caption.weight(.semibold))
+            .foregroundStyle(.primary)
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.vertical, 4)
             .glassEffect(.regular.interactive(false), in: Capsule())
     }
 
@@ -111,12 +110,5 @@ struct AboutDetailView: View {
             return String(localized: "Version")
         }
         return String(localized: "Version \(shortVersion)")
-    }
-
-    private var appIconImage: Image {
-        if let image = NSImage(named: "AppIcon") {
-            return Image(nsImage: image)
-        }
-        return Image(systemName: "circle.hexagonpath.fill")
     }
 }

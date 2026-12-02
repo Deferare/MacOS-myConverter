@@ -66,20 +66,20 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "h264_videotoolbox",
                 preset: .best
-            ) == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "high"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "70", "-profile:v", "high"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "hevc_videotoolbox",
                 preset: .high,
                 preserveTenBitHDR: true
-            ) == ["-allow_sw", "1", "-q:v", "62", "-profile:v", "main10"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "62", "-profile:v", "main10"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "prores_videotoolbox",
                 preset: .best
-            ) == ["-allow_sw", "1", "-profile:v", "hq"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", "hq"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -105,6 +105,12 @@ struct VideoEncodingSupportTests {
                 preserveTenBitHDR: false
             ) == ["-row-mt", "1", "-cpu-used", "2"]
         )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "hevc_videotoolbox",
+                preserveTenBitHDR: true
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", "main10"]
+        )
     }
 
     @Test
@@ -121,7 +127,7 @@ struct VideoEncodingSupportTests {
             preset: .best,
             sourceMetadata: compressed4KSource
         )
-        #expect(cappedFlags == ["-allow_sw", "1", "-b:v", "9200k", "-profile:v", "main"])
+        #expect(cappedFlags == ["-allow_sw", "1", "-power_efficient", "0", "-b:v", "9200k", "-profile:v", "main"])
 
         let highBitRateMaster = FFmpegSourceStreamMetadata(
             videoCodec: "hevc",
@@ -135,7 +141,7 @@ struct VideoEncodingSupportTests {
             preset: .best,
             sourceMetadata: highBitRateMaster
         )
-        #expect(masterFlags == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "main"])
+        #expect(masterFlags == ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "70", "-profile:v", "main"])
 
         // Mid-bitrate 4K source (>= 50% of baseline) should stay on constant quality (-q:v)
         // rather than switching to average bitrate (-b:v).
@@ -151,7 +157,7 @@ struct VideoEncodingSupportTests {
             preset: .best,
             sourceMetadata: midBitRate4KSource
         )
-        #expect(midBitRateFlags == ["-allow_sw", "1", "-q:v", "70", "-profile:v", "main"])
+        #expect(midBitRateFlags == ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "70", "-profile:v", "main"])
     }
 
     @Test
@@ -171,7 +177,7 @@ struct VideoEncodingSupportTests {
                 forVideoCodec: "prores_videotoolbox",
                 preset: .high,
                 sourceMetadata: metadata
-            ) == ["-allow_sw", "1", "-profile:v", "4444"]
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", "4444"]
         )
         #expect(
             FFmpegVideoEncodingSupport.qualityArguments(
@@ -370,5 +376,536 @@ struct VideoEncodingSupportTests {
         )
         #expect(lowBitRate4KH264ToHEVC <= 10_000)
         #expect(lowBitRate4KH264ToHEVC >= 8_000)
+    }
+
+    @Test
+    func videoToolboxHardwareDecodeModeOptimizesZeroCopyParallelScalingAndCPUOffload() {
+        let h264SDR = FFmpegSourceStreamMetadata(videoCodec: "h264", pixelFormat: "yuv420p", width: 3840, height: 2160)
+        let hevcTenBitHDR = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            pixelFormat: "yuv420p10le",
+            colorSpace: "bt2020nc",
+            colorPrimaries: "bt2020",
+            colorTransfer: "smpte2084",
+            width: 3840,
+            height: 2160
+        )
+        let alphaProRes = FFmpegSourceStreamMetadata(videoCodec: "prores", pixelFormat: "yuva444p10le", width: 1920, height: 1080)
+        let av1Source = FFmpegSourceStreamMetadata(videoCodec: "av1", pixelFormat: "yuv420p10le", width: 3840, height: 2160)
+
+        // Same-res VT -> VT uses zero-copy hardware frames.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: h264SDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                isMacOS: true
+            ) == .zeroCopy
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: hevcTenBitHDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: true,
+                isMacOS: true
+            ) == .zeroCopy
+        )
+
+        // 10-bit SDR -> 8-bit H.264 VT drops to HW decode -> system memory for safe 8-bit conversion.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: hevcTenBitHDR,
+                videoCodec: "h264_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+
+        // macOS CPU downscale into VT encoder keeps SW decode so CPU + Media Engine run concurrently (~2x faster).
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: h264SDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: true,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                isMacOS: true
+            ) == .disabled
+        )
+        // iOS FFmpeg path still uses HW decode to offload mobile CPU.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: h264SDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: true,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                isMacOS: false
+            ) == .hardwareToSystemMemory
+        )
+
+        // CPU video encoders offload decoding onto Media Engine.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: h264SDR,
+                videoCodec: "libsvtav1",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+
+        // HDR -> SDR scale_vt uses direct zero-copy hardware input without hwupload.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: hevcTenBitHDR,
+                videoCodec: "h264_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: true,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                isMacOS: true
+            ) == .zeroCopy
+        )
+        let directToneMap = FFmpegVideoEncodingSupport.makeVideoToolboxToneMapFilter(
+            sourceMetadata: hevcTenBitHDR,
+            targetResolution: nil,
+            expectsHardwareFrames: true,
+            outputPixelFormat: "nv12"
+        )
+        #expect(directToneMap == "scale_vt=color_matrix=bt709:color_primaries=bt709:color_transfer=bt709,hwdownload,format=p010le,format=nv12")
+
+        // Alpha and stream-copy disable HW decode; AV1 HW decode is macOS-only.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: alphaProRes,
+                videoCodec: "prores_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: true,
+                isMacOS: true
+            ) == .disabled
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: av1Source,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: true,
+                isMacOS: true
+            ) == .zeroCopy
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: av1Source,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: true,
+                isMacOS: false
+            ) == .disabled
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: h264SDR,
+                videoCodec: "copy",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                isMacOS: true
+            ) == .disabled
+        )
+    }
+
+    @Test
+    func svtAV1AndHardwareConcurrencyScaleWithHostCapabilities() {
+        FFmpegExecutionBudget.$preferredThreadCount.withValue(4) {
+            #expect(
+                FFmpegVideoEncodingSupport.qualityArguments(
+                    forVideoCodec: "libsvtav1",
+                    preset: .high
+                ) == ["-crf", "22", "-preset", "6", "-svtav1-params", "tune=0:lp=4"]
+            )
+            #expect(
+                FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                    forVideoCodec: "libsvtav1",
+                    preserveTenBitHDR: false
+                ) == ["-preset", "6", "-svtav1-params", "tune=0:lp=4"]
+            )
+        }
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libsvtav1",
+                preserveTenBitHDR: false
+            ) == ["-preset", "6", "-svtav1-params", "tune=0"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libaom-av1",
+                preserveTenBitHDR: false
+            ) == ["-cpu-used", "4", "-row-mt", "1"]
+        )
+
+        #expect(HardwareCapabilitySupport.estimatedVideoMediaEngineCount(cpuBrandString: "Apple M4", isAppleSilicon: true) == 1)
+        #expect(HardwareCapabilitySupport.estimatedVideoMediaEngineCount(cpuBrandString: "Apple M4 Max", isAppleSilicon: true) == 2)
+        #expect(HardwareCapabilitySupport.estimatedVideoMediaEngineCount(cpuBrandString: "Apple M3 Ultra", isAppleSilicon: true) == 4)
+        #expect(HardwareCapabilitySupport.estimatedVideoMediaEngineCount(cpuBrandString: "Intel Core i9", isAppleSilicon: false) == 1)
+
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: true,
+                processorCount: 8,
+                mediaEngineCount: 1,
+                isAppleSilicon: true
+            ) == 2
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: true,
+                processorCount: 12,
+                mediaEngineCount: 1,
+                isAppleSilicon: true
+            ) == 3
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: true,
+                processorCount: 24,
+                mediaEngineCount: 4,
+                isAppleSilicon: true
+            ) == 5
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: false,
+                processorCount: 12,
+                mediaEngineCount: 1,
+                isAppleSilicon: true
+            ) == 4
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                workload: .lowThreadCPU,
+                processorCount: 12
+            ) == 6
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                workload: .gifPalette,
+                processorCount: 12
+            ) == 8
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: false,
+                workload: .gifPalette,
+                processorCount: 10
+            ) == 1
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: false,
+                isHardwareVideoEncoder: true,
+                processorCount: 10,
+                mediaEngineCount: 1,
+                isAppleSilicon: true
+            ) == 1
+        )
+        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: true, processorCount: 12) == 12)
+        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: true) == 6)
+        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 10, supportsParallelNativeAudio: true) == 8)
+        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: false) == 1)
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: true,
+                processorCount: 12,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 12
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: true,
+                processorCount: 16,
+                physicalMemoryBytes: 64 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 16
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: false,
+                processorCount: 10,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 8
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: false,
+                processorCount: 8,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 5
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: false,
+                processorCount: 6,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 4
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: false,
+                processorCount: 6,
+                physicalMemoryBytes: 6 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 3
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: false,
+                processorCount: 6,
+                physicalMemoryBytes: 4 * 1024 * 1024 * 1024,
+                usesAnimatedFFmpeg: false
+            ) == 2
+        )
+    }
+
+    @Test
+    func singlePassGIFPaletteRespectsMemoryBudgetAcrossMacOSAndIOS() {
+        let source1080 = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            width: 1920,
+            height: 1080,
+            frameRate: 30
+        )
+
+        // Short 640p clip fits easily within macOS 256MB budget (~55MB).
+        #expect(
+            FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 3.0,
+                playbackSpeed: 1.0,
+                targetFrameRate: 20,
+                targetResolution: (width: 640, height: 640),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                isMacOS: true
+            )
+        )
+
+        // Long 1080p clip exceeds macOS 256MB budget (~1.6GB) and stays on 2-pass.
+        #expect(
+            !FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 10.0,
+                playbackSpeed: 1.0,
+                targetFrameRate: 20,
+                targetResolution: nil,
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                isMacOS: true
+            )
+        )
+
+        // Faster playback (2x) halves output frames, keeping a 6s 640p clip inside iOS 64MB budget.
+        #expect(
+            FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 6.0,
+                playbackSpeed: 2.0,
+                targetFrameRate: 20,
+                targetResolution: (width: 640, height: 640),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                isMacOS: false
+            )
+        )
+
+        // Unknown duration or unknown dimensions stay safely on 2-pass.
+        #expect(
+            !FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: nil,
+                playbackSpeed: nil,
+                targetFrameRate: 20,
+                targetResolution: (width: 640, height: 640),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                isMacOS: true
+            )
+        )
+        #expect(
+            !FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 3.0,
+                playbackSpeed: nil,
+                targetFrameRate: 20,
+                targetResolution: nil,
+                sourceMetadata: nil,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                isMacOS: true
+            )
+        )
+
+        // High parallel GIF batch worker count on an 8GB Mac tightens per-worker RAM cap (~128MB).
+        #expect(
+            FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 3.0,
+                playbackSpeed: 1.0,
+                targetFrameRate: 20,
+                targetResolution: (width: 1080, height: 1080),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                activeWorkerCount: 1,
+                isMacOS: true
+            )
+        )
+        #expect(
+            !FFmpegVideoEncodingSupport.canUseSinglePassGIFPalette(
+                durationSeconds: 3.0,
+                playbackSpeed: 1.0,
+                targetFrameRate: 20,
+                targetResolution: (width: 1080, height: 1080),
+                sourceMetadata: source1080,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                activeWorkerCount: 8,
+                isMacOS: true
+            )
+        )
+
+        #expect(FFmpegVideoEncodingSupport.hevcAlphaQuality(for: .best) > FFmpegVideoEncodingSupport.hevcAlphaQuality(for: .compact))
+    }
+
+    @Test
+    func needsDownscaleSkipsNoOpTargetsAndRespectsPortraitOrientation() {
+        let landscape1080 = FFmpegSourceStreamMetadata(videoCodec: "h264", width: 1920, height: 1080)
+        let rotatedPortrait1080 = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            width: 1920,
+            height: 1080,
+            rotationDegrees: -90
+        )
+        let landscape4K = FFmpegSourceStreamMetadata(videoCodec: "hevc", width: 3840, height: 2160)
+        let ultrawide = FFmpegSourceStreamMetadata(videoCodec: "h264", width: 2560, height: 1080)
+        let square1500 = FFmpegSourceStreamMetadata(videoCodec: "h264", width: 1500, height: 1500)
+
+        // Same or larger targets do not require CPU scaling (preserving zero-copy HW decode).
+        #expect(!FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: landscape1080, targetResolution: (1920, 1080)))
+        #expect(!FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: landscape1080, targetResolution: (3840, 2160)))
+        #expect(!FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: rotatedPortrait1080, targetResolution: (1920, 1080)))
+
+        // Sources exceeding either long or short edge require downscaling.
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: landscape4K, targetResolution: (1920, 1080)))
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: landscape1080, targetResolution: (1280, 720)))
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: ultrawide, targetResolution: (1920, 1080)))
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: square1500, targetResolution: (1920, 1080)))
+
+        // Unknown source dimensions conservatively keep the scale filter.
+        #expect(FFmpegVideoEncodingSupport.needsDownscale(sourceMetadata: nil, targetResolution: (1920, 1080)))
+    }
+
+    @Test
+    func rotatedVideosAvoidZeroCopyWhenScaleVTOrNonDisplayMatrixContainerWouldCorruptOrientation() {
+        let rotatedPortraitHDR = FFmpegSourceStreamMetadata(
+            videoCodec: "hevc",
+            pixelFormat: "yuv420p10le",
+            colorSpace: "bt2020nc",
+            colorPrimaries: "bt2020",
+            colorTransfer: "smpte2084",
+            width: 3840,
+            height: 2160,
+            rotationDegrees: -90
+        )
+        let rotatedPortraitSDR = FFmpegSourceStreamMetadata(
+            videoCodec: "h264",
+            pixelFormat: "yuv420p",
+            width: 1920,
+            height: 1080,
+            rotationDegrees: 90
+        )
+
+        #expect(rotatedPortraitHDR.hasNonZeroRotation)
+        #expect(rotatedPortraitSDR.hasNonZeroRotation)
+        #expect(!FFmpegSourceStreamMetadata(videoCodec: "h264", width: 1920, height: 1080, rotationDegrees: 0).hasNonZeroRotation)
+        #expect(!FFmpegSourceStreamMetadata(videoCodec: "h264", width: 1920, height: 1080, rotationDegrees: 360).hasNonZeroRotation)
+
+        // Rotated portrait HDR -> SDR scale_vt must decode to system memory so FFmpeg autorotates
+        // before applying portrait-aware scale_vt dimensions (prevents SAR squishing).
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: rotatedPortraitHDR,
+                videoCodec: "h264_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: true,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+
+        // Rotated SDR -> MP4/MOV/MKV keeps zero-copy because those containers preserve displaymatrix.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: rotatedPortraitSDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .zeroCopy
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: rotatedPortraitSDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "matroska",
+                isMacOS: true
+            ) == .zeroCopy
+        )
+
+        // Rotated SDR -> AVI/TS/FLV drops displaymatrix, so HW decode goes to system memory for upright autorotate.
+        for muxer in ["avi", "mpegts", "flv", "3gp"] {
+            #expect(
+                FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                    sourceMetadata: rotatedPortraitSDR,
+                    videoCodec: "h264_videotoolbox",
+                    usesCPUScaleFilter: false,
+                    usesVideoToolboxToneMap: false,
+                    usesSoftwareToneMap: false,
+                    preservesTenBit: false,
+                    resolvedMuxer: muxer,
+                    isMacOS: true
+                ) == .hardwareToSystemMemory
+            )
+        }
     }
 }

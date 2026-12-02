@@ -4,101 +4,122 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ConverterPanelCard<Content: View>: View {
+    let tint: Color
+    let secondaryTint: Color
+    let contentPadding: CGFloat
     let content: Content
-    @Environment(\.colorScheme) private var colorScheme
 
-    init(@ViewBuilder content: () -> Content) {
+    init(
+        tint: Color = LiquidGlassBrandPalette.cobaltTop,
+        secondaryTint: Color = LiquidGlassBrandPalette.tealTop,
+        contentPadding: CGFloat = 22,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.tint = tint
+        self.secondaryTint = secondaryTint
+        self.contentPadding = contentPadding
         self.content = content()
     }
 
     var body: some View {
-        let base: Color = colorScheme == .dark ? .white : .primary
-        content
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(base.opacity(colorScheme == .dark ? 0.05 : 0.04))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .stroke(base.opacity(colorScheme == .dark ? 0.10 : 0.12), lineWidth: 1)
-                    )
-            )
-    }
-}
-
-struct ConverterSettingsPlaceholder: View {
-    var body: some View {
-        ConverterPanelCard {
-            HStack(spacing: 16) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 42, height: 42)
-                    .glassEffect(.regular.interactive(false), in: Circle())
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Conversion Settings")
-                        .font(.title3.weight(.semibold))
-                        .accessibilityAddTraits(.isHeader)
-
-                    Text("Import files to unlock compatible conversion settings.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        LiquidGlassSurfaceCard(
+            tint: tint,
+            secondaryTint: secondaryTint,
+            cornerRadius: 24,
+            contentPadding: contentPadding
+        ) {
+            content
         }
     }
 }
 
 struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
+    let kind: ContentViewModel.MediaKind
     let screenState: ContentViewModel.ConverterScreenState
     @Binding var isDropTargeted: Bool
     let onDrop: ([URL]) -> Bool
-    let inputArea: InputArea
+    let inputArea: (_ usesTwoColumnLayout: Bool) -> InputArea
     let formSections: FormSections
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var containerSize: CGSize = .zero
+
+    private var usesTwoColumnLayout: Bool {
+        screenState.showsSettings && containerSize.width >= 880
+    }
+
     init(
+        kind: ContentViewModel.MediaKind,
         screenState: ContentViewModel.ConverterScreenState,
         isDropTargeted: Binding<Bool>,
         onDrop: @escaping ([URL]) -> Bool,
-        @ViewBuilder inputArea: () -> InputArea,
+        @ViewBuilder inputArea: @escaping (_ usesTwoColumnLayout: Bool) -> InputArea,
         @ViewBuilder formSections: () -> FormSections
     ) {
+        self.kind = kind
         self.screenState = screenState
         _isDropTargeted = isDropTargeted
         self.onDrop = onDrop
-        self.inputArea = inputArea()
+        self.inputArea = inputArea
         self.formSections = formSections()
     }
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: true) {
-            VStack(spacing: 20) {
-                inputArea
-
-                if screenState.showsSettings {
-                    ConverterPanelCard {
-                        VStack(alignment: .leading, spacing: 18) {
-                            Text("Conversion Settings")
-                                .font(.headline)
-                                .accessibilityAddTraits(.isHeader)
-
-                            VStack(spacing: 14) {
-                                formSections
-                            }
-                        }
+            Group {
+                if !screenState.showsSettings {
+                    // Pure, centered empty Morphing Lens drop stage with generous breathing room
+                    VStack {
+                        inputArea(false)
+                            .frame(maxWidth: 680)
                     }
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: max(420, containerSize.height - 44), alignment: .center)
+                } else if usesTwoColumnLayout {
+                    HStack(alignment: .top, spacing: 18) {
+                        inputArea(true)
+                            .frame(maxWidth: .infinity, alignment: .top)
+
+                        ConverterPanelCard(
+                            tint: kind.liquidGlassTint,
+                            secondaryTint: kind.secondaryGlassTint,
+                            contentPadding: 0
+                        ) {
+                            formSections
+                        }
+                        .converterSettingMetrics(.inspector)
+                        .frame(width: 376)
+                    }
+                    .frame(maxWidth: 1220)
                 } else {
-                    ConverterSettingsPlaceholder()
+                    VStack(spacing: 16) {
+                        inputArea(false)
+
+                        ConverterPanelCard(
+                            tint: kind.liquidGlassTint,
+                            secondaryTint: kind.secondaryGlassTint,
+                            contentPadding: 0
+                        ) {
+                            formSections
+                        }
+                        .converterSettingMetrics(.regular)
+                    }
+                    .frame(maxWidth: 840)
                 }
             }
             .padding(.horizontal, 24)
             .padding(.top, 12)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 960)
+            .padding(.bottom, 28)
             .frame(maxWidth: .infinity)
+            .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.84), value: screenState.showsSettings)
+            .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84), value: usesTwoColumnLayout)
+        }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            if abs(newSize.width - containerSize.width) > 1 || abs(newSize.height - containerSize.height) > 1 {
+                containerSize = newSize
+            }
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard !screenState.isConverting else { return false }

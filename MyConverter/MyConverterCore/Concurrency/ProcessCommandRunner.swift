@@ -38,11 +38,11 @@ enum ProcessCommandRunner {
             var process: Process?
             var registryID: UUID?
             var isCancelled = false
-            var forceKillWorkItem: DispatchWorkItem?
+            var forceKillTask: Task<Void, Never>?
         }
 
         private let state = Mutex(State())
-        nonisolated private static let forceKillGraceNanoseconds: UInt64 = 350_000_000
+        nonisolated private static let forceKillGraceDuration: Duration = .milliseconds(350)
 
         nonisolated init() {}
 
@@ -87,8 +87,8 @@ enum ProcessCommandRunner {
 
         nonisolated func clearProcess() {
             let removedID = state.withLock { current -> UUID? in
-                current.forceKillWorkItem?.cancel()
-                current.forceKillWorkItem = nil
+                current.forceKillTask?.cancel()
+                current.forceKillTask = nil
                 current.process = nil
                 let id = current.registryID
                 current.registryID = nil
@@ -110,22 +110,18 @@ enum ProcessCommandRunner {
             guard let targetProcess = current.process, targetProcess.isRunning else { return }
             targetProcess.terminate()
 
-            guard current.forceKillWorkItem == nil else { return }
-            let workItem = DispatchWorkItem { [weak self, weak targetProcess] in
-                guard let self, let targetProcess else { return }
+            guard current.forceKillTask == nil else { return }
+            let pid = targetProcess.processIdentifier
+            current.forceKillTask = Task.detached(priority: .userInitiated) { [weak self, weak targetProcess] in
+                try? await Task.sleep(for: Self.forceKillGraceDuration)
+                guard !Task.isCancelled, let self, let targetProcess else { return }
                 self.state.withLock { lockedState in
                     guard lockedState.process === targetProcess, targetProcess.isRunning else { return }
-                    let pid = targetProcess.processIdentifier
                     if pid > 0 {
                         _ = Darwin.kill(pid, SIGKILL)
                     }
                 }
             }
-            current.forceKillWorkItem = workItem
-            DispatchQueue.global(qos: .userInitiated).asyncAfter(
-                deadline: .now() + .nanoseconds(Int(Self.forceKillGraceNanoseconds)),
-                execute: workItem
-            )
         }
     }
 }
@@ -139,6 +135,7 @@ extension ProcessCommandRunner {
         let process = Process()
         process.executableURL = URL(filePath: path, directoryHint: .notDirectory)
         process.arguments = arguments
+        process.qualityOfService = .userInitiated
         process.standardInput = FileHandle.nullDevice
 
         let outputPipe = Pipe()

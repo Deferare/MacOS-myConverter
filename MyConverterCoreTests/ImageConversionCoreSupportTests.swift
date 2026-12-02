@@ -159,6 +159,23 @@ struct ImageConversionCoreSupportTests {
         let centerIdx = (8 * downscaled.bytesPerRow) + (8 * 4)
         let r = data[centerIdx]
         #expect(r > 170, "Expected linear-light midpoint (~188) without gamma darkening, got \(r)")
+
+        // When memory guards explicitly disable 16-bit linear intermediates (e.g. iOS 50MP+ OOM guard),
+        // scaling stays in 8-bit working space and succeeds cleanly.
+        let memoryGuarded = try #require(
+            ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                checkerboard,
+                width: 16,
+                height: 16,
+                keepAlpha: false,
+                capToEightBit: true,
+                allowSixteenBitLinearIntermediate: false
+            )
+        )
+        #expect(memoryGuarded.bitsPerComponent == 8)
+        let guardedData = try #require(memoryGuarded.dataProvider?.data) as Data
+        let guardedR = guardedData[(8 * memoryGuarded.bytesPerRow) + (8 * 4)]
+        #expect(guardedR < 160, "Expected 8-bit gamma-space midpoint (~128) when linear intermediate is disabled, got \(guardedR)")
     }
 
     @Test
@@ -270,6 +287,175 @@ struct ImageConversionCoreSupportTests {
                 qualityPercent: 90,
                 sourceHasAlpha: false
             ) == "yuv420p"
+        )
+    }
+
+    @Test
+    func vImageLanczosFloatPreservesExtendedRangeHDRValuesWithoutClipping() throws {
+        let extendedLinear = try #require(CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+        let width = 32
+        let height = 32
+        var floats = [Float](repeating: 0, count: width * height * 4)
+        for index in stride(from: 0, to: floats.count, by: 4) {
+            floats[index] = 2.5
+            floats[index + 1] = 1.5
+            floats[index + 2] = 0.5
+            floats[index + 3] = 1.0
+        }
+        let data = floats.withUnsafeBytes { Data($0) }
+        let provider = try #require(CGDataProvider(data: data as CFData))
+        let bitmapInfo = CGBitmapInfo(
+            rawValue: CGImageAlphaInfo.premultipliedLast.rawValue
+                | CGBitmapInfo.floatComponents.rawValue
+                | CGImageByteOrderInfo.order32Host.rawValue
+        )
+        let hdrImage = try #require(
+            CGImage(
+                width: width,
+                height: height,
+                bitsPerComponent: 32,
+                bitsPerPixel: 128,
+                bytesPerRow: width * 16,
+                space: extendedLinear,
+                bitmapInfo: bitmapInfo,
+                provider: provider,
+                decode: nil,
+                shouldInterpolate: false,
+                intent: .defaultIntent
+            )
+        )
+
+        let scaled = try #require(
+            ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                hdrImage,
+                width: 16,
+                height: 16,
+                keepAlpha: true,
+                capToEightBit: false
+            )
+        )
+        #expect(scaled.width == 16)
+        #expect(scaled.height == 16)
+        #expect(scaled.bitsPerComponent == 32)
+        #expect(scaled.bitmapInfo.contains(.floatComponents))
+
+        let scaledData = try #require(scaled.dataProvider?.data) as Data
+        let centerOffset = (8 * scaled.bytesPerRow) + (8 * 16)
+        let centerR = scaledData.withUnsafeBytes { rawBuffer -> Float in
+            rawBuffer.load(fromByteOffset: centerOffset, as: Float.self)
+        }
+        #expect(centerR > 2.0, "Expected extended-range HDR red channel (~2.5) without 1.0 clipping, got \(centerR)")
+    }
+
+    @Test
+    func ffmpegPortraitAwareScaleFilterClampsExtremeAspectDimensionsAboveZero() {
+        let regularFilter = ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+            resolution: (1920, 1080),
+            needsEvenDimensions: false
+        )
+        #expect(regularFilter.contains("max(1,"))
+
+        let evenFilter = ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+            resolution: (1920, 1080),
+            needsEvenDimensions: true
+        )
+        #expect(evenFilter.contains("max(2,"))
+    }
+
+    @Test
+    func vImageLinearLanczosResizePreservesDisplayP3ColorAndCenterPixels() throws {
+        let displayP3 = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let width = 64
+        let height = 64
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: displayP3,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGImageByteOrderInfo.order32Big.rawValue
+            )
+        )
+        context.setFillColor(CGColor(colorSpace: displayP3, components: [0.8, 0.25, 0.5, 0.5])!)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let source = try #require(context.makeImage())
+
+        let scaled = try #require(
+            ImageConversionCoreSupport.scaleCGImageWithLanczos(
+                source,
+                width: 32,
+                height: 32,
+                keepAlpha: true,
+                capToEightBit: true
+            )
+        )
+        #expect(scaled.width == 32)
+        #expect(scaled.height == 32)
+        #expect(scaled.bitsPerComponent == 8)
+        #expect(scaled.colorSpace?.name == CGColorSpace.displayP3)
+
+        let data = try #require(scaled.dataProvider?.data) as Data
+        let centerOffset = (16 * scaled.bytesPerRow) + (16 * 4)
+        let r = data[centerOffset]
+        let g = data[centerOffset + 1]
+        let b = data[centerOffset + 2]
+        let a = data[centerOffset + 3]
+        #expect(abs(Int(a) - 128) <= 2)
+        #expect(r > g && b > g)
+    }
+
+    @Test
+    func singlePassAnimatedGIFRespectsMemoryBudgetAndWorkerCount() {
+        // 45-frame 640x360 animation (~43MB RGBA) fits easily on macOS and iOS.
+        #expect(
+            ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+                frameCount: 45,
+                rawWidth: 640,
+                rawHeight: 360,
+                targetResolution: nil,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                activeWorkerCount: 1,
+                isMacOS: true
+            )
+        )
+        #expect(
+            ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+                frameCount: 45,
+                rawWidth: 640,
+                rawHeight: 360,
+                targetResolution: nil,
+                physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
+                activeWorkerCount: 1,
+                isMacOS: false
+            )
+        )
+
+        // 200-frame 1080p animation (~1.6GB) exceeds budget and falls back to 2-pass.
+        #expect(
+            !ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+                frameCount: 200,
+                rawWidth: 1920,
+                rawHeight: 1080,
+                targetResolution: nil,
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                activeWorkerCount: 1,
+                isMacOS: true
+            )
+        )
+
+        // Downscaling a 1080p animation to 480p brings it cleanly back inside budget.
+        #expect(
+            ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+                frameCount: 60,
+                rawWidth: 1920,
+                rawHeight: 1080,
+                targetResolution: (width: 480, height: 480),
+                physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
+                activeWorkerCount: 4,
+                isMacOS: true
+            )
         )
     }
 

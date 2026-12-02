@@ -138,9 +138,6 @@ extension OutputPathUtilities {
         }
     }
 
-    nonisolated static func stageInputURL(for sourceURL: URL) throws(StagedInputError) -> URL {
-        try prepareStagedInput(for: sourceURL, allowDirectCrossVolumeRead: false).url
-    }
 }
 
 // MARK: - WorkingDirectory

@@ -42,6 +42,14 @@ nonisolated enum SharedImportBridge {
         return stripped.isEmpty ? filename : stripped
     }
 
+    @concurrent
+    static func consumeSharedBatchAsync(
+        batchID: String,
+        into destinationRootURL: URL
+    ) async -> [URL] {
+        consumeSharedBatch(batchID: batchID, into: destinationRootURL)
+    }
+
     static func consumeSharedBatch(
         batchID: String,
         into destinationRootURL: URL
@@ -86,9 +94,14 @@ nonisolated enum SharedImportBridge {
         for sourceURL in sortedEntries {
             let itemDirectory = destinationRootURL
                 .appending(path: UUID().uuidString, directoryHint: .isDirectory)
-            let restoredFilename = stripOrderingPrefix(from: sourceURL.lastPathComponent)
+            let rawRestored = stripOrderingPrefix(from: sourceURL.lastPathComponent)
+            let restoredFilename = (rawRestored == "." || rawRestored == ".." || rawRestored.contains("/"))
+                ? sourceURL.lastPathComponent
+                : rawRestored
+            let isDirectory = (try? sourceURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory)
+                ?? sourceURL.hasDirectoryPath
             let destinationURL = itemDirectory
-                .appending(path: restoredFilename, directoryHint: .notDirectory)
+                .appending(path: restoredFilename, directoryHint: isDirectory ? .isDirectory : .notDirectory)
             do {
                 try fileManager.createDirectory(
                     at: itemDirectory,

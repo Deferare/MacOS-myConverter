@@ -4,16 +4,24 @@ import SwiftUI
 struct IPadAboutHeroSection: View {
     let appVersionText: String
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var iconSize: CGFloat {
+        horizontalSizeClass == .compact
+            ? IPadAboutThemeMetrics.compactHeroIconSize
+            : IPadAboutThemeMetrics.heroIconSize
+    }
+
     var body: some View {
-        IPadAboutPanelCard {
+        IPadAboutPanelCard(contentPadding: horizontalSizeClass == .compact ? 20 : 24) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 24) {
+                HStack(spacing: 22) {
                     heroIcon
                     heroDetails
                     Spacer(minLength: 0)
                 }
 
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     heroIcon
                     heroDetails
                 }
@@ -22,78 +30,47 @@ struct IPadAboutHeroSection: View {
     }
 
     private var heroIcon: some View {
-        Group {
+        InteractiveAboutAppIcon(size: iconSize) {
             if let appIconImage = IOSAppIconProvider.primaryIconImage() {
                 Image(uiImage: appIconImage)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 30, style: .continuous)
-                            .stroke(.white.opacity(0.18), lineWidth: 1)
-                    )
             } else {
-                fallbackHeroIcon
+                MorphingLensAppMark(size: iconSize)
             }
-        }
-        .frame(width: IPadAboutThemeMetrics.heroIconSize, height: IPadAboutThemeMetrics.heroIconSize)
-        .shadow(color: .black.opacity(0.16), radius: 24, y: 12)
-        .accessibilityHidden(true)
-    }
-
-    private var fallbackHeroIcon: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            .blue.opacity(0.42),
-                            .teal.opacity(0.30),
-                            .white.opacity(0.16),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .stroke(.white.opacity(0.20), lineWidth: 1)
-                )
-
-            Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
-                .font(.system(size: IPadAboutThemeMetrics.heroSymbolSize, weight: .black))
-                .foregroundStyle(.white.opacity(0.96))
         }
     }
 
     private var heroDetails: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("MyConverter")
-                .font(.system(size: 34, weight: .black, design: .rounded))
+                .font(.system(size: horizontalSizeClass == .compact ? 24 : 28, weight: .bold, design: .rounded))
 
             Text("Personal Media Tool")
-                .font(.headline)
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
 
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     versionBadge
                     tagline
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     versionBadge
                     tagline
                 }
             }
+            .padding(.top, 2)
         }
     }
 
     private var versionBadge: some View {
         Text(appVersionText)
             .font(.caption.weight(.semibold))
+            .foregroundStyle(.primary)
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.vertical, 4)
             .glassEffect(.regular.interactive(false), in: Capsule())
     }
 
@@ -101,6 +78,7 @@ struct IPadAboutHeroSection: View {
         Text("Built for fast local media conversion")
             .font(.caption)
             .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 #endif

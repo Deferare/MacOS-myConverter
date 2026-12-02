@@ -94,6 +94,23 @@ extension ImageConversionEngine {
 
             let usesGIFPalette = formatID == "com.compuserve.gif"
             if usesGIFPalette && shouldPreserveAnimation {
+                if canUseSinglePassAnimatedGIF(
+                    for: stagedInputURL,
+                    resolution: outputSettings.resolution
+                ) {
+                    if try await attemptSinglePassAnimatedGIFConversion(
+                        ffmpegContext: ffmpegContext,
+                        inputURL: inputURL,
+                        stagedInputURL: stagedInputURL,
+                        outputURL: outputURL,
+                        outputSettings: outputSettings,
+                        resolvedMuxer: resolvedMuxer,
+                        onProgress: onProgress
+                    ) {
+                        return
+                    }
+                    try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                }
                 try await runTwoPassAnimatedGIFConversion(
                     ffmpegContext: ffmpegContext,
                     inputURL: inputURL,
@@ -113,11 +130,12 @@ extension ImageConversionEngine {
             ]
             args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
             args.append(contentsOf: ["-i", stagedInputURL.path(percentEncoded: false)])
+            args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
 
             let needsEvenDimensions = ["public.heic", "public.avif"].contains(formatID)
             let needsWhiteAlphaFlatten =
                 outputSettings.sourceHasAlpha &&
-                ["public.jpeg", "com.microsoft.bmp"].contains(formatID)
+                ["public.jpeg", "com.microsoft.bmp", "public.avif", "public.heic"].contains(formatID)
 
             if usesGIFPalette {
                 var filterParts: [String] = ["trim=end_frame=1"]
@@ -133,14 +151,16 @@ extension ImageConversionEngine {
                 let paletteFilter = "[0:v]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=full[p];[v1][p]paletteuse=dither=sierra2_4a"
                 args.append(contentsOf: ["-filter_complex", paletteFilter])
             } else if needsWhiteAlphaFlatten {
-                var preScale = ""
+                var postScale = ""
                 if let resolution = outputSettings.resolution {
-                    preScale = ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                    postScale = "," + ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
                         resolution: resolution,
-                        needsEvenDimensions: false
-                    ) + ","
+                        needsEvenDimensions: needsEvenDimensions
+                    )
+                } else if needsEvenDimensions {
+                    postScale = ",scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'"
                 }
-                let flattenGraph = "[0:v]\(preScale)format=rgba,split[fg][bg];[bg]drawbox=x=0:y=0:w=iw:h=ih:color=white@1:t=fill,format=rgb24[w];[w][fg]overlay=shortest=1,format=rgb24"
+                let flattenGraph = "[0:v]format=rgba,split[fg][bg];[bg]drawbox=x=0:y=0:w=iw:h=ih:color=white@1:t=fill,format=rgb24[w];[w][fg]overlay=shortest=1:format=rgb,format=rgb24\(postScale)"
                 args.append(contentsOf: ["-filter_complex", flattenGraph])
             } else if let resolution = outputSettings.resolution {
                 let scaleFilter = ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
@@ -200,6 +220,95 @@ extension ImageConversionEngine {
         }
     }
 
+    nonisolated private static func canUseSinglePassAnimatedGIF(
+        for inputURL: URL,
+        resolution: (width: Int, height: Int)?
+    ) -> Bool {
+        let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(inputURL as CFURL, options) else {
+            return false
+        }
+        let frameCount = CGImageSourceGetCount(source)
+        guard frameCount > 1,
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let height = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+              width > 0,
+              height > 0 else {
+            return false
+        }
+        let orientation = (props[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value ?? 1
+        return ImageConversionCoreSupport.canUseSinglePassAnimatedGIF(
+            frameCount: frameCount,
+            rawWidth: width,
+            rawHeight: height,
+            orientation: orientation,
+            targetResolution: resolution
+        )
+    }
+
+    nonisolated private static func attemptSinglePassAnimatedGIFConversion(
+        ffmpegContext: FFmpegExecutionContext,
+        inputURL: URL,
+        stagedInputURL: URL,
+        outputURL: URL,
+        outputSettings: ImageOutputSettings,
+        resolvedMuxer: String?,
+        onProgress: @escaping ProgressHandler
+    ) async throws -> Bool {
+        let scaleFilter: String? = outputSettings.resolution.map { resolution in
+            ImageConversionCoreSupport.ffmpegPortraitAwareScaleFilter(
+                resolution: resolution,
+                needsEvenDimensions: false
+            )
+        }
+        let basePrefix = scaleFilter.map { "[0:v]\($0),split[v0][v1]" } ?? "[0:v]split[v0][v1]"
+        let complexFilter = "\(basePrefix);[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a"
+
+        var args = [
+            "-y",
+            "-hide_banner",
+            "-loglevel", "error"
+        ]
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        args.append(contentsOf: [
+            "-i", stagedInputURL.path(percentEncoded: false)
+        ])
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        args.append(contentsOf: [
+            "-filter_complex", complexFilter,
+            "-loop", "0"
+        ])
+        if let resolvedMuxer {
+            args.append(contentsOf: ["-f", resolvedMuxer])
+        }
+        args.append(outputURL.path(percentEncoded: false))
+
+        try Task.checkCancellation()
+        await reportProgress(0.05, onProgress: onProgress)
+        let token = PerformanceSignpost.begin("ImageEncode", message: inputURL.lastPathComponent)
+        do {
+            let result = try await ffmpegContext.runtime.runCommand(
+                arguments: args,
+                outputLineHandler: nil
+            )
+            try Task.checkCancellation()
+            guard result.terminationStatus == 0 else {
+                PerformanceSignpost.end("ImageEncode", token: token, message: "1pass-fallback")
+                if FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
+                    throw ImageConversionError.ffmpegFailed(result.terminationStatus, result.output)
+                }
+                return false
+            }
+            PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
+            await reportProgress(1.0, onProgress: onProgress)
+            return true
+        } catch {
+            PerformanceSignpost.end("ImageEncode", token: token, message: "failed")
+            throw error
+        }
+    }
+
     nonisolated private static func runTwoPassAnimatedGIFConversion(
         ffmpegContext: FFmpegExecutionContext,
         inputURL: URL,
@@ -233,7 +342,10 @@ extension ImageConversionEngine {
         ]
         paletteArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         paletteArgs.append(contentsOf: [
-            "-i", stagedInputURL.path(percentEncoded: false),
+            "-i", stagedInputURL.path(percentEncoded: false)
+        ])
+        paletteArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        paletteArgs.append(contentsOf: [
             "-vf", paletteFilter,
             "-frames:v", "1",
             "-update", "1",
@@ -252,7 +364,10 @@ extension ImageConversionEngine {
         encodeArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         encodeArgs.append(contentsOf: [
             "-i", stagedInputURL.path(percentEncoded: false),
-            "-i", paletteURL.path(percentEncoded: false),
+            "-i", paletteURL.path(percentEncoded: false)
+        ])
+        encodeArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        encodeArgs.append(contentsOf: [
             "-filter_complex", complexFilter,
             "-loop", "0"
         ])

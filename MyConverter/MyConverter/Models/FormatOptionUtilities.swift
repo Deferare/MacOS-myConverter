@@ -174,8 +174,8 @@ extension FormatOptionUtilities {
         }
 
         normalized = normalized
-            .replacingOccurrences(of: "-", with: "")
-            .replacingOccurrences(of: "_", with: "")
+            .replacing("-", with: "")
+            .replacing("_", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         return normalized
@@ -188,12 +188,6 @@ extension FormatOptionUtilities {
         }
     }
 
-    nonisolated static func uniqueNonEmptyStrings(_ values: [String]) -> [String] {
-        uniqueStrings(values) { value in
-            value.isEmpty ? nil : value
-        }
-    }
-
     nonisolated static func prettifiedIdentifier(_ identifier: String) -> String {
         let token = identifier
             .split(separator: ".")
@@ -201,8 +195,8 @@ extension FormatOptionUtilities {
             .map(String.init) ?? identifier
 
         return token
-            .replacingOccurrences(of: "-", with: " ")
-            .replacingOccurrences(of: "_", with: " ")
+            .replacing("-", with: " ")
+            .replacing("_", with: " ")
             .uppercased()
     }
 

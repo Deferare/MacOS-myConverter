@@ -7,8 +7,11 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
     let disabledWhenEmpty: Bool
     let showsDivider: Bool
     let label: (Option) -> String
+
     @Environment(\.converterSettingMetrics) private var metrics
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
 
     init(
         _ title: LocalizedStringKey,
@@ -40,7 +43,9 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
             Menu {
                 ForEach(pickerOptions, id: \.self) { option in
                     Button {
-                        selection = option
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82)) {
+                            selection = option
+                        }
                     } label: {
                         HStack(spacing: 8) {
                             if option == selection {
@@ -55,30 +60,49 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
                     }
                 }
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: 6) {
                     Text(LocalizedStringKey(label(selection)))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isDisabled ? Color.secondary.opacity(0.82) : Color.primary)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(isDisabled ? Color.secondary.opacity(0.80) : Color.primary)
+                        .contentTransition(.numericText())
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
 
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption.weight(.semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(
-                            (colorScheme == .dark ? Color.white : Color.primary)
-                                .opacity(isDisabled ? 0.42 : 0.68)
+                            isHovered && !isDisabled
+                                ? AnyShapeStyle(Color.accentColor)
+                                : AnyShapeStyle(
+                                    (colorScheme == .dark ? Color.white : Color.primary)
+                                        .opacity(isDisabled ? 0.35 : 0.52)
+                                )
                         )
                         .accessibilityHidden(true)
                 }
                 .padding(.horizontal, metrics.controlHorizontalPadding)
                 .padding(.vertical, metrics.controlVerticalPadding)
-                .converterControlFrame(using: metrics)
-                .background(ConverterControlBackground(isDisabled: isDisabled))
+                .background(
+                    ConverterControlBackground(
+                        isDisabled: isDisabled,
+                        isHighlighted: isHovered
+                    )
+                )
+                .contentShape(Capsule(style: .continuous))
+                .scaleEffect(reduceMotion ? 1.0 : (isHovered && !isDisabled ? 1.018 : 1.0))
             }
             .buttonStyle(.plain)
+            .converterControlFrame(using: metrics)
             .disabled(isDisabled)
             .opacity(isDisabled ? 0.55 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.78), value: isHovered)
+            #if os(macOS)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+            #else
+            .sensoryFeedback(.selection, trigger: selection)
+            #endif
             .accessibilityLabel(Text(title))
             .accessibilityValue(Text(LocalizedStringKey(label(selection))))
         }
