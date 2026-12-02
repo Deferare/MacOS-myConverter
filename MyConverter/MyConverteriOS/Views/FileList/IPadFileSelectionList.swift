@@ -22,6 +22,7 @@ struct IPadFileSelectionList: View {
     var body: some View {
         let rowDescriptors = makeRowDescriptors()
         let availableURLPaths = Set(rowDescriptors.map { $0.url.path(percentEncoded: false) })
+        let canReorder = !state.isConverting && rowDescriptors.count > 1
 
         return LazyVStack(spacing: 0) {
             ForEach(Array(rowDescriptors.enumerated()), id: \.element.id) { index, row in
@@ -37,6 +38,7 @@ struct IPadFileSelectionList: View {
                 .contextMenu {
                     if !state.isConverting {
                         Button(role: .destructive) {
+                            draggedSelectedFileURL = nil
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                 onRemove(row.url)
                             }
@@ -46,12 +48,17 @@ struct IPadFileSelectionList: View {
                     }
                 }
                 .onDrag {
-                    guard !state.isConverting else {
+                    guard canReorder else {
                         return NSItemProvider()
                     }
 
-                    draggedSelectedFileURL = row.url
-                    return NSItemProvider(object: NSString(string: row.url.path(percentEncoded: false)))
+                    let rowURL = row.url
+                    draggedSelectedFileURL = rowURL
+                    return DragLifecycleItemProvider(path: rowURL.path(percentEncoded: false)) {
+                        if draggedSelectedFileURL == rowURL {
+                            draggedSelectedFileURL = nil
+                        }
+                    }
                 }
                 .onDrop(
                     of: [.text],
@@ -59,7 +66,7 @@ struct IPadFileSelectionList: View {
                         targetURL: row.url,
                         availableURLPaths: availableURLPaths,
                         draggedURL: $draggedSelectedFileURL,
-                        isEnabled: !state.isConverting,
+                        isEnabled: canReorder,
                         onMove: { draggedURL, targetURL in
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                 onReorder(draggedURL, targetURL)
@@ -69,6 +76,19 @@ struct IPadFileSelectionList: View {
                 )
             }
         }
+        .onChange(of: state.isConverting) { _, isConverting in
+            if isConverting {
+                draggedSelectedFileURL = nil
+            }
+        }
+        .onChange(of: state.selectedURLs) { _, urls in
+            if let dragged = draggedSelectedFileURL, !urls.contains(dragged) {
+                draggedSelectedFileURL = nil
+            }
+        }
+        .onDisappear {
+            draggedSelectedFileURL = nil
+        }
     }
 
     private func makeRowDescriptors() -> [RowDescriptor] {
@@ -77,6 +97,23 @@ struct IPadFileSelectionList: View {
                 url: url,
                 rowStatus: state.rowStatus(for: url)
             )
+        }
+    }
+}
+
+private nonisolated final class DragLifecycleItemProvider: NSItemProvider, @unchecked Sendable {
+    private let onEnd: @MainActor () -> Void
+
+    init(path: String, onEnd: @escaping @MainActor () -> Void) {
+        self.onEnd = onEnd
+        super.init()
+        registerObject(NSString(string: path), visibility: .all)
+    }
+
+    deinit {
+        let onEnd = self.onEnd
+        Task { @MainActor in
+            onEnd()
         }
     }
 }
