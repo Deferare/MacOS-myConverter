@@ -71,7 +71,7 @@ struct IPadImportTriggerCircle: View {
             pointerParallax: pointerParallax,
             scale: scale
         )
-        .contentShape(Rectangle())
+        .contentShape(.interaction, Capsule(style: .continuous))
     }
 }
 #endif

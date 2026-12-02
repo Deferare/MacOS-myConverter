@@ -107,6 +107,7 @@ struct MorphingLensHeroEmblem: View {
 
         ZStack {
             // Subtle dual-tone refractive aura
+            #if os(macOS)
             HStack(spacing: -8 * scale) {
                 Circle()
                     .fill(primaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.36 : 0.18) : (isEngaged ? 0.22 : 0.11)))
@@ -120,6 +121,36 @@ struct MorphingLensHeroEmblem: View {
             }
             .scaleEffect(isEngaged ? 1.10 : 0.96)
             .offset(plateOffset)
+            #else
+            ZStack {
+                RadialGradient(
+                    colors: [
+                        primaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.34 : 0.18) : (isEngaged ? 0.20 : 0.10)),
+                        primaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.12 : 0.05) : (isEngaged ? 0.07 : 0.03)),
+                        .clear
+                    ],
+                    center: .center,
+                    startRadius: 2 * scale,
+                    endRadius: 48 * scale
+                )
+                .frame(width: 96 * scale, height: 96 * scale)
+                .offset(x: -22 * scale)
+
+                RadialGradient(
+                    colors: [
+                        secondaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.34 : 0.18) : (isEngaged ? 0.20 : 0.10)),
+                        secondaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.12 : 0.05) : (isEngaged ? 0.07 : 0.03)),
+                        .clear
+                    ],
+                    center: .center,
+                    startRadius: 2 * scale,
+                    endRadius: 48 * scale
+                )
+                .frame(width: 96 * scale, height: 96 * scale)
+                .offset(x: 22 * scale)
+            }
+            .offset(plateOffset)
+            #endif
 
             // Back layer: Left Input Square & Right Output Semicircle
             ZStack {
@@ -146,7 +177,11 @@ struct MorphingLensHeroEmblem: View {
                             )
                     }
                     .frame(width: formWidth, height: formHeight)
+                    #if os(macOS)
                     .shadow(color: primaryTint.opacity(colorScheme == .dark ? 0.38 : 0.24), radius: 12 * scale, y: 6 * scale)
+                    #else
+                    .shadow(color: primaryTint.opacity(colorScheme == .dark ? 0.32 : 0.20), radius: 7 * scale, y: 3 * scale)
+                    #endif
                     .offset(x: -spreadOffset)
                     .rotationEffect(.degrees(isHovered && !isDropTargeted ? -1.5 : 0))
 
@@ -173,7 +208,11 @@ struct MorphingLensHeroEmblem: View {
                             )
                     }
                     .frame(width: formWidth, height: formHeight)
+                    #if os(macOS)
                     .shadow(color: secondaryTint.opacity(colorScheme == .dark ? 0.38 : 0.24), radius: 12 * scale, y: 6 * scale)
+                    #else
+                    .shadow(color: secondaryTint.opacity(colorScheme == .dark ? 0.32 : 0.20), radius: 7 * scale, y: 3 * scale)
+                    #endif
                     .offset(x: spreadOffset)
                     .rotationEffect(.degrees(isHovered && !isDropTargeted ? 1.5 : 0))
             }
@@ -206,12 +245,33 @@ struct MorphingLensHeroEmblem: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .frame(width: lensWidth, height: lensHeight)
+            #if os(macOS)
             .glassEffect(
                 isEngaged
                     ? .regular.tint(primaryTint.opacity(isDropTargeted ? 0.22 : 0.08)).interactive()
                     : .regular.interactive(),
                 in: Capsule()
             )
+            #else
+            .background {
+                Capsule(style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: colorScheme == .dark
+                                ? [
+                                    Color.white.opacity(isEngaged ? 0.26 : 0.18),
+                                    (isDropTargeted ? primaryTint : Color.white).opacity(isDropTargeted ? 0.22 : 0.07)
+                                ]
+                                : [
+                                    Color.white.opacity(isEngaged ? 0.88 : 0.78),
+                                    Color.white.opacity(isEngaged ? 0.64 : 0.50)
+                                ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            }
+            #endif
             .overlay {
                 Capsule(style: .continuous)
                     .strokeBorder(
@@ -227,11 +287,19 @@ struct MorphingLensHeroEmblem: View {
                         lineWidth: 1
                     )
             }
+            #if os(macOS)
             .shadow(
                 color: Color.black.opacity(colorScheme == .dark ? 0.34 : 0.13),
                 radius: (isEngaged ? 18 : 11) * scale,
                 y: (isEngaged ? 9 : 5) * scale
             )
+            #else
+            .shadow(
+                color: Color.black.opacity(colorScheme == .dark ? 0.26 : 0.11),
+                radius: 4 * scale,
+                y: 2 * scale
+            )
+            #endif
             .scaleEffect(isDropTargeted ? 1.08 : (isHovered ? 1.05 : 1.0))
             .offset(lensOffset)
         }

@@ -232,7 +232,8 @@ struct IPadMediaConverterView: View {
                         scale: isCompactLayout ? 0.98 : 1.08
                     )
                 }
-                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.95))
+                .buttonStyle(.plain)
+                .hoverEffectDisabled()
                 .accessibilityLabel(Text("Add Files"))
                 .accessibilityHint(Text("Choose media files to import."))
 
