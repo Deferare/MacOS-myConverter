@@ -49,28 +49,32 @@ struct UnifiedFileListView: View {
             tint: kind.liquidGlassTint,
             secondaryTint: kind.secondaryGlassTint,
             cornerRadius: 24,
-            contentPadding: 20,
+            contentPadding: 0,
             isDropTargeted: isDropTargeted
         ) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
                 ConverterFlowHeader(
                     kind: kind,
                     screenState: screenState,
                     inputHeaderState: inputHeaderState
                 )
                 .equatable()
+                .frame(minHeight: 22)
+                .padding(.horizontal, UnifiedFileRowStyle.Metrics.rowHorizontalPadding)
+                .padding(.vertical, 15)
 
                 LiquidGlassHairlineDivider()
 
                 ScrollView(.vertical, showsIndicators: true) {
                     LazyVStack(spacing: UnifiedFileListLayout.rowSpacing) {
-                        ForEach(rowDescriptors) { row in
+                        ForEach(Array(rowDescriptors.enumerated()), id: \.element.id) { index, row in
                             UnifiedFileRowView(
                                 kind: kind,
                                 sourceURL: row.url,
                                 rowStatus: row.rowStatus,
                                 estimateConfig: state.estimateConfig,
                                 canRemove: !state.isConverting,
+                                showsDivider: index < rowDescriptors.count - 1,
                                 onRemove: {
                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                         onRemove(row.url)
@@ -116,6 +120,7 @@ struct UnifiedFileListView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(height: layout.visibleRowsHeight)
+                .padding(.vertical, 6)
             }
         }
         .onChange(of: state.isConverting) { _, isConverting in

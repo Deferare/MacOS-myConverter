@@ -57,34 +57,33 @@ struct MenuPicker<Option: Identifiable & Hashable>: View {
                     }
                 }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     Text(LocalizedStringKey(label(selection)))
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(isDisabled ? Color.secondary.opacity(0.80) : Color.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
 
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2.weight(.bold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(
                             (colorScheme == .dark ? Color.white : Color.primary)
-                                .opacity(isDisabled ? 0.35 : (isHovered ? 0.85 : 0.56))
+                                .opacity(isDisabled ? 0.35 : (isHovered ? 0.85 : 0.52))
                         )
                         .accessibilityHidden(true)
                 }
                 .padding(.horizontal, metrics.controlHorizontalPadding)
                 .padding(.vertical, metrics.controlVerticalPadding)
-                .converterControlFrame(using: metrics)
                 .background(
                     ConverterControlBackground(
                         isDisabled: isDisabled,
                         isHighlighted: isHovered
                     )
                 )
-                .contentShape(RoundedRectangle(cornerRadius: metrics.controlCornerRadius, style: .continuous))
+                .contentShape(Capsule(style: .continuous))
             }
             .buttonStyle(.plain)
+            .converterControlFrame(using: metrics)
             .disabled(isDisabled)
             .opacity(isDisabled ? 0.55 : 1)
             #if os(macOS)

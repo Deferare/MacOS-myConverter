@@ -7,6 +7,7 @@ struct IPadFileRow: View {
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let thumbnailProvider: any ThumbnailProvider
+    var showsDivider: Bool = false
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
@@ -53,7 +54,7 @@ struct IPadFileRow: View {
                         ExactLinearProgressViewStyle(
                             tint: kind.liquidGlassTint,
                             secondaryTint: kind.secondaryGlassTint,
-                            trackColor: colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.08)
+                            trackColor: colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075)
                         )
                     )
                     .frame(height: IPadFileRowStyle.Metrics.progressBarHeight)
@@ -65,15 +66,30 @@ struct IPadFileRow: View {
         .padding(.horizontal, layoutMetrics.rowHorizontalPadding)
         .padding(.vertical, layoutMetrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LiquidGlassRowSurface(
-                tint: kind.liquidGlassTint,
-                secondaryTint: kind.secondaryGlassTint,
-                cornerRadius: IPadFileRowStyle.Metrics.rowCornerRadius,
-                isConverting: rowStatus.showsProgressBar,
-                isCompleted: rowStatus.isCompleted
-            )
-        )
+        .background {
+            if rowStatus.showsProgressBar {
+                RoundedRectangle(cornerRadius: IPadFileRowStyle.Metrics.hoverCornerRadius, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.12 : 0.07),
+                                kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.04 : 0.025),
+                                .clear
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if showsDivider {
+                LiquidGlassHairlineDivider(leadingInset: layoutMetrics.dividerLeadingInset)
+                    .padding(.trailing, layoutMetrics.rowHorizontalPadding)
+            }
+        }
         .animation(.spring(response: 0.24, dampingFraction: 0.86), value: rowStatus.showsProgressBar)
     }
 }

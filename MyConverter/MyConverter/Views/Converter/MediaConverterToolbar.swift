@@ -30,6 +30,7 @@ struct MediaConverterToolbarContent: ToolbarContent {
                         onImport()
                     } label: {
                         Label("Add Files", systemImage: "plus")
+                            .labelStyle(.iconOnly)
                     }
                     .help("Add Files")
                     .accessibilityHint(Text("Opens a file picker to add media files."))

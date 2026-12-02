@@ -12,10 +12,10 @@ enum LiquidGlassBrandPalette {
     static let tealTop = Color(red: 0.00, green: 0.84, blue: 0.76)
     static let tealBottom = Color(red: 0.00, green: 0.62, blue: 0.78)
 
-    static let lightCanvasTop = Color(red: 0.972, green: 0.980, blue: 0.996)
-    static let lightCanvasBottom = Color(red: 0.922, green: 0.942, blue: 0.978)
-    static let darkCanvasTop = Color(red: 0.058, green: 0.070, blue: 0.095)
-    static let darkCanvasBottom = Color(red: 0.036, green: 0.046, blue: 0.066)
+    static let lightCanvasTop = Color(red: 0.968, green: 0.978, blue: 0.996)
+    static let lightCanvasBottom = Color(red: 0.916, green: 0.938, blue: 0.978)
+    static let darkCanvasTop = Color(red: 0.052, green: 0.064, blue: 0.090)
+    static let darkCanvasBottom = Color(red: 0.030, green: 0.040, blue: 0.060)
 
     static let inputGradient = LinearGradient(
         colors: [cobaltTop, cobaltBottom],
@@ -30,7 +30,7 @@ enum LiquidGlassBrandPalette {
     )
 }
 
-/// Quiet, GPU-friendly optical backdrop with restrained Cobalt/Teal caustics.
+/// GPU-friendly optical backdrop with soft Cobalt/Teal caustics that real translucent glass catches.
 struct LiquidGlassCanvasBackdrop: View, Equatable {
     let primaryTint: Color
     let secondaryTint: Color
@@ -88,31 +88,32 @@ struct LiquidGlassCanvasBackdrop: View, Equatable {
             ZStack {
                 RadialGradient(
                     colors: [
-                        primaryTint.opacity(isDark ? 0.16 : 0.10),
-                        primaryTint.opacity(isDark ? 0.045 : 0.03),
+                        primaryTint.opacity(isDark ? 0.20 : 0.12),
+                        primaryTint.opacity(isDark ? 0.06 : 0.035),
                         .clear
                     ],
-                    center: UnitPoint(x: 0.85, y: 0.08),
+                    center: UnitPoint(x: 0.84, y: 0.10),
                     startRadius: maxDimension * 0.02,
-                    endRadius: maxDimension * 0.58
+                    endRadius: maxDimension * 0.60
                 )
 
                 RadialGradient(
                     colors: [
-                        secondaryTint.opacity(isDark ? 0.13 : 0.085),
-                        secondaryTint.opacity(isDark ? 0.035 : 0.02),
+                        secondaryTint.opacity(isDark ? 0.16 : 0.10),
+                        secondaryTint.opacity(isDark ? 0.045 : 0.025),
                         .clear
                     ],
-                    center: UnitPoint(x: 0.12, y: 0.90),
+                    center: UnitPoint(x: 0.14, y: 0.88),
                     startRadius: maxDimension * 0.02,
-                    endRadius: maxDimension * 0.54
+                    endRadius: maxDimension * 0.56
                 )
             }
         }
     }
 }
 
-/// Clean, restrained optical surface card for primary content sections.
+/// True translucent Liquid Glass content surface with optical top-edge specular bevel
+/// and optional interactive pointer-tracking rim highlight.
 struct LiquidGlassSurfaceCard<Content: View>: View {
     let tint: Color
     let secondaryTint: Color
@@ -120,6 +121,7 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
     let contentPadding: CGFloat
     let isDropTargeted: Bool
     let isHovered: Bool
+    let hoverUnitPoint: UnitPoint?
     let content: Content
 
     @Environment(\.colorScheme) private var colorScheme
@@ -132,6 +134,7 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
         contentPadding: CGFloat = 22,
         isDropTargeted: Bool = false,
         isHovered: Bool = false,
+        hoverUnitPoint: UnitPoint? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.tint = tint
@@ -140,6 +143,7 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
         self.contentPadding = contentPadding
         self.isDropTargeted = isDropTargeted
         self.isHovered = isHovered
+        self.hoverUnitPoint = hoverUnitPoint
         self.content = content()
     }
 
@@ -158,7 +162,7 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
             .clipShape(shape)
             .shadow(
                 color: shadowColor,
-                radius: isDropTargeted ? 22 : (isHovered ? 16 : 12),
+                radius: isDropTargeted ? 24 : (isHovered ? 18 : 14),
                 x: 0,
                 y: isDropTargeted ? 10 : 6
             )
@@ -174,18 +178,31 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
             #endif
         } else {
             ZStack {
+                shape.fill(.ultraThinMaterial)
+
+                // Optical top-down frost sheen
                 shape.fill(
-                    colorScheme == .dark
-                        ? AnyShapeStyle(Color.white.opacity(isDropTargeted ? 0.075 : (isHovered ? 0.062 : 0.048)))
-                        : AnyShapeStyle(Color.white.opacity(isDropTargeted ? 0.86 : (isHovered ? 0.80 : 0.72)))
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [
+                                Color.white.opacity(isDropTargeted ? 0.085 : (isHovered ? 0.068 : 0.055)),
+                                Color.white.opacity(0.012)
+                            ]
+                            : [
+                                Color.white.opacity(isDropTargeted ? 0.72 : (isHovered ? 0.64 : 0.56)),
+                                Color.white.opacity(0.28)
+                            ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 )
 
-                if isDropTargeted || isHovered {
+                if isDropTargeted {
                     shape.fill(
                         LinearGradient(
                             colors: [
-                                tint.opacity(isDropTargeted ? (colorScheme == .dark ? 0.12 : 0.075) : (colorScheme == .dark ? 0.045 : 0.03)),
-                                secondaryTint.opacity(isDropTargeted ? (colorScheme == .dark ? 0.08 : 0.045) : (colorScheme == .dark ? 0.025 : 0.015))
+                                tint.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                                secondaryTint.opacity(colorScheme == .dark ? 0.09 : 0.05)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -198,124 +215,68 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
 
     @ViewBuilder
     private func surfaceBorder(in shape: RoundedRectangle) -> some View {
-        if isDropTargeted {
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [tint.opacity(0.78), secondaryTint.opacity(0.78)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1.75
-            )
-        } else if isHovered {
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [
-                        tint.opacity(colorScheme == .dark ? 0.36 : 0.28),
-                        secondaryTint.opacity(colorScheme == .dark ? 0.28 : 0.22)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
-        } else {
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: colorScheme == .dark
-                        ? [Color.white.opacity(0.13), Color.white.opacity(0.04)]
-                        : [Color.white.opacity(0.95), Color.black.opacity(0.06)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
+        ZStack {
+            if isDropTargeted {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [tint.opacity(0.85), secondaryTint.opacity(0.85)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.75
+                )
+            } else {
+                // Crisp Liquid Glass top-leading specular bevel fading softly toward bottom
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [
+                                Color.white.opacity(0.22),
+                                Color.white.opacity(0.07),
+                                Color.white.opacity(0.03)
+                            ]
+                            : [
+                                Color.white.opacity(0.95),
+                                Color.white.opacity(0.42),
+                                Color.black.opacity(0.06)
+                            ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+
+                // Interactive specular edge glint tracking pointer position on hover
+                if let hoverUnitPoint, isHovered {
+                    shape.strokeBorder(
+                        RadialGradient(
+                            colors: [
+                                Color.white.opacity(colorScheme == .dark ? 0.48 : 0.95),
+                                tint.opacity(colorScheme == .dark ? 0.38 : 0.34),
+                                .clear
+                            ],
+                            center: hoverUnitPoint,
+                            startRadius: 4,
+                            endRadius: 210
+                        ),
+                        lineWidth: 1.25
+                    )
+                }
+            }
         }
     }
 
     private var shadowColor: Color {
         if isDropTargeted {
-            return tint.opacity(colorScheme == .dark ? 0.22 : 0.14)
+            return tint.opacity(colorScheme == .dark ? 0.24 : 0.15)
         }
-        return Color.black.opacity(colorScheme == .dark ? 0.18 : 0.045)
+        return Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05)
     }
 }
 
-/// Clean nested surface for file queue rows with quiet hover & status feedback.
-struct LiquidGlassRowSurface: View {
-    let tint: Color
-    var secondaryTint: Color = LiquidGlassBrandPalette.tealTop
-    var cornerRadius: CGFloat = 16
-    var isConverting: Bool = false
-    var isCompleted: Bool = false
-    var isHovered: Bool = false
-
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-
-        ZStack {
-            shape.fill(fillColor)
-
-            if isConverting {
-                shape.fill(
-                    LinearGradient(
-                        colors: [
-                            tint.opacity(colorScheme == .dark ? 0.10 : 0.06),
-                            .clear
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-            }
-        }
-        .overlay {
-            shape.strokeBorder(borderStyle, lineWidth: isConverting ? 1.25 : 1)
-        }
-    }
-
-    private var fillColor: Color {
-        if reduceTransparency {
-            #if os(macOS)
-            return Color(nsColor: .textBackgroundColor)
-            #else
-            return Color(uiColor: .systemBackground)
-            #endif
-        }
-        if colorScheme == .dark {
-            return Color.white.opacity(isHovered ? 0.085 : 0.05)
-        }
-        return Color.white.opacity(isHovered ? 0.92 : 0.78)
-    }
-
-    private var borderStyle: AnyShapeStyle {
-        if isConverting {
-            return AnyShapeStyle(
-                LinearGradient(
-                    colors: [tint.opacity(0.55), secondaryTint.opacity(0.45)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-        }
-        if isCompleted {
-            return AnyShapeStyle(
-                Color.green.opacity(colorScheme == .dark ? 0.24 : 0.20)
-            )
-        }
-        if colorScheme == .dark {
-            return AnyShapeStyle(Color.white.opacity(isHovered ? 0.15 : 0.08))
-        }
-        return AnyShapeStyle(Color.black.opacity(isHovered ? 0.10 : 0.06))
-    }
-}
-
-/// Clean, tactile control well for pickers and text inputs inside settings cards.
+/// Sleek frosted glass pill surface for pickers and compact inputs inside settings cards.
 struct LiquidGlassControlSurface: View {
-    let cornerRadius: CGFloat
+    var cornerRadius: CGFloat = 999
     var isDisabled: Bool = false
     var isHighlighted: Bool = false
     var accentTint: Color = .accentColor
@@ -327,38 +288,80 @@ struct LiquidGlassControlSurface: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
         shape
-            .fill(fillColor)
+            .fill(fillStyle)
             .overlay {
-                shape.strokeBorder(borderColor, lineWidth: isHighlighted ? 1.2 : 1)
+                shape.strokeBorder(borderStyle, lineWidth: isHighlighted ? 1.15 : 0.85)
             }
+            .shadow(
+                color: Color.black.opacity(colorScheme == .dark ? 0.12 : 0.035),
+                radius: 3,
+                x: 0,
+                y: 1
+            )
     }
 
-    private var fillColor: Color {
+    private var fillStyle: AnyShapeStyle {
         if reduceTransparency {
             #if os(macOS)
-            return Color(nsColor: .textBackgroundColor)
+            return AnyShapeStyle(Color(nsColor: .textBackgroundColor))
             #else
-            return Color(uiColor: .tertiarySystemGroupedBackground)
+            return AnyShapeStyle(Color(uiColor: .tertiarySystemGroupedBackground))
             #endif
         }
         if colorScheme == .dark {
-            return Color.white.opacity(isDisabled ? 0.03 : (isHighlighted ? 0.11 : 0.075))
+            return AnyShapeStyle(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(isDisabled ? 0.03 : (isHighlighted ? 0.14 : 0.095)),
+                        Color.white.opacity(isDisabled ? 0.02 : (isHighlighted ? 0.08 : 0.055))
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
         }
-        return Color.white.opacity(isDisabled ? 0.45 : (isHighlighted ? 0.96 : 0.84))
+        return AnyShapeStyle(
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(isDisabled ? 0.45 : (isHighlighted ? 0.98 : 0.88)),
+                    Color.white.opacity(isDisabled ? 0.35 : (isHighlighted ? 0.88 : 0.72))
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
     }
 
-    private var borderColor: Color {
+    private var borderStyle: AnyShapeStyle {
         if isHighlighted && !isDisabled {
-            return accentTint.opacity(0.55)
+            return AnyShapeStyle(accentTint.opacity(0.55))
         }
         if colorScheme == .dark {
-            return Color.white.opacity(isDisabled ? 0.05 : 0.12)
+            return AnyShapeStyle(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(isDisabled ? 0.05 : 0.20),
+                        Color.white.opacity(isDisabled ? 0.03 : 0.07)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
         }
-        return Color.black.opacity(isDisabled ? 0.045 : 0.09)
+        return AnyShapeStyle(
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.95),
+                    Color.black.opacity(isDisabled ? 0.04 : 0.09)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
     }
 }
 
-/// Calibrated hairline divider for optical cards.
+/// Calibrated hairline divider for unified grouped cards.
 struct LiquidGlassHairlineDivider: View {
     var leadingInset: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
@@ -368,7 +371,7 @@ struct LiquidGlassHairlineDivider: View {
             .fill(
                 colorScheme == .dark
                     ? Color.white.opacity(0.08)
-                    : Color.black.opacity(0.07)
+                    : Color.black.opacity(0.065)
             )
             .frame(height: 1)
             .padding(.leading, leadingInset)

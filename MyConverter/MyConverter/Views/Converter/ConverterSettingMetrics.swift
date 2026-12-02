@@ -17,21 +17,21 @@ struct ConverterSettingMetrics {
     let rowSpacing: CGFloat
     let stacksControlsVertically: Bool
 
-    /// Standard single-column layout on macOS and wide panels.
+    /// Standard single-column layout on macOS.
     static let regular = ConverterSettingMetrics(
         rowCornerRadius: 18,
-        controlCornerRadius: 12,
-        rowHorizontalPadding: 6,
-        rowVerticalPadding: 13,
-        controlHorizontalPadding: 12,
-        controlVerticalPadding: 8,
-        controlColumnWidth: 256,
-        sectionSpacing: 14,
+        controlCornerRadius: 999,
+        rowHorizontalPadding: 4,
+        rowVerticalPadding: 11,
+        controlHorizontalPadding: 13,
+        controlVerticalPadding: 6.5,
+        controlColumnWidth: 240,
+        sectionSpacing: 12,
         hintVerticalPadding: 10,
-        folderIconSize: 34,
-        folderIconCornerRadius: 10,
-        chooseButtonHorizontalPadding: 14,
-        chooseButtonVerticalPadding: 7,
+        folderIconSize: 28,
+        folderIconCornerRadius: 9,
+        chooseButtonHorizontalPadding: 13,
+        chooseButtonVerticalPadding: 6,
         rowSpacing: 14,
         stacksControlsVertically: false
     )
@@ -39,18 +39,18 @@ struct ConverterSettingMetrics {
     /// Two-column inspector panel layout on wide macOS & wide iPad windows.
     static let inspector = ConverterSettingMetrics(
         rowCornerRadius: 16,
-        controlCornerRadius: 11,
+        controlCornerRadius: 999,
         rowHorizontalPadding: 2,
-        rowVerticalPadding: 12,
-        controlHorizontalPadding: 11,
-        controlVerticalPadding: 8,
-        controlColumnWidth: 186,
-        sectionSpacing: 12,
-        hintVerticalPadding: 10,
-        folderIconSize: 32,
-        folderIconCornerRadius: 9,
-        chooseButtonHorizontalPadding: 13,
-        chooseButtonVerticalPadding: 6,
+        rowVerticalPadding: 10,
+        controlHorizontalPadding: 12,
+        controlVerticalPadding: 6,
+        controlColumnWidth: 184,
+        sectionSpacing: 10,
+        hintVerticalPadding: 9,
+        folderIconSize: 26,
+        folderIconCornerRadius: 8,
+        chooseButtonHorizontalPadding: 12,
+        chooseButtonVerticalPadding: 5,
         rowSpacing: 12,
         stacksControlsVertically: false
     )
@@ -58,18 +58,18 @@ struct ConverterSettingMetrics {
     /// Medium regular width on iPad (single column).
     static let compact = ConverterSettingMetrics(
         rowCornerRadius: 17,
-        controlCornerRadius: 12,
+        controlCornerRadius: 999,
         rowHorizontalPadding: 4,
-        rowVerticalPadding: 12,
-        controlHorizontalPadding: 12,
-        controlVerticalPadding: 9,
-        controlColumnWidth: 236,
+        rowVerticalPadding: 11,
+        controlHorizontalPadding: 13,
+        controlVerticalPadding: 7,
+        controlColumnWidth: 230,
         sectionSpacing: 12,
         hintVerticalPadding: 10,
-        folderIconSize: 32,
-        folderIconCornerRadius: 10,
-        chooseButtonHorizontalPadding: 14,
-        chooseButtonVerticalPadding: 7,
+        folderIconSize: 28,
+        folderIconCornerRadius: 9,
+        chooseButtonHorizontalPadding: 13,
+        chooseButtonVerticalPadding: 6,
         rowSpacing: 12,
         stacksControlsVertically: false
     )
@@ -77,18 +77,18 @@ struct ConverterSettingMetrics {
     /// Compact width on iPhone & narrow iPad Slide Over / Split View.
     static let phone = ConverterSettingMetrics(
         rowCornerRadius: 16,
-        controlCornerRadius: 11,
+        controlCornerRadius: 999,
         rowHorizontalPadding: 2,
-        rowVerticalPadding: 11,
-        controlHorizontalPadding: 11,
-        controlVerticalPadding: 8,
-        controlColumnWidth: 168,
-        sectionSpacing: 12,
-        hintVerticalPadding: 10,
-        folderIconSize: 30,
-        folderIconCornerRadius: 9,
-        chooseButtonHorizontalPadding: 13,
-        chooseButtonVerticalPadding: 7,
+        rowVerticalPadding: 10,
+        controlHorizontalPadding: 12,
+        controlVerticalPadding: 7,
+        controlColumnWidth: 184,
+        sectionSpacing: 10,
+        hintVerticalPadding: 9,
+        folderIconSize: 26,
+        folderIconCornerRadius: 8,
+        chooseButtonHorizontalPadding: 12,
+        chooseButtonVerticalPadding: 6,
         rowSpacing: 10,
         stacksControlsVertically: false
     )

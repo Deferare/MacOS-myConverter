@@ -59,6 +59,7 @@ struct IPadImportTriggerCircle: View {
     let kind: ContentViewModel.MediaKind
     let isDropTargeted: Bool
     var isHovered: Bool = false
+    var pointerParallax: CGSize = .zero
     var scale: CGFloat = 1.0
 
     var body: some View {
@@ -67,6 +68,7 @@ struct IPadImportTriggerCircle: View {
             secondaryTint: kind.secondaryGlassTint,
             isDropTargeted: isDropTargeted,
             isHovered: isHovered,
+            pointerParallax: pointerParallax,
             scale: scale
         )
         .contentShape(Rectangle())

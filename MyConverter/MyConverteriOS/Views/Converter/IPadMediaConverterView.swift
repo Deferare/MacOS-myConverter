@@ -11,7 +11,7 @@ struct IPadMediaConverterView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDropTargeted = false
     @State private var draggedSelectedFileURL: URL?
-    @State private var availableWidth: CGFloat = 0
+    @State private var containerSize: CGSize = .zero
     @State private var emptyCardHoverLocation: CGPoint?
     @State private var emptyCardSize: CGSize = .zero
 
@@ -22,7 +22,7 @@ struct IPadMediaConverterView: View {
     private var layoutClass: IOSLayoutClass {
         IOSLayoutClass.resolve(
             hasCompactWidth: horizontalSizeClass == .compact,
-            availableWidth: availableWidth > 0 ? availableWidth : (horizontalSizeClass == .compact ? 390 : 820)
+            availableWidth: containerSize.width > 0 ? containerSize.width : (horizontalSizeClass == .compact ? 390 : 820)
         )
     }
 
@@ -31,7 +31,7 @@ struct IPadMediaConverterView: View {
     }
 
     private var usesTwoColumnLayout: Bool {
-        !isCompactLayout && availableWidth >= 940 && !renderState.selectedFileListState.selectedURLs.isEmpty
+        !isCompactLayout && containerSize.width >= 940 && !renderState.selectedFileListState.selectedURLs.isEmpty
     }
 
     private var settingMetrics: ConverterSettingMetrics {
@@ -60,13 +60,24 @@ struct IPadMediaConverterView: View {
         emptyCardHoverLocation != nil
     }
 
-    private var emptyCardPointerOffset: CGSize {
+    private var emptyCardHoverUnitPoint: UnitPoint? {
         guard !reduceMotion, let loc = emptyCardHoverLocation, emptyCardSize.width > 0, emptyCardSize.height > 0 else {
+            return nil
+        }
+        return UnitPoint(
+            x: min(max(loc.x / emptyCardSize.width, 0), 1),
+            y: min(max(loc.y / emptyCardSize.height, 0), 1)
+        )
+    }
+
+    private var emptyCardPointerParallax: CGSize {
+        guard !reduceMotion, let unit = emptyCardHoverUnitPoint else {
             return .zero
         }
-        let dx = ((loc.x / emptyCardSize.width) - 0.5) * 10
-        let dy = ((loc.y / emptyCardSize.height) - 0.5) * 8
-        return CGSize(width: dx, height: dy)
+        return CGSize(
+            width: (unit.x - 0.5) * 14,
+            height: (unit.y - 0.5) * 10
+        )
     }
 
     private var supportedFormatsSummary: String {
@@ -77,26 +88,31 @@ struct IPadMediaConverterView: View {
         ScrollView {
             Group {
                 if renderState.selectedFileListState.selectedURLs.isEmpty {
-                    VStack(spacing: 16) {
+                    // Pure, centered empty Morphing Lens drop stage
+                    VStack {
                         emptyInputSection
-                        emptySettingsSection
+                            .frame(maxWidth: isCompactLayout ? .infinity : 660)
                     }
-                    .frame(maxWidth: 840)
+                    .frame(maxWidth: .infinity)
+                    .frame(
+                        minHeight: max(isCompactLayout ? 360 : 420, containerSize.height - (isCompactLayout ? 72 : 84)),
+                        alignment: .center
+                    )
                 } else if usesTwoColumnLayout {
                     HStack(alignment: .top, spacing: 18) {
                         filesSection
                             .frame(maxWidth: .infinity, alignment: .top)
 
                         settingsSection
-                            .frame(width: 388)
+                            .frame(width: 376)
                     }
-                    .frame(maxWidth: 1220)
+                    .frame(maxWidth: 1200)
                 } else {
                     VStack(spacing: 16) {
                         filesSection
                         settingsSection
                     }
-                    .frame(maxWidth: 860)
+                    .frame(maxWidth: 840)
                 }
             }
             .padding(.horizontal, contentHorizontalPadding)
@@ -104,11 +120,11 @@ struct IPadMediaConverterView: View {
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity)
         }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { newWidth in
-            if abs(newWidth - availableWidth) > 1 {
-                availableWidth = newWidth
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            if abs(newSize.width - containerSize.width) > 1 || abs(newSize.height - containerSize.height) > 1 {
+                containerSize = newSize
             }
         }
         .background {
@@ -194,38 +210,36 @@ struct IPadMediaConverterView: View {
         return LiquidGlassSurfaceCard(
             tint: kind.liquidGlassTint,
             secondaryTint: kind.secondaryGlassTint,
-            cornerRadius: panelCornerRadius,
+            cornerRadius: isCompactLayout ? 26 : 28,
             contentPadding: 0,
             isDropTargeted: isDropTargeted,
-            isHovered: isEmptyCardHovered
+            isHovered: isEmptyCardHovered,
+            hoverUnitPoint: emptyCardHoverUnitPoint
         ) {
             ZStack {
-                if let loc = emptyCardHoverLocation, !reduceMotion {
+                if let unit = emptyCardHoverUnitPoint {
                     RadialGradient(
                         colors: [
-                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.14 : 0.085),
-                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.06 : 0.035),
+                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.055 : 0.03),
                             .clear
                         ],
-                        center: UnitPoint(
-                            x: emptyCardSize.width > 0 ? loc.x / emptyCardSize.width : 0.5,
-                            y: emptyCardSize.height > 0 ? loc.y / emptyCardSize.height : 0.5
-                        ),
-                        startRadius: 12,
-                        endRadius: 240
+                        center: unit,
+                        startRadius: 10,
+                        endRadius: 260
                     )
                     .allowsHitTesting(false)
                 }
 
-                VStack(spacing: isCompactLayout ? 18 : 20) {
+                VStack(spacing: isCompactLayout ? 20 : 22) {
                     importSourceControl {
                         IPadImportTriggerCircle(
                             kind: kind,
                             isDropTargeted: isDropTargeted,
                             isHovered: isEmptyCardHovered,
-                            scale: isCompactLayout ? 0.94 : 1.04
+                            pointerParallax: emptyCardPointerParallax,
+                            scale: isCompactLayout ? 0.98 : 1.08
                         )
-                        .offset(emptyCardPointerOffset)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Add Files"))
@@ -246,13 +260,13 @@ struct IPadMediaConverterView: View {
                     Text(supportedFormatsSummary)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.tertiary)
-                        .tracking(0.3)
-                        .padding(.top, 2)
+                        .tracking(0.35)
+                        .padding(.top, 4)
                 }
-                .padding(.horizontal, isCompactLayout ? 20 : 28)
-                .padding(.vertical, isCompactLayout ? 32 : 36)
+                .padding(.horizontal, isCompactLayout ? 24 : 36)
+                .padding(.vertical, isCompactLayout ? 40 : 48)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: isCompactLayout ? 308 : 372)
+                .frame(minHeight: isCompactLayout ? 336 : 396)
             }
             .onGeometryChange(for: CGSize.self) { proxy in
                 proxy.size
@@ -265,7 +279,7 @@ struct IPadMediaConverterView: View {
             case let .active(location):
                 emptyCardHoverLocation = location
             case .ended:
-                withAnimation(.easeOut(duration: 0.25)) {
+                withAnimation(.easeOut(duration: 0.28)) {
                     emptyCardHoverLocation = nil
                 }
             }
@@ -301,16 +315,19 @@ struct IPadMediaConverterView: View {
             tint: kind.liquidGlassTint,
             secondaryTint: kind.secondaryGlassTint,
             cornerRadius: panelCornerRadius,
-            contentPadding: panelPadding,
+            contentPadding: 0,
             isDropTargeted: isDropTargeted
         ) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
                 ConverterFlowHeader(
                     kind: kind,
                     screenState: renderState.screenState,
                     inputHeaderState: renderState.inputHeaderState
                 )
                 .equatable()
+                .frame(minHeight: 22)
+                .padding(.horizontal, panelPadding)
+                .padding(.vertical, 15)
 
                 LiquidGlassHairlineDivider()
 
@@ -326,6 +343,7 @@ struct IPadMediaConverterView: View {
                         kind.removeSelectedSource(url, in: viewModel)
                     }
                 )
+                .padding(.vertical, 6)
             }
         }
         .dropDestination(for: IPadPhotoLibraryImporter.ImportedMediaFile.self) { items, _ in
@@ -367,20 +385,12 @@ struct IPadMediaConverterView: View {
         }
     }
 
-    private var emptySettingsSection: some View {
-        IPadEmptySettingsPanel(
-            kind: kind,
-            settingMetrics: settingMetrics,
-            isCompact: isCompactLayout
-        )
-    }
-
     private var settingsSection: some View {
         LiquidGlassSurfaceCard(
             tint: kind.liquidGlassTint,
             secondaryTint: kind.secondaryGlassTint,
             cornerRadius: panelCornerRadius,
-            contentPadding: panelPadding
+            contentPadding: 0
         ) {
             MediaSettingsFormContent(
                 kind: kind,

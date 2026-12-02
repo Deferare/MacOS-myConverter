@@ -33,40 +33,6 @@ struct ConverterPanelCard<Content: View>: View {
     }
 }
 
-struct ConverterSettingsPlaceholder: View {
-    let kind: ContentViewModel.MediaKind
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        ConverterPanelCard(
-            tint: kind.liquidGlassTint,
-            secondaryTint: kind.secondaryGlassTint,
-            contentPadding: 18
-        ) {
-            HStack(spacing: 12) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(kind.accessibleTint(for: colorScheme))
-                    .frame(width: 24, alignment: .center)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Conversion Settings")
-                        .font(.subheadline.weight(.semibold))
-                        .accessibilityAddTraits(.isHeader)
-
-                    Text("Import files to unlock compatible conversion settings.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 0)
-            }
-        }
-    }
-}
-
 struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
     let kind: ContentViewModel.MediaKind
     let screenState: ContentViewModel.ConverterScreenState
@@ -75,10 +41,10 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
     let inputArea: (_ usesTwoColumnLayout: Bool) -> InputArea
     let formSections: FormSections
 
-    @State private var containerWidth: CGFloat = 0
+    @State private var containerSize: CGSize = .zero
 
     private var usesTwoColumnLayout: Bool {
-        screenState.showsSettings && containerWidth >= 880
+        screenState.showsSettings && containerSize.width >= 880
     }
 
     init(
@@ -100,7 +66,15 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
     var body: some View {
         ScrollView(.vertical, showsIndicators: true) {
             Group {
-                if usesTwoColumnLayout {
+                if !screenState.showsSettings {
+                    // Pure, centered empty Morphing Lens drop stage with generous breathing room
+                    VStack {
+                        inputArea(false)
+                            .frame(maxWidth: 680)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: max(420, containerSize.height - 44), alignment: .center)
+                } else if usesTwoColumnLayout {
                     HStack(alignment: .top, spacing: 18) {
                         inputArea(true)
                             .frame(maxWidth: .infinity, alignment: .top)
@@ -108,32 +82,28 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
                         ConverterPanelCard(
                             tint: kind.liquidGlassTint,
                             secondaryTint: kind.secondaryGlassTint,
-                            contentPadding: 20
+                            contentPadding: 0
                         ) {
                             formSections
                         }
                         .converterSettingMetrics(.inspector)
-                        .frame(width: 392)
+                        .frame(width: 376)
                     }
-                    .frame(maxWidth: 1240)
+                    .frame(maxWidth: 1220)
                 } else {
                     VStack(spacing: 16) {
                         inputArea(false)
 
-                        if screenState.showsSettings {
-                            ConverterPanelCard(
-                                tint: kind.liquidGlassTint,
-                                secondaryTint: kind.secondaryGlassTint,
-                                contentPadding: 22
-                            ) {
-                                formSections
-                            }
-                            .converterSettingMetrics(.regular)
-                        } else {
-                            ConverterSettingsPlaceholder(kind: kind)
+                        ConverterPanelCard(
+                            tint: kind.liquidGlassTint,
+                            secondaryTint: kind.secondaryGlassTint,
+                            contentPadding: 0
+                        ) {
+                            formSections
                         }
+                        .converterSettingMetrics(.regular)
                     }
-                    .frame(maxWidth: 860)
+                    .frame(maxWidth: 840)
                 }
             }
             .padding(.horizontal, 24)
@@ -141,11 +111,11 @@ struct ConverterDetailContainer<InputArea: View, FormSections: View>: View {
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity)
         }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { newWidth in
-            if abs(newWidth - containerWidth) > 1 {
-                containerWidth = newWidth
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            if abs(newSize.width - containerSize.width) > 1 || abs(newSize.height - containerSize.height) > 1 {
+                containerSize = newSize
             }
         }
         .dropDestination(for: URL.self) { urls, _ in

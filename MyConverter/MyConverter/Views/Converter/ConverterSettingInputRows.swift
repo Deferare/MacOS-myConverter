@@ -25,17 +25,17 @@ struct ConverterTextFieldRow: View {
             TextField(prompt, text: $text)
                 .focused($isFocused)
                 .textFieldStyle(.plain)
-                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .multilineTextAlignment(.trailing)
+                .font(.subheadline.weight(.medium).monospacedDigit())
                 .padding(.horizontal, metrics.controlHorizontalPadding)
                 .padding(.vertical, metrics.controlVerticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(width: min(148, metrics.controlColumnWidth))
                 .background(
                     ConverterControlBackground(
                         isDisabled: false,
                         isHighlighted: isFocused
                     )
                 )
-                .converterControlFrame(using: metrics)
                 .accessibilityLabel(Text(title))
         }
     }
@@ -52,7 +52,22 @@ struct OutputFolderSelectionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            pathSummary
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Output Folder")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary.opacity(0.90))
+
+                Text(pathText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text("Output Folder"))
+            .accessibilityValue(Text(pathText))
+
             chooseButton
         }
         .padding(.horizontal, metrics.rowHorizontalPadding)
@@ -65,33 +80,6 @@ struct OutputFolderSelectionRow: View {
         .opacity(isDisabled ? 0.65 : 1)
     }
 
-    private var pathSummary: some View {
-        HStack(spacing: 10) {
-            Image(systemName: hasSelection ? "folder.fill" : "folder")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(hasSelection ? tint : .secondary)
-                .frame(width: 20, alignment: .center)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Output Folder")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-
-                Text(pathText)
-                    .font(.subheadline.weight(hasSelection ? .medium : .regular))
-                    .foregroundStyle(hasSelection ? Color.primary : Color.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Output Folder"))
-        .accessibilityValue(Text(pathText))
-    }
-
     private var chooseButton: some View {
         let buttonTitle: LocalizedStringKey = hasSelection ? "Change" : "Choose"
         let accessibilityLabel: LocalizedStringKey = hasSelection
@@ -99,11 +87,17 @@ struct OutputFolderSelectionRow: View {
             : "Choose Output Folder"
 
         return Button(action: onChoose) {
-            Text(buttonTitle)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 2)
+            HStack(spacing: 5) {
+                Image(systemName: hasSelection ? "folder.fill" : "folder")
+                    .font(.caption2.weight(.semibold))
+                    .accessibilityHidden(true)
+
+                Text(buttonTitle)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 3)
+            .padding(.vertical, 2)
         }
         .buttonStyle(.glass)
         .tint(tint)

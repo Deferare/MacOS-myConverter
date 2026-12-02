@@ -99,8 +99,8 @@ extension ContentViewModel.SelectedFileListState.RowStatus {
         switch self {
         case .pending:
             SelectedFileRowStatusAppearance(
-                symbolName: "circle.dashed",
-                color: .secondary.opacity(0.45)
+                symbolName: "circle",
+                color: .secondary.opacity(0.28)
             )
         case .converting:
             SelectedFileRowStatusAppearance(

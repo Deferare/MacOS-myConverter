@@ -12,10 +12,6 @@ struct IPadFileSelectionList: View {
         }
     }
 
-    private enum Metrics {
-        static let rowSpacing: CGFloat = 10
-    }
-
     let kind: ContentViewModel.MediaKind
     let state: ContentViewModel.SelectedFileListState
     @Binding var draggedSelectedFileURL: URL?
@@ -27,14 +23,15 @@ struct IPadFileSelectionList: View {
         let rowDescriptors = makeRowDescriptors()
         let availableURLPaths = Set(rowDescriptors.map { $0.url.path(percentEncoded: false) })
 
-        return LazyVStack(spacing: Metrics.rowSpacing) {
-            ForEach(rowDescriptors) { row in
+        return LazyVStack(spacing: 0) {
+            ForEach(Array(rowDescriptors.enumerated()), id: \.element.id) { index, row in
                 IPadFileRow(
                     kind: kind,
                     url: row.url,
                     rowStatus: row.rowStatus,
                     estimateConfig: state.estimateConfig,
-                    thumbnailProvider: thumbnailProvider
+                    thumbnailProvider: thumbnailProvider,
+                    showsDivider: index < rowDescriptors.count - 1
                 )
                 .contextMenu {
                     if !state.isConverting {

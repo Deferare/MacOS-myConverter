@@ -71,13 +71,14 @@ nonisolated struct MorphingLensOutputShape: InsettableShape {
 }
 
 /// Pure, interactive Morphing Lens emblem for the empty drop zone.
-/// Mirrors AppIcon.icon cleanly: Input Square + Output Semicircle bridged by a live Liquid Glass Lens.
-/// Reacts fluidly to pointer hover and drag-over (plates draw toward the lens, glow intensifies, lens lifts).
+/// Supports two-layer optical depth parallax when tracking the pointer so the central Liquid Glass
+/// capsule floats noticeably above the Cobalt Input Square and Teal Output Semicircle.
 struct MorphingLensHeroEmblem: View {
     let primaryTint: Color
     let secondaryTint: Color
     var isDropTargeted: Bool = false
     var isHovered: Bool = false
+    var pointerParallax: CGSize = .zero
     var scale: CGFloat = 1.0
 
     @Environment(\.colorScheme) private var colorScheme
@@ -87,87 +88,98 @@ struct MorphingLensHeroEmblem: View {
         isDropTargeted || isHovered
     }
 
+    private var plateOffset: CGSize {
+        reduceMotion ? .zero : CGSize(width: pointerParallax.width * 0.55, height: pointerParallax.height * 0.55)
+    }
+
+    private var lensOffset: CGSize {
+        reduceMotion ? .zero : CGSize(width: pointerParallax.width * 1.15, height: pointerParallax.height * 1.15)
+    }
+
     var body: some View {
-        let width: CGFloat = 136 * scale
-        let height: CGFloat = 96 * scale
-        let formWidth: CGFloat = 52 * scale
-        let formHeight: CGFloat = 72 * scale
+        let width: CGFloat = 140 * scale
+        let height: CGFloat = 100 * scale
+        let formWidth: CGFloat = 54 * scale
+        let formHeight: CGFloat = 74 * scale
         let lensWidth: CGFloat = (isEngaged ? 44 : 40) * scale
-        let lensHeight: CGFloat = (isEngaged ? 96 : 92) * scale
-        let spreadOffset: CGFloat = (isDropTargeted ? 21 : (isHovered ? 23 : 26)) * scale
+        let lensHeight: CGFloat = (isEngaged ? 98 : 92) * scale
+        let spreadOffset: CGFloat = (isDropTargeted ? 21 : (isHovered ? 23 : 27)) * scale
 
         ZStack {
-            // Subtle interactive optical aura
+            // Subtle dual-tone refractive aura
             HStack(spacing: -8 * scale) {
                 Circle()
-                    .fill(primaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.34 : 0.18) : (isEngaged ? 0.22 : 0.11)))
-                    .frame(width: 72 * scale, height: 72 * scale)
-                    .blur(radius: 22 * scale)
+                    .fill(primaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.36 : 0.18) : (isEngaged ? 0.22 : 0.11)))
+                    .frame(width: 74 * scale, height: 74 * scale)
+                    .blur(radius: 24 * scale)
 
                 Circle()
-                    .fill(secondaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.34 : 0.18) : (isEngaged ? 0.22 : 0.11)))
-                    .frame(width: 72 * scale, height: 72 * scale)
-                    .blur(radius: 22 * scale)
+                    .fill(secondaryTint.opacity(colorScheme == .dark ? (isEngaged ? 0.36 : 0.18) : (isEngaged ? 0.22 : 0.11)))
+                    .frame(width: 74 * scale, height: 74 * scale)
+                    .blur(radius: 24 * scale)
             }
-            .scaleEffect(isEngaged ? 1.08 : 0.96)
+            .scaleEffect(isEngaged ? 1.10 : 0.96)
+            .offset(plateOffset)
 
-            // Pure Left Input Rounded Square
-            MorphingLensInputShape()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            primaryTint,
-                            primaryTint.opacity(colorScheme == .dark ? 0.72 : 0.85)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .overlay {
-                    MorphingLensInputShape()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [.white.opacity(0.45), .white.opacity(0.08)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1
+            // Back layer: Left Input Square & Right Output Semicircle
+            ZStack {
+                MorphingLensInputShape()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                primaryTint,
+                                primaryTint.opacity(colorScheme == .dark ? 0.72 : 0.85)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
                         )
-                }
-                .frame(width: formWidth, height: formHeight)
-                .shadow(color: primaryTint.opacity(colorScheme == .dark ? 0.36 : 0.24), radius: 12 * scale, y: 6 * scale)
-                .offset(x: -spreadOffset)
-                .rotationEffect(.degrees(isHovered && !isDropTargeted ? -1.5 : 0))
-
-            // Pure Right Output Semicircle
-            MorphingLensOutputShape()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            secondaryTint,
-                            secondaryTint.opacity(colorScheme == .dark ? 0.74 : 0.86)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
                     )
-                )
-                .overlay {
-                    MorphingLensOutputShape()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [.white.opacity(0.45), .white.opacity(0.08)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1
-                        )
-                }
-                .frame(width: formWidth, height: formHeight)
-                .shadow(color: secondaryTint.opacity(colorScheme == .dark ? 0.36 : 0.24), radius: 12 * scale, y: 6 * scale)
-                .offset(x: spreadOffset)
-                .rotationEffect(.degrees(isHovered && !isDropTargeted ? 1.5 : 0))
+                    .overlay {
+                        MorphingLensInputShape()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.48), .white.opacity(0.08)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1
+                            )
+                    }
+                    .frame(width: formWidth, height: formHeight)
+                    .shadow(color: primaryTint.opacity(colorScheme == .dark ? 0.38 : 0.24), radius: 12 * scale, y: 6 * scale)
+                    .offset(x: -spreadOffset)
+                    .rotationEffect(.degrees(isHovered && !isDropTargeted ? -1.5 : 0))
 
-            // Central Refractive Liquid Glass Lens Capsule
+                MorphingLensOutputShape()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                secondaryTint,
+                                secondaryTint.opacity(colorScheme == .dark ? 0.74 : 0.86)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .overlay {
+                        MorphingLensOutputShape()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.48), .white.opacity(0.08)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1
+                            )
+                    }
+                    .frame(width: formWidth, height: formHeight)
+                    .shadow(color: secondaryTint.opacity(colorScheme == .dark ? 0.38 : 0.24), radius: 12 * scale, y: 6 * scale)
+                    .offset(x: spreadOffset)
+                    .rotationEffect(.degrees(isHovered && !isDropTargeted ? 1.5 : 0))
+            }
+            .offset(plateOffset)
+
+            // Front layer: Floating Central Refractive Liquid Glass Lens Capsule
             ZStack {
                 Image(systemName: isDropTargeted ? "arrow.down" : "plus")
                     .font(.system(size: 19 * scale, weight: .semibold))
@@ -178,7 +190,7 @@ struct MorphingLensHeroEmblem: View {
             .frame(width: lensWidth, height: lensHeight)
             .glassEffect(
                 isEngaged
-                    ? .regular.tint(primaryTint.opacity(isDropTargeted ? 0.22 : 0.10)).interactive()
+                    ? .regular.tint(primaryTint.opacity(isDropTargeted ? 0.22 : 0.08)).interactive()
                     : .regular.interactive(),
                 in: Capsule()
             )
@@ -187,9 +199,9 @@ struct MorphingLensHeroEmblem: View {
                     .strokeBorder(
                         LinearGradient(
                             colors: [
-                                .white.opacity(colorScheme == .dark ? 0.50 : 0.95),
+                                .white.opacity(colorScheme == .dark ? 0.54 : 0.96),
                                 .white.opacity(0.10),
-                                .white.opacity(colorScheme == .dark ? 0.24 : 0.55)
+                                .white.opacity(colorScheme == .dark ? 0.26 : 0.58)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -198,15 +210,16 @@ struct MorphingLensHeroEmblem: View {
                     )
             }
             .shadow(
-                color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.12),
-                radius: (isEngaged ? 16 : 10) * scale,
-                y: (isEngaged ? 8 : 5) * scale
+                color: Color.black.opacity(colorScheme == .dark ? 0.34 : 0.13),
+                radius: (isEngaged ? 18 : 11) * scale,
+                y: (isEngaged ? 9 : 5) * scale
             )
             .scaleEffect(isDropTargeted ? 1.08 : (isHovered ? 1.05 : 1.0))
+            .offset(lensOffset)
         }
         .frame(width: width, height: height)
-        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.72), value: isHovered)
-        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.74), value: isDropTargeted)
+        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.74), value: isHovered)
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.74), value: isDropTargeted)
         .accessibilityHidden(true)
     }
 }
@@ -229,7 +242,7 @@ struct MorphingLensMiniBridge: View {
                 .fill(
                     LinearGradient(
                         colors: colorScheme == .dark
-                            ? [Color.white.opacity(0.45), Color.white.opacity(0.18)]
+                            ? [Color.white.opacity(0.48), Color.white.opacity(0.18)]
                             : [Color.white.opacity(0.95), Color(red: 0.86, green: 0.93, blue: 1.0).opacity(0.85)],
                         startPoint: .top,
                         endPoint: .bottom
@@ -237,7 +250,7 @@ struct MorphingLensMiniBridge: View {
                 )
                 .overlay {
                     Capsule(style: .continuous)
-                        .strokeBorder(.white.opacity(colorScheme == .dark ? 0.45 : 0.85), lineWidth: 0.75)
+                        .strokeBorder(.white.opacity(colorScheme == .dark ? 0.48 : 0.85), lineWidth: 0.75)
                 }
                 .frame(width: 5, height: 14)
                 .shadow(color: primaryTint.opacity(isConverting ? 0.5 : 0.12), radius: isConverting ? 4 : 1.5)

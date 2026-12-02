@@ -18,13 +18,24 @@ struct DropFileView: View {
         hoverLocation != nil
     }
 
-    private var pointerOffset: CGSize {
+    private var hoverUnitPoint: UnitPoint? {
         guard !reduceMotion, let loc = hoverLocation, cardSize.width > 0, cardSize.height > 0 else {
+            return nil
+        }
+        return UnitPoint(
+            x: min(max(loc.x / cardSize.width, 0), 1),
+            y: min(max(loc.y / cardSize.height, 0), 1)
+        )
+    }
+
+    private var pointerParallax: CGSize {
+        guard !reduceMotion, let unit = hoverUnitPoint else {
             return .zero
         }
-        let dx = ((loc.x / cardSize.width) - 0.5) * 10
-        let dy = ((loc.y / cardSize.height) - 0.5) * 8
-        return CGSize(width: dx, height: dy)
+        return CGSize(
+            width: (unit.x - 0.5) * 14,
+            height: (unit.y - 0.5) * 10
+        )
     }
 
     private var supportedFormatsSummary: String {
@@ -52,38 +63,36 @@ struct DropFileView: View {
         LiquidGlassSurfaceCard(
             tint: kind.liquidGlassTint,
             secondaryTint: kind.secondaryGlassTint,
-            cornerRadius: 26,
+            cornerRadius: 28,
             contentPadding: 0,
             isDropTargeted: isDropTargeted,
-            isHovered: isHovered
+            isHovered: isHovered,
+            hoverUnitPoint: hoverUnitPoint
         ) {
             ZStack {
-                if let loc = hoverLocation, !reduceMotion {
+                if let unit = hoverUnitPoint {
                     RadialGradient(
                         colors: [
-                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.14 : 0.085),
-                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.06 : 0.035),
+                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.055 : 0.03),
                             .clear
                         ],
-                        center: UnitPoint(
-                            x: cardSize.width > 0 ? loc.x / cardSize.width : 0.5,
-                            y: cardSize.height > 0 ? loc.y / cardSize.height : 0.5
-                        ),
-                        startRadius: 12,
-                        endRadius: 240
+                        center: unit,
+                        startRadius: 10,
+                        endRadius: 260
                     )
                     .allowsHitTesting(false)
                 }
 
-                VStack(spacing: 20) {
+                VStack(spacing: 22) {
                     MorphingLensHeroEmblem(
                         primaryTint: kind.liquidGlassTint,
                         secondaryTint: kind.secondaryGlassTint,
                         isDropTargeted: isDropTargeted,
                         isHovered: isHovered,
-                        scale: 1.04
+                        pointerParallax: pointerParallax,
+                        scale: 1.08
                     )
-                    .offset(pointerOffset)
 
                     VStack(spacing: 6) {
                         Text(titleKey)
@@ -99,10 +108,11 @@ struct DropFileView: View {
                     Text(supportedFormatsSummary)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.tertiary)
-                        .tracking(0.3)
+                        .tracking(0.35)
                         .padding(.top, 4)
                 }
-                .padding(32)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 44)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: fileDropAreaHeight)
             }
@@ -112,7 +122,7 @@ struct DropFileView: View {
                 cardSize = newSize
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .onTapGesture(perform: action)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -127,7 +137,7 @@ struct DropFileView: View {
                 hoverLocation = location
             case .ended:
                 setPointingCursor(false)
-                withAnimation(.easeOut(duration: 0.25)) {
+                withAnimation(.easeOut(duration: 0.28)) {
                     hoverLocation = nil
                 }
             }
@@ -136,7 +146,7 @@ struct DropFileView: View {
             setPointingCursor(false)
             hoverLocation = nil
         }
-        .scaleEffect(isDropTargeted ? 1.006 : 1.0)
+        .scaleEffect(isDropTargeted ? 1.008 : 1.0)
         .animation(.spring(response: 0.34, dampingFraction: 0.74), value: isDropTargeted)
         .animation(.easeOut(duration: 0.16), value: isHovered)
     }

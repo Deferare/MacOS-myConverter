@@ -22,33 +22,42 @@ struct MediaSettingsFormContent: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.converterSettingMetrics) private var metrics
 
+    private var headerHorizontalPadding: CGFloat {
+        16 + metrics.rowHorizontalPadding
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             LiquidGlassCardHeader(
                 title: "Conversion Settings",
                 systemImage: "slider.horizontal.3",
                 tint: kind.accessibleTint(for: colorScheme)
             )
-            .padding(.horizontal, metrics.rowHorizontalPadding)
-            .padding(.bottom, 6)
+            .frame(minHeight: 22)
+            .padding(.horizontal, headerHorizontalPadding)
+            .padding(.vertical, 15)
 
             LiquidGlassHairlineDivider()
 
-            OutputFolderSelectionRow(
-                pathText: kind.selectedOutputDirectoryURL(in: viewModel).map {
-                    viewModel.abbreviatedOutputDirectoryPath($0)
-                } ?? String(localized: "No folder selected"),
-                hasSelection: kind.hasSelectedOutputDirectory(in: viewModel),
-                tint: kind.accessibleTint(for: colorScheme),
-                isDisabled: isConverting,
-                onChoose: {
-                    Task {
-                        await kind.chooseOutputDirectory(in: viewModel)
+            VStack(alignment: .leading, spacing: 0) {
+                OutputFolderSelectionRow(
+                    pathText: kind.selectedOutputDirectoryURL(in: viewModel).map {
+                        viewModel.abbreviatedOutputDirectoryPath($0)
+                    } ?? String(localized: "No folder selected"),
+                    hasSelection: kind.hasSelectedOutputDirectory(in: viewModel),
+                    tint: kind.accessibleTint(for: colorScheme),
+                    isDisabled: isConverting,
+                    onChoose: {
+                        Task {
+                            await kind.chooseOutputDirectory(in: viewModel)
+                        }
                     }
-                }
-            )
+                )
 
-            kind.formSectionContent(viewModel: viewModel)
+                kind.formSectionContent(viewModel: viewModel)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
         }
     }
 }

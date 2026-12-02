@@ -6,6 +6,7 @@ struct UnifiedFileRowView: View, Equatable {
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     let estimateConfig: OutputSizeEstimator.RowEstimateConfig?
     let canRemove: Bool
+    let showsDivider: Bool
     let onRemove: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -19,6 +20,7 @@ struct UnifiedFileRowView: View, Equatable {
         rowStatus: ContentViewModel.SelectedFileListState.RowStatus,
         estimateConfig: OutputSizeEstimator.RowEstimateConfig? = nil,
         canRemove: Bool = true,
+        showsDivider: Bool = false,
         onRemove: @escaping () -> Void = {}
     ) {
         self.kind = kind
@@ -26,6 +28,7 @@ struct UnifiedFileRowView: View, Equatable {
         self.rowStatus = rowStatus
         self.estimateConfig = estimateConfig
         self.canRemove = canRemove
+        self.showsDivider = showsDivider
         self.onRemove = onRemove
         _displayedCompletedOutputURL = State(initialValue: rowStatus.completedOutputURL)
         _completionAccessoryRevealTask = State(initialValue: nil)
@@ -36,7 +39,8 @@ struct UnifiedFileRowView: View, Equatable {
             lhs.sourceURL == rhs.sourceURL &&
             lhs.rowStatus == rhs.rowStatus &&
             lhs.estimateConfig == rhs.estimateConfig &&
-            lhs.canRemove == rhs.canRemove
+            lhs.canRemove == rhs.canRemove &&
+            lhs.showsDivider == rhs.showsDivider
     }
 
     static func estimatedHeight(for rowStatus: ContentViewModel.SelectedFileListState.RowStatus) -> CGFloat {
@@ -94,7 +98,7 @@ struct UnifiedFileRowView: View, Equatable {
                         ExactLinearProgressViewStyle(
                             tint: kind.liquidGlassTint,
                             secondaryTint: kind.secondaryGlassTint,
-                            trackColor: colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.08)
+                            trackColor: colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075)
                         )
                     )
                     .frame(height: UnifiedFileRowStyle.Metrics.progressBarHeight)
@@ -107,19 +111,18 @@ struct UnifiedFileRowView: View, Equatable {
         .padding(.horizontal, UnifiedFileRowStyle.Metrics.rowHorizontalPadding)
         .padding(.vertical, UnifiedFileRowStyle.Metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LiquidGlassRowSurface(
-                tint: kind.liquidGlassTint,
-                secondaryTint: kind.secondaryGlassTint,
-                cornerRadius: UnifiedFileRowStyle.Metrics.rowCornerRadius,
-                isConverting: rowStatus.showsProgressBar,
-                isCompleted: rowStatus.isCompleted,
-                isHovered: isHovered
-            )
-        )
+        .background {
+            rowHighlightBackdrop
+        }
+        .overlay(alignment: .bottom) {
+            if showsDivider {
+                LiquidGlassHairlineDivider(leadingInset: UnifiedFileRowStyle.Metrics.dividerLeadingInset)
+                    .padding(.trailing, UnifiedFileRowStyle.Metrics.rowHorizontalPadding)
+            }
+        }
         .animation(visibilityTransitionAnimation, value: rowStatus.showsProgressBar)
         .animation(visibilityTransitionAnimation, value: showsCompletedActions)
-        .animation(.easeOut(duration: 0.16), value: isHovered)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
         .onHover { hovering in
             isHovered = hovering
         }
@@ -134,6 +137,35 @@ struct UnifiedFileRowView: View, Equatable {
         }
         .onChange(of: rowStatus) { oldValue, newValue in
             syncCompletedActions(from: oldValue, to: newValue)
+        }
+    }
+
+    @ViewBuilder
+    private var rowHighlightBackdrop: some View {
+        if rowStatus.showsProgressBar {
+            RoundedRectangle(cornerRadius: UnifiedFileRowStyle.Metrics.hoverCornerRadius, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            kind.liquidGlassTint.opacity(colorScheme == .dark ? 0.12 : 0.07),
+                            kind.secondaryGlassTint.opacity(colorScheme == .dark ? 0.04 : 0.025),
+                            .clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+        } else if isHovered {
+            RoundedRectangle(cornerRadius: UnifiedFileRowStyle.Metrics.hoverCornerRadius, style: .continuous)
+                .fill(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.055)
+                        : Color.black.opacity(0.035)
+                )
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
         }
     }
 

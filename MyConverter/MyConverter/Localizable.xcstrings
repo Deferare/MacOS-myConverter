@@ -7511,6 +7511,7 @@
       }
     },
     "Import files to unlock compatible conversion settings." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
