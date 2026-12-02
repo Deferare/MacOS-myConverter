@@ -3,7 +3,10 @@
   "fill-specializations": [
     {
       "value": {
-        "automatic-gradient": "extended-srgb:0.00000,0.56863,1.00000,1.00000"
+        "linear-gradient": [
+          "extended-srgb:0.98500,0.99200,1.00000,1.00000",
+          "extended-srgb:0.89500,0.93500,0.98500,1.00000"
+        ]
       }
     },
     {
@@ -13,175 +16,111 @@
   ],
   "groups": [
     {
+      "blur-material": 0.45,
+      "layers": [
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "automatic-gradient": "extended-srgb:0.00000,0.53333,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,0.95000"
+              }
+            }
+          ],
+          "glass": true,
+          "hidden": false,
+          "image-name": "video-play.svg",
+          "name": "Video Play",
+          "opacity": 1
+        }
+      ],
+      "lighting": "individual",
+      "name": "Video",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.45
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.45
+      }
+    },
+    {
       "blur-material": 0.4,
       "layers": [
         {
           "fill-specializations": [
             {
               "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "automatic-gradient": "extended-srgb:0.00000,0.56863,1.00000,1.00000"
+                "automatic-gradient": "extended-srgb:0.00000,0.76078,0.72157,1.00000"
               }
             },
             {
               "appearance": "tinted",
               "value": {
-                "solid": "extended-gray:1.00000,1.00000"
+                "solid": "extended-gray:1.00000,0.76000"
               }
             }
           ],
           "glass": true,
           "hidden": false,
-          "image-name": "circle-1.svg",
-          "name": "Circle Top Left",
-          "opacity": 1
-        },
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "automatic-gradient": "extended-srgb:0.00000,0.56863,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:1.00000,1.00000"
-              }
-            }
-          ],
-          "glass": true,
-          "hidden": false,
-          "image-name": "circle-2.svg",
-          "name": "Circle Top Right",
-          "opacity": 1
-        },
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "automatic-gradient": "extended-srgb:0.00000,0.56863,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:1.00000,1.00000"
-              }
-            }
-          ],
-          "glass": true,
-          "hidden": false,
-          "image-name": "circle-3.svg",
-          "name": "Circle Right",
-          "opacity": 1
-        },
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "automatic-gradient": "extended-srgb:0.00000,0.56863,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:1.00000,1.00000"
-              }
-            }
-          ],
-          "glass": true,
-          "hidden": false,
-          "image-name": "circle-4.svg",
-          "name": "Circle Bottom Right",
-          "opacity": 1
-        },
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "automatic-gradient": "extended-srgb:0.00000,0.56863,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:1.00000,1.00000"
-              }
-            }
-          ],
-          "glass": true,
-          "hidden": false,
-          "image-name": "circle-5.svg",
-          "name": "Circle Bottom Left",
-          "opacity": 1
-        },
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "automatic-gradient": "extended-srgb:0.00000,0.56863,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:1.00000,1.00000"
-              }
-            }
-          ],
-          "glass": true,
-          "hidden": false,
-          "image-name": "circle-6.svg",
-          "name": "Circle Left",
+          "image-name": "audio-circle.svg",
+          "name": "Audio Orb",
           "opacity": 1
         }
       ],
       "lighting": "individual",
-      "name": "Circles",
+      "name": "Audio",
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.45
+        "kind": "layer-color",
+        "opacity": 0.4
       },
       "specular": true,
       "translucency": {
         "enabled": true,
-        "value": 0.35
+        "value": 0.4
+      }
+    },
+    {
+      "blur-material": 0.35,
+      "layers": [
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "automatic-gradient": "extended-srgb:1.00000,0.58431,0.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,0.58000"
+              }
+            }
+          ],
+          "glass": true,
+          "hidden": false,
+          "image-name": "image-square.svg",
+          "name": "Image Frame",
+          "opacity": 1
+        }
+      ],
+      "lighting": "individual",
+      "name": "Image",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.4
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.25
       }
     }
   ],
