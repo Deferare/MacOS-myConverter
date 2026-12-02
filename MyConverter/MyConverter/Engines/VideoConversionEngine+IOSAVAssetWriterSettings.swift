@@ -38,8 +38,12 @@ extension VideoConversionEngine {
         if !isProRes {
             var compression: [String: Any] = [
                 AVVideoAllowFrameReorderingKey: true,
-                AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded()))
+                AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded())),
+                kVTCompressionPropertyKey_MaximizePowerEfficiency as String: false
             ]
+            if codecType == .hevc {
+                compression[kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality as String] = true
+            }
             if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
                 let clampedKbps = min(explicitKbps, 2_000_000)
                 compression[AVVideoAverageBitRateKey] = clampedKbps * 1000
@@ -242,7 +246,7 @@ extension VideoConversionEngine {
         8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000
     ]
 
-    nonisolated private static func nearestSupportedCoreAudioAACSampleRate(for requested: Double) -> Double {
+    nonisolated static func nearestSupportedCoreAudioAACSampleRate(for requested: Double) -> Double {
         guard requested.isFinite, requested > 0 else { return 48_000 }
         return supportedCoreAudioAACSampleRates.min(by: { lhs, rhs in
             let lhsDelta = abs(lhs - requested)
@@ -254,7 +258,7 @@ extension VideoConversionEngine {
         }) ?? 48_000
     }
 
-    nonisolated private static func clampedCoreAudioAACBitRateBps(
+    nonisolated static func clampedCoreAudioAACBitRateBps(
         requestedBps: Int,
         sampleRate: Double,
         channelCount: Int
@@ -372,7 +376,7 @@ extension VideoConversionEngine {
         return Set(tags.filter { Int($0 & 0xFFFF) == channelCount })
     }
 
-    nonisolated private static func makeAudioChannelLayoutData(
+    nonisolated static func makeAudioChannelLayoutData(
         channelCount: Int,
         sourceChannels: Int,
         sourceFormatDescriptions: [CMFormatDescription],

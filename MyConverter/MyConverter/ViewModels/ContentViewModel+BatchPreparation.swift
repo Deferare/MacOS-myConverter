@@ -2,7 +2,13 @@ import AVFoundation
 import Foundation
 
 extension ContentViewModel {
-    nonisolated private static let maxConcurrentPreparationTasks = 4
+    nonisolated private static var maxConcurrentPreparationTasks: Int {
+        #if os(macOS)
+        min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
+        #else
+        4
+        #endif
+    }
 
     @concurrent static func collectPreparedSourceValues<Value: Sendable>(
         from preparedSources: [PreparedSourceConversion],

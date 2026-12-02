@@ -113,6 +113,7 @@ extension ImageConversionEngine {
             ]
             args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
             args.append(contentsOf: ["-i", stagedInputURL.path(percentEncoded: false)])
+            args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
 
             let needsEvenDimensions = ["public.heic", "public.avif"].contains(formatID)
             let needsWhiteAlphaFlatten =
@@ -235,7 +236,10 @@ extension ImageConversionEngine {
         ]
         paletteArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         paletteArgs.append(contentsOf: [
-            "-i", stagedInputURL.path(percentEncoded: false),
+            "-i", stagedInputURL.path(percentEncoded: false)
+        ])
+        paletteArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        paletteArgs.append(contentsOf: [
             "-vf", paletteFilter,
             "-frames:v", "1",
             "-update", "1",
@@ -254,7 +258,10 @@ extension ImageConversionEngine {
         encodeArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         encodeArgs.append(contentsOf: [
             "-i", stagedInputURL.path(percentEncoded: false),
-            "-i", paletteURL.path(percentEncoded: false),
+            "-i", paletteURL.path(percentEncoded: false)
+        ])
+        encodeArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        encodeArgs.append(contentsOf: [
             "-filter_complex", complexFilter,
             "-loop", "0"
         ])

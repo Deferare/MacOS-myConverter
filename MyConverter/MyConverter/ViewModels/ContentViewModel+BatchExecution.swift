@@ -35,25 +35,59 @@ extension ContentViewModel.MediaKind {
 
     func recommendedBatchConcurrency(in viewModel: ContentViewModel) -> Int {
         let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+        #if os(macOS)
+        let isMacOS = true
+        #else
+        let isMacOS = false
+        #endif
+
         switch self {
         case .image:
-            #if os(macOS)
-            return min(max(2, cores / 2), 6)
-            #else
             let usesAnimatedFFmpeg = viewModel.imageSourceIsAnimated
                 && viewModel.imageOptionsState.preserveAnimation
                 && viewModel.imageOptionsState.selectedOutputFormat.supportsAnimation
-            return usesAnimatedFFmpeg ? 1 : 2
-            #endif
+            return HardwareCapabilitySupport.recommendedImageBatchConcurrency(
+                isMacOS: isMacOS,
+                processorCount: cores,
+                usesAnimatedFFmpeg: usesAnimatedFFmpeg
+            )
         case .audio:
-            #if os(macOS)
-            return min(max(2, cores / 2), 4)
+            #if os(iOS)
+            let supportsParallelNativeAudio = VideoConversionEngine.supportsIOSNativeParallelAudioConversion(
+                format: viewModel.audioOptionsState.selectedOutputFormat,
+                encoder: viewModel.audioOptionsState.selectedOutputEncoder
+            )
             #else
-            // In-process iOS FFmpeg serializes execution through a global lock.
-            return 1
+            let supportsParallelNativeAudio = false
             #endif
+            return HardwareCapabilitySupport.recommendedAudioBatchConcurrency(
+                isMacOS: isMacOS,
+                processorCount: cores,
+                supportsParallelNativeAudio: supportsParallelNativeAudio
+            )
         case .video:
-            return 1
+            let format = viewModel.videoOptionsState.selectedOutputFormat
+            let encoder = viewModel.videoOptionsState.selectedVideoEncoder
+            let isHardwareVideoPath: Bool
+            if format.usesGIFPalettePipeline {
+                isHardwareVideoPath = false
+            } else {
+                switch encoder {
+                case .h265GPU, .h264GPU, .proresGPU:
+                    isHardwareVideoPath = true
+                case .auto:
+                    isHardwareVideoPath = VideoEncoderOption.h264GPU.isCompatible(with: format)
+                        || VideoEncoderOption.h265GPU.isCompatible(with: format)
+                        || VideoEncoderOption.proresGPU.isCompatible(with: format)
+                default:
+                    isHardwareVideoPath = false
+                }
+            }
+            return HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: isMacOS,
+                isHardwareVideoEncoder: isHardwareVideoPath,
+                processorCount: cores
+            )
         }
     }
 
@@ -75,7 +109,8 @@ extension ContentViewModel.MediaKind {
         onError: (Error) -> Void
     ) async {
         let concurrency = recommendedBatchConcurrency(in: viewModel)
-        let threadsPerWorker = FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: concurrency)
+        let effectiveConcurrency = max(1, min(concurrency, preparedSources.count))
+        let threadsPerWorker = FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: effectiveConcurrency)
         setTotalBatchCount(preparedSources.count, in: viewModel)
         setCurrentBatchIndex(0, in: viewModel)
 

@@ -36,7 +36,8 @@ extension ImageConversionEngine {
         }
 
         if formatID == "org.webmproject.webp" {
-            args.append(contentsOf: ["-compression_level", "6"])
+            // Use level 4 (standard high-quality fast preset) instead of slowest level 6 for faster static/animated WebP.
+            args.append(contentsOf: ["-compression_level", "4"])
             if outputSettings.compressionQuality != nil {
                 // Keep Best (100%) in high-fidelity lossy mode rather than forcing `-lossless 1`,
                 // which inflates lossy JPEG/GIF inputs by 5-8x.
@@ -83,7 +84,7 @@ extension ImageConversionEngine {
                             args.append(contentsOf: ["-still-picture", "1"])
                         }
                     } else if selectedCodec == "libsvtav1" {
-                        args.append(contentsOf: ["-preset", "6", "-svtav1-params", "tune=0"])
+                        args.append(contentsOf: ["-preset", "6", "-svtav1-params", FFmpegExecutionBudget.svtAV1Params()])
                     }
                 }
             } else if selectedCodec == "libaom-av1" {
@@ -92,7 +93,7 @@ extension ImageConversionEngine {
                     args.append(contentsOf: ["-still-picture", "1"])
                 }
             } else if selectedCodec == "libsvtav1" {
-                args.append(contentsOf: ["-preset", "6", "-svtav1-params", "tune=0"])
+                args.append(contentsOf: ["-preset", "6", "-svtav1-params", FFmpegExecutionBudget.svtAV1Params()])
             }
             let pixelFormat = ImageConversionCoreSupport.preferredFFmpegHEICOrAVIFPixelFormat(
                 selectedCodec: selectedCodec,

@@ -354,6 +354,23 @@ struct AudioEncodingSupportTests {
         #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 1, processorCount: 10) == nil)
         #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 4, processorCount: 10) == 2)
         #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 6, processorCount: 4) == 1)
+        #expect(FFmpegExecutionBudget.svtAV1Params(base: "tune=0", threadCount: nil) == "tune=0")
+        #expect(FFmpegExecutionBudget.svtAV1Params(base: "tune=0", threadCount: 3) == "tune=0:lp=3")
+
+        let parallelAudioArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-threads", "2", "-i", "/tmp/in.flac"],
+            outputURL: URL(filePath: "/tmp/out.mp3", directoryHint: .notDirectory),
+            audioCodec: "libmp3lame",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "mp3",
+            outputThreadArguments: ["-threads", "2"]
+        )
+        let inputIndex = parallelAudioArgs.firstIndex(of: "-i") ?? -1
+        let outputThreadsIndices = parallelAudioArgs.indices.filter { parallelAudioArgs[$0] == "-threads" }
+        #expect(outputThreadsIndices.count == 2)
+        #expect(outputThreadsIndices.last ?? -1 > inputIndex)
     }
 
     private func value(after flag: String, in arguments: [String]) -> String? {

@@ -367,18 +367,19 @@ enum FFmpegVideoEncodingSupport {
             if codec == "h264_videotoolbox" {
                 flags.append(contentsOf: ["-profile:v", "high"])
             } else if codec == "hevc_videotoolbox" {
-                flags.append(contentsOf: ["-profile:v", preserveTenBitHDR ? "main10" : "main"])
+                flags.append(contentsOf: ["-prio_speed", "1", "-profile:v", preserveTenBitHDR ? "main10" : "main"])
             }
             return flags
         }
 
         switch codec {
         case "libsvtav1":
+            let params = FFmpegExecutionBudget.svtAV1Params()
             switch preset {
-            case .best: return ["-crf", "18", "-preset", "5", "-svtav1-params", "tune=0"]
-            case .high: return ["-crf", "22", "-preset", "6", "-svtav1-params", "tune=0"]
-            case .balanced: return ["-crf", "28", "-preset", "6", "-svtav1-params", "tune=0"]
-            case .compact: return ["-crf", "35", "-preset", "7", "-svtav1-params", "tune=0"]
+            case .best: return ["-crf", "18", "-preset", "5", "-svtav1-params", params]
+            case .high: return ["-crf", "22", "-preset", "6", "-svtav1-params", params]
+            case .balanced: return ["-crf", "28", "-preset", "6", "-svtav1-params", params]
+            case .compact: return ["-crf", "35", "-preset", "7", "-svtav1-params", params]
             }
         case "libaom-av1":
             switch preset {
@@ -396,10 +397,10 @@ enum FFmpegVideoEncodingSupport {
             }
         case "libvpx-vp9", "vp9":
             switch preset {
-            case .best: return ["-b:v", "0", "-crf", "18", "-row-mt", "1", "-cpu-used", "1"]
-            case .high: return ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
-            case .balanced: return ["-b:v", "0", "-crf", "28", "-row-mt", "1", "-cpu-used", "3"]
-            case .compact: return ["-b:v", "0", "-crf", "35", "-row-mt", "1", "-cpu-used", "4"]
+            case .best: return ["-b:v", "0", "-crf", "18", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "1"]
+            case .high: return ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+            case .balanced: return ["-b:v", "0", "-crf", "28", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "3"]
+            case .compact: return ["-b:v", "0", "-crf", "35", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "4"]
             }
         case "libvpx", "vp8":
             switch preset {
@@ -440,7 +441,13 @@ enum FFmpegVideoEncodingSupport {
     ) -> [String] {
         guard let codec = videoCodec?.lowercased() else { return [] }
         if codec == "libvpx-vp9" || codec == "vp9" {
-            return ["-row-mt", "1", "-cpu-used", "2"]
+            return ["-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+        }
+        if codec == "libsvtav1" {
+            if let threads = FFmpegExecutionBudget.preferredThreadCount, threads > 0 {
+                return ["-svtav1-params", FFmpegExecutionBudget.svtAV1Params(threadCount: threads)]
+            }
+            return []
         }
         guard codec.hasSuffix("_videotoolbox") else { return [] }
         #if os(iOS)
@@ -451,9 +458,105 @@ enum FFmpegVideoEncodingSupport {
         if codec == "h264_videotoolbox" {
             flags.append(contentsOf: ["-profile:v", "high"])
         } else if codec == "hevc_videotoolbox" {
-            flags.append(contentsOf: ["-profile:v", preserveTenBitHDR ? "main10" : "main"])
+            flags.append(contentsOf: ["-prio_speed", "1", "-profile:v", preserveTenBitHDR ? "main10" : "main"])
         }
         return flags
+    }
+
+    nonisolated enum VideoToolboxHardwareDecodeMode: Equatable, Sendable {
+        case disabled
+        case hardwareToSystemMemory
+        case zeroCopy
+    }
+
+    nonisolated private static let sharedVideoToolboxDecodeCodecs: Set<String> = [
+        "h264",
+        "hevc",
+        "h265",
+        "prores",
+        "vp9",
+        "mpeg4",
+        "mpeg2video",
+        "mpeg1video",
+        "h263"
+    ]
+
+    nonisolated static func supportsVideoToolboxHardwareDecode(
+        sourceVideoCodec: String?,
+        isMacOS: Bool = {
+            #if os(macOS)
+            true
+            #else
+            false
+            #endif
+        }()
+    ) -> Bool {
+        guard let codec = sourceVideoCodec?.lowercased(), !codec.isEmpty else {
+            return false
+        }
+        if sharedVideoToolboxDecodeCodecs.contains(codec) {
+            return true
+        }
+        return isMacOS && codec == "av1"
+    }
+
+    nonisolated static func recommendedVideoToolboxHardwareDecodeMode(
+        sourceMetadata: FFmpegSourceStreamMetadata?,
+        videoCodec: String?,
+        usesCPUScaleFilter: Bool,
+        usesVideoToolboxToneMap: Bool,
+        usesSoftwareToneMap: Bool,
+        preservesTenBit: Bool,
+        isMacOS: Bool = {
+            #if os(macOS)
+            true
+            #else
+            false
+            #endif
+        }()
+    ) -> VideoToolboxHardwareDecodeMode {
+        guard let targetCodec = videoCodec?.lowercased(), targetCodec != "copy" else {
+            return .disabled
+        }
+        guard sourceMetadata?.hasAlpha != true else {
+            return .disabled
+        }
+        guard supportsVideoToolboxHardwareDecode(
+            sourceVideoCodec: sourceMetadata?.videoCodec,
+            isMacOS: isMacOS
+        ) else {
+            return .disabled
+        }
+
+        let targetIsVideoToolbox = targetCodec.hasSuffix("_videotoolbox")
+        if usesVideoToolboxToneMap {
+            return .zeroCopy
+        }
+        if usesSoftwareToneMap {
+            return .hardwareToSystemMemory
+        }
+
+        if usesCPUScaleFilter {
+            // On macOS, CPU decode + CPU Lanczos scale runs concurrently with the Media Engine encoder
+            // without contending for the shared VideoToolbox silicon (~2x faster on 4K->1080p downscales).
+            if isMacOS && targetIsVideoToolbox {
+                return .disabled
+            }
+            return .hardwareToSystemMemory
+        }
+
+        if targetIsVideoToolbox {
+            if sourceMetadata?.isTenBit == true {
+                let targetSupportsTenBitZeroCopy =
+                    (targetCodec == "hevc_videotoolbox" && preservesTenBit)
+                    || targetCodec == "prores_videotoolbox"
+                return targetSupportsTenBitZeroCopy ? .zeroCopy : .hardwareToSystemMemory
+            }
+            return .zeroCopy
+        }
+
+        // For CPU video encoders (AV1/VP9/ProRes CPU/MPEG-4/etc.), offload decode to Media Engine.
+        return .hardwareToSystemMemory
     }
 
     nonisolated static func encoderSupportsHDRPreservation(_ videoCodec: String?) -> Bool {
@@ -476,7 +579,9 @@ enum FFmpegVideoEncodingSupport {
 
     nonisolated static func makeVideoToolboxToneMapFilter(
         sourceMetadata: FFmpegSourceStreamMetadata?,
-        targetResolution: (width: Int, height: Int)?
+        targetResolution: (width: Int, height: Int)?,
+        expectsHardwareFrames: Bool = false,
+        outputPixelFormat: String = "yuv420p"
     ) -> String {
         var scaleOptions: [String] = []
         if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
@@ -508,7 +613,10 @@ enum FFmpegVideoEncodingSupport {
             "color_transfer=bt709"
         ])
         let scalePart = "scale_vt=\(scaleOptions.joined(separator: ":"))"
-        return "format=p010le,hwupload,\(scalePart),hwdownload,format=p010le,format=yuv420p"
+        if expectsHardwareFrames {
+            return "\(scalePart),hwdownload,format=p010le,format=\(outputPixelFormat)"
+        }
+        return "format=p010le,hwupload,\(scalePart),hwdownload,format=p010le,format=\(outputPixelFormat)"
     }
 
     nonisolated static func makeSoftwareToneMapFilter(

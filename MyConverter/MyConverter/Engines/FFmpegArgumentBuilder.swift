@@ -53,7 +53,10 @@ extension FFmpegArgumentBuilder {
         )
     }
 
-    nonisolated static func makeBaseArguments(inputURL: URL) -> [String] {
+    nonisolated static func makeBaseArguments(
+        inputURL: URL,
+        useHardwareDecode: Bool = false
+    ) -> [String] {
         // Do not pass `-nostdin`: ProcessCommandRunner already binds stdin to /dev/null on macOS,
         // iOS embedded cancellation writes "q\n" to stdin, and `-nostdin` causes FFmpeg 7.1's
         // scheduler (`sch_wait`) to sleep indefinitely instead of polling `received_sigterm`.
@@ -63,6 +66,9 @@ extension FFmpegArgumentBuilder {
             "-nostats"
         ]
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        if useHardwareDecode {
+            args.append(contentsOf: ["-hwaccel", "videotoolbox"])
+        }
         args.append(contentsOf: ["-i", inputURL.path(percentEncoded: false)])
         return args
     }

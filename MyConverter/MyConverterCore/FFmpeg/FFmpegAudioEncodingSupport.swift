@@ -480,9 +480,13 @@ enum FFmpegAudioEncodingSupport {
         sourceChannelCount: Int? = nil,
         sourceSampleFormat: String? = nil,
         sourceAudioBitRateKbps: Double? = nil,
-        sourceAudioCodec: String? = nil
+        sourceAudioCodec: String? = nil,
+        outputThreadArguments: [String] = FFmpegExecutionBudget.threadArguments
     ) -> [String] {
         var args = baseArguments
+        if !outputThreadArguments.isEmpty {
+            args.append(contentsOf: outputThreadArguments)
+        }
         let shouldMapAttachedPicture =
             includeAttachedPicture && muxerSupportsAttachedPicture(resolvedMuxer)
 

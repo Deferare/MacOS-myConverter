@@ -702,34 +702,8 @@ extension VideoConversionEngine {
         return false
     }
 
-    nonisolated private static let proResHardwareEncodeSupportCache = Mutex<Bool?>(nil)
-
     nonisolated static func supportsIOSHardwareProResEncoding() -> Bool {
-        if let cached = proResHardwareEncodeSupportCache.withLock({ $0 }) {
-            return cached
-        }
-        var session: VTCompressionSession?
-        let status = VTCompressionSessionCreate(
-            allocator: nil,
-            width: 1920,
-            height: 1080,
-            codecType: kCMVideoCodecType_AppleProRes422,
-            encoderSpecification: nil,
-            imageBufferAttributes: nil,
-            compressedDataAllocator: nil,
-            outputCallback: nil,
-            refcon: nil,
-            compressionSessionOut: &session
-        )
-        let supported: Bool
-        if status == noErr, let session {
-            supported = VTCompressionSessionPrepareToEncodeFrames(session) == noErr
-            VTCompressionSessionInvalidate(session)
-        } else {
-            supported = false
-        }
-        proResHardwareEncodeSupportCache.withLock { $0 = supported }
-        return supported
+        HardwareCapabilitySupport.supportsHardwareProResEncoding()
     }
 
     nonisolated static func anyVideoRequires4KDownscaleForIOSHardwareEncoder(

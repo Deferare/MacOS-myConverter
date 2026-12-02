@@ -20,7 +20,35 @@ extension VideoConversionEngine {
         try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
+        #if os(iOS)
+        var nativeAudioError: Error?
+        do {
+            if let nativeConverted = try await attemptIOSNativeAudioTranscode(
+                inputURL: inputURL,
+                outputURL: outputURL,
+                outputSettings: outputSettings,
+                inputDurationSeconds: inputDurationSeconds,
+                onProgress: onProgress
+            ) {
+                return nativeConverted
+            }
+        } catch {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            try rethrowIfExportCancelled(error)
+            if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error)
+                || !shouldFallbackToFFmpeg(after: error) {
+                throw error
+            }
+            nativeAudioError = error
+        }
+        #endif
+
         guard let ffmpegContext = ffmpegContext ?? makeFFmpegExecutionContext(using: runtimeProvider) else {
+            #if os(iOS)
+            if let nativeAudioError {
+                throw nativeAudioError
+            }
+            #endif
             throw ConversionError.ffmpegUnavailable
         }
 

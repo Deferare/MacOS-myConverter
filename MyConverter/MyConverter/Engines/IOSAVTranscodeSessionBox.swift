@@ -25,8 +25,8 @@ final class IOSAVTranscodeSessionBox: @unchecked Sendable {
     nonisolated private let durationSeconds: Double?
     nonisolated private let progressContinuation: AsyncStream<Double>.Continuation
     nonisolated private let state = Mutex(State())
-    nonisolated private let videoQueue = DispatchQueue(label: "myconverter.ios.avtranscode.video")
-    nonisolated private let audioQueue = DispatchQueue(label: "myconverter.ios.avtranscode.audio")
+    nonisolated private let videoQueue = DispatchQueue(label: "myconverter.ios.avtranscode.video", qos: .userInitiated)
+    nonisolated private let audioQueue = DispatchQueue(label: "myconverter.ios.avtranscode.audio", qos: .userInitiated)
     nonisolated private let pumpGroup = DispatchGroup()
 
     nonisolated init(
