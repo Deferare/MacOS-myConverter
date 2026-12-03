@@ -33,7 +33,11 @@ extension ContentViewModel.MediaKind {
         }
     }
 
-    func recommendedBatchConcurrency(in viewModel: ContentViewModel) -> Int {
+    func recommendedBatchConcurrency(
+        in viewModel: ContentViewModel,
+        preparedSources: [PreparedSourceConversion] = [],
+        batchEnvironment: ContentViewModel.BatchExecutionEnvironment? = nil
+    ) -> Int {
         let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
         #if os(macOS)
         let isMacOS = true
@@ -44,10 +48,24 @@ extension ContentViewModel.MediaKind {
         switch self {
         case .image:
             let selectedFormat = viewModel.imageOptionsState.selectedOutputFormat
-            let usesAnimatedFFmpeg = viewModel.imageSourceIsAnimated
-                && viewModel.imageOptionsState.preserveAnimation
+            let canPreserveAnimation = viewModel.imageOptionsState.preserveAnimation
                 && selectedFormat.supportsAnimation
-            let usesSerializedFFmpeg = usesAnimatedFFmpeg
+            let allItemsUseAnimatedFFmpeg: Bool
+            if !canPreserveAnimation {
+                allItemsUseAnimatedFFmpeg = false
+            } else if !preparedSources.isEmpty,
+                      let capabilitiesByID = batchEnvironment?.preparedImageCapabilities,
+                      !capabilitiesByID.isEmpty {
+                // Only serialize the batch when every item requires animated FFmpeg; mixed batches
+                // keep parallel ImageIO/vImage workers across all cores while EmbeddedFFmpegBridge
+                // safely serializes individual animated items with full multi-core threading.
+                allItemsUseAnimatedFFmpeg = preparedSources.allSatisfy {
+                    (capabilitiesByID[$0.sourceID]?.frameCount ?? 1) > 1
+                }
+            } else {
+                allItemsUseAnimatedFFmpeg = viewModel.imageSourceIsAnimated
+            }
+            let usesSerializedFFmpeg = allItemsUseAnimatedFFmpeg
                 || (!isMacOS && !ImageConversionEngine.canEncodeWithImageIO(selectedFormat))
             return HardwareCapabilitySupport.recommendedImageBatchConcurrency(
                 isMacOS: isMacOS,
@@ -114,7 +132,11 @@ extension ContentViewModel.MediaKind {
         onSourceProcessed: @escaping (URL) -> Void,
         onError: (Error) -> Void
     ) async {
-        let concurrency = recommendedBatchConcurrency(in: viewModel)
+        let concurrency = recommendedBatchConcurrency(
+            in: viewModel,
+            preparedSources: preparedSources,
+            batchEnvironment: batchEnvironment
+        )
         let effectiveConcurrency = max(1, min(concurrency, preparedSources.count))
         let threadsPerWorker = FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: effectiveConcurrency)
         setTotalBatchCount(preparedSources.count, in: viewModel)

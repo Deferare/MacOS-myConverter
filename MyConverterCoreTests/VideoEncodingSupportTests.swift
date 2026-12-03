@@ -208,6 +208,20 @@ struct VideoEncodingSupportTests {
                 sourceMetadata: metadata
             ) == ["-profile:v", "4"]
         )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "prores_videotoolbox",
+                preserveTenBitHDR: false,
+                sourceMetadata: metadata
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", "4444"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "prores_ks",
+                preserveTenBitHDR: false,
+                sourceMetadata: metadata
+            ) == ["-profile:v", "4"]
+        )
     }
 
     @Test
@@ -992,5 +1006,98 @@ struct VideoEncodingSupportTests {
                 ) == .hardwareToSystemMemory
             )
         }
+    }
+
+    @Test
+    func non420ChromaAndNestedColorSpecsAvoidZeroCopyFailures() {
+        let proRes422HQHDR = FFmpegSourceStreamMetadata(
+            videoCodec: "prores",
+            pixelFormat: "yuv422p10le",
+            colorSpace: "bt2020nc",
+            colorPrimaries: "bt2020",
+            colorTransfer: "arib-std-b67",
+            width: 3840,
+            height: 2160
+        )
+        let eightBitHDRTagged = FFmpegSourceStreamMetadata(
+            videoCodec: "h264",
+            pixelFormat: "yuv420p",
+            colorSpace: "bt2020nc",
+            colorPrimaries: "bt2020",
+            colorTransfer: "smpte2084",
+            width: 1920,
+            height: 1080
+        )
+
+        #expect(proRes422HQHDR.isTenBit)
+        #expect(!proRes422HQHDR.isChroma420)
+        #expect(FFmpegSourceStreamMetadata(pixelFormat: "ayuv64le").isTenBit)
+        #expect(FFmpegSourceStreamMetadata(pixelFormat: "p210le").isTenBit)
+        #expect(!FFmpegSourceStreamMetadata(pixelFormat: "p210le").isChroma420)
+        #expect(FFmpegSourceStreamMetadata(pixelFormat: "yuv420p10le").isChroma420)
+
+        // ProRes 422 HQ 10-bit 4:2:2 -> HEVC VT (4:2:0 only) must decode to system memory for clean 4:2:0 conversion.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: proRes422HQHDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: true,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+        // ProRes 422 HQ HDR -> SDR scale_vt must decode to system memory so format=p010le,hwupload succeeds first try.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: proRes422HQHDR,
+                videoCodec: "h264_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: true,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+        // 8-bit HDR-tagged source -> scale_vt must decode to system memory so hwdownload,format=p010le does not fail.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: eightBitHDRTagged,
+                videoCodec: "h264_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: true,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+        // ProRes 422 HQ -> ProRes VT still allows zero-copy because ProRes natively accepts 4:2:2 10-bit surfaces.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: proRes422HQHDR,
+                videoCodec: "prores_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: true,
+                resolvedMuxer: "mov",
+                isMacOS: true
+            ) == .zeroCopy
+        )
+
+        let nestedParenProbe = """
+        Input #0, mpegts, from '/tmp/interlaced_hdr.ts':
+          Stream #0:0[0x100]: Video: hevc (Main 10), yuv420p10le(tv, top coded first (swapped), bt2020nc/bt2020/arib-std-b67), 3840x2160, 50 fps
+        """
+        let parsed = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: nestedParenProbe)
+        #expect(parsed.colorRange == "tv")
+        #expect(parsed.colorSpace == "bt2020nc")
+        #expect(parsed.colorPrimaries == "bt2020")
+        #expect(parsed.colorTransfer == "arib-std-b67")
+        #expect(parsed.isHDR)
     }
 }

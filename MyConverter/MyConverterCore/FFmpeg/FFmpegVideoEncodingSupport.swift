@@ -511,6 +511,9 @@ enum FFmpegVideoEncodingSupport {
         if codec == "libx265", let x265Params = FFmpegExecutionBudget.x265Params() {
             return ["-x265-params", x265Params]
         }
+        if codec == "prores_ks" || codec == "prores_aw" || codec == "prores" {
+            return sourceMetadata?.hasAlpha == true ? ["-profile:v", "4"] : []
+        }
         guard codec.hasSuffix("_videotoolbox") else { return [] }
         #if os(iOS)
         var flags: [String] = []
@@ -521,6 +524,8 @@ enum FFmpegVideoEncodingSupport {
             flags.append(contentsOf: ["-profile:v", "high"])
         } else if codec == "hevc_videotoolbox" {
             flags.append(contentsOf: ["-profile:v", preserveTenBitHDR ? "main10" : "main"])
+        } else if codec == "prores_videotoolbox", sourceMetadata?.hasAlpha == true {
+            flags.append(contentsOf: ["-profile:v", "4444"])
         }
         return flags
     }
@@ -600,10 +605,15 @@ enum FFmpegVideoEncodingSupport {
 
         let targetIsVideoToolbox = targetCodec.hasSuffix("_videotoolbox")
         let hasNonZeroRotation = sourceMetadata?.hasNonZeroRotation == true
+        let sourceIsChroma420 = sourceMetadata?.isChroma420 ?? true
         if usesVideoToolboxToneMap {
-            // Zero-copy videotoolbox_vld bypasses FFmpeg autorotate; rotated sources must decode
-            // to system memory first so autorotate runs before portrait-aware scale_vt dimensions.
-            return hasNonZeroRotation ? .hardwareToSystemMemory : .zeroCopy
+            // Zero-copy videotoolbox_vld bypasses FFmpeg autorotate, and `hwdownload,format=p010le`
+            // requires 10-bit 4:2:0 hardware frames. Rotated, non-4:2:0 (e.g. ProRes 422 HQ HDR),
+            // or 8-bit HDR-tagged sources decode to system memory so autorotate + `format=p010le,hwupload` succeed first try.
+            let canZeroCopyToneMap = !hasNonZeroRotation
+                && sourceMetadata?.isTenBit == true
+                && sourceIsChroma420
+            return canZeroCopyToneMap ? .zeroCopy : .hardwareToSystemMemory
         }
         if usesSoftwareToneMap {
             return .hardwareToSystemMemory
@@ -630,6 +640,12 @@ enum FFmpegVideoEncodingSupport {
                !displayMatrixCapableMuxers.contains(muxer) {
                 // Containers like AVI/FLV/MPEG-TS/3GP drop display-matrix rotation tags; decode
                 // to system memory so FFmpeg autorotates frames upright before HW encoding.
+                return .hardwareToSystemMemory
+            }
+            if !sourceIsChroma420,
+               (targetCodec == "h264_videotoolbox" || targetCodec == "hevc_videotoolbox") {
+                // H.264/HEVC VideoToolbox encoders only accept 4:2:0 surfaces; decode 4:2:2/4:4:4
+                // sources (e.g. ProRes 422 / XAVC 4:2:2) to system memory for clean 4:2:0 conversion.
                 return .hardwareToSystemMemory
             }
             if sourceMetadata?.isTenBit == true {

@@ -228,6 +228,10 @@ extension ContentViewModel {
         "ogg", "oga", "opus", "flac", "mka", "wma", "ac3", "caf", "aiff", "aif"
     ])
 
+    static let extraImageImportTypes: [UTType] = extraImportTypes(forExtensions: [
+        "avif", "heic", "heif", "webp", "jxl", "jp2", "tga", "exr", "apng", "ico", "icns"
+    ])
+
     private static func extraImportTypes(forExtensions extensions: [String]) -> [UTType] {
         var seen = Set<String>()
         var types: [UTType] = []
@@ -315,7 +319,13 @@ extension ContentViewModel.MediaKind {
         errorLogPrefix: "Image conversion failed",
         includeDebugInfo: false,
         acceptsInput: { ContentViewModelSupport.isImageInputURL($0) },
-        preferredImportTypes: { _ in [.image] },
+        preferredImportTypes: { _ in
+            var types: [UTType] = [.image]
+            for extra in ContentViewModel.extraImageImportTypes where !types.contains(extra) {
+                types.append(extra)
+            }
+            return types
+        },
         availableImportSources: [.photoLibrary, .files],
         photoLibraryFilter: .images,
         preferredPhotoLibraryItemTypeIdentifiers: [UTType.image.identifier],

@@ -50,8 +50,18 @@ enum FFmpegExecutionBudget {
 
     nonisolated static func recommendedThreadsPerWorker(
         activeWorkers: Int,
-        processorCount: Int = ProcessInfo.processInfo.activeProcessorCount
+        processorCount: Int = ProcessInfo.processInfo.activeProcessorCount,
+        isMacOS: Bool = {
+            #if os(macOS)
+            true
+            #else
+            false
+            #endif
+        }()
     ) -> Int? {
+        // On iOS/iPadOS, in-process FFmpeg-iOS is globally serialized behind EmbeddedFFmpegBridge.executionLock,
+        // so capping per-worker threads during parallel CoreAudio/ImageIO batches would throttle FFmpeg to 1 core.
+        guard isMacOS else { return nil }
         guard activeWorkers > 1 else { return nil }
         // Ceiling division avoids leaving fractional cores idle during multi-worker batches.
         return max(1, (processorCount + activeWorkers - 1) / activeWorkers)

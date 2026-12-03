@@ -58,14 +58,17 @@ extension ImageConversionEngine {
         if ["public.jpeg", "public.jpeg-2000"].contains(formatID) {
             if outputSettings.compressionQuality != nil {
                 args.append(contentsOf: ["-q:v", "\(ImageQualityOption.ffmpegQScale(fromPercent: qualityPercent))"])
-                if formatID == "public.jpeg" && qualityPercent >= 90 {
-                    args.append(contentsOf: ["-pix_fmt", "yuvj444p"])
-                }
+            }
+            if formatID == "public.jpeg" {
+                let jpegPixFmt = (outputSettings.compressionQuality == nil || qualityPercent >= 90)
+                    ? "yuvj444p"
+                    : "yuvj420p"
+                args.append(contentsOf: ["-pix_fmt", jpegPixFmt])
             }
             return
         }
 
-        if ["public.heic", "public.avif"].contains(formatID) {
+        if ["public.heic", "public.heif", "public.avif"].contains(formatID) {
             let aomTileArgs: [String]
             if selectedCodec == "libaom-av1" {
                 let dims = targetDimensions ?? outputSettings.resolution ?? (width: 1920, height: 1080)
@@ -100,6 +103,12 @@ extension ImageConversionEngine {
                         args.append(contentsOf: ["-preset", "6", "-svtav1-params", FFmpegExecutionBudget.svtAV1Params()])
                     }
                 }
+            } else if selectedCodec == "hevc_videotoolbox" {
+                #if os(iOS)
+                args.append(contentsOf: ["-b:v", "25M"])
+                #else
+                args.append(contentsOf: ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "82"])
+                #endif
             } else if selectedCodec == "libaom-av1" {
                 args.append(contentsOf: ["-cpu-used", "4", "-row-mt", "1"] + aomTileArgs)
                 if !shouldPreserveAnimation {
@@ -118,7 +127,7 @@ extension ImageConversionEngine {
                 "-pix_fmt", pixelFormat,
                 "-color_range", "pc"
             ])
-            if formatID == "public.heic" {
+            if ["public.heic", "public.heif"].contains(formatID) {
                 args.append(contentsOf: ["-tag:v", "hvc1"])
             }
             return
@@ -296,11 +305,11 @@ extension ImageConversionEngine {
 // MARK: - FFmpegDecode
 
 extension ImageConversionEngine {
-    nonisolated static func ffmpegCanDecodeSource(
+    nonisolated static func ffmpegProbeDecodedImage(
         runtime: any FFmpegRuntime,
         inputURL: URL
-    ) async -> Bool {
-        guard !Task.isCancelled else { return false }
+    ) async -> (canDecode: Bool, hasAlpha: Bool) {
+        guard !Task.isCancelled else { return (false, false) }
         return (try? await FFmpegStagingSupport.withStagedInput(
             for: inputURL,
             makeError: { code, message in
@@ -310,7 +319,7 @@ extension ImageConversionEngine {
                 let result = try await runtime.runCommand(
                     arguments: [
                         "-hide_banner",
-                        "-loglevel", "error",
+                        "-loglevel", "info",
                         "-i", stagedInputURL.path(percentEncoded: false),
                         "-map", "0:v:0",
                         "-frames:v", "1",
@@ -319,8 +328,19 @@ extension ImageConversionEngine {
                     ],
                     outputLineHandler: nil
                 )
-                return result.terminationStatus == 0
+                guard result.terminationStatus == 0 else {
+                    return (false, false)
+                }
+                let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: result.output)
+                return (true, metadata.hasAlpha)
             }
-        )) ?? false
+        )) ?? (false, false)
+    }
+
+    nonisolated static func ffmpegCanDecodeSource(
+        runtime: any FFmpegRuntime,
+        inputURL: URL
+    ) async -> Bool {
+        await ffmpegProbeDecodedImage(runtime: runtime, inputURL: inputURL).canDecode
     }
 }

@@ -54,6 +54,7 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
     private struct InFlightState: Sendable {
         var inFlight: [String: InFlightContinuation<CGImage?>] = [:]
         var latestCacheKeyByPathAndGeometry = BoundedKeyedCache<String>(maxEntries: 512)
+        var cachedDisplayScale: CGFloat?
     }
 
     private let cache = ThumbnailMemoryCache()
@@ -88,6 +89,24 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
         return cache.image(forKey: resolvedKey)
     }
 
+    @MainActor
+    func resolvedDefaultDisplayScale() -> CGFloat {
+        if let cachedScale = inFlightState.withLock({ $0.cachedDisplayScale }) {
+            return cachedScale
+        }
+        #if os(macOS)
+        let resolvedScale = NSScreen.main?.backingScaleFactor ?? 2
+        #elseif os(iOS)
+        let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let preferredScene = windowScenes.first(where: { $0.activationState == .foregroundActive }) ?? windowScenes.first
+        let resolvedScale = preferredScene?.screen.scale ?? 2
+        #else
+        let resolvedScale: CGFloat = 2
+        #endif
+        inFlightState.withLock { $0.cachedDisplayScale = resolvedScale }
+        return resolvedScale
+    }
+
     @concurrent
     func makeThumbnail(for url: URL, size: CGSize) async -> CGImage? {
         guard !Task.isCancelled,
@@ -96,17 +115,12 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
             return nil
         }
 
-        #if os(macOS)
-        let scale = await MainActor.run { NSScreen.main?.backingScaleFactor ?? 2 }
-        #elseif os(iOS)
-        let scale = await MainActor.run {
-            let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            let preferredScene = windowScenes.first(where: { $0.activationState == .foregroundActive }) ?? windowScenes.first
-            return preferredScene?.screen.scale ?? 2
+        let scale: CGFloat
+        if let cachedScale = inFlightState.withLock({ $0.cachedDisplayScale }) {
+            scale = cachedScale
+        } else {
+            scale = await resolvedDefaultDisplayScale()
         }
-        #else
-        let scale: CGFloat = 2
-        #endif
 
         return await makeThumbnail(for: url, size: size, scale: scale)
     }

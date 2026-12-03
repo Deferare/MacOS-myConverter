@@ -99,34 +99,36 @@ extension ImageConversionEngine {
         let frameCount = source.map { CGImageSourceGetCount($0) } ?? 0
 
         guard let source, frameCount > 0 else {
-            if let runtime,
-               await ffmpegCanDecodeSource(runtime: runtime, inputURL: inputURL) {
-                let ffmpegOnlyFormats: [ImageFormatOption]
-                if let introspection = try? inspectFFmpeg(using: runtime) {
-                    ffmpegOnlyFormats = availableOutputFormats.filter {
-                        isFFmpegFormatSupported($0, introspection: introspection)
+            if let runtime {
+                let ffmpegProbe = await ffmpegProbeDecodedImage(runtime: runtime, inputURL: inputURL)
+                if ffmpegProbe.canDecode {
+                    let ffmpegOnlyFormats: [ImageFormatOption]
+                    if let introspection = try? inspectFFmpeg(using: runtime) {
+                        ffmpegOnlyFormats = availableOutputFormats.filter {
+                            isFFmpegFormatSupported($0, introspection: introspection)
+                        }
+                    } else {
+                        ffmpegOnlyFormats = []
                     }
-                } else {
-                    ffmpegOnlyFormats = []
-                }
 
-                guard !ffmpegOnlyFormats.isEmpty else {
+                    guard !ffmpegOnlyFormats.isEmpty else {
+                        return makeSourceCapabilities(
+                            availableOutputFormats: [],
+                            warningMessage: nil,
+                            errorMessage: String(localized: "No ffmpeg-supported output format is available for this source."),
+                            frameCount: 0,
+                            hasAlpha: false
+                        )
+                    }
+
                     return makeSourceCapabilities(
-                        availableOutputFormats: [],
-                        warningMessage: nil,
-                        errorMessage: String(localized: "No ffmpeg-supported output format is available for this source."),
-                        frameCount: 0,
-                        hasAlpha: false
+                        availableOutputFormats: ffmpegOnlyFormats,
+                        warningMessage: String(localized: "Image metadata could not be read by ImageIO. Conversion will rely on ffmpeg."),
+                        errorMessage: nil,
+                        frameCount: 1,
+                        hasAlpha: ffmpegProbe.hasAlpha
                     )
                 }
-
-                return makeSourceCapabilities(
-                    availableOutputFormats: ffmpegOnlyFormats,
-                    warningMessage: String(localized: "Image metadata could not be read by ImageIO. Conversion will rely on ffmpeg."),
-                    errorMessage: nil,
-                    frameCount: 1,
-                    hasAlpha: false
-                )
             }
 
             return makeSourceCapabilities(
@@ -172,7 +174,7 @@ extension ImageConversionEngine {
         )
     }
 
-    nonisolated private static func isAnimatedImageSource(
+    nonisolated static func isAnimatedImageSource(
         _ source: CGImageSource,
         frameCount: Int
     ) -> Bool {

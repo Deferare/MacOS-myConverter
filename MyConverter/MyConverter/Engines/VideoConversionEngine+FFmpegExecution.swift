@@ -173,10 +173,24 @@ extension VideoConversionEngine {
             }
         }
 
+        let failedInVideoToolboxToneMap: Bool = {
+            guard result.terminationStatus != 0,
+                  requiresToneMapFallbackCheck,
+                  activeToneMapMode == .videoToolbox else {
+                return false
+            }
+            let lowered = result.output.lowercased()
+            return lowered.contains("scale_vt")
+                || lowered.contains("hwdownload")
+                || lowered.contains("hwupload")
+        }()
+
         // If hardware VideoToolbox decoding fails on an unsupported profile/pixel format (e.g. 4:2:2/4:4:4/12-bit/AV1 on M1-M2),
         // retry cleanly with software decoding before falling back on tone mapping or codecs.
+        // Skip this retry when `scale_vt` itself failed so `softwareZScale` keeps hardware decoding active.
         if result.terminationStatus != 0
             && attempt.usedHardwareDecode
+            && !failedInVideoToolboxToneMap
             && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
             try? OutputPathUtilities.removeFileIfExists(at: outputURL)
             activeHardwareDecodeMode = .disabled

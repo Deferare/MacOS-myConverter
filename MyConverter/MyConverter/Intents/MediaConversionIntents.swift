@@ -190,15 +190,18 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
             usesAnimatedFFmpeg = true
         } else {
             // Static photos targeting GIF encode in parallel via ImageIO; only serialize when
-            // at least one input is actually multi-frame animated (or unreadable/in-memory with unknown frames).
-            usesAnimatedFFmpeg = inputFiles.contains { file in
+            // every input is multi-frame animated (or unreadable/in-memory with unknown frames).
+            // Mixed batches run static ImageIO items across all cores while EmbeddedFFmpegBridge
+            // serializes animated items with full multi-core FFmpeg threading.
+            usesAnimatedFFmpeg = !inputFiles.isEmpty && inputFiles.allSatisfy { file in
                 guard let fileURL = file.fileURL else { return true }
                 return SecurityScopedResourceAccess.withAccess(to: fileURL) {
                     let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
                     guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, options) else {
                         return true
                     }
-                    return CGImageSourceGetCount(source) > 1
+                    let count = CGImageSourceGetCount(source)
+                    return ImageConversionEngine.isAnimatedImageSource(source, frameCount: count)
                 }
             }
         }

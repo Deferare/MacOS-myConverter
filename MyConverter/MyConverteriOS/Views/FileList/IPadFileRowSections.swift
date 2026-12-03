@@ -245,9 +245,7 @@ struct IPadThumbnailView: View {
         self.cornerRadius = cornerRadius
         let cached: CGImage?
         if let service = provider as? QuickLookThumbnailProviderService {
-            let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            let preferredScene = windowScenes.first(where: { $0.activationState == .foregroundActive }) ?? windowScenes.first
-            let screenScale = preferredScene?.screen.scale ?? 2
+            let screenScale = service.resolvedDefaultDisplayScale()
             cached = service.cachedThumbnail(for: url, size: size, scale: screenScale)
         } else {
             cached = nil

@@ -296,6 +296,17 @@ nonisolated enum FileRowMetadataLoader {
                         }
                         if asbd.mBitsPerChannel > 0 {
                             audioBitsPerChannel = Int(asbd.mBitsPerChannel)
+                        } else if asbd.mFormatID == kAudioFormatAppleLossless || asbd.mFormatID == kAudioFormatFLAC {
+                            switch asbd.mFormatFlags {
+                            case kAppleLosslessFormatFlag_16BitSourceData:
+                                audioBitsPerChannel = 16
+                            case kAppleLosslessFormatFlag_20BitSourceData, kAppleLosslessFormatFlag_24BitSourceData:
+                                audioBitsPerChannel = 24
+                            case kAppleLosslessFormatFlag_32BitSourceData:
+                                audioBitsPerChannel = 32
+                            default:
+                                break
+                            }
                         }
                         if asbd.mFormatID == kAudioFormatLinearPCM {
                             audioIsFloatPCM = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
@@ -366,6 +377,15 @@ nonisolated enum FileRowMetadataLoader {
                 }
                 if audioCodecs == nil {
                     audioCodecs = probed.audioCodecs
+                }
+                if videoIsHDR == nil {
+                    videoIsHDR = probed.videoIsHDR
+                }
+                if videoIsTenBit == nil {
+                    videoIsTenBit = probed.videoIsTenBit
+                }
+                if videoHasAlpha == nil {
+                    videoHasAlpha = probed.videoHasAlpha
                 }
             }
         }

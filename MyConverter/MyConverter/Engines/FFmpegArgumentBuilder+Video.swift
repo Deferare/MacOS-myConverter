@@ -41,12 +41,18 @@ extension FFmpegArgumentBuilder {
         hardwareDecodeMode: FFmpegVideoEncodingSupport.VideoToolboxHardwareDecodeMode? = nil
     ) -> [String] {
         if settings.containerFormat.usesGIFPalettePipeline {
+            let useGIFHardwareDecode = hardwareDecodeMode != .disabled
+                && sourceMetadata?.hasAlpha != true
+                && FFmpegVideoEncodingSupport.supportsVideoToolboxHardwareDecode(
+                    sourceVideoCodec: sourceMetadata?.videoCodec
+                )
             return makeGIFArguments(
                 inputURL: inputURL,
                 outputURL: outputURL,
                 settings: settings,
                 sourceMetadata: sourceMetadata,
-                toneMapHDRToSDR: toneMapMode != .none
+                toneMapHDRToSDR: toneMapMode != .none,
+                useHardwareDecode: useGIFHardwareDecode
             )
         }
 

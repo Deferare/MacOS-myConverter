@@ -172,9 +172,15 @@ extension VideoConversionEngine {
                 return nil
             }
 
+            let isProResCodec = videoCodecType == .proRes422
+                || videoCodecType == .proRes422HQ
+                || videoCodecType == .proRes422LT
+                || videoCodecType == .proRes422Proxy
+                || videoCodecType == .proRes4444
+            let supportsHDRAndTenBit = videoCodecType == .hevc || isProResCodec
             resolvedVideoCodecType = videoCodecType
-            preservesHDR = sourceIsHDR && videoCodecType == .hevc
-            preservesTenBit = sourceIsTenBit && videoCodecType == .hevc
+            preservesHDR = sourceIsHDR && supportsHDRAndTenBit
+            preservesTenBit = sourceIsTenBit && supportsHDRAndTenBit
             needsHDRToSDRToneMap = sourceIsHDR && !preservesHDR
             targetFPS = outputSettings.frameRate.flatMap { $0 > 0 ? $0 : nil }
             let sourceFPS: Double? = nominalFrameRate > 0 ? Double(nominalFrameRate) : nil

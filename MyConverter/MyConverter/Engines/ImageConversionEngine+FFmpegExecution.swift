@@ -148,10 +148,10 @@ extension ImageConversionEngine {
             args.append(contentsOf: ["-i", stagedInputURL.path(percentEncoded: false)])
             args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
 
-            let needsEvenDimensions = ["public.heic", "public.avif"].contains(formatID)
+            let needsEvenDimensions = ["public.heic", "public.heif", "public.avif"].contains(formatID)
             let needsWhiteAlphaFlatten =
                 outputSettings.sourceHasAlpha &&
-                ["public.jpeg", "com.microsoft.bmp", "public.avif", "public.heic"].contains(formatID)
+                ["public.jpeg", "com.microsoft.bmp", "public.avif", "public.heic", "public.heif"].contains(formatID)
 
             if usesGIFPalette {
                 var filterParts: [String] = ["trim=end_frame=1"]

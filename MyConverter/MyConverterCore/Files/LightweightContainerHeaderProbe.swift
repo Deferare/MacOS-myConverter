@@ -17,6 +17,9 @@ nonisolated enum LightweightContainerHeaderProbe {
         var hasAudioTrack: Bool?
         var audioTrackCount: Int?
         var audioCodecs: [String]?
+        var videoIsHDR: Bool?
+        var videoIsTenBit: Bool?
+        var videoHasAlpha: Bool?
     }
 
     static func probe(url: URL, fileSizeBytes: Int64?) -> ProbedMetadata? {
@@ -172,10 +175,24 @@ nonisolated enum LightweightContainerHeaderProbe {
         } else if payload.count >= 5,
                   payload[0] == 0x7F,
                   String(data: payload.subdata(in: 1..<5), encoding: .ascii) == "FLAC" {
-            result.audioCodec = "flac"
-            result.audioCodecs = ["flac"]
-            result.hasAudioTrack = true
-            result.audioTrackCount = 1
+            // Ogg FLAC mapping header is 9 bytes followed immediately by the native "fLaC" STREAMINFO block.
+            let embeddedFLACOffset = payloadOffset + 9
+            if embeddedFLACOffset + 42 <= head.count,
+               head[embeddedFLACOffset] == 0x66,
+               head[embeddedFLACOffset + 1] == 0x4C,
+               head[embeddedFLACOffset + 2] == 0x61,
+               head[embeddedFLACOffset + 3] == 0x43,
+               let parsedFLAC = parseFLAC(head: head, at: embeddedFLACOffset) {
+                result = parsedFLAC
+                if let sr = parsedFLAC.audioSampleRateHz, sr > 0 {
+                    granuleRate = Double(sr)
+                }
+            } else {
+                result.audioCodec = "flac"
+                result.audioCodecs = ["flac"]
+                result.hasAudioTrack = true
+                result.audioTrackCount = 1
+            }
         } else {
             return nil
         }
@@ -313,6 +330,9 @@ nonisolated enum LightweightContainerHeaderProbe {
         var defaultDurationNs: UInt64 = 0
         var videoW: Int?
         var videoH: Int?
+        var videoIsHDR = false
+        var videoIsTenBit = false
+        var videoHasAlpha = false
         var audioRate: Int?
         var audioCh: Int?
         var audioBits: Int?
@@ -336,6 +356,28 @@ nonisolated enum LightweightContainerHeaderProbe {
                         videoW = Int(exactly: readEBMLUInt(data, from: vstart, to: vend))
                     } else if vid == 0xBA {
                         videoH = Int(exactly: readEBMLUInt(data, from: vstart, to: vend))
+                    } else if vid == 0x53C0 { // AlphaMode
+                        if readEBMLUInt(data, from: vstart, to: vend) == 1 {
+                            videoHasAlpha = true
+                        }
+                    } else if vid == 0x55B0 { // Colour
+                        var cc = vstart
+                        while cc < vend {
+                            guard let (cid, cstart, cend) = readEBMLElement(data, at: cc, limit: vend) else { break }
+                            if cid == 0x55B2 { // BitsPerChannel
+                                if readEBMLUInt(data, from: cstart, to: cend) >= 10 {
+                                    videoIsTenBit = true
+                                }
+                            } else if cid == 0x55BA { // TransferCharacteristics (16 = PQ, 18 = HLG)
+                                let trc = readEBMLUInt(data, from: cstart, to: cend)
+                                if trc == 16 || trc == 18 {
+                                    videoIsHDR = true
+                                    videoIsTenBit = true
+                                }
+                            }
+                            if cend <= cc { break }
+                            cc = cend
+                        }
                     }
                     if vend <= vc { break }
                     vc = vend
@@ -368,6 +410,15 @@ nonisolated enum LightweightContainerHeaderProbe {
             if let videoW, let videoH, videoW > 0, videoH > 0 {
                 result.pixelWidth = videoW
                 result.pixelHeight = videoH
+            }
+            if videoIsHDR {
+                result.videoIsHDR = true
+            }
+            if videoIsTenBit {
+                result.videoIsTenBit = true
+            }
+            if videoHasAlpha {
+                result.videoHasAlpha = true
             }
             if defaultDurationNs > 0 {
                 let fps = 1_000_000_000.0 / Double(defaultDurationNs)

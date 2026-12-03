@@ -93,8 +93,22 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     nonisolated var isTenBit: Bool {
         guard let pix = pixelFormat?.lowercased() else { return false }
         return pix.contains("10le") || pix.contains("10be") || pix.contains("p010")
+            || pix.contains("p210") || pix.contains("p410")
             || pix.contains("12le") || pix.contains("12be") || pix.contains("p012")
             || pix.contains("16le") || pix.contains("16be")
+            || pix.contains("64le") || pix.contains("64be")
+    }
+
+    nonisolated var isChroma420: Bool {
+        guard let pix = pixelFormat?.lowercased(), !pix.isEmpty else { return true }
+        return pix.hasPrefix("yuv420")
+            || pix.hasPrefix("yuvj420")
+            || pix.hasPrefix("nv12")
+            || pix.hasPrefix("nv21")
+            || pix.hasPrefix("p010")
+            || pix.hasPrefix("p012")
+            || pix.hasPrefix("p016")
+            || pix == "videotoolbox_vld"
     }
 
     nonisolated var hasAlpha: Bool {
@@ -175,7 +189,7 @@ extension FFmpegVideoEncodingSupport {
                     let pixSegment = segments[1].trimmingCharacters(in: .whitespaces)
                     pixelFormat = firstTokenLowercased(pixSegment)
                     if let openParen = pixSegment.firstIndex(of: "("),
-                       let closeParen = pixSegment[openParen...].firstIndex(of: ")") {
+                       let closeParen = pixSegment[openParen...].lastIndex(of: ")") {
                         let colorSpec = pixSegment[pixSegment.index(after: openParen)..<closeParen]
                         let colorParts = colorSpec
                             .split(separator: ",")
