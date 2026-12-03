@@ -38,6 +38,7 @@ struct IPadFileRow: View {
                     estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil,
                     thumbnailProvider: thumbnailProvider
                 )
+                .equatable()
                 IPadFileRowOutputSection(
                     kind: kind,
                     rowStatus: rowStatus

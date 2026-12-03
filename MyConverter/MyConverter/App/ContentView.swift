@@ -48,6 +48,9 @@ struct ContentView: View {
                 MyConverterAppDelegate.isConversionActiveProvider = { [weak viewModel] in
                     viewModel?.isAnyConversionActive ?? false
                 }
+                MyConverterAppDelegate.flushPendingSettingsHandler = { [weak viewModel] in
+                    viewModel?.flushPendingSettingsSaves()
+                }
             }
             .task(id: selectedTab) {
                 if let kind = selectedTab.mediaKind {
@@ -237,37 +240,70 @@ struct ContentView: View {
     }
 
     private nonisolated static func anyVideoExceedsMacH264HardwareCeiling(urls: [URL]) async -> Bool {
-        for url in urls {
-            if Task.isCancelled { return false }
-            guard let (width, height, fps) = await probeVideoDimensionsAndFPS(for: url) else {
-                continue
+        guard !urls.isEmpty else { return false }
+        let maxConcurrency = min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
+        let limit = min(maxConcurrency, urls.count)
+        return await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
+            var nextIndex = 0
+            while nextIndex < limit {
+                let url = urls[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    await videoExceedsMacH264HardwareCeiling(for: url)
+                }
             }
-            let maxDimension = max(width, height)
-            let minDimension = min(width, height)
-            let exceeds4KDimensions = maxDimension > 3840 || minDimension > 2160
-            let exceeds4K60FPS = maxDimension >= 3840 && fps > 60.5
-            guard exceeds4KDimensions || exceeds4K60FPS else { continue }
-            let evenWidth = max(2, (width / 2) * 2)
-            let evenHeight = max(2, (height / 2) * 2)
-            if !CloudAndStoragePreflight.supportsHardwareVideoEncoding(
-                width: evenWidth,
-                height: evenHeight,
-                fps: fps,
-                isHEVC: false,
-                tenBit: false
-            ) {
-                return true
+
+            while let exceeded = await group.next() {
+                if exceeded {
+                    group.cancelAll()
+                    return true
+                }
+                if Task.isCancelled {
+                    group.cancelAll()
+                    return false
+                }
+                if nextIndex < urls.count {
+                    let url = urls[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        await videoExceedsMacH264HardwareCeiling(for: url)
+                    }
+                }
             }
+            return false
         }
-        return false
+    }
+
+    private nonisolated static func videoExceedsMacH264HardwareCeiling(for url: URL) async -> Bool {
+        if Task.isCancelled { return false }
+        guard let (width, height, fps) = await probeVideoDimensionsAndFPS(for: url) else {
+            return false
+        }
+        let maxDimension = max(width, height)
+        let minDimension = min(width, height)
+        let exceeds4KDimensions = maxDimension > 3840 || minDimension > 2160
+        let exceeds4K60FPS = maxDimension >= 3840 && fps > 60.5
+        guard exceeds4KDimensions || exceeds4K60FPS else { return false }
+        let evenWidth = max(2, (width / 2) * 2)
+        let evenHeight = max(2, (height / 2) * 2)
+        return !CloudAndStoragePreflight.supportsHardwareVideoEncoding(
+            width: evenWidth,
+            height: evenHeight,
+            fps: fps,
+            isHEVC: false,
+            tenBit: false
+        )
     }
 
     private nonisolated static func probeVideoDimensionsAndFPS(for url: URL) async -> (Int, Int, Double)? {
         await SecurityScopedResourceAccess.withAccess(to: url) {
             let asset = AVURLAsset(url: url)
             if let track = try? await asset.loadTracks(withMediaType: .video).first,
-               let naturalSize = try? await track.load(.naturalSize),
-               let preferredTransform = try? await track.load(.preferredTransform) {
+               let (naturalSize, preferredTransform, nominalFrameRate) = try? await track.load(
+                   .naturalSize,
+                   .preferredTransform,
+                   .nominalFrameRate
+               ) {
                 let transformed = naturalSize.applying(preferredTransform)
                 let rawW = abs(transformed.width)
                 let rawH = abs(transformed.height)
@@ -276,7 +312,7 @@ struct ContentView: View {
                 }
                 let width = Int(rawW.rounded())
                 let height = Int(rawH.rounded())
-                let nominalFPS = (try? await track.load(.nominalFrameRate)).map(Double.init) ?? 0
+                let nominalFPS = Double(nominalFrameRate)
                 let fps = (nominalFPS.isFinite && nominalFPS > 1) ? min(nominalFPS, 1_000.0) : 30.0
                 if width > 0, height > 0 {
                     return (width, height, fps)
@@ -284,10 +320,19 @@ struct ContentView: View {
             }
 
             let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            let fallbackFPS: Double
+            if let nominalFPS = metadata.nominalFrameRate, nominalFPS.isFinite, nominalFPS > 1 {
+                fallbackFPS = min(nominalFPS, 1_000.0)
+            } else {
+                fallbackFPS = 30.0
+            }
+            if let width = metadata.pixelWidth, let height = metadata.pixelHeight, width > 0, height > 0 {
+                return (width, height, fallbackFPS)
+            }
             guard let dimsText = metadata.dimensionsText else { return nil }
             let parts = dimsText.split(separator: "×").compactMap { Int($0) }
             guard parts.count == 2, parts[0] > 0, parts[1] > 0 else { return nil }
-            return (parts[0], parts[1], 30.0)
+            return (parts[0], parts[1], fallbackFPS)
         }
     }
 

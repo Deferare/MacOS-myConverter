@@ -80,14 +80,15 @@ extension VideoConversionEngine {
         try Task.checkCancellation()
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
-        let formatDescriptions = (try? await audioTrack.load(.formatDescriptions)) ?? []
+        let loadedAudioProperties = try? await audioTrack.load(.formatDescriptions, .timeRange)
+        let formatDescriptions = loadedAudioProperties?.0 ?? []
         let usesPassthrough = canPassthroughIOSStandaloneAudio(
             outputSettings: outputSettings,
             outputFileType: outputFileType,
             sourceFormatDescriptions: formatDescriptions
         )
 
-        var sessionStartTime = (try? await audioTrack.load(.timeRange).start) ?? .zero
+        var sessionStartTime = loadedAudioProperties?.1.start ?? .zero
         if !sessionStartTime.isValid || sessionStartTime.isIndefinite || sessionStartTime < .zero {
             sessionStartTime = .zero
         }
@@ -171,6 +172,14 @@ extension VideoConversionEngine {
 
             progressContinuation.finish()
             await progressConsumer.value
+            let outputPath = outputURL.path(percentEncoded: false)
+            guard FileManager.default.fileExists(atPath: outputPath),
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: outputPath),
+                  let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+                  fileSize > 0 else {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                throw ConversionError.exportFailed(underlying: nil, preset: "AVAssetWriter(\(outputFileType.rawValue))")
+            }
             PerformanceSignpost.end("AudioEncode", token: token, message: "AVAssetWriter")
             await onProgress(1)
             return outputURL

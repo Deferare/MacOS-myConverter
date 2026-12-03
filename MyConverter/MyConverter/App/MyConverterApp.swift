@@ -11,6 +11,8 @@ import SwiftUI
 final class MyConverterAppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     static var isConversionActiveProvider: (@MainActor () -> Bool)?
+    @MainActor
+    static var flushPendingSettingsHandler: (@MainActor () -> Void)?
 
     @MainActor
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -33,14 +35,18 @@ final class MyConverterAppDelegate: NSObject, NSApplicationDelegate {
             return .terminateCancel
         }
 
+        Self.flushPendingSettingsHandler?()
         ProcessCommandRunner.terminateAllActiveProcesses()
         OutputPathUtilities.cleanupCurrentSessionWorkingFiles()
         OutputPathUtilities.cleanupOrphanedWorkingFiles()
         return .terminateNow
     }
 
+    @MainActor
     func applicationWillTerminate(_ notification: Notification) {
+        Self.flushPendingSettingsHandler?()
         ProcessCommandRunner.terminateAllActiveProcesses()
+        OutputPathUtilities.cleanupCurrentSessionWorkingFiles()
     }
 }
 

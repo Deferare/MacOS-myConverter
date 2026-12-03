@@ -2,9 +2,12 @@ import Foundation
 import Synchronization
 
 extension VideoConversionEngine {
-    nonisolated private static let sourceMetadataCache = Mutex(
-        BoundedKeyedCache<FFmpegSourceStreamMetadata>(maxEntries: 256)
-    )
+    private struct SourceMetadataCacheState: Sendable {
+        var cache = BoundedKeyedCache<FFmpegSourceStreamMetadata>(maxEntries: 256)
+        var inFlight: [String: InFlightContinuation<FFmpegSourceStreamMetadata?>] = [:]
+    }
+
+    nonisolated private static let sourceMetadataCache = Mutex(SourceMetadataCacheState())
 
     nonisolated static func probeSourceStreamMetadata(
         runtime: any FFmpegRuntime,
@@ -15,22 +18,33 @@ extension VideoConversionEngine {
             OutputPathUtilities.fileFingerprint(for: inputURL)
         }
         let cacheKey = "\(runtime.cacheIdentity)\u{1F}\(fingerprint)"
-        if let cached = sourceMetadataCache.withLock({ $0[cacheKey] }) {
-            return cached
-        }
-
-        guard let result = try? await runtime.runCommand(
-            arguments: ["-hide_banner", "-loglevel", "info", "-i", inputURL.path(percentEncoded: false)],
-            outputLineHandler: nil
-        ) else {
-            return nil
-        }
-        let parsed = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: result.output)
-        if parsed.videoCodec == nil && parsed.audioCodec == nil {
-            return nil
-        }
-        sourceMetadataCache.withLock { $0[cacheKey] = parsed }
-        return parsed
+        return await InFlightOperationSupport.loadCachedAsyncValue(
+            using: sourceMetadataCache,
+            cachedValue: { state in
+                state.cache[cacheKey].map(Optional.some)
+            },
+            existingInFlight: { $0.inFlight[cacheKey] },
+            storeInFlight: { $0.inFlight[cacheKey] = $1 },
+            build: {
+                guard let result = try? await runtime.runCommand(
+                    arguments: ["-hide_banner", "-loglevel", "info", "-i", inputURL.path(percentEncoded: false)],
+                    outputLineHandler: nil
+                ) else {
+                    return nil
+                }
+                let parsed = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: result.output)
+                if parsed.videoCodec == nil && parsed.audioCodec == nil {
+                    return nil
+                }
+                return parsed
+            },
+            shouldCache: { $0 != nil },
+            storeCachedValue: { state, value in
+                if let value {
+                    state.cache[cacheKey] = value
+                }
+            }
+        )
     }
 
     nonisolated static func runFFmpeg(

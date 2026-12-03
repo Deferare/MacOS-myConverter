@@ -350,7 +350,7 @@ extension ContentViewModel {
             guard !trimmed.isEmpty else { return nil }
 
             let sanitized = trimmed.replacing(",", with: "")
-            guard let value = Int(sanitized), value > 1 else { return nil }
+            guard let value = Int(sanitized), value > 1, value <= 2_000_000 else { return nil }
             return value
         }
 

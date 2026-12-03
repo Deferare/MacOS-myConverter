@@ -883,7 +883,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
                 return
             }
-            Thread.sleep(forTimeInterval: 0.002)
+            Thread.sleep(forTimeInterval: 0.001)
         }
         if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
             return

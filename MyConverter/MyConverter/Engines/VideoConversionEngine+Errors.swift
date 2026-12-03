@@ -269,6 +269,8 @@ nonisolated enum ConversionErrorMetadataProvider {
                 description = String(localized: "The selected volume or drive is read-only.")
             } else if reason.localizedCaseInsensitiveContains("no such file")
                 || reason.localizedCaseInsensitiveContains("not configured")
+                || reason.localizedCaseInsensitiveContains("no such device")
+                || reason.localizedCaseInsensitiveContains("input/output error")
                 || reason.localizedCaseInsensitiveContains("volume") {
                 description = String(localized: "The output folder or external drive is no longer available.")
             } else {

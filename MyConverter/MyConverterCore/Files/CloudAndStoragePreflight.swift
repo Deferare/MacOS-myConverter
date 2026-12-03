@@ -89,12 +89,24 @@ nonisolated enum CloudAndStoragePreflight {
         var totalSourceBytes: Int64 = 0
         for url in sourceURLs {
             if let size = FileRowMetadataLoader.fileSizeBytes(for: url), size > 0 {
-                totalSourceBytes += size
+                let (sum, overflow) = totalSourceBytes.addingReportingOverflow(size)
+                totalSourceBytes = overflow ? Int64.max : sum
             }
         }
 
-        let estimatedOutputBytes = Int64((Double(totalSourceBytes) * max(0.5, estimatedOutputMultiplier)).rounded())
-        let requiredBytes = estimatedOutputBytes + minimumHeadroomBytes
+        let safeMultiplier = (estimatedOutputMultiplier.isFinite && estimatedOutputMultiplier > 0)
+            ? max(0.5, estimatedOutputMultiplier)
+            : 1.5
+        let rawEstimated = (Double(totalSourceBytes) * safeMultiplier).rounded()
+        let maxSafeDoubleBytes = Double(Int64.max / 2)
+        let estimatedOutputBytes: Int64 = if !rawEstimated.isFinite || rawEstimated >= maxSafeDoubleBytes {
+            Int64.max
+        } else {
+            Int64(max(0, rawEstimated))
+        }
+        let safeHeadroom = max(0, minimumHeadroomBytes)
+        let (requiredSum, requiredOverflow) = estimatedOutputBytes.addingReportingOverflow(safeHeadroom)
+        let requiredBytes = requiredOverflow ? Int64.max : requiredSum
 
         func availableCapacityBytes(for url: URL) -> Int64? {
             SecurityScopedResourceAccess.withAccess(to: url) {

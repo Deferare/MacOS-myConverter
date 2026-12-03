@@ -4,6 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct IOSRootView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = ContentViewModel()
     @State private var selectedTab: ConverterTab = .video
     @State private var selectedPhotoLibraryItems: [PhotosPickerItem] = []
@@ -54,6 +55,11 @@ struct IOSRootView: View {
         .task(id: selectedTab) {
             if let kind = selectedTab.mediaKind {
                 kind.scheduleCapabilityBootstrap(in: viewModel)
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background {
+                viewModel.flushPendingSettingsSaves()
             }
         }
         .onChange(of: viewModel.activePhotoLibraryImportRequest) { _, newRequest in
@@ -111,6 +117,7 @@ struct IOSRootView: View {
                     return
                 }
 
+                var didApplyImportedSources = false
                 if !urls.isEmpty {
                     if request.kind.isConversionBusy(in: viewModel) {
                         for url in urls {
@@ -124,7 +131,7 @@ struct IOSRootView: View {
                         )
                         return
                     }
-                    request.kind.applyImportedSources(urls, in: viewModel)
+                    didApplyImportedSources = request.kind.applyImportedSources(urls, in: viewModel)
                     cleanupUnretainedManagedImports(from: urls, kinds: [request.kind])
                 }
 
@@ -145,6 +152,13 @@ struct IOSRootView: View {
                             )
                         )
                     }
+                } else if !urls.isEmpty && !didApplyImportedSources {
+                    viewModel.enqueueMessageAlert(
+                        title: String(localized: "Unsupported Files"),
+                        message: String(
+                            localized: "None of the selected files are supported for conversion."
+                        )
+                    )
                 }
             }
         }

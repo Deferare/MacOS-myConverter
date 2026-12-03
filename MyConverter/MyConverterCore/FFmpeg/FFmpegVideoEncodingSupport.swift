@@ -150,7 +150,7 @@ enum FFmpegVideoEncodingSupport {
             }
         }
 
-        let outPixels = Double(max(1, outputWidth * outputHeight))
+        let outPixels = max(1.0, Double(max(1, outputWidth)) * Double(max(1, outputHeight)))
         let pixelRatio = outPixels / Double(1920 * 1080)
         let resolutionFactor = min(max(pixelRatio, 0.30), 10.0)
         let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
@@ -173,7 +173,7 @@ enum FFmpegVideoEncodingSupport {
         sourceBitRateBps: Double? = nil,
         sourceCodecTier: SourceVideoCodecTier? = nil
     ) -> Int {
-        let outPixels = Double(max(1, outputWidth * outputHeight))
+        let outPixels = max(1.0, Double(max(1, outputWidth)) * Double(max(1, outputHeight)))
         let normalizedOutFPS = (outputFPS.isFinite && outputFPS > 0) ? outputFPS : 30.0
         var targetKbps = baselineHardwareBitRateKbps(
             isHEVC: isHEVC,
@@ -190,7 +190,7 @@ enum FFmpegVideoEncodingSupport {
             let sourceKbps = sourceBitRateBps / 1000.0
             let srcPixels: Double
             if let sourceWidth, let sourceHeight, sourceWidth > 0, sourceHeight > 0 {
-                srcPixels = Double(sourceWidth * sourceHeight)
+                srcPixels = Double(sourceWidth) * Double(sourceHeight)
             } else {
                 srcPixels = outPixels
             }
@@ -229,7 +229,8 @@ enum FFmpegVideoEncodingSupport {
         }
 
         let maxKbps: Double = isHEVC ? 180_000 : 240_000
-        return Int(min(max(targetKbps, 800), maxKbps).rounded())
+        let safeTargetKbps = targetKbps.isFinite ? targetKbps : 8_000
+        return Int(min(max(safeTargetKbps, 800), maxKbps).rounded())
     }
 
     nonisolated static func qualityArguments(
@@ -787,10 +788,10 @@ enum FFmpegVideoEncodingSupport {
         let bytesPerFrame = Double(outputDims.width) * Double(outputDims.height) * 4.0
         let estimatedBufferBytes = estimatedFrames * bytesPerFrame
 
-        let workerDivisor = UInt64(max(32, max(1, activeWorkerCount) * 8))
+        let workerDivisor = UInt64(max(12, max(1, activeWorkerCount) * 6))
         let capBytes: UInt64 = isMacOS
-            ? min(256 * 1024 * 1024, physicalMemoryBytes / workerDivisor)
-            : min(64 * 1024 * 1024, physicalMemoryBytes / 64)
+            ? min(1024 * 1024 * 1024, physicalMemoryBytes / workerDivisor)
+            : min(96 * 1024 * 1024, physicalMemoryBytes / 48)
         guard capBytes > 0 else { return false }
         return estimatedBufferBytes <= Double(capBytes)
     }

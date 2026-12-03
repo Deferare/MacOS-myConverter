@@ -205,7 +205,12 @@ extension ImageConversionEngine {
             }
             for (dictKey, delayKeys) in animatedDictionaries {
                 if let dict = props[dictKey] as? [CFString: Any],
-                   delayKeys.contains(where: { (dict[$0] as? Double ?? 0) > 0 }) {
+                   delayKeys.contains(where: { key in
+                       guard let delay = (dict[key] as? NSNumber)?.doubleValue, delay.isFinite else {
+                           return false
+                       }
+                       return delay > 0
+                   }) {
                     return true
                 }
             }

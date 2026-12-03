@@ -205,6 +205,7 @@ extension ContentViewModel.MediaKind {
     private static func shouldOfferIOS4KDownscalePrompt(for error: Error) -> Bool {
         if error is CancellationError { return false }
         if error is CloudAndStoragePreflight.CloudDownloadError { return false }
+        if error is OutputPathUtilities.SaveOutputError { return false }
         if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error) { return false }
         if let conversionError = error as? ConversionError {
             switch conversionError {

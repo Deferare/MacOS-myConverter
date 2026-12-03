@@ -170,6 +170,8 @@ struct IPadMediaConverterView: View {
 
     private func handleStartConversionTap() {
         guard !kind.isConversionBusy(in: viewModel), !kind.isCheckingPreflight(in: viewModel) else { return }
+        let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
+        let selectedEncoder = viewModel.videoOptionsState.selectedVideoEncoder
         guard kind == .video,
               viewModel.videoOptionsState.selectedResolution == .original,
               let outputSettings = try? viewModel.buildVideoOutputSettings() else {
@@ -181,19 +183,24 @@ struct IPadMediaConverterView: View {
         let urls = renderState.selectedFileListState.selectedURLs
         let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
         kind.runPreflightCheck(in: viewModel) {
-            let hasOversizedVideo = await VideoConversionEngine.anyVideoExceeds4K(urls: urls)
-            let requires4KDownscale = hasOversizedVideo
-                ? await VideoConversionEngine.anyVideoRequires4KDownscaleForIOSHardwareEncoder(
-                    urls: urls,
-                    outputSettings: outputSettings
-                )
-                : false
+            let (hasOversizedVideo, requires4KDownscale) = await detachedTaskValue(priority: .userInitiated) {
+                let oversized = await VideoConversionEngine.anyVideoExceeds4K(urls: urls)
+                let needsDownscale = oversized
+                    ? await VideoConversionEngine.anyVideoRequires4KDownscaleForIOSHardwareEncoder(
+                        urls: urls,
+                        outputSettings: outputSettings
+                    )
+                    : false
+                return (oversized, needsDownscale)
+            }
             guard !Task.isCancelled else { return }
             let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
                 .map(viewModel.sourceIdentifier(for:))
             guard currentSourceIDs == expectedSourceIDs,
                   !currentSourceIDs.isEmpty,
-                  viewModel.videoOptionsState.selectedResolution == .original else {
+                  viewModel.videoOptionsState.selectedResolution == .original,
+                  viewModel.videoOptionsState.selectedOutputFormat == selectedFormat,
+                  viewModel.videoOptionsState.selectedVideoEncoder == selectedEncoder else {
                 return
             }
             if requires4KDownscale {

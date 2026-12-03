@@ -127,7 +127,7 @@ nonisolated enum LightweightContainerHeaderProbe {
                   String(data: payload.subdata(in: 1..<7), encoding: .ascii) == "vorbis" {
             let channels = Int(payload[11])
             let sampleRate = Int(readUInt32LE(payload, at: 12))
-            let nominalBitrate = Int(bitPattern: UInt(readUInt32LE(payload, at: 20)))
+            let nominalBitrate = Int(Int32(bitPattern: readUInt32LE(payload, at: 20)))
             result.audioCodec = "vorbis"
             result.audioCodecs = ["vorbis"]
             if sampleRate > 0 {

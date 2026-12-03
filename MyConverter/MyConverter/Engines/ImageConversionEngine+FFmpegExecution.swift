@@ -141,6 +141,7 @@ extension ImageConversionEngine {
                 "-hide_banner",
                 "-loglevel", "error"
             ]
+            args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
             args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
             args.append(contentsOf: ["-i", stagedInputURL.path(percentEncoded: false)])
             args.append(contentsOf: FFmpegExecutionBudget.threadArguments)

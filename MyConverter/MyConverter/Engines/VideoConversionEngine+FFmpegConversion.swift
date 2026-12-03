@@ -402,13 +402,10 @@ extension VideoConversionEngine {
                     && outputSettings.audioChannels == nil
                     && outputSettings.sampleRate == nil
                     && outputSettings.audioBitRateKbps == nil)
-            let needsSourceMetadata = allowsAutoAudioStreamCopy
-                || outputSettings.audioCodecCandidates.isEmpty
-                || outputSettings.audioCodecCandidates.allSatisfy { $0.lowercased().hasPrefix("pcm_") }
-                || (outputSettings.audioBitRateKbps == nil && outputSettings.audioChannels == nil)
-            let sourceMetadata: FFmpegSourceStreamMetadata? = needsSourceMetadata
-                ? await probeSourceStreamMetadata(runtime: runtime, inputURL: stagedInputURL)
-                : nil
+            let sourceMetadata = await probeSourceStreamMetadata(
+                runtime: runtime,
+                inputURL: stagedInputURL
+            )
 
             let prefersLosslessAudio = outputSettings.audioBitRateKbps == nil
                 && FFmpegAudioEncodingSupport.isLosslessAudioCodec(sourceMetadata?.audioCodec)

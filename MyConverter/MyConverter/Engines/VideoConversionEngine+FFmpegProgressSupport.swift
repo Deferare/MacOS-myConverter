@@ -190,11 +190,15 @@ extension VideoConversionEngine {
         guard let hours = Double(components[0]),
               let minutes = Double(components[1]),
               let seconds = Double(components[2]),
+              hours.isFinite,
+              minutes.isFinite,
+              seconds.isFinite,
               hours >= 0,
               minutes >= 0,
               seconds >= 0 else {
             return nil
         }
-        return (hours * 3600) + (minutes * 60) + seconds
+        let total = (hours * 3600) + (minutes * 60) + seconds
+        return total.isFinite ? total : nil
     }
 }

@@ -6,6 +6,7 @@ import UIKit
 import CoreGraphics
 import Foundation
 import QuickLookThumbnailing
+import Synchronization
 
 nonisolated protocol ThumbnailProvider: AnyObject, Sendable {
     func makeThumbnail(for url: URL, size: CGSize) async -> CGImage?
@@ -25,8 +26,13 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
     private final class ThumbnailMemoryCache: @unchecked Sendable {
         nonisolated(unsafe) private let storage: NSCache<NSString, CachedThumbnail> = {
             let cache = NSCache<NSString, CachedThumbnail>()
-            cache.countLimit = 120
-            cache.totalCostLimit = 24 * 1024 * 1024
+            #if os(macOS)
+            cache.countLimit = 400
+            cache.totalCostLimit = 64 * 1024 * 1024
+            #else
+            cache.countLimit = 200
+            cache.totalCostLimit = 32 * 1024 * 1024
+            #endif
             return cache
         }()
 
@@ -45,7 +51,12 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
         let request: QLThumbnailGenerator.Request
     }
 
+    private struct InFlightState: Sendable {
+        var inFlight: [String: InFlightContinuation<CGImage?>] = [:]
+    }
+
     private let cache = ThumbnailMemoryCache()
+    private let inFlightState = Mutex(InFlightState())
 
     private init() {}
 
@@ -84,42 +95,65 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
         let scale: CGFloat = 2
         #endif
 
-        guard !Task.isCancelled else { return nil }
+        return await makeThumbnail(for: url, size: size, scale: scale)
+    }
 
-        let key = Self.cacheKey(for: url, size: size, scale: scale)
+    @concurrent
+    func makeThumbnail(for url: URL, size: CGSize, scale: CGFloat) async -> CGImage? {
+        guard !Task.isCancelled,
+              size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0 else {
+            return nil
+        }
+
+        let safeScale = (scale.isFinite && scale > 0) ? min(scale, 8) : 2
+        let key = Self.cacheKey(for: url, size: size, scale: safeScale)
         if let cached = cache.image(forKey: key) {
             return cached
         }
 
         guard !Task.isCancelled else { return nil }
 
-        let sendableRequest = SendableThumbnailRequest(
-            request: QLThumbnailGenerator.Request(
-                fileAt: url,
-                size: size,
-                scale: scale,
-                representationTypes: .thumbnail
-            )
+        return await InFlightOperationSupport.loadCachedAsyncValue(
+            using: inFlightState,
+            cachedValue: { [cache] _ in
+                cache.image(forKey: key).map(Optional.some)
+            },
+            existingInFlight: { $0.inFlight[key] },
+            storeInFlight: { $0.inFlight[key] = $1 },
+            build: { [cache] in
+                guard !Task.isCancelled else { return nil }
+                let sendableRequest = SendableThumbnailRequest(
+                    request: QLThumbnailGenerator.Request(
+                        fileAt: url,
+                        size: size,
+                        scale: safeScale,
+                        representationTypes: .thumbnail
+                    )
+                )
+                let shouldStopAccessing = url.startAccessingSecurityScopedResource()
+                defer {
+                    if shouldStopAccessing {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                }
+
+                let representation = try? await withTaskCancellationHandler {
+                    try await QLThumbnailGenerator.shared.generateBestRepresentation(for: sendableRequest.request)
+                } onCancel: {
+                    QLThumbnailGenerator.shared.cancel(sendableRequest.request)
+                }
+
+                guard !Task.isCancelled, let cgImage = representation?.cgImage else {
+                    return nil
+                }
+
+                let cost = max(1, cgImage.bytesPerRow * cgImage.height)
+                cache.store(cgImage, forKey: key, cost: cost)
+                return cgImage
+            },
+            shouldCache: { _ in false },
+            storeCachedValue: { _, _ in }
         )
-        let shouldStopAccessing = url.startAccessingSecurityScopedResource()
-        defer {
-            if shouldStopAccessing {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-
-        let representation = try? await withTaskCancellationHandler {
-            try await QLThumbnailGenerator.shared.generateBestRepresentation(for: sendableRequest.request)
-        } onCancel: {
-            QLThumbnailGenerator.shared.cancel(sendableRequest.request)
-        }
-
-        guard !Task.isCancelled, let cgImage = representation?.cgImage else {
-            return nil
-        }
-
-        let cost = max(1, cgImage.bytesPerRow * cgImage.height)
-        cache.store(cgImage, forKey: key, cost: cost)
-        return cgImage
     }
 }

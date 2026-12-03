@@ -352,7 +352,8 @@ extension FFmpegVideoEncodingSupport {
             if let token = tail.split(whereSeparator: \.isWhitespace).first,
                let degrees = Double(token),
                degrees.isFinite {
-                return Int(degrees.rounded())
+                let normalized = degrees.truncatingRemainder(dividingBy: 360.0)
+                return Int(normalized.rounded())
             }
         }
         if lower.hasPrefix("rotate") {
@@ -361,7 +362,8 @@ extension FFmpegVideoEncodingSupport {
                parts[0].trimmingCharacters(in: .whitespaces) == "rotate",
                let degrees = Double(parts[1].trimmingCharacters(in: .whitespaces)),
                degrees.isFinite {
-                return Int(degrees.rounded())
+                let normalized = degrees.truncatingRemainder(dividingBy: 360.0)
+                return Int(normalized.rounded())
             }
         }
         return nil

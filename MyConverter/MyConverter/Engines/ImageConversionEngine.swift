@@ -170,7 +170,8 @@ enum ImageConversionError: LocalizedError {
                 || detail.localizedCaseInsensitiveContains("enospc") {
                 return String(localized: "Not enough storage space to save the converted file.")
             }
-            if detail.localizedCaseInsensitiveContains("read-only file system") {
+            if detail.localizedCaseInsensitiveContains("read-only file system")
+                || detail.localizedCaseInsensitiveContains("erofs") {
                 return String(localized: "The selected volume or drive is read-only.")
             }
             if detail.localizedCaseInsensitiveContains("input/output error")

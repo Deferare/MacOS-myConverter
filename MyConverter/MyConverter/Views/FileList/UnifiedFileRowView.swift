@@ -67,6 +67,7 @@ struct UnifiedFileRowView: View, Equatable {
                     estimateConfig: showsEstimatedOutputSize ? estimateConfig : nil,
                     isHovered: isHovered
                 )
+                .equatable()
 
                 UnifiedFileRowOutputSection(
                     kind: kind,

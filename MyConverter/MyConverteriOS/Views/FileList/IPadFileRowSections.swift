@@ -2,7 +2,7 @@
 import SwiftUI
 import UIKit
 
-struct IPadFileRowSourceSection: View {
+struct IPadFileRowSourceSection: View, Equatable {
     let kind: ContentViewModel.MediaKind
     let url: URL
     let completedOutputURL: URL?
@@ -12,6 +12,15 @@ struct IPadFileRowSourceSection: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
     @State private var loadedOutputSizeBytes: Int64?
+
+    static func == (lhs: IPadFileRowSourceSection, rhs: IPadFileRowSourceSection) -> Bool {
+        lhs.kind == rhs.kind &&
+            lhs.url == rhs.url &&
+            lhs.completedOutputURL == rhs.completedOutputURL &&
+            lhs.completedOutputSizeBytes == rhs.completedOutputSizeBytes &&
+            lhs.estimateConfig == rhs.estimateConfig &&
+            lhs.thumbnailProvider === rhs.thumbnailProvider
+    }
 
     private var resolvedOutputSizeBytes: Int64? {
         completedOutputSizeBytes ?? loadedOutputSizeBytes
@@ -143,11 +152,12 @@ struct IPadFileRowOutputSection: View {
 
     private func openContainingFolderInFiles(for outputURL: URL) {
         let folderURL = outputURL.deletingLastPathComponent().standardizedFileURL
-        let fileOrFolderExists = SecurityScopedResourceAccess.withAccess(to: folderURL) {
-            FileManager.default.fileExists(atPath: outputURL.path(percentEncoded: false))
-                || FileManager.default.fileExists(atPath: folderURL.path(percentEncoded: false))
+        let fileExists = SecurityScopedResourceAccess.withAccess(to: folderURL) {
+            SecurityScopedResourceAccess.withAccess(to: outputURL) {
+                FileManager.default.fileExists(atPath: outputURL.path(percentEncoded: false))
+            }
         }
-        guard fileOrFolderExists else {
+        guard fileExists else {
             missingFileAlertPresented = true
             return
         }
@@ -210,6 +220,7 @@ struct IPadThumbnailView: View {
     let size: CGSize
     let cornerRadius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
     @State private var cgImage: CGImage?
 
     private var strokeColor: Color {
@@ -248,11 +259,19 @@ struct IPadThumbnailView: View {
             )
             .strokeBorder(strokeColor, lineWidth: 1)
         )
-        .task(id: "\(url.path(percentEncoded: false))|\(Int(size.width))x\(Int(size.height))") {
-            cgImage = await provider.makeThumbnail(
-                for: url,
-                size: size
-            )
+        .task(id: "\(url.path(percentEncoded: false))|\(Int(size.width))x\(Int(size.height))|\(Int((displayScale * 100).rounded()))") {
+            if let service = provider as? QuickLookThumbnailProviderService {
+                cgImage = await service.makeThumbnail(
+                    for: url,
+                    size: size,
+                    scale: displayScale
+                )
+            } else {
+                cgImage = await provider.makeThumbnail(
+                    for: url,
+                    size: size
+                )
+            }
         }
     }
 

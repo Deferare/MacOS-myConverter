@@ -188,12 +188,19 @@ extension ContentViewModel {
                 at: preparedSource.sourceURL
             )
 
-            let sourcePath = preparedSource.sourceURL.path(percentEncoded: false)
-            guard FileManager.default.fileExists(atPath: sourcePath) else {
-                throw ConversionError.unreadableAsset
+            let sourceURL = preparedSource.sourceURL
+            let sourceIsReadableNonEmpty = await detachedTaskValue(priority: .userInitiated) {
+                let sourcePath = sourceURL.path(percentEncoded: false)
+                guard FileManager.default.fileExists(atPath: sourcePath) else {
+                    return false
+                }
+                if let sizeBytes = FileRowMetadataLoader.fileSizeBytes(for: sourceURL),
+                   sizeBytes <= 0 {
+                    return false
+                }
+                return true
             }
-            if let sizeBytes = FileRowMetadataLoader.fileSizeBytes(for: preparedSource.sourceURL),
-               sizeBytes <= 0 {
+            guard sourceIsReadableNonEmpty else {
                 throw ConversionError.unreadableAsset
             }
 
@@ -385,6 +392,9 @@ extension ContentViewModel {
         if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error) {
             return true
         }
+        if case let OutputPathUtilities.SaveOutputError.outputSaveFailed(_, reason) = error {
+            return isFatalOutputSaveReason(reason)
+        }
         if let conversionError = error as? ConversionError {
             switch conversionError {
             case let .exportFailed(underlying, _):
@@ -393,23 +403,34 @@ extension ContentViewModel {
                 }
                 return false
             case let .outputSaveFailed(_, reason):
-                let lower = reason.lowercased()
-                return lower.contains("no space left")
-                    || lower.contains("out of space")
-                    || lower.contains("enospc")
-                    || lower.contains("not configured")
-                    || lower.contains("volume")
-                    || lower.contains("permission denied")
-                    || lower.contains("operation not permitted")
+                return isFatalOutputSaveReason(reason)
             case let .ffmpegFailed(_, detail):
-                return FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: detail)
+                return FFmpegAttemptErrorClassifier.isFatalEnvironmentError(errorDescription: detail)
             default:
                 return false
             }
         }
         if case let ImageConversionError.ffmpegFailed(_, detail) = error {
-            return FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: detail)
+            return FFmpegAttemptErrorClassifier.isFatalEnvironmentError(errorDescription: detail)
         }
         return false
+    }
+
+    private static func isFatalOutputSaveReason(_ reason: String) -> Bool {
+        if FFmpegAttemptErrorClassifier.isFatalEnvironmentError(errorDescription: reason) {
+            return true
+        }
+        let lower = reason.lowercased()
+        return lower.contains("no space left")
+            || lower.contains("out of space")
+            || lower.contains("enospc")
+            || lower.contains("read-only")
+            || lower.contains("erofs")
+            || lower.contains("not configured")
+            || lower.contains("no such device")
+            || lower.contains("input/output error")
+            || lower.contains("volume")
+            || lower.contains("permission denied")
+            || lower.contains("operation not permitted")
     }
 }

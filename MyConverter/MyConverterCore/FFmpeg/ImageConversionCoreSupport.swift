@@ -564,10 +564,10 @@ enum ImageConversionCoreSupport {
         )
         let bytesPerFrame = Double(geometry.orientedTargetWidth) * Double(geometry.orientedTargetHeight) * 4.0
         let estimatedBufferBytes = Double(frameCount + 2) * bytesPerFrame
-        let workerDivisor = UInt64(max(32, max(1, activeWorkerCount) * 8))
+        let workerDivisor = UInt64(max(12, max(1, activeWorkerCount) * 6))
         let capBytes: UInt64 = isMacOS
-            ? min(256 * 1024 * 1024, physicalMemoryBytes / workerDivisor)
-            : min(64 * 1024 * 1024, physicalMemoryBytes / 64)
+            ? min(1024 * 1024 * 1024, physicalMemoryBytes / workerDivisor)
+            : min(96 * 1024 * 1024, physicalMemoryBytes / 48)
         guard capBytes > 0 else { return false }
         return estimatedBufferBytes <= Double(capBytes)
     }

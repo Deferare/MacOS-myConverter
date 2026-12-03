@@ -35,16 +35,30 @@ extension VideoConversionEngine {
         let tracks: [AVAssetTrack]
         let durationSeconds: Double?
         if let preparedSourceContext {
+            if preparedSourceContext.assetTrackProbe.isDRMProtected {
+                throw ConversionError.drmProtected
+            }
             guard preparedSourceContext.assetTrackProbe.isReadable,
                   preparedSourceContext.assetTrackProbe.hasVideoTrack else {
                 return nil
             }
-            let loadedSummary = try? await loadPlayableAssetSummary(asset)
-            guard let loadedSummary else { return nil }
+            let loadedSummary: (durationSeconds: Double?, tracks: [AVAssetTrack])
+            do {
+                loadedSummary = try await loadPlayableAssetSummary(asset)
+            } catch ConversionError.drmProtected {
+                throw ConversionError.drmProtected
+            } catch {
+                return nil
+            }
             tracks = loadedSummary.tracks
             durationSeconds = inputDurationSeconds ?? loadedSummary.durationSeconds
         } else {
-            guard let loadedSummary = try? await loadPlayableAssetSummary(asset) else {
+            let loadedSummary: (durationSeconds: Double?, tracks: [AVAssetTrack])
+            do {
+                loadedSummary = try await loadPlayableAssetSummary(asset)
+            } catch ConversionError.drmProtected {
+                throw ConversionError.drmProtected
+            } catch {
                 return nil
             }
             tracks = loadedSummary.tracks
@@ -61,12 +75,13 @@ extension VideoConversionEngine {
         try Task.checkCancellation()
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
-        let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate, estimatedDataRate) = try await videoTrack.load(
+        let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate, estimatedDataRate, videoTrackTimeRange) = try await videoTrack.load(
             .naturalSize,
             .preferredTransform,
             .formatDescriptions,
             .nominalFrameRate,
-            .estimatedDataRate
+            .estimatedDataRate,
+            .timeRange
         )
         guard naturalSize.width.isFinite, naturalSize.height.isFinite,
               naturalSize.width > 0, naturalSize.height > 0,
@@ -79,9 +94,17 @@ extension VideoConversionEngine {
         // AVAssetReader/AVAssetWriter so video passes through bit-for-bit while CoreAudio encodes audio.
         let canStreamCopyVideo = canStreamCopyIOSVideo(formatDescriptions, to: outputFileType)
         var loadedAudioFormatDescriptions: [[CMFormatDescription]] = []
+        var loadedAudioTimeRanges: [CMTimeRange?] = []
         loadedAudioFormatDescriptions.reserveCapacity(audioTracks.count)
+        loadedAudioTimeRanges.reserveCapacity(audioTracks.count)
         for audioTrack in audioTracks {
-            loadedAudioFormatDescriptions.append((try? await audioTrack.load(.formatDescriptions)) ?? [])
+            if let (descriptions, timeRange) = try? await audioTrack.load(.formatDescriptions, .timeRange) {
+                loadedAudioFormatDescriptions.append(descriptions)
+                loadedAudioTimeRanges.append(timeRange)
+            } else {
+                loadedAudioFormatDescriptions.append([])
+                loadedAudioTimeRanges.append(nil)
+            }
         }
         let allAudioCanPassthrough = loadedAudioFormatDescriptions.allSatisfy {
             canPassthroughIOSAudio(
@@ -232,12 +255,12 @@ extension VideoConversionEngine {
             ))
         }
 
-        var sessionStartTime = (try? await videoTrack.load(.timeRange).start) ?? .zero
+        var sessionStartTime = videoTrackTimeRange.start
         if !sessionStartTime.isValid || sessionStartTime.isIndefinite || sessionStartTime < .zero {
             sessionStartTime = .zero
         }
-        for audioTrack in audioTracks {
-            if let audioStart = try? await audioTrack.load(.timeRange).start,
+        for audioTimeRange in loadedAudioTimeRanges {
+            if let audioStart = audioTimeRange?.start,
                audioStart.isValid, !audioStart.isIndefinite, audioStart >= .zero,
                audioStart < sessionStartTime {
                 sessionStartTime = audioStart
@@ -313,7 +336,7 @@ extension VideoConversionEngine {
                 let instruction = AVMutableVideoCompositionInstruction()
                 let fullDuration = await resolvedCompositionDuration(
                     asset: asset,
-                    videoTrack: videoTrack,
+                    videoTrackTimeRange: videoTrackTimeRange,
                     fallbackDurationSeconds: durationSeconds
                 )
                 instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
@@ -434,6 +457,7 @@ extension VideoConversionEngine {
 
             progressContinuation.finish()
             await progressConsumer.value
+            try verifyNonEmptyIOSOutput(at: outputURL, preset: "AVAssetWriter(\(videoCodecLabel))")
             PerformanceSignpost.end("VideoEncode", token: token, message: "AVAssetWriter")
             await onProgress(1)
             return outputURL
@@ -496,12 +520,13 @@ extension VideoConversionEngine {
             ? summary.tracks.filter { $0.mediaType == .audio }
             : []
 
-        let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate, estimatedDataRate) = try await videoTrack.load(
+        let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate, estimatedDataRate, videoTrackTimeRange) = try await videoTrack.load(
             .naturalSize,
             .preferredTransform,
             .formatDescriptions,
             .nominalFrameRate,
-            .estimatedDataRate
+            .estimatedDataRate,
+            .timeRange
         )
         guard naturalSize.width.isFinite, naturalSize.height.isFinite,
               naturalSize.width > 0, naturalSize.height > 0,
@@ -575,18 +600,22 @@ extension VideoConversionEngine {
             videoMediaTimeScale: videoMediaTimeScale
         )
 
-        var sessionStartTime = (try? await videoTrack.load(.timeRange).start) ?? .zero
+        var sessionStartTime = videoTrackTimeRange.start
         if !sessionStartTime.isValid || sessionStartTime.isIndefinite || sessionStartTime < .zero {
             sessionStartTime = .zero
         }
         var loadedAudioFormatDescriptions: [[CMFormatDescription]] = []
         loadedAudioFormatDescriptions.reserveCapacity(audioTracks.count)
         for audioTrack in audioTracks {
-            loadedAudioFormatDescriptions.append((try? await audioTrack.load(.formatDescriptions)) ?? [])
-            if let audioStart = try? await audioTrack.load(.timeRange).start,
-               audioStart.isValid, !audioStart.isIndefinite, audioStart >= .zero,
-               audioStart < sessionStartTime {
-                sessionStartTime = audioStart
+            if let (descriptions, audioTimeRange) = try? await audioTrack.load(.formatDescriptions, .timeRange) {
+                loadedAudioFormatDescriptions.append(descriptions)
+                let audioStart = audioTimeRange.start
+                if audioStart.isValid, !audioStart.isIndefinite, audioStart >= .zero,
+                   audioStart < sessionStartTime {
+                    sessionStartTime = audioStart
+                }
+            } else {
+                loadedAudioFormatDescriptions.append([])
             }
         }
 
@@ -627,7 +656,7 @@ extension VideoConversionEngine {
             let instruction = AVMutableVideoCompositionInstruction()
             let fullDuration = await resolvedCompositionDuration(
                 asset: asset,
-                videoTrack: videoTrack,
+                videoTrackTimeRange: videoTrackTimeRange,
                 fallbackDurationSeconds: durationSeconds
             )
             instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
@@ -742,6 +771,7 @@ extension VideoConversionEngine {
 
             progressContinuation.finish()
             await progressConsumer.value
+            try verifyNonEmptyIOSOutput(at: outputURL, preset: "DirectVT(\(codecType.rawValue))")
             PerformanceSignpost.end("VideoEncode", token: token, message: "DirectVT")
             await onProgress(1)
             return outputURL
@@ -759,6 +789,20 @@ extension VideoConversionEngine {
             let nsError = error as NSError
             Self.iosTranscodeLogger.error("iOS DirectVT(\(codecType.rawValue, privacy: .public)) failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(nsError.localizedDescription, privacy: .public)")
             throw ConversionError.exportFailed(underlying: error, preset: "DirectVT(\(codecType.rawValue))")
+        }
+    }
+
+    nonisolated private static func verifyNonEmptyIOSOutput(
+        at outputURL: URL,
+        preset: String
+    ) throws {
+        let outputPath = outputURL.path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: outputPath),
+              let attributes = try? FileManager.default.attributesOfItem(atPath: outputPath),
+              let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+              fileSize > 0 else {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            throw ConversionError.exportFailed(underlying: nil, preset: preset)
         }
     }
 
@@ -1027,8 +1071,15 @@ extension VideoConversionEngine {
             .quickTimeUserDataLocationISO6709
         ]
 
-        let loadedMetadata = (try? await asset.load(.metadata)) ?? []
-        let loadedCreationDate = try? await asset.load(.creationDate)
+        let loadedMetadata: [AVMetadataItem]
+        let loadedCreationDate: AVMetadataItem?
+        if let (metadata, creationDate) = try? await asset.load(.metadata, .creationDate) {
+            loadedMetadata = metadata
+            loadedCreationDate = creationDate
+        } else {
+            loadedMetadata = (try? await asset.load(.metadata)) ?? []
+            loadedCreationDate = try? await asset.load(.creationDate)
+        }
 
         var preserved: [AVMetadataItem] = []
         var seenIdentifiers: Set<AVMetadataIdentifier> = []
@@ -1135,9 +1186,46 @@ extension VideoConversionEngine {
         return CGSize(width: safeW, height: safeH)
     }
 
+    nonisolated private static func anyURLMatchesConcurrently(
+        urls: [URL],
+        maxConcurrency: Int = 6,
+        predicate: @escaping @Sendable (URL) async -> Bool
+    ) async -> Bool {
+        guard !urls.isEmpty else { return false }
+        if urls.count == 1 {
+            return await predicate(urls[0])
+        }
+        let limit = max(1, min(maxConcurrency, urls.count))
+        return await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
+            var nextIndex = 0
+            while nextIndex < limit {
+                let url = urls[nextIndex]
+                nextIndex += 1
+                group.addTask { await predicate(url) }
+            }
+            while let matched = await group.next() {
+                if matched {
+                    group.cancelAll()
+                    return true
+                }
+                if Task.isCancelled {
+                    group.cancelAll()
+                    return false
+                }
+                if nextIndex < urls.count {
+                    let url = urls[nextIndex]
+                    nextIndex += 1
+                    group.addTask { await predicate(url) }
+                }
+            }
+            return false
+        }
+    }
+
     nonisolated static func anyVideoExceeds4K(urls: [URL]) async -> Bool {
         let runtime = ffmpegRuntime()
-        for url in urls {
+        return await anyURLMatchesConcurrently(urls: urls) { url in
+            if Task.isCancelled { return false }
             let didStartAccess = url.startAccessingSecurityScopedResource()
             defer {
                 if didStartAccess {
@@ -1150,10 +1238,7 @@ extension VideoConversionEngine {
                 let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
                 let width = Int(oriented.width.rounded())
                 let height = Int(oriented.height.rounded())
-                if max(width, height) > 3840 || min(width, height) > 2160 {
-                    return true
-                }
-                continue
+                return max(width, height) > 3840 || min(width, height) > 2160
             }
             if let runtime,
                let metadata = await probeSourceStreamMetadata(runtime: runtime, inputURL: url),
@@ -1161,8 +1246,8 @@ extension VideoConversionEngine {
                max(oriented.width, oriented.height) > 3840 || min(oriented.width, oriented.height) > 2160 {
                 return true
             }
+            return false
         }
-        return false
     }
 
     nonisolated static func supportsIOSHardwareProResEncoding() -> Bool {
@@ -1182,7 +1267,8 @@ extension VideoConversionEngine {
         let allowsAutoVideoCopy = outputSettings.allowsAutoVideoStreamCopy
         let runtime = ffmpegRuntime()
 
-        for url in urls {
+        return await anyURLMatchesConcurrently(urls: urls) { url in
+            if Task.isCancelled { return false }
             let didStartAccess = url.startAccessingSecurityScopedResource()
             defer {
                 if didStartAccess {
@@ -1199,7 +1285,7 @@ extension VideoConversionEngine {
                ) {
                 // Auto lossless video stream copy does not invoke the hardware encoder.
                 if let outputFileType, allowsAutoVideoCopy, canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
-                    continue
+                    return false
                 }
 
                 let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
@@ -1208,7 +1294,7 @@ extension VideoConversionEngine {
 
                 // Only probe VideoToolbox when the source actually exceeds 4K UHD.
                 guard max(width, height) > 3840 || min(width, height) > 2160 else {
-                    continue
+                    return false
                 }
 
                 let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
@@ -1219,7 +1305,7 @@ extension VideoConversionEngine {
 
                 let videoCodecType: AVVideoCodecType
                 if outputSettings.containerFormat.usesGIFPalettePipeline {
-                    guard sourceIsHDR else { continue }
+                    guard sourceIsHDR else { return false }
                     videoCodecType = .h264
                 } else if let outputFileType {
                     let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
@@ -1229,7 +1315,7 @@ extension VideoConversionEngine {
                         sourceIsTenBitOrHDR: sourceIsTenBitOrHDR,
                         preferModernHEVC: sourceCodecTier != .h264OrLegacy || max(width, height) > 1920
                     ), resolved == .h264 || resolved == .hevc else {
-                        continue
+                        return false
                     }
                     videoCodecType = resolved
                 } else if sourceIsAV1 {
@@ -1237,33 +1323,30 @@ extension VideoConversionEngine {
                     let prefersH264 = outputSettings.videoCodecCandidates.first?.lowercased() == "h264_videotoolbox"
                     videoCodecType = prefersH264 ? .h264 : .hevc
                 } else {
-                    continue
+                    return false
                 }
 
                 let preservesTenBit = sourceIsTenBitOrHDR && videoCodecType == .hevc
                 let effectiveFPS = outputSettings.frameRate.flatMap { $0 > 0 ? Double($0) : nil } ?? (nominalFrameRate > 0 ? Double(nominalFrameRate) : 30.0)
-                if !supportsIOSHardwareEncoding(
+                return !supportsIOSHardwareEncoding(
                     width: width,
                     height: height,
                     fps: effectiveFPS,
                     codecType: videoCodecType,
                     tenBit: preservesTenBit
-                ) {
-                    return true
-                }
-                continue
+                )
             }
 
             // Fallback for non-AVFoundation containers (e.g. MKV/WebM) using FFmpeg metadata.
             guard let runtime,
                   let metadata = await probeSourceStreamMetadata(runtime: runtime, inputURL: url),
                   let oriented = metadata.orientedDimensions else {
-                continue
+                return false
             }
             let width = max(2, (oriented.width / 2) * 2)
             let height = max(2, (oriented.height / 2) * 2)
             guard max(width, height) > 3840 || min(width, height) > 2160 else {
-                continue
+                return false
             }
             let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
                 preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
@@ -1272,7 +1355,7 @@ extension VideoConversionEngine {
             )
             if allowsAutoVideoCopy,
                FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: metadata.videoCodec, toMuxer: resolvedMuxer) {
-                continue
+                return false
             }
             let sourceIsTenBitOrHDR = metadata.isHDR || metadata.isTenBit
             let videoCodecType: AVVideoCodecType
@@ -1282,10 +1365,10 @@ extension VideoConversionEngine {
                 } else if firstCandidate == "hevc_videotoolbox" {
                     videoCodecType = .hevc
                 } else {
-                    continue
+                    return false
                 }
             } else if outputSettings.containerFormat.usesGIFPalettePipeline {
-                guard metadata.isHDR else { continue }
+                guard metadata.isHDR else { return false }
                 videoCodecType = .h264
             } else if let outputFileType {
                 let codecTier = FFmpegVideoEncodingSupport.SourceVideoCodecTier.fromFFmpegCodecName(metadata.videoCodec) ?? .h264OrLegacy
@@ -1295,25 +1378,22 @@ extension VideoConversionEngine {
                     sourceIsTenBitOrHDR: sourceIsTenBitOrHDR,
                     preferModernHEVC: codecTier != .h264OrLegacy || max(width, height) > 1920
                 ), resolved == .h264 || resolved == .hevc else {
-                    continue
+                    return false
                 }
                 videoCodecType = resolved
             } else {
-                continue
+                return false
             }
             let preservesTenBit = sourceIsTenBitOrHDR && videoCodecType == .hevc
             let effectiveFPS = outputSettings.frameRate.flatMap { $0 > 0 ? Double($0) : nil } ?? metadata.frameRate ?? 30.0
-            if !supportsIOSHardwareEncoding(
+            return !supportsIOSHardwareEncoding(
                 width: width,
                 height: height,
                 fps: effectiveFPS,
                 codecType: videoCodecType,
                 tenBit: preservesTenBit
-            ) {
-                return true
-            }
+            )
         }
-        return false
     }
 
     nonisolated private static func supportsIOSHardwareEncoding(
@@ -1401,7 +1481,7 @@ extension VideoConversionEngine {
 
     nonisolated private static func resolvedCompositionDuration(
         asset: AVURLAsset,
-        videoTrack: AVAssetTrack,
+        videoTrackTimeRange: CMTimeRange,
         fallbackDurationSeconds: Double?
     ) async -> CMTime {
         let assetDuration = try? await asset.load(.duration)
@@ -1414,15 +1494,13 @@ extension VideoConversionEngine {
             }
             return assetDuration
         }()
-        let trackTimeRange = try? await videoTrack.load(.timeRange)
         let trackEnd: CMTime? = {
-            guard let trackTimeRange,
-                  trackTimeRange.isValid,
-                  !trackTimeRange.isIndefinite,
-                  trackTimeRange.end > .zero else {
+            guard videoTrackTimeRange.isValid,
+                  !videoTrackTimeRange.isIndefinite,
+                  videoTrackTimeRange.end > .zero else {
                 return nil
             }
-            return trackTimeRange.end
+            return videoTrackTimeRange.end
         }()
         if let validAssetDuration, let trackEnd {
             return max(validAssetDuration, trackEnd)

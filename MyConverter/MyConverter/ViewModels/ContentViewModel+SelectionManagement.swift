@@ -7,7 +7,7 @@ extension ConverterTab {
 }
 
 extension ContentViewModel {
-    private static let selectionAnalysisDebounceDelay: Duration = .milliseconds(200)
+    private static let selectionAnalysisDebounceDelay: Duration = .milliseconds(120)
 
     func cancelTask(_ task: inout Task<Void, Never>?) {
         task?.cancel()

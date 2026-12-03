@@ -305,7 +305,7 @@ final class ShareViewController: UIViewController {
         let resourceValues = try? sourceURL.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         let isPackage = resourceValues?.isPackage == true
         let isDirectory = (resourceValues?.isDirectory ?? sourceURL.hasDirectoryPath) && !isPackage
-        let prefix = String(format: "%03d_", index)
+        let prefix = String(format: "%06d_", index)
 
         if isDirectory {
             let folderSource: String
@@ -327,10 +327,12 @@ final class ShareViewController: UIViewController {
             return batchDirectory.appending(path: "\(prefix)\(boundedFolder)", directoryHint: .isDirectory)
         }
 
-        let rawExt = sourceURL.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ext = rawExt.isEmpty
-            ? (UTType(typeIdentifier)?.preferredFilenameExtension ?? "bin")
-            : rawExt
+        let rawExt = sourceURL.pathExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing("/", with: "_")
+            .replacing(":", with: "_")
+        let fallbackExt = UTType(typeIdentifier)?.preferredFilenameExtension ?? "bin"
+        let ext = (rawExt.isEmpty || rawExt.utf8.count > 32) ? fallbackExt : rawExt
         let stemSource: String
         if let rawSuggested = suggestedName?.trimmingCharacters(in: .whitespacesAndNewlines),
            !rawSuggested.isEmpty {

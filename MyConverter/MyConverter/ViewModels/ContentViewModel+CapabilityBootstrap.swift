@@ -19,29 +19,30 @@ extension ContentViewModel {
             return
         }
 
+        let kindsToWarm = capabilityWarmState.mergeInFlightKinds(pendingKinds)
         cancelTask(&taskState.capabilityBootstrapTask)
         PerformanceSignpost.event(
             "CapabilityBootstrapSchedule",
-            message: pendingKindsDescription(for: pendingKinds)
+            message: pendingKindsDescription(for: kindsToWarm)
         )
 
         let runtimeProvider = services.ffmpegRuntimeProvider
         taskState.capabilityBootstrapTask = Task { [weak self] in
             guard let self else { return }
             let warmed = await warmDefaultCapabilities(
-                for: pendingKinds,
+                for: kindsToWarm,
                 runtimeProvider: runtimeProvider
             )
 
             guard !Task.isCancelled else { return }
             applyWarmedDefaultCapabilitiesIfNeeded(warmed)
             capabilityWarmState.markWarmed(
-                pendingKinds,
+                kindsToWarm,
                 ffmpegRuntimeIdentity: resolvedFFmpegRuntimeIdentity
             )
             PerformanceSignpost.event(
                 "CapabilityBootstrapApply",
-                message: pendingKindsDescription(for: pendingKinds)
+                message: pendingKindsDescription(for: kindsToWarm)
             )
             taskState.capabilityBootstrapTask = nil
         }

@@ -252,7 +252,7 @@ extension FFmpegParsingSupport {
         }
 
         #if os(macOS)
-        let maxConcurrency = min(6, max(2, ProcessInfo.processInfo.activeProcessorCount))
+        let maxConcurrency = min(12, max(2, ProcessInfo.processInfo.activeProcessorCount))
         if runtime is ProcessFFmpegRuntime, candidates.count > 1, maxConcurrency > 1 {
             let results = LockedMuxerExtensionMap()
             let semaphore = DispatchSemaphore(value: maxConcurrency)

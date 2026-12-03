@@ -233,8 +233,10 @@ final class ContentViewModel {
         self.init(services: .makeDefault())
     }
 
-    isolated deinit {
+    func flushPendingSettingsSaves() {
         if taskState.pendingVideoSettingsSaveTask != nil {
+            taskState.pendingVideoSettingsSaveTask?.cancel()
+            taskState.pendingVideoSettingsSaveTask = nil
             SourceSettingsStore.flushSync(
                 settingsBySourceID: settingsState.videoSettingsBySourceID,
                 mapToPersisted: PersistedVideoConversionSettings.init(from:),
@@ -242,6 +244,8 @@ final class ContentViewModel {
             )
         }
         if taskState.pendingImageSettingsSaveTask != nil {
+            taskState.pendingImageSettingsSaveTask?.cancel()
+            taskState.pendingImageSettingsSaveTask = nil
             SourceSettingsStore.flushSync(
                 settingsBySourceID: settingsState.imageSettingsBySourceID,
                 mapToPersisted: PersistedImageConversionSettings.init(from:),
@@ -249,12 +253,18 @@ final class ContentViewModel {
             )
         }
         if taskState.pendingAudioSettingsSaveTask != nil {
+            taskState.pendingAudioSettingsSaveTask?.cancel()
+            taskState.pendingAudioSettingsSaveTask = nil
             SourceSettingsStore.flushSync(
                 settingsBySourceID: settingsState.audioSettingsBySourceID,
                 mapToPersisted: PersistedAudioConversionSettings.init(from:),
                 storageKey: settingsState.audioStorageKey
             )
         }
+    }
+
+    isolated deinit {
+        flushPendingSettingsSaves()
         taskState.cancelAll()
         if let stagedLease = selectionPreparationState.preparedSingleVideoSelection?.preparedSourceContext.stagedInputLease {
             FFmpegStagingSupport.releaseLease(stagedLease)

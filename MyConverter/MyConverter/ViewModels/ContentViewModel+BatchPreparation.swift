@@ -4,9 +4,9 @@ import Foundation
 extension ContentViewModel {
     nonisolated private static var maxConcurrentPreparationTasks: Int {
         #if os(macOS)
-        min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
+        min(max(4, ProcessInfo.processInfo.activeProcessorCount), 16)
         #else
-        4
+        min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
         #endif
     }
 
@@ -246,7 +246,7 @@ extension ContentViewModel {
 
             var stagedInputLease: FFmpegStagingSupport.StagedInputLease?
             if !assetTrackProbe.isReadable, VideoConversionEngine.ffmpegRuntime(using: runtimeProvider) != nil {
-                stagedInputLease = try? FFmpegStagingSupport.acquireLease(
+                stagedInputLease = try? await FFmpegStagingSupport.acquireLeaseAsync(
                     for: sourceURL,
                     makeError: { code, message in
                         ConversionError.ffmpegFailed(code, message)

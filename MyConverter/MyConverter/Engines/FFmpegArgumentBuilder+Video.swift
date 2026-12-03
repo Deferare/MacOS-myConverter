@@ -111,6 +111,7 @@ extension FFmpegArgumentBuilder {
             "-progress", "pipe:1",
             "-nostats"
         ]
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         switch resolvedHardwareDecodeMode {
         case .zeroCopy:
@@ -478,6 +479,7 @@ extension FFmpegArgumentBuilder {
             ?? "palettegen=stats_mode=diff"
 
         var args = makeBaseArguments(inputURL: inputURL, useHardwareDecode: useHardwareDecode)
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         args.append(contentsOf: [
             "-map", "0:V:0",
@@ -514,6 +516,7 @@ extension FFmpegArgumentBuilder {
         args.append(contentsOf: [
             "-i", paletteURL.path(percentEncoded: false)
         ])
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         args.append(contentsOf: [
             "-an",
@@ -576,6 +579,7 @@ extension FFmpegArgumentBuilder {
         let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 
         var args = makeBaseArguments(inputURL: inputURL, useHardwareDecode: useHardwareDecode)
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         args.append(contentsOf: [
             "-an",

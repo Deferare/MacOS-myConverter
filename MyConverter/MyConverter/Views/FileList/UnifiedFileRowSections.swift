@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-struct UnifiedFileRowSourceSection: View {
+struct UnifiedFileRowSourceSection: View, Equatable {
     let kind: ContentViewModel.MediaKind
     let sourceURL: URL
     let completedOutputURL: URL?
@@ -11,6 +11,15 @@ struct UnifiedFileRowSourceSection: View {
 
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
     @State private var loadedOutputSizeBytes: Int64?
+
+    static func == (lhs: UnifiedFileRowSourceSection, rhs: UnifiedFileRowSourceSection) -> Bool {
+        lhs.kind == rhs.kind &&
+            lhs.sourceURL == rhs.sourceURL &&
+            lhs.completedOutputURL == rhs.completedOutputURL &&
+            lhs.completedOutputSizeBytes == rhs.completedOutputSizeBytes &&
+            lhs.estimateConfig == rhs.estimateConfig &&
+            lhs.isHovered == rhs.isHovered
+    }
 
     private var resolvedOutputSizeBytes: Int64? {
         completedOutputSizeBytes ?? loadedOutputSizeBytes

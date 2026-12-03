@@ -120,7 +120,8 @@ extension ContentViewModelSupport {
     }
 
     nonisolated static func clampedProgress(_ rawProgress: Double) -> Double {
-        min(max(rawProgress, 0), 1)
+        guard rawProgress.isFinite else { return 0 }
+        return min(max(rawProgress, 0), 1)
     }
 }
 

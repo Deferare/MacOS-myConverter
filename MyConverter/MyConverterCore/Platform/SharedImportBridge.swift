@@ -34,7 +34,7 @@ nonisolated enum SharedImportBridge {
     }
 
     static func stripOrderingPrefix(from filename: String) -> String {
-        let orderingPrefixPattern = /^\d{3}_(?=.+)/
+        let orderingPrefixPattern = /^\d{3,6}_(?=.+)/
         guard let match = filename.firstMatch(of: orderingPrefixPattern) else {
             return filename
         }

@@ -1,6 +1,15 @@
+import Darwin
 import Foundation
 
 extension OutputPathUtilities {
+    nonisolated static func pathEntryExists(atPath path: String) -> Bool {
+        if FileManager.default.fileExists(atPath: path) {
+            return true
+        }
+        var statInfo = stat()
+        return lstat(path, &statInfo) == 0
+    }
+
     struct ReservedOutputAllocator {
         private let outputDirectory: URL
         private let isCaseSensitive: Bool
@@ -42,6 +51,15 @@ extension OutputPathUtilities {
                 checksDirectoryContents: true,
                 isCaseSensitive: isCaseSensitive
             )
+        }
+
+        nonisolated
+        mutating func markOccupied(_ url: URL) {
+            let canonicalPath = Self.canonicalPathKey(
+                for: url,
+                isCaseSensitive: isCaseSensitive
+            )
+            reservedPaths.insert(canonicalPath)
         }
 
         nonisolated
@@ -90,7 +108,8 @@ extension OutputPathUtilities {
                 return false
             }
 
-            if checksDirectoryContents && FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
+            if checksDirectoryContents
+                && OutputPathUtilities.pathEntryExists(atPath: candidate.path(percentEncoded: false)) {
                 reservedPaths.insert(canonicalPath)
                 return false
             }
@@ -179,7 +198,7 @@ extension OutputPathUtilities {
     nonisolated static func uniqueNonCollidingDestinationURL(
         for destinationURL: URL
     ) -> URL {
-        guard FileManager.default.fileExists(atPath: destinationURL.path(percentEncoded: false)) else {
+        guard pathEntryExists(atPath: destinationURL.path(percentEncoded: false)) else {
             return destinationURL
         }
 

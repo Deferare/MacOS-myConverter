@@ -95,7 +95,12 @@ nonisolated enum FileRowMetadataLoader {
         }
     }
 
-    private static let cache = Mutex(BoundedKeyedCache<SourceMetadata>(maxEntries: 512))
+    private struct CacheState: Sendable {
+        var cache = BoundedKeyedCache<SourceMetadata>(maxEntries: 512)
+        var inFlight: [String: InFlightContinuation<SourceMetadata>] = [:]
+    }
+
+    private static let cacheState = Mutex(CacheState())
 
     static func fileSizeBytes(for url: URL) -> Int64? {
         SecurityScopedResourceAccess.withAccess(to: url) {
@@ -122,16 +127,18 @@ nonisolated enum FileRowMetadataLoader {
         let cacheKey = SecurityScopedResourceAccess.withAccess(to: url) {
             OutputPathUtilities.fileFingerprint(for: url)
         }
-        if let cached = cache.withLock({ $0[cacheKey] }) {
-            return cached
-        }
-
-        let metadata = await Task.detached(priority: .utility) {
-            await extractMetadata(for: url)
-        }.value
-
-        cache.withLock { $0[cacheKey] = metadata }
-        return metadata
+        return await InFlightOperationSupport.loadCachedAsyncValue(
+            using: cacheState,
+            cachedValue: { $0.cache[cacheKey] },
+            existingInFlight: { $0.inFlight[cacheKey] },
+            storeInFlight: { $0.inFlight[cacheKey] = $1 },
+            build: {
+                await Task.detached(priority: .userInitiated) {
+                    await extractMetadata(for: url)
+                }.value
+            },
+            storeCachedValue: { $0.cache[cacheKey] = $1 }
+        )
     }
 
     private static func extractMetadata(for url: URL) async -> SourceMetadata {
@@ -186,15 +193,26 @@ nonisolated enum FileRowMetadataLoader {
         var audioIsFloatPCM: Bool?
         var attachedPictureBytes: Int64?
 
-        if let duration = try? await asset.load(.duration) {
+        let loadedTracks: [AVAssetTrack]?
+        if let (duration, tracks) = try? await asset.load(.duration, .tracks) {
             let seconds = CMTimeGetSeconds(duration)
             if seconds.isFinite, seconds > 0 {
                 durationSeconds = seconds
             }
             durationText = FileRowMetadataFormatter.formatDuration(seconds)
+            loadedTracks = tracks
+        } else {
+            if let duration = try? await asset.load(.duration) {
+                let seconds = CMTimeGetSeconds(duration)
+                if seconds.isFinite, seconds > 0 {
+                    durationSeconds = seconds
+                }
+                durationText = FileRowMetadataFormatter.formatDuration(seconds)
+            }
+            loadedTracks = try? await asset.load(.tracks)
         }
 
-        let loadedVideoTracks = try? await asset.loadTracks(withMediaType: .video)
+        let loadedVideoTracks = loadedTracks?.filter { $0.mediaType == .video }
         if let videoTrack = loadedVideoTracks?.first,
            let (naturalSize, transform, fps, dataRate, formatDescriptions) = try? await videoTrack.load(
                .naturalSize,
@@ -232,7 +250,7 @@ nonisolated enum FileRowMetadataLoader {
             }
         }
 
-        if let loadedAudioTracks = try? await asset.loadTracks(withMediaType: .audio) {
+        if let loadedAudioTracks = loadedTracks?.filter({ $0.mediaType == .audio }) {
             if durationSeconds != nil || !(loadedVideoTracks?.isEmpty ?? true) || !loadedAudioTracks.isEmpty {
                 hasAudioTrack = !loadedAudioTracks.isEmpty
                 audioTrackCount = loadedAudioTracks.count
@@ -501,8 +519,8 @@ nonisolated enum FileRowMetadataLoader {
         let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options as CFDictionary) as? [CFString: Any],
-              let pixelWidth = properties[kCGImagePropertyPixelWidth] as? Int,
-              let pixelHeight = properties[kCGImagePropertyPixelHeight] as? Int,
+              let pixelWidth = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let pixelHeight = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
               pixelWidth > 0,
               pixelHeight > 0 else {
             return nil

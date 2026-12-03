@@ -382,25 +382,27 @@ extension VideoConversionEngine {
         sampleRate: Double,
         channelCount: Int
     ) -> Int {
+        let safeSampleRate = (sampleRate.isFinite && sampleRate > 0) ? min(sampleRate, 1_000_000) : 48_000
+        let safeChannels = max(1, min(channelCount, 8))
         var inDesc = AudioStreamBasicDescription(
-            mSampleRate: sampleRate,
+            mSampleRate: safeSampleRate,
             mFormatID: kAudioFormatLinearPCM,
             mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
-            mBytesPerPacket: UInt32(4 * channelCount),
+            mBytesPerPacket: UInt32(4 * safeChannels),
             mFramesPerPacket: 1,
-            mBytesPerFrame: UInt32(4 * channelCount),
-            mChannelsPerFrame: UInt32(channelCount),
+            mBytesPerFrame: UInt32(4 * safeChannels),
+            mChannelsPerFrame: UInt32(safeChannels),
             mBitsPerChannel: 32,
             mReserved: 0
         )
         var outDesc = AudioStreamBasicDescription(
-            mSampleRate: sampleRate,
+            mSampleRate: safeSampleRate,
             mFormatID: kAudioFormatMPEG4AAC,
             mFormatFlags: 0,
             mBytesPerPacket: 0,
             mFramesPerPacket: 1024,
             mBytesPerFrame: 0,
-            mChannelsPerFrame: UInt32(channelCount),
+            mChannelsPerFrame: UInt32(safeChannels),
             mBitsPerChannel: 0,
             mReserved: 0
         )
@@ -450,7 +452,6 @@ extension VideoConversionEngine {
         }
 
         // Conservative CoreAudio fallback ceilings per (sampleRate, channels).
-        let safeSampleRate = (sampleRate.isFinite && sampleRate > 0) ? min(sampleRate, 1_000_000) : 48_000
         let maxPerChannelBps: Int
         switch Int(safeSampleRate.rounded()) {
         case ...8_000: maxPerChannelBps = 24_000
@@ -458,9 +459,9 @@ extension VideoConversionEngine {
         case ...16_000: maxPerChannelBps = 48_000
         case ...24_000: maxPerChannelBps = 64_000
         case ...32_000: maxPerChannelBps = 96_000
-        default: maxPerChannelBps = channelCount <= 1 ? 256_000 : 160_000
+        default: maxPerChannelBps = safeChannels <= 1 ? 256_000 : 160_000
         }
-        let maxTotalBps = max(24_000, maxPerChannelBps * channelCount)
+        let maxTotalBps = max(24_000, maxPerChannelBps * safeChannels)
         return min(max(requestedBps, 8_000), maxTotalBps)
     }
 
@@ -468,6 +469,7 @@ extension VideoConversionEngine {
         for formatID: AudioFormatID,
         channelCount: Int
     ) -> Set<AudioChannelLayoutTag> {
+        let safeChannels = max(1, min(channelCount, 8))
         var asbd = AudioStreamBasicDescription(
             mSampleRate: 48_000,
             mFormatID: formatID,
@@ -475,7 +477,7 @@ extension VideoConversionEngine {
             mBytesPerPacket: 0,
             mFramesPerPacket: 0,
             mBytesPerFrame: 0,
-            mChannelsPerFrame: UInt32(channelCount),
+            mChannelsPerFrame: UInt32(safeChannels),
             mBitsPerChannel: 0,
             mReserved: 0
         )

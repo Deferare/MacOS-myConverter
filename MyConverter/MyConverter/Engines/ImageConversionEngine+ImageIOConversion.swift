@@ -134,6 +134,7 @@ extension ImageConversionEngine {
                 didReRender: didReRender
             )
             if let quality = outputSettings.compressionQuality,
+               quality.isFinite,
                outputSettings.containerFormat.supportsCompressionQuality {
                 destinationProperties[kCGImageDestinationLossyCompressionQuality] = max(0, min(quality, 1))
             }
@@ -157,6 +158,7 @@ extension ImageConversionEngine {
                 didResize: didResize
             )
             guard CGImageDestinationFinalize(destination) else {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
                 throw ImageConversionError.encodingFailed
             }
             let outputPath = outputURL.path(percentEncoded: false)

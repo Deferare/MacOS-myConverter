@@ -53,12 +53,18 @@ enum FFmpegExecutionBudget {
         processorCount: Int = ProcessInfo.processInfo.activeProcessorCount
     ) -> Int? {
         guard activeWorkers > 1 else { return nil }
-        return max(1, processorCount / activeWorkers)
+        // Ceiling division avoids leaving fractional cores idle during multi-worker batches.
+        return max(1, (processorCount + activeWorkers - 1) / activeWorkers)
     }
 
     nonisolated static var threadArguments: [String] {
         guard let threads = preferredThreadCount, threads > 0 else { return [] }
         return ["-threads", "\(threads)"]
+    }
+
+    nonisolated static var filterThreadArguments: [String] {
+        let threads = (preferredThreadCount ?? 0) > 0 ? preferredThreadCount! : 0
+        return ["-filter_threads", "\(threads)", "-filter_complex_threads", "\(threads)"]
     }
 
     nonisolated static func svtAV1Params(

@@ -21,7 +21,9 @@ extension ImageConversionEngine {
         shouldPreserveAnimation: Bool = false
     ) {
         let formatID = outputSettings.containerFormat.normalizedID
-        let qualityPercent = Int(((outputSettings.compressionQuality ?? 1.0) * 100).rounded())
+        let rawQuality = outputSettings.compressionQuality ?? 1.0
+        let safeQuality = rawQuality.isFinite ? min(max(rawQuality, 0), 1) : 1.0
+        let qualityPercent = Int((safeQuality * 100).rounded())
 
         if formatID == "public.png" {
             if let compressionLevel = outputSettings.pngCompressionLevel {
@@ -79,7 +81,7 @@ extension ImageConversionEngine {
                 } else {
                     args.append(contentsOf: ["-crf", "\(ImageQualityOption.ffmpegCRF(fromPercent: qualityPercent))"])
                     if selectedCodec == "libaom-av1" {
-                        args.append(contentsOf: ["-b:v", "0", "-cpu-used", "4"])
+                        args.append(contentsOf: ["-b:v", "0", "-cpu-used", "4", "-row-mt", "1"])
                         if !shouldPreserveAnimation {
                             args.append(contentsOf: ["-still-picture", "1"])
                         }
@@ -88,7 +90,7 @@ extension ImageConversionEngine {
                     }
                 }
             } else if selectedCodec == "libaom-av1" {
-                args.append(contentsOf: ["-cpu-used", "4"])
+                args.append(contentsOf: ["-cpu-used", "4", "-row-mt", "1"])
                 if !shouldPreserveAnimation {
                     args.append(contentsOf: ["-still-picture", "1"])
                 }
@@ -122,7 +124,7 @@ extension ImageConversionEngine {
     }
 
     nonisolated static func reportProgress(_ progress: Double, onProgress: @escaping ProgressHandler) async {
-        let clamped = min(max(progress, 0), 1)
+        let clamped = progress.isFinite ? min(max(progress, 0), 1) : 0
         await onProgress(clamped)
     }
 }
@@ -154,16 +156,49 @@ extension ImageConversionEngine {
     }
 
     nonisolated private static func buildFFmpegIntrospection(using runtime: any FFmpegRuntime) throws -> FFmpegIntrospection {
-        let encodersOutput = try FFmpegParsingSupport.runCommandOutput(
+        let encodersOutput: String
+        let muxersOutput: String
+        #if os(macOS)
+        let group = DispatchGroup()
+        nonisolated(unsafe) var encodersResult: Result<String, Error> = .failure(ImageConversionError.ffmpegFailed(-1, "Missing encoders output"))
+        nonisolated(unsafe) var muxersResult: Result<String, Error> = .failure(ImageConversionError.ffmpegFailed(-1, "Missing muxers output"))
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { group.leave() }
+            encodersResult = Result {
+                try FFmpegParsingSupport.runCommandOutput(
+                    runtime: runtime,
+                    arguments: ["-hide_banner", "-encoders"],
+                    makeError: ImageConversionError.ffmpegFailed
+                )
+            }
+        }
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { group.leave() }
+            muxersResult = Result {
+                try FFmpegParsingSupport.runCommandOutput(
+                    runtime: runtime,
+                    arguments: ["-hide_banner", "-muxers"],
+                    makeError: ImageConversionError.ffmpegFailed
+                )
+            }
+        }
+        group.wait()
+        encodersOutput = try encodersResult.get()
+        muxersOutput = try muxersResult.get()
+        #else
+        encodersOutput = try FFmpegParsingSupport.runCommandOutput(
             runtime: runtime,
             arguments: ["-hide_banner", "-encoders"],
             makeError: ImageConversionError.ffmpegFailed
         )
-        let muxersOutput = try FFmpegParsingSupport.runCommandOutput(
+        muxersOutput = try FFmpegParsingSupport.runCommandOutput(
             runtime: runtime,
             arguments: ["-hide_banner", "-muxers"],
             makeError: ImageConversionError.ffmpegFailed
         )
+        #endif
 
         let encoders = FFmpegParsingSupport.parseEncoders(from: encodersOutput, mediaFlag: "V")
         let muxerDescriptors = FFmpegParsingSupport.parseMuxerDescriptors(
