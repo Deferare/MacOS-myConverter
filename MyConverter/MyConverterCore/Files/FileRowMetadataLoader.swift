@@ -138,6 +138,12 @@ nonisolated enum FileRowMetadataLoader {
                     await extractMetadata(for: url)
                 }.value
             },
+            shouldCache: {
+                $0.pixelWidth != nil
+                    || $0.durationSeconds != nil
+                    || $0.videoCodec != nil
+                    || $0.audioCodec != nil
+            },
             storeCachedValue: { $0.cache[cacheKey] = $1 }
         )
     }

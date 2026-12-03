@@ -97,13 +97,33 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "libvpx-vp9",
                 preset: .high
-            ) == ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
+            ) == ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "libvpx-vp9",
+                preset: .best,
+                sourceMetadata: FFmpegSourceStreamMetadata(videoCodec: "hevc", width: 3840, height: 2160)
+            ) == ["-b:v", "0", "-crf", "18", "-row-mt", "1", "-tile-columns", "3", "-tile-rows", "1", "-cpu-used", "1"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "libvpx",
+                preset: .high
+            ) == ["-crf", "8", "-b:v", "8M", "-slices", "4"]
         )
         #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "libvpx-vp9",
                 preserveTenBitHDR: false
-            ) == ["-row-mt", "1", "-cpu-used", "2"]
+            ) == ["-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libvpx-vp9",
+                preserveTenBitHDR: false,
+                targetResolution: (width: 3840, height: 2160)
+            ) == ["-row-mt", "1", "-tile-columns", "3", "-tile-rows", "1", "-cpu-used", "2"]
         )
         #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
@@ -599,7 +619,14 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "libaom-av1",
                 preserveTenBitHDR: false
-            ) == ["-cpu-used", "4", "-row-mt", "1"]
+            ) == ["-cpu-used", "4", "-row-mt", "1", "-tiles", "2x2"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libaom-av1",
+                preserveTenBitHDR: false,
+                targetResolution: (width: 3840, height: 2160)
+            ) == ["-cpu-used", "4", "-row-mt", "1", "-tiles", "4x2"]
         )
 
         #expect(HardwareCapabilitySupport.estimatedVideoMediaEngineCount(cpuBrandString: "Apple M4", isAppleSilicon: true) == 1)

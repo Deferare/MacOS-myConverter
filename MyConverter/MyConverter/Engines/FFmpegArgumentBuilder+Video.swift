@@ -397,7 +397,9 @@ extension FFmpegArgumentBuilder {
             args.append(
                 contentsOf: FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                     forVideoCodec: videoCodec,
-                    preserveTenBitHDR: preservesTenBit
+                    preserveTenBitHDR: preservesTenBit,
+                    targetResolution: settings.resolution,
+                    sourceMetadata: sourceMetadata
                 )
             )
         } else {

@@ -140,8 +140,9 @@ extension ContentViewModel.MediaKind {
 
         #if os(iOS)
         let percent = Int((min(max(aggregatedProgress, 0), 1) * 100).rounded())
+        let displayIndex = min(max(currentBatchIndex(in: viewModel), 1), totalCount)
         let subtitle = totalCount > 1
-            ? String(localized: "File \(min(max(index + 1, 1), totalCount))/\(totalCount) · \(percent)%")
+            ? String(localized: "File \(displayIndex)/\(totalCount) · \(percent)%")
             : "\(percent)%"
         if let session = viewModel.taskState.activeBackgroundSessionsByKind[self] {
             session.updateProgress(aggregatedProgress, subtitle: subtitle)

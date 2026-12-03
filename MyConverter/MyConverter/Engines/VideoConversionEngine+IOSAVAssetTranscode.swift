@@ -95,15 +95,20 @@ extension VideoConversionEngine {
         let canStreamCopyVideo = canStreamCopyIOSVideo(formatDescriptions, to: outputFileType)
         var loadedAudioFormatDescriptions: [[CMFormatDescription]] = []
         var loadedAudioTimeRanges: [CMTimeRange?] = []
+        var loadedAudioBitRatesBps: [Double?] = []
         loadedAudioFormatDescriptions.reserveCapacity(audioTracks.count)
         loadedAudioTimeRanges.reserveCapacity(audioTracks.count)
+        loadedAudioBitRatesBps.reserveCapacity(audioTracks.count)
         for audioTrack in audioTracks {
-            if let (descriptions, timeRange) = try? await audioTrack.load(.formatDescriptions, .timeRange) {
+            if let (descriptions, timeRange, dataRate) = try? await audioTrack.load(.formatDescriptions, .timeRange, .estimatedDataRate) {
                 loadedAudioFormatDescriptions.append(descriptions)
                 loadedAudioTimeRanges.append(timeRange)
+                let rate = Double(dataRate)
+                loadedAudioBitRatesBps.append((rate.isFinite && rate > 0) ? rate : nil)
             } else {
                 loadedAudioFormatDescriptions.append([])
                 loadedAudioTimeRanges.append(nil)
+                loadedAudioBitRatesBps.append(nil)
             }
         }
         let allAudioCanPassthrough = loadedAudioFormatDescriptions.allSatisfy {
@@ -234,7 +239,10 @@ extension VideoConversionEngine {
         }
 
         var preparedAudioTracks: [PreparedAudioTrackConfig] = []
-        for (audioTrack, trackFormatDescriptions) in zip(audioTracks, loadedAudioFormatDescriptions) {
+        for index in audioTracks.indices {
+            let audioTrack = audioTracks[index]
+            let trackFormatDescriptions = loadedAudioFormatDescriptions[index]
+            let trackEstimatedBitRateBps = loadedAudioBitRatesBps[index]
             let usesPassthrough = canPassthroughIOSAudio(
                 outputSettings: outputSettings,
                 outputFileType: outputFileType,
@@ -245,7 +253,8 @@ extension VideoConversionEngine {
                 : makeIOSAudioWriterSettings(
                     outputSettings: outputSettings,
                     outputFileType: outputFileType,
-                    sourceFormatDescriptions: trackFormatDescriptions
+                    sourceFormatDescriptions: trackFormatDescriptions,
+                    sourceEstimatedBitRateBps: trackEstimatedBitRateBps
                 )
             preparedAudioTracks.append(PreparedAudioTrackConfig(
                 track: audioTrack,
@@ -605,10 +614,14 @@ extension VideoConversionEngine {
             sessionStartTime = .zero
         }
         var loadedAudioFormatDescriptions: [[CMFormatDescription]] = []
+        var loadedAudioBitRatesBps: [Double?] = []
         loadedAudioFormatDescriptions.reserveCapacity(audioTracks.count)
+        loadedAudioBitRatesBps.reserveCapacity(audioTracks.count)
         for audioTrack in audioTracks {
-            if let (descriptions, audioTimeRange) = try? await audioTrack.load(.formatDescriptions, .timeRange) {
+            if let (descriptions, audioTimeRange, dataRate) = try? await audioTrack.load(.formatDescriptions, .timeRange, .estimatedDataRate) {
                 loadedAudioFormatDescriptions.append(descriptions)
+                let rate = Double(dataRate)
+                loadedAudioBitRatesBps.append((rate.isFinite && rate > 0) ? rate : nil)
                 let audioStart = audioTimeRange.start
                 if audioStart.isValid, !audioStart.isIndefinite, audioStart >= .zero,
                    audioStart < sessionStartTime {
@@ -616,6 +629,7 @@ extension VideoConversionEngine {
                 }
             } else {
                 loadedAudioFormatDescriptions.append([])
+                loadedAudioBitRatesBps.append(nil)
             }
         }
 
@@ -695,7 +709,10 @@ extension VideoConversionEngine {
         // Only attach audio outputs to `reader` here; `IOSDirectVTTranscodeSessionBox` attaches
         // both video (with real `sourceFormatHint`) and audio inputs to `writer` on frame 1.
         var audioTrackPairs: [(output: AVAssetReaderTrackOutput, input: AVAssetWriterInput)] = []
-        for (audioTrack, trackFormatDescriptions) in zip(audioTracks, loadedAudioFormatDescriptions) {
+        for index in audioTracks.indices {
+            let audioTrack = audioTracks[index]
+            let trackFormatDescriptions = loadedAudioFormatDescriptions[index]
+            let trackEstimatedBitRateBps = loadedAudioBitRatesBps[index]
             let usesPassthrough = canPassthroughIOSAudio(
                 outputSettings: outputSettings,
                 outputFileType: outputFileType,
@@ -718,7 +735,8 @@ extension VideoConversionEngine {
                 let audioWriterConfig = makeIOSAudioWriterSettings(
                     outputSettings: outputSettings,
                     outputFileType: outputFileType,
-                    sourceFormatDescriptions: trackFormatDescriptions
+                    sourceFormatDescriptions: trackFormatDescriptions,
+                    sourceEstimatedBitRateBps: trackEstimatedBitRateBps
                 )
                 let aOutput = AVAssetReaderTrackOutput(
                     track: audioTrack,
@@ -1220,6 +1238,191 @@ extension VideoConversionEngine {
             }
             return false
         }
+    }
+
+    nonisolated static func inspectIOSOversizedVideoPreflight(
+        urls: [URL],
+        outputSettings: VideoOutputSettings
+    ) async -> (hasOversizedVideo: Bool, requires4KDownscale: Bool) {
+        guard !urls.isEmpty else { return (false, false) }
+
+        let checksDownscale = outputSettings.resolution == nil
+            && !outputSettings.containerFormat.usesGIFPalettePipeline
+        let outputFileType = outputSettings.containerFormat.avFileType
+        let allowsAutoVideoCopy = outputSettings.allowsAutoVideoStreamCopy
+        let runtime = ffmpegRuntime()
+        let limit = max(1, min(6, urls.count))
+
+        return await withTaskGroup(
+            of: (oversized: Bool, requiresDownscale: Bool).self,
+            returning: (hasOversizedVideo: Bool, requires4KDownscale: Bool).self
+        ) { group in
+            var nextIndex = 0
+            func enqueueNext() {
+                guard !Task.isCancelled, nextIndex < urls.count else { return }
+                let url = urls[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    await inspectSingleIOSOversizedVideoPreflight(
+                        url: url,
+                        outputSettings: outputSettings,
+                        checksDownscale: checksDownscale,
+                        outputFileType: outputFileType,
+                        allowsAutoVideoCopy: allowsAutoVideoCopy,
+                        runtime: runtime
+                    )
+                }
+            }
+
+            for _ in 0..<limit {
+                enqueueNext()
+            }
+
+            var hasOversizedVideo = false
+            while let result = await group.next() {
+                if result.oversized {
+                    hasOversizedVideo = true
+                }
+                if result.requiresDownscale {
+                    group.cancelAll()
+                    return (true, true)
+                }
+                if Task.isCancelled {
+                    group.cancelAll()
+                    return (hasOversizedVideo, false)
+                }
+                enqueueNext()
+            }
+            return (hasOversizedVideo, false)
+        }
+    }
+
+    nonisolated private static func inspectSingleIOSOversizedVideoPreflight(
+        url: URL,
+        outputSettings: VideoOutputSettings,
+        checksDownscale: Bool,
+        outputFileType: AVFileType?,
+        allowsAutoVideoCopy: Bool,
+        runtime: (any FFmpegRuntime)?
+    ) async -> (oversized: Bool, requiresDownscale: Bool) {
+        if Task.isCancelled { return (false, false) }
+        let didStartAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if didStartAccess {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let asset = AVURLAsset(url: url)
+        if let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
+           let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate) = try? await videoTrack.load(
+               .naturalSize,
+               .preferredTransform,
+               .formatDescriptions,
+               .nominalFrameRate
+           ) {
+            let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
+            let width = max(2, (Int(oriented.width.rounded()) / 2) * 2)
+            let height = max(2, (Int(oriented.height.rounded()) / 2) * 2)
+            let isOversized = max(width, height) > 3840 || min(width, height) > 2160
+            guard isOversized else { return (false, false) }
+            guard checksDownscale else { return (true, false) }
+            if let outputFileType, allowsAutoVideoCopy, canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
+                return (true, false)
+            }
+
+            let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
+            let sourceIsTenBitOrHDR = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
+            let sourceIsAV1 = formatDescriptions.first.map {
+                CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_AV1
+            } ?? false
+
+            let videoCodecType: AVVideoCodecType
+            if let outputFileType {
+                let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
+                guard let resolved = resolveIOSNativeVideoCodecType(
+                    for: outputSettings,
+                    outputFileType: outputFileType,
+                    sourceIsTenBitOrHDR: sourceIsTenBitOrHDR,
+                    preferModernHEVC: sourceCodecTier != .h264OrLegacy || max(width, height) > 1920
+                ), resolved == .h264 || resolved == .hevc else {
+                    return (true, false)
+                }
+                videoCodecType = resolved
+            } else if sourceIsAV1 {
+                let prefersH264 = outputSettings.videoCodecCandidates.first?.lowercased() == "h264_videotoolbox"
+                videoCodecType = prefersH264 ? .h264 : .hevc
+            } else {
+                return (true, false)
+            }
+
+            let preservesTenBit = sourceIsTenBitOrHDR && videoCodecType == .hevc
+            let effectiveFPS = outputSettings.frameRate.flatMap { $0 > 0 ? Double($0) : nil }
+                ?? (nominalFrameRate > 0 ? Double(nominalFrameRate) : 30.0)
+            let requiresDownscale = !supportsIOSHardwareEncoding(
+                width: width,
+                height: height,
+                fps: effectiveFPS,
+                codecType: videoCodecType,
+                tenBit: preservesTenBit
+            )
+            return (true, requiresDownscale)
+        }
+
+        guard let runtime,
+              let metadata = await probeSourceStreamMetadata(runtime: runtime, inputURL: url),
+              let oriented = metadata.orientedDimensions else {
+            return (false, false)
+        }
+        let width = max(2, (oriented.width / 2) * 2)
+        let height = max(2, (oriented.height / 2) * 2)
+        let isOversized = max(width, height) > 3840 || min(width, height) > 2160
+        guard isOversized else { return (false, false) }
+        guard checksDownscale else { return (true, false) }
+
+        let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+            preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+            required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+            availableMuxers: nil
+        )
+        if allowsAutoVideoCopy,
+           FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: metadata.videoCodec, toMuxer: resolvedMuxer) {
+            return (true, false)
+        }
+        let sourceIsTenBitOrHDR = metadata.isHDR || metadata.isTenBit
+        let videoCodecType: AVVideoCodecType
+        if let firstCandidate = outputSettings.videoCodecCandidates.first?.lowercased() {
+            if firstCandidate == "h264_videotoolbox" {
+                videoCodecType = .h264
+            } else if firstCandidate == "hevc_videotoolbox" {
+                videoCodecType = .hevc
+            } else {
+                return (true, false)
+            }
+        } else if let outputFileType {
+            let codecTier = FFmpegVideoEncodingSupport.SourceVideoCodecTier.fromFFmpegCodecName(metadata.videoCodec) ?? .h264OrLegacy
+            guard let resolved = resolveIOSNativeVideoCodecType(
+                for: outputSettings,
+                outputFileType: outputFileType,
+                sourceIsTenBitOrHDR: sourceIsTenBitOrHDR,
+                preferModernHEVC: codecTier != .h264OrLegacy || max(width, height) > 1920
+            ), resolved == .h264 || resolved == .hevc else {
+                return (true, false)
+            }
+            videoCodecType = resolved
+        } else {
+            return (true, false)
+        }
+        let preservesTenBit = sourceIsTenBitOrHDR && videoCodecType == .hevc
+        let effectiveFPS = outputSettings.frameRate.flatMap { $0 > 0 ? Double($0) : nil } ?? metadata.frameRate ?? 30.0
+        let requiresDownscale = !supportsIOSHardwareEncoding(
+            width: width,
+            height: height,
+            fps: effectiveFPS,
+            codecType: videoCodecType,
+            tenBit: preservesTenBit
+        )
+        return (true, requiresDownscale)
     }
 
     nonisolated static func anyVideoExceeds4K(urls: [URL]) async -> Bool {

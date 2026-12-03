@@ -100,6 +100,8 @@ extension ImageConversionEngine {
             let sourceColorModel = decoded.image.colorSpace?.model
             let needsRGBConversion = (!cmykCapableImageFormatIDs.contains(formatID) && sourceColorModel == .cmyk)
                 || (!indexedCapableImageFormatIDs.contains(formatID) && sourceColorModel == .indexed)
+                || sourceColorModel == .lab
+                || sourceColorModel == .deviceN
             let transformed = try transformImageIfNeeded(
                 decoded.image,
                 orientation: effectiveOrientation,

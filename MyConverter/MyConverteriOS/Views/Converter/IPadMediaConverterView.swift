@@ -185,14 +185,10 @@ struct IPadMediaConverterView: View {
         let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
         kind.runPreflightCheck(in: viewModel) {
             let (hasOversizedVideo, requires4KDownscale) = await detachedTaskValue(priority: .userInitiated) {
-                let oversized = await VideoConversionEngine.anyVideoExceeds4K(urls: urls)
-                let needsDownscale = oversized
-                    ? await VideoConversionEngine.anyVideoRequires4KDownscaleForIOSHardwareEncoder(
-                        urls: urls,
-                        outputSettings: outputSettings
-                    )
-                    : false
-                return (oversized, needsDownscale)
+                await VideoConversionEngine.inspectIOSOversizedVideoPreflight(
+                    urls: urls,
+                    outputSettings: outputSettings
+                )
             }
             guard !Task.isCancelled else { return }
             let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs

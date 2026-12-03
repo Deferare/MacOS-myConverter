@@ -19,6 +19,7 @@ struct MediaConverterInputSectionView: View, Equatable {
         lhs.kind == rhs.kind &&
             lhs.renderState == rhs.renderState &&
             lhs.isDropTargeted == rhs.isDropTargeted &&
+            lhs.draggedSelectedFileURL == rhs.draggedSelectedFileURL &&
             lhs.fileDropAreaHeight == rhs.fileDropAreaHeight &&
             lhs.usesExpandedListHeight == rhs.usesExpandedListHeight
     }

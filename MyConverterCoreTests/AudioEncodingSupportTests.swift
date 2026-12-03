@@ -352,7 +352,8 @@ struct AudioEncodingSupportTests {
     @Test
     func ffmpegExecutionBudgetComputesPerWorkerThreadsOnlyWhenParallel() {
         #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 1, processorCount: 10) == nil)
-        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 4, processorCount: 10) == 2)
+        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 2, processorCount: 10) == 5)
+        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 4, processorCount: 10) == 3)
         #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 6, processorCount: 4) == 1)
         #expect(FFmpegExecutionBudget.svtAV1Params(base: "tune=0", threadCount: nil) == "tune=0")
         #expect(FFmpegExecutionBudget.svtAV1Params(base: "tune=0", threadCount: 3) == "tune=0:lp=3")

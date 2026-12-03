@@ -200,7 +200,8 @@ extension VideoConversionEngine {
     nonisolated static func makeIOSAudioWriterSettings(
         outputSettings: VideoOutputSettings,
         outputFileType: AVFileType,
-        sourceFormatDescriptions: [CMFormatDescription]
+        sourceFormatDescriptions: [CMFormatDescription],
+        sourceEstimatedBitRateBps: Double? = nil
     ) -> (writerSettings: [String: Any], readerPCMSettings: [String: Any]) {
         var sourceSampleRate: Double = 48_000
         var sourceChannels: Int = 2
@@ -299,12 +300,12 @@ extension VideoConversionEngine {
         let rawBitRateBps: Int
         if let explicitKbps = outputSettings.audioBitRateKbps, explicitKbps > 0 {
             rawBitRateBps = min(explicitKbps, 2_000) * 1000
-        } else if channels <= 1 {
-            rawBitRateBps = 192_000
-        } else if channels <= 2 {
-            rawBitRateBps = 320_000
         } else {
-            rawBitRateBps = 512_000
+            rawBitRateBps = recommendedIOSAutoAACBitRateBps(
+                channels: channels,
+                sourceIsLossless: sourceIsLossless,
+                sourceEstimatedBitRateBps: sourceEstimatedBitRateBps
+            )
         }
         let bitRateBps = clampedCoreAudioAACBitRateBps(
             requestedBps: rawBitRateBps,
@@ -339,6 +340,44 @@ extension VideoConversionEngine {
             readerPCMSettings[AVChannelLayoutKey] = channelLayoutData
         }
         return (writerSettings, readerPCMSettings)
+    }
+
+    nonisolated static func recommendedIOSAutoAACBitRateBps(
+        channels: Int,
+        sourceIsLossless: Bool,
+        sourceEstimatedBitRateBps: Double?
+    ) -> Int {
+        let defaultBps: Int
+        if channels <= 1 {
+            defaultBps = 192_000
+        } else if channels <= 2 {
+            defaultBps = 320_000
+        } else {
+            defaultBps = 512_000
+        }
+        guard !sourceIsLossless,
+              let sourceEstimatedBitRateBps,
+              sourceEstimatedBitRateBps.isFinite,
+              sourceEstimatedBitRateBps > 0 else {
+            return defaultBps
+        }
+        let lowThresholdBps: Double
+        let floorBps: Double
+        if channels <= 1 {
+            lowThresholdBps = 96_000
+            floorBps = 64_000
+        } else if channels <= 2 {
+            lowThresholdBps = 128_000
+            floorBps = 96_000
+        } else {
+            lowThresholdBps = 64_000 * Double(channels)
+            floorBps = 48_000 * Double(channels)
+        }
+        guard sourceEstimatedBitRateBps <= lowThresholdBps else {
+            return defaultBps
+        }
+        let capped = Int(max(floorBps, (sourceEstimatedBitRateBps * 1.25).rounded()))
+        return min(capped, defaultBps)
     }
 
     nonisolated static func resolvedLosslessSourceBitDepth(

@@ -383,11 +383,13 @@ enum FFmpegVideoEncodingSupport {
             case .compact: return ["-crf", "35", "-preset", "7", "-svtav1-params", params]
             }
         case "libaom-av1":
+            let outDims = resolvedOutputDimensions(targetResolution: targetResolution, sourceMetadata: sourceMetadata)
+            let tileArgs = aomAV1TileArguments(width: outDims.width, height: outDims.height)
             switch preset {
-            case .best: return ["-b:v", "0", "-crf", "18", "-cpu-used", "4", "-row-mt", "1"]
-            case .high: return ["-b:v", "0", "-crf", "22", "-cpu-used", "5", "-row-mt", "1"]
-            case .balanced: return ["-b:v", "0", "-crf", "28", "-cpu-used", "6", "-row-mt", "1"]
-            case .compact: return ["-b:v", "0", "-crf", "35", "-cpu-used", "6", "-row-mt", "1"]
+            case .best: return ["-b:v", "0", "-crf", "18", "-cpu-used", "4", "-row-mt", "1"] + tileArgs
+            case .high: return ["-b:v", "0", "-crf", "22", "-cpu-used", "5", "-row-mt", "1"] + tileArgs
+            case .balanced: return ["-b:v", "0", "-crf", "28", "-cpu-used", "6", "-row-mt", "1"] + tileArgs
+            case .compact: return ["-b:v", "0", "-crf", "35", "-cpu-used", "6", "-row-mt", "1"] + tileArgs
             }
         case "librav1e":
             switch preset {
@@ -397,18 +399,20 @@ enum FFmpegVideoEncodingSupport {
             case .compact: return ["-qp", "135", "-speed", "7"]
             }
         case "libvpx-vp9", "vp9":
+            let outDims = resolvedOutputDimensions(targetResolution: targetResolution, sourceMetadata: sourceMetadata)
+            let tileArgs = vp9TileArguments(width: outDims.width, height: outDims.height)
             switch preset {
-            case .best: return ["-b:v", "0", "-crf", "18", "-row-mt", "1", "-cpu-used", "1"]
-            case .high: return ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
-            case .balanced: return ["-b:v", "0", "-crf", "28", "-row-mt", "1", "-cpu-used", "3"]
-            case .compact: return ["-b:v", "0", "-crf", "35", "-row-mt", "1", "-cpu-used", "4"]
+            case .best: return ["-b:v", "0", "-crf", "18", "-row-mt", "1"] + tileArgs + ["-cpu-used", "1"]
+            case .high: return ["-b:v", "0", "-crf", "22", "-row-mt", "1"] + tileArgs + ["-cpu-used", "2"]
+            case .balanced: return ["-b:v", "0", "-crf", "28", "-row-mt", "1"] + tileArgs + ["-cpu-used", "3"]
+            case .compact: return ["-b:v", "0", "-crf", "35", "-row-mt", "1"] + tileArgs + ["-cpu-used", "4"]
             }
         case "libvpx", "vp8":
             switch preset {
-            case .best: return ["-crf", "4", "-b:v", "12M"]
-            case .high: return ["-crf", "8", "-b:v", "8M"]
-            case .balanced: return ["-crf", "14", "-b:v", "4M"]
-            case .compact: return ["-crf", "22", "-b:v", "2M"]
+            case .best: return ["-crf", "4", "-b:v", "12M", "-slices", "4"]
+            case .high: return ["-crf", "8", "-b:v", "8M", "-slices", "4"]
+            case .balanced: return ["-crf", "14", "-b:v", "4M", "-slices", "4"]
+            case .compact: return ["-crf", "22", "-b:v", "2M", "-slices", "4"]
             }
         case "libx264":
             switch preset {
@@ -441,19 +445,68 @@ enum FFmpegVideoEncodingSupport {
         }
     }
 
+    nonisolated private static func resolvedOutputDimensions(
+        targetResolution: (width: Int, height: Int)?,
+        sourceMetadata: FFmpegSourceStreamMetadata?
+    ) -> (width: Int, height: Int) {
+        if let oriented = sourceMetadata?.orientedDimensions {
+            if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
+                return computeEvenPortraitAwareDimensions(
+                    sourceWidth: oriented.width,
+                    sourceHeight: oriented.height,
+                    maxDimensions: targetResolution
+                )
+            }
+            return oriented
+        }
+        if let targetResolution, targetResolution.width > 0, targetResolution.height > 0 {
+            return targetResolution
+        }
+        return (1920, 1080)
+    }
+
+    nonisolated static func vp9TileArguments(width: Int, height: Int) -> [String] {
+        let longEdge = max(width, height)
+        if longEdge >= 2560 {
+            return ["-tile-columns", "3", "-tile-rows", "1"]
+        }
+        if longEdge >= 1024 {
+            return ["-tile-columns", "2"]
+        }
+        return ["-tile-columns", "1"]
+    }
+
+    nonisolated static func aomAV1TileArguments(width: Int, height: Int) -> [String] {
+        let longEdge = max(width, height)
+        if longEdge >= 2560 {
+            return ["-tiles", "4x2"]
+        }
+        if longEdge >= 1024 {
+            return ["-tiles", "2x2"]
+        }
+        return ["-tiles", "2x1"]
+    }
+
     nonisolated static func explicitBitRateEncoderFlags(
         forVideoCodec videoCodec: String?,
-        preserveTenBitHDR: Bool
+        preserveTenBitHDR: Bool,
+        targetResolution: (width: Int, height: Int)? = nil,
+        sourceMetadata: FFmpegSourceStreamMetadata? = nil
     ) -> [String] {
         guard let codec = videoCodec?.lowercased() else { return [] }
         if codec == "libvpx-vp9" || codec == "vp9" {
-            return ["-row-mt", "1", "-cpu-used", "2"]
+            let outDims = resolvedOutputDimensions(targetResolution: targetResolution, sourceMetadata: sourceMetadata)
+            return ["-row-mt", "1"] + vp9TileArguments(width: outDims.width, height: outDims.height) + ["-cpu-used", "2"]
+        }
+        if codec == "libvpx" || codec == "vp8" {
+            return ["-slices", "4"]
         }
         if codec == "libsvtav1" {
             return ["-preset", "6", "-svtav1-params", FFmpegExecutionBudget.svtAV1Params()]
         }
         if codec == "libaom-av1" {
-            return ["-cpu-used", "4", "-row-mt", "1"]
+            let outDims = resolvedOutputDimensions(targetResolution: targetResolution, sourceMetadata: sourceMetadata)
+            return ["-cpu-used", "4", "-row-mt", "1"] + aomAV1TileArguments(width: outDims.width, height: outDims.height)
         }
         if codec == "libx265", let x265Params = FFmpegExecutionBudget.x265Params() {
             return ["-x265-params", x265Params]

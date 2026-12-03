@@ -693,6 +693,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
                 return
             }
             if state.withLock({ $0.didStartWriter }) && writer.status != .writing {
+                recordFailure(writer.error)
                 return
             }
 
@@ -735,6 +736,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
                     return
                 }
                 if state.withLock({ $0.didStartWriter }) && writer.status != .writing {
+                    recordFailure(writer.error)
                     return
                 }
             }
@@ -764,6 +766,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
                         return
                     }
                     if self.state.withLock({ $0.didStartWriter }) && self.writer.status != .writing {
+                        self.recordFailure(self.writer.error)
                         return
                     }
                 }
@@ -880,12 +883,20 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             return
         }
         while !activeVideoInput.isReadyForMoreMediaData {
-            if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
+            if state.withLock({ $0.isCancelled || $0.didFail }) {
+                return
+            }
+            if writer.status != .writing {
+                recordFailure(writer.error)
                 return
             }
             Thread.sleep(forTimeInterval: 0.001)
         }
-        if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
+        if state.withLock({ $0.isCancelled || $0.didFail }) {
+            return
+        }
+        if writer.status != .writing {
+            recordFailure(writer.error)
             return
         }
         if !activeVideoInput.append(sampleBuffer) {

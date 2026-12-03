@@ -399,6 +399,8 @@ extension ContentViewModel {
         }
         if let conversionError = error as? ConversionError {
             switch conversionError {
+            case .ffmpegUnavailable:
+                return true
             case let .exportFailed(underlying, _):
                 if let underlying {
                     return OutputPathUtilities.isNonRetryableStorageOrPermissionError(underlying)
@@ -412,8 +414,15 @@ extension ContentViewModel {
                 return false
             }
         }
-        if case let ImageConversionError.ffmpegFailed(_, detail) = error {
-            return FFmpegAttemptErrorClassifier.isFatalEnvironmentError(errorDescription: detail)
+        if let imageError = error as? ImageConversionError {
+            switch imageError {
+            case .ffmpegUnavailableForAnimatedOutput:
+                return true
+            case let .ffmpegFailed(_, detail):
+                return FFmpegAttemptErrorClassifier.isFatalEnvironmentError(errorDescription: detail)
+            default:
+                return false
+            }
         }
         return false
     }
