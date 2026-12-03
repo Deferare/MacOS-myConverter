@@ -31,7 +31,8 @@ struct UnifiedFileRowThumbnailView: View {
         self.borderOpacity = borderOpacity
         self.isHovered = isHovered
         _thumbnailImage = State(
-            initialValue: UnifiedFileThumbnailFallback.cachedFallbackIcon(for: sourceURL, size: size)
+            initialValue: UnifiedFileThumbnailFallback.cachedThumbnail(for: sourceURL, size: size)
+                ?? UnifiedFileThumbnailFallback.cachedFallbackIcon(for: sourceURL, size: size)
         )
     }
 

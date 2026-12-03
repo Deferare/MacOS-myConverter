@@ -288,14 +288,15 @@ extension ImageConversionEngine {
     nonisolated static func ffmpegCanDecodeSource(
         runtime: any FFmpegRuntime,
         inputURL: URL
-    ) -> Bool {
-        (try? FFmpegStagingSupport.withStagedInputSync(
+    ) async -> Bool {
+        guard !Task.isCancelled else { return false }
+        return (try? await FFmpegStagingSupport.withStagedInput(
             for: inputURL,
             makeError: { code, message in
                 ImageConversionError.ffmpegFailed(code, message)
             },
             operation: { stagedInputURL in
-                let result = runtime.runCommandSync(
+                let result = try await runtime.runCommand(
                     arguments: [
                         "-hide_banner",
                         "-loglevel", "error",
@@ -304,7 +305,8 @@ extension ImageConversionEngine {
                         "-frames:v", "1",
                         "-f", "null",
                         "-"
-                    ]
+                    ],
+                    outputLineHandler: nil
                 )
                 return result.terminationStatus == 0
             }

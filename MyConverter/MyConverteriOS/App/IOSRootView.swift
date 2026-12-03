@@ -19,6 +19,7 @@ struct IOSRootView: View {
             set: { isPresented in
                 guard !isPresented else { return }
                 if !isLoadingPhotoLibraryItems {
+                    pendingPhotoLibraryImportRequest = nil
                     viewModel.finishActiveImportRequest()
                 }
             }

@@ -296,6 +296,7 @@ extension ImageConversionEngine {
             "-hide_banner",
             "-loglevel", "error"
         ]
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         args.append(contentsOf: [
             "-i", stagedInputURL.path(percentEncoded: false)
@@ -367,6 +368,7 @@ extension ImageConversionEngine {
             "-hide_banner",
             "-loglevel", "error"
         ]
+        paletteArgs.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
         paletteArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         paletteArgs.append(contentsOf: [
             "-i", stagedInputURL.path(percentEncoded: false)
@@ -388,6 +390,7 @@ extension ImageConversionEngine {
             "-hide_banner",
             "-loglevel", "error"
         ]
+        encodeArgs.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
         encodeArgs.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         encodeArgs.append(contentsOf: [
             "-i", stagedInputURL.path(percentEncoded: false),

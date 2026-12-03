@@ -418,12 +418,17 @@ enum FFmpegVideoEncodingSupport {
             case .compact: return ["-crf", "28"]
             }
         case "libx265":
+            var args: [String]
             switch preset {
-            case .best: return ["-crf", "19"]
-            case .high: return ["-crf", "22"]
-            case .balanced: return ["-crf", "25"]
-            case .compact: return ["-crf", "30"]
+            case .best: args = ["-crf", "19"]
+            case .high: args = ["-crf", "22"]
+            case .balanced: args = ["-crf", "25"]
+            case .compact: args = ["-crf", "30"]
             }
+            if let x265Params = FFmpegExecutionBudget.x265Params() {
+                args.append(contentsOf: ["-x265-params", x265Params])
+            }
+            return args
         case "mpeg4", "mpeg2video":
             switch preset {
             case .best: return ["-q:v", "2"]
@@ -449,6 +454,9 @@ enum FFmpegVideoEncodingSupport {
         }
         if codec == "libaom-av1" {
             return ["-cpu-used", "4", "-row-mt", "1"]
+        }
+        if codec == "libx265", let x265Params = FFmpegExecutionBudget.x265Params() {
+            return ["-x265-params", x265Params]
         }
         guard codec.hasSuffix("_videotoolbox") else { return [] }
         #if os(iOS)

@@ -151,7 +151,9 @@ extension VideoConversionEngine {
         var result = attempt.result
 
         // MKV rejects copying MP4/MOV `mov_text` subtitles; handle subtitle fallback first so HW decode stays active.
-        if result.terminationStatus != 0 && resolvedMuxer == "matroska" {
+        if result.terminationStatus != 0
+            && resolvedMuxer == "matroska"
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
             let loweredOutput = result.output.lowercased()
             if loweredOutput.contains("subtitle") || loweredOutput.contains("mov_text") {
                 for fallbackSubtitleMode in [FFmpegArgumentBuilder.SubtitleHandlingMode.transcodeSRT, .strip] {
@@ -163,7 +165,8 @@ extension VideoConversionEngine {
                         hardwareDecodeMode: activeHardwareDecodeMode
                     )
                     result = attempt.result
-                    if result.terminationStatus == 0 {
+                    if result.terminationStatus == 0
+                        || FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
                         break
                     }
                 }

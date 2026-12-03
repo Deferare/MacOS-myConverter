@@ -152,23 +152,25 @@ struct IPadFileRowOutputSection: View {
 
     private func openContainingFolderInFiles(for outputURL: URL) {
         let folderURL = outputURL.deletingLastPathComponent().standardizedFileURL
-        let fileExists = SecurityScopedResourceAccess.withAccess(to: folderURL) {
-            SecurityScopedResourceAccess.withAccess(to: outputURL) {
-                FileManager.default.fileExists(atPath: outputURL.path(percentEncoded: false))
-            }
-        }
-        guard fileExists else {
-            missingFileAlertPresented = true
-            return
-        }
-
-        let fallbackURL = URL(string: "shareddocuments://")
-
-        var components = URLComponents(url: folderURL, resolvingAgainstBaseURL: false)
-        components?.scheme = "shareddocuments"
-        guard let targetURL = components?.url ?? fallbackURL else { return }
-
         Task {
+            let fileExists = await Task.detached(priority: .userInitiated) {
+                SecurityScopedResourceAccess.withAccess(to: folderURL) {
+                    SecurityScopedResourceAccess.withAccess(to: outputURL) {
+                        FileManager.default.fileExists(atPath: outputURL.path(percentEncoded: false))
+                    }
+                }
+            }.value
+            guard fileExists else {
+                missingFileAlertPresented = true
+                return
+            }
+
+            let fallbackURL = URL(string: "shareddocuments://")
+
+            var components = URLComponents(url: folderURL, resolvingAgainstBaseURL: false)
+            components?.scheme = "shareddocuments"
+            guard let targetURL = components?.url ?? fallbackURL else { return }
+
             let opened = await UIApplication.shared.open(targetURL)
             if !opened, let fallbackURL, targetURL != fallbackURL {
                 _ = await UIApplication.shared.open(fallbackURL)

@@ -320,10 +320,8 @@ extension VideoConversionEngine {
 
         if outputFileType == .wav || outputFileType == .aiff || outputFileType == .caf {
             let isBigEndian = (outputFileType == .aiff)
-            let wantsFloat32 = !isBigEndian && (
-                candidates.contains(where: { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") })
-                    || (sourceIsFloat && sourceBitDepth >= 32)
-            )
+            let prefersExplicitFloat32 = candidates.first.map { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") } ?? false
+            let wantsFloat32 = !isBigEndian && (prefersExplicitFloat32 || (sourceIsFloat && sourceBitDepth >= 32))
             let pcmBitDepth: Int
             if wantsFloat32 {
                 pcmBitDepth = 32

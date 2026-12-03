@@ -213,8 +213,10 @@ extension ContentViewModel {
             let workingOutputURL = preparedSource.workingOutputURL
             let directoryAccessURL = preparedSource.destinationDirectoryAccessURL
             defer {
-                SecurityScopedResourceAccess.withAccess(to: directoryAccessURL) {
-                    BatchConversionSupport.cleanupWorkingOutputIfNeeded(workingOutputURL)
+                Task.detached(priority: .utility) {
+                    SecurityScopedResourceAccess.withAccess(to: directoryAccessURL) {
+                        BatchConversionSupport.cleanupWorkingOutputIfNeeded(workingOutputURL)
+                    }
                 }
             }
 

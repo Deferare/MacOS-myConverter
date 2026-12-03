@@ -53,6 +53,7 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
 
     private struct InFlightState: Sendable {
         var inFlight: [String: InFlightContinuation<CGImage?>] = [:]
+        var latestCacheKeyByPathAndGeometry = BoundedKeyedCache<String>(maxEntries: 512)
     }
 
     private let cache = ThumbnailMemoryCache()
@@ -60,19 +61,31 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
 
     private init() {}
 
-    private static func cacheKey(for url: URL, size: CGSize, scale: CGFloat) -> String {
-        let fingerprint = SecurityScopedResourceAccess.withAccess(to: url) {
-            OutputPathUtilities.fileFingerprint(for: url)
-        }
+    private static func geometrySuffix(size: CGSize, scale: CGFloat) -> String {
         let safeScale = (scale.isFinite && scale > 0) ? min(scale, 8) : 2
         let safeW = (size.width.isFinite && size.width > 0) ? min(size.width, 16_384) : 0
         let safeH = (size.height.isFinite && size.height > 0) ? min(size.height, 16_384) : 0
         let scaledPercent = max(100, Int((safeScale * 100).rounded()))
-        return "\(fingerprint)|\(Int(safeW.rounded()))x\(Int(safeH.rounded()))@\(scaledPercent)"
+        return "\(Int(safeW.rounded()))x\(Int(safeH.rounded()))@\(scaledPercent)"
+    }
+
+    private static func fastLookupKey(for url: URL, size: CGSize, scale: CGFloat) -> String {
+        "\(url.standardizedFileURL.path(percentEncoded: false))|\(geometrySuffix(size: size, scale: scale))"
+    }
+
+    private static func cacheKey(for url: URL, size: CGSize, scale: CGFloat) -> String {
+        let fingerprint = SecurityScopedResourceAccess.withAccess(to: url) {
+            OutputPathUtilities.fileFingerprint(for: url)
+        }
+        return "\(fingerprint)|\(geometrySuffix(size: size, scale: scale))"
     }
 
     func cachedThumbnail(for url: URL, size: CGSize, scale: CGFloat = 2) -> CGImage? {
-        cache.image(forKey: Self.cacheKey(for: url, size: size, scale: scale))
+        let lookupKey = Self.fastLookupKey(for: url, size: size, scale: scale)
+        guard let resolvedKey = inFlightState.withLock({ $0.latestCacheKeyByPathAndGeometry[lookupKey] }) else {
+            return nil
+        }
+        return cache.image(forKey: resolvedKey)
     }
 
     @concurrent
@@ -152,8 +165,11 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
                 cache.store(cgImage, forKey: key, cost: cost)
                 return cgImage
             },
-            shouldCache: { _ in false },
-            storeCachedValue: { _, _ in }
+            shouldCache: { $0 != nil },
+            storeCachedValue: { state, _ in
+                let lookupKey = Self.fastLookupKey(for: url, size: size, scale: safeScale)
+                state.latestCacheKeyByPathAndGeometry.insert(key, forKey: lookupKey)
+            }
         )
     }
 }

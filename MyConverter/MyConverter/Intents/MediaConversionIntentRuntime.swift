@@ -452,7 +452,9 @@ extension ProgressReportingIntent {
         ) async throws -> URL
     ) async throws -> [IntentFile] {
         guard !files.isEmpty else { return [] }
-        MediaIntentFileSupport.cleanupOrphanedIntentOutputs()
+        Task.detached(priority: .utility) {
+            MediaIntentFileSupport.cleanupOrphanedIntentOutputs()
+        }
 
         #if os(macOS)
         let activityToken = ProcessInfo.processInfo.beginActivity(

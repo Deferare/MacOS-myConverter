@@ -48,8 +48,8 @@ extension ImageConversionEngine {
             existingInFlight: { $0.inFlight[cacheKey] },
             storeInFlight: { $0.inFlight[cacheKey] = $1 },
             build: {
-                SecurityScopedResourceAccess.withAccess(to: inputURL) {
-                    sourceCapabilitiesSync(for: inputURL, runtime: runtime)
+                await SecurityScopedResourceAccess.withAccess(to: inputURL) {
+                    await resolveSourceCapabilities(for: inputURL, runtime: runtime)
                 }
             },
             shouldCache: { $0.errorMessage == nil },
@@ -89,10 +89,10 @@ extension ImageConversionEngine {
         )
     }
 
-    nonisolated private static func sourceCapabilitiesSync(
+    nonisolated private static func resolveSourceCapabilities(
         for inputURL: URL,
         runtime: (any FFmpegRuntime)?
-    ) -> ImageSourceCapabilities {
+    ) async -> ImageSourceCapabilities {
         let availableOutputFormats = defaultOutputFormats(using: runtime)
         let sourceOptions: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
         let source = CGImageSourceCreateWithURL(inputURL as CFURL, sourceOptions)
@@ -100,7 +100,7 @@ extension ImageConversionEngine {
 
         guard let source, frameCount > 0 else {
             if let runtime,
-               ffmpegCanDecodeSource(runtime: runtime, inputURL: inputURL) {
+               await ffmpegCanDecodeSource(runtime: runtime, inputURL: inputURL) {
                 let ffmpegOnlyFormats: [ImageFormatOption]
                 if let introspection = try? inspectFFmpeg(using: runtime) {
                     ffmpegOnlyFormats = availableOutputFormats.filter {

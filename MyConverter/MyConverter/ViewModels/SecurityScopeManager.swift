@@ -161,17 +161,26 @@ final class SecurityScopeManager {
     }
 
     func releaseAll() {
+        var urlsToCleanup: [URL] = []
+        urlsToCleanup.reserveCapacity(retainedByPath.count)
         for entry in retainedByPath.values {
             if entry.shouldStopAccessing {
                 entry.url.stopAccessingSecurityScopedResource()
             }
-            Self.cleanupManagedTemporaryImportIfNeeded(for: entry.url)
+            urlsToCleanup.append(entry.url)
         }
         retainedByPath.removeAll()
         pathsByKind.removeAll()
         parentDirectoryPathsByKind.removeAll()
         outputDirectoryPathByKind.removeAll()
         outputDestinationHandleByKind.removeAll()
+        if !urlsToCleanup.isEmpty {
+            Task.detached(priority: .utility) {
+                for url in urlsToCleanup {
+                    Self.cleanupManagedTemporaryImportIfNeeded(for: url)
+                }
+            }
+        }
     }
 
     private func retain(_ url: URL) {
@@ -209,7 +218,10 @@ final class SecurityScopeManager {
         if existing.shouldStopAccessing {
             existing.url.stopAccessingSecurityScopedResource()
         }
-        Self.cleanupManagedTemporaryImportIfNeeded(for: existing.url)
+        let urlToCleanup = existing.url
+        Task.detached(priority: .utility) {
+            Self.cleanupManagedTemporaryImportIfNeeded(for: urlToCleanup)
+        }
         retainedByPath.removeValue(forKey: path)
     }
 }

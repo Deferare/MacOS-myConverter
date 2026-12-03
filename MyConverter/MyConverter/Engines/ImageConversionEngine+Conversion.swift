@@ -70,6 +70,21 @@ extension ImageConversionEngine {
         return sourceType == targetFormatID
     }
 
+    nonisolated private static func runOnImageIOWorkQueue<T: Sendable>(
+        _ operation: @escaping @Sendable () throws -> T
+    ) async throws -> T {
+        try Task.checkCancellation()
+        return try await withCheckedThrowingContinuation { continuation in
+            imageIOWorkQueue.async {
+                do {
+                    continuation.resume(returning: try operation())
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
     @concurrent static func convert(
         inputURL: URL,
         outputURL: URL,
@@ -84,13 +99,20 @@ extension ImageConversionEngine {
             throw ImageConversionError.encodingFailed
         }
 
-        try OutputPathUtilities.removeFileIfExists(at: outputURL)
+        try await runOnImageIOWorkQueue {
+            try OutputPathUtilities.removeFileIfExists(at: outputURL)
+        }
 
-        if canPassthroughSourceImage(inputURL: resolvedInput, outputSettings: outputSettings) {
+        let canPassthrough = try await runOnImageIOWorkQueue {
+            canPassthroughSourceImage(inputURL: resolvedInput, outputSettings: outputSettings)
+        }
+        if canPassthrough {
             try Task.checkCancellation()
             await onProgress(0)
             do {
-                try FileManager.default.copyItem(at: resolvedInput, to: outputURL)
+                try await runOnImageIOWorkQueue {
+                    try FileManager.default.copyItem(at: resolvedInput, to: outputURL)
+                }
                 try Task.checkCancellation()
             } catch is CancellationError {
                 try? OutputPathUtilities.removeFileIfExists(at: outputURL)
@@ -111,7 +133,14 @@ extension ImageConversionEngine {
             outputSettings.preserveAnimation &&
             outputSettings.containerFormat.supportsAnimation
         let imageIOCanEncode = canEncodeWithImageIO(outputSettings.containerFormat)
-        let imageIOCanRead = canReadWithImageIO(inputURL)
+        let imageIOCanRead: Bool
+        if !requiresAnimatedOutput && imageIOCanEncode {
+            imageIOCanRead = try await runOnImageIOWorkQueue {
+                canReadWithImageIO(inputURL)
+            }
+        } else {
+            imageIOCanRead = false
+        }
 
         // Prefer ImageIO for static images when both decode and encode are natively supported
         // to preserve EXIF metadata, Display P3 / ICC color profiles, orientation, and HDR bit depth.

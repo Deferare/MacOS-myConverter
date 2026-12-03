@@ -2,6 +2,7 @@ import Accelerate
 import CoreGraphics
 import Foundation
 import ImageIO
+import Synchronization
 
 enum ImageConversionCoreSupport {
     nonisolated static let gainMapCapableFormatIDs: Set<String> = [
@@ -308,15 +309,13 @@ enum ImageConversionCoreSupport {
             renderingIntent: .defaultIntent
         )
 
-        var converterError = kvImageNoError
-        guard let converter = vImageConverter_CreateWithCGImageFormat(
-            &linearFormat,
-            &outputFormat,
-            nil,
-            vImage_Flags(kvImageNoFlags),
-            &converterError
-        )?.takeRetainedValue(),
-        converterError == kvImageNoError else {
+        guard let converter = cachedLinearToOutputVImageConverter(
+            linearFormat: &linearFormat,
+            outputFormat: &outputFormat,
+            outputColorSpace: outputColorSpace,
+            outputBitsPerComponent: outputBitsPerComponent,
+            keepAlpha: keepAlpha
+        ) else {
             free(scaledLinearBuffer.data)
             return nil
         }
@@ -348,6 +347,60 @@ enum ImageConversionCoreSupport {
         }
 
         return makeZeroCopyCGImage(from: &outputBuffer, format: &outputFormat)
+    }
+
+    nonisolated private struct CachedVImageConverter: @unchecked Sendable {
+        let converter: vImageConverter
+    }
+
+    nonisolated private static let linearToOutputConverterCache = Mutex<[String: CachedVImageConverter]>([:])
+
+    nonisolated private static func cachedLinearToOutputVImageConverter(
+        linearFormat: inout vImage_CGImageFormat,
+        outputFormat: inout vImage_CGImageFormat,
+        outputColorSpace: CGColorSpace,
+        outputBitsPerComponent: Int,
+        keepAlpha: Bool
+    ) -> vImageConverter? {
+        guard let spaceName = outputColorSpace.name as String? else {
+            var converterError = kvImageNoError
+            guard let converter = vImageConverter_CreateWithCGImageFormat(
+                &linearFormat,
+                &outputFormat,
+                nil,
+                vImage_Flags(kvImageNoFlags),
+                &converterError
+            )?.takeRetainedValue(),
+            converterError == kvImageNoError else {
+                return nil
+            }
+            return converter
+        }
+
+        let cacheKey = "\(spaceName)|\(outputBitsPerComponent)|\(keepAlpha ? 1 : 0)"
+        if let cached = linearToOutputConverterCache.withLock({ $0[cacheKey] }) {
+            return cached.converter
+        }
+
+        var converterError = kvImageNoError
+        guard let converter = vImageConverter_CreateWithCGImageFormat(
+            &linearFormat,
+            &outputFormat,
+            nil,
+            vImage_Flags(kvImageNoFlags),
+            &converterError
+        )?.takeRetainedValue(),
+        converterError == kvImageNoError else {
+            return nil
+        }
+
+        linearToOutputConverterCache.withLock { cache in
+            if cache.count >= 32 {
+                cache.removeAll(keepingCapacity: true)
+            }
+            cache[cacheKey] = CachedVImageConverter(converter: converter)
+        }
+        return converter
     }
 
     nonisolated private static func makeZeroCopyCGImage(

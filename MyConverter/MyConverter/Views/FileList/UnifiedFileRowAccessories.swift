@@ -48,33 +48,49 @@ struct UnifiedFileRowCompletedActionsView: View {
     }
 
     private func revealConvertedFileInFinder() {
-        let exists = SecurityScopedResourceAccess.withAccess(to: url) {
-            FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+        let targetURL = url
+        let folderURL = targetURL.deletingLastPathComponent().standardizedFileURL
+        Task {
+            let exists = await Task.detached(priority: .userInitiated) {
+                SecurityScopedResourceAccess.withAccess(to: folderURL) {
+                    SecurityScopedResourceAccess.withAccess(to: targetURL) {
+                        FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false))
+                    }
+                }
+            }.value
+            guard exists else {
+                presentMissingFileAlert()
+                return
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([targetURL])
         }
-        guard exists else {
-            presentMissingFileAlert()
-            return
-        }
-        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
     private func openConvertedFile() {
-        let exists = SecurityScopedResourceAccess.withAccess(to: url) {
-            FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
-        }
-        guard exists else {
-            presentMissingFileAlert()
-            return
-        }
-        if !NSWorkspace.shared.open(url) {
-            let alert = NSAlert()
-            alert.alertStyle = .warning
-            alert.messageText = String(localized: "Cannot Open File")
-            alert.informativeText = String(
-                localized: "No application is available to open this file."
-            )
-            alert.addButton(withTitle: String(localized: "OK"))
-            alert.runModal()
+        let targetURL = url
+        let folderURL = targetURL.deletingLastPathComponent().standardizedFileURL
+        Task {
+            let exists = await Task.detached(priority: .userInitiated) {
+                SecurityScopedResourceAccess.withAccess(to: folderURL) {
+                    SecurityScopedResourceAccess.withAccess(to: targetURL) {
+                        FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false))
+                    }
+                }
+            }.value
+            guard exists else {
+                presentMissingFileAlert()
+                return
+            }
+            if !NSWorkspace.shared.open(targetURL) {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = String(localized: "Cannot Open File")
+                alert.informativeText = String(
+                    localized: "No application is available to open this file."
+                )
+                alert.addButton(withTitle: String(localized: "OK"))
+                alert.runModal()
+            }
         }
     }
 

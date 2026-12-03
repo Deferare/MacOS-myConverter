@@ -173,6 +173,7 @@ struct IPadMediaConverterView: View {
         let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
         let selectedEncoder = viewModel.videoOptionsState.selectedVideoEncoder
         guard kind == .video,
+              !selectedFormat.usesGIFPalettePipeline,
               viewModel.videoOptionsState.selectedResolution == .original,
               let outputSettings = try? viewModel.buildVideoOutputSettings() else {
             viewModel.videoBatchExceeds4KOnOriginal = false

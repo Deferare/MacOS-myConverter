@@ -123,6 +123,7 @@ nonisolated enum FileRowMetadataLoader {
         fileSizeBytes(for: url)
     }
 
+    @concurrent
     static func loadSourceMetadata(for url: URL) async -> SourceMetadata {
         let cacheKey = SecurityScopedResourceAccess.withAccess(to: url) {
             OutputPathUtilities.fileFingerprint(for: url)

@@ -127,7 +127,10 @@ nonisolated enum HardwareCapabilitySupport {
         let cores = max(1, processorCount)
         switch workload {
         case .hardwareEncoded:
-            guard isAppleSilicon else { return 1 }
+            guard isAppleSilicon else {
+                // On 8+ core Intel Macs, pipeline 2 sessions to overlap CPU decode/audio/I/O with hardware encode.
+                return cores >= 8 ? 2 : 1
+            }
             // Pipeline 2 concurrent sessions per Media Engine to overlap decode, encode, audio, and disk I/O.
             let engineTarget = mediaEngineCount * 2
             let target: Int

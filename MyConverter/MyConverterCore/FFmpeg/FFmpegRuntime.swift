@@ -76,6 +76,15 @@ enum FFmpegExecutionBudget {
         }
         return base.isEmpty ? "lp=\(threadCount)" : "\(base):lp=\(threadCount)"
     }
+
+    nonisolated static func x265Params(
+        threadCount: Int? = preferredThreadCount
+    ) -> String? {
+        guard let threadCount, threadCount > 0 else {
+            return nil
+        }
+        return "pools=\(threadCount)"
+    }
 }
 
 // MARK: - FFmpegExecutionContextSupport

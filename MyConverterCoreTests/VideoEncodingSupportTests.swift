@@ -268,6 +268,20 @@ struct VideoEncodingSupportTests {
             targetResolution: (width: 1920, height: 1080)
         )
         #expect(swFilter.hasPrefix("scale=w=1080:h=1920:flags=lanczos,"))
+
+        let multiVideoTrackProbe = """
+        Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/tmp/dual_video.mov':
+          Stream #0:0[0x1](und): Video: hevc (Main 10), yuv420p10le(tv, bt709), 3840x2160, 48000 kb/s, 60 fps
+          Stream #0:1[0x2](und): Video: h264 (Main), yuv420p(tv, bt709), 1920x1080, 4000 kb/s, 30 fps
+            Side data:
+              displaymatrix: rotation of -90.00 degrees
+        """
+        let multiMeta = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: multiVideoTrackProbe)
+        #expect(multiMeta.videoCodec == "hevc")
+        #expect(multiMeta.rotationDegrees == nil)
+        #expect(!multiMeta.hasNonZeroRotation)
+        #expect(multiMeta.orientedDimensions?.width == 3840)
+        #expect(multiMeta.orientedDimensions?.height == 2160)
     }
 
     @Test
@@ -550,7 +564,31 @@ struct VideoEncodingSupportTests {
                     preserveTenBitHDR: false
                 ) == ["-preset", "6", "-svtav1-params", "tune=0:lp=4"]
             )
+            #expect(
+                FFmpegVideoEncodingSupport.qualityArguments(
+                    forVideoCodec: "libx265",
+                    preset: .high
+                ) == ["-crf", "22", "-x265-params", "pools=4"]
+            )
+            #expect(
+                FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                    forVideoCodec: "libx265",
+                    preserveTenBitHDR: false
+                ) == ["-x265-params", "pools=4"]
+            )
         }
+        #expect(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "libx265",
+                preset: .high
+            ) == ["-crf", "22"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libx265",
+                preserveTenBitHDR: false
+            ) == []
+        )
         #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "libsvtav1",
@@ -594,7 +632,25 @@ struct VideoEncodingSupportTests {
                 processorCount: 24,
                 mediaEngineCount: 4,
                 isAppleSilicon: true
-            ) == 5
+            ) == 8
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: true,
+                processorCount: 8,
+                mediaEngineCount: 1,
+                isAppleSilicon: false
+            ) == 2
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: true,
+                processorCount: 4,
+                mediaEngineCount: 1,
+                isAppleSilicon: false
+            ) == 1
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
@@ -603,21 +659,21 @@ struct VideoEncodingSupportTests {
                 processorCount: 12,
                 mediaEngineCount: 1,
                 isAppleSilicon: true
-            ) == 4
+            ) == 6
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
                 isMacOS: true,
                 workload: .lowThreadCPU,
                 processorCount: 12
-            ) == 6
+            ) == 12
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
                 isMacOS: true,
                 workload: .gifPalette,
                 processorCount: 12
-            ) == 8
+            ) == 12
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
@@ -637,7 +693,7 @@ struct VideoEncodingSupportTests {
         )
         #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: true, processorCount: 12) == 12)
         #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: true) == 6)
-        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 10, supportsParallelNativeAudio: true) == 8)
+        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 10, supportsParallelNativeAudio: true) == 10)
         #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: false) == 1)
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -661,7 +717,7 @@ struct VideoEncodingSupportTests {
                 processorCount: 10,
                 physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
-            ) == 8
+            ) == 10
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -669,7 +725,7 @@ struct VideoEncodingSupportTests {
                 processorCount: 8,
                 physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
-            ) == 5
+            ) == 8
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -677,7 +733,7 @@ struct VideoEncodingSupportTests {
                 processorCount: 6,
                 physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
-            ) == 4
+            ) == 6
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -685,7 +741,7 @@ struct VideoEncodingSupportTests {
                 processorCount: 6,
                 physicalMemoryBytes: 6 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
-            ) == 3
+            ) == 4
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(

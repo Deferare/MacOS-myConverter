@@ -233,6 +233,8 @@ extension FFmpegVideoEncodingSupport {
                         }
                     }
                 }
+            } else {
+                inPrimaryVideoStream = false
             }
         }
 

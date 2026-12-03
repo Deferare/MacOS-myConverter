@@ -126,17 +126,37 @@ extension OutputPathUtilities {
         ) -> [String: Int] {
             var indexByBaseKey: [String: Int] = [:]
             indexByBaseKey.reserveCapacity(reservedPaths.count)
+            let marker = "_converted_"
 
             for path in reservedPaths {
                 let reservedURL = URL(filePath: path, directoryHint: .notDirectory)
-                let baseName = reservedURL.deletingPathExtension().lastPathComponent
+                let rawBaseName = reservedURL.deletingPathExtension().lastPathComponent
                 let ext = reservedURL.pathExtension
-                let baseKey = baseKey(
-                    forBaseName: baseName,
+                let directKey = baseKey(
+                    forBaseName: rawBaseName,
                     fileExtension: ext,
                     isCaseSensitive: isCaseSensitive
                 )
-                indexByBaseKey[baseKey] = max(indexByBaseKey[baseKey] ?? 0, 1)
+                indexByBaseKey[directKey] = max(indexByBaseKey[directKey] ?? 0, 1)
+
+                if let markerRange = rawBaseName.range(of: marker, options: .backwards) {
+                    let digitsPart = rawBaseName[markerRange.upperBound...]
+                    if !digitsPart.isEmpty,
+                       digitsPart.allSatisfy({ $0.isASCII && $0.isNumber }),
+                       let parsedIndex = Int(digitsPart),
+                       parsedIndex > 0,
+                       parsedIndex < Int.max {
+                        let stem = String(rawBaseName[..<markerRange.lowerBound])
+                        if !stem.isEmpty {
+                            let stemKey = baseKey(
+                                forBaseName: stem,
+                                fileExtension: ext,
+                                isCaseSensitive: isCaseSensitive
+                            )
+                            indexByBaseKey[stemKey] = max(indexByBaseKey[stemKey] ?? 0, parsedIndex + 1)
+                        }
+                    }
+                }
             }
 
             return indexByBaseKey
