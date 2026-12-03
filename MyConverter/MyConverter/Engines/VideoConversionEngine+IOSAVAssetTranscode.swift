@@ -327,44 +327,48 @@ extension VideoConversionEngine {
             ]
 
             if usesVideoComposition {
-                let composition = AVMutableVideoComposition()
+                var compositionConfig = AVVideoComposition.Configuration()
                 let sourceMinFrameDuration = try? await videoTrack.load(.minFrameDuration)
-                composition.frameDuration = resolvedCompositionFrameDuration(
+                compositionConfig.frameDuration = resolvedCompositionFrameDuration(
                     targetFPS: targetFPS,
                     sourceMinFrameDuration: sourceMinFrameDuration,
                     effectiveFPS: effectiveFPS
                 )
-                composition.renderSize = CGSize(
+                compositionConfig.renderSize = CGSize(
                     width: encodedDimensions.width,
                     height: encodedDimensions.height
                 )
                 if needsHDRToSDRToneMap {
-                    composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
-                    composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
-                    composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+                    compositionConfig.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+                    compositionConfig.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+                    compositionConfig.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
                 } else if let sourceColor = resolvedIOSCompositionColorProperties(from: formatDescriptions) {
-                    composition.colorPrimaries = sourceColor.primaries
-                    composition.colorTransferFunction = sourceColor.transfer
-                    composition.colorYCbCrMatrix = sourceColor.matrix
+                    compositionConfig.colorPrimaries = sourceColor.primaries
+                    compositionConfig.colorTransferFunction = sourceColor.transfer
+                    compositionConfig.colorYCbCrMatrix = sourceColor.matrix
                 }
 
-                let instruction = AVMutableVideoCompositionInstruction()
+                var layerInstructionConfig = AVVideoCompositionLayerInstruction.Configuration(assetTrack: videoTrack)
+                let normalizedTransform = makeNormalizedCompositionTransform(
+                    naturalSize: naturalSize,
+                    preferredTransform: preferredTransform,
+                    targetRenderSize: compositionConfig.renderSize
+                )
+                layerInstructionConfig.setTransform(normalizedTransform, at: .zero)
+                let layerInstruction = AVVideoCompositionLayerInstruction(configuration: layerInstructionConfig)
+
+                var instructionConfig = AVVideoCompositionInstruction.Configuration()
                 let fullDuration = await resolvedCompositionDuration(
                     asset: asset,
                     videoTrackTimeRange: videoTrackTimeRange,
                     fallbackDurationSeconds: durationSeconds
                 )
-                instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
+                instructionConfig.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
+                instructionConfig.layerInstructions = [layerInstruction]
+                let instruction = AVVideoCompositionInstruction(configuration: instructionConfig)
 
-                let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
-                let normalizedTransform = makeNormalizedCompositionTransform(
-                    naturalSize: naturalSize,
-                    preferredTransform: preferredTransform,
-                    targetRenderSize: composition.renderSize
-                )
-                layerInstruction.setTransform(normalizedTransform, at: .zero)
-                instruction.layerInstructions = [layerInstruction]
-                composition.instructions = [instruction]
+                compositionConfig.instructions = [instruction]
+                let composition = AVVideoComposition(configuration: compositionConfig)
 
                 let compOutput = AVAssetReaderVideoCompositionOutput(
                     videoTracks: [videoTrack],
@@ -655,41 +659,45 @@ extension VideoConversionEngine {
         ]
         let videoReaderOutput: AVAssetReaderOutput
         if usesVideoComposition {
-            let composition = AVMutableVideoComposition()
+            var compositionConfig = AVVideoComposition.Configuration()
             let sourceMinFrameDuration = try? await videoTrack.load(.minFrameDuration)
-            composition.frameDuration = resolvedCompositionFrameDuration(
+            compositionConfig.frameDuration = resolvedCompositionFrameDuration(
                 targetFPS: targetFPS,
                 sourceMinFrameDuration: sourceMinFrameDuration,
                 effectiveFPS: effectiveFPS
             )
-            composition.renderSize = CGSize(width: width, height: height)
+            compositionConfig.renderSize = CGSize(width: width, height: height)
             if needsHDRToSDRToneMap {
-                composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
-                composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
-                composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+                compositionConfig.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+                compositionConfig.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+                compositionConfig.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
             } else if let sourceColor = resolvedIOSCompositionColorProperties(from: formatDescriptions) {
-                composition.colorPrimaries = sourceColor.primaries
-                composition.colorTransferFunction = sourceColor.transfer
-                composition.colorYCbCrMatrix = sourceColor.matrix
+                compositionConfig.colorPrimaries = sourceColor.primaries
+                compositionConfig.colorTransferFunction = sourceColor.transfer
+                compositionConfig.colorYCbCrMatrix = sourceColor.matrix
             }
 
-            let instruction = AVMutableVideoCompositionInstruction()
+            var layerInstructionConfig = AVVideoCompositionLayerInstruction.Configuration(assetTrack: videoTrack)
+            let normalizedTransform = makeNormalizedCompositionTransform(
+                naturalSize: naturalSize,
+                preferredTransform: preferredTransform,
+                targetRenderSize: compositionConfig.renderSize
+            )
+            layerInstructionConfig.setTransform(normalizedTransform, at: .zero)
+            let layerInstruction = AVVideoCompositionLayerInstruction(configuration: layerInstructionConfig)
+
+            var instructionConfig = AVVideoCompositionInstruction.Configuration()
             let fullDuration = await resolvedCompositionDuration(
                 asset: asset,
                 videoTrackTimeRange: videoTrackTimeRange,
                 fallbackDurationSeconds: durationSeconds
             )
-            instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
+            instructionConfig.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
+            instructionConfig.layerInstructions = [layerInstruction]
+            let instruction = AVVideoCompositionInstruction(configuration: instructionConfig)
 
-            let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
-            let normalizedTransform = makeNormalizedCompositionTransform(
-                naturalSize: naturalSize,
-                preferredTransform: preferredTransform,
-                targetRenderSize: composition.renderSize
-            )
-            layerInstruction.setTransform(normalizedTransform, at: .zero)
-            instruction.layerInstructions = [layerInstruction]
-            composition.instructions = [instruction]
+            compositionConfig.instructions = [instruction]
+            let composition = AVVideoComposition(configuration: compositionConfig)
 
             let compOutput = AVAssetReaderVideoCompositionOutput(
                 videoTracks: [videoTrack],
