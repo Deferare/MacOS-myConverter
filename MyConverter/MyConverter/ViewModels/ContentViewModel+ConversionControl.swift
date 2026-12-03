@@ -208,7 +208,26 @@ extension ContentViewModel.MediaKind {
         if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error) { return false }
         if let conversionError = error as? ConversionError {
             switch conversionError {
-            case .exportFailed, .ffmpegFailed:
+            case let .exportFailed(underlying, _):
+                if let underlying, OutputPathUtilities.isNonRetryableStorageOrPermissionError(underlying) {
+                    return false
+                }
+                return true
+            case let .ffmpegFailed(_, detail):
+                if FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: detail) {
+                    return false
+                }
+                let lower = detail.lowercased()
+                if lower.contains("no space left")
+                    || lower.contains("out of space")
+                    || lower.contains("enospc")
+                    || lower.contains("operation not permitted")
+                    || lower.contains("permission denied")
+                    || lower.contains("input/output error")
+                    || lower.contains("device not configured")
+                    || lower.contains("no such device") {
+                    return false
+                }
                 return true
             case .unsupportedSource, .drmProtected, .unreadableAsset,
                  .noTracksFound, .noVideoTrackFound, .invalidCustomVideoBitRate,

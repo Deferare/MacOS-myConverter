@@ -163,13 +163,12 @@ extension VideoConversionEngine {
 
             // On iOS/iPadOS, encoding >4K (e.g. 8K HDR) inside AVAssetWriter shares mediaserverd
             // memory with AVAssetReader's 8K decoder and triggers mediaserverd resets (-11819).
-            // Route >4K original-resolution HEVC/H.264 directly through the in-process VideoToolbox
-            // encoder so mediaserverd never crashes and full 8K 10-bit HDR quality is preserved.
+            // Route >4K HEVC/H.264 directly through the in-process VideoToolbox encoder (including
+            // FPS change / HDR-to-SDR composition paths) so mediaserverd never crashes and full
+            // 8K 10-bit HDR quality is preserved in a single pass.
             let exceeds4K = max(encodedDimensions.width, encodedDimensions.height) > 3840
                 || min(encodedDimensions.width, encodedDimensions.height) > 2160
             if exceeds4K,
-               !usesVideoComposition,
-               outputSettings.resolution == nil,
                (videoCodecType == .hevc || videoCodecType == .h264) {
                 return try await runIOSDirectVTTranscode(
                     inputURL: inputURL,
@@ -446,8 +445,6 @@ extension VideoConversionEngine {
             Self.iosTranscodeLogger.error("iOS AVAssetWriter(\(videoCodecLabel, privacy: .public)) failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(nsError.localizedDescription, privacy: .public)")
             if !lowMemoryProfile,
                !usesVideoPassthrough,
-               !usesVideoComposition,
-               outputSettings.resolution == nil,
                let codecType = resolvedVideoCodecType,
                (codecType == .hevc || codecType == .h264),
                isMediaServicesResetError(error) {
@@ -503,10 +500,23 @@ extension VideoConversionEngine {
         let sourceIsTenBit = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
         let preservesHDR = sourceIsHDR && codecType == .hevc
         let preservesTenBit = sourceIsTenBit && codecType == .hevc
+        let needsHDRToSDRToneMap = sourceIsHDR && !preservesHDR
+        let targetFPS = outputSettings.frameRate.flatMap { $0 > 0 ? $0 : nil }
         let sourceFPS: Double? = nominalFrameRate > 0 ? Double(nominalFrameRate) : nil
-        let effectiveFPS = sourceFPS ?? 30.0
-        let width = max(2, (Int(naturalSize.width.rounded()) / 2) * 2)
-        let height = max(2, (Int(naturalSize.height.rounded()) / 2) * 2)
+        let effectiveFPS = targetFPS.map(Double.init) ?? sourceFPS ?? 30.0
+        let orientedSize = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
+        let targetDims = computeEncodedDimensions(sourceSize: orientedSize, targetResolution: outputSettings.resolution)
+        let needsScale = outputSettings.resolution != nil
+            && (targetDims.width != max(2, (Int(orientedSize.width.rounded()) / 2) * 2)
+                || targetDims.height != max(2, (Int(orientedSize.height.rounded()) / 2) * 2))
+        let usesVideoComposition = targetFPS != nil || needsHDRToSDRToneMap || needsScale
+        let renderBasisSize = usesVideoComposition ? orientedSize : naturalSize
+        let encodedDimensions = computeEncodedDimensions(
+            sourceSize: renderBasisSize,
+            targetResolution: outputSettings.resolution
+        )
+        let width = encodedDimensions.width
+        let height = encodedDimensions.height
 
         let averageBitRateBps: Int
         if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
@@ -519,8 +529,8 @@ extension VideoConversionEngine {
                 outputFPS: effectiveFPS,
                 quality: outputSettings.videoQuality,
                 preservesHDR: preservesHDR,
-                sourceWidth: width,
-                sourceHeight: height,
+                sourceWidth: Int(renderBasisSize.width.rounded()),
+                sourceHeight: Int(renderBasisSize.height.rounded()),
                 sourceFPS: sourceFPS,
                 sourceBitRateBps: estimatedDataRate > 0 ? Double(estimatedDataRate) : nil,
                 sourceCodecTier: sourceVideoCodecTier(from: formatDescriptions)
@@ -531,8 +541,11 @@ extension VideoConversionEngine {
         let colorProps = resolvedIOSWriterColorProperties(
             from: formatDescriptions,
             preservesHDR: preservesHDR,
-            needsHDRToSDRToneMap: false
+            needsHDRToSDRToneMap: needsHDRToSDRToneMap
         )
+        let videoMediaTimeScale: CMTimeScale? = (nominalFrameRate.isFinite && nominalFrameRate > 0)
+            ? CMTimeScale(max(600, Int32(min(nominalFrameRate.rounded(), 10_000)) * 100))
+            : nil
         let encoderConfig = IOSDirectVTTranscodeSessionBox.VideoEncoderConfig(
             codecType: codecType == .hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264,
             width: width,
@@ -543,7 +556,9 @@ extension VideoConversionEngine {
             preservesHDR: preservesHDR,
             colorPrimaries: colorProps?[AVVideoColorPrimariesKey] as? String,
             transferFunction: colorProps?[AVVideoTransferFunctionKey] as? String,
-            yCbCrMatrix: colorProps?[AVVideoYCbCrMatrixKey] as? String
+            yCbCrMatrix: colorProps?[AVVideoYCbCrMatrixKey] as? String,
+            videoTransform: usesVideoComposition ? .identity : preferredTransform,
+            videoMediaTimeScale: videoMediaTimeScale
         )
 
         var sessionStartTime = (try? await videoTrack.load(.timeRange).start) ?? .zero
@@ -572,26 +587,65 @@ extension VideoConversionEngine {
         let readerPixelFormat: OSType = preservesTenBit
             ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
             : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        let videoReaderOutput = AVAssetReaderTrackOutput(
-            track: videoTrack,
-            outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: readerPixelFormat]
-        )
-        videoReaderOutput.alwaysCopiesSampleData = false
+        let readerVideoSettings: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: readerPixelFormat
+        ]
+        let videoReaderOutput: AVAssetReaderOutput
+        if usesVideoComposition {
+            let composition = AVMutableVideoComposition()
+            let compositionFPS = targetFPS ?? max(1, Int(effectiveFPS.rounded()))
+            composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(compositionFPS))
+            composition.renderSize = CGSize(width: width, height: height)
+            if needsHDRToSDRToneMap {
+                composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+                composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+                composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+            } else if let sourceColor = resolvedIOSCompositionColorProperties(from: formatDescriptions) {
+                composition.colorPrimaries = sourceColor.primaries
+                composition.colorTransferFunction = sourceColor.transfer
+                composition.colorYCbCrMatrix = sourceColor.matrix
+            }
 
-        let videoWriterInput = AVAssetWriterInput(mediaType: .video, outputSettings: nil)
-        videoWriterInput.expectsMediaDataInRealTime = false
-        videoWriterInput.transform = preferredTransform
-        if nominalFrameRate.isFinite, nominalFrameRate > 0 {
-            let clampedFPS = min(nominalFrameRate.rounded(), 10_000)
-            videoWriterInput.mediaTimeScale = CMTimeScale(max(600, Int32(clampedFPS) * 100))
+            let instruction = AVMutableVideoCompositionInstruction()
+            let fullDuration = (try? await asset.load(.duration)) ?? CMTime(
+                seconds: max(durationSeconds ?? 1, 0.1),
+                preferredTimescale: 600
+            )
+            instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
+
+            let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
+            let normalizedTransform = makeNormalizedCompositionTransform(
+                naturalSize: naturalSize,
+                preferredTransform: preferredTransform,
+                targetRenderSize: composition.renderSize
+            )
+            layerInstruction.setTransform(normalizedTransform, at: .zero)
+            instruction.layerInstructions = [layerInstruction]
+            composition.instructions = [instruction]
+
+            let compOutput = AVAssetReaderVideoCompositionOutput(
+                videoTracks: [videoTrack],
+                videoSettings: readerVideoSettings
+            )
+            compOutput.videoComposition = composition
+            compOutput.alwaysCopiesSampleData = false
+            videoReaderOutput = compOutput
+        } else {
+            let trackOutput = AVAssetReaderTrackOutput(
+                track: videoTrack,
+                outputSettings: readerVideoSettings
+            )
+            trackOutput.alwaysCopiesSampleData = false
+            videoReaderOutput = trackOutput
         }
 
-        guard reader.canAdd(videoReaderOutput), writer.canAdd(videoWriterInput) else {
+        guard reader.canAdd(videoReaderOutput) else {
             throw ConversionError.exportFailed(underlying: nil, preset: "DirectVT(\(codecType.rawValue))")
         }
         reader.add(videoReaderOutput)
-        writer.add(videoWriterInput)
 
+        // Only attach audio outputs to `reader` here; `IOSDirectVTTranscodeSessionBox` attaches
+        // both video (with real `sourceFormatHint`) and audio inputs to `writer` on frame 1.
         var audioTrackPairs: [(output: AVAssetReaderTrackOutput, input: AVAssetWriterInput)] = []
         for (audioTrack, trackFormatDescriptions) in zip(audioTracks, loadedAudioFormatDescriptions) {
             let usesPassthrough = canPassthroughIOSAudio(
@@ -610,7 +664,6 @@ extension VideoConversionEngine {
                 aInput.expectsMediaDataInRealTime = false
                 if reader.canAdd(aOutput) && writer.canAdd(aInput) {
                     reader.add(aOutput)
-                    writer.add(aInput)
                     audioTrackPairs.append((aOutput, aInput))
                 }
             } else {
@@ -631,7 +684,6 @@ extension VideoConversionEngine {
                 aInput.expectsMediaDataInRealTime = false
                 if reader.canAdd(aOutput) && writer.canAdd(aInput) {
                     reader.add(aOutput)
-                    writer.add(aInput)
                     audioTrackPairs.append((aOutput, aInput))
                 }
             }
@@ -655,7 +707,6 @@ extension VideoConversionEngine {
             reader: reader,
             writer: writer,
             videoOutput: videoReaderOutput,
-            videoInput: videoWriterInput,
             audioTracks: audioTrackPairs,
             encoderConfig: encoderConfig,
             sessionStartTime: sessionStartTime,
@@ -1042,6 +1093,7 @@ extension VideoConversionEngine {
     }
 
     nonisolated static func anyVideoExceeds4K(urls: [URL]) async -> Bool {
+        let runtime = ffmpegRuntime()
         for url in urls {
             let didStartAccess = url.startAccessingSecurityScopedResource()
             defer {
@@ -1050,14 +1102,20 @@ extension VideoConversionEngine {
                 }
             }
             let asset = AVURLAsset(url: url)
-            guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
-                  let (naturalSize, preferredTransform) = try? await videoTrack.load(.naturalSize, .preferredTransform) else {
+            if let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
+               let (naturalSize, preferredTransform) = try? await videoTrack.load(.naturalSize, .preferredTransform) {
+                let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
+                let width = Int(oriented.width.rounded())
+                let height = Int(oriented.height.rounded())
+                if max(width, height) > 3840 || min(width, height) > 2160 {
+                    return true
+                }
                 continue
             }
-            let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
-            let width = Int(oriented.width.rounded())
-            let height = Int(oriented.height.rounded())
-            if max(width, height) > 3840 || min(width, height) > 2160 {
+            if let runtime,
+               let metadata = await probeSourceStreamMetadata(runtime: runtime, inputURL: url),
+               let oriented = metadata.orientedDimensions,
+               max(oriented.width, oriented.height) > 3840 || min(oriented.width, oriented.height) > 2160 {
                 return true
             }
         }
@@ -1078,6 +1136,7 @@ extension VideoConversionEngine {
 
         let outputFileType = outputSettings.containerFormat.avFileType
         let allowsAutoVideoCopy = outputSettings.allowsAutoVideoStreamCopy
+        let runtime = ffmpegRuntime()
 
         for url in urls {
             let didStartAccess = url.startAccessingSecurityScopedResource()
@@ -1087,61 +1146,119 @@ extension VideoConversionEngine {
                 }
             }
             let asset = AVURLAsset(url: url)
-            guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
-                  let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate) = try? await videoTrack.load(
-                      .naturalSize,
-                      .preferredTransform,
-                      .formatDescriptions,
-                      .nominalFrameRate
-                  ) else {
+            if let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
+               let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate) = try? await videoTrack.load(
+                   .naturalSize,
+                   .preferredTransform,
+                   .formatDescriptions,
+                   .nominalFrameRate
+               ) {
+                // Auto lossless video stream copy does not invoke the hardware encoder.
+                if let outputFileType, allowsAutoVideoCopy, canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
+                    continue
+                }
+
+                let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
+                let width = max(2, (Int(oriented.width.rounded()) / 2) * 2)
+                let height = max(2, (Int(oriented.height.rounded()) / 2) * 2)
+
+                // Only probe VideoToolbox when the source actually exceeds 4K UHD.
+                guard max(width, height) > 3840 || min(width, height) > 2160 else {
+                    continue
+                }
+
+                let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
+                let sourceIsTenBitOrHDR = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
+                let sourceIsAV1 = formatDescriptions.first.map {
+                    CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_AV1
+                } ?? false
+
+                let videoCodecType: AVVideoCodecType
+                if outputSettings.containerFormat.usesGIFPalettePipeline {
+                    guard sourceIsHDR else { continue }
+                    videoCodecType = .h264
+                } else if let outputFileType {
+                    let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
+                    guard let resolved = resolveIOSNativeVideoCodecType(
+                        for: outputSettings,
+                        outputFileType: outputFileType,
+                        sourceIsTenBitOrHDR: sourceIsTenBitOrHDR,
+                        preferModernHEVC: sourceCodecTier != .h264OrLegacy || max(width, height) > 1920
+                    ), resolved == .h264 || resolved == .hevc else {
+                        continue
+                    }
+                    videoCodecType = resolved
+                } else if sourceIsAV1 {
+                    // Non-AVFoundation containers (MKV/WebM/AVI/etc.) transcode AV1 via a direct hardware intermediate.
+                    let prefersH264 = outputSettings.videoCodecCandidates.first?.lowercased() == "h264_videotoolbox"
+                    videoCodecType = prefersH264 ? .h264 : .hevc
+                } else {
+                    continue
+                }
+
+                let preservesTenBit = sourceIsTenBitOrHDR && videoCodecType == .hevc
+                let effectiveFPS = outputSettings.frameRate.flatMap { $0 > 0 ? Double($0) : nil } ?? (nominalFrameRate > 0 ? Double(nominalFrameRate) : 30.0)
+                if !supportsIOSHardwareEncoding(
+                    width: width,
+                    height: height,
+                    fps: effectiveFPS,
+                    codecType: videoCodecType,
+                    tenBit: preservesTenBit
+                ) {
+                    return true
+                }
                 continue
             }
 
-            // Auto lossless video stream copy does not invoke the hardware encoder.
-            if let outputFileType, allowsAutoVideoCopy, canStreamCopyIOSVideo(formatDescriptions, to: outputFileType) {
+            // Fallback for non-AVFoundation containers (e.g. MKV/WebM) using FFmpeg metadata.
+            guard let runtime,
+                  let metadata = await probeSourceStreamMetadata(runtime: runtime, inputURL: url),
+                  let oriented = metadata.orientedDimensions else {
                 continue
             }
-
-            let oriented = computeOrientedSize(naturalSize: naturalSize, preferredTransform: preferredTransform)
-            let width = max(2, (Int(oriented.width.rounded()) / 2) * 2)
-            let height = max(2, (Int(oriented.height.rounded()) / 2) * 2)
-
-            // Only probe VideoToolbox when the source actually exceeds 4K UHD.
+            let width = max(2, (oriented.width / 2) * 2)
+            let height = max(2, (oriented.height / 2) * 2)
             guard max(width, height) > 3840 || min(width, height) > 2160 else {
                 continue
             }
-
-            let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
-            let sourceIsTenBitOrHDR = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
-            let sourceIsAV1 = formatDescriptions.first.map {
-                CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_AV1
-            } ?? false
-
+            let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+                preferred: outputSettings.containerFormat.preferredFFmpegMuxer,
+                required: outputSettings.containerFormat.ffmpegRequiredMuxers,
+                availableMuxers: nil
+            )
+            if allowsAutoVideoCopy,
+               FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: metadata.videoCodec, toMuxer: resolvedMuxer) {
+                continue
+            }
+            let sourceIsTenBitOrHDR = metadata.isHDR || metadata.isTenBit
             let videoCodecType: AVVideoCodecType
-            if outputSettings.containerFormat.usesGIFPalettePipeline {
-                guard sourceIsHDR else { continue }
+            if let firstCandidate = outputSettings.videoCodecCandidates.first?.lowercased() {
+                if firstCandidate == "h264_videotoolbox" {
+                    videoCodecType = .h264
+                } else if firstCandidate == "hevc_videotoolbox" {
+                    videoCodecType = .hevc
+                } else {
+                    continue
+                }
+            } else if outputSettings.containerFormat.usesGIFPalettePipeline {
+                guard metadata.isHDR else { continue }
                 videoCodecType = .h264
             } else if let outputFileType {
-                let sourceCodecTier = sourceVideoCodecTier(from: formatDescriptions)
+                let codecTier = FFmpegVideoEncodingSupport.SourceVideoCodecTier.fromFFmpegCodecName(metadata.videoCodec) ?? .h264OrLegacy
                 guard let resolved = resolveIOSNativeVideoCodecType(
                     for: outputSettings,
                     outputFileType: outputFileType,
                     sourceIsTenBitOrHDR: sourceIsTenBitOrHDR,
-                    preferModernHEVC: sourceCodecTier != .h264OrLegacy || max(width, height) > 1920
+                    preferModernHEVC: codecTier != .h264OrLegacy || max(width, height) > 1920
                 ), resolved == .h264 || resolved == .hevc else {
                     continue
                 }
                 videoCodecType = resolved
-            } else if sourceIsAV1 {
-                // Non-AVFoundation containers (MKV/WebM/AVI/etc.) transcode AV1 via a direct hardware intermediate.
-                let prefersH264 = outputSettings.videoCodecCandidates.first?.lowercased() == "h264_videotoolbox"
-                videoCodecType = prefersH264 ? .h264 : .hevc
             } else {
                 continue
             }
-
             let preservesTenBit = sourceIsTenBitOrHDR && videoCodecType == .hevc
-            let effectiveFPS = outputSettings.frameRate.flatMap { $0 > 0 ? Double($0) : nil } ?? (nominalFrameRate > 0 ? Double(nominalFrameRate) : 30.0)
+            let effectiveFPS = outputSettings.frameRate.flatMap { $0 > 0 ? Double($0) : nil } ?? metadata.frameRate ?? 30.0
             if !supportsIOSHardwareEncoding(
                 width: width,
                 height: height,

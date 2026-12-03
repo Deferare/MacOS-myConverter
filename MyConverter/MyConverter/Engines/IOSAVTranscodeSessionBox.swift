@@ -327,11 +327,12 @@ final class IOSAVTranscodeSessionBox: @unchecked Sendable {
 }
 
 /// Transcodes video using an in-process hardware `VTCompressionSession` and muxes the already-compressed
-/// sample buffers through `AVAssetWriterInput(outputSettings: nil)`.
+/// sample buffers through `AVAssetWriterInput(outputSettings: nil, sourceFormatHint:)`.
 ///
-/// This keeps the 8K/10-bit hardware encoder out of `mediaserverd` so simultaneous 8K AV1 decoding +
-/// 8K HEVC encoding does not trigger `AVErrorMediaServicesWereReset (-11819)` on iPadOS, while
-/// preserving full 8K resolution, 10-bit Main10, HDR metadata, and target bitrate.
+/// Deferring `AVAssetWriterInput` creation until the first encoded `CMSampleBuffer` provides the exact
+/// `CMVideoFormatDescription` (`hvcC`/`avcC` + HDR VUI/SEI) required by `.mp4` and `.mov` muxers in a
+/// single pass, keeping the 8K/10-bit hardware encoder out of `mediaserverd` so simultaneous 8K AV1
+/// decoding + 8K HEVC encoding does not trigger `AVErrorMediaServicesWereReset (-11819)` on iPadOS.
 final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
     struct VideoEncoderConfig: Sendable {
         let codecType: CMVideoCodecType
@@ -344,12 +345,15 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
         let colorPrimaries: String?
         let transferFunction: String?
         let yCbCrMatrix: String?
+        let videoTransform: CGAffineTransform
+        let videoMediaTimeScale: CMTimeScale?
     }
 
     nonisolated private struct State: Sendable {
         var isCancelled = false
         var didFail = false
         var failureError: Error?
+        var didStartWriter = false
         var didStartPumping = false
         var finishedAudioIndices: Set<Int> = []
         var lastReportedProgress = 0.0
@@ -359,7 +363,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
     nonisolated(unsafe) private let reader: AVAssetReader
     nonisolated(unsafe) private let writer: AVAssetWriter
     nonisolated(unsafe) private let videoOutput: AVAssetReaderOutput
-    nonisolated(unsafe) private let videoInput: AVAssetWriterInput
+    nonisolated(unsafe) private var videoInput: AVAssetWriterInput?
     nonisolated(unsafe) private let audioTracks: [(output: AVAssetReaderTrackOutput, input: AVAssetWriterInput)]
     nonisolated private let encoderConfig: VideoEncoderConfig
     nonisolated private let sessionStartTime: CMTime
@@ -376,7 +380,6 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
         reader: AVAssetReader,
         writer: AVAssetWriter,
         videoOutput: AVAssetReaderOutput,
-        videoInput: AVAssetWriterInput,
         audioTracks: [(output: AVAssetReaderTrackOutput, input: AVAssetWriterInput)],
         encoderConfig: VideoEncoderConfig,
         sessionStartTime: CMTime,
@@ -386,7 +389,6 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
         self.reader = reader
         self.writer = writer
         self.videoOutput = videoOutput
-        self.videoInput = videoInput
         self.audioTracks = audioTracks
         self.encoderConfig = encoderConfig
         self.sessionStartTime = sessionStartTime
@@ -400,7 +402,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
         let shouldWakeAudio = state.withLock { current -> Bool in
             guard !current.isCancelled else { return false }
             current.isCancelled = true
-            return current.didStartPumping
+            return current.didStartWriter
         }
         guard shouldWakeAudio else { return }
         abortActiveAudioPumps()
@@ -413,7 +415,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             }
             guard !current.didFail && !current.isCancelled else { return false }
             current.didFail = true
-            return current.didStartPumping
+            return current.didStartWriter
         }
         guard shouldWakeAudio else { return }
         abortActiveAudioPumps()
@@ -546,38 +548,15 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             throw CancellationError()
         }
 
-        guard writer.startWriting() else {
-            throw writer.error ?? ConversionError.exportFailed(underlying: nil, preset: "AVAssetWriter")
-        }
         guard reader.startReading() else {
-            writer.cancelWriting()
             throw reader.error ?? ConversionError.exportFailed(underlying: nil, preset: "AVAssetReader")
         }
-        writer.startSession(atSourceTime: sessionStartTime)
 
         pumpGroup.enter()
-        for _ in audioTracks.indices {
-            pumpGroup.enter()
-        }
-
-        let alreadyCancelled = state.withLock { current -> Bool in
-            current.didStartPumping = true
-            return current.isCancelled
-        }
+        state.withLock { $0.didStartPumping = true }
 
         videoEncodeQueue.async { [self] in
             self.runVideoEncodeLoop()
-        }
-
-        for (index, pair) in audioTracks.enumerated() {
-            pair.input.requestMediaDataWhenReady(on: audioQueue) { [weak self] in
-                guard let self else { return }
-                self.pumpAudioSamples(at: index)
-            }
-        }
-
-        if alreadyCancelled {
-            abortActiveAudioPumps()
         }
 
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -615,6 +594,10 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             throw reader.error ?? ConversionError.exportFailed(underlying: nil, preset: "AVAssetReader")
         }
 
+        guard state.withLock({ $0.didStartWriter }) else {
+            throw ConversionError.noVideoTrackFound
+        }
+
         if writer.status != .writing {
             if reader.status == .reading {
                 reader.cancelReading()
@@ -648,15 +631,21 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
                 VTCompressionSessionInvalidate(session)
             }
             videoWriteQueue.sync {
-                if shouldMarkFinished && !state.withLock({ $0.isCancelled || $0.didFail }) && writer.status == .writing {
-                    videoInput.markAsFinished()
+                if shouldMarkFinished,
+                   let activeVideoInput = videoInput,
+                   !state.withLock({ $0.isCancelled || $0.didFail }),
+                   writer.status == .writing {
+                    activeVideoInput.markAsFinished()
                 }
             }
             pumpGroup.leave()
         }
 
         while true {
-            if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
+            if state.withLock({ $0.isCancelled || $0.didFail }) {
+                return
+            }
+            if state.withLock({ $0.didStartWriter }) && writer.status != .writing {
                 return
             }
 
@@ -695,12 +684,15 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             let duration = CMSampleBufferGetDuration(sampleBuffer)
 
             while inFlightSemaphore.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
-                if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
+                if state.withLock({ $0.isCancelled || $0.didFail }) {
+                    return
+                }
+                if state.withLock({ $0.didStartWriter }) && writer.status != .writing {
                     return
                 }
             }
 
-            if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
+            if state.withLock({ $0.isCancelled || $0.didFail }) {
                 inFlightSemaphore.signal()
                 return
             }
@@ -721,7 +713,10 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
                 }
                 guard let encodedSampleBuffer else { return }
                 while writeQueueSemaphore.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
-                    if self.state.withLock({ $0.isCancelled || $0.didFail }) || self.writer.status != .writing {
+                    if self.state.withLock({ $0.isCancelled || $0.didFail }) {
+                        return
+                    }
+                    if self.state.withLock({ $0.didStartWriter }) && self.writer.status != .writing {
                         return
                     }
                 }
@@ -755,8 +750,88 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
         }
     }
 
+    /// Runs exclusively on `videoWriteQueue`. Starts `AVAssetWriter` on the first compressed
+    /// video frame using its exact `CMFormatDescription` as `sourceFormatHint`, then starts audio pumps.
+    nonisolated private func startWriterIfNeeded(for firstSampleBuffer: CMSampleBuffer) -> AVAssetWriterInput? {
+        if let existing = videoInput {
+            return existing
+        }
+        guard !state.withLock({ $0.isCancelled || $0.didFail }) else { return nil }
+
+        guard let formatDescription = CMSampleBufferGetFormatDescription(firstSampleBuffer) else {
+            recordFailure(ConversionError.exportFailed(underlying: nil, preset: "DirectVT(missingFormatDescription)"))
+            return nil
+        }
+
+        let input = AVAssetWriterInput(
+            mediaType: .video,
+            outputSettings: nil,
+            sourceFormatHint: formatDescription
+        )
+        input.expectsMediaDataInRealTime = false
+        input.transform = encoderConfig.videoTransform
+        if let timeScale = encoderConfig.videoMediaTimeScale {
+            input.mediaTimeScale = timeScale
+        }
+
+        guard writer.canAdd(input) else {
+            recordFailure(writer.error ?? ConversionError.exportFailed(underlying: nil, preset: "DirectVT(canAddVideo)"))
+            return nil
+        }
+        writer.add(input)
+
+        var addedAudioIndices: [Int] = []
+        for (index, pair) in audioTracks.enumerated() {
+            if writer.canAdd(pair.input) {
+                writer.add(pair.input)
+                addedAudioIndices.append(index)
+            }
+        }
+
+        guard writer.startWriting() else {
+            recordFailure(writer.error ?? ConversionError.exportFailed(underlying: nil, preset: "AVAssetWriter"))
+            return nil
+        }
+
+        let firstVideoPTS = CMSampleBufferGetPresentationTimeStamp(firstSampleBuffer)
+        let effectiveStartTime: CMTime
+        if firstVideoPTS.isValid, !firstVideoPTS.isIndefinite, firstVideoPTS >= .zero,
+           firstVideoPTS < sessionStartTime {
+            effectiveStartTime = firstVideoPTS
+        } else {
+            effectiveStartTime = sessionStartTime
+        }
+        writer.startSession(atSourceTime: effectiveStartTime)
+        videoInput = input
+
+        for _ in addedAudioIndices {
+            pumpGroup.enter()
+        }
+        let cancelledDuringStart = state.withLock { current -> Bool in
+            current.didStartWriter = true
+            return current.isCancelled || current.didFail
+        }
+
+        for index in addedAudioIndices {
+            audioTracks[index].input.requestMediaDataWhenReady(on: audioQueue) { [weak self] in
+                guard let self else { return }
+                self.pumpAudioSamples(at: index)
+            }
+        }
+
+        if cancelledDuringStart {
+            abortActiveAudioPumps()
+            return nil
+        }
+
+        return input
+    }
+
     nonisolated private func appendCompressedVideoSample(_ sampleBuffer: CMSampleBuffer) {
-        while !videoInput.isReadyForMoreMediaData {
+        guard let activeVideoInput = startWriterIfNeeded(for: sampleBuffer) else {
+            return
+        }
+        while !activeVideoInput.isReadyForMoreMediaData {
             if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
                 return
             }
@@ -765,7 +840,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
         if state.withLock({ $0.isCancelled || $0.didFail }) || writer.status != .writing {
             return
         }
-        if !videoInput.append(sampleBuffer) {
+        if !activeVideoInput.append(sampleBuffer) {
             recordFailure(writer.error)
             return
         }
