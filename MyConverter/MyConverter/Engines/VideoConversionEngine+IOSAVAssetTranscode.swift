@@ -21,6 +21,7 @@ extension VideoConversionEngine {
         inputDurationSeconds: Double?,
         preparedSourceContext: PreparedSourceContext?,
         includeAudio: Bool = true,
+        lowMemoryProfile: Bool = false,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL? {
         guard let outputFileType = outputSettings.containerFormat.avFileType,
@@ -160,6 +161,28 @@ extension VideoConversionEngine {
                 targetResolution: outputSettings.resolution
             )
 
+            // On iOS/iPadOS, encoding >4K (e.g. 8K HDR) inside AVAssetWriter shares mediaserverd
+            // memory with AVAssetReader's 8K decoder and triggers mediaserverd resets (-11819).
+            // Route >4K original-resolution HEVC/H.264 directly through the in-process VideoToolbox
+            // encoder so mediaserverd never crashes and full 8K 10-bit HDR quality is preserved.
+            let exceeds4K = max(encodedDimensions.width, encodedDimensions.height) > 3840
+                || min(encodedDimensions.width, encodedDimensions.height) > 2160
+            if exceeds4K,
+               !usesVideoComposition,
+               outputSettings.resolution == nil,
+               (videoCodecType == .hevc || videoCodecType == .h264) {
+                return try await runIOSDirectVTTranscode(
+                    inputURL: inputURL,
+                    outputURL: outputURL,
+                    outputFileType: outputFileType,
+                    outputSettings: outputSettings,
+                    codecType: videoCodecType,
+                    inputDurationSeconds: durationSeconds,
+                    includeAudio: includeAudio,
+                    onProgress: onProgress
+                )
+            }
+
             videoOutputSettings = makeIOSVideoWriterSettings(
                 codecType: videoCodecType,
                 width: encodedDimensions.width,
@@ -174,7 +197,8 @@ extension VideoConversionEngine {
                 sourceHeight: Int(renderBasisSize.height.rounded()),
                 sourceFPS: sourceFPS,
                 sourceBitRateBps: estimatedDataRate > 0 ? Double(estimatedDataRate) : nil,
-                sourceCodecTier: sourceCodecTier
+                sourceCodecTier: sourceCodecTier,
+                lowMemoryProfile: lowMemoryProfile
             )
         }
 
@@ -420,8 +444,264 @@ extension VideoConversionEngine {
             try rethrowIfExportCancelled(error)
             let nsError = error as NSError
             Self.iosTranscodeLogger.error("iOS AVAssetWriter(\(videoCodecLabel, privacy: .public)) failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(nsError.localizedDescription, privacy: .public)")
+            if !lowMemoryProfile,
+               !usesVideoPassthrough,
+               !usesVideoComposition,
+               outputSettings.resolution == nil,
+               let codecType = resolvedVideoCodecType,
+               (codecType == .hevc || codecType == .h264),
+               isMediaServicesResetError(error) {
+                Self.iosTranscodeLogger.notice("iOS AVAssetWriter(\(videoCodecLabel, privacy: .public)) hit mediaserverd reset (-11819); retrying with in-process VideoToolbox encoder at full quality")
+                try await Task.sleep(for: .milliseconds(1200))
+                try Task.checkCancellation()
+                return try await runIOSDirectVTTranscode(
+                    inputURL: inputURL,
+                    outputURL: outputURL,
+                    outputFileType: outputFileType,
+                    outputSettings: outputSettings,
+                    codecType: codecType,
+                    inputDurationSeconds: durationSeconds,
+                    includeAudio: includeAudio,
+                    onProgress: onProgress
+                )
+            }
             throw ConversionError.exportFailed(underlying: error, preset: "AVAssetWriter(\(videoCodecLabel))")
         }
+    }
+
+    nonisolated private static func runIOSDirectVTTranscode(
+        inputURL: URL,
+        outputURL: URL,
+        outputFileType: AVFileType,
+        outputSettings: VideoOutputSettings,
+        codecType: AVVideoCodecType,
+        inputDurationSeconds: Double?,
+        includeAudio: Bool,
+        onProgress: @escaping ProgressHandler
+    ) async throws -> URL {
+        try Task.checkCancellation()
+        try OutputPathUtilities.removeFileIfExists(at: outputURL)
+
+        let asset = AVURLAsset(url: inputURL)
+        let summary = try await loadPlayableAssetSummary(asset)
+        guard let videoTrack = summary.tracks.first(where: { $0.mediaType == .video }) else {
+            throw ConversionError.noVideoTrackFound
+        }
+        let durationSeconds = inputDurationSeconds ?? summary.durationSeconds
+        let audioTracks = (includeAudio && outputSettings.containerFormat.supportsAudioTrack)
+            ? summary.tracks.filter { $0.mediaType == .audio }
+            : []
+
+        let (naturalSize, preferredTransform, formatDescriptions, nominalFrameRate, estimatedDataRate) = try await videoTrack.load(
+            .naturalSize,
+            .preferredTransform,
+            .formatDescriptions,
+            .nominalFrameRate,
+            .estimatedDataRate
+        )
+        let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
+        let sourceIsTenBit = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
+        let preservesHDR = sourceIsHDR && codecType == .hevc
+        let preservesTenBit = sourceIsTenBit && codecType == .hevc
+        let sourceFPS: Double? = nominalFrameRate > 0 ? Double(nominalFrameRate) : nil
+        let effectiveFPS = sourceFPS ?? 30.0
+        let width = max(2, (Int(naturalSize.width.rounded()) / 2) * 2)
+        let height = max(2, (Int(naturalSize.height.rounded()) / 2) * 2)
+
+        let averageBitRateBps: Int
+        if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
+            averageBitRateBps = min(explicitKbps, 2_000_000) * 1000
+        } else {
+            let kbps = FFmpegVideoEncodingSupport.recommendedIOSHardwareBitRateKbps(
+                isHEVC: codecType == .hevc,
+                outputWidth: width,
+                outputHeight: height,
+                outputFPS: effectiveFPS,
+                quality: outputSettings.videoQuality,
+                preservesHDR: preservesHDR,
+                sourceWidth: width,
+                sourceHeight: height,
+                sourceFPS: sourceFPS,
+                sourceBitRateBps: estimatedDataRate > 0 ? Double(estimatedDataRate) : nil,
+                sourceCodecTier: sourceVideoCodecTier(from: formatDescriptions)
+            )
+            averageBitRateBps = kbps * 1000
+        }
+
+        let colorProps = resolvedIOSWriterColorProperties(
+            from: formatDescriptions,
+            preservesHDR: preservesHDR,
+            needsHDRToSDRToneMap: false
+        )
+        let encoderConfig = IOSDirectVTTranscodeSessionBox.VideoEncoderConfig(
+            codecType: codecType == .hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264,
+            width: width,
+            height: height,
+            effectiveFPS: effectiveFPS,
+            averageBitRateBps: averageBitRateBps,
+            preservesTenBit: preservesTenBit,
+            preservesHDR: preservesHDR,
+            colorPrimaries: colorProps?[AVVideoColorPrimariesKey] as? String,
+            transferFunction: colorProps?[AVVideoTransferFunctionKey] as? String,
+            yCbCrMatrix: colorProps?[AVVideoYCbCrMatrixKey] as? String
+        )
+
+        var sessionStartTime = (try? await videoTrack.load(.timeRange).start) ?? .zero
+        if !sessionStartTime.isValid || sessionStartTime.isIndefinite || sessionStartTime < .zero {
+            sessionStartTime = .zero
+        }
+        var loadedAudioFormatDescriptions: [[CMFormatDescription]] = []
+        loadedAudioFormatDescriptions.reserveCapacity(audioTracks.count)
+        for audioTrack in audioTracks {
+            loadedAudioFormatDescriptions.append((try? await audioTrack.load(.formatDescriptions)) ?? [])
+            if let audioStart = try? await audioTrack.load(.timeRange).start,
+               audioStart.isValid, !audioStart.isIndefinite, audioStart >= .zero,
+               audioStart < sessionStartTime {
+                sessionStartTime = audioStart
+            }
+        }
+
+        let reader = try AVAssetReader(asset: asset)
+        let writer = try AVAssetWriter(outputURL: outputURL, fileType: outputFileType)
+        writer.shouldOptimizeForNetworkUse = outputSettings.containerFormat.supportsFastStart
+        let preservedMetadata = await loadPreservedMetadata(from: asset, for: outputFileType)
+        if !preservedMetadata.isEmpty {
+            writer.metadata = preservedMetadata
+        }
+
+        let readerPixelFormat: OSType = preservesTenBit
+            ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let videoReaderOutput = AVAssetReaderTrackOutput(
+            track: videoTrack,
+            outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: readerPixelFormat]
+        )
+        videoReaderOutput.alwaysCopiesSampleData = false
+
+        let videoWriterInput = AVAssetWriterInput(mediaType: .video, outputSettings: nil)
+        videoWriterInput.expectsMediaDataInRealTime = false
+        videoWriterInput.transform = preferredTransform
+        if nominalFrameRate.isFinite, nominalFrameRate > 0 {
+            let clampedFPS = min(nominalFrameRate.rounded(), 10_000)
+            videoWriterInput.mediaTimeScale = CMTimeScale(max(600, Int32(clampedFPS) * 100))
+        }
+
+        guard reader.canAdd(videoReaderOutput), writer.canAdd(videoWriterInput) else {
+            throw ConversionError.exportFailed(underlying: nil, preset: "DirectVT(\(codecType.rawValue))")
+        }
+        reader.add(videoReaderOutput)
+        writer.add(videoWriterInput)
+
+        var audioTrackPairs: [(output: AVAssetReaderTrackOutput, input: AVAssetWriterInput)] = []
+        for (audioTrack, trackFormatDescriptions) in zip(audioTracks, loadedAudioFormatDescriptions) {
+            let usesPassthrough = canPassthroughIOSAudio(
+                outputSettings: outputSettings,
+                outputFileType: outputFileType,
+                sourceFormatDescriptions: trackFormatDescriptions
+            )
+            if usesPassthrough {
+                let aOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
+                aOutput.alwaysCopiesSampleData = false
+                let aInput = AVAssetWriterInput(
+                    mediaType: .audio,
+                    outputSettings: nil,
+                    sourceFormatHint: trackFormatDescriptions.first
+                )
+                aInput.expectsMediaDataInRealTime = false
+                if reader.canAdd(aOutput) && writer.canAdd(aInput) {
+                    reader.add(aOutput)
+                    writer.add(aInput)
+                    audioTrackPairs.append((aOutput, aInput))
+                }
+            } else {
+                let audioWriterConfig = makeIOSAudioWriterSettings(
+                    outputSettings: outputSettings,
+                    outputFileType: outputFileType,
+                    sourceFormatDescriptions: trackFormatDescriptions
+                )
+                let aOutput = AVAssetReaderTrackOutput(
+                    track: audioTrack,
+                    outputSettings: audioWriterConfig.readerPCMSettings
+                )
+                aOutput.alwaysCopiesSampleData = false
+                let aInput = AVAssetWriterInput(
+                    mediaType: .audio,
+                    outputSettings: audioWriterConfig.writerSettings
+                )
+                aInput.expectsMediaDataInRealTime = false
+                if reader.canAdd(aOutput) && writer.canAdd(aInput) {
+                    reader.add(aOutput)
+                    writer.add(aInput)
+                    audioTrackPairs.append((aOutput, aInput))
+                }
+            }
+        }
+
+        try Task.checkCancellation()
+        await onProgress(0)
+        let token = PerformanceSignpost.begin("VideoEncode", message: "DirectVT:\(codecType.rawValue)")
+
+        let (progressStream, progressContinuation) = AsyncStream<Double>.makeStream(
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        let progressConsumer = Task {
+            for await value in progressStream {
+                if Task.isCancelled { break }
+                await onProgress(value)
+            }
+        }
+
+        let sessionBox = IOSDirectVTTranscodeSessionBox(
+            reader: reader,
+            writer: writer,
+            videoOutput: videoReaderOutput,
+            videoInput: videoWriterInput,
+            audioTracks: audioTrackPairs,
+            encoderConfig: encoderConfig,
+            sessionStartTime: sessionStartTime,
+            durationSeconds: durationSeconds,
+            progressContinuation: progressContinuation
+        )
+
+        do {
+            try await withTaskCancellationHandler {
+                try await sessionBox.run()
+            } onCancel: {
+                sessionBox.cancel()
+            }
+
+            progressContinuation.finish()
+            await progressConsumer.value
+            PerformanceSignpost.end("VideoEncode", token: token, message: "DirectVT")
+            await onProgress(1)
+            return outputURL
+        } catch {
+            progressContinuation.finish()
+            progressConsumer.cancel()
+            await progressConsumer.value
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            PerformanceSignpost.end(
+                "VideoEncode",
+                token: token,
+                message: (error is CancellationError || Task.isCancelled) ? "cancelled" : "failed"
+            )
+            try rethrowIfExportCancelled(error)
+            let nsError = error as NSError
+            Self.iosTranscodeLogger.error("iOS DirectVT(\(codecType.rawValue, privacy: .public)) failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(nsError.localizedDescription, privacy: .public)")
+            throw ConversionError.exportFailed(underlying: error, preset: "DirectVT(\(codecType.rawValue))")
+        }
+    }
+
+    nonisolated private static func isMediaServicesResetError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == AVFoundationErrorDomain,
+           nsError.code == AVError.Code.mediaServicesWereReset.rawValue {
+            return true
+        }
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error {
+            return isMediaServicesResetError(underlying)
+        }
+        return false
     }
 
     nonisolated static func transcodeIOSAV1SourceToIntermediate(

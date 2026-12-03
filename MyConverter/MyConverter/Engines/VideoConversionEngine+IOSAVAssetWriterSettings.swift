@@ -21,7 +21,8 @@ extension VideoConversionEngine {
         sourceHeight: Int?,
         sourceFPS: Double?,
         sourceBitRateBps: Double?,
-        sourceCodecTier: FFmpegVideoEncodingSupport.SourceVideoCodecTier
+        sourceCodecTier: FFmpegVideoEncodingSupport.SourceVideoCodecTier,
+        lowMemoryProfile: Bool = false
     ) -> [String: Any] {
         var settings: [String: Any] = [
             AVVideoCodecKey: codecType,
@@ -36,13 +37,25 @@ extension VideoConversionEngine {
             || codecType == .proRes422Proxy
             || codecType == .proRes4444
         let isHEVCFamily = codecType == .hevc || codecType == .hevcWithAlpha
+        let exceeds4K = max(width, height) > 3840 || min(width, height) > 2160
 
         if !isProRes {
             var compression: [String: Any] = [
-                AVVideoAllowFrameReorderingKey: true,
-                AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded())),
-                kVTCompressionPropertyKey_MaximizePowerEfficiency as String: false
+                AVVideoAllowFrameReorderingKey: !lowMemoryProfile,
+                AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded()))
             ]
+            if lowMemoryProfile {
+                // Eliminate multi-frame reorder buffering inside mediaserverd while preserving
+                // full resolution, 10-bit HDR profile, and target bitrate.
+                compression[kVTCompressionPropertyKey_MaxFrameDelayCount as String] = 0
+            } else {
+                compression[kVTCompressionPropertyKey_MaximizePowerEfficiency as String] = false
+                if exceeds4K {
+                    // Keep B-frame reordering for full quality while capping lookahead frame pool
+                    // so 8K 10-bit surfaces do not exhaust mediaserverd memory.
+                    compression[kVTCompressionPropertyKey_MaxFrameDelayCount as String] = 2
+                }
+            }
             if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
                 let clampedKbps = min(explicitKbps, 2_000_000)
                 compression[AVVideoAverageBitRateKey] = clampedKbps * 1000
@@ -124,7 +137,7 @@ extension VideoConversionEngine {
         return (primaries, transfer, matrix)
     }
 
-    nonisolated private static func resolvedIOSWriterColorProperties(
+    nonisolated static func resolvedIOSWriterColorProperties(
         from sourceFormatDescriptions: [CMFormatDescription],
         preservesHDR: Bool,
         needsHDRToSDRToneMap: Bool

@@ -557,6 +557,12 @@ enum FFmpegVideoEncodingSupport {
         }
 
         if targetIsVideoToolbox {
+            if !isMacOS {
+                // On iOS/iPadOS, in-process FFmpeg-iOS can deadlock at 0% on zero-copy
+                // `videotoolbox_vld` -> `*_videotoolbox` pipelines (notably MKV -> MP4 HEVC).
+                // Keep hardware VideoToolbox decoding via system memory for reliable throughput.
+                return .hardwareToSystemMemory
+            }
             if hasNonZeroRotation,
                let muxer = resolvedMuxer?.lowercased(),
                !displayMatrixCapableMuxers.contains(muxer) {

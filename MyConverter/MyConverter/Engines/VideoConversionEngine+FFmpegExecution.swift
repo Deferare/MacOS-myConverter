@@ -20,7 +20,7 @@ extension VideoConversionEngine {
         }
 
         guard let result = try? await runtime.runCommand(
-            arguments: ["-hide_banner", "-i", inputURL.path(percentEncoded: false)],
+            arguments: ["-hide_banner", "-loglevel", "info", "-i", inputURL.path(percentEncoded: false)],
             outputLineHandler: nil
         ) else {
             return nil

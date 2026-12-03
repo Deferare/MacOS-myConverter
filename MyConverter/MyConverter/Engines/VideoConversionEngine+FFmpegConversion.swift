@@ -163,8 +163,17 @@ extension VideoConversionEngine {
             let needsHDRSDRIntermediate = sourceMetadata?.isHDR == true
                 && (outputSettings.containerFormat.usesGIFPalettePipeline
                     || (needsVideoDecode && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(firstVideoCodec)))
-            let needsAV1Intermediate = needsVideoDecode
-                && sourceMetadata?.videoCodec?.lowercased() == "av1"
+            var sourceIsAV1 = sourceMetadata?.videoCodec?.lowercased() == "av1"
+            if !sourceIsAV1 && sourceMetadata?.videoCodec == nil {
+                let probeAsset = AVURLAsset(url: stagedInputURL)
+                if let videoTrack = try? await probeAsset.loadTracks(withMediaType: .video).first,
+                   let descs = try? await videoTrack.load(.formatDescriptions),
+                   let firstDesc = descs.first,
+                   CMFormatDescriptionGetMediaSubType(firstDesc) == kCMVideoCodecType_AV1 {
+                    sourceIsAV1 = true
+                }
+            }
+            let needsAV1Intermediate = needsVideoDecode && sourceIsAV1
 
             func mergeVideoIntermediateMetadata(
                 _ videoMeta: FFmpegSourceStreamMetadata?,

@@ -192,40 +192,42 @@ nonisolated enum CloudAndStoragePreflight {
             return false
         }
 
-        let pixelFormat: OSType = tenBit
-            ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        var pixelBuffer: CVPixelBuffer?
-        let bufferStatus = CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            width,
-            height,
-            pixelFormat,
-            [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary,
-            &pixelBuffer
-        )
-        guard bufferStatus == kCVReturnSuccess, let pixelBuffer else {
-            return false
-        }
-
-        let callbackStatus = Mutex<OSStatus>(noErr)
-        let encodeStatus = VTCompressionSessionEncodeFrame(
-            session,
-            imageBuffer: pixelBuffer,
-            presentationTimeStamp: .zero,
-            duration: CMTime(value: 1, timescale: CMTimeScale(max(1, Int32(safeFPS.rounded())))),
-            frameProperties: nil,
-            infoFlagsOut: nil
-        ) { status, _, _ in
-            if status != noErr {
-                callbackStatus.withLock { $0 = status }
+        return autoreleasepool {
+            let pixelFormat: OSType = tenBit
+                ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+                : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+            var pixelBuffer: CVPixelBuffer?
+            let bufferStatus = CVPixelBufferCreate(
+                kCFAllocatorDefault,
+                width,
+                height,
+                pixelFormat,
+                [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary,
+                &pixelBuffer
+            )
+            guard bufferStatus == kCVReturnSuccess, let pixelBuffer else {
+                return false
             }
-        }
-        guard encodeStatus == noErr else {
-            return false
-        }
 
-        let completeStatus = VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
-        return completeStatus == noErr && callbackStatus.withLock { $0 == noErr }
+            let callbackStatus = Mutex<OSStatus>(noErr)
+            let encodeStatus = VTCompressionSessionEncodeFrame(
+                session,
+                imageBuffer: pixelBuffer,
+                presentationTimeStamp: .zero,
+                duration: CMTime(value: 1, timescale: CMTimeScale(max(1, Int32(safeFPS.rounded())))),
+                frameProperties: nil,
+                infoFlagsOut: nil
+            ) { status, _, _ in
+                if status != noErr {
+                    callbackStatus.withLock { $0 = status }
+                }
+            }
+            guard encodeStatus == noErr else {
+                return false
+            }
+
+            let completeStatus = VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
+            return completeStatus == noErr && callbackStatus.withLock { $0 == noErr }
+        }
     }
 }

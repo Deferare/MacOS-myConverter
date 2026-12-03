@@ -175,6 +175,11 @@ extension ContentViewModel.MediaKind {
            viewModel.videoBatchExceeds4KOnOriginal,
            viewModel.videoOptionsState.selectedResolution == .original,
            Self.shouldOfferIOS4KDownscalePrompt(for: error) {
+            let nsError = error as NSError
+            let debugSummary = (error as? ConversionError)?.debugInfo ?? nsError.localizedDescription
+            ContentViewModel.logger.error(
+                "iOS >4K conversion failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(debugSummary, privacy: .public)"
+            )
             viewModel.videoBatchExceeds4KOnOriginal = false
             setConversionErrorMessage(nil, in: viewModel)
             viewModel.enqueueAlert(.ios4KDownscalePrompt())
