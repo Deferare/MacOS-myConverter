@@ -83,11 +83,39 @@ final class ShareViewController: UIViewController {
             return
         }
 
-        var copiedCount = 0
-        for (index, provider) in providers.enumerated() {
-            if await copyAttachment(provider, index: index, into: batchDirectory) {
-                copiedCount += 1
+        struct SendableProviderBox: @unchecked Sendable {
+            let provider: NSItemProvider
+        }
+        let providerBoxes = providers.map(SendableProviderBox.init)
+        let maxConcurrentCopies = min(4, providerBoxes.count)
+        let copiedCount = await withTaskGroup(of: Bool.self, returning: Int.self) { group in
+            var nextIndex = 0
+            var succeeded = 0
+
+            while nextIndex < maxConcurrentCopies {
+                let itemIndex = nextIndex
+                let providerBox = providerBoxes[itemIndex]
+                nextIndex += 1
+                group.addTask {
+                    await self.copyAttachment(providerBox.provider, index: itemIndex, into: batchDirectory)
+                }
             }
+
+            for await didCopy in group {
+                if didCopy {
+                    succeeded += 1
+                }
+                if nextIndex < providerBoxes.count {
+                    let itemIndex = nextIndex
+                    let providerBox = providerBoxes[itemIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        await self.copyAttachment(providerBox.provider, index: itemIndex, into: batchDirectory)
+                    }
+                }
+            }
+
+            return succeeded
         }
 
         guard copiedCount > 0, let openURL = SharedImportBridge.makeImportTriggerURL(batchID: batchID) else {

@@ -198,6 +198,7 @@ enum FFmpegAudioEncodingSupport {
     nonisolated static func defaultQualityArguments(
         forAudioCodec audioCodec: String?,
         channelCount: Int? = nil,
+        sampleRate: Int? = nil,
         sourceAudioBitRateKbps: Double? = nil,
         sourceAudioCodec: String? = nil
     ) -> [String] {
@@ -233,7 +234,13 @@ enum FFmpegAudioEncodingSupport {
         case "aac_at":
             if let cappedLossyBitRateKbps {
                 let capCeiling = effectiveChannels >= 3 ? 512 : 256
-                return ["-b:a", "\(min(cappedLossyBitRateKbps, capCeiling))k"]
+                let clamped = clampedAudioBitRateKbps(
+                    min(cappedLossyBitRateKbps, capCeiling),
+                    forAudioCodec: codec,
+                    channelCount: effectiveChannels,
+                    sampleRate: sampleRate
+                )
+                return ["-b:a", "\(clamped)k"]
             }
             // Activates Apple AudioToolbox True VBR at perceptually transparent quality (~256+ kbps stereo; scales automatically with channels).
             return ["-q:a", "1"]
@@ -272,7 +279,8 @@ enum FFmpegAudioEncodingSupport {
                 let clamped = clampedAudioBitRateKbps(
                     min(cappedLossyBitRateKbps, 256),
                     forAudioCodec: codec,
-                    channelCount: effectiveChannels
+                    channelCount: effectiveChannels,
+                    sampleRate: sampleRate
                 )
                 return ["-b:a", "\(clamped)k"]
             }
@@ -429,6 +437,7 @@ enum FFmpegAudioEncodingSupport {
         audioBitRateKbps: Int?,
         sourceChannelCount: Int? = nil,
         sourceSampleFormat: String? = nil,
+        sourceSampleRate: Int? = nil,
         sourceAudioBitRateKbps: Double? = nil,
         sourceAudioCodec: String? = nil
     ) {
@@ -463,13 +472,14 @@ enum FFmpegAudioEncodingSupport {
             args.append(contentsOf: ["-ac", "\(resolvedChannels)"])
         }
 
+        let clampingSampleRate = effectiveSampleRate ?? normalizedSampleRate(sourceSampleRate, forAudioCodec: audioCodec)
         if let audioBitRateKbps, audioBitRateKbps > 0 {
             let effectiveChannelCount = resolvedChannels ?? sourceChannelCount
             let clampedKbps = clampedAudioBitRateKbps(
                 audioBitRateKbps,
                 forAudioCodec: audioCodec,
                 channelCount: effectiveChannelCount,
-                sampleRate: effectiveSampleRate
+                sampleRate: clampingSampleRate
             )
             args.append(contentsOf: ["-b:a", "\(clampedKbps)k"])
         } else {
@@ -478,6 +488,7 @@ enum FFmpegAudioEncodingSupport {
                 contentsOf: defaultQualityArguments(
                     forAudioCodec: audioCodec,
                     channelCount: effectiveChannelCount,
+                    sampleRate: clampingSampleRate,
                     sourceAudioBitRateKbps: sourceAudioBitRateKbps,
                     sourceAudioCodec: sourceAudioCodec
                 )
@@ -496,6 +507,7 @@ enum FFmpegAudioEncodingSupport {
         includeAttachedPicture: Bool = true,
         sourceChannelCount: Int? = nil,
         sourceSampleFormat: String? = nil,
+        sourceSampleRate: Int? = nil,
         sourceAudioBitRateKbps: Double? = nil,
         sourceAudioCodec: String? = nil,
         outputThreadArguments: [String] = FFmpegExecutionBudget.threadArguments,
@@ -534,6 +546,7 @@ enum FFmpegAudioEncodingSupport {
             audioBitRateKbps: audioBitRateKbps,
             sourceChannelCount: sourceChannelCount,
             sourceSampleFormat: sourceSampleFormat,
+            sourceSampleRate: sourceSampleRate,
             sourceAudioBitRateKbps: sourceAudioBitRateKbps,
             sourceAudioCodec: sourceAudioCodec
         )

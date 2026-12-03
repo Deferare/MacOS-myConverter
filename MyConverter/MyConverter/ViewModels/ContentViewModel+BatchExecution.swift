@@ -215,10 +215,13 @@ extension ContentViewModel {
 
             let workingOutputURL = preparedSource.workingOutputURL
             let directoryAccessURL = preparedSource.destinationDirectoryAccessURL
+            var didCommitWorkingOutput = false
             defer {
-                Task.detached(priority: .utility) {
-                    SecurityScopedResourceAccess.withAccess(to: directoryAccessURL) {
-                        BatchConversionSupport.cleanupWorkingOutputIfNeeded(workingOutputURL)
+                if !didCommitWorkingOutput {
+                    Task.detached(priority: .utility) {
+                        SecurityScopedResourceAccess.withAccess(to: directoryAccessURL) {
+                            BatchConversionSupport.cleanupWorkingOutputIfNeeded(workingOutputURL)
+                        }
                     }
                 }
             }
@@ -236,6 +239,7 @@ extension ContentViewModel {
                 }
                 return (savedURL, sizeBytes)
             }
+            didCommitWorkingOutput = true
             return .saved(savedURL, outputSizeBytes: savedSizeBytes)
         }
     }

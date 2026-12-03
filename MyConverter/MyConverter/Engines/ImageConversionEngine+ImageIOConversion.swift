@@ -310,6 +310,30 @@ extension ImageConversionEngine {
             return (scaledRaw, false, true)
         }
 
+        // When resizing and baking EXIF orientation without alpha flattening (e.g. portrait iPhone photo -> PNG),
+        // run multithreaded 16-bit linear-light vImage Lanczos 5x5 in raw sensor orientation first, then apply
+        // a 1:1 pixel orientation bake on the smaller target image for higher sharpness, lower RAM, and faster CPU execution.
+        if forceBakeOrientation && !flattenAlphaToWhite && geometry.needsResize,
+           let scaledRaw = ImageConversionCoreSupport.scaleCGImageWithLanczos(
+               image,
+               width: geometry.rawTargetWidth,
+               height: geometry.rawTargetHeight,
+               keepAlpha: keepAlpha,
+               capToEightBit: effectiveCapToEightBit,
+               allowSixteenBitLinearIntermediate: allowSixteenBitLinearIntermediate
+           ) {
+            let baked = try renderOrientedImage(
+                scaledRaw,
+                orientation: orientation,
+                outputWidth: geometry.orientedTargetWidth,
+                outputHeight: geometry.orientedTargetHeight,
+                keepAlpha: keepAlpha,
+                fillWhiteBackground: false,
+                capToEightBit: effectiveCapToEightBit
+            )
+            return (baked, true, true)
+        }
+
         // When resizing alongside orientation baking or white-matte flattening, cap the intermediate
         // render to 2x target dimensions so large images avoid allocating a full-resolution bitmap
         // while still preserving Lanczos 5x5 downscaling sharpness.

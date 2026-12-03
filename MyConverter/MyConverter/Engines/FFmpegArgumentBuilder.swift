@@ -37,6 +37,7 @@ extension FFmpegArgumentBuilder {
         audioBitRateKbps: Int?,
         sourceChannelCount: Int? = nil,
         sourceSampleFormat: String? = nil,
+        sourceSampleRate: Int? = nil,
         sourceAudioBitRateKbps: Double? = nil,
         sourceAudioCodec: String? = nil
     ) {
@@ -48,6 +49,7 @@ extension FFmpegArgumentBuilder {
             audioBitRateKbps: audioBitRateKbps,
             sourceChannelCount: sourceChannelCount,
             sourceSampleFormat: sourceSampleFormat,
+            sourceSampleRate: sourceSampleRate,
             sourceAudioBitRateKbps: sourceAudioBitRateKbps,
             sourceAudioCodec: sourceAudioCodec
         )
@@ -109,6 +111,7 @@ extension FFmpegArgumentBuilder {
         includeAttachedPicture: Bool = true,
         sourceChannelCount: Int? = nil,
         sourceSampleFormat: String? = nil,
+        sourceSampleRate: Int? = nil,
         sourceAudioBitRateKbps: Double? = nil,
         sourceAudioCodec: String? = nil
     ) -> [String] {
@@ -128,6 +131,7 @@ extension FFmpegArgumentBuilder {
             includeAttachedPicture: includeAttachedPicture,
             sourceChannelCount: sourceChannelCount,
             sourceSampleFormat: sourceSampleFormat,
+            sourceSampleRate: sourceSampleRate,
             sourceAudioBitRateKbps: sourceAudioBitRateKbps,
             sourceAudioCodec: sourceAudioCodec
         )

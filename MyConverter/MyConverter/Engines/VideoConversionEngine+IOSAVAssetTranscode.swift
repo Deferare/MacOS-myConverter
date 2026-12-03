@@ -964,11 +964,13 @@ extension VideoConversionEngine {
         case .mov:
             return subType == kCMVideoCodecType_H264
                 || subType == kCMVideoCodecType_HEVC
+                || subType == kCMVideoCodecType_HEVCWithAlpha
                 || subType == kCMVideoCodecType_AppleProRes422
                 || subType == kCMVideoCodecType_AppleProRes422HQ
                 || subType == kCMVideoCodecType_AppleProRes422LT
                 || subType == kCMVideoCodecType_AppleProRes422Proxy
                 || subType == kCMVideoCodecType_AppleProRes4444
+                || subType == kCMVideoCodecType_AppleProRes4444XQ
                 || subType == kCMVideoCodecType_MPEG4Video
         case .m4v:
             return subType == kCMVideoCodecType_H264
@@ -986,8 +988,8 @@ extension VideoConversionEngine {
         preferModernHEVC: Bool = false
     ) -> AVVideoCodecType? {
         if settings.videoCodecCandidates.isEmpty {
-            if sourceHasAlpha && outputFileType == .mov && supportsIOSHardwareProResEncoding() {
-                return .proRes4444
+            if sourceHasAlpha && outputFileType == .mov {
+                return supportsIOSHardwareProResEncoding() ? .proRes4444 : .hevcWithAlpha
             }
             // Prefer HEVC automatically for 10-bit/HDR, HEVC/AV1/VP9, or >1080p sources when the container supports HEVC.
             if (sourceIsTenBitOrHDR || preferModernHEVC) && (outputFileType == .mp4 || outputFileType == .mov) {
@@ -1156,7 +1158,8 @@ extension VideoConversionEngine {
                 || subType == kCMVideoCodecType_AppleProRes422HQ
                 || subType == kCMVideoCodecType_AppleProRes422LT
                 || subType == kCMVideoCodecType_AppleProRes422Proxy
-                || subType == kCMVideoCodecType_AppleProRes4444 {
+                || subType == kCMVideoCodecType_AppleProRes4444
+                || subType == kCMVideoCodecType_AppleProRes4444XQ {
                 return true
             }
             if let extensions = CMFormatDescriptionGetExtensions(desc) as? [String: Any],
@@ -1172,7 +1175,8 @@ extension VideoConversionEngine {
         for desc in descriptions {
             let subType = CMFormatDescriptionGetMediaSubType(desc)
             if subType == kCMVideoCodecType_AppleProRes4444
-                || subType == kCMVideoCodecType_AppleProRes4444XQ {
+                || subType == kCMVideoCodecType_AppleProRes4444XQ
+                || subType == kCMVideoCodecType_HEVCWithAlpha {
                 return true
             }
             if let extensions = CMFormatDescriptionGetExtensions(desc) as? [String: Any] {

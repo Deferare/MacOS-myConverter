@@ -17,6 +17,7 @@ struct VideoEncodingSupportTests {
         #expect(metadata.videoCodec == "hevc")
         #expect(metadata.audioCodec == "eac3")
         #expect(metadata.audioSampleFormat == "fltp")
+        #expect(metadata.audioSampleRateHz == 48_000)
         #expect(metadata.audioChannelCount == 6)
         #expect(metadata.pixelFormat == "yuv420p10le")
         #expect(metadata.isTenBit)
@@ -189,6 +190,7 @@ struct VideoEncodingSupportTests {
           Stream #0:1: Audio: opus, 48000 Hz, stereo, fltp, 160 kb/s
         """
         let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: mkvProbe)
+        #expect(metadata.durationSeconds == 300.0)
         #expect(metadata.videoBitRateKbps == 10_040)
         #expect(metadata.audioBitRateKbps == 160)
         #expect(metadata.hasAlpha)

@@ -73,7 +73,9 @@ struct IPadFileRowSourceSection: View, Equatable {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .task(id: url) {
-            sourceMetadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            let loaded = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            guard !Task.isCancelled else { return }
+            sourceMetadata = loaded
         }
         .task(id: completedOutputURL) {
             guard let completedOutputURL else {
@@ -84,7 +86,9 @@ struct IPadFileRowSourceSection: View, Equatable {
                 loadedOutputSizeBytes = completedOutputSizeBytes
                 return
             }
-            loadedOutputSizeBytes = await FileRowMetadataLoader.loadFileSizeBytes(for: completedOutputURL)
+            let loaded = await FileRowMetadataLoader.loadFileSizeBytes(for: completedOutputURL)
+            guard !Task.isCancelled else { return }
+            loadedOutputSizeBytes = loaded
         }
     }
 }
@@ -225,6 +229,32 @@ struct IPadThumbnailView: View {
     @Environment(\.displayScale) private var displayScale
     @State private var cgImage: CGImage?
 
+    init(
+        kind: ContentViewModel.MediaKind,
+        url: URL,
+        provider: any ThumbnailProvider,
+        fallbackSystemImage: String,
+        size: CGSize,
+        cornerRadius: CGFloat
+    ) {
+        self.kind = kind
+        self.url = url
+        self.provider = provider
+        self.fallbackSystemImage = fallbackSystemImage
+        self.size = size
+        self.cornerRadius = cornerRadius
+        let cached: CGImage?
+        if let service = provider as? QuickLookThumbnailProviderService {
+            let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let preferredScene = windowScenes.first(where: { $0.activationState == .foregroundActive }) ?? windowScenes.first
+            let screenScale = preferredScene?.screen.scale ?? 2
+            cached = service.cachedThumbnail(for: url, size: size, scale: screenScale)
+        } else {
+            cached = nil
+        }
+        _cgImage = State(initialValue: cached)
+    }
+
     private var strokeColor: Color {
         colorScheme == .dark
             ? Color.white.opacity(IPadFileRowStyle.Metrics.thumbnailBorderOpacity)
@@ -262,17 +292,22 @@ struct IPadThumbnailView: View {
             .strokeBorder(strokeColor, lineWidth: 1)
         )
         .task(id: "\(url.path(percentEncoded: false))|\(Int(size.width))x\(Int(size.height))|\(Int((displayScale * 100).rounded()))") {
+            let loaded: CGImage?
             if let service = provider as? QuickLookThumbnailProviderService {
-                cgImage = await service.makeThumbnail(
+                loaded = await service.makeThumbnail(
                     for: url,
                     size: size,
                     scale: displayScale
                 )
             } else {
-                cgImage = await provider.makeThumbnail(
+                loaded = await provider.makeThumbnail(
                     for: url,
                     size: size
                 )
+            }
+            guard !Task.isCancelled else { return }
+            if let loaded {
+                cgImage = loaded
             }
         }
     }

@@ -148,8 +148,7 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var internalHoverLocation: CGPoint?
-    @State private var internalCardSize: CGSize = .zero
+    @State private var pointerHoverModel = LiquidGlassPointerHoverModel()
 
     init(
         tint: Color = LiquidGlassBrandPalette.cobaltTop,
@@ -171,31 +170,6 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
         self.hoverUnitPoint = hoverUnitPoint
         self.tracksPointerCatchlight = tracksPointerCatchlight
         self.content = content()
-    }
-
-    private var effectiveHoverUnitPoint: UnitPoint? {
-        if let hoverUnitPoint {
-            return hoverUnitPoint
-        }
-        guard tracksPointerCatchlight,
-              !reduceMotion,
-              let loc = internalHoverLocation,
-              internalCardSize.width > 0,
-              internalCardSize.height > 0 else {
-            return nil
-        }
-        return UnitPoint(
-            x: min(max(loc.x / internalCardSize.width, 0), 1),
-            y: min(max(loc.y / internalCardSize.height, 0), 1)
-        )
-    }
-
-    private var effectiveIsHovered: Bool {
-        isHovered || (tracksPointerCatchlight && internalHoverLocation != nil)
-    }
-
-    private var usesProminentRimGlint: Bool {
-        hoverUnitPoint != nil
     }
 
     var body: some View {
@@ -221,18 +195,16 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
                 proxy.size
             } action: { newSize in
                 guard tracksPointerCatchlight, hoverUnitPoint == nil else { return }
-                if abs(newSize.width - internalCardSize.width) > 1 || abs(newSize.height - internalCardSize.height) > 1 {
-                    internalCardSize = newSize
-                }
+                pointerHoverModel.updateSize(newSize)
             }
             .onContinuousHover(coordinateSpace: .local) { phase in
                 guard tracksPointerCatchlight, hoverUnitPoint == nil, !reduceMotion else { return }
                 switch phase {
                 case let .active(location):
-                    internalHoverLocation = location
+                    pointerHoverModel.updateLocation(location)
                 case .ended:
                     withAnimation(.easeOut(duration: 0.28)) {
-                        internalHoverLocation = nil
+                        pointerHoverModel.clearLocation()
                     }
                 }
             }
@@ -360,26 +332,25 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
                     lineWidth: 1
                 )
 
-                if let unit = effectiveHoverUnitPoint, effectiveIsHovered {
-                    let whiteStrength: Double = usesProminentRimGlint
-                        ? (colorScheme == .dark ? 0.52 : 0.95)
-                        : (colorScheme == .dark ? 0.28 : 0.75)
-                    let tintStrength: Double = usesProminentRimGlint
-                        ? (colorScheme == .dark ? 0.42 : 0.36)
-                        : (colorScheme == .dark ? 0.20 : 0.20)
-
+                if let unit = hoverUnitPoint, isHovered {
                     shape.strokeBorder(
                         RadialGradient(
                             colors: [
-                                Color.white.opacity(whiteStrength),
-                                tint.opacity(tintStrength),
+                                Color.white.opacity(colorScheme == .dark ? 0.52 : 0.95),
+                                tint.opacity(colorScheme == .dark ? 0.42 : 0.36),
                                 .clear
                             ],
                             center: unit,
                             startRadius: 4,
-                            endRadius: usesProminentRimGlint ? 210 : 170
+                            endRadius: 210
                         ),
-                        lineWidth: usesProminentRimGlint ? 1.25 : 1.0
+                        lineWidth: 1.25
+                    )
+                } else if tracksPointerCatchlight && hoverUnitPoint == nil {
+                    LiquidGlassPointerRimOverlay(
+                        cornerRadius: cornerRadius,
+                        tint: tint,
+                        model: pointerHoverModel
                     )
                 }
             }
@@ -391,6 +362,77 @@ struct LiquidGlassSurfaceCard<Content: View>: View {
             return tint.opacity(colorScheme == .dark ? 0.28 : 0.16)
         }
         return Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05)
+    }
+}
+
+@Observable
+private final class LiquidGlassPointerHoverModel {
+    var location: CGPoint?
+    var size: CGSize = .zero
+
+    func updateSize(_ newSize: CGSize) {
+        if abs(newSize.width - size.width) > 1 || abs(newSize.height - size.height) > 1 {
+            size = newSize
+        }
+    }
+
+    func updateLocation(_ newLocation: CGPoint) {
+        if let prev = location,
+           abs(newLocation.x - prev.x) < 1.5,
+           abs(newLocation.y - prev.y) < 1.5 {
+            return
+        }
+        location = newLocation
+    }
+
+    func clearLocation() {
+        if location != nil {
+            location = nil
+        }
+    }
+}
+
+/// Isolates high-frequency pointer hover updates to the rim catchlight layer so moving the cursor
+/// over large file lists or settings cards never invalidates the parent card body or its children.
+private struct LiquidGlassPointerRimOverlay: View {
+    let cornerRadius: CGFloat
+    let tint: Color
+    let model: LiquidGlassPointerHoverModel
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hoverUnitPoint: UnitPoint? {
+        guard !reduceMotion,
+              let loc = model.location,
+              model.size.width > 0,
+              model.size.height > 0 else {
+            return nil
+        }
+        return UnitPoint(
+            x: min(max(loc.x / model.size.width, 0), 1),
+            y: min(max(loc.y / model.size.height, 0), 1)
+        )
+    }
+
+    var body: some View {
+        if let unit = hoverUnitPoint {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(
+                    RadialGradient(
+                        colors: [
+                            Color.white.opacity(colorScheme == .dark ? 0.28 : 0.75),
+                            tint.opacity(0.20),
+                            .clear
+                        ],
+                        center: unit,
+                        startRadius: 4,
+                        endRadius: 170
+                    ),
+                    lineWidth: 1.0
+                )
+                .allowsHitTesting(false)
+        }
     }
 }
 

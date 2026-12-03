@@ -111,6 +111,7 @@ extension ContentViewModel.MediaKind {
     ) -> ContentViewModel.WarmedDefaultCapability {
         switch self {
         case .video:
+            _ = HardwareCapabilitySupport.supportsHardwareProResEncoding()
             let warmedFormats = VideoConversionEngine.defaultOutputFormats(
                 runtimeProvider: runtimeProvider
             )

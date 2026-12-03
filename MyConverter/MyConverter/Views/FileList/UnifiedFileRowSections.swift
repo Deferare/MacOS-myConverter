@@ -71,7 +71,9 @@ struct UnifiedFileRowSourceSection: View, Equatable {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .task(id: sourceURL) {
-            sourceMetadata = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+            let loaded = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+            guard !Task.isCancelled else { return }
+            sourceMetadata = loaded
         }
         .task(id: completedOutputURL) {
             guard let completedOutputURL else {
@@ -82,7 +84,9 @@ struct UnifiedFileRowSourceSection: View, Equatable {
                 loadedOutputSizeBytes = completedOutputSizeBytes
                 return
             }
-            loadedOutputSizeBytes = await FileRowMetadataLoader.loadFileSizeBytes(for: completedOutputURL)
+            let loaded = await FileRowMetadataLoader.loadFileSizeBytes(for: completedOutputURL)
+            guard !Task.isCancelled else { return }
+            loadedOutputSizeBytes = loaded
         }
     }
 }

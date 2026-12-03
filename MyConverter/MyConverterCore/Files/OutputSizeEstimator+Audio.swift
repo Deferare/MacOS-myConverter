@@ -268,6 +268,15 @@ nonisolated extension OutputSizeEstimator {
                 )
                 // libopus VBR mode slightly exceeds low explicit targets (~1.03x)
                 kbps = Double(clamped) * 1.03
+            } else if encoder == .aac {
+                kbps = Double(
+                    FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(
+                        explicitBitRateKbps,
+                        forAudioCodec: "aac_at",
+                        channelCount: Int(channels),
+                        sampleRate: Int(effectiveSampleRate)
+                    )
+                )
             } else if encoder == .vorbis {
                 kbps = Double(
                     FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(

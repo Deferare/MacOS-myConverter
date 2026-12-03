@@ -220,11 +220,22 @@ struct ContentView: View {
             return
         }
 
+        let outputSettings = try? viewModel.buildVideoOutputSettings()
+        let allowsAutoVideoStreamCopy = outputSettings?.allowsAutoVideoStreamCopy ?? false
+        let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+            preferred: selectedFormat.preferredFFmpegMuxer,
+            required: selectedFormat.ffmpegRequiredMuxers,
+            availableMuxers: nil
+        )
         let urls = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
         let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
         kind.runPreflightCheck(in: viewModel) {
             let needsPrompt = await detachedTaskValue(priority: .userInitiated) {
-                await Self.anyVideoExceedsMacH264HardwareCeiling(urls: urls)
+                await Self.anyVideoExceedsMacH264HardwareCeiling(
+                    urls: urls,
+                    allowsAutoVideoStreamCopy: allowsAutoVideoStreamCopy,
+                    resolvedMuxer: resolvedMuxer
+                )
             }
             guard !Task.isCancelled else { return }
             let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
@@ -244,7 +255,11 @@ struct ContentView: View {
         }
     }
 
-    private nonisolated static func anyVideoExceedsMacH264HardwareCeiling(urls: [URL]) async -> Bool {
+    private nonisolated static func anyVideoExceedsMacH264HardwareCeiling(
+        urls: [URL],
+        allowsAutoVideoStreamCopy: Bool,
+        resolvedMuxer: String?
+    ) async -> Bool {
         guard !urls.isEmpty else { return false }
         let maxConcurrency = min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
         let limit = min(maxConcurrency, urls.count)
@@ -254,7 +269,11 @@ struct ContentView: View {
                 let url = urls[nextIndex]
                 nextIndex += 1
                 group.addTask {
-                    await videoExceedsMacH264HardwareCeiling(for: url)
+                    await videoExceedsMacH264HardwareCeiling(
+                        for: url,
+                        allowsAutoVideoStreamCopy: allowsAutoVideoStreamCopy,
+                        resolvedMuxer: resolvedMuxer
+                    )
                 }
             }
 
@@ -271,7 +290,11 @@ struct ContentView: View {
                     let url = urls[nextIndex]
                     nextIndex += 1
                     group.addTask {
-                        await videoExceedsMacH264HardwareCeiling(for: url)
+                        await videoExceedsMacH264HardwareCeiling(
+                            for: url,
+                            allowsAutoVideoStreamCopy: allowsAutoVideoStreamCopy,
+                            resolvedMuxer: resolvedMuxer
+                        )
                     }
                 }
             }
@@ -279,9 +302,20 @@ struct ContentView: View {
         }
     }
 
-    private nonisolated static func videoExceedsMacH264HardwareCeiling(for url: URL) async -> Bool {
+    private nonisolated static func videoExceedsMacH264HardwareCeiling(
+        for url: URL,
+        allowsAutoVideoStreamCopy: Bool,
+        resolvedMuxer: String?
+    ) async -> Bool {
         if Task.isCancelled { return false }
-        guard let (width, height, fps) = await probeVideoDimensionsAndFPS(for: url) else {
+        guard let (width, height, fps, sourceVideoCodec) = await probeVideoDimensionsFPSAndCodec(for: url) else {
+            return false
+        }
+        if allowsAutoVideoStreamCopy,
+           FFmpegVideoEncodingSupport.canStreamCopyVideo(
+               sourceCodec: sourceVideoCodec,
+               toMuxer: resolvedMuxer
+           ) {
             return false
         }
         let maxDimension = max(width, height)
@@ -300,8 +334,21 @@ struct ContentView: View {
         )
     }
 
-    private nonisolated static func probeVideoDimensionsAndFPS(for url: URL) async -> (Int, Int, Double)? {
+    private nonisolated static func probeVideoDimensionsFPSAndCodec(
+        for url: URL
+    ) async -> (Int, Int, Double, String?)? {
         await SecurityScopedResourceAccess.withAccess(to: url) {
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            let fallbackFPS: Double
+            if let nominalFPS = metadata.nominalFrameRate, nominalFPS.isFinite, nominalFPS > 1 {
+                fallbackFPS = min(nominalFPS, 1_000.0)
+            } else {
+                fallbackFPS = 30.0
+            }
+            if let width = metadata.pixelWidth, let height = metadata.pixelHeight, width > 0, height > 0 {
+                return (width, height, fallbackFPS, metadata.videoCodec)
+            }
+
             let asset = AVURLAsset(url: url)
             if let track = try? await asset.loadTracks(withMediaType: .video).first,
                let (naturalSize, preferredTransform, nominalFrameRate) = try? await track.load(
@@ -309,7 +356,7 @@ struct ContentView: View {
                    .preferredTransform,
                    .nominalFrameRate
                ) {
-                let transformed = naturalSize.applying(preferredTransform)
+                let transformed = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform)
                 let rawW = abs(transformed.width)
                 let rawH = abs(transformed.height)
                 guard rawW.isFinite, rawH.isFinite, rawW > 0, rawH > 0, rawW <= 65_536, rawH <= 65_536 else {
@@ -320,24 +367,14 @@ struct ContentView: View {
                 let nominalFPS = Double(nominalFrameRate)
                 let fps = (nominalFPS.isFinite && nominalFPS > 1) ? min(nominalFPS, 1_000.0) : 30.0
                 if width > 0, height > 0 {
-                    return (width, height, fps)
+                    return (width, height, fps, metadata.videoCodec)
                 }
             }
 
-            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
-            let fallbackFPS: Double
-            if let nominalFPS = metadata.nominalFrameRate, nominalFPS.isFinite, nominalFPS > 1 {
-                fallbackFPS = min(nominalFPS, 1_000.0)
-            } else {
-                fallbackFPS = 30.0
-            }
-            if let width = metadata.pixelWidth, let height = metadata.pixelHeight, width > 0, height > 0 {
-                return (width, height, fallbackFPS)
-            }
             guard let dimsText = metadata.dimensionsText else { return nil }
             let parts = dimsText.split(separator: "×").compactMap { Int($0) }
             guard parts.count == 2, parts[0] > 0, parts[1] > 0 else { return nil }
-            return (parts[0], parts[1], fallbackFPS)
+            return (parts[0], parts[1], fallbackFPS, metadata.videoCodec)
         }
     }
 

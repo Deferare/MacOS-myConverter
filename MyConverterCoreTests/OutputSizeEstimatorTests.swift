@@ -1336,4 +1336,91 @@ struct OutputSizeEstimatorTests {
         #expect(formatted!.contains("→ ~"))
         #expect(!formatted!.contains("%"))
     }
+
+    @Test func lightweightContainerHeaderProbeParsesID3TaggedFLACAndMatchesOGGSerial() throws {
+        let tempDir = URL.temporaryDirectory
+            .appending(path: "HeaderProbeEdgeTest-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        // 1) ID3v2-tagged FLAC (10-byte ID3 header + 16-byte tag body + fLaC STREAMINFO)
+        let id3FlacURL = tempDir.appending(path: "tagged.flac")
+        var id3Flac = Data([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10])
+        id3Flac.append(Data(repeating: 0x20, count: 16))
+        id3Flac.append(contentsOf: [0x66, 0x4C, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22])
+        id3Flac.append(Data(repeating: 0, count: 10))
+        let packed: UInt64 = (UInt64(44_100) << 44) | (UInt64(1) << 41) | (UInt64(15) << 36) | UInt64(4_410_000)
+        for shift in stride(from: 56, through: 0, by: -8) {
+            id3Flac.append(UInt8((packed >> shift) & 0xFF))
+        }
+        id3Flac.append(Data(repeating: 0, count: 16))
+        try id3Flac.write(to: id3FlacURL)
+
+        let id3Probed = LightweightContainerHeaderProbe.probe(url: id3FlacURL, fileSizeBytes: Int64(id3Flac.count))
+        #expect(id3Probed?.audioCodec == "flac")
+        #expect(id3Probed?.audioSampleRateHz == 44_100)
+        #expect(id3Probed?.audioChannelCount == 2)
+        #expect(id3Probed?.audioBitsPerChannel == 16)
+        #expect(abs((id3Probed?.durationSeconds ?? 0) - 100.0) < 0.01)
+
+        // 2) Multi-stream OGG where trailing page belongs to a different logical bitstream serial
+        let multiOggURL = tempDir.appending(path: "multistream.opus")
+        var ogg = Data("OggS".utf8)
+        ogg.append(Data([0, 2]))
+        let audioGranule: UInt64 = 48_000 * 30 + 312
+        for i in 0..<8 { ogg.append(UInt8((audioGranule >> (i * 8)) & 0xFF)) }
+        ogg.append(contentsOf: [0x11, 0x22, 0x33, 0x44]) // serial A (audio)
+        ogg.append(Data(repeating: 0, count: 8))
+        ogg.append(contentsOf: [1, 19])
+        ogg.append(Data("OpusHead".utf8))
+        ogg.append(Data([1, 2, 0x38, 0x01]))
+        ogg.append(Data(repeating: 0, count: 7))
+
+        // Trailing page with a different serial B and bogus huge granule
+        ogg.append(Data("OggS".utf8))
+        ogg.append(Data([0, 4]))
+        let foreignGranule: UInt64 = 48_000 * 9999
+        for i in 0..<8 { ogg.append(UInt8((foreignGranule >> (i * 8)) & 0xFF)) }
+        ogg.append(contentsOf: [0x99, 0x88, 0x77, 0x66]) // serial B (other stream)
+        ogg.append(Data(repeating: 0, count: 8))
+        ogg.append(contentsOf: [0])
+        try ogg.write(to: multiOggURL)
+
+        let multiOggProbed = LightweightContainerHeaderProbe.probe(url: multiOggURL, fileSizeBytes: Int64(ogg.count))
+        #expect(multiOggProbed?.audioCodec == "opus")
+        #expect(abs((multiOggProbed?.durationSeconds ?? 0) - 30.0) < 0.01)
+    }
+
+    @Test func audioAACLowSampleRateCapsExplicitBitRateToMatchEncoder() {
+        let speech = OutputSizeEstimator.SourceItem(
+            durationSeconds: 60.0,
+            fileExtension: "wav",
+            audioCodec: "pcm_s16le",
+            audioSampleRateHz: 16_000,
+            audioChannelCount: 1,
+            audioBitsPerChannel: 16
+        )
+        let aac320At16k = OutputSizeEstimator.estimateAudio(
+            sources: [speech],
+            parameters: .init(
+                outputFileExtension: "m4a",
+                audioEncoder: .aac,
+                explicitBitRateKbps: 320,
+                sampleRateHz: 16_000,
+                channelCount: 1
+            )
+        )!.estimatedBytes
+        let aac48At16k = OutputSizeEstimator.estimateAudio(
+            sources: [speech],
+            parameters: .init(
+                outputFileExtension: "m4a",
+                audioEncoder: .aac,
+                explicitBitRateKbps: 48,
+                sampleRateHz: 16_000,
+                channelCount: 1
+            )
+        )!.estimatedBytes
+
+        #expect(aac320At16k == aac48At16k)
+    }
 }

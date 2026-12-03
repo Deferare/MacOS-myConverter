@@ -186,6 +186,7 @@ extension VideoConversionEngine {
                     audioCodec: original.audioCodec,
                     audioCodecs: original.audioCodecs,
                     audioSampleFormat: original.audioSampleFormat,
+                    audioSampleRateHz: original.audioSampleRateHz,
                     audioChannelCount: original.audioChannelCount,
                     audioBitRateKbps: original.audioBitRateKbps,
                     pixelFormat: videoMeta.pixelFormat,
@@ -197,7 +198,8 @@ extension VideoConversionEngine {
                     height: videoMeta.height ?? original.height,
                     frameRate: videoMeta.frameRate ?? original.frameRate,
                     videoBitRateKbps: original.videoBitRateKbps,
-                    rotationDegrees: videoMeta.rotationDegrees
+                    rotationDegrees: videoMeta.rotationDegrees,
+                    durationSeconds: videoMeta.durationSeconds ?? original.durationSeconds
                 )
             }
 
@@ -229,7 +231,7 @@ extension VideoConversionEngine {
                     inputURL: avFoundationInputURL,
                     outputSettings: outputSettings,
                     matchesFinalOutputSettings: canStreamCopyHDRIntermediate,
-                    inputDurationSeconds: inputDurationSeconds,
+                    inputDurationSeconds: inputDurationSeconds ?? sourceMetadata?.durationSeconds,
                     onProgress: { progress in
                         await onProgress(progress * stageWeight)
                     }
@@ -283,7 +285,7 @@ extension VideoConversionEngine {
                     outputSettings: outputSettings,
                     targetVideoCodec: resolvedAV1IntermediateTarget.codec,
                     matchesFinalOutputSettings: resolvedAV1IntermediateTarget.canStreamCopy,
-                    inputDurationSeconds: inputDurationSeconds,
+                    inputDurationSeconds: inputDurationSeconds ?? sourceMetadata?.durationSeconds,
                     onProgress: { progress in
                         await onProgress(progress * stageWeight)
                     }
@@ -364,7 +366,7 @@ extension VideoConversionEngine {
                         availableMuxers: introspection.muxers,
                         sourceMetadata: effectiveSourceMetadata,
                         secondaryAudioInputURL: secondaryAudioInputURL,
-                        inputDurationSeconds: inputDurationSeconds,
+                        inputDurationSeconds: inputDurationSeconds ?? effectiveSourceMetadata?.durationSeconds ?? sourceMetadata?.durationSeconds,
                         onProgress: { progress in
                             if intermediateWeight > 0 {
                                 await onProgress(intermediateWeight + (progress * (1.0 - intermediateWeight)))
@@ -459,9 +461,10 @@ extension VideoConversionEngine {
                         availableMuxers: introspection.muxers,
                         sourceChannelCount: sourceMetadata?.audioChannelCount,
                         sourceSampleFormat: sourceMetadata?.audioSampleFormat,
+                        sourceSampleRate: sourceMetadata?.audioSampleRateHz,
                         sourceAudioBitRateKbps: sourceMetadata?.audioBitRateKbps,
                         sourceAudioCodec: sourceMetadata?.audioCodec,
-                        inputDurationSeconds: inputDurationSeconds,
+                        inputDurationSeconds: inputDurationSeconds ?? sourceMetadata?.durationSeconds,
                         onProgress: onProgress
                     )
                 },

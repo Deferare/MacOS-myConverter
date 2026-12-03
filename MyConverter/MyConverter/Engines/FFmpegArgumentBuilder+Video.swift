@@ -46,7 +46,7 @@ extension FFmpegArgumentBuilder {
                 outputURL: outputURL,
                 settings: settings,
                 sourceMetadata: sourceMetadata,
-                toneMapHDRToSDR: toneMapMode == .softwareZScale
+                toneMapHDRToSDR: toneMapMode != .none
             )
         }
 
@@ -201,6 +201,7 @@ extension FFmpegArgumentBuilder {
                 audioCodec: audioCodec,
                 sourceChannelCount: sourceMetadata?.audioChannelCount,
                 sourceSampleFormat: sourceMetadata?.audioSampleFormat,
+                sourceSampleRate: sourceMetadata?.audioSampleRateHz,
                 sourceAudioBitRateKbps: sourceMetadata?.audioBitRateKbps,
                 sourceAudioCodec: sourceMetadata?.audioCodec
             )
@@ -443,6 +444,7 @@ extension FFmpegArgumentBuilder {
         audioCodec: String?,
         sourceChannelCount: Int?,
         sourceSampleFormat: String?,
+        sourceSampleRate: Int?,
         sourceAudioBitRateKbps: Double?,
         sourceAudioCodec: String?
     ) {
@@ -459,6 +461,7 @@ extension FFmpegArgumentBuilder {
             audioBitRateKbps: settings.audioBitRateKbps,
             sourceChannelCount: sourceChannelCount,
             sourceSampleFormat: sourceSampleFormat,
+            sourceSampleRate: sourceSampleRate,
             sourceAudioBitRateKbps: sourceAudioBitRateKbps,
             sourceAudioCodec: sourceAudioCodec
         )

@@ -418,13 +418,36 @@ extension VideoConversionEngine {
             toneMapHDRToSDR: useHDRToneMap,
             useHardwareDecode: useHardwareDecode
         )
-        let encodeResult = try await runFFmpegCommandWithProgress(
+        var encodeResult = try await runFFmpegCommandWithProgress(
             runtime: runtime,
             arguments: encodeArgs,
             inputDurationSeconds: inputDurationSeconds,
             playbackSpeedMultiplier: playbackSpeed
         ) { progress in
             await onProgress(0.5 + (progress * 0.5))
+        }
+
+        if encodeResult.terminationStatus != 0
+            && useHardwareDecode
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: encodeResult.output) {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            let swDecodeEncodeArgs = FFmpegArgumentBuilder.makeGIFPaletteUseArguments(
+                inputURL: inputURL,
+                paletteURL: paletteURL,
+                outputURL: outputURL,
+                settings: outputSettings,
+                sourceMetadata: sourceMetadata,
+                toneMapHDRToSDR: useHDRToneMap,
+                useHardwareDecode: false
+            )
+            encodeResult = try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: swDecodeEncodeArgs,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: playbackSpeed
+            ) { progress in
+                await onProgress(0.5 + (progress * 0.5))
+            }
         }
 
         guard encodeResult.terminationStatus == 0 else {
@@ -447,6 +470,7 @@ extension VideoConversionEngine {
         availableMuxers: Set<String>? = nil,
         sourceChannelCount: Int? = nil,
         sourceSampleFormat: String? = nil,
+        sourceSampleRate: Int? = nil,
         sourceAudioBitRateKbps: Double? = nil,
         sourceAudioCodec: String? = nil,
         inputDurationSeconds: Double?,
@@ -465,6 +489,7 @@ extension VideoConversionEngine {
             includeAttachedPicture: attemptsAttachedPicture,
             sourceChannelCount: sourceChannelCount,
             sourceSampleFormat: sourceSampleFormat,
+            sourceSampleRate: sourceSampleRate,
             sourceAudioBitRateKbps: sourceAudioBitRateKbps,
             sourceAudioCodec: sourceAudioCodec
         )
@@ -490,6 +515,7 @@ extension VideoConversionEngine {
                 includeAttachedPicture: false,
                 sourceChannelCount: sourceChannelCount,
                 sourceSampleFormat: sourceSampleFormat,
+                sourceSampleRate: sourceSampleRate,
                 sourceAudioBitRateKbps: sourceAudioBitRateKbps,
                 sourceAudioCodec: sourceAudioCodec
             )
