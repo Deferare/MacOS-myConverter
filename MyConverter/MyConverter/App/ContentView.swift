@@ -45,12 +45,10 @@ struct ContentView: View {
     var body: some View {
         rootNavigationView
             .onAppear {
-                MyConverterAppDelegate.isConversionActiveProvider = { [weak viewModel] in
-                    viewModel?.isAnyConversionActive ?? false
-                }
-                MyConverterAppDelegate.flushPendingSettingsHandler = { [weak viewModel] in
-                    viewModel?.flushPendingSettingsSaves()
-                }
+                MyConverterAppDelegate.registerViewModel(viewModel)
+            }
+            .onDisappear {
+                MyConverterAppDelegate.unregisterViewModel(viewModel)
             }
             .task(id: selectedTab) {
                 if let kind = selectedTab.mediaKind {

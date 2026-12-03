@@ -64,6 +64,10 @@ final class ShareViewController: UIViewController {
             return
         }
 
+        Task.detached(priority: .utility) {
+            SharedImportBridge.cleanupOrphanedSharedBatches(in: sharedImportsRoot)
+        }
+
         let batchID = UUID().uuidString
         let batchDirectory = sharedImportsRoot
             .appending(path: batchID, directoryHint: .isDirectory)

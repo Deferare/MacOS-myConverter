@@ -9,14 +9,47 @@ import AppKit
 import SwiftUI
 
 final class MyConverterAppDelegate: NSObject, NSApplicationDelegate {
+    private struct WeakWindowViewModel {
+        weak var value: ContentViewModel?
+    }
+
     @MainActor
-    static var isConversionActiveProvider: (@MainActor () -> Bool)?
+    private static var registeredViewModels: [ObjectIdentifier: WeakWindowViewModel] = [:]
+
     @MainActor
-    static var flushPendingSettingsHandler: (@MainActor () -> Void)?
+    static func registerViewModel(_ viewModel: ContentViewModel) {
+        registeredViewModels[ObjectIdentifier(viewModel)] = WeakWindowViewModel(value: viewModel)
+        pruneReleasedViewModels()
+    }
+
+    @MainActor
+    static func unregisterViewModel(_ viewModel: ContentViewModel) {
+        registeredViewModels.removeValue(forKey: ObjectIdentifier(viewModel))
+        pruneReleasedViewModels()
+    }
+
+    @MainActor
+    private static func pruneReleasedViewModels() {
+        registeredViewModels = registeredViewModels.filter { $0.value.value != nil }
+    }
+
+    @MainActor
+    private static var hasAnyActiveConversion: Bool {
+        pruneReleasedViewModels()
+        return registeredViewModels.values.contains { $0.value?.isAnyConversionActive == true }
+    }
+
+    @MainActor
+    private static func flushAllPendingSettingsSaves() {
+        pruneReleasedViewModels()
+        for entry in registeredViewModels.values {
+            entry.value?.flushPendingSettingsSaves()
+        }
+    }
 
     @MainActor
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard Self.isConversionActiveProvider?() == true else {
+        guard Self.hasAnyActiveConversion else {
             return .terminateNow
         }
 
@@ -35,7 +68,7 @@ final class MyConverterAppDelegate: NSObject, NSApplicationDelegate {
             return .terminateCancel
         }
 
-        Self.flushPendingSettingsHandler?()
+        Self.flushAllPendingSettingsSaves()
         ProcessCommandRunner.terminateAllActiveProcesses()
         OutputPathUtilities.cleanupCurrentSessionWorkingFiles()
         OutputPathUtilities.cleanupOrphanedWorkingFiles()
@@ -44,7 +77,7 @@ final class MyConverterAppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     func applicationWillTerminate(_ notification: Notification) {
-        Self.flushPendingSettingsHandler?()
+        Self.flushAllPendingSettingsSaves()
         ProcessCommandRunner.terminateAllActiveProcesses()
         OutputPathUtilities.cleanupCurrentSessionWorkingFiles()
     }

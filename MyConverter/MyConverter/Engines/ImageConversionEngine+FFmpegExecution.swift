@@ -75,7 +75,8 @@ extension ImageConversionEngine {
                 throw ImageConversionError.ffmpegUnsupportedFormat(outputSettings.containerFormat)
             }
 
-            if selectedCodec == "libsvtav1",
+            var resolvedOutputDimensions: (width: Int, height: Int)? = outputSettings.resolution
+            if (selectedCodec == "libsvtav1" || selectedCodec == "libaom-av1"),
                let sourceInfo = readImageDimensionsAndOrientationWithImageIO(stagedInputURL) {
                 let geometry = ImageConversionCoreSupport.resolveResizeGeometry(
                     rawWidth: sourceInfo.width,
@@ -85,7 +86,8 @@ extension ImageConversionEngine {
                 )
                 let targetWidth = max(2, (geometry.orientedTargetWidth / 2) * 2)
                 let targetHeight = max(2, (geometry.orientedTargetHeight / 2) * 2)
-                if min(targetWidth, targetHeight) < 64 {
+                resolvedOutputDimensions = (width: targetWidth, height: targetHeight)
+                if selectedCodec == "libsvtav1", min(targetWidth, targetHeight) < 64 {
                     if ffmpegContext.introspection.videoEncoders.contains("libaom-av1") {
                         selectedCodec = "libaom-av1"
                     } else {
@@ -197,7 +199,8 @@ extension ImageConversionEngine {
                 &args,
                 outputSettings: outputSettings,
                 selectedCodec: selectedCodec,
-                shouldPreserveAnimation: shouldPreserveAnimation
+                shouldPreserveAnimation: shouldPreserveAnimation,
+                targetDimensions: resolvedOutputDimensions
             )
 
             if !shouldPreserveAnimation && resolvedMuxer == "image2" {

@@ -180,7 +180,11 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
         let isMacOS = false
         #endif
         let usesAnimatedFFmpeg: Bool
-        if !keepAnimation {
+        if !isMacOS && !ImageConversionEngine.canEncodeWithImageIO(formatOption) {
+            // In-process FFmpeg-iOS serializes invocations behind a global lock; run 1 worker
+            // so FFmpegExecutionBudget gives it all CPU cores instead of throttling to 1 thread.
+            usesAnimatedFFmpeg = true
+        } else if !keepAnimation {
             usesAnimatedFFmpeg = false
         } else if !ImageConversionEngine.canEncodeWithImageIO(formatOption) {
             usesAnimatedFFmpeg = true

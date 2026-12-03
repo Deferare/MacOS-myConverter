@@ -201,7 +201,8 @@ extension VideoConversionEngine {
                     hardwareDecodeMode: activeHardwareDecodeMode
                 )
                 result = attempt.result
-                if result.terminationStatus == 0 {
+                if result.terminationStatus == 0
+                    || FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
                     break
                 }
             }

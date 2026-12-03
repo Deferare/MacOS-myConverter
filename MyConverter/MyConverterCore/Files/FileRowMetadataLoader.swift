@@ -134,9 +134,14 @@ nonisolated enum FileRowMetadataLoader {
             existingInFlight: { $0.inFlight[cacheKey] },
             storeInFlight: { $0.inFlight[cacheKey] = $1 },
             build: {
-                await Task.detached(priority: .userInitiated) {
+                let task = Task.detached(priority: .userInitiated) {
                     await extractMetadata(for: url)
-                }.value
+                }
+                return await withTaskCancellationHandler {
+                    await task.value
+                } onCancel: {
+                    task.cancel()
+                }
             },
             shouldCache: {
                 $0.pixelWidth != nil
@@ -304,11 +309,13 @@ nonisolated enum FileRowMetadataLoader {
         }
 
         // For audio-only assets, measure embedded artwork size so muxers that preserve or drop cover art reflect it accurately.
-        if (loadedVideoTracks?.isEmpty ?? true),
+        if !Task.isCancelled,
+           (loadedVideoTracks?.isEmpty ?? true),
            hasAudioTrack == true,
            let commonMetadata = try? await asset.load(.commonMetadata) {
             var artworkTotal: Int64 = 0
             for item in commonMetadata where item.commonKey == .commonKeyArtwork {
+                if Task.isCancelled { break }
                 if let data = try? await item.load(.dataValue), !data.isEmpty {
                     artworkTotal += Int64(data.count)
                 }
@@ -319,7 +326,7 @@ nonisolated enum FileRowMetadataLoader {
         }
 
         // Lightweight binary header fallback for containers AVFoundation cannot probe (MKV, WebM, OGG, Opus, FLAC).
-        if durationSeconds == nil || (videoCodec == nil && audioCodec == nil) {
+        if !Task.isCancelled, durationSeconds == nil || (videoCodec == nil && audioCodec == nil) {
             if let probed = LightweightContainerHeaderProbe.probe(url: url, fileSizeBytes: sizeBytes) {
                 if durationSeconds == nil, let secs = probed.durationSeconds, secs.isFinite, secs > 0 {
                     durationSeconds = secs

@@ -18,7 +18,8 @@ extension ImageConversionEngine {
         _ args: inout [String],
         outputSettings: ImageOutputSettings,
         selectedCodec: String? = nil,
-        shouldPreserveAnimation: Bool = false
+        shouldPreserveAnimation: Bool = false,
+        targetDimensions: (width: Int, height: Int)? = nil
     ) {
         let formatID = outputSettings.containerFormat.normalizedID
         let rawQuality = outputSettings.compressionQuality ?? 1.0
@@ -65,6 +66,16 @@ extension ImageConversionEngine {
         }
 
         if ["public.heic", "public.avif"].contains(formatID) {
+            let aomTileArgs: [String]
+            if selectedCodec == "libaom-av1" {
+                let dims = targetDimensions ?? outputSettings.resolution ?? (width: 1920, height: 1080)
+                aomTileArgs = FFmpegVideoEncodingSupport.aomAV1TileArguments(
+                    width: dims.width,
+                    height: dims.height
+                )
+            } else {
+                aomTileArgs = []
+            }
             if outputSettings.compressionQuality != nil {
                 if selectedCodec == "hevc_videotoolbox" {
                     #if os(iOS)
@@ -81,7 +92,7 @@ extension ImageConversionEngine {
                 } else {
                     args.append(contentsOf: ["-crf", "\(ImageQualityOption.ffmpegCRF(fromPercent: qualityPercent))"])
                     if selectedCodec == "libaom-av1" {
-                        args.append(contentsOf: ["-b:v", "0", "-cpu-used", "4", "-row-mt", "1"])
+                        args.append(contentsOf: ["-b:v", "0", "-cpu-used", "4", "-row-mt", "1"] + aomTileArgs)
                         if !shouldPreserveAnimation {
                             args.append(contentsOf: ["-still-picture", "1"])
                         }
@@ -90,7 +101,7 @@ extension ImageConversionEngine {
                     }
                 }
             } else if selectedCodec == "libaom-av1" {
-                args.append(contentsOf: ["-cpu-used", "4", "-row-mt", "1"])
+                args.append(contentsOf: ["-cpu-used", "4", "-row-mt", "1"] + aomTileArgs)
                 if !shouldPreserveAnimation {
                     args.append(contentsOf: ["-still-picture", "1"])
                 }

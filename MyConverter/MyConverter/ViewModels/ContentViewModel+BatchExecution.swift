@@ -43,13 +43,16 @@ extension ContentViewModel.MediaKind {
 
         switch self {
         case .image:
+            let selectedFormat = viewModel.imageOptionsState.selectedOutputFormat
             let usesAnimatedFFmpeg = viewModel.imageSourceIsAnimated
                 && viewModel.imageOptionsState.preserveAnimation
-                && viewModel.imageOptionsState.selectedOutputFormat.supportsAnimation
+                && selectedFormat.supportsAnimation
+            let usesSerializedFFmpeg = usesAnimatedFFmpeg
+                || (!isMacOS && !ImageConversionEngine.canEncodeWithImageIO(selectedFormat))
             return HardwareCapabilitySupport.recommendedImageBatchConcurrency(
                 isMacOS: isMacOS,
                 processorCount: cores,
-                usesAnimatedFFmpeg: usesAnimatedFFmpeg
+                usesAnimatedFFmpeg: usesSerializedFFmpeg
             )
         case .audio:
             #if os(iOS)
