@@ -188,6 +188,15 @@ extension ContentViewModel {
                 at: preparedSource.sourceURL
             )
 
+            let sourcePath = preparedSource.sourceURL.path(percentEncoded: false)
+            guard FileManager.default.fileExists(atPath: sourcePath) else {
+                throw ConversionError.unreadableAsset
+            }
+            if let sizeBytes = FileRowMetadataLoader.fileSizeBytes(for: preparedSource.sourceURL),
+               sizeBytes <= 0 {
+                throw ConversionError.unreadableAsset
+            }
+
             if let validationMessage = await validate(preparedSource, batchEnvironment) {
                 return .skipped(
                     "\(preparedSource.sourceURL.lastPathComponent): \(validationMessage)"
@@ -364,11 +373,43 @@ extension ContentViewModel {
         } catch ConversionError.exportCancelled {
             throw ConversionError.exportCancelled
         } catch {
-            guard allowSkipOnFailure else {
+            if Self.isFatalBatchEnvironmentError(error) || !allowSkipOnFailure {
                 throw error
             }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             return .skipped("\(preparedSource.sourceURL.lastPathComponent): \(message)")
         }
+    }
+
+    private static func isFatalBatchEnvironmentError(_ error: Error) -> Bool {
+        if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error) {
+            return true
+        }
+        if let conversionError = error as? ConversionError {
+            switch conversionError {
+            case let .exportFailed(underlying, _):
+                if let underlying {
+                    return OutputPathUtilities.isNonRetryableStorageOrPermissionError(underlying)
+                }
+                return false
+            case let .outputSaveFailed(_, reason):
+                let lower = reason.lowercased()
+                return lower.contains("no space left")
+                    || lower.contains("out of space")
+                    || lower.contains("enospc")
+                    || lower.contains("not configured")
+                    || lower.contains("volume")
+                    || lower.contains("permission denied")
+                    || lower.contains("operation not permitted")
+            case let .ffmpegFailed(_, detail):
+                return FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: detail)
+            default:
+                return false
+            }
+        }
+        if case let ImageConversionError.ffmpegFailed(_, detail) = error {
+            return FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: detail)
+        }
+        return false
     }
 }

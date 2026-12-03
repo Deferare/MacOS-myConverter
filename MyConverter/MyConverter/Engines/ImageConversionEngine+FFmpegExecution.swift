@@ -65,7 +65,7 @@ extension ImageConversionEngine {
                 encoderCandidates = outputSettings.containerFormat.ffmpegEncoderCandidates
             }
 
-            let selectedCodec = encoderCandidates.first(where: {
+            var selectedCodec = encoderCandidates.first(where: {
                 ffmpegContext.introspection.videoEncoders.contains($0)
             })
 
@@ -76,12 +76,25 @@ extension ImageConversionEngine {
             }
 
             if selectedCodec == "libsvtav1",
-               let sourceDimensions = readImageDimensionsWithImageIO(stagedInputURL),
-               min(sourceDimensions.width, sourceDimensions.height) < 64 {
-                throw ImageConversionError.ffmpegFailed(
-                    -1,
-                    "AVIF (SVT-AV1) requires image dimensions of at least 64x64 pixels."
+               let sourceInfo = readImageDimensionsAndOrientationWithImageIO(stagedInputURL) {
+                let geometry = ImageConversionCoreSupport.resolveResizeGeometry(
+                    rawWidth: sourceInfo.width,
+                    rawHeight: sourceInfo.height,
+                    orientation: sourceInfo.orientation,
+                    maxDimensions: outputSettings.resolution
                 )
+                let targetWidth = max(2, (geometry.orientedTargetWidth / 2) * 2)
+                let targetHeight = max(2, (geometry.orientedTargetHeight / 2) * 2)
+                if min(targetWidth, targetHeight) < 64 {
+                    if ffmpegContext.introspection.videoEncoders.contains("libaom-av1") {
+                        selectedCodec = "libaom-av1"
+                    } else {
+                        throw ImageConversionError.ffmpegFailed(
+                            -1,
+                            "AVIF (SVT-AV1) requires output dimensions of at least 64x64 pixels."
+                        )
+                    }
+                }
             }
 
             let resolvedMuxer = resolveImageMuxer(
@@ -418,7 +431,9 @@ extension ImageConversionEngine {
         return format.ffmpegRequiredMuxers.first(where: { availableMuxers.contains($0) })
     }
 
-    nonisolated private static func readImageDimensionsWithImageIO(_ url: URL) -> (width: Int, height: Int)? {
+    nonisolated private static func readImageDimensionsAndOrientationWithImageIO(
+        _ url: URL
+    ) -> (width: Int, height: Int, orientation: UInt32)? {
         let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -428,7 +443,8 @@ extension ImageConversionEngine {
               height > 0 else {
             return nil
         }
-        return (width, height)
+        let orientation = (props[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value ?? 1
+        return (width, height, orientation)
     }
 
     nonisolated static func makeFFmpegExecutionContext(

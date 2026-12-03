@@ -96,30 +96,46 @@ nonisolated enum CloudAndStoragePreflight {
         let estimatedOutputBytes = Int64((Double(totalSourceBytes) * max(0.5, estimatedOutputMultiplier)).rounded())
         let requiredBytes = estimatedOutputBytes + minimumHeadroomBytes
 
-        let availableBytes: Int64? = SecurityScopedResourceAccess.withAccess(to: outputDirectory) {
-            let values = try? outputDirectory.resourceValues(
-                forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
-            )
-            if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 {
-                return important
+        func availableCapacityBytes(for url: URL) -> Int64? {
+            SecurityScopedResourceAccess.withAccess(to: url) {
+                let values = try? url.resourceValues(
+                    forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
+                )
+                if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 {
+                    return important
+                }
+                if let standard = values?.volumeAvailableCapacity, standard >= 0 {
+                    return Int64(standard)
+                }
+                if let important = values?.volumeAvailableCapacityForImportantUsage, important >= 0 {
+                    return important
+                }
+                return nil
             }
-            if let standard = values?.volumeAvailableCapacity, standard >= 0 {
-                return Int64(standard)
-            }
-            if let important = values?.volumeAvailableCapacityForImportantUsage, important >= 0 {
-                return important
-            }
-            return nil
         }
 
-        guard let availableBytes else {
+        let outputAvailableBytes = availableCapacityBytes(for: outputDirectory)
+        let tempAvailableBytes = availableCapacityBytes(for: URL.temporaryDirectory)
+        let effectiveAvailableBytes: Int64?
+        switch (outputAvailableBytes, tempAvailableBytes) {
+        case let (out?, tmp?):
+            effectiveAvailableBytes = min(out, tmp)
+        case let (out?, nil):
+            effectiveAvailableBytes = out
+        case let (nil, tmp?):
+            effectiveAvailableBytes = tmp
+        case (nil, nil):
+            effectiveAvailableBytes = nil
+        }
+
+        guard let effectiveAvailableBytes else {
             return DiskSpaceCheckResult(isSufficient: true, requiredBytes: requiredBytes, availableBytes: nil)
         }
 
         return DiskSpaceCheckResult(
-            isSufficient: availableBytes >= requiredBytes,
+            isSufficient: effectiveAvailableBytes >= requiredBytes,
             requiredBytes: requiredBytes,
-            availableBytes: availableBytes
+            availableBytes: effectiveAvailableBytes
         )
     }
 

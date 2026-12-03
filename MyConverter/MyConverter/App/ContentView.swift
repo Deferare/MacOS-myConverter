@@ -247,9 +247,11 @@ struct ContentView: View {
             let exceeds4KDimensions = maxDimension > 3840 || minDimension > 2160
             let exceeds4K60FPS = maxDimension >= 3840 && fps > 60.5
             guard exceeds4KDimensions || exceeds4K60FPS else { continue }
+            let evenWidth = max(2, (width / 2) * 2)
+            let evenHeight = max(2, (height / 2) * 2)
             if !CloudAndStoragePreflight.supportsHardwareVideoEncoding(
-                width: width,
-                height: height,
+                width: evenWidth,
+                height: evenHeight,
                 fps: fps,
                 isHEVC: false,
                 tenBit: false

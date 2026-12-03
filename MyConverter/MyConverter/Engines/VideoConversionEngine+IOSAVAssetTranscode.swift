@@ -288,8 +288,12 @@ extension VideoConversionEngine {
 
             if usesVideoComposition {
                 let composition = AVMutableVideoComposition()
-                let compositionFPS = targetFPS ?? max(1, Int(effectiveFPS.rounded()))
-                composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(compositionFPS))
+                let sourceMinFrameDuration = try? await videoTrack.load(.minFrameDuration)
+                composition.frameDuration = resolvedCompositionFrameDuration(
+                    targetFPS: targetFPS,
+                    sourceMinFrameDuration: sourceMinFrameDuration,
+                    effectiveFPS: effectiveFPS
+                )
                 composition.renderSize = CGSize(
                     width: encodedDimensions.width,
                     height: encodedDimensions.height
@@ -305,9 +309,10 @@ extension VideoConversionEngine {
                 }
 
                 let instruction = AVMutableVideoCompositionInstruction()
-                let fullDuration = (try? await asset.load(.duration)) ?? CMTime(
-                    seconds: max(durationSeconds ?? 1, 0.1),
-                    preferredTimescale: 600
+                let fullDuration = await resolvedCompositionDuration(
+                    asset: asset,
+                    videoTrack: videoTrack,
+                    fallbackDurationSeconds: durationSeconds
                 )
                 instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
 
@@ -509,7 +514,9 @@ extension VideoConversionEngine {
         let needsScale = outputSettings.resolution != nil
             && (targetDims.width != max(2, (Int(orientedSize.width.rounded()) / 2) * 2)
                 || targetDims.height != max(2, (Int(orientedSize.height.rounded()) / 2) * 2))
-        let usesVideoComposition = targetFPS != nil || needsHDRToSDRToneMap || needsScale
+        let hasOddNaturalDimensions = Int(naturalSize.width.rounded()) % 2 != 0
+            || Int(naturalSize.height.rounded()) % 2 != 0
+        let usesVideoComposition = targetFPS != nil || needsHDRToSDRToneMap || needsScale || hasOddNaturalDimensions
         let renderBasisSize = usesVideoComposition ? orientedSize : naturalSize
         let encodedDimensions = computeEncodedDimensions(
             sourceSize: renderBasisSize,
@@ -593,8 +600,12 @@ extension VideoConversionEngine {
         let videoReaderOutput: AVAssetReaderOutput
         if usesVideoComposition {
             let composition = AVMutableVideoComposition()
-            let compositionFPS = targetFPS ?? max(1, Int(effectiveFPS.rounded()))
-            composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(compositionFPS))
+            let sourceMinFrameDuration = try? await videoTrack.load(.minFrameDuration)
+            composition.frameDuration = resolvedCompositionFrameDuration(
+                targetFPS: targetFPS,
+                sourceMinFrameDuration: sourceMinFrameDuration,
+                effectiveFPS: effectiveFPS
+            )
             composition.renderSize = CGSize(width: width, height: height)
             if needsHDRToSDRToneMap {
                 composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
@@ -607,9 +618,10 @@ extension VideoConversionEngine {
             }
 
             let instruction = AVMutableVideoCompositionInstruction()
-            let fullDuration = (try? await asset.load(.duration)) ?? CMTime(
-                seconds: max(durationSeconds ?? 1, 0.1),
-                preferredTimescale: 600
+            let fullDuration = await resolvedCompositionDuration(
+                asset: asset,
+                videoTrack: videoTrack,
+                fallbackDurationSeconds: durationSeconds
             )
             instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
 
@@ -767,11 +779,19 @@ extension VideoConversionEngine {
         let intermediateFPS = outputSettings.containerFormat.usesGIFPalettePipeline
             ? nil
             : outputSettings.frameRate
+        // GIF output caps dimensions to 1920x1920 in makeGIFBaseFilter; cap the AV1
+        // intermediate here too so 8K SDR AV1 -> GIF never encodes an unnecessary 8K MOV.
+        let intermediateResolution: (width: Int, height: Int)?
+        if outputSettings.containerFormat.usesGIFPalettePipeline {
+            intermediateResolution = outputSettings.resolution ?? (width: 1920, height: 1920)
+        } else {
+            intermediateResolution = outputSettings.resolution
+        }
         return try await transcodeIOSIntermediateMOV(
             inputURL: inputURL,
             videoCodecCandidate: normalizedCodec,
             useHEVCTag: normalizedCodec == "hevc_videotoolbox",
-            resolution: outputSettings.resolution,
+            resolution: intermediateResolution,
             frameRate: intermediateFPS,
             videoQuality: matchesFinalOutputSettings ? outputSettings.videoQuality : .best,
             videoBitRateKbps: matchesFinalOutputSettings ? outputSettings.videoBitRateKbps : nil,
@@ -787,11 +807,19 @@ extension VideoConversionEngine {
         inputDurationSeconds: Double?,
         onProgress: @escaping ProgressHandler
     ) async throws -> URL? {
-        try await transcodeIOSIntermediateMOV(
+        // GIF output caps dimensions to 1920x1920 in makeGIFBaseFilter; cap the HDR->SDR
+        // H.264 intermediate here too so 8K HDR -> GIF never tries to encode 8K H.264.
+        let intermediateResolution: (width: Int, height: Int)?
+        if outputSettings.containerFormat.usesGIFPalettePipeline {
+            intermediateResolution = outputSettings.resolution ?? (width: 1920, height: 1920)
+        } else {
+            intermediateResolution = outputSettings.resolution
+        }
+        return try await transcodeIOSIntermediateMOV(
             inputURL: inputURL,
             videoCodecCandidate: "h264_videotoolbox",
             useHEVCTag: false,
-            resolution: outputSettings.resolution,
+            resolution: intermediateResolution,
             frameRate: matchesFinalOutputSettings ? outputSettings.frameRate : nil,
             videoQuality: matchesFinalOutputSettings ? outputSettings.videoQuality : .best,
             videoBitRateKbps: matchesFinalOutputSettings ? outputSettings.videoBitRateKbps : nil,
@@ -1130,7 +1158,8 @@ extension VideoConversionEngine {
         urls: [URL],
         outputSettings: VideoOutputSettings
     ) async -> Bool {
-        guard outputSettings.resolution == nil else {
+        guard outputSettings.resolution == nil,
+              !outputSettings.containerFormat.usesGIFPalettePipeline else {
             return false
         }
 
@@ -1317,6 +1346,74 @@ extension VideoConversionEngine {
         }
 
         return (max(2, (srcW / 2) * 2), max(2, (srcH / 2) * 2))
+    }
+
+    nonisolated private static func resolvedCompositionFrameDuration(
+        targetFPS: Int?,
+        sourceMinFrameDuration: CMTime?,
+        effectiveFPS: Double
+    ) -> CMTime {
+        if let targetFPS, targetFPS > 0 {
+            return CMTime(value: 1, timescale: CMTimeScale(targetFPS))
+        }
+        if let sourceMinFrameDuration,
+           sourceMinFrameDuration.isValid,
+           !sourceMinFrameDuration.isIndefinite,
+           sourceMinFrameDuration > .zero {
+            let seconds = CMTimeGetSeconds(sourceMinFrameDuration)
+            if seconds.isFinite && seconds > 0 && seconds <= 1.0 {
+                return sourceMinFrameDuration
+            }
+        }
+        let clampedFPS = max(1.0, effectiveFPS)
+        let ntscCandidates: [(fps: Double, timescale: CMTimeScale)] = [
+            (24_000.0 / 1001.0, 24_000),
+            (30_000.0 / 1001.0, 30_000),
+            (60_000.0 / 1001.0, 60_000),
+            (120_000.0 / 1001.0, 120_000)
+        ]
+        for candidate in ntscCandidates where abs(clampedFPS - candidate.fps) < 0.02 {
+            return CMTime(value: 1001, timescale: candidate.timescale)
+        }
+        let roundedFPS = clampedFPS.rounded()
+        if abs(clampedFPS - roundedFPS) < 0.01 {
+            return CMTime(value: 1, timescale: CMTimeScale(max(1, Int(roundedFPS))))
+        }
+        return CMTime(value: 1000, timescale: CMTimeScale(max(1000, Int((clampedFPS * 1000.0).rounded()))))
+    }
+
+    nonisolated private static func resolvedCompositionDuration(
+        asset: AVURLAsset,
+        videoTrack: AVAssetTrack,
+        fallbackDurationSeconds: Double?
+    ) async -> CMTime {
+        let assetDuration = try? await asset.load(.duration)
+        let validAssetDuration: CMTime? = {
+            guard let assetDuration,
+                  assetDuration.isValid,
+                  !assetDuration.isIndefinite,
+                  assetDuration > .zero else {
+                return nil
+            }
+            return assetDuration
+        }()
+        let trackTimeRange = try? await videoTrack.load(.timeRange)
+        let trackEnd: CMTime? = {
+            guard let trackTimeRange,
+                  trackTimeRange.isValid,
+                  !trackTimeRange.isIndefinite,
+                  trackTimeRange.end > .zero else {
+                return nil
+            }
+            return trackTimeRange.end
+        }()
+        if let validAssetDuration, let trackEnd {
+            return max(validAssetDuration, trackEnd)
+        }
+        if let resolved = validAssetDuration ?? trackEnd {
+            return resolved
+        }
+        return CMTime(seconds: max(fallbackDurationSeconds ?? 1, 0.1), preferredTimescale: 600)
     }
 
     nonisolated private static func makeNormalizedCompositionTransform(

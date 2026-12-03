@@ -311,6 +311,14 @@ extension ContentViewModel.MediaKind {
             outputDirectory: resolvedOutputDirectory
         )
         guard let batchContext else {
+            let message = String(
+                localized: "The selected output folder is no longer available or cannot be written to. Please choose another folder and try again."
+            )
+            setConversionErrorMessage(message, in: viewModel)
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Cannot Access Output Folder"),
+                message: message
+            )
             return
         }
 

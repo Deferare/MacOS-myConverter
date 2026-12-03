@@ -490,7 +490,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             key: kVTCompressionPropertyKey_AverageBitRate,
             value: NSNumber(value: encoderConfig.averageBitRateBps)
         )
-        let fps = max(1, Int(encoderConfig.effectiveFPS.rounded()))
+        let fps = max(1.0, encoderConfig.effectiveFPS)
         _ = VTSessionSetProperty(
             session,
             key: kVTCompressionPropertyKey_ExpectedFrameRate,

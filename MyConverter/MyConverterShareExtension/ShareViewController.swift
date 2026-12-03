@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 
@@ -169,10 +170,21 @@ final class ShareViewController: UIViewController {
         into batchDirectory: URL
     ) async -> Bool {
         let suggestedName = provider.suggestedName
+        let didResume = Mutex(false)
         return await withCheckedContinuation { continuation in
+            let resumeOnce: @Sendable (Bool) -> Void = { value in
+                let shouldResume = didResume.withLock { current -> Bool in
+                    guard !current else { return false }
+                    current = true
+                    return true
+                }
+                if shouldResume {
+                    continuation.resume(returning: value)
+                }
+            }
             let copyHandler: @Sendable (URL?) -> Void = { sourceURL in
                 guard let sourceURL, sourceURL.isFileURL else {
-                    continuation.resume(returning: false)
+                    resumeOnce(false)
                     return
                 }
                 let copied = Self.copySourceURL(
@@ -183,7 +195,7 @@ final class ShareViewController: UIViewController {
                     index: index,
                     batchDirectory: batchDirectory
                 )
-                continuation.resume(returning: copied)
+                resumeOnce(copied)
             }
 
             if inPlace {
@@ -204,7 +216,18 @@ final class ShareViewController: UIViewController {
         into batchDirectory: URL
     ) async -> Bool {
         let suggestedName = provider.suggestedName
+        let didResume = Mutex(false)
         return await withCheckedContinuation { continuation in
+            let resumeOnce: @Sendable (Bool) -> Void = { value in
+                let shouldResume = didResume.withLock { current -> Bool in
+                    guard !current else { return false }
+                    current = true
+                    return true
+                }
+                if shouldResume {
+                    continuation.resume(returning: value)
+                }
+            }
             provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
                 let resolvedURL: URL?
                 if let url = item as? URL {
@@ -220,7 +243,7 @@ final class ShareViewController: UIViewController {
                 }
 
                 guard let sourceURL = resolvedURL, sourceURL.isFileURL else {
-                    continuation.resume(returning: false)
+                    resumeOnce(false)
                     return
                 }
 
@@ -232,7 +255,7 @@ final class ShareViewController: UIViewController {
                     index: index,
                     batchDirectory: batchDirectory
                 )
-                continuation.resume(returning: copied)
+                resumeOnce(copied)
             }
         }
     }

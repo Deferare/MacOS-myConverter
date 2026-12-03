@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 enum ConversionError: LocalizedError {
@@ -285,6 +286,12 @@ nonisolated enum ConversionErrorMetadataProvider {
                 return String(localized: "Not enough storage space to save the converted file.")
             }
 
+            if (nsError.domain == NSCocoaErrorDomain && nsError.code == CocoaError.fileWriteVolumeReadOnly.rawValue)
+                || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(POSIXErrorCode.EROFS.rawValue))
+                || message.localizedCaseInsensitiveContains("read-only file system") {
+                return String(localized: "The selected volume or drive is read-only.")
+            }
+
             if (nsError.domain == NSCocoaErrorDomain && (
                 nsError.code == CocoaError.fileWriteNoPermission.rawValue
                 || nsError.code == CocoaError.fileReadNoPermission.rawValue
@@ -296,6 +303,46 @@ nonisolated enum ConversionErrorMetadataProvider {
                 || message.localizedCaseInsensitiveContains("operation not permitted")
                 || message.localizedCaseInsensitiveContains("permission denied") {
                 return String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
+            }
+
+            if (nsError.domain == NSCocoaErrorDomain && (
+                nsError.code == CocoaError.fileNoSuchFile.rawValue
+                || nsError.code == CocoaError.fileReadNoSuchFile.rawValue
+            ))
+                || (nsError.domain == NSPOSIXErrorDomain && (
+                    nsError.code == Int(POSIXErrorCode.ENOENT.rawValue)
+                    || nsError.code == Int(POSIXErrorCode.EIO.rawValue)
+                    || nsError.code == Int(POSIXErrorCode.ENXIO.rawValue)
+                    || nsError.code == Int(POSIXErrorCode.ENODEV.rawValue)
+                )) {
+                return String(localized: "The output folder or external drive is no longer available.")
+            }
+
+            if nsError.domain == AVFoundationErrorDomain {
+                switch nsError.code {
+                case AVError.Code.contentIsProtected.rawValue,
+                     AVError.Code.contentIsNotAuthorized.rawValue,
+                     AVError.Code.applicationIsNotAuthorized.rawValue:
+                    return String(localized: "This file is DRM-protected and cannot be converted.")
+                case AVError.Code.fileFormatNotRecognized.rawValue,
+                     AVError.Code.fileFailedToParse.rawValue,
+                     AVError.Code.formatUnsupported.rawValue,
+                     AVError.Code.decoderNotFound.rawValue:
+                    return String(localized: "This file format or codec is corrupted or not supported on this device.")
+                case -11819: // AVError.Code.mediaServicesWereReset (iOS/iPadOS)
+                    return String(localized: "Media services were interrupted due to high system load. Please try again or lower the output resolution.")
+                default:
+                    break
+                }
+            }
+
+            if nsError.domain == NSOSStatusErrorDomain {
+                switch nsError.code {
+                case -12900, -12902, -12908, -12911:
+                    return String(localized: "Hardware video encoding is not supported for these settings on this device. Try a different codec or lower resolution.")
+                default:
+                    break
+                }
             }
 
             current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError

@@ -142,7 +142,7 @@ extension ContentViewModel.MediaKind {
         let percent = Int((min(max(aggregatedProgress, 0), 1) * 100).rounded())
         let subtitle = totalCount > 1
             ? String(localized: "File \(min(max(index + 1, 1), totalCount))/\(totalCount) · \(percent)%")
-            : String(localized: "\(percent)%")
+            : "\(percent)%"
         if let session = viewModel.taskState.activeBackgroundSessionsByKind[self] {
             session.updateProgress(aggregatedProgress, subtitle: subtitle)
         } else {
@@ -209,8 +209,25 @@ extension ContentViewModel.MediaKind {
         if let conversionError = error as? ConversionError {
             switch conversionError {
             case let .exportFailed(underlying, _):
-                if let underlying, OutputPathUtilities.isNonRetryableStorageOrPermissionError(underlying) {
-                    return false
+                if let underlying {
+                    if OutputPathUtilities.isNonRetryableStorageOrPermissionError(underlying) {
+                        return false
+                    }
+                    let nsError = underlying as NSError
+                    if nsError.domain == AVFoundationErrorDomain {
+                        let nonResolutionCodes: Set<Int> = [
+                            AVError.Code.contentIsProtected.rawValue,
+                            AVError.Code.contentIsNotAuthorized.rawValue,
+                            AVError.Code.applicationIsNotAuthorized.rawValue,
+                            AVError.Code.fileFormatNotRecognized.rawValue,
+                            AVError.Code.fileFailedToParse.rawValue,
+                            AVError.Code.formatUnsupported.rawValue,
+                            AVError.Code.decoderNotFound.rawValue
+                        ]
+                        if nonResolutionCodes.contains(nsError.code) {
+                            return false
+                        }
+                    }
                 }
                 return true
             case let .ffmpegFailed(_, detail):
@@ -225,7 +242,13 @@ extension ContentViewModel.MediaKind {
                     || lower.contains("permission denied")
                     || lower.contains("input/output error")
                     || lower.contains("device not configured")
-                    || lower.contains("no such device") {
+                    || lower.contains("no such device")
+                    || lower.contains("hardware accelerated av1 decoding")
+                    || lower.contains("unknown encoder")
+                    || lower.contains("encoder not found")
+                    || lower.contains("moov atom not found")
+                    || lower.contains("invalid data found")
+                    || lower.contains("could not find codec parameters") {
                     return false
                 }
                 return true

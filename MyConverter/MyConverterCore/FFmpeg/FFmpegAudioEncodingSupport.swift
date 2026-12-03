@@ -86,6 +86,8 @@ enum FFmpegAudioEncodingSupport {
             maxChannels = 2
         case "ac3", "eac3":
             maxChannels = 6
+        case "flac", "alac", "aac_at":
+            maxChannels = 8
         default:
             maxChannels = nil
         }
@@ -162,6 +164,21 @@ enum FFmpegAudioEncodingSupport {
         case "libopus", "opus":
             let maxKbps = effectiveChannels * 256
             return min(max(requestedKbps, 6), maxKbps)
+        case "libmp3lame", "mp3":
+            return min(max(requestedKbps, 8), 320)
+        case "aac_at":
+            let effectiveRate = sampleRate ?? 48_000
+            let maxPerChannelKbps: Int
+            switch effectiveRate {
+            case ...8_000: maxPerChannelKbps = 24
+            case ...12_000: maxPerChannelKbps = 32
+            case ...16_000: maxPerChannelKbps = 48
+            case ...24_000: maxPerChannelKbps = 64
+            case ...32_000: maxPerChannelKbps = 96
+            default: maxPerChannelKbps = effectiveChannels <= 1 ? 256 : 160
+            }
+            let maxTotalKbps = max(24, maxPerChannelKbps * effectiveChannels)
+            return min(max(requestedKbps, 8), maxTotalKbps)
         case "libvorbis":
             let effectiveRate = sampleRate ?? 48_000
             let maxPerChannelKbps: Int

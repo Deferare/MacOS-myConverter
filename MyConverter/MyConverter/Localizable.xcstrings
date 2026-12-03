@@ -352,12 +352,72 @@
         }
       }
     },
-    "%lld%%" : {
-      "shouldTranslate" : false
+    "%lld of %lld items could not be loaded from Photos. Check your iCloud connection and available storage." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Objekten konnten nicht aus „Fotos“ geladen werden. Überprüfe deine iCloud-Verbindung und den verfügbaren Speicherplatz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld items could not be loaded from Photos. Check your iCloud connection and available storage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar %1$lld de %2$lld elementos de Fotos. Comprueba tu conexión a iCloud y el espacio disponible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld éléments sur %2$lld n’ont pas pu être chargés depuis Photos. Vérifiez votre connexion iCloud et l’espace disponible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare %1$lld elementi su %2$lld da Foto. Controlla la connessione iCloud e lo spazio disponibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld項目中%1$lld項目を写真から読み込めませんでした。iCloud 接続と空き容量を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 보관함에서 %2$lld개 중 %1$lld개 항목을 불러올 수 없습니다. iCloud 연결과 여유 저장 공간을 확인해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar %1$lld de %2$lld itens do app Fotos. Verifique sua conexão com o iCloud e o espaço disponível."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %1$lld/%2$lld 个项目无法从“照片”加载。请检查 iCloud 连接和可用存储空间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %1$lld/%2$lld 個項目無法從「照片」載入。請檢查 iCloud 連線與可用儲存空間。"
+          }
+        }
+      }
     },
-    "0.5x" : {
-
-    },
+    "0.5x" : {},
     "1 file" : {
       "localizations" : {
         "de" : {
@@ -474,69 +534,27 @@
         }
       }
     },
-    "1.0x" : {
-
-    },
-    "1.5x" : {
-
-    },
-    "1.25x" : {
-
-    },
-    "2.0x" : {
-
-    },
-    "3.0x" : {
-
-    },
-    "4K (3840x2160)" : {
-
-    },
-    "10 FPS" : {
-
-    },
-    "15 FPS" : {
-
-    },
-    "24 FPS" : {
-
-    },
-    "30 FPS" : {
-
-    },
-    "60 FPS" : {
-
-    },
-    "64 Kbps" : {
-
-    },
-    "96 Kbps" : {
-
-    },
-    "128 Kbps" : {
-
-    },
-    "192 Kbps" : {
-
-    },
-    "256 Kbps" : {
-
-    },
-    "320 Kbps" : {
-
-    },
-    "480p (640x480)" : {
-
-    },
-    "720p (1280x720)" : {
-
-    },
-    "1080p (1920x1080)" : {
-
-    },
-    "1440p (2560x1440)" : {
-
-    },
+    "1.0x" : {},
+    "1.25x" : {},
+    "1.5x" : {},
+    "10 FPS" : {},
+    "1080p (1920x1080)" : {},
+    "128 Kbps" : {},
+    "1440p (2560x1440)" : {},
+    "15 FPS" : {},
+    "192 Kbps" : {},
+    "2.0x" : {},
+    "24 FPS" : {},
+    "256 Kbps" : {},
+    "3.0x" : {},
+    "30 FPS" : {},
+    "320 Kbps" : {},
+    "480p (640x480)" : {},
+    "4K (3840x2160)" : {},
+    "60 FPS" : {},
+    "64 Kbps" : {},
+    "720p (1280x720)" : {},
+    "96 Kbps" : {},
     "A media conversion is currently running. Quitting now will stop it and discard incomplete output files." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -602,6 +620,126 @@
         }
       }
     },
+    "AOMedia SVT-AV1" : {
+      "shouldTranslate" : false
+    },
+    "AVAssetExportSession conversion failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVAssetExportSession-Konvertierung fehlgeschlagen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la conversión con AVAssetExportSession."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la conversion avec AVAssetExportSession."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione con AVAssetExportSession non riuscita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVAssetExportSessionでの変換に失敗しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVAssetExportSession 변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão com AVAssetExportSession."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVAssetExportSession 转换失败。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVAssetExportSession 轉換失敗。"
+          }
+        }
+      }
+    },
+    "AVFoundation cannot open this source and ffmpeg was not found." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation kann diese Quelle nicht öffnen und ffmpeg wurde nicht gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation no puede abrir este origen y no se encontró ffmpeg."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation ne peut pas ouvrir cette source et ffmpeg est introuvable."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation non riesce ad aprire questa sorgente e ffmpeg non è stato trovato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundationでこのソースを開けず、ffmpegも見つかりませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation으로 이 소스를 열 수 없으며 ffmpeg를 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AVFoundation não conseguiu abrir esta origem e o ffmpeg não foi encontrado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation 无法打开此源文件，且未找到 ffmpeg。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AVFoundation 無法開啟此來源檔案，且找不到 ffmpeg。"
+          }
+        }
+      }
+    },
+    "AVIF" : {},
     "About" : {
       "localizations" : {
         "de" : {
@@ -950,9 +1088,6 @@
         }
       }
     },
-    "AOMedia SVT-AV1" : {
-      "shouldTranslate" : false
-    },
     "App" : {
       "localizations" : {
         "de" : {
@@ -1185,64 +1320,6 @@
         }
       }
     },
-    "Audio conversion requires ffmpeg, but ffmpeg was not found." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für die Audiokonvertierung ist ffmpeg erforderlich, wurde aber nicht gefunden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La conversión de audio requiere ffmpeg, pero no se encontró."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La conversion audio nécessite ffmpeg, mais ffmpeg est introuvable."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La conversione audio richiede ffmpeg, ma ffmpeg non è stato trovato."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オーディオ変換にはffmpegが必要ですが、見つかりませんでした。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오디오 변환에는 ffmpeg가 필요하지만 ffmpeg를 찾을 수 없습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A conversão de áudio requer ffmpeg, mas o ffmpeg não foi encontrado."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "音频转换需要 ffmpeg，但未找到 ffmpeg。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "音訊轉換需要 ffmpeg，但找不到 ffmpeg。"
-          }
-        }
-      }
-    },
     "Audio Encoder" : {
       "localizations" : {
         "de" : {
@@ -1417,6 +1494,64 @@
         }
       }
     },
+    "Audio conversion requires ffmpeg, but ffmpeg was not found." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Audiokonvertierung ist ffmpeg erforderlich, wurde aber nicht gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conversión de audio requiere ffmpeg, pero no se encontró."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conversion audio nécessite ffmpeg, mais ffmpeg est introuvable."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conversione audio richiede ffmpeg, ma ffmpeg non è stato trovato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オーディオ変換にはffmpegが必要ですが、見つかりませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 변환에는 ffmpeg가 필요하지만 ffmpeg를 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conversão de áudio requer ffmpeg, mas o ffmpeg não foi encontrado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频转换需要 ffmpeg，但未找到 ffmpeg。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊轉換需要 ffmpeg，但找不到 ffmpeg。"
+          }
+        }
+      }
+    },
     "Auto" : {
       "localizations" : {
         "de" : {
@@ -1532,125 +1667,6 @@
           }
         }
       }
-    },
-    "AVAssetExportSession conversion failed." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVAssetExportSession-Konvertierung fehlgeschlagen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error en la conversión con AVAssetExportSession."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de la conversion avec AVAssetExportSession."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione con AVAssetExportSession non riuscita."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVAssetExportSessionでの変換に失敗しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVAssetExportSession 변환에 실패했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falha na conversão com AVAssetExportSession."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVAssetExportSession 转换失败。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVAssetExportSession 轉換失敗。"
-          }
-        }
-      }
-    },
-    "AVFoundation cannot open this source and ffmpeg was not found." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVFoundation kann diese Quelle nicht öffnen und ffmpeg wurde nicht gefunden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVFoundation no puede abrir este origen y no se encontró ffmpeg."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVFoundation ne peut pas ouvrir cette source et ffmpeg est introuvable."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVFoundation non riesce ad aprire questa sorgente e ffmpeg non è stato trovato."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVFoundationでこのソースを開けず、ffmpegも見つかりませんでした。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVFoundation으로 이 소스를 열 수 없으며 ffmpeg를 찾을 수 없습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O AVFoundation não conseguiu abrir esta origem e o ffmpeg não foi encontrado."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVFoundation 无法打开此源文件，且未找到 ffmpeg。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AVFoundation 無法開啟此來源檔案，且找不到 ffmpeg。"
-          }
-        }
-      }
-    },
-    "AVIF" : {
-
     },
     "Balanced" : {
       "localizations" : {
@@ -2174,6 +2190,71 @@
         }
       }
     },
+    "Cannot Access Output Folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Zugriff auf den Ausgabeordner"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot Access Output Folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede acceder a la carpeta de salida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’accéder au dossier de sortie"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile accedere alla cartella di output"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出力フォルダにアクセスできません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력 폴더에 접근할 수 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível acessar a pasta de saída"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法访问输出文件夹"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法存取輸出資料夾"
+          }
+        }
+      }
+    },
     "Cannot Import While Converting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2587,64 +2668,6 @@
         }
       }
     },
-    "Choose media files to import." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle Mediendateien zum Importieren aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige los archivos multimedia que deseas importar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez les fichiers multimédias à importer."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli i file multimediali da importare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "読み込むメディアファイルを選択します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가져올 미디어 파일을 선택합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolha os arquivos de mídia para importar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择要导入的媒体文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選擇要匯入的媒體檔案。"
-          }
-        }
-      }
-    },
     "Choose Output Folder" : {
       "localizations" : {
         "de" : {
@@ -2699,6 +2722,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇輸出資料夾"
+          }
+        }
+      }
+    },
+    "Choose media files to import." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle Mediendateien zum Importieren aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige los archivos multimedia que deseas importar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez les fichiers multimédias à importer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli i file multimediali da importare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込むメディアファイルを選択します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가져올 미디어 파일을 선택합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha os arquivos de mídia para importar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要导入的媒体文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇要匯入的媒體檔案。"
           }
         }
       }
@@ -3058,6 +3139,187 @@
         }
       }
     },
+    "Conversion Failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konvertierung fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversion Failed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de conversión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la conversion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione non riuscita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変換に失敗しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 실패"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转换失败"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉換失敗"
+          }
+        }
+      }
+    },
+    "Conversion Paused by System" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konvertierung vom System pausiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversión pausada por el sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversion mise en pause par le système"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione messa in pausa dal sistema"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムにより変換が一時停止されました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템에 의해 변환이 중단됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversão pausada pelo sistema"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统已暂停转换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統已暫停轉換"
+          }
+        }
+      }
+    },
+    "Conversion Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konvertierungseinstellungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de conversión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages de conversion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostazioni di conversione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変換設定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 설정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurações de conversão"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转换设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉換設定"
+          }
+        }
+      }
+    },
     "Conversion cancelled." : {
       "localizations" : {
         "de" : {
@@ -3228,71 +3490,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法使用目前的設定完成轉換。"
-          }
-        }
-      }
-    },
-    "Conversion Failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konvertierung fehlgeschlagen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversion Failed"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error de conversión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de la conversion"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione non riuscita"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変換に失敗しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "변환 실패"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falha na conversão"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转换失败"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轉換失敗"
           }
         }
       }
@@ -3536,64 +3733,6 @@
         }
       }
     },
-    "Conversion Paused by System" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konvertierung vom System pausiert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversión pausada por el sistema"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversion mise en pause par le système"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione messa in pausa dal sistema"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "システムにより変換が一時停止されました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시스템에 의해 변환이 중단됨"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversão pausada pelo sistema"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系统已暂停转换"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系統已暫停轉換"
-          }
-        }
-      }
-    },
     "Conversion progress" : {
       "localizations" : {
         "de" : {
@@ -3652,64 +3791,6 @@
         }
       }
     },
-    "Conversion Settings" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konvertierungseinstellungen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes de conversión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réglages de conversion"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impostazioni di conversione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変換設定"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "변환 설정"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurações de conversão"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转换设置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轉換設定"
-          }
-        }
-      }
-    },
     "Convert ${inputFiles} to ${outputFormat}" : {
       "localizations" : {
         "de" : {
@@ -3764,64 +3845,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將 ${inputFiles} 轉換為 ${outputFormat}"
-          }
-        }
-      }
-    },
-    "Convert at 4K" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In 4K konvertieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir a 4K"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir en 4K"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converti in 4K"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "4Kで変換"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "4K로 변환"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converter em 4K"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以 4K 转换"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以 4K 轉換"
           }
         }
       }
@@ -4000,6 +4023,64 @@
         }
       }
     },
+    "Convert at 4K" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In 4K konvertieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir a 4K"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir en 4K"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converti in 4K"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4Kで変換"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K로 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter em 4K"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 4K 转换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 4K 轉換"
+          }
+        }
+      }
+    },
     "Converting %@" : {
       "localizations" : {
         "de" : {
@@ -4054,64 +4135,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在轉換為 %@"
-          }
-        }
-      }
-    },
-    "Converting file %lld/%lld..." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datei %lld/%lld wird konvertiert..."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convirtiendo archivo %lld/%lld..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversion du fichier %lld/%lld..."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione file %lld/%lld..."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ファイルを変換中 (%lld/%lld)..."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "파일 변환 중 (%lld/%lld)..."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertendo arquivo %lld/%lld..."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在转换文件 (%lld/%lld)..."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在轉換檔案 (%lld/%lld)..."
           }
         }
       }
@@ -4232,24 +4255,89 @@
         }
       }
     },
-    "Converting, %lld%%" : {
+    "Converting file %lld/%lld..." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wird konvertiert, %lld %%"
+            "value" : "Datei %lld/%lld wird konvertiert..."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Convirtiendo, %lld%%"
+            "value" : "Convirtiendo archivo %lld/%lld..."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conversion en cours, %lld %%"
+            "value" : "Conversion du fichier %lld/%lld..."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione file %lld/%lld..."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを変換中 (%lld/%lld)..."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 변환 중 (%lld/%lld)..."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertendo arquivo %lld/%lld..."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在转换文件 (%lld/%lld)..."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在轉換檔案 (%lld/%lld)..."
+          }
+        }
+      }
+    },
+    "Converting, %lld%%" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konvertierung, %lld %%"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converting, %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convirtiendo, %lld %%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversion, %lld %%"
           }
         },
         "it" : {
@@ -4518,6 +4606,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法建立轉換工作階段。"
+          }
+        }
+      }
+    },
+    "Could not import the shared files. Please check available storage and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die geteilten Dateien konnten nicht importiert werden. Überprüfe den verfügbaren Speicherplatz und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not import the shared files. Please check available storage and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron importar los archivos compartidos. Comprueba el espacio disponible e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’importer les fichiers partagés. Vérifiez l’espace disponible et réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile importare i file condivisi. Controlla lo spazio disponibile e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有されたファイルを読み込めませんでした。空き容量を確認してもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공유된 파일을 가져올 수 없습니다. 여유 저장 공간을 확인한 후 다시 시도해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível importar os arquivos compartilhados. Verifique o espaço disponível e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导入共享的文件。请检查可用存储空间后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法匯入共享的檔案。請檢查可用儲存空間後再試一次。"
+          }
+        }
+      }
+    },
+    "Could not load the selected items from Photos. If they are stored in iCloud, check your internet connection and available storage." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ausgewählten Objekte konnten nicht aus „Fotos“ geladen werden. Falls sie in iCloud gespeichert sind, überprüfe deine Internetverbindung und den verfügbaren Speicherplatz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load the selected items from Photos. If they are stored in iCloud, check your internet connection and available storage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar los elementos seleccionados de Fotos. Si están guardados en iCloud, comprueba tu conexión a internet y el espacio disponible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les éléments sélectionnés depuis Photos. S’ils sont stockés sur iCloud, vérifiez votre connexion Internet et l’espace disponible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare gli elementi selezionati da Foto. Se sono archiviati su iCloud, controlla la connessione Internet e lo spazio disponibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真から選択した項目を読み込めませんでした。iCloud に保存されている場合は、インターネット接続と空き容量を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 보관함에서 선택한 항목을 불러올 수 없습니다. iCloud에 저장된 항목이라면 인터넷 연결과 여유 저장 공간을 확인해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar os itens selecionados do app Fotos. Se estiverem no iCloud, verifique sua conexão com a internet e o espaço disponível."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法从“照片”加载所选项目。如果它们存储在 iCloud 中，请检查网络连接和可用存储空间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法從「照片」載入所選項目。如果這些項目儲存在 iCloud 中，請檢查網路連線與可用儲存空間。"
           }
         }
       }
@@ -5510,6 +5728,419 @@
         }
       }
     },
+    "FFmpeg" : {
+      "shouldTranslate" : false
+    },
+    "FFmpeg Project" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-Projekt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proyecto FFmpeg"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projet FFmpeg"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progetto FFmpeg"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg プロジェクト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 프로젝트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projeto FFmpeg"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 项目"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 專案"
+          }
+        }
+      }
+    },
+    "FFmpeg conversion failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-Konvertierung fehlgeschlagen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la conversión con FFmpeg."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la conversion FFmpeg."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione FFmpeg non riuscita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpegによる変換に失敗しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão do FFmpeg."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 转换失败。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 轉換失敗。"
+          }
+        }
+      }
+    },
+    "FFmpeg image conversion failed (exit %d)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-Bildkonvertierung fehlgeschlagen (Exit-Code %d)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la conversión de imagen con FFmpeg (código %d)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la conversion d’image FFmpeg (code %d)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine FFmpeg non riuscita (uscita %d)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpegによる画像変換に失敗しました (終了コード %d)。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão de imagem do FFmpeg (saída %d)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 图像转换失败（退出码 %d）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 圖片轉換失敗（結束代碼 %d）。"
+          }
+        }
+      }
+    },
+    "FFmpeg image conversion failed (exit %d): %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-Bildkonvertierung fehlgeschlagen (Exit-Code %d): %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la conversión de imagen con FFmpeg (código %d): %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la conversion d’image FFmpeg (code %d) : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine FFmpeg non riuscita (uscita %d): %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpegによる画像変換に失敗しました (終了コード %d): %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d): %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão de imagem do FFmpeg (saída %d): %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 图像转换失败（退出码 %d）：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 圖片轉換失敗（結束代碼 %d）：%@"
+          }
+        }
+      }
+    },
+    "FFmpeg image conversion failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-Bildkonvertierung fehlgeschlagen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la conversión de imagen con FFmpeg."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la conversion d’image FFmpeg."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine FFmpeg non riuscita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpegによる画像変換に失敗しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 이미지 변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão de imagem do FFmpeg."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 图像转换失败。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg 圖片轉換失敗。"
+          }
+        }
+      }
+    },
+    "FFmpeg-iOS" : {
+      "shouldTranslate" : false
+    },
+    "FFmpeg-iOS Package" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS-Paket"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete FFmpeg-iOS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquet FFmpeg-iOS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto FFmpeg-iOS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS パッケージ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS 패키지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote FFmpeg-iOS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS 软件包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS 套件"
+          }
+        }
+      }
+    },
+    "FFmpeg-iOS-Support Package" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS-Support-Paket"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete FFmpeg-iOS-Support"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquet FFmpeg-iOS-Support"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto FFmpeg-iOS-Support"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS-Support パッケージ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS-Support 패키지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote FFmpeg-iOS-Support"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS-Support 软件包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FFmpeg-iOS-Support 套件"
+          }
+        }
+      }
+    },
+    "FLAC" : {},
     "Failed to encode image with selected settings." : {
       "localizations" : {
         "de" : {
@@ -5800,558 +6431,31 @@
         }
       }
     },
-    "FFmpeg" : {
-      "shouldTranslate" : false
-    },
-    "FFmpeg conversion failed." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-Konvertierung fehlgeschlagen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error en la conversión con FFmpeg."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de la conversion FFmpeg."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione FFmpeg non riuscita."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpegによる変換に失敗しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 변환에 실패했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falha na conversão do FFmpeg."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 转换失败。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 轉換失敗。"
-          }
-        }
-      }
-    },
-    "FFmpeg image conversion failed (exit %d): %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-Bildkonvertierung fehlgeschlagen (Exit-Code %d): %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error en la conversión de imagen con FFmpeg (código %d): %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de la conversion d’image FFmpeg (code %d) : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione immagine FFmpeg non riuscita (uscita %d): %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpegによる画像変換に失敗しました (終了コード %d): %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d): %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falha na conversão de imagem do FFmpeg (saída %d): %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 图像转换失败（退出码 %d）：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 圖片轉換失敗（結束代碼 %d）：%@"
-          }
-        }
-      }
-    },
-    "FFmpeg image conversion failed (exit %d)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-Bildkonvertierung fehlgeschlagen (Exit-Code %d)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error en la conversión de imagen con FFmpeg (código %d)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de la conversion d’image FFmpeg (code %d)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione immagine FFmpeg non riuscita (uscita %d)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpegによる画像変換に失敗しました (終了コード %d)。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 이미지 변환에 실패했습니다 (종료 코드 %d)."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falha na conversão de imagem do FFmpeg (saída %d)."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 图像转换失败（退出码 %d）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 圖片轉換失敗（結束代碼 %d）。"
-          }
-        }
-      }
-    },
-    "FFmpeg image conversion failed." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-Bildkonvertierung fehlgeschlagen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error en la conversión de imagen con FFmpeg."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de la conversion d’image FFmpeg."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione immagine FFmpeg non riuscita."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpegによる画像変換に失敗しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 이미지 변환에 실패했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falha na conversão de imagem do FFmpeg."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 图像转换失败。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 圖片轉換失敗。"
-          }
-        }
-      }
-    },
-    "ffmpeg is required to preserve animation." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zum Beibehalten der Animation ist ffmpeg erforderlich."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se requiere ffmpeg para conservar la animación."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ffmpeg est requis pour conserver l’animation."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "È necessario ffmpeg per mantenere l’animazione."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アニメーションを保持するにはffmpegが必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "애니메이션을 유지하려면 ffmpeg가 필요합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O ffmpeg é necessário para preservar a animação."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留动画需要 ffmpeg。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留動畫需要 ffmpeg。"
-          }
-        }
-      }
-    },
-    "ffmpeg is unavailable, so only the first frame can be exported." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ffmpeg ist nicht verfügbar, daher kann nur das erste Bild exportiert werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ffmpeg no está disponible, por lo que solo se puede exportar el primer fotograma."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ffmpeg n’est pas disponible ; seule la première image peut être exportée."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ffmpeg non è disponibile, quindi è possibile esportare solo il primo fotogramma."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ffmpegが利用できないため、最初のフレームのみ書き出せます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ffmpeg를 사용할 수 없어 첫 번째 프레임만 내보낼 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O ffmpeg não está disponível, portanto apenas o primeiro quadro pode ser exportado."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由于 ffmpeg 不可用，仅能导出第一帧。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由於 ffmpeg 無法使用，僅能匯出第一格影格。"
-          }
-        }
-      }
-    },
-    "FFmpeg Project" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-Projekt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proyecto FFmpeg"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Projet FFmpeg"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Progetto FFmpeg"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg プロジェクト"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 프로젝트"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Projeto FFmpeg"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 项目"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg 專案"
-          }
-        }
-      }
-    },
-    "FFmpeg-iOS" : {
-      "shouldTranslate" : false
-    },
-    "FFmpeg-iOS Package" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS-Paket"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paquete FFmpeg-iOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paquet FFmpeg-iOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pacchetto FFmpeg-iOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS パッケージ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS 패키지"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pacote FFmpeg-iOS"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS 软件包"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS 套件"
-          }
-        }
-      }
-    },
-    "FFmpeg-iOS-Support Package" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS-Support-Paket"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paquete FFmpeg-iOS-Support"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paquet FFmpeg-iOS-Support"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pacchetto FFmpeg-iOS-Support"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS-Support パッケージ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS-Support 패키지"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pacote FFmpeg-iOS-Support"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS-Support 软件包"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FFmpeg-iOS-Support 套件"
-          }
-        }
-      }
-    },
     "File %lld/%lld · %lld%%" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datei %1$lld/%2$lld · %3$lld%%"
+            "value" : "Datei %1$lld/%2$lld · %3$lld %%"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
+            "state" : "translated",
             "value" : "File %1$lld/%2$lld · %3$lld%%"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archivo %1$lld/%2$lld · %3$lld%%"
+            "value" : "Archivo %1$lld/%2$lld · %3$lld %%"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fichier %1$lld/%2$lld · %3$lld%%"
+            "value" : "Fichier %1$lld/%2$lld · %3$lld %%"
           }
         },
         "it" : {
@@ -6573,9 +6677,6 @@
         }
       }
     },
-    "FLAC" : {
-
-    },
     "Format" : {
       "localizations" : {
         "de" : {
@@ -6692,9 +6793,7 @@
         }
       }
     },
-    "GIF" : {
-
-    },
+    "GIF" : {},
     "GIF Speed" : {
       "localizations" : {
         "de" : {
@@ -6869,8 +6968,71 @@
         }
       }
     },
-    "HEIC" : {
-
+    "HEIC" : {},
+    "Hardware video encoding is not supported for these settings on this device. Try a different codec or lower resolution." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Hardware-Videocodierung wird für diese Einstellungen auf diesem Gerät nicht unterstützt. Versuche einen anderen Codec oder eine niedrigere Auflösung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hardware video encoding is not supported for these settings on this device. Try a different codec or lower resolution."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La codificación de video por hardware no es compatible con esta configuración en este dispositivo. Prueba con otro códec o una resolución menor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’encodage vidéo matériel n’est pas pris en charge avec ces réglages sur cet appareil. Essayez un autre codec ou une résolution inférieure."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La codifica video hardware non è supportata con queste impostazioni su questo dispositivo. Prova un altro codec o una risoluzione inferiore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスでは現在の設定でのハードウェアビデオエンコードに対応していません。別のコーデックまたは低い解像度をお試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서는 현재 설정의 하드웨어 비디오 인코딩을 지원하지 않습니다. 다른 코덱이나 더 낮은 해상도를 선택해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A codificação de vídeo por hardware não é compatível com estas configurações neste dispositivo. Tente outro codec ou uma resolução menor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备不支持当前设置的硬件视频编码。请尝试其他编解码器或较低的分辨率。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此裝置不支援目前設定的硬體視訊編碼。請嘗試其他編解碼器或較低的解析度。"
+          }
+        }
+      }
     },
     "High" : {
       "localizations" : {
@@ -7046,64 +7208,6 @@
         }
       }
     },
-    "Image conversion failed." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bildkonvertierung fehlgeschlagen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error en la conversión de imagen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de la conversion de l’image."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversione immagine non riuscita."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画像の変換に失敗しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이미지 변환에 실패했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falha na conversão da imagem."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "图像转换失败。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圖片轉換失敗。"
-          }
-        }
-      }
-    },
     "Image Files" : {
       "localizations" : {
         "de" : {
@@ -7216,6 +7320,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖片格式"
+          }
+        }
+      }
+    },
+    "Image Quality" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildqualität"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calidad de imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualité d’image"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualità immagine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像品質"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 품질"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualidade da imagem"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图像质量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片品質"
+          }
+        }
+      }
+    },
+    "Image conversion failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildkonvertierung fehlgeschlagen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la conversión de imagen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la conversion de l’image."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversione immagine non riuscita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像の変換に失敗しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 변환에 실패했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na conversão da imagem."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图像转换失败。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片轉換失敗。"
           }
         }
       }
@@ -7394,60 +7614,67 @@
         }
       }
     },
-    "Image Quality" : {
+    "Import Failed" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bildqualität"
+            "value" : "Import fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Failed"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Calidad de imagen"
+            "value" : "Error al importar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qualité d’image"
+            "value" : "Échec de l’importation"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qualità immagine"
+            "value" : "Importazione non riuscita"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "画像品質"
+            "value" : "読み込みに失敗しました"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이미지 품질"
+            "value" : "가져오기 실패"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qualidade da imagem"
+            "value" : "Falha na importação"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "图像质量"
+            "value" : "导入失败"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "圖片品質"
+            "value" : "匯入失敗"
           }
         }
       }
@@ -7627,67 +7854,7 @@
         }
       }
     },
-    "iOS ended the background task due to system time limits. Tap Start to resume remaining files." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS hat die Hintergrundaufgabe aufgrund von Systemzeitlimits beendet. Tippe auf „Start“, um die restlichen Dateien fortzusetzen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS finalizó la tarea en segundo plano por límites de tiempo del sistema. Toca Iniciar para continuar con los archivos restantes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS a interrompu la tâche en arrière-plan en raison des limites de temps du système. Touchez Démarrer pour reprendre les fichiers restants."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS ha terminato l’attività in background a causa dei limiti di tempo di sistema. Tocca Avvia per riprendere i file rimanenti."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "システムの時間制限によりiOSがバックグラウンド処理を終了しました。「開始」をタップして残りのファイルを再開できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시스템 백그라운드 시간 제한으로 iOS가 작업을 종료했습니다. 시작을 눌러 남은 파일 변환을 이어서 진행하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O iOS encerrou a tarefa em segundo plano devido aos limites de tempo do sistema. Toque em Iniciar para retomar os arquivos restantes."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由于系统时间限制，iOS 已结束后台任务。请轻点“开始”继续转换剩余文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由於系統時間限制，iOS 已結束背景工作。請點一下「開始」繼續轉換剩餘檔案。"
-          }
-        }
-      }
-    },
-    "JPEG" : {
-
-    },
+    "JPEG" : {},
     "LAME Project (LGPL)" : {
       "localizations" : {
         "de" : {
@@ -7978,9 +8145,11 @@
         }
       }
     },
-    "M4A" : {
-
-    },
+    "M4A" : {},
+    "MKV" : {},
+    "MOV" : {},
+    "MP3" : {},
+    "MP4" : {},
     "Media" : {
       "localizations" : {
         "de" : {
@@ -8097,6 +8266,71 @@
         }
       }
     },
+    "Media services were interrupted due to high system load. Please try again or lower the output resolution." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Mediendienste wurden aufgrund hoher Systemlast unterbrochen. Bitte versuche es erneut oder verringere die Ausgabeauflösung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media services were interrupted due to high system load. Please try again or lower the output resolution."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los servicios multimedia se interrumpieron debido a una alta carga del sistema. Inténtalo de nuevo o reduce la resolución de salida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les services multimédias ont été interrompus en raison d’une charge système élevée. Réessayez ou réduisez la résolution de sortie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I servizi multimediali sono stati interrotti a causa del carico elevato del sistema. Riprova o riduci la risoluzione di output."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム負荷が高いためメディアサービスが中断されました。もう一度試すか、出力解像度を下げてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 부하가 높아 미디어 서비스가 중단되었습니다. 다시 시도하거나 출력 해상도를 낮춰 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os serviços de mídia foram interrompidos devido à alta carga do sistema. Tente novamente ou reduza a resolução de saída."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于系统负载过高，媒体服务已中断。请重试或降低输出分辨率。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於系統負載過高，媒體服務已中斷。請再試一次或降低輸出解析度。"
+          }
+        }
+      }
+    },
     "Medium (75%)" : {
       "localizations" : {
         "de" : {
@@ -8155,9 +8389,6 @@
         }
       }
     },
-    "MKV" : {
-
-    },
     "Mono" : {
       "localizations" : {
         "de" : {
@@ -8215,15 +8446,6 @@
           }
         }
       }
-    },
-    "MOV" : {
-
-    },
-    "MP3" : {
-
-    },
-    "MP4" : {
-
     },
     "MyConverter" : {
       "shouldTranslate" : false
@@ -9235,6 +9457,71 @@
         }
       }
     },
+    "None of the selected files are supported for conversion." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine der ausgewählten Dateien wird für die Konvertierung unterstützt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None of the selected files are supported for conversion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno de los archivos seleccionados es compatible para la conversión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun des fichiers sélectionnés n’est pris en charge pour la conversion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno dei file selezionati è supportato per la conversione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したファイルの中に変換に対応しているものがありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 파일 중 변환을 지원하는 파일이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dos arquivos selecionados é compatível para conversão."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选文件均不支持转换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選檔案均不支援轉換。"
+          }
+        }
+      }
+    },
     "None of the shared files are supported for conversion." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9822,9 +10109,7 @@
         }
       }
     },
-    "Opus" : {
-
-    },
+    "Opus" : {},
     "Original" : {
       "localizations" : {
         "de" : {
@@ -10115,6 +10400,65 @@
         }
       }
     },
+    "PNG" : {},
+    "PNG Compression" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG-Komprimierung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compresión PNG"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compression PNG"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressione PNG"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG圧縮"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG 압축"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressão PNG"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG 压缩"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG 壓縮"
+          }
+        }
+      }
+    },
     "Pending" : {
       "localizations" : {
         "de" : {
@@ -10401,67 +10745,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請為自訂位元速率（Kbps）輸入大於 1 的整數。"
-          }
-        }
-      }
-    },
-    "PNG" : {
-
-    },
-    "PNG Compression" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PNG-Komprimierung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compresión PNG"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compression PNG"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compressione PNG"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PNG圧縮"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PNG 압축"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compressão PNG"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PNG 压缩"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PNG 壓縮"
           }
         }
       }
@@ -11637,11 +11920,18 @@
       }
     },
     "Selected output folder: %@" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ausgewählter Ausgabeordner: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected output folder: %@"
           }
         },
         "es" : {
@@ -11665,13 +11955,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選択中の出力フォルダ: %@"
+            "value" : "選択した出力フォルダ: %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "선택된 출력 폴더: %@"
+            "value" : "선택한 출력 폴더: %@"
           }
         },
         "pt-BR" : {
@@ -11683,13 +11973,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已选输出文件夹：%@"
+            "value" : "所选输出文件夹：%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已選輸出資料夾：%@"
+            "value" : "所選輸出資料夾：%@"
           }
         }
       }
@@ -12397,6 +12687,71 @@
         }
       }
     },
+    "Some Items Could Not Be Imported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Objekte konnten nicht importiert werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some Items Could Not Be Imported"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron importar algunos elementos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains éléments n’ont pas pu être importés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile importare alcuni elementi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の項目を読み込めませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 항목을 가져올 수 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns itens não puderam ser importados"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分项目无法导入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法匯入部分項目"
+          }
+        }
+      }
+    },
     "Start" : {
       "localizations" : {
         "de" : {
@@ -12861,6 +13216,136 @@
         }
       }
     },
+    "The selected output folder is no longer available or cannot be written to. Please choose another folder and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der ausgewählte Ausgabeordner ist nicht mehr verfügbar oder schreibgeschützt. Bitte wähle einen anderen Ordner und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected output folder is no longer available or cannot be written to. Please choose another folder and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de salida seleccionada ya no está disponible o no se puede escribir en ella. Elige otra carpeta e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de sortie sélectionné n’est plus disponible ou est protégé en écriture. Choisissez un autre dossier et réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella di output selezionata non è più disponibile o non è scrivibile. Scegli un’altra cartella e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した出力フォルダが利用できないか、書き込めません。別のフォルダを選択してもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 출력 폴더를 더 이상 사용할 수 없거나 쓰기 권한이 없습니다. 다른 폴더를 선택한 후 다시 시도해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta de saída selecionada não está mais disponível ou não permite gravação. Escolha outra pasta e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选输出文件夹不再可用或无法写入。请选择其他文件夹后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選輸出資料夾已無法使用或無法寫入。請選擇其他資料夾後再試一次。"
+          }
+        }
+      }
+    },
+    "The selected volume or drive is read-only." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ausgewählte Volume oder Laufwerk ist schreibgeschützt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected volume or drive is read-only."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El volumen o la unidad seleccionada es de solo lectura."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le volume ou le lecteur sélectionné est en lecture seule."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il volume o l’unità selezionata è di sola lettura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したボリュームまたはドライブは読み取り専用です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 볼륨 또는 드라이브가 읽기 전용입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O volume ou unidade selecionada é somente leitura."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选卷或驱动器为只读。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選磁碟區或磁碟機為唯讀。"
+          }
+        }
+      }
+    },
     "This app bundles an LGPL-only FFmpeg 9.1 build with permissive static codec libraries." : {
       "localizations" : {
         "de" : {
@@ -13089,6 +13574,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此裝置的硬體編碼器不支援原始解析度。要改以 4K (3840×2160) 解析度轉換嗎？"
+          }
+        }
+      }
+    },
+    "This file format or codec is corrupted or not supported on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Dateiformat oder dieser Codec ist beschädigt oder wird auf diesem Gerät nicht unterstützt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file format or codec is corrupted or not supported on this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este formato de archivo o códec está dañado o no es compatible con este dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce format de fichier ou ce codec est endommagé ou non pris en charge sur cet appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo formato di file o codec è danneggiato o non supportato su questo dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このファイル形式またはコーデックは破損しているか、このデバイスではサポートされていません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 파일 형식 또는 코덱이 손상되었거나 이 기기에서 지원되지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este formato de arquivo ou codec está corrompido ou não é compatível com este dispositivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件格式或编解码器已损坏，或不受此设备支持。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此檔案格式或編解碼器已損毀，或此裝置不支援。"
           }
         }
       }
@@ -13915,6 +14465,7 @@
         }
       }
     },
+    "WAV" : {},
     "Waiting for iCloud download timed out for %@. Please download the file first." : {
       "localizations" : {
         "de" : {
@@ -13973,12 +14524,7 @@
         }
       }
     },
-    "WAV" : {
-
-    },
-    "WebM" : {
-
-    },
+    "WebM" : {},
     "WebM Project (libvpx, libwebp)" : {
       "localizations" : {
         "de" : {
@@ -14037,9 +14583,7 @@
         }
       }
     },
-    "WebP" : {
-
-    },
+    "WebP" : {},
     "Xiph.Org Foundation (Opus, Ogg, Vorbis)" : {
       "localizations" : {
         "de" : {
@@ -14098,9 +14642,181 @@
         }
       }
     },
-    "zimg (WTFPL)" : {
-
-    }
+    "ffmpeg is required to preserve animation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Beibehalten der Animation ist ffmpeg erforderlich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se requiere ffmpeg para conservar la animación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpeg est requis pour conserver l’animation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È necessario ffmpeg per mantenere l’animazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アニメーションを保持するにはffmpegが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "애니메이션을 유지하려면 ffmpeg가 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ffmpeg é necessário para preservar a animação."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留动画需要 ffmpeg。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留動畫需要 ffmpeg。"
+          }
+        }
+      }
+    },
+    "ffmpeg is unavailable, so only the first frame can be exported." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpeg ist nicht verfügbar, daher kann nur das erste Bild exportiert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpeg no está disponible, por lo que solo se puede exportar el primer fotograma."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpeg n’est pas disponible ; seule la première image peut être exportée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpeg non è disponibile, quindi è possibile esportare solo il primo fotogramma."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpegが利用できないため、最初のフレームのみ書き出せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ffmpeg를 사용할 수 없어 첫 번째 프레임만 내보낼 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ffmpeg não está disponível, portanto apenas o primeiro quadro pode ser exportado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于 ffmpeg 不可用，仅能导出第一帧。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於 ffmpeg 無法使用，僅能匯出第一格影格。"
+          }
+        }
+      }
+    },
+    "iOS ended the background task due to system time limits. Tap Start to resume remaining files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS hat die Hintergrundaufgabe aufgrund von Systemzeitlimits beendet. Tippe auf „Start“, um die restlichen Dateien fortzusetzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS finalizó la tarea en segundo plano por límites de tiempo del sistema. Toca Iniciar para continuar con los archivos restantes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS a interrompu la tâche en arrière-plan en raison des limites de temps du système. Touchez Démarrer pour reprendre les fichiers restants."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS ha terminato l’attività in background a causa dei limiti di tempo di sistema. Tocca Avvia per riprendere i file rimanenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムの時間制限によりiOSがバックグラウンド処理を終了しました。「開始」をタップして残りのファイルを再開できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 백그라운드 시간 제한으로 iOS가 작업을 종료했습니다. 시작을 눌러 남은 파일 변환을 이어서 진행하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O iOS encerrou a tarefa em segundo plano devido aos limites de tempo do sistema. Toque em Iniciar para retomar os arquivos restantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于系统时间限制，iOS 已结束后台任务。请轻点“开始”继续转换剩余文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於系統時間限制，iOS 已結束背景工作。請點一下「開始」繼續轉換剩餘檔案。"
+          }
+        }
+      }
+    },
+    "zimg (WTFPL)" : {}
   },
   "version" : "1.0"
 }

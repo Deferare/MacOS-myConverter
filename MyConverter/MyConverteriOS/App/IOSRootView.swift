@@ -115,6 +115,25 @@ struct IOSRootView: View {
                     request.kind.applyImportedSources(urls, in: viewModel)
                     cleanupUnretainedManagedImports(from: urls, kinds: [request.kind])
                 }
+
+                let failedCount = itemsToImport.count - urls.count
+                if failedCount > 0 {
+                    if urls.isEmpty {
+                        viewModel.enqueueMessageAlert(
+                            title: String(localized: "Import Failed"),
+                            message: String(
+                                localized: "Could not load the selected items from Photos. If they are stored in iCloud, check your internet connection and available storage."
+                            )
+                        )
+                    } else {
+                        viewModel.enqueueMessageAlert(
+                            title: String(localized: "Some Items Could Not Be Imported"),
+                            message: String(
+                                localized: "\(failedCount) of \(itemsToImport.count) items could not be loaded from Photos. Check your iCloud connection and available storage."
+                            )
+                        )
+                    }
+                }
             }
         }
         .onOpenURL { incomingURL in
@@ -165,6 +184,15 @@ struct IOSRootView: View {
                     batchID: batchID,
                     into: importRootURL
                 )
+                if sharedURLs.isEmpty {
+                    viewModel.enqueueMessageAlert(
+                        title: String(localized: "Import Failed"),
+                        message: String(
+                            localized: "Could not import the shared files. Please check available storage and try again."
+                        )
+                    )
+                    return
+                }
                 routeIncomingMediaURLs(sharedURLs, cleanupUnretainedManagedImports: true)
             }
             return

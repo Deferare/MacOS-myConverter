@@ -50,7 +50,8 @@ extension OutputPathUtilities {
             switch nsError.code {
             case CocoaError.fileWriteOutOfSpace.rawValue,
                  CocoaError.fileWriteNoPermission.rawValue,
-                 CocoaError.fileReadNoPermission.rawValue:
+                 CocoaError.fileReadNoPermission.rawValue,
+                 CocoaError.fileWriteVolumeReadOnly.rawValue:
                 return true
             default:
                 break
@@ -58,7 +59,7 @@ extension OutputPathUtilities {
         }
         if nsError.domain == NSPOSIXErrorDomain {
             switch nsError.code {
-            case Int(ENOSPC), Int(EACCES), Int(EPERM):
+            case Int(ENOSPC), Int(EACCES), Int(EPERM), Int(EROFS), Int(EIO), Int(ENXIO), Int(ENODEV):
                 return true
             default:
                 break

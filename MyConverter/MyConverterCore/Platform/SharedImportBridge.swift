@@ -108,7 +108,12 @@ nonisolated enum SharedImportBridge {
                     withIntermediateDirectories: true,
                     attributes: nil
                 )
-                try fileManager.moveItem(at: sourceURL, to: destinationURL)
+                do {
+                    try fileManager.moveItem(at: sourceURL, to: destinationURL)
+                } catch {
+                    try fileManager.copyItem(at: sourceURL, to: destinationURL)
+                    try? fileManager.removeItem(at: sourceURL)
+                }
                 importedURLs.append(destinationURL)
             } catch {
                 try? fileManager.removeItem(at: itemDirectory)

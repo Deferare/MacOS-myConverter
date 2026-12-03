@@ -172,10 +172,8 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
                     UIApplication.shared.endBackgroundTask(fallbackTaskID)
                 }
             } else {
-                DispatchQueue.main.sync {
-                    MainActor.assumeIsolated {
-                        UIApplication.shared.endBackgroundTask(fallbackTaskID)
-                    }
+                DispatchQueue.main.async {
+                    UIApplication.shared.endBackgroundTask(fallbackTaskID)
                 }
             }
         }
