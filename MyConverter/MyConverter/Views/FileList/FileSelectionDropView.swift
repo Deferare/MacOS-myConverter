@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DropFileView: View {
     let kind: ContentViewModel.MediaKind
+    var tabActivationToken: Int = 0
     let isDropTargeted: Bool
     let placeholder: LocalizedStringKey
     let fileDropAreaHeight: CGFloat
@@ -75,6 +76,8 @@ struct DropFileView: View {
                     MorphingLensHeroEmblem(
                         primaryTint: kind.liquidGlassTint,
                         secondaryTint: kind.secondaryGlassTint,
+                        mediaKind: kind,
+                        activationTrigger: tabActivationToken,
                         isDropTargeted: isDropTargeted,
                         isHovered: isHovered,
                         pointerParallax: pointerParallax,

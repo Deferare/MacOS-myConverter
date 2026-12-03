@@ -7,6 +7,7 @@ struct UnifiedFileListView: View {
     let screenState: ContentViewModel.ConverterScreenState
     let inputHeaderState: ContentViewModel.ConverterInputHeaderState
     let state: ContentViewModel.SelectedFileListState
+    var tabActivationToken: Int = 0
     let dropPlaceholder: LocalizedStringKey
     let fileDropAreaHeight: CGFloat
     let usesExpandedListHeight: Bool
@@ -21,6 +22,7 @@ struct UnifiedFileListView: View {
             if state.selectedURLs.isEmpty {
                 DropFileView(
                     kind: kind,
+                    tabActivationToken: tabActivationToken,
                     isDropTargeted: isDropTargeted,
                     placeholder: dropPlaceholder,
                     fileDropAreaHeight: fileDropAreaHeight,

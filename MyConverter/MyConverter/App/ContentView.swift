@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @State private var viewModel = ContentViewModel()
     @State private var selectedTab: ConverterTab = .video
+    @State private var tabActivationToken = 0
     @State private var dropTargetedKinds: Set<ContentViewModel.MediaKind> = []
     @State private var draggedSelectedFileURL: URL?
 
@@ -49,6 +50,11 @@ struct ContentView: View {
             }
             .onDisappear {
                 MyConverterAppDelegate.unregisterViewModel(viewModel)
+            }
+            .onChange(of: selectedTab) { _, newTab in
+                if newTab.mediaKind != nil {
+                    tabActivationToken += 1
+                }
             }
             .task(id: selectedTab) {
                 if let kind = selectedTab.mediaKind {
@@ -168,6 +174,7 @@ struct ContentView: View {
         return MediaConverterDetailView(
             kind: kind,
             renderState: renderState,
+            tabActivationToken: tabActivationToken,
             isDropTargeted: dropTargetBinding(for: kind),
             draggedSelectedFileURL: $draggedSelectedFileURL,
             fileDropAreaHeight: fileDropAreaHeight,

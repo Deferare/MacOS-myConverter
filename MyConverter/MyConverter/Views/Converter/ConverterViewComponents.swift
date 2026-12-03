@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct MediaConverterInputSectionView: View, Equatable {
     let kind: ContentViewModel.MediaKind
     let renderState: ContentViewModel.ConverterRenderState
+    let tabActivationToken: Int
     let isDropTargeted: Bool
     @Binding var draggedSelectedFileURL: URL?
     let fileDropAreaHeight: CGFloat
@@ -18,6 +19,7 @@ struct MediaConverterInputSectionView: View, Equatable {
     static func == (lhs: MediaConverterInputSectionView, rhs: MediaConverterInputSectionView) -> Bool {
         lhs.kind == rhs.kind &&
             lhs.renderState == rhs.renderState &&
+            lhs.tabActivationToken == rhs.tabActivationToken &&
             lhs.isDropTargeted == rhs.isDropTargeted &&
             lhs.draggedSelectedFileURL == rhs.draggedSelectedFileURL &&
             lhs.fileDropAreaHeight == rhs.fileDropAreaHeight &&
@@ -32,6 +34,7 @@ struct MediaConverterInputSectionView: View, Equatable {
             screenState: renderState.screenState,
             inputHeaderState: renderState.inputHeaderState,
             state: renderState.selectedFileListState,
+            tabActivationToken: tabActivationToken,
             dropPlaceholder: "Drop Files Here",
             fileDropAreaHeight: fileDropAreaHeight,
             usesExpandedListHeight: usesExpandedListHeight,
@@ -49,6 +52,7 @@ struct MediaConverterInputSectionView: View, Equatable {
 struct MediaConverterDetailView<FormSections: View>: View {
     let kind: ContentViewModel.MediaKind
     let renderState: ContentViewModel.ConverterRenderState
+    let tabActivationToken: Int
     @Binding var isDropTargeted: Bool
     @Binding var draggedSelectedFileURL: URL?
     let fileDropAreaHeight: CGFloat
@@ -64,6 +68,7 @@ struct MediaConverterDetailView<FormSections: View>: View {
     init(
         kind: ContentViewModel.MediaKind,
         renderState: ContentViewModel.ConverterRenderState,
+        tabActivationToken: Int = 0,
         isDropTargeted: Binding<Bool>,
         draggedSelectedFileURL: Binding<URL?>,
         fileDropAreaHeight: CGFloat,
@@ -77,6 +82,7 @@ struct MediaConverterDetailView<FormSections: View>: View {
     ) {
         self.kind = kind
         self.renderState = renderState
+        self.tabActivationToken = tabActivationToken
         _isDropTargeted = isDropTargeted
         _draggedSelectedFileURL = draggedSelectedFileURL
         self.fileDropAreaHeight = fileDropAreaHeight
@@ -99,6 +105,7 @@ struct MediaConverterDetailView<FormSections: View>: View {
                 MediaConverterInputSectionView(
                     kind: kind,
                     renderState: renderState,
+                    tabActivationToken: tabActivationToken,
                     isDropTargeted: isDropTargeted,
                     draggedSelectedFileURL: $draggedSelectedFileURL,
                     fileDropAreaHeight: fileDropAreaHeight,

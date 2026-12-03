@@ -4,6 +4,7 @@ import SwiftUI
 struct IOSRegularRootContent: View {
     let viewModel: ContentViewModel
     @Binding var selectedTab: ConverterTab
+    @State private var tabActivationTokens: [ContentViewModel.MediaKind: Int] = [:]
 
     private var activeTint: Color {
         selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
@@ -20,7 +21,8 @@ struct IOSRegularRootContent: View {
                     NavigationStack {
                         IPadMediaConverterView(
                             kind: .video,
-                            viewModel: viewModel
+                            viewModel: viewModel,
+                            tabActivationToken: tabActivationTokens[.video, default: 0]
                         )
                     }
                 }
@@ -30,7 +32,8 @@ struct IOSRegularRootContent: View {
                     NavigationStack {
                         IPadMediaConverterView(
                             kind: .audio,
-                            viewModel: viewModel
+                            viewModel: viewModel,
+                            tabActivationToken: tabActivationTokens[.audio, default: 0]
                         )
                     }
                 }
@@ -40,7 +43,8 @@ struct IOSRegularRootContent: View {
                     NavigationStack {
                         IPadMediaConverterView(
                             kind: .image,
-                            viewModel: viewModel
+                            viewModel: viewModel,
+                            tabActivationToken: tabActivationTokens[.image, default: 0]
                         )
                     }
                 }
@@ -59,6 +63,10 @@ struct IOSRegularRootContent: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(activeTint)
         .sensoryFeedback(.selection, trigger: selectedTab)
+        .onChange(of: selectedTab) { _, newTab in
+            guard let kind = newTab.mediaKind else { return }
+            tabActivationTokens[kind, default: 0] += 1
+        }
     }
 }
 #endif

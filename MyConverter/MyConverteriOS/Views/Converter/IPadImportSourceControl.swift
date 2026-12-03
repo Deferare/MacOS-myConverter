@@ -57,6 +57,7 @@ struct IPadImportSourceControl<Label: View>: View {
 
 struct IPadImportTriggerCircle: View {
     let kind: ContentViewModel.MediaKind
+    var tabActivationToken: Int = 0
     let isDropTargeted: Bool
     var isHovered: Bool = false
     var pointerParallax: CGSize = .zero
@@ -66,6 +67,8 @@ struct IPadImportTriggerCircle: View {
         MorphingLensHeroEmblem(
             primaryTint: kind.liquidGlassTint,
             secondaryTint: kind.secondaryGlassTint,
+            mediaKind: kind,
+            activationTrigger: tabActivationToken,
             isDropTargeted: isDropTargeted,
             isHovered: isHovered,
             pointerParallax: pointerParallax,

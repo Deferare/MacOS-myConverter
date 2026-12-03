@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct IPadMediaConverterView: View {
     let kind: ContentViewModel.MediaKind
     let viewModel: ContentViewModel
+    var tabActivationToken: Int = 0
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
@@ -230,6 +231,7 @@ struct IPadMediaConverterView: View {
                 importSourceControl {
                     IPadImportTriggerCircle(
                         kind: kind,
+                        tabActivationToken: tabActivationToken,
                         isDropTargeted: isDropTargeted,
                         isHovered: isEmptyCardHovered,
                         pointerParallax: emptyCardPointerParallax,
