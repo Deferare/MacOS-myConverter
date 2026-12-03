@@ -5,6 +5,7 @@ struct IOSRegularRootContent: View {
     let viewModel: ContentViewModel
     @Binding var selectedTab: ConverterTab
     @State private var tabActivationTokens: [ContentViewModel.MediaKind: Int] = [:]
+    @State private var hasTriggeredInitialTabReaction = false
 
     private var activeTint: Color {
         selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
@@ -63,6 +64,14 @@ struct IOSRegularRootContent: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(activeTint)
         .sensoryFeedback(.selection, trigger: selectedTab)
+        .task {
+            guard !hasTriggeredInitialTabReaction else { return }
+            hasTriggeredInitialTabReaction = true
+            try? await Task.sleep(for: .milliseconds(220))
+            guard !Task.isCancelled, let kind = selectedTab.mediaKind else { return }
+            guard tabActivationTokens[kind, default: 0] == 0 else { return }
+            tabActivationTokens[kind, default: 0] += 1
+        }
         .onChange(of: selectedTab) { _, newTab in
             guard let kind = newTab.mediaKind else { return }
             tabActivationTokens[kind, default: 0] += 1

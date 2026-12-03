@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var viewModel = ContentViewModel()
     @State private var selectedTab: ConverterTab = .video
     @State private var tabActivationToken = 0
+    @State private var hasTriggeredInitialTabReaction = false
     @State private var dropTargetedKinds: Set<ContentViewModel.MediaKind> = []
     @State private var draggedSelectedFileURL: URL?
 
@@ -50,6 +51,13 @@ struct ContentView: View {
             }
             .onDisappear {
                 MyConverterAppDelegate.unregisterViewModel(viewModel)
+            }
+            .task {
+                guard !hasTriggeredInitialTabReaction else { return }
+                hasTriggeredInitialTabReaction = true
+                try? await Task.sleep(for: .milliseconds(160))
+                guard !Task.isCancelled, tabActivationToken == 0, selectedTab.mediaKind != nil else { return }
+                tabActivationToken += 1
             }
             .onChange(of: selectedTab) { _, newTab in
                 if newTab.mediaKind != nil {
