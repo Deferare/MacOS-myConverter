@@ -55,6 +55,7 @@
 		E035400E2F404D4C0017223C /* MyConverter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyConverter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E0C57C2630BCB92900664191 /* MyConverteriPad.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MyConverteriPad.entitlements; sourceTree = "<group>"; };
 		E0C57C2730BCB95000664191 /* MyConverteriPad-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "MyConverteriPad-Info.plist"; sourceTree = "<group>"; };
+		E0C57C2830BCB95000664192 /* MyConverter-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "MyConverter-Info.plist"; sourceTree = "<group>"; };
 		E0C57C3430BCBFB600664191 /* MyConverterShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MyConverterShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E0C57C4F30BCC10000664191 /* SharedImportBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SharedImportBridge.swift; path = MyConverterCore/Platform/SharedImportBridge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -183,6 +184,7 @@
 		E03540052F404D4C0017223C = {
 			isa = PBXGroup;
 			children = (
+				E0C57C2830BCB95000664192 /* MyConverter-Info.plist */,
 				E0C57C2730BCB95000664191 /* MyConverteriPad-Info.plist */,
 				E0C57C2630BCB92900664191 /* MyConverteriPad.entitlements */,
 				E0C57C4F30BCC10000664191 /* SharedImportBridge.swift */,
@@ -550,8 +552,8 @@
 				INFOPLIST_KEY_CFBundleName = MyConverter;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Allow camera access to capture photos/videos for conversion.";
-				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
-				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = NO;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
@@ -634,8 +636,8 @@
 				INFOPLIST_KEY_CFBundleName = MyConverter;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Allow camera access to capture photos/videos for conversion.";
-				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
-				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = NO;
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
@@ -792,6 +794,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "MyConverter-Info.plist";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
@@ -826,6 +829,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "MyConverter-Info.plist";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";

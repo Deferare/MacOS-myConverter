@@ -9,41 +9,79 @@ import AppKit
 import SwiftUI
 
 final class MyConverterAppDelegate: NSObject, NSApplicationDelegate {
-    private struct WeakWindowViewModel {
-        weak var value: ContentViewModel?
+    private struct RegisteredWindowEntry {
+        weak var viewModel: ContentViewModel?
+        var openURLsHandler: (([URL]) -> Void)?
+        var lastRegisteredAt: UInt64
     }
 
     @MainActor
-    private static var registeredViewModels: [ObjectIdentifier: WeakWindowViewModel] = [:]
+    private static var registeredWindows: [ObjectIdentifier: RegisteredWindowEntry] = [:]
 
     @MainActor
-    static func registerViewModel(_ viewModel: ContentViewModel) {
-        registeredViewModels[ObjectIdentifier(viewModel)] = WeakWindowViewModel(value: viewModel)
-        pruneReleasedViewModels()
+    private static var registrationSequence: UInt64 = 0
+
+    @MainActor
+    private static var pendingExternalURLs: [URL] = []
+
+    @MainActor
+    static func registerWindow(
+        viewModel: ContentViewModel,
+        openURLsHandler: @escaping ([URL]) -> Void
+    ) {
+        registrationSequence &+= 1
+        registeredWindows[ObjectIdentifier(viewModel)] = RegisteredWindowEntry(
+            viewModel: viewModel,
+            openURLsHandler: openURLsHandler,
+            lastRegisteredAt: registrationSequence
+        )
+        pruneReleasedWindows()
+
+        if !pendingExternalURLs.isEmpty {
+            let queuedURLs = pendingExternalURLs
+            pendingExternalURLs.removeAll()
+            openURLsHandler(queuedURLs)
+        }
     }
 
     @MainActor
-    static func unregisterViewModel(_ viewModel: ContentViewModel) {
-        registeredViewModels.removeValue(forKey: ObjectIdentifier(viewModel))
-        pruneReleasedViewModels()
+    static func unregisterWindow(viewModel: ContentViewModel) {
+        registeredWindows.removeValue(forKey: ObjectIdentifier(viewModel))
+        pruneReleasedWindows()
     }
 
     @MainActor
-    private static func pruneReleasedViewModels() {
-        registeredViewModels = registeredViewModels.filter { $0.value.value != nil }
+    private static func pruneReleasedWindows() {
+        registeredWindows = registeredWindows.filter { $0.value.viewModel != nil }
     }
 
     @MainActor
     private static var hasAnyActiveConversion: Bool {
-        pruneReleasedViewModels()
-        return registeredViewModels.values.contains { $0.value?.isAnyConversionActive == true }
+        pruneReleasedWindows()
+        return registeredWindows.values.contains { $0.viewModel?.isAnyConversionActive == true }
     }
 
     @MainActor
     private static func flushAllPendingSettingsSaves() {
-        pruneReleasedViewModels()
-        for entry in registeredViewModels.values {
-            entry.value?.flushPendingSettingsSaves()
+        pruneReleasedWindows()
+        for entry in registeredWindows.values {
+            entry.viewModel?.flushPendingSettingsSaves()
+        }
+    }
+
+    @MainActor
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let fileURLs = urls.filter(\.isFileURL)
+        guard !fileURLs.isEmpty else { return }
+
+        Self.pruneReleasedWindows()
+        if let targetEntry = Self.registeredWindows.values.max(by: { $0.lastRegisteredAt < $1.lastRegisteredAt }),
+           let handler = targetEntry.openURLsHandler {
+            application.activate()
+            handler(fileURLs)
+        } else {
+            Self.pendingExternalURLs.append(contentsOf: fileURLs)
+            application.activate()
         }
     }
 
@@ -96,6 +134,10 @@ struct MyConverterApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        }
+        .commands {
+            ConverterCommands()
         }
     }
 }

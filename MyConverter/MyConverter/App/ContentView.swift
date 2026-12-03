@@ -44,13 +44,54 @@ struct ContentView: View {
         return result
     }
 
+    private var commandActions: ConverterCommandActions {
+        let activeKind = selectedTab.mediaKind
+        let screenState = activeKind?.converterRenderState(in: viewModel).screenState
+        let isBusy = activeKind?.isConversionBusy(in: viewModel) ?? false
+        let isConverting = activeKind?.isConverting(in: viewModel) ?? false
+        let hasFiles = (screenState?.selectedFileCount ?? 0) > 0
+        let canStart = activeKind != nil
+            && !isBusy
+            && !(activeKind?.isCheckingPreflight(in: viewModel) ?? false)
+            && (screenState?.canConvert ?? false)
+
+        return ConverterCommandActions(
+            selectedTab: $selectedTab,
+            canAddFiles: activeKind != nil && !isBusy,
+            canImportFromPhotoLibrary: false,
+            canClearFiles: activeKind != nil && hasFiles && !isBusy,
+            canStartConversion: canStart,
+            isConverting: isConverting,
+            addFiles: {
+                guard let kind = selectedTab.mediaKind, !kind.isConversionBusy(in: viewModel) else { return }
+                kind.requestFileImport(in: viewModel)
+            },
+            importFromPhotoLibrary: nil,
+            clearFiles: {
+                guard let kind = selectedTab.mediaKind, !kind.isConversionBusy(in: viewModel) else { return }
+                kind.clearSelectedSource(in: viewModel)
+            },
+            startConversion: {
+                guard let kind = selectedTab.mediaKind else { return }
+                handleStartConversionClick(for: kind)
+            },
+            cancelConversion: {
+                guard let kind = selectedTab.mediaKind, kind.isConverting(in: viewModel) else { return }
+                kind.cancelConversion(in: viewModel)
+            }
+        )
+    }
+
     var body: some View {
         rootNavigationView
+            .focusedSceneValue(\.converterCommandActions, commandActions)
             .onAppear {
-                MyConverterAppDelegate.registerViewModel(viewModel)
+                MyConverterAppDelegate.registerWindow(viewModel: viewModel) { urls in
+                    routeIncomingMediaURLs(urls)
+                }
             }
             .onDisappear {
-                MyConverterAppDelegate.unregisterViewModel(viewModel)
+                MyConverterAppDelegate.unregisterWindow(viewModel: viewModel)
             }
             .task {
                 guard !hasTriggeredInitialTabReaction else { return }
@@ -210,6 +251,77 @@ struct ContentView: View {
             }
         ) {
             mediaFormSections(for: kind, screenState: renderState.screenState)
+        }
+    }
+
+    private func routeIncomingMediaURLs(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+
+        let expanded = OutputPathUtilities.expandImportedURLs(urls)
+        let candidateURLs = expanded.files
+        var videoURLs: [URL] = []
+        var imageURLs: [URL] = []
+        var audioURLs: [URL] = []
+        var unsupportedCount = 0
+
+        for url in candidateURLs {
+            if ContentViewModelSupport.isImageInputURL(url) {
+                imageURLs.append(url)
+            } else if ContentViewModelSupport.isVideoInputURL(url) {
+                videoURLs.append(url)
+            } else if ContentViewModelSupport.isAudioInputURL(url) {
+                audioURLs.append(url)
+            } else {
+                unsupportedCount += 1
+            }
+        }
+
+        let routedGroups: [(tab: ConverterTab, kind: ContentViewModel.MediaKind, urls: [URL])] = [
+            (.video, .video, videoURLs),
+            (.image, .image, imageURLs),
+            (.audio, .audio, audioURLs)
+        ]
+
+        var primaryTab: ConverterTab?
+        var blockedByActiveConversionCount = 0
+        for group in routedGroups where !group.urls.isEmpty {
+            if group.kind.isConversionBusy(in: viewModel) {
+                blockedByActiveConversionCount += group.urls.count
+                continue
+            }
+            if primaryTab == nil {
+                primaryTab = group.tab
+            }
+            if !expanded.expandedDirectories.isEmpty {
+                viewModel.securityScopeManager.retainParentDirectoryScopes(
+                    expanded.expandedDirectories,
+                    for: group.kind
+                )
+            }
+            group.kind.applyImportedSources(group.urls, in: viewModel)
+        }
+
+        if let primaryTab {
+            let currentTabIsConverting = selectedTab.mediaKind?.isConversionBusy(in: viewModel) ?? false
+            if !currentTabIsConverting {
+                selectedTab = primaryTab
+            }
+        }
+
+        if blockedByActiveConversionCount > 0 {
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Cannot Import While Converting"),
+                message: String(
+                    localized: "Finish or cancel the active conversion before importing shared files."
+                )
+            )
+        } else if primaryTab == nil, unsupportedCount > 0 || !expanded.expandedDirectories.isEmpty {
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Unsupported Files"),
+                message: String(
+                    localized: "None of the selected files are supported for conversion."
+                )
+            )
         }
     }
 

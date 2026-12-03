@@ -15,6 +15,10 @@ struct MyConverteriPadApp: App {
     var body: some Scene {
         WindowGroup {
             IOSRootView()
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        }
+        .commands {
+            ConverterCommands()
         }
     }
 }

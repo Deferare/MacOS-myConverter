@@ -48,11 +48,56 @@ struct IOSRootView: View {
         }
     }
 
+    private var commandActions: ConverterCommandActions {
+        let activeKind = selectedTab.mediaKind
+        let screenState = activeKind?.converterRenderState(in: viewModel).screenState
+        let isBusy = activeKind?.isConversionBusy(in: viewModel) ?? false
+        let isConverting = activeKind?.isConverting(in: viewModel) ?? false
+        let hasFiles = (screenState?.selectedFileCount ?? 0) > 0
+        let supportsPhotoLibrary = activeKind?.availableImportSources.contains(.photoLibrary) ?? false
+        let canStart = activeKind != nil
+            && !isBusy
+            && !(activeKind?.isCheckingPreflight(in: viewModel) ?? false)
+            && (screenState?.canConvert ?? false)
+
+        return ConverterCommandActions(
+            selectedTab: $selectedTab,
+            canAddFiles: activeKind != nil && !isBusy,
+            canImportFromPhotoLibrary: supportsPhotoLibrary && !isBusy,
+            canClearFiles: activeKind != nil && hasFiles && !isBusy,
+            canStartConversion: canStart,
+            isConverting: isConverting,
+            addFiles: {
+                guard let kind = selectedTab.mediaKind, !kind.isConversionBusy(in: viewModel) else { return }
+                kind.startImport(from: .files, in: viewModel)
+            },
+            importFromPhotoLibrary: {
+                guard let kind = selectedTab.mediaKind,
+                      kind.availableImportSources.contains(.photoLibrary),
+                      !kind.isConversionBusy(in: viewModel) else { return }
+                kind.startImport(from: .photoLibrary, in: viewModel)
+            },
+            clearFiles: {
+                guard let kind = selectedTab.mediaKind, !kind.isConversionBusy(in: viewModel) else { return }
+                kind.clearSelectedSource(in: viewModel)
+            },
+            startConversion: {
+                guard let kind = selectedTab.mediaKind else { return }
+                kind.startIOSConversionWithPreflight(in: viewModel)
+            },
+            cancelConversion: {
+                guard let kind = selectedTab.mediaKind, kind.isConverting(in: viewModel) else { return }
+                kind.cancelConversion(in: viewModel)
+            }
+        )
+    }
+
     var body: some View {
         IOSRegularRootContent(
             viewModel: viewModel,
             selectedTab: $selectedTab
         )
+        .focusedSceneValue(\.converterCommandActions, commandActions)
         .task(id: selectedTab) {
             if let kind = selectedTab.mediaKind {
                 kind.scheduleCapabilityBootstrap(in: viewModel)

@@ -144,45 +144,7 @@ struct IPadMediaConverterView: View {
     }
 
     private func handleStartConversionTap() {
-        guard !kind.isConversionBusy(in: viewModel), !kind.isCheckingPreflight(in: viewModel) else { return }
-        let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
-        let selectedEncoder = viewModel.videoOptionsState.selectedVideoEncoder
-        guard kind == .video,
-              !selectedFormat.usesGIFPalettePipeline,
-              viewModel.videoOptionsState.selectedResolution == .original,
-              let outputSettings = try? viewModel.buildVideoOutputSettings() else {
-            viewModel.videoBatchExceeds4KOnOriginal = false
-            kind.startConversion(in: viewModel)
-            return
-        }
-
-        let urls = renderState.selectedFileListState.selectedURLs
-        let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
-        kind.runPreflightCheck(in: viewModel) {
-            let (hasOversizedVideo, requires4KDownscale) = await detachedTaskValue(priority: .userInitiated) {
-                await VideoConversionEngine.inspectIOSOversizedVideoPreflight(
-                    urls: urls,
-                    outputSettings: outputSettings
-                )
-            }
-            guard !Task.isCancelled else { return }
-            let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
-                .map(viewModel.sourceIdentifier(for:))
-            guard currentSourceIDs == expectedSourceIDs,
-                  !currentSourceIDs.isEmpty,
-                  viewModel.videoOptionsState.selectedResolution == .original,
-                  viewModel.videoOptionsState.selectedOutputFormat == selectedFormat,
-                  viewModel.videoOptionsState.selectedVideoEncoder == selectedEncoder else {
-                return
-            }
-            if requires4KDownscale {
-                viewModel.videoBatchExceeds4KOnOriginal = false
-                viewModel.enqueueAlert(.ios4KDownscalePrompt())
-            } else {
-                viewModel.videoBatchExceeds4KOnOriginal = hasOversizedVideo
-                kind.startConversion(in: viewModel)
-            }
-        }
+        kind.startIOSConversionWithPreflight(in: viewModel)
     }
 
     private var emptyInputSection: some View {

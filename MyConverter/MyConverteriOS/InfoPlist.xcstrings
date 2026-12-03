@@ -25,6 +25,18 @@
         }
       }
     },
+    "Flash Video" : {
+
+    },
+    "Material Exchange Format" : {
+
+    },
+    "Matroska Audio" : {
+
+    },
+    "Matroska Video" : {
+
+    },
     "NSCameraUsageDescription" : {
       "comment" : "Privacy - Camera Usage Description",
       "localizations" : {
@@ -89,6 +101,24 @@
           }
         }
       }
+    },
+    "Ogg Audio" : {
+
+    },
+    "Ogg Video" : {
+
+    },
+    "Opus Audio" : {
+
+    },
+    "WebM Video" : {
+
+    },
+    "Windows Media Audio" : {
+
+    },
+    "Windows Media Video" : {
+
     }
   },
   "version" : "1.0"
