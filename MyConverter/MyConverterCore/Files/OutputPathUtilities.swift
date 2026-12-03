@@ -19,10 +19,26 @@ enum OutputPathUtilities {
 
 extension OutputPathUtilities.SaveOutputError: LocalizedError {
     var errorDescription: String? {
-        if case let .outputSaveFailed(path, message) = self {
-            return "Failed to save output to \(path): \(message)"
+        guard case let .outputSaveFailed(_, message) = self else {
+            return nil
         }
-        return nil
+        if message.localizedCaseInsensitiveContains("no space left")
+            || message.localizedCaseInsensitiveContains("out of space")
+            || message.localizedCaseInsensitiveContains("ENOSPC") {
+            return String(localized: "Not enough storage space to save the converted file.")
+        }
+        if message.localizedCaseInsensitiveContains("read-only")
+            || message.localizedCaseInsensitiveContains("EROFS") {
+            return String(localized: "The selected volume or drive is read-only.")
+        }
+        if message.localizedCaseInsensitiveContains("no such file")
+            || message.localizedCaseInsensitiveContains("not configured")
+            || message.localizedCaseInsensitiveContains("no such device")
+            || message.localizedCaseInsensitiveContains("input/output error")
+            || message.localizedCaseInsensitiveContains("volume") {
+            return String(localized: "The output folder or external drive is no longer available.")
+        }
+        return String(localized: "Failed to save output file. Please check app storage permissions.")
     }
 }
 

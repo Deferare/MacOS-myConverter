@@ -14,8 +14,18 @@ extension ContentViewModel.MediaKind {
     ) {
         switch result {
         case .success(let urls):
+            guard !urls.isEmpty else { return }
+            if isConversionBusy(in: viewModel) {
+                viewModel.enqueueMessageAlert(
+                    title: String(localized: "Cannot Import While Converting"),
+                    message: String(
+                        localized: "Finish or cancel the active conversion before importing shared files."
+                    )
+                )
+                return
+            }
             let applied = applyImportedSources(urls, in: viewModel)
-            if !applied, !urls.isEmpty, !isConversionBusy(in: viewModel) {
+            if !applied {
                 viewModel.enqueueMessageAlert(
                     title: String(localized: "Unsupported Files"),
                     message: String(
@@ -149,7 +159,14 @@ extension ContentViewModel.MediaKind {
     }
 
     var skippedSummaryPrefix: String {
-        importMetadata.skippedSummaryPrefix
+        switch self {
+        case .video:
+            String(localized: "Some video files were skipped:")
+        case .image:
+            String(localized: "Some image files were skipped:")
+        case .audio:
+            String(localized: "Some audio files were skipped:")
+        }
     }
 
     var treatExportCancellationAsCancelled: Bool {

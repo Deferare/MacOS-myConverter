@@ -14,7 +14,7 @@ struct UnifiedFileRowCompletedActionsView: View {
         GlassEffectContainer(spacing: spacing) {
             HStack(spacing: spacing) {
                 Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                    revealConvertedFileInFinder()
                 } label: {
                     Label("Show in Finder", systemImage: "folder")
                         .labelStyle(.iconOnly)
@@ -28,7 +28,7 @@ struct UnifiedFileRowCompletedActionsView: View {
                 .accessibilityHint(Text("Reveals the converted file in Finder."))
 
                 Button {
-                    NSWorkspace.shared.open(url)
+                    openConvertedFile()
                 } label: {
                     Text("Open")
                         .font(.caption.weight(.semibold))
@@ -45,6 +45,48 @@ struct UnifiedFileRowCompletedActionsView: View {
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func revealConvertedFileInFinder() {
+        let exists = SecurityScopedResourceAccess.withAccess(to: url) {
+            FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+        }
+        guard exists else {
+            presentMissingFileAlert()
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    private func openConvertedFile() {
+        let exists = SecurityScopedResourceAccess.withAccess(to: url) {
+            FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+        }
+        guard exists else {
+            presentMissingFileAlert()
+            return
+        }
+        if !NSWorkspace.shared.open(url) {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = String(localized: "Cannot Open File")
+            alert.informativeText = String(
+                localized: "No application is available to open this file."
+            )
+            alert.addButton(withTitle: String(localized: "OK"))
+            alert.runModal()
+        }
+    }
+
+    private func presentMissingFileAlert() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "File Not Found")
+        alert.informativeText = String(
+            localized: "The converted file could not be found. It may have been moved, deleted, or the drive may be disconnected."
+        )
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.runModal()
     }
 }
 

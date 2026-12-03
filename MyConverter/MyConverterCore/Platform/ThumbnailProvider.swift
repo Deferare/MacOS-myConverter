@@ -53,8 +53,11 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
         let fingerprint = SecurityScopedResourceAccess.withAccess(to: url) {
             OutputPathUtilities.fileFingerprint(for: url)
         }
-        let scaledPercent = max(100, Int((scale * 100).rounded()))
-        return "\(fingerprint)|\(Int(size.width.rounded()))x\(Int(size.height.rounded()))@\(scaledPercent)"
+        let safeScale = (scale.isFinite && scale > 0) ? min(scale, 8) : 2
+        let safeW = (size.width.isFinite && size.width > 0) ? min(size.width, 16_384) : 0
+        let safeH = (size.height.isFinite && size.height > 0) ? min(size.height, 16_384) : 0
+        let scaledPercent = max(100, Int((safeScale * 100).rounded()))
+        return "\(fingerprint)|\(Int(safeW.rounded()))x\(Int(safeH.rounded()))@\(scaledPercent)"
     }
 
     func cachedThumbnail(for url: URL, size: CGSize, scale: CGFloat = 2) -> CGImage? {
@@ -63,7 +66,11 @@ nonisolated final class QuickLookThumbnailProviderService: ThumbnailProvider, @u
 
     @concurrent
     func makeThumbnail(for url: URL, size: CGSize) async -> CGImage? {
-        guard !Task.isCancelled else { return nil }
+        guard !Task.isCancelled,
+              size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0 else {
+            return nil
+        }
 
         #if os(macOS)
         let scale = await MainActor.run { NSScreen.main?.backingScaleFactor ?? 2 }

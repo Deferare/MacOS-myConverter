@@ -112,6 +112,18 @@ struct IOSRootView: View {
                 }
 
                 if !urls.isEmpty {
+                    if request.kind.isConversionBusy(in: viewModel) {
+                        for url in urls {
+                            ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+                        }
+                        viewModel.enqueueMessageAlert(
+                            title: String(localized: "Cannot Import While Converting"),
+                            message: String(
+                                localized: "Finish or cancel the active conversion before importing shared files."
+                            )
+                        )
+                        return
+                    }
                     request.kind.applyImportedSources(urls, in: viewModel)
                     cleanupUnretainedManagedImports(from: urls, kinds: [request.kind])
                 }
@@ -237,7 +249,7 @@ struct IOSRootView: View {
         var primaryTab: ConverterTab?
         var blockedByActiveConversionCount = 0
         for group in routedGroups where !group.urls.isEmpty {
-            if group.kind.isConverting(in: viewModel) {
+            if group.kind.isConversionBusy(in: viewModel) {
                 blockedByActiveConversionCount += group.urls.count
                 continue
             }
@@ -254,7 +266,7 @@ struct IOSRootView: View {
         }
 
         if let primaryTab {
-            let currentTabIsConverting = selectedTab.mediaKind?.isConverting(in: viewModel) ?? false
+            let currentTabIsConverting = selectedTab.mediaKind?.isConversionBusy(in: viewModel) ?? false
             if !currentTabIsConverting {
                 selectedTab = primaryTab
             }

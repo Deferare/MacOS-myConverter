@@ -302,6 +302,9 @@ extension VideoConversionEngine {
         onProgress: @escaping ProgressHandler
     ) async throws -> URL {
         try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
+        if preparedSourceContext?.assetTrackProbe.isDRMProtected == true {
+            throw ConversionError.drmProtected
+        }
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
         let effectiveDurationSeconds = inputDurationSeconds ?? preparedSourceContext?.assetTrackProbe.durationSeconds
         let outputFileType = outputSettings.containerFormat.avFileType
@@ -364,6 +367,9 @@ extension VideoConversionEngine {
         let ffmpegMissing = ffmpegContext == nil && !isFFmpegAvailable()
         let asset = AVURLAsset(url: inputURL)
         if let preparedSourceContext {
+            if preparedSourceContext.assetTrackProbe.isDRMProtected {
+                throw ConversionError.drmProtected
+            }
             guard preparedSourceContext.assetTrackProbe.isReadable else {
                 throw ffmpegMissing
                     ? ConversionError.ffmpegUnavailable

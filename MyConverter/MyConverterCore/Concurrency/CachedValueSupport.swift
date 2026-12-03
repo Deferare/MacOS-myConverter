@@ -95,8 +95,13 @@ enum FFmpegAttemptErrorClassifier {
         "disk quota exceeded",
         "read-only file system",
         "permission denied",
+        "operation not permitted",
         "input/output error",
+        "device not configured",
+        "no such device",
         "error opening input",
+        "moov atom not found",
+        "invalid data found when processing input",
         "hardware accelerated av1 decoding"
     ]
 

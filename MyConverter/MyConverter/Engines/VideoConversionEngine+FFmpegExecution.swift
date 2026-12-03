@@ -171,7 +171,9 @@ extension VideoConversionEngine {
             result = attempt.result
         }
 
-        if result.terminationStatus != 0 && requiresToneMapFallbackCheck {
+        if result.terminationStatus != 0
+            && requiresToneMapFallbackCheck
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
             // Try software zscale + Hable tone mapping before falling back to untonemapped output.
             for fallbackMode in [FFmpegArgumentBuilder.HDRToSDRToneMapMode.softwareZScale, .none] {
                 try? OutputPathUtilities.removeFileIfExists(at: outputURL)
@@ -188,16 +190,34 @@ extension VideoConversionEngine {
             }
         }
 
+        let videoCodecLabel = videoCodec ?? "auto"
+        let audioCodecLabel = audioCodec ?? "auto"
         guard result.terminationStatus == 0 else {
-            let videoCodecLabel = videoCodec ?? "auto"
-            let audioCodecLabel = audioCodec ?? "auto"
             throw ConversionError.ffmpegFailed(
                 result.terminationStatus,
                 "[v:\(videoCodecLabel) a:\(audioCodecLabel)] \(result.output)"
             )
         }
+        try verifyNonEmptyFFmpegOutput(at: outputURL, contextLabel: "v:\(videoCodecLabel) a:\(audioCodecLabel)")
 
         await onProgress(1)
+    }
+
+    nonisolated private static func verifyNonEmptyFFmpegOutput(
+        at outputURL: URL,
+        contextLabel: String
+    ) throws {
+        let path = outputURL.path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: path),
+              let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+              fileSize > 0 else {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            throw ConversionError.ffmpegFailed(
+                -1,
+                "[\(contextLabel)] FFmpeg produced an empty output file."
+            )
+        }
     }
 
     nonisolated private static func attemptSinglePassGIF(
@@ -263,6 +283,7 @@ extension VideoConversionEngine {
             }
             return false
         }
+        try verifyNonEmptyFFmpegOutput(at: outputURL, contextLabel: "gif-1pass")
         await onProgress(1)
         return true
     }
@@ -340,7 +361,9 @@ extension VideoConversionEngine {
             }
         }
 
-        if paletteResult.terminationStatus != 0 && useHDRToneMap {
+        if paletteResult.terminationStatus != 0
+            && useHDRToneMap
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: paletteResult.output) {
             try? OutputPathUtilities.removeFileIfExists(at: paletteURL)
             useHDRToneMap = false
             let fallbackPaletteArgs = FFmpegArgumentBuilder.makeGIFPaletteGenerationArguments(
@@ -392,6 +415,7 @@ extension VideoConversionEngine {
                 "[v:\(videoCodecLabel) a:\(audioCodecLabel) gif-pass2] \(encodeResult.output)"
             )
         }
+        try verifyNonEmptyFFmpegOutput(at: outputURL, contextLabel: "v:\(videoCodecLabel) a:\(audioCodecLabel) gif-pass2")
 
         await onProgress(1)
     }
@@ -434,7 +458,9 @@ extension VideoConversionEngine {
             onProgress: onProgress
         )
 
-        if result.terminationStatus != 0 && attemptsAttachedPicture {
+        if result.terminationStatus != 0
+            && attemptsAttachedPicture
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
             // Retry without attached picture copy if source artwork uses an incompatible image codec.
             try? OutputPathUtilities.removeFileIfExists(at: outputURL)
             let fallbackArgs = FFmpegArgumentBuilder.makeAudioArguments(
@@ -457,13 +483,14 @@ extension VideoConversionEngine {
             )
         }
 
+        let audioCodecLabel = audioCodec ?? "auto"
         guard result.terminationStatus == 0 else {
-            let audioCodecLabel = audioCodec ?? "auto"
             throw ConversionError.ffmpegFailed(
                 result.terminationStatus,
                 "[a:\(audioCodecLabel)] \(result.output)"
             )
         }
+        try verifyNonEmptyFFmpegOutput(at: outputURL, contextLabel: "a:\(audioCodecLabel)")
 
         await onProgress(1)
     }

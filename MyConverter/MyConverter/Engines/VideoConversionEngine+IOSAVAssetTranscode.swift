@@ -68,7 +68,9 @@ extension VideoConversionEngine {
             .nominalFrameRate,
             .estimatedDataRate
         )
-        guard naturalSize.width > 0, naturalSize.height > 0 else {
+        guard naturalSize.width.isFinite, naturalSize.height.isFinite,
+              naturalSize.width > 0, naturalSize.height > 0,
+              naturalSize.width <= 65_536, naturalSize.height <= 65_536 else {
             return nil
         }
 
@@ -501,6 +503,11 @@ extension VideoConversionEngine {
             .nominalFrameRate,
             .estimatedDataRate
         )
+        guard naturalSize.width.isFinite, naturalSize.height.isFinite,
+              naturalSize.width > 0, naturalSize.height > 0,
+              naturalSize.width <= 65_536, naturalSize.height <= 65_536 else {
+            throw ConversionError.unreadableAsset
+        }
         let sourceIsHDR = isHDRFormatDescriptions(formatDescriptions)
         let sourceIsTenBit = sourceIsHDR || isTenBitFormatDescriptions(formatDescriptions)
         let preservesHDR = sourceIsHDR && codecType == .hevc
@@ -1117,7 +1124,15 @@ extension VideoConversionEngine {
         preferredTransform: CGAffineTransform
     ) -> CGSize {
         let transformed = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform)
-        return CGSize(width: abs(transformed.width), height: abs(transformed.height))
+        if transformed.width.isFinite && transformed.height.isFinite {
+            return CGSize(
+                width: min(abs(transformed.width), 65_536),
+                height: min(abs(transformed.height), 65_536)
+            )
+        }
+        let safeW = naturalSize.width.isFinite ? min(abs(naturalSize.width), 65_536) : 0
+        let safeH = naturalSize.height.isFinite ? min(abs(naturalSize.height), 65_536) : 0
+        return CGSize(width: safeW, height: safeH)
     }
 
     nonisolated static func anyVideoExceeds4K(urls: [URL]) async -> Bool {
@@ -1365,7 +1380,9 @@ extension VideoConversionEngine {
                 return sourceMinFrameDuration
             }
         }
-        let clampedFPS = max(1.0, effectiveFPS)
+        let clampedFPS = (effectiveFPS.isFinite && effectiveFPS > 0)
+            ? min(max(effectiveFPS, 1.0), 1_000.0)
+            : 30.0
         let ntscCandidates: [(fps: Double, timescale: CMTimeScale)] = [
             (24_000.0 / 1001.0, 24_000),
             (30_000.0 / 1001.0, 30_000),
@@ -1422,6 +1439,19 @@ extension VideoConversionEngine {
         targetRenderSize: CGSize
     ) -> CGAffineTransform {
         let transformedRect = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform)
+        guard transformedRect.origin.x.isFinite,
+              transformedRect.origin.y.isFinite,
+              transformedRect.width.isFinite,
+              transformedRect.height.isFinite,
+              abs(transformedRect.width) > 0,
+              abs(transformedRect.height) > 0 else {
+            let fallbackW = (naturalSize.width.isFinite && naturalSize.width > 0) ? naturalSize.width : max(1, targetRenderSize.width)
+            let fallbackH = (naturalSize.height.isFinite && naturalSize.height > 0) ? naturalSize.height : max(1, targetRenderSize.height)
+            return CGAffineTransform(
+                scaleX: targetRenderSize.width / fallbackW,
+                y: targetRenderSize.height / fallbackH
+            )
+        }
         let originFix = CGAffineTransform(
             translationX: -transformedRect.origin.x,
             y: -transformedRect.origin.y

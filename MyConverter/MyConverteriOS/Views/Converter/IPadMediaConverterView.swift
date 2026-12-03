@@ -370,7 +370,7 @@ struct IPadMediaConverterView: View {
 
     private func handleDroppedItems(_ items: [IPadPhotoLibraryImporter.ImportedMediaFile]) -> Bool {
         let urls = items.map(\.url)
-        guard !renderState.screenState.isConverting, draggedSelectedFileURL == nil else {
+        guard draggedSelectedFileURL == nil else {
             cleanupUnretainedManagedImports(from: urls)
             return false
         }

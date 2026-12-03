@@ -228,8 +228,20 @@ extension ImageConversionEngine {
             guard result.terminationStatus == 0 else {
                 throw ImageConversionError.ffmpegFailed(result.terminationStatus, result.output)
             }
+            try verifyNonEmptyFFmpegImageOutput(at: outputURL)
 
             await reportProgress(1.0, onProgress: onProgress)
+        }
+    }
+
+    nonisolated private static func verifyNonEmptyFFmpegImageOutput(at outputURL: URL) throws {
+        let path = outputURL.path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: path),
+              let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+              fileSize > 0 else {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            throw ImageConversionError.encodingFailed
         }
     }
 
@@ -313,6 +325,7 @@ extension ImageConversionEngine {
                 }
                 return false
             }
+            try verifyNonEmptyFFmpegImageOutput(at: outputURL)
             PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
             await reportProgress(1.0, onProgress: onProgress)
             return true
@@ -412,6 +425,7 @@ extension ImageConversionEngine {
             guard encodeResult.terminationStatus == 0 else {
                 throw ImageConversionError.ffmpegFailed(encodeResult.terminationStatus, encodeResult.output)
             }
+            try verifyNonEmptyFFmpegImageOutput(at: outputURL)
 
             PerformanceSignpost.end("ImageEncode", token: token, message: inputURL.lastPathComponent)
             await reportProgress(1.0, onProgress: onProgress)

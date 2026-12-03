@@ -84,6 +84,7 @@ struct IPadFileRowOutputSection: View {
     let kind: ContentViewModel.MediaKind
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     @Environment(\.colorScheme) private var colorScheme
+    @State private var missingFileAlertPresented = false
 
     var body: some View {
         Group {
@@ -117,6 +118,18 @@ struct IPadFileRowOutputSection: View {
                 EmptyView()
             }
         }
+        .alert(
+            String(localized: "File Not Found"),
+            isPresented: $missingFileAlertPresented
+        ) {
+            Button(String(localized: "OK"), role: .cancel) {}
+        } message: {
+            Text(
+                String(
+                    localized: "The converted file could not be found. It may have been moved, deleted, or the drive may be disconnected."
+                )
+            )
+        }
     }
 
     private func statusPill(title: LocalizedStringKey, color: Color) -> some View {
@@ -130,6 +143,15 @@ struct IPadFileRowOutputSection: View {
 
     private func openContainingFolderInFiles(for outputURL: URL) {
         let folderURL = outputURL.deletingLastPathComponent().standardizedFileURL
+        let fileOrFolderExists = SecurityScopedResourceAccess.withAccess(to: folderURL) {
+            FileManager.default.fileExists(atPath: outputURL.path(percentEncoded: false))
+                || FileManager.default.fileExists(atPath: folderURL.path(percentEncoded: false))
+        }
+        guard fileOrFolderExists else {
+            missingFileAlertPresented = true
+            return
+        }
+
         let fallbackURL = URL(string: "shareddocuments://")
 
         var components = URLComponents(url: folderURL, resolvingAgainstBaseURL: false)

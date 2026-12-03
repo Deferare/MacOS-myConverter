@@ -269,10 +269,15 @@ struct ContentView: View {
                let naturalSize = try? await track.load(.naturalSize),
                let preferredTransform = try? await track.load(.preferredTransform) {
                 let transformed = naturalSize.applying(preferredTransform)
-                let width = Int(abs(transformed.width).rounded())
-                let height = Int(abs(transformed.height).rounded())
+                let rawW = abs(transformed.width)
+                let rawH = abs(transformed.height)
+                guard rawW.isFinite, rawH.isFinite, rawW > 0, rawH > 0, rawW <= 65_536, rawH <= 65_536 else {
+                    return nil
+                }
+                let width = Int(rawW.rounded())
+                let height = Int(rawH.rounded())
                 let nominalFPS = (try? await track.load(.nominalFrameRate)).map(Double.init) ?? 0
-                let fps = nominalFPS > 1 ? nominalFPS : 30.0
+                let fps = (nominalFPS.isFinite && nominalFPS > 1) ? min(nominalFPS, 1_000.0) : 30.0
                 if width > 0, height > 0 {
                     return (width, height, fps)
                 }

@@ -62,6 +62,7 @@ private nonisolated final class IntentProgressTracker: Sendable {
     }
 
     func update(fileIndex: Int, filename: String, fileProgress: Double) {
+        guard fileProgress.isFinite else { return }
         let clamped = min(max(fileProgress, 0.0), 1.0)
         state.withLock { current in
             guard fileIndex >= 0 && fileIndex < current.progresses.count else {
@@ -153,12 +154,37 @@ private nonisolated enum MediaIntentFileSupport {
         return (tempURL, true)
     }
 
+    static var intentOutputsDirectoryURL: URL {
+        URL.temporaryDirectory
+            .appending(path: "IntentOutputs", directoryHint: .isDirectory)
+    }
+
+    static func cleanupOrphanedIntentOutputs(
+        olderThan maxAge: TimeInterval = 60 * 60 * 2,
+        now: Date = Date()
+    ) {
+        let fileManager = FileManager.default
+        guard let entries = try? fileManager.contentsOfDirectory(
+            at: intentOutputsDirectoryURL,
+            includingPropertiesForKeys: [.contentModificationDateKey, .creationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return
+        }
+        for entry in entries {
+            let values = try? entry.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey])
+            let timestamp = values?.contentModificationDate ?? values?.creationDate ?? .distantPast
+            if now.timeIntervalSince(timestamp) >= maxAge {
+                try? fileManager.removeItem(at: entry)
+            }
+        }
+    }
+
     static func makeIntentOutputURL(
         sourceFilename: String,
         fileExtension: String
     ) throws -> URL {
-        let outputDirectory = URL.temporaryDirectory
-            .appending(path: "IntentOutputs", directoryHint: .isDirectory)
+        let outputDirectory = intentOutputsDirectoryURL
         try FileManager.default.createDirectory(
             at: outputDirectory,
             withIntermediateDirectories: true,
@@ -264,6 +290,14 @@ private nonisolated enum MediaIntentFileSupport {
                 try await CloudAndStoragePreflight.ensureUbiquitousFileDownloaded(
                     at: materialized.url
                 )
+                let sourcePath = materialized.url.path(percentEncoded: false)
+                guard FileManager.default.fileExists(atPath: sourcePath) else {
+                    throw ConversionError.unreadableAsset
+                }
+                if let sizeBytes = FileRowMetadataLoader.fileSizeBytes(for: materialized.url),
+                   sizeBytes <= 0 {
+                    throw ConversionError.unreadableAsset
+                }
                 return try await convertSingle(materialized.url, outputURL) { fileProgress in
                     tracker.update(
                         fileIndex: index,
@@ -418,6 +452,7 @@ extension ProgressReportingIntent {
         ) async throws -> URL
     ) async throws -> [IntentFile] {
         guard !files.isEmpty else { return [] }
+        MediaIntentFileSupport.cleanupOrphanedIntentOutputs()
 
         #if os(macOS)
         let activityToken = ProcessInfo.processInfo.beginActivity(

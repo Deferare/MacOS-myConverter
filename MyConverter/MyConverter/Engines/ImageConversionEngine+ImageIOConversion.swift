@@ -159,6 +159,14 @@ extension ImageConversionEngine {
             guard CGImageDestinationFinalize(destination) else {
                 throw ImageConversionError.encodingFailed
             }
+            let outputPath = outputURL.path(percentEncoded: false)
+            guard FileManager.default.fileExists(atPath: outputPath),
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: outputPath),
+                  let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+                  fileSize > 0 else {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                throw ImageConversionError.encodingFailed
+            }
 
             return outputURL
         }
@@ -176,6 +184,7 @@ extension ImageConversionEngine {
         if let resolution,
            let rawWidth = (metadata?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
            let rawHeight = (metadata?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+           rawWidth > 0, rawHeight > 0,
            max(rawWidth, rawHeight) > directFullDecodeMaxPixelDimension {
             let geometry = ImageConversionCoreSupport.resolveResizeGeometry(
                 rawWidth: rawWidth,
@@ -303,8 +312,8 @@ extension ImageConversionEngine {
         let intermediateWidth: Int
         let intermediateHeight: Int
         if geometry.needsResize {
-            let maxIntermediateW = max(geometry.orientedTargetWidth * 2, geometry.orientedTargetWidth)
-            let maxIntermediateH = max(geometry.orientedTargetHeight * 2, geometry.orientedTargetHeight)
+            let maxIntermediateW = min(geometry.orientedTargetWidth, 32_768) * 2
+            let maxIntermediateH = min(geometry.orientedTargetHeight, 32_768) * 2
             if geometry.orientedSourceWidth > maxIntermediateW || geometry.orientedSourceHeight > maxIntermediateH {
                 let scale = min(
                     Double(maxIntermediateW) / Double(geometry.orientedSourceWidth),

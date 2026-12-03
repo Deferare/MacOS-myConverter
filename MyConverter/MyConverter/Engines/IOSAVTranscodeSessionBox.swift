@@ -355,6 +355,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
         var failureError: Error?
         var didStartWriter = false
         var didStartPumping = false
+        var addedAudioIndices: [Int] = []
         var finishedAudioIndices: Set<Int> = []
         var lastReportedProgress = 0.0
         var lastReportTime: ContinuousClock.Instant = .now
@@ -422,9 +423,10 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
     }
 
     nonisolated private func abortActiveAudioPumps() {
-        if !audioTracks.isEmpty {
+        let activeIndices = state.withLock { $0.addedAudioIndices }
+        if !activeIndices.isEmpty {
             audioQueue.async { [self] in
-                for index in audioTracks.indices {
+                for index in activeIndices {
                     finishAudioTrack(at: index, markInputFinished: false)
                 }
             }
@@ -490,7 +492,9 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             key: kVTCompressionPropertyKey_AverageBitRate,
             value: NSNumber(value: encoderConfig.averageBitRateBps)
         )
-        let fps = max(1.0, encoderConfig.effectiveFPS)
+        let fps = (encoderConfig.effectiveFPS.isFinite && encoderConfig.effectiveFPS > 0)
+            ? min(max(encoderConfig.effectiveFPS, 1.0), 1_000.0)
+            : 30.0
         _ = VTSessionSetProperty(
             session,
             key: kVTCompressionPropertyKey_ExpectedFrameRate,
@@ -616,14 +620,55 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
         }
     }
 
+    private final class BoundedPermitLimiter: Sendable {
+        nonisolated private let semaphore: DispatchSemaphore
+        nonisolated private let outstanding = Mutex(0)
+
+        nonisolated init(limit: Int) {
+            self.semaphore = DispatchSemaphore(value: limit)
+        }
+
+        nonisolated func wait(timeout: DispatchTime) -> DispatchTimeoutResult {
+            let result = semaphore.wait(timeout: timeout)
+            if result == .success {
+                outstanding.withLock { $0 += 1 }
+            }
+            return result
+        }
+
+        nonisolated func release() {
+            let shouldSignal = outstanding.withLock { count -> Bool in
+                guard count > 0 else { return false }
+                count -= 1
+                return true
+            }
+            if shouldSignal {
+                semaphore.signal()
+            }
+        }
+
+        /// Balances any un-released permits before deallocation so `libdispatch` never traps on
+        /// `Semaphore object deallocated while in use` after an early cancel or failure.
+        nonisolated func releaseAllRemaining() {
+            let remaining = outstanding.withLock { count -> Int in
+                let snapshot = count
+                count = 0
+                return snapshot
+            }
+            for _ in 0..<remaining {
+                semaphore.signal()
+            }
+        }
+    }
+
     nonisolated private func runVideoEncodeLoop() {
         var session: VTCompressionSession?
         // Must exceed MaxFrameDelayCount + B-frame reorder window so VideoToolbox can emit
         // frames continuously without stalling the Media Engine.
-        let inFlightSemaphore = DispatchSemaphore(value: 10)
+        let inFlightLimiter = BoundedPermitLimiter(limit: 10)
         // Decouples AVAssetWriter muxing from VideoToolbox's hardware callback thread so
         // disk I/O never stalls the encoder pipeline while keeping compressed queue memory tiny.
-        let writeQueueSemaphore = DispatchSemaphore(value: 24)
+        let writeQueueLimiter = BoundedPermitLimiter(limit: 24)
         var shouldMarkFinished = false
 
         defer {
@@ -638,6 +683,8 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
                     activeVideoInput.markAsFinished()
                 }
             }
+            inFlightLimiter.releaseAllRemaining()
+            writeQueueLimiter.releaseAllRemaining()
             pumpGroup.leave()
         }
 
@@ -683,7 +730,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
             let duration = CMSampleBufferGetDuration(sampleBuffer)
 
-            while inFlightSemaphore.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
+            while inFlightLimiter.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
                 if state.withLock({ $0.isCancelled || $0.didFail }) {
                     return
                 }
@@ -693,7 +740,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             }
 
             if state.withLock({ $0.isCancelled || $0.didFail }) {
-                inFlightSemaphore.signal()
+                inFlightLimiter.release()
                 return
             }
 
@@ -705,14 +752,14 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
                 frameProperties: nil,
                 infoFlagsOut: nil
             ) { [weak self] status, _, encodedSampleBuffer in
-                defer { inFlightSemaphore.signal() }
+                defer { inFlightLimiter.release() }
                 guard let self else { return }
                 if status != noErr {
                     self.recordFailure(NSError(domain: NSOSStatusErrorDomain, code: Int(status)))
                     return
                 }
                 guard let encodedSampleBuffer else { return }
-                while writeQueueSemaphore.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
+                while writeQueueLimiter.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
                     if self.state.withLock({ $0.isCancelled || $0.didFail }) {
                         return
                     }
@@ -722,13 +769,13 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
                 }
                 nonisolated(unsafe) let sampleBuffer = encodedSampleBuffer
                 self.videoWriteQueue.async {
-                    defer { writeQueueSemaphore.signal() }
+                    defer { writeQueueLimiter.release() }
                     self.appendCompressedVideoSample(sampleBuffer)
                 }
             }
 
             if encodeStatus != noErr {
-                inFlightSemaphore.signal()
+                inFlightLimiter.release()
                 recordFailure(NSError(domain: NSOSStatusErrorDomain, code: Int(encodeStatus)))
                 return
             }
@@ -808,6 +855,7 @@ final class IOSDirectVTTranscodeSessionBox: @unchecked Sendable {
             pumpGroup.enter()
         }
         let cancelledDuringStart = state.withLock { current -> Bool in
+            current.addedAudioIndices = addedAudioIndices
             current.didStartWriter = true
             return current.isCancelled || current.didFail
         }

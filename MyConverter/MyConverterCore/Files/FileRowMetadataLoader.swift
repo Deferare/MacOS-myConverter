@@ -204,12 +204,16 @@ nonisolated enum FileRowMetadataLoader {
                .formatDescriptions
            ) {
             let transformed = CGRect(origin: .zero, size: naturalSize).applying(transform)
-            let width = Int(abs(transformed.width).rounded())
-            let height = Int(abs(transformed.height).rounded())
-            if width > 0, height > 0 {
-                pixelWidth = width
-                pixelHeight = height
-                dimensionsText = FileRowMetadataFormatter.formatDimensions(width: width, height: height)
+            let rawW = abs(transformed.width)
+            let rawH = abs(transformed.height)
+            if rawW.isFinite, rawH.isFinite, rawW > 0, rawH > 0, rawW <= 65_536, rawH <= 65_536 {
+                let width = Int(rawW.rounded())
+                let height = Int(rawH.rounded())
+                if width > 0, height > 0 {
+                    pixelWidth = width
+                    pixelHeight = height
+                    dimensionsText = FileRowMetadataFormatter.formatDimensions(width: width, height: height)
+                }
             }
             if fps.isFinite, fps > 0 {
                 nominalFrameRate = Double(fps)
@@ -254,7 +258,7 @@ nonisolated enum FileRowMetadataLoader {
                     }
                     if index == 0 {
                         audioCodec = codecName
-                        if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0 {
+                        if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0, asbd.mSampleRate <= 1_000_000 {
                             audioSampleRateHz = Int(asbd.mSampleRate.rounded())
                         }
                         if asbd.mChannelsPerFrame > 0 {

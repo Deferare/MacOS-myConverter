@@ -284,7 +284,7 @@ extension EmbeddedFFmpegBridge {
         }
 
         return FFmpegCommandResult(
-            terminationStatus: Int32(status),
+            terminationStatus: Int32(clamping: status),
             output: String(decoding: outputState.snapshotAccumulated(), as: UTF8.self)
         )
     }

@@ -64,7 +64,12 @@ extension VideoConversionEngine {
         }
 
         let asset = AVURLAsset(url: inputURL)
-        guard let loadedSummary = try? await loadPlayableAssetSummary(asset) else {
+        let loadedSummary: (durationSeconds: Double?, tracks: [AVAssetTrack])
+        do {
+            loadedSummary = try await loadPlayableAssetSummary(asset)
+        } catch ConversionError.drmProtected {
+            throw ConversionError.drmProtected
+        } catch {
             return nil
         }
         guard let audioTrack = loadedSummary.tracks.first(where: { $0.mediaType == .audio }) else {
@@ -257,7 +262,9 @@ extension VideoConversionEngine {
         var sourceIsLossless = false
         if let desc = sourceFormatDescriptions.first,
            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
-            if asbd.mSampleRate > 0 { sourceSampleRate = asbd.mSampleRate }
+            if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0, asbd.mSampleRate <= 1_000_000 {
+                sourceSampleRate = asbd.mSampleRate
+            }
             if asbd.mChannelsPerFrame > 0 { sourceChannels = Int(asbd.mChannelsPerFrame) }
             sourceBitDepth = resolvedLosslessSourceBitDepth(from: asbd)
             sourceIsFloat = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0

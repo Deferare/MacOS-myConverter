@@ -87,9 +87,13 @@ extension FFmpegStagingSupport {
         let cacheKey = makeCacheKey(for: inputURL)
         let acquisition = leaseStore.withLock { store -> LeaseAcquisition in
             if var active = store.activeLeases[cacheKey] {
-                active.referenceCount += 1
-                store.activeLeases[cacheKey] = active
-                return .active(active.lease)
+                if !active.lease.ownsStagedFile
+                    || FileManager.default.fileExists(atPath: active.lease.stagedURL.path(percentEncoded: false)) {
+                    active.referenceCount += 1
+                    store.activeLeases[cacheKey] = active
+                    return .active(active.lease)
+                }
+                store.activeLeases[cacheKey] = nil
             }
 
             if let existing = store.inFlightLeases[cacheKey] {
@@ -125,9 +129,13 @@ extension FFmpegStagingSupport {
         let cacheKey = makeCacheKey(for: inputURL)
         let acquisition = leaseStore.withLock { store -> LeaseAcquisition in
             if var active = store.activeLeases[cacheKey] {
-                active.referenceCount += 1
-                store.activeLeases[cacheKey] = active
-                return .active(active.lease)
+                if !active.lease.ownsStagedFile
+                    || FileManager.default.fileExists(atPath: active.lease.stagedURL.path(percentEncoded: false)) {
+                    active.referenceCount += 1
+                    store.activeLeases[cacheKey] = active
+                    return .active(active.lease)
+                }
+                store.activeLeases[cacheKey] = nil
             }
 
             if let existing = store.inFlightLeases[cacheKey] {

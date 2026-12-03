@@ -268,7 +268,8 @@ extension VideoConversionEngine {
     nonisolated static func shouldFallbackToFFmpeg(after error: Error) -> Bool {
         if let conversionError = error as? ConversionError {
             switch conversionError {
-            case .invalidCustomVideoBitRate,
+            case .drmProtected,
+                    .invalidCustomVideoBitRate,
                     .exportCancelled,
                     .ffmpegUnavailable,
                     .ffmpegFailed,
@@ -276,6 +277,24 @@ extension VideoConversionEngine {
                     .noTracksFound,
                     .noVideoTrackFound:
                 return false
+            case let .exportFailed(underlying, _):
+                if let underlying {
+                    if OutputPathUtilities.isNonRetryableStorageOrPermissionError(underlying) {
+                        return false
+                    }
+                    let nsError = underlying as NSError
+                    if nsError.domain == AVFoundationErrorDomain {
+                        switch nsError.code {
+                        case AVError.Code.contentIsProtected.rawValue,
+                             AVError.Code.contentIsNotAuthorized.rawValue,
+                             AVError.Code.applicationIsNotAuthorized.rawValue:
+                            return false
+                        default:
+                            break
+                        }
+                    }
+                }
+                return true
             default:
                 return true
             }

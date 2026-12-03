@@ -15,9 +15,9 @@ nonisolated extension OutputSizeEstimator {
             guard let bytes = estimateSingleImage(source: source, parameters: parameters), bytes > 0 else {
                 continue
             }
-            totalEstimated += bytes
+            totalEstimated = saturatingAdd(totalEstimated, bytes)
             if let sourceBytes = source.sizeBytes, sourceBytes > 0 {
-                totalSource += sourceBytes
+                totalSource = saturatingAdd(totalSource, sourceBytes)
             }
             count += 1
         }
@@ -64,8 +64,8 @@ nonisolated extension OutputSizeEstimator {
             outDims = (srcW, srcH)
         }
 
-        let srcPixels = Double(max(1, srcW * srcH))
-        let outPixels = Double(max(1, outDims.width * outDims.height))
+        let srcPixels = max(1.0, Double(srcW) * Double(srcH))
+        let outPixels = max(1.0, Double(max(1, outDims.width)) * Double(max(1, outDims.height)))
         let pixelRatio = outPixels / srcPixels
 
         let sourceHasAlpha = source.imageHasAlpha == true
@@ -86,10 +86,10 @@ nonisolated extension OutputSizeEstimator {
             let scaledSource = Double(sourceBytes) * pow(pixelRatio, 0.95)
             if ext == "png" {
                 let levelScale = pngCompressionMultiplier(forLevel: parameters.pngCompressionLevel)
-                return max(1_024, Int64((scaledSource * levelScale).rounded()))
+                return safeEstimatedBytes(scaledSource * levelScale)
             }
             if ext == "tif" || ext == "tiff" {
-                return max(1_024, Int64(scaledSource.rounded()))
+                return safeEstimatedBytes(scaledSource)
             }
         }
 
@@ -138,7 +138,7 @@ nonisolated extension OutputSizeEstimator {
             estimated = min(estimated, sourceScaled * 1.08)
         }
 
-        return max(1_024, Int64(estimated.rounded()))
+        return safeEstimatedBytes(estimated)
     }
 
     private static func imageFormatSupportsCompressionQuality(_ ext: String) -> Bool {
@@ -353,6 +353,6 @@ nonisolated extension OutputSizeEstimator {
             isHighBitDepth: sourceIsHighBitDepth
         )
         let ratio = min(max(targetBPP / max(0.05, sourceBPP), 0.05), 25.0)
-        return max(1_024, Int64((Double(sourceBytes) * ratio).rounded()))
+        return safeEstimatedBytes(Double(sourceBytes) * ratio)
     }
 }

@@ -92,9 +92,15 @@ extension ImageConversionEngine {
             do {
                 try FileManager.default.copyItem(at: resolvedInput, to: outputURL)
                 try Task.checkCancellation()
+            } catch is CancellationError {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                throw CancellationError()
             } catch {
                 try? OutputPathUtilities.removeFileIfExists(at: outputURL)
-                throw error
+                throw OutputPathUtilities.SaveOutputError.outputSaveFailed(
+                    path: outputURL.path(percentEncoded: false),
+                    message: error.localizedDescription
+                )
             }
             await onProgress(1)
             return outputURL
@@ -124,6 +130,9 @@ extension ImageConversionEngine {
                 throw CancellationError()
             } catch {
                 try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error) {
+                    throw error
+                }
                 if let ffmpegOutput = try await attemptFFmpegConversion(
                     inputURL: inputURL,
                     outputURL: outputURL,

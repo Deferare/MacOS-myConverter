@@ -225,6 +225,9 @@ nonisolated enum ConversionErrorMetadataProvider {
                 || output.localizedCaseInsensitiveContains("out of space")
                 || output.localizedCaseInsensitiveContains("enospc") {
                 errorDescription = String(localized: "Not enough storage space to save the converted file.")
+            } else if output.localizedCaseInsensitiveContains("read-only file system")
+                || output.localizedCaseInsensitiveContains("erofs") {
+                errorDescription = String(localized: "The selected volume or drive is read-only.")
             } else if output.localizedCaseInsensitiveContains("input/output error")
                 || output.localizedCaseInsensitiveContains("device not configured")
                 || output.localizedCaseInsensitiveContains("no such device") {
@@ -234,6 +237,10 @@ nonisolated enum ConversionErrorMetadataProvider {
                 errorDescription = String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
             } else if output.localizedCaseInsensitiveContains("hardware accelerated av1 decoding") {
                 errorDescription = String(localized: "This device cannot decode this AV1 video (unsupported hardware decoder or resolution).")
+            } else if output.localizedCaseInsensitiveContains("moov atom not found")
+                || output.localizedCaseInsensitiveContains("invalid data found")
+                || output.localizedCaseInsensitiveContains("could not find codec parameters") {
+                errorDescription = String(localized: "This file format or codec is corrupted or not supported on this device.")
             } else if output.localizedCaseInsensitiveContains("unknown encoder") ||
                 output.localizedCaseInsensitiveContains("encoder not found") {
                 errorDescription = String(localized: "Selected output format is not supported by the bundled ffmpeg encoders.")
@@ -257,6 +264,9 @@ nonisolated enum ConversionErrorMetadataProvider {
                 || reason.localizedCaseInsensitiveContains("out of space")
                 || reason.localizedCaseInsensitiveContains("ENOSPC") {
                 description = String(localized: "Not enough storage space to save the converted file.")
+            } else if reason.localizedCaseInsensitiveContains("read-only")
+                || reason.localizedCaseInsensitiveContains("EROFS") {
+                description = String(localized: "The selected volume or drive is read-only.")
             } else if reason.localizedCaseInsensitiveContains("no such file")
                 || reason.localizedCaseInsensitiveContains("not configured")
                 || reason.localizedCaseInsensitiveContains("volume") {

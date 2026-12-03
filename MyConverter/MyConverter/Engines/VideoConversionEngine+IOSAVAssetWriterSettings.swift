@@ -40,9 +40,12 @@ extension VideoConversionEngine {
         let exceeds4K = max(width, height) > 3840 || min(width, height) > 2160
 
         if !isProRes {
+            let clampedExpectedFPS = (effectiveFPS.isFinite && effectiveFPS > 0)
+                ? min(max(effectiveFPS, 1.0), 1_000.0)
+                : 30.0
             var compression: [String: Any] = [
                 AVVideoAllowFrameReorderingKey: !lowMemoryProfile,
-                AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded()))
+                AVVideoExpectedSourceFrameRateKey: max(1, Int(clampedExpectedFPS.rounded()))
             ]
             if lowMemoryProfile {
                 // Eliminate multi-frame reorder buffering inside mediaserverd while preserving
@@ -205,7 +208,7 @@ extension VideoConversionEngine {
         var sourceIsLossless = false
         if let desc = sourceFormatDescriptions.first,
            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
-            if asbd.mSampleRate > 0 {
+            if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0, asbd.mSampleRate <= 1_000_000 {
                 sourceSampleRate = asbd.mSampleRate
             }
             if asbd.mChannelsPerFrame > 0 {
@@ -420,7 +423,9 @@ extension VideoConversionEngine {
                     &size,
                     &ranges
                 ) == noErr {
-                    let validRanges = ranges.filter { $0.mMaximum > 0 }
+                    let validRanges = ranges.filter {
+                        $0.mMinimum.isFinite && $0.mMaximum.isFinite && $0.mMaximum > 0 && $0.mMaximum <= 100_000_000
+                    }
                     if !validRanges.isEmpty {
                         let target = Double(requestedBps)
                         if validRanges.contains(where: { target >= $0.mMinimum && target <= $0.mMaximum }) {
@@ -436,15 +441,18 @@ extension VideoConversionEngine {
                                 bestValue = clamped
                             }
                         }
-                        return max(8_000, Int(bestValue.rounded()))
+                        if bestValue.isFinite {
+                            return max(8_000, Int(min(bestValue, 100_000_000).rounded()))
+                        }
                     }
                 }
             }
         }
 
         // Conservative CoreAudio fallback ceilings per (sampleRate, channels).
+        let safeSampleRate = (sampleRate.isFinite && sampleRate > 0) ? min(sampleRate, 1_000_000) : 48_000
         let maxPerChannelBps: Int
-        switch Int(sampleRate.rounded()) {
+        switch Int(safeSampleRate.rounded()) {
         case ...8_000: maxPerChannelBps = 24_000
         case ...12_000: maxPerChannelBps = 32_000
         case ...16_000: maxPerChannelBps = 48_000
