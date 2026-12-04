@@ -1,28 +1,31 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "\"Change video speed to 2x with MyConverter\"" : {
+    "\"Apply Podcast Voice preset with MyConverter\"" : {
 
     },
     "\"Combine these photos into a PDF with MyConverter\"" : {
 
     },
-    "\"Compress a video with MyConverter\"" : {
+    "\"Combine this video and audio in Studio\"" : {
+
+    },
+    "\"Compare two media files with MyConverter\"" : {
 
     },
     "\"Compress video under 10 MB with MyConverter\"" : {
 
     },
-    "\"Convert image to WebP with MyConverter\"" : {
+    "\"Compress videos under 10 MB with MyConverter\"" : {
+
+    },
+    "\"Convert audio to FLAC with MyConverter\"" : {
+
+    },
+    "\"Convert audio to MP3 with MyConverter\"" : {
 
     },
     "\"Convert mixed media batch with MyConverter\"" : {
-
-    },
-    "\"Create GIF from video with MyConverter\"" : {
-
-    },
-    "\"Extract FLAC audio with MyConverter\"" : {
 
     },
     "\"Extract MP3 audio with MyConverter\"" : {
@@ -31,13 +34,13 @@
     "\"Extract text from this image with MyConverter\"" : {
 
     },
-    "\"Generate SRT subtitles for this video with MyConverter\"" : {
-
-    },
     "\"Generate SRT subtitles with MyConverter\"" : {
 
     },
     "\"Inspect media batch summary with MyConverter\"" : {
+
+    },
+    "\"Make this photo black and white\"" : {
 
     },
     "\"Merge video clips with MyConverter\"" : {
@@ -46,16 +49,19 @@
     "\"Pick best video thumbnail with MyConverter\"" : {
 
     },
-    "\"Remove background from this photo with MyConverter\"" : {
+    "\"Remove audio from this video\"" : {
 
     },
     "\"Remove image background with MyConverter\"" : {
 
     },
-    "\"Remove location metadata from these photos with MyConverter\"" : {
+    "\"Remove location metadata with MyConverter\"" : {
 
     },
-    "\"Remove location metadata with MyConverter\"" : {
+    "\"Resize and optimize images with MyConverter\"" : {
+
+    },
+    "\"Smart convert media with MyConverter\"" : {
 
     },
     "\"Smart crop this photo to 1:1 with MyConverter\"" : {
@@ -757,9 +763,6 @@
 
     },
     "2x" : {
-
-    },
-    "2x Fast Forward" : {
 
     },
     "3.0x" : {
@@ -1502,6 +1505,16 @@
     "Apple Intelligence & Siri Ready" : {
 
     },
+    "Applied %@ filter to %lld image(s)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Applied %1$@ filter to %2$lld image(s)."
+          }
+        }
+      }
+    },
     "Applied %@ preset and started converting %lld file(s)." : {
       "localizations" : {
         "en" : {
@@ -1543,6 +1556,12 @@
     "Apply Conversion Preset" : {
 
     },
+    "Applying %@ filter…" : {
+
+    },
+    "Applying conversion preset…" : {
+
+    },
     "Applying Preset" : {
 
     },
@@ -1564,13 +1583,13 @@
     "Aspect Ratio" : {
 
     },
-    "Assemble" : {
-
-    },
     "assistant" : {
 
     },
     "Assistant Answer" : {
+
+    },
+    "Attach at least one video file and one audio file to combine them." : {
 
     },
     "audio" : {
@@ -2055,6 +2074,9 @@
         }
       }
     },
+    "Auto Enhance" : {
+
+    },
     "Automatically separates a mixed batch of videos, images, and audio files by media type and converts each group to its target format in a single operation." : {
 
     },
@@ -2363,9 +2385,6 @@
     "batch" : {
 
     },
-    "Batch" : {
-
-    },
     "Batch Inspection Summary" : {
 
     },
@@ -2559,6 +2578,9 @@
       }
     },
     "bitrate" : {
+
+    },
+    "Black & White" : {
 
     },
     "Building PDF document…" : {
@@ -3299,6 +3321,9 @@
     "Check Status" : {
 
     },
+    "Checking format compatibility…" : {
+
+    },
     "Checks the open MyConverter window for any compatibility warnings or conversion errors and explains what caused them and how to resolve them." : {
 
     },
@@ -3771,19 +3796,16 @@
     "Combine ${inputFiles} into a PDF" : {
 
     },
-    "Combine images into a PDF document" : {
+    "Combine all %lld images into a single PDF" : {
 
     },
     "Combine Images into PDF" : {
 
     },
-    "Combine Images to PDF" : {
+    "Combine the images into a single PDF" : {
 
     },
-    "Combine these images into a single PDF" : {
-
-    },
-    "Combine to PDF" : {
+    "Combine these 2 images into a single PDF" : {
 
     },
     "Combined %lld image(s) into %@.pdf." : {
@@ -3805,13 +3827,28 @@
     "Combines two or more video clips sequentially in order into a single MP4 video file using native AVFoundation composition." : {
 
     },
+    "Combining video and audio tracks…" : {
+
+    },
     "compare" : {
 
     },
     "Compare ${firstFile} with ${secondFile}" : {
 
     },
+    "Compare codecs, duration, and file sizes" : {
+
+    },
+    "Compare format, bitrate, and size of these two audio files" : {
+
+    },
     "Compare Media Files" : {
+
+    },
+    "Compare resolution, format, and size of these two images" : {
+
+    },
+    "Compare size, resolution, and codec of these two videos" : {
 
     },
     "Compared %@ and %@, but detailed metadata was unavailable." : {
@@ -3825,6 +3862,9 @@
       }
     },
     "Compares two media files (such as an original file and a converted file) and reports file size difference, percentage savings, resolution, codec, HDR, and alpha differences." : {
+
+    },
+    "Comparing media files…" : {
 
     },
     "Comparison ready" : {
@@ -3906,25 +3946,22 @@
     "compress" : {
 
     },
-    "Compress" : {
-
-    },
     "Compress ${inputFiles} under ${targetSizeMB} MB as ${outputFormat}" : {
 
     },
-    "Compress this video under 10 MB as MP4" : {
+    "Compress all %lld videos under 10 MB" : {
 
     },
-    "Compress Under 10 MB" : {
+    "Compress both videos under 10 MB" : {
+
+    },
+    "Compress this video under 10 MB for sharing" : {
 
     },
     "Compress Video" : {
 
     },
     "Compress Video to Target Size" : {
-
-    },
-    "Compress video under 10 MB for Discord" : {
 
     },
     "Compressed %lld video(s) to target under %@ MB." : {
@@ -4991,6 +5028,12 @@
     "Convert ${inputFiles} with ${request}" : {
 
     },
+    "Convert all %lld audio files to lossless FLAC" : {
+
+    },
+    "Convert all %lld files to 128 Kbps MP3" : {
+
+    },
     "Convert and export ${mediaKind} queue from MyConverter" : {
 
     },
@@ -5110,6 +5153,12 @@
         }
       }
     },
+    "Convert both audio files to lossless FLAC" : {
+
+    },
+    "Convert both to mono MP3 for podcast" : {
+
+    },
     "Convert Current Queue & Export" : {
 
     },
@@ -5174,7 +5223,7 @@
         }
       }
     },
-    "Convert Mixed Batch" : {
+    "Convert images to WebP and audio to MP3" : {
 
     },
     "Convert mixed batch ${inputFiles}" : {
@@ -5186,13 +5235,19 @@
     "Convert Queued Media Files" : {
 
     },
-    "Convert to high-quality WebP for web" : {
+    "Convert the video to MP4 and audio to M4A" : {
+
+    },
+    "Convert this photo to crisp black and white" : {
 
     },
     "Convert to lossless FLAC" : {
 
     },
-    "Convert to mono 128 Kbps MP3 for podcast" : {
+    "Convert to podcast-ready mono 128 Kbps MP3" : {
+
+    },
+    "Convert to the most compatible format" : {
 
     },
     "Convert Video" : {
@@ -5252,6 +5307,9 @@
           }
         }
       }
+    },
+    "Convert videos to MP4 and images to WebP" : {
+
     },
     "Convert videos to MP4, images to WebP, and audio to M4A" : {
 
@@ -5920,6 +5978,9 @@
         }
       }
     },
+    "Could not export the processed media file." : {
+
+    },
     "Could not extract a valid frame from the video." : {
 
     },
@@ -6176,6 +6237,9 @@
       }
     },
     "Could not prepare the selected files for import." : {
+
+    },
+    "Could not process one or more image files." : {
 
     },
     "Could not read detailed metadata for %@." : {
@@ -6635,6 +6699,9 @@
     "Discord & Messaging (Compact Video)" : {
 
     },
+    "Dismiss result" : {
+
+    },
     "document" : {
 
     },
@@ -7008,9 +7075,6 @@
     "Duration" : {
 
     },
-    "Edit" : {
-
-    },
     "email" : {
 
     },
@@ -7203,22 +7267,22 @@
     "Extract Frames" : {
 
     },
-    "Extract MP3 Audio" : {
+    "Extract MP3 audio from both clips" : {
 
     },
-    "Extract MP3 audio from this video" : {
+    "Extract MP3 audio from every video" : {
 
     },
     "Extract Multiple Video Frames" : {
-
-    },
-    "Extract Text (OCR)" : {
 
     },
     "Extract text from ${inputFile}" : {
 
     },
     "Extract Text from Media" : {
+
+    },
+    "Extract the audio as MP3" : {
 
     },
     "Extract Video Thumbnail" : {
@@ -8524,6 +8588,15 @@
     "FLAC · Original Sample Rate" : {
 
     },
+    "Flip Image" : {
+
+    },
+    "Flipped %lld image(s) horizontally." : {
+
+    },
+    "Flipping image…" : {
+
+    },
     "folder" : {
 
     },
@@ -8590,6 +8663,9 @@
           }
         }
       }
+    },
+    "Format Compatibility" : {
+
     },
     "Format set to %@ while preserving all other settings." : {
 
@@ -8676,10 +8752,7 @@
     "Generate SRT subtitles for ${inputFile}" : {
 
     },
-    "Generate SRT subtitles for this video" : {
-
-    },
-    "Generate SRT subtitles from this video" : {
+    "Generate SRT subtitles from the audio" : {
 
     },
     "Generate timestamped SRT subtitles" : {
@@ -9810,9 +9883,6 @@
     "info" : {
 
     },
-    "Info" : {
-
-    },
     "Input image has invalid dimensions." : {
       "localizations" : {
         "de" : {
@@ -9877,10 +9947,10 @@
     "Inspect ${inputFile} with MyConverter" : {
 
     },
-    "Inspect Batch Summary" : {
+    "Inspect batch summary for ${inputFiles}" : {
 
     },
-    "Inspect batch summary for ${inputFiles}" : {
+    "Inspect file details, codecs, and metadata" : {
 
     },
     "Inspect Media Batch Summary" : {
@@ -9889,7 +9959,19 @@
     "Inspect Media File" : {
 
     },
-    "Inspect total size, duration, HDR, and codecs" : {
+    "Inspect resolution, HDR, codecs, and total size" : {
+
+    },
+    "Inspect total duration, codecs, and file sizes" : {
+
+    },
+    "Inspect total duration, HDR, and codecs for all %lld videos" : {
+
+    },
+    "Inspect total size, duration, and formats" : {
+
+    },
+    "Inspect total size, duration, HDR, and codecs for all %lld files" : {
 
     },
     "Inspecting media files…" : {
@@ -10261,9 +10343,6 @@
     "Lossless Audio Archive" : {
 
     },
-    "Lossless FLAC" : {
-
-    },
     "Lossless Remux" : {
 
     },
@@ -10344,12 +10423,6 @@
     "M4A" : {
 
     },
-    "Make a smooth 720p 15fps GIF at 1.5x speed" : {
-
-    },
-    "Make Animated GIF" : {
-
-    },
     "Maximum desired output file size per video in megabytes (e.g. 8, 10, 25, 50)." : {
 
     },
@@ -10416,6 +10489,9 @@
           }
         }
       }
+    },
+    "Media Comparison" : {
+
     },
     "Media Conversion" : {
 
@@ -10625,13 +10701,13 @@
     "merge" : {
 
     },
-    "Merge %lld Clips" : {
-
-    },
     "Merge ${inputFiles} into one video" : {
 
     },
-    "Merge these video clips into one MP4" : {
+    "Merge all %lld videos into a single MP4" : {
+
+    },
+    "Merge these 2 videos into one MP4" : {
 
     },
     "Merge Video Clips" : {
@@ -10784,6 +10860,15 @@
 
     },
     "multiple" : {
+
+    },
+    "Mute this video without re-encoding" : {
+
+    },
+    "Mute Video" : {
+
+    },
+    "Mux Video & Audio" : {
 
     },
     "myconverter" : {
@@ -11914,6 +11999,9 @@
           }
         }
       }
+    },
+    "No video track was found in the selected file." : {
+
     },
     "No video/audio tracks found." : {
       "localizations" : {
@@ -13182,9 +13270,6 @@
     "pdf" : {
 
     },
-    "PDF" : {
-
-    },
     "PDF Document" : {
 
     },
@@ -13377,7 +13462,7 @@
     "Pick Best Video Thumbnail" : {
 
     },
-    "Pick the best-looking thumbnail from this video" : {
+    "Pick the sharpest AI thumbnail from this video" : {
 
     },
     "Playback Speed" : {
@@ -13578,9 +13663,6 @@
     "Podcast & Voice Audio" : {
 
     },
-    "Podcast Mono MP3" : {
-
-    },
     "Preserve Animation" : {
       "localizations" : {
         "de" : {
@@ -13645,13 +13727,13 @@
     "Preset" : {
 
     },
+    "Preset Convert" : {
+
+    },
     "prioritize" : {
 
     },
     "privacy" : {
-
-    },
-    "Privacy" : {
 
     },
     "Privacy Scrub" : {
@@ -13841,9 +13923,6 @@
       }
     },
     "read" : {
-
-    },
-    "Read and extract all text from this image" : {
 
     },
     "Reads and extracts visible text (OCR with automatic language detection) from an image, screenshot, or a frame of a video file using Apple's on-device Vision framework." : {
@@ -14115,13 +14194,16 @@
     "Remove Background" : {
 
     },
-    "Remove background and save as transparent PNG" : {
-
-    },
-    "Remove background as transparent PNG" : {
-
-    },
     "Remove background from ${inputFiles}" : {
+
+    },
+    "Remove backgrounds from all %lld images" : {
+
+    },
+    "Remove backgrounds from both images" : {
+
+    },
+    "Remove backgrounds from the images as transparent PNG" : {
 
     },
     "Remove File" : {
@@ -14185,10 +14267,7 @@
     "Remove Files from Queue" : {
 
     },
-    "Remove GPS & EXIF" : {
-
-    },
-    "Remove GPS location and EXIF metadata" : {
+    "Remove GPS & EXIF metadata from all %lld photos" : {
 
     },
     "Remove Image Background" : {
@@ -14197,10 +14276,16 @@
     "Remove Location & EXIF Metadata" : {
 
     },
+    "Remove the background and save as transparent PNG" : {
+
+    },
     "Removed %lld file(s) from the queue." : {
 
     },
     "Removed %lld file(s)." : {
+
+    },
+    "Removed audio track from %lld video(s) without re-encoding." : {
 
     },
     "Removed background from %lld image(s) as transparent PNG." : {
@@ -14341,6 +14426,9 @@
         }
       }
     },
+    "Removing audio track…" : {
+
+    },
     "Removing background with Vision…" : {
 
     },
@@ -14381,6 +14469,19 @@
     "repackage" : {
 
     },
+    "Replace the video's audio with this audio track" : {
+
+    },
+    "Replaced audio track on %@ with %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Replaced audio track on %1$@ with %2$@."
+          }
+        }
+      }
+    },
     "Reports the current output format, encoder, resolution, frame rate, quality, and audio settings configured in the open MyConverter window." : {
 
     },
@@ -14414,10 +14515,19 @@
     "resize" : {
 
     },
+    "Resize & Optimize" : {
+
+    },
     "Resize & Optimize Images" : {
 
     },
     "Resize ${inputFiles} to ${resolution} as ${outputFormat}" : {
+
+    },
+    "Resize and optimize all %lld images to 1080p WebP" : {
+
+    },
+    "Resize and optimize both images as 1080p WebP" : {
 
     },
     "Resized and optimized %lld image(s) to %@." : {
@@ -14431,6 +14541,9 @@
       }
     },
     "Resizes and optimizes one or more images to a target resolution and quality (optionally converting to WebP, JPEG, HEIC, PNG, or AVIF), returning the optimized image files." : {
+
+    },
+    "Resizing and optimizing images…" : {
 
     },
     "resolution" : {
@@ -14584,6 +14697,22 @@
       }
     },
     "Reveals the converted files or selected output folder in Finder on macOS, or reports the output folder location on iPhone and iPad." : {
+
+    },
+    "Rotate Image" : {
+
+    },
+    "Rotated %lld image(s) by %lld°." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rotated %1$lld image(s) by %2$lld°."
+          }
+        }
+      }
+    },
+    "Rotating image…" : {
 
     },
     "run" : {
@@ -15470,6 +15599,9 @@
     "Send queued videos to Audio tab in MyConverter" : {
 
     },
+    "Sepia Tone" : {
+
+    },
     "Set ${mediaKind} output folder to ${folder} in MyConverter" : {
 
     },
@@ -15504,6 +15636,9 @@
 
     },
     "share" : {
+
+    },
+    "Sharpen" : {
 
     },
     "shorten" : {
@@ -15911,13 +16046,10 @@
     "Smart crop ${inputFiles} to ${aspectRatio} as ${outputFormat}" : {
 
     },
-    "Smart Crop 1:1" : {
-
-    },
     "Smart Crop Images" : {
 
     },
-    "Smart crop to 1:1 square around subject" : {
+    "Smart crop to 1:1 square around the subject" : {
 
     },
     "smart thumbnail" : {
@@ -15936,6 +16068,9 @@
 
     },
     "Snippet Tone" : {
+
+    },
+    "Soft Blur" : {
 
     },
     "Some audio files were skipped:" : {
@@ -16269,16 +16404,10 @@
     "speech" : {
 
     },
-    "Speech" : {
-
-    },
     "Speech Transcript" : {
 
     },
     "speed" : {
-
-    },
-    "Speed up this video to 2x" : {
 
     },
     "Speed-Adjusted Video File" : {
@@ -16506,6 +16635,16 @@
     "status" : {
 
     },
+    "Step %lld/%lld: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld/%2$lld: %3$@"
+          }
+        }
+      }
+    },
     "stereo" : {
 
     },
@@ -16647,9 +16786,6 @@
 
     },
     "strip" : {
-
-    },
-    "Strip GPS & EXIF" : {
 
     },
     "Strip GPS location and EXIF metadata" : {
@@ -17751,10 +17887,10 @@
     "Transcribe Audio or Video" : {
 
     },
-    "Transcribe Speech" : {
+    "Transcribe spoken audio into text" : {
 
     },
-    "Transcribe spoken audio into text" : {
+    "Transcribe the spoken audio into text" : {
 
     },
     "Transcribed audio on-device using Apple SpeechAnalyzer." : {
@@ -18548,10 +18684,10 @@
     "vision" : {
 
     },
-    "Vision" : {
+    "Vision OCR" : {
 
     },
-    "Vision OCR" : {
+    "Vivid Color" : {
 
     },
     "voice" : {
@@ -18618,6 +18754,9 @@
         }
       }
     },
+    "Warm Tone" : {
+
+    },
     "warning" : {
 
     },
@@ -18631,9 +18770,6 @@
 
     },
     "web" : {
-
-    },
-    "Web Optimize (WebP)" : {
 
     },
     "Web Optimized Image" : {

@@ -280,7 +280,15 @@ struct StudioWorkspaceView: View {
         VStack(alignment: .leading, spacing: isCompact ? 14 : 18) {
             unifiedComposerCard
 
-            suggestionPillsRow
+            if model.shouldDisplaySuggestions {
+                suggestionPromptsList
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity.combined(with: .move(edge: .top)),
+                            removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))
+                        )
+                    )
+            }
 
             if let errorMessage = model.errorMessage {
                 errorGlassCard(errorMessage)
@@ -289,11 +297,21 @@ struct StudioWorkspaceView: View {
 
             if let result = model.latestResult {
                 resultGlassCard(result)
-                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
             }
         }
+        .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.82), value: model.shouldDisplaySuggestions)
+        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.isRunning)
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: model.errorMessage)
-        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: model.latestResult?.id)
+        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.latestResult?.id)
+        .onChange(of: model.promptText) { _, newValue in
+            if newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               !model.isRunning,
+               model.latestResult == nil,
+               model.errorMessage == nil {
+                model.showsSuggestions = true
+            }
+        }
     }
 
     /// Single unified Liquid Glass surface combining visual Media Stage + Morphing Command Dock.
@@ -339,14 +357,16 @@ struct StudioWorkspaceView: View {
                             canRemove: !model.isRunning,
                             activeTint: activeTint,
                             onRemove: {
-                                withAnimation(.easeOut(duration: 0.20)) {
+                                withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
                                     model.removeFile(url)
                                 }
                             }
                         )
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
                     }
                 }
                 .padding(.vertical, 2)
+                .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.attachedURLs)
             }
         }
     }
@@ -461,45 +481,33 @@ struct StudioWorkspaceView: View {
         .accessibilityLabel(Text(model.isRunning ? "Cancel" : "Run"))
     }
 
-    // MARK: - Interactive Glass Quick-Action Pills
+    // MARK: - Contextual Natural-Language Prompt Suggestions (Pure Text, Single Column)
 
-    private var suggestionPillsRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    ForEach(model.dynamicSuggestions) { item in
-                        Button {
-                            #if os(iOS)
-                            hapticRunCount += 1
-                            #endif
-                            isPromptFocused = false
-                            model.runSuggestion(item)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: item.systemImage)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(activeTint)
-
-                                Text(item.title)
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .glassEffect(.regular.interactive(), in: Capsule())
-                        }
-                        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.96))
-                        .disabled(model.isRunning)
-                        #if os(macOS)
-                        .help("Siri: \(item.siriHint)")
-                        #endif
+    private var suggestionPromptsList: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(model.dynamicSuggestions.enumerated()), id: \.element.id) { index, item in
+                StudioPromptSuggestionRow(
+                    prompt: item.prompt,
+                    siriHint: item.siriHint,
+                    accentTint: activeTint
+                ) {
+                    #if os(iOS)
+                    hapticRunCount += 1
+                    #endif
+                    isPromptFocused = false
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                        model.runSuggestion(item)
                     }
                 }
+
+                if index < model.dynamicSuggestions.count - 1 {
+                    LiquidGlassHairlineDivider(leadingInset: 12)
+                        .opacity(0.65)
+                }
             }
-            .padding(.horizontal, 2)
-            .padding(.vertical, 4)
         }
+        .padding(.horizontal, isCompact ? 4 : 8)
+        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84), value: model.dynamicSuggestions)
     }
 
     // MARK: - Error Glass Card
@@ -563,6 +571,19 @@ struct StudioWorkspaceView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.subheadline)
                         .foregroundStyle(.green)
+
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                            model.dismissResult()
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Dismiss result"))
                 }
 
                 Text(result.summary)
@@ -737,9 +758,9 @@ struct StudioWorkspaceView: View {
 
     private func prepareExport(for file: StudioOutputFile) {
         guard let data = try? Data(contentsOf: file.url) else { return }
-        let ext = file.url.pathExtension
-        exportContentType = UTType(filenameExtension: ext) ?? .data
-        exportDefaultFilename = URL(filePath: file.filename).deletingPathExtension().lastPathComponent
+        let ext = file.url.pathExtension.lowercased()
+        exportContentType = StudioExportFileDocument.preferredExportType(forExtension: ext)
+        exportDefaultFilename = file.filename
         exportDocument = StudioExportFileDocument(data: data)
         isExportingFile = true
     }
@@ -1074,6 +1095,49 @@ private struct StudioMediaThumbnailView: View {
     }
 }
 
+/// Minimal, icon-free interactive natural-language suggestion line with tactile hover & press motion.
+private struct StudioPromptSuggestionRow: View {
+    let prompt: String
+    let siriHint: String
+    let accentTint: Color
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(prompt)
+                .font(.subheadline)
+                .foregroundStyle(isHovered ? .primary : .secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .offset(x: (!reduceMotion && isHovered) ? 5 : 0)
+                .background {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            isHovered
+                                ? accentTint.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                                : Color.clear
+                        )
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.0, pressedScale: 0.985))
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.78)) {
+                isHovered = hovering
+            }
+        }
+        .help("Siri: \(siriHint)")
+        #endif
+    }
+}
+
 /// Compact visual thumbnail card used in the horizontal media strip for attached files.
 private struct StudioAttachedMediaCard: View {
     let url: URL
@@ -1082,7 +1146,9 @@ private struct StudioAttachedMediaCard: View {
     let activeTint: Color
     let onRemove: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var metadata: FileRowMetadataLoader.SourceMetadata?
+    @State private var isHovered = false
 
     private var formatLabel: String {
         let ext = url.pathExtension.uppercased()
@@ -1151,6 +1217,14 @@ private struct StudioAttachedMediaCard: View {
             .padding(.horizontal, 2)
         }
         .frame(width: cardWidth)
+        .scaleEffect(reduceMotion ? 1.0 : (isHovered ? 1.025 : 1.0))
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.76)) {
+                isHovered = hovering
+            }
+        }
+        #endif
         .task(id: url) {
             metadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
         }
@@ -1160,7 +1234,50 @@ private struct StudioAttachedMediaCard: View {
 // MARK: - FileDocument Wrapper for Native Save/Export
 
 struct StudioExportFileDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.data, .item] }
+    static let supportedExportTypes: [UTType] = {
+        var types: [UTType] = [
+            .pdf,
+            .mpeg4Movie, .quickTimeMovie, .movie, .video, .gif,
+            .png, .jpeg, .webP, .heic, .tiff, .image,
+            .mp3, .mpeg4Audio, .wav, .aiff, .audio,
+            .plainText, .utf8PlainText,
+            .data, .item
+        ]
+        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt"] {
+            if let ut = UTType(filenameExtension: ext), !types.contains(ut) {
+                types.append(ut)
+            }
+        }
+        return types
+    }()
+
+    static var readableContentTypes: [UTType] { supportedExportTypes }
+    static var writableContentTypes: [UTType] { supportedExportTypes }
+
+    static func preferredExportType(forExtension ext: String) -> UTType {
+        switch ext.lowercased() {
+        case "pdf": return .pdf
+        case "mp4", "m4v": return .mpeg4Movie
+        case "mov": return .quickTimeMovie
+        case "gif": return .gif
+        case "png": return .png
+        case "jpg", "jpeg": return .jpeg
+        case "webp": return .webP
+        case "heic", "heif": return .heic
+        case "tif", "tiff": return .tiff
+        case "mp3": return .mp3
+        case "m4a", "aac": return .mpeg4Audio
+        case "wav": return .wav
+        case "aif", "aiff": return .aiff
+        case "txt": return .plainText
+        default:
+            if let resolved = UTType(filenameExtension: ext),
+               supportedExportTypes.contains(resolved) {
+                return resolved
+            }
+            return .data
+        }
+    }
 
     let data: Data
 
