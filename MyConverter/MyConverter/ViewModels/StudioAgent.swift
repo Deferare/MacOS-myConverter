@@ -246,7 +246,9 @@ actor StudioAgentContext {
             // Give the on-device LLM enough extracted text to summarize, translate,
             // extract action items, or answer user questions accurately.
             let budget = 2_400
-            let snippet = text.count > budget ? String(text.prefix(budget)) + "\n…[truncated]" : text
+            let snippet = text.count > budget
+                ? String(text.prefix(budget)) + "\n…[truncated: showing first \(budget) of \(text.count) chars. Use processPDF(extractPDFText, startPage, endPage) or readAttachedTextFile(searchQuery/startLine/lineCount) to inspect specific sections.]"
+                : text
             report += "\nExtracted text:\n\(snippet)"
         }
         return report
@@ -320,19 +322,6 @@ actor StudioAgentContext {
     func buildFinalResult(agentSummary: String?) -> StudioExecutionResult? {
         guard let lastStep = steps.last else { return nil }
 
-        // If the final step was Apple Intelligence text delivery (e.g. summary/translation),
-        // prefer its polished text over raw intermediate OCR/transcript text.
-        let combinedText: String?
-        if let lastText = lastStep.textOutput, !lastText.isEmpty, steps.count > 1, lastStep.systemImage == "sparkles" {
-            combinedText = lastText
-        } else {
-            let allTextOutputs = steps.compactMap { step -> String? in
-                guard let text = step.textOutput, !text.isEmpty else { return nil }
-                return text
-            }
-            combinedText = allTextOutputs.isEmpty ? nil : allTextOutputs.joined(separator: "\n\n")
-        }
-
         // Prefer the latest step that produced files, or merge all branch deliverables when
         // manageWorkspaceFiles branched across multiple distinct file subsets.
         let latestStepFiles = steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? []
@@ -349,10 +338,45 @@ actor StudioAgentContext {
         } else {
             finalFiles = latestStepFiles
         }
+
+        let cleanAgentSummary = agentSummary?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let isRawJSONSummary = cleanAgentSummary.map { $0.hasPrefix("{") || $0.hasPrefix("[") } ?? false
+
+        // If the model answered directly in response.content after a raw text extraction step
+        // (instead of calling deliverTextResult), preserve its polished answer instead of
+        // discarding it and showing the raw extracted dump.
+        let useDirectAgentAnswer: Bool = {
+            guard let answer = cleanAgentSummary, !answer.isEmpty, !isRawJSONSummary else { return false }
+            guard finalFiles.isEmpty, lastStep.systemImage != "sparkles", answer.count >= 60 else { return false }
+            guard let rawText = lastStep.textOutput, !rawText.isEmpty else { return false }
+            let lower = originalPrompt.lowercased()
+            let wantsRawOnly = (lower.contains("텍스트만") || lower.contains("글자만") || lower.contains("원문만") || lower.contains("ocr only") || lower.contains("raw text"))
+                && !lower.contains("요약") && !lower.contains("번역") && !lower.contains("정리") && !lower.contains("summar") && !lower.contains("translat")
+            return !wantsRawOnly
+        }()
+
+        // If the final step was Apple Intelligence text delivery (e.g. summary/translation),
+        // prefer its polished text over raw intermediate OCR/transcript text.
+        let combinedText: String?
+        if useDirectAgentAnswer, let answer = cleanAgentSummary {
+            combinedText = answer
+        } else if let lastText = lastStep.textOutput, !lastText.isEmpty, steps.count > 1, lastStep.systemImage == "sparkles" {
+            combinedText = lastText
+        } else {
+            let allTextOutputs = steps.compactMap { step -> String? in
+                guard let text = step.textOutput, !text.isEmpty else { return nil }
+                return text
+            }
+            combinedText = allTextOutputs.isEmpty ? nil : allTextOutputs.joined(separator: "\n\n")
+        }
+
         let stepNames = steps.map(\.actionLabel)
 
         let actionLabel: String
-        if steps.count == 1 {
+        if useDirectAgentAnswer {
+            actionLabel = "\(lastStep.actionLabel) → \(String(localized: "Apple Intelligence"))"
+        } else if steps.count == 1 {
             actionLabel = lastStep.actionLabel
         } else if steps.count == 2 {
             actionLabel = "\(steps[0].actionLabel) → \(steps[1].actionLabel)"
@@ -360,11 +384,10 @@ actor StudioAgentContext {
             actionLabel = String(localized: "\(steps.count)-Step Workflow")
         }
 
-        let cleanAgentSummary = agentSummary?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let isRawJSONSummary = cleanAgentSummary.map { $0.hasPrefix("{") || $0.hasPrefix("[") } ?? false
         let resolvedSummary: String
-        if let cleanAgentSummary, !cleanAgentSummary.isEmpty, !isRawJSONSummary, cleanAgentSummary.count <= 240 {
+        if useDirectAgentAnswer {
+            resolvedSummary = String(localized: "Analyzed with Apple Intelligence.")
+        } else if let cleanAgentSummary, !cleanAgentSummary.isEmpty, !isRawJSONSummary, cleanAgentSummary.count <= 240 {
             resolvedSummary = cleanAgentSummary
         } else if steps.count > 1 {
             resolvedSummary = steps.map(\.summary).joined(separator: " ")
@@ -375,7 +398,7 @@ actor StudioAgentContext {
         return StudioExecutionResult(
             summary: resolvedSummary,
             actionLabel: actionLabel,
-            systemImage: steps.count > 1 ? "sparkles" : lastStep.systemImage,
+            systemImage: (steps.count > 1 || useDirectAgentAnswer) ? "sparkles" : lastStep.systemImage,
             textOutput: combinedText,
             outputFiles: finalFiles,
             completedAt: .now,
@@ -552,9 +575,14 @@ enum StudioAgentRunner {
 
         let planHint = plan.map { "\nPlan hint: \($0.briefPlan)" } ?? ""
         let sourceNote = wantsPreviousOutputs ? " (operating on previous turn's output files)" : ""
+        let todayFormatter = DateFormatter()
+        todayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        todayFormatter.dateFormat = "yyyy-MM-dd (EEE)"
+        let currentDateLine = todayFormatter.string(from: .now)
 
         let instructions = """
         You are the autonomous Apple Intelligence agent in MyConverter Studio.
+        Current date: \(currentDateLine)
         Workspace files (\(workingFiles.count))\(sourceNote):
         \(richFileContext)\(planHint)\(memoryBlock)
 
@@ -601,17 +629,42 @@ enum StudioAgentRunner {
         } catch {
             if let partial = await context.buildFinalResult(agentSummary: nil) {
                 // If the session overflowed context right after a raw text extraction step
-                // (e.g. long PDF/OCR/transcript) before deliverTextResult could run,
-                // synthesize the answer in a clean 0-tool Apple Intelligence session!
+                // (e.g. long PDF/OCR/transcript), continue cleanly in a fresh lean session:
+                // 1) If the user asked for a structured file artifact (slides, flashcards, checklist,
+                //    mind map, timeline, calendar .ics, vCard, invoice, carousel, quote, chart),
+                //    run a 1-tool continuation session so multi-step read->create pipelines still finish!
+                // 2) Otherwise, run a 0-tool synthesis session to deliver the polished answer.
                 if partial.outputFiles.isEmpty,
                    let rawExtracted = partial.textOutput,
                    !rawExtracted.isEmpty,
                    partial.systemImage != "sparkles" {
-                    let clipped = rawExtracted.count > 4_200
-                        ? String(rawExtracted.prefix(4_200)) + "\n…[truncated]"
+                    let clipped = rawExtracted.count > 3_800
+                        ? String(rawExtracted.prefix(3_800)) + "\n…[truncated]"
                         : rawExtracted
+
+                    if let continuationTool = pickSingleContinuationTool(for: prompt, context: context) {
+                        let contInstructions = """
+                        You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).
+                        Call `\(continuationTool.name)` once using the extracted content below to fulfill the user's request in their language.
+                        """
+                        let contQuery = """
+                        User request: "\(prompt)"
+
+                        Extracted content:
+                        \(clipped)
+                        """
+                        let contSession = LanguageModelSession(tools: [continuationTool], instructions: contInstructions)
+                        if let contResp = try? await contSession.respond(
+                            to: contQuery,
+                            options: GenerationOptions(samplingMode: .greedy)
+                        ), let upgraded = await context.buildFinalResult(agentSummary: contResp.content),
+                           !upgraded.outputFiles.isEmpty {
+                            return upgraded
+                        }
+                    }
+
                     let synthesisInstructions = """
-                    You are Apple Intelligence in MyConverter Studio.
+                    You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).
                     Fulfill the user's request directly using the extracted document content below.
                     Reply clearly and concisely in the same language as the user's request.
                     """
@@ -727,10 +780,11 @@ enum StudioAgentRunner {
         - customFFmpeg: custom FFmpeg filtergraph, exact FPS/bitrate/sample-rate/codec/scaling/mono/stereo/advanced transcode
         - textOutput: summarize, translate, meeting notes, Q&A, rewrite, save MD/TXT/PDF/HTML/SRT/JSON/CSV
         """
+        let hasZIPs = files.contains { StudioWorkspaceModel.isZIPFile($0) }
         let query = """
         Request: "\(prompt)"
         Files (\(files.count)): \(names.isEmpty ? "none" : names)
-        Flags: video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)
+        Flags: video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments), zip=\(hasZIPs)
         Previous outputs: \(prevNames.isEmpty ? "none" : prevNames)
         \(lastTurn)
         """
@@ -817,12 +871,33 @@ enum StudioAgentRunner {
         }
         if lower.contains("자막") || lower.contains("srt") || lower.contains("ocr") || lower.contains("전사") || lower.contains("받아쓰") || lower.contains("transcrib") || lower.contains("글자") {
             domains.insert(.speechAndOCR)
+            if hasVideos && (lower.contains("번인") || lower.contains("입혀") || lower.contains("입히") || lower.contains("burn") || lower.contains("넣")) {
+                domains.insert(.videoEdit)
+            }
+        }
+        if hasVideos && (lower.contains("gif") || lower.contains("배속") || lower.contains("속도") || lower.contains("자르")
+            || lower.contains("트림") || lower.contains("trim") || lower.contains("구간") || lower.contains("음소거")
+            || lower.contains("mute") || lower.contains("소리 빼") || lower.contains("리프레임") || lower.contains("reframe")
+            || lower.contains("9:16") || lower.contains("세로") || lower.contains("mb") || lower.contains("압축")
+            || lower.contains("합쳐") || lower.contains("병합") || lower.contains("merge") || lower.contains("분할")
+            || lower.contains("역재생") || lower.contains("reverse") || lower.contains("부메랑") || lower.contains("boomerang")
+            || lower.contains("bgm") || lower.contains("배경음악") || lower.contains("pip") || lower.contains("화면 분할")) {
+            domains.insert(.videoEdit)
+        }
+        if (hasAudio || hasVideos) && (lower.contains("벨소리") || lower.contains("ringtone") || lower.contains("m4r")
+            || lower.contains("무음") || lower.contains("silence") || lower.contains("정규화") || lower.contains("normalize")
+            || lower.contains("볼륨") || lower.contains("volume") || lower.contains("파형") || lower.contains("waveform")
+            || lower.contains("크로스페이드") || lower.contains("crossfade") || lower.contains("오디오 추출") || lower.contains("mp3")) {
+            domains.insert(.audioEdit)
         }
         if lower.contains("썸네일") || lower.contains("thumbnail") || lower.contains("하이라이트") || lower.contains("highlight") || lower.contains("스토리보드") || lower.contains("storyboard") || lower.contains("프레임") {
             if hasVideos { domains.insert(.videoVisuals) }
         }
         if lower.contains("콜라주") || lower.contains("collage") || lower.contains("슬라이드쇼") || lower.contains("slideshow") || lower.contains("이어붙") || lower.contains("stitch") || (hasImages && lower.contains("pdf")) {
             domains.insert(.imageCompose)
+        }
+        if hasTextDocuments && (lower.contains("통계") || lower.contains("평균") || lower.contains("합계") || lower.contains("집계") || lower.contains("분석") || lower.contains("치환") || lower.contains("바꿔") || lower.contains("싱크") || lower.contains("밀어") || lower.contains("당겨") || lower.contains("stats") || lower.contains("sum") || lower.contains("average") || lower.contains("group by") || lower.contains("replace") || lower.contains("sync") || lower.contains("shift")) {
+            domains.insert(.textData)
         }
         if lower.contains("분석") || lower.contains("비교") || lower.contains("체크섬") || lower.contains("sha") || lower.contains("inspect") || lower.contains("호환") || lower.contains("변환") || lower.contains("convert") {
             domains.insert(.inspectAndConvert)
@@ -995,6 +1070,56 @@ enum StudioAgentRunner {
         }
 
         return tools
+    }
+
+    /// Selects a single targeted creation tool for Stage-2 context-overflow continuation
+    /// when a multi-step read->create workflow (e.g. PDF->Slides, Audio->Flashcards,
+    /// Poster->Calendar .ics, Business Card->vCard) filled the initial session window.
+    private nonisolated static func pickSingleContinuationTool(
+        for prompt: String,
+        context: StudioAgentContext
+    ) -> (any Tool)? {
+        let lower = prompt.lowercased()
+        if lower.contains("슬라이드") || lower.contains("slide") || lower.contains("발표") || lower.contains("deck") {
+            return StudioSlideDeckTool(context: context)
+        }
+        if lower.contains("플래시카드") || lower.contains("flashcard") || lower.contains("암기") {
+            return StudioFlashcardsTool(context: context)
+        }
+        if lower.contains("체크리스트") || lower.contains("checklist") || lower.contains("할 일") {
+            return StudioChecklistTool(context: context)
+        }
+        if lower.contains("마인드맵") || lower.contains("mind map") || lower.contains("mindmap") {
+            return StudioMindMapTool(context: context)
+        }
+        if lower.contains("타임라인") || lower.contains("timeline") || lower.contains("로드맵") || lower.contains("roadmap") {
+            return StudioTimelineTool(context: context)
+        }
+        if lower.contains("캘린더") || lower.contains("일정") || lower.contains("calendar") || lower.contains(".ics") {
+            return StudioCalendarEventTool(context: context)
+        }
+        if lower.contains("명함") || lower.contains("연락처") || lower.contains("vcard") || lower.contains(".vcf") || lower.contains("contact") {
+            return StudioContactCardTool(context: context)
+        }
+        if lower.contains("견적") || lower.contains("인보이스") || lower.contains("invoice") {
+            return StudioInvoiceTool(context: context)
+        }
+        if lower.contains("카드뉴스") || lower.contains("carousel") || lower.contains("캐러셀") {
+            return StudioSocialCarouselTool(context: context)
+        }
+        if lower.contains("명언") || lower.contains("quote") {
+            return StudioQuoteCardTool(context: context)
+        }
+        if lower.contains("비교표") || lower.contains("matrix") {
+            return StudioComparisonMatrixTool(context: context)
+        }
+        if lower.contains("차트") || lower.contains("chart") || lower.contains("그래프") {
+            return StudioDataChartTool(context: context)
+        }
+        if lower.contains("이력서") || lower.contains("resume") || lower.contains("프로필") {
+            return StudioResumeProfileTool(context: context)
+        }
+        return nil
     }
     #endif
 }
@@ -1594,10 +1719,10 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
         @Guide(description: "For pdfToImages: image format.", .anyOf(["png", "jpeg"]))
         var imageFormat: String?
 
-        @Guide(description: "For extractPages, removePage, or signPDF: 1-based starting or target page number (omit for signPDF to sign the last page).")
+        @Guide(description: "For extractPages, extractPDFText, removePage, or signPDF: 1-based starting or target page number (omit for signPDF to sign the last page, or omit for extractPDFText to read all pages).")
         var startPage: Int?
 
-        @Guide(description: "For extractPages: 1-based ending page number.")
+        @Guide(description: "For extractPages or extractPDFText: 1-based ending page number.")
         var endPage: Int?
 
         @Guide(description: "For rotatePDF: clockwise rotation degrees (90, 180, or 270).")
@@ -1664,35 +1789,67 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
         case "decryptPDF":
             action = .decryptPDF(password: arguments.password ?? "")
         case "extractPDFText":
-            action = .extractPDFText
+            action = .extractPDFText(startPage: arguments.startPage, endPage: arguments.endPage)
         case "compressPDF":
             action = .compressPDF
         default:
-            action = .extractPDFText
+            action = .extractPDFText(startPage: arguments.startPage, endPage: arguments.endPage)
         }
         return try await context.executeAction(action)
     }
 }
 
-// 7b. Attached Text/Subtitle/Data File Reader, Merger & JSON<->CSV Converter Tool
+// 7b. Attached Text/Subtitle/Data File Reader, Searcher, Merger & JSON<->CSV Converter Tool
 private nonisolated struct StudioTextFileReadTool: Tool {
     let name = "readAttachedTextFile"
-    let description = "Reads an attached .txt/.md/.srt/.vtt/.json/.csv file (readText), compares 2 attached text/code/config files line-by-line with exact +/- diff (compareTextFiles), strips SRT/VTT subtitle timestamps into a clean plain-text script (stripSubtitleTimestamps), merges 2+ attached text/Markdown files into one document (mergeTextFiles), or deterministically converts between JSON and CSV / pretty-prints JSON."
+    let description = "Reads, searches (searchQuery), or paginates (startLine/lineCount) any attached text/code/config/subtitle/CSV/JSON file (readText), computes exact deterministic statistics & group-by sums/averages/counts across entire CSV/TSV/JSON datasets (analyzeData — ideal before createDataChart), performs full-file find-and-replace (replaceText), shifts SRT/VTT subtitle timestamps by +/- seconds (shiftSubtitleTiming), compares 2 text/code files line-by-line (compareTextFiles), strips subtitle timestamps (stripSubtitleTimestamps), merges 2+ text files (mergeTextFiles), or converts between JSON and CSV."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "analyzeData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
-        @Guide(description: "Reason for reading, comparing, stripping, merging, or converting the file(s).")
+        @Guide(description: "Reason for this text or data operation.")
         var purpose: String
+
+        @Guide(description: "For readText: case-insensitive search/grep keyword. For analyzeData: optional groupByColumn name. For replaceText: exact text to find.")
+        var searchQuery: String?
+
+        @Guide(description: "For analyzeData: optional numeric valueColumn name to sum/average. For replaceText: replacement text.")
+        var replaceOrValueColumn: String?
+
+        @Guide(description: "For readText: optional 1-based starting line number for reading a slice of a large file.")
+        var startLine: Int?
+
+        @Guide(description: "For readText: optional number of lines to read starting at startLine (default 80, max 200).")
+        var lineCount: Int?
+
+        @Guide(description: "For shiftSubtitleTiming: positive or negative seconds to shift every subtitle cue (e.g. 1.5 or -0.75).")
+        var offsetSeconds: Double?
     }
 
     func call(arguments: Arguments) async throws -> String {
         switch arguments.operation {
+        case "analyzeData":
+            return try await context.executeAction(
+                .analyzeStructuredData(
+                    groupByColumn: arguments.searchQuery,
+                    valueColumn: arguments.replaceOrValueColumn
+                )
+            )
+        case "replaceText":
+            let find = arguments.searchQuery ?? ""
+            let replacement = arguments.replaceOrValueColumn ?? ""
+            return try await context.executeAction(
+                .replaceTextInDocument(find: find, replaceWith: replacement, caseSensitive: true)
+            )
+        case "shiftSubtitleTiming":
+            return try await context.executeAction(
+                .shiftSubtitleTiming(offsetSeconds: arguments.offsetSeconds ?? 0)
+            )
         case "compareTextFiles":
             return try await context.executeAction(.compareTextDocuments)
         case "stripSubtitleTimestamps":
@@ -1704,7 +1861,13 @@ private nonisolated struct StudioTextFileReadTool: Tool {
         case "convertToCSV":
             return try await context.executeAction(.convertStructuredData(targetFormat: "csv"))
         default:
-            return try await context.executeAction(.readTextDocument)
+            return try await context.executeAction(
+                .readTextDocument(
+                    searchQuery: arguments.searchQuery,
+                    startLine: arguments.startLine,
+                    lineCount: arguments.lineCount
+                )
+            )
         }
     }
 }
@@ -2336,7 +2499,7 @@ private nonisolated struct StudioTextIntelligenceTool: Tool {
         @Guide(description: "True if the user wants the generated text saved as a downloadable file, PDF report, or HTML webpage.")
         var saveAsFile: Bool?
 
-        @Guide(description: "File extension when saveAsFile is true.", .anyOf(["md", "txt", "pdf", "html", "srt", "json", "csv"]))
+        @Guide(description: "File extension when saveAsFile is true.", .anyOf(["md", "txt", "pdf", "html", "srt", "vtt", "json", "csv", "svg"]))
         var fileExtension: String?
     }
 
@@ -2690,7 +2853,6 @@ extension StudioAgentRunner {
         result: StudioExecutionResult
     ) async -> [String] {
         guard case .available = SystemLanguageModel.default.availability else { return [] }
-        let fileList = result.outputFiles.prefix(4).map(\.filename).joined(separator: ", ")
         let hasText = (result.textOutput?.isEmpty == false)
         let instructions = """
         You suggest 2 or 3 concise, immediately actionable natural-language follow-up commands for MyConverter Studio.

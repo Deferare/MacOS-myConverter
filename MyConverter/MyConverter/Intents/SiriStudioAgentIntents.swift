@@ -136,6 +136,13 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
                 return ([], "Could not complete the requested Studio action.")
             }
             result = finalStepResult
+        } else if let fileFreeAction = StudioNaturalLanguageRouter.routeFileFreeFallback(prompt: trimmed) {
+            onProgress?(fileFreeAction.progressLabel)
+            result = try await StudioWorkspaceModel.execute(
+                action: fileFreeAction,
+                files: [],
+                originalPrompt: trimmed
+            )
         } else {
             return ([], "Apple Intelligence is unavailable on this device. Attach a file to run on-device media tasks.")
         }
@@ -200,6 +207,9 @@ struct RunStudioOnActiveWorkspaceIntent: AppIntent {
 
         guard let studio = ActiveConverterSessionRegistry.shared.activeSession?.viewModel.studioModel else {
             return .result(dialog: IntentDialog("Opened MyConverter Studio. Attach files to get started."))
+        }
+        guard !studio.isRunning else {
+            return .result(dialog: IntentDialog("MyConverter Studio is already running another task. Wait for it to finish or cancel it first."))
         }
         guard !studio.attachedURLs.isEmpty || SmartPresetAssistant.availability == .available else {
             studio.promptText = trimmed
@@ -334,6 +344,9 @@ struct AttachFilesToStudioIntent: AppIntent {
 
         let trimmed = request?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !trimmed.isEmpty {
+            guard !studio.isRunning else {
+                return .result(dialog: IntentDialog("Loaded \(resolvedURLs.count) file(s) into Studio, but another task is currently running."))
+            }
             studio.promptText = trimmed
             studio.runPrompt()
             return .result(dialog: IntentDialog("Loaded \(resolvedURLs.count) file(s) into Studio and started your request."))
@@ -655,7 +668,7 @@ struct AskStudioAssistantIntent: AppIntent {
 
 /// Reads the current system clipboard (copied files, screenshots/images, or text/URLs) and runs
 /// MyConverter Studio's full on-device Apple Intelligence autonomous agent directly on it.
-struct RunStudioOnClipboardIntent: AppIntent {
+struct RunStudioOnClipboardIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Run Studio on Clipboard"
     static let description = IntentDescription(
         "Reads the current clipboard (copied file, screenshot/image, or text/URL) and executes any natural-language Apple Intelligence workflow in MyConverter Studio.",
@@ -685,7 +698,22 @@ struct RunStudioOnClipboardIntent: AppIntent {
             )
         }
 
-        let outcome = try await RunStudioAgentIntent.execute(inputFiles: clipboardFiles, request: request)
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.execute(
+            inputFiles: clipboardFiles,
+            request: request,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
         return .result(
             value: outcome.files,
             dialog: IntentDialog(stringLiteral: outcome.dialog)
@@ -889,7 +917,7 @@ struct CreateMeetingNotesWithStudioIntent: AppIntent, ProgressReportingIntent {
 /// Extracts content from a PDF, lecture audio/video, whiteboard photo, or text file on-device and
 /// uses Apple Intelligence to generate a structured Study Guide (Key Concepts, Summary, and 5 Q&A
 /// review flashcards), saving it as a styled responsive HTML webpage or paginated PDF.
-struct CreateStudyGuideWithStudioIntent: AppIntent {
+struct CreateStudyGuideWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Create Study Guide with Studio"
     static let description = IntentDescription(
         "Turns a PDF, lecture recording, whiteboard photo, or note into a structured Apple Intelligence study guide with key concepts and review Q&A flashcards.",
@@ -928,7 +956,22 @@ struct CreateStudyGuideWithStudioIntent: AppIntent {
         let ext = saveAsHTML ? "html" : "pdf"
         let prompt = "Extract all text or speech from this file, then create a concise, high-clarity Study Guide in \(preferredLang) with: 1) Core Summary, 2) Key Concepts, and 3) 5 Review Q&A Flashcards. Save via deliverTextResult(title: \"Study Guide\", saveAsFile: true, fileExtension: \"\(ext)\")."
 
-        let outcome = try await RunStudioAgentIntent.execute(inputFiles: [inputFile], request: prompt)
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.execute(
+            inputFiles: [inputFile],
+            request: prompt,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
         return .result(
             value: outcome.files,
             dialog: IntentDialog(stringLiteral: outcome.dialog)
@@ -1052,7 +1095,7 @@ struct ScanReceiptToExpenseCSVIntent: AppIntent {
 
 /// Generates a styled 16:9 widescreen presentation slide deck PDF directly from a topic prompt
 /// or an attached PDF, audio/video recording, or note using on-device Apple Intelligence.
-struct CreatePresentationDeckWithStudioIntent: AppIntent {
+struct CreatePresentationDeckWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Create Slide Deck with Studio"
     static let description = IntentDescription(
         "Creates a styled 16:9 widescreen presentation slide deck PDF from any topic or attached PDF, recording, or note using on-device Apple Intelligence.",
@@ -1090,7 +1133,22 @@ struct CreatePresentationDeckWithStudioIntent: AppIntent {
         let files = inputFile.map { [$0] }
         let sourceClause = inputFile != nil ? "First extract the content from the attached file, then " : ""
         let prompt = "\(sourceClause)design a crisp 5-slide 16:9 presentation deck about \"\(topic)\" in \(preferredLang) using createSlideDeck with concise titles and bullet points."
-        let outcome = try await RunStudioAgentIntent.execute(inputFiles: files, request: prompt)
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.execute(
+            inputFiles: files,
+            request: prompt,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
         return .result(
             value: outcome.files,
             dialog: IntentDialog(stringLiteral: outcome.dialog)
@@ -1809,3 +1867,83 @@ extension AskStudioAssistantIntent: LongRunningIntent {}
 extension CreateSocialCarouselWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreateSocialCarouselWithStudioIntent: LongRunningIntent {}
+
+// MARK: - 30. Siri & Shortcuts Deterministic CSV / JSON Dataset Profiler & Chart Intent
+
+/// Runs exact on-device statistical profiling on a CSV, TSV, or JSON dataset and uses Apple
+/// Intelligence to summarize insights (optionally rendering a high-resolution chart PNG).
+struct AnalyzeDataWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze CSV or JSON Data with Studio"
+    static let description = IntentDescription(
+        "Computes exact statistics (sum, mean, median, min, max, duplicates, and group-by aggregations) on a CSV, TSV, or JSON file and summarizes key insights with Apple Intelligence.",
+        categoryName: "Studio AI",
+        searchKeywords: ["studio", "csv", "json", "data", "analyze", "statistics", "chart", "sum", "average", "siri", "apple intelligence"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Data File (.csv / .tsv / .json)",
+        description: "The CSV, TSV, or JSON dataset file to analyze.",
+        supportedContentTypes: [.commaSeparatedText, .json, .plainText, .item]
+    )
+    var inputFile: IntentFile
+
+    @Parameter(
+        title: "Optional Question or Focus",
+        description: "Optional analysis focus (e.g. 'Sum revenue by category and render a bar chart')."
+    )
+    var focus: String?
+
+    @Parameter(
+        title: "Generate Chart PNG",
+        description: "True to also render a high-resolution chart PNG from the key findings.",
+        default: false
+    )
+    var includeChart: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze \(\.$inputFile) with Studio") {
+            \.$focus
+            \.$includeChart
+        }
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
+        let preferredLang = Locale.preferredLanguages.first ?? "en"
+        let focusClause = (focus?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            ? " Focus on: \"\(focus!)\"."
+            : ""
+        let chartClause = includeChart
+            ? " Then visualize the top aggregated metric as a clean chart PNG using createDataChart."
+            : " Then present concise, accurate insights in \(preferredLang) via deliverTextResult."
+        let prompt = "Run readAttachedTextFile(operation: \"analyzeData\") to compute exact statistics for this dataset.\(focusClause)\(chartClause)"
+
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.execute(
+            inputFiles: [inputFile],
+            request: prompt,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
+        return .result(
+            value: outcome.files,
+            dialog: IntentDialog(stringLiteral: outcome.dialog)
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzeDataWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzeDataWithStudioIntent: LongRunningIntent {}

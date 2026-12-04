@@ -158,40 +158,52 @@ nonisolated enum StudioAdvancedEngines {
 
     // MARK: - 3. Extract Text from PDF (Native PDFKit + Vision OCR Fallback for Scanned PDFs)
 
-    static func extractPDFText(_ file: IntentFile) async throws -> String {
+    static func extractPDFText(
+        _ file: IntentFile,
+        startPage: Int? = nil,
+        endPage: Int? = nil
+    ) async throws -> String {
         let src = try materialize(file, fallbackExtension: "pdf")
         defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
 
-        // Inspect page-by-page native text so hybrid PDFs (some digital pages + some scanned pages)
-        // get Vision OCR on the scanned pages without re-OCRing pages that already have text.
-        let pageInfo: (totalPages: Int, nativePages: [String]) = SecurityScopedResourceAccess.withAccess(to: src.url) {
-            guard let doc = PDFDocument(url: src.url), doc.pageCount > 0 else { return (0, []) }
-            var pages: [String] = []
-            for idx in 0..<doc.pageCount {
+        // Inspect page-by-page native text in the requested range so hybrid PDFs (some digital
+        // pages + some scanned pages) get Vision OCR only on scanned pages without re-OCRing digital ones.
+        let pageInfo: (totalPages: Int, rangeStart: Int, nativePages: [(pageIndex: Int, text: String)]) = SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let doc = PDFDocument(url: src.url), doc.pageCount > 0 else { return (0, 0, []) }
+            let firstIdx = max(0, min((startPage ?? 1) - 1, doc.pageCount - 1))
+            let lastIdx = max(firstIdx, min((endPage ?? doc.pageCount) - 1, doc.pageCount - 1))
+            var pages: [(Int, String)] = []
+            for idx in firstIdx...lastIdx {
                 let text = (doc.page(at: idx)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                pages.append(text)
+                pages.append((idx, text))
             }
-            return (doc.pageCount, pages)
+            return (doc.pageCount, firstIdx, pages)
         }
 
-        guard pageInfo.totalPages > 0 else { return "" }
+        guard pageInfo.totalPages > 0, !pageInfo.nativePages.isEmpty else { return "" }
 
-        let scannedPageIndices = pageInfo.nativePages.enumerated()
-            .filter { $0.element.count < 12 }
+        let scannedLocalIndices = pageInfo.nativePages.enumerated()
+            .filter { $0.element.text.count < 12 }
             .map(\.offset)
             .prefix(15)
 
-        if scannedPageIndices.isEmpty {
+        if scannedLocalIndices.isEmpty {
             return pageInfo.nativePages
-                .filter { !$0.isEmpty }
+                .filter { !$0.text.isEmpty }
+                .map { entry in
+                    (pageInfo.totalPages > 1 && (startPage != nil || endPage != nil))
+                        ? "--- Page \(entry.pageIndex + 1) ---\n\(entry.text)"
+                        : entry.text
+                }
                 .joined(separator: "\n\n")
         }
 
         // Render only pages that need Vision OCR and clean up temporary page JPEGs afterward
         var resolvedPages = pageInfo.nativePages
         let ciContext = CIContext()
-        for pageIdx in scannedPageIndices {
+        for localIdx in scannedLocalIndices {
             try Task.checkCancellation()
+            let pageIdx = resolvedPages[localIdx].pageIndex
             let rendered = try await renderPDFToImages(
                 file,
                 format: .jpeg,
@@ -216,14 +228,14 @@ nonisolated enum StudioAdvancedEngines {
                     .joined(separator: "\n")
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if !ocrText.isEmpty {
-                    resolvedPages[pageIdx] = ocrText
+                    resolvedPages[localIdx].text = ocrText
                 }
             }
         }
 
-        let nonEmpty = resolvedPages.enumerated().compactMap { idx, text -> String? in
-            guard !text.isEmpty else { return nil }
-            return pageInfo.totalPages > 1 ? "--- Page \(idx + 1) ---\n\(text)" : text
+        let nonEmpty = resolvedPages.compactMap { entry -> String? in
+            guard !entry.text.isEmpty else { return nil }
+            return pageInfo.totalPages > 1 ? "--- Page \(entry.pageIndex + 1) ---\n\(entry.text)" : entry.text
         }
         return nonEmpty.joined(separator: "\n\n")
     }
@@ -920,9 +932,9 @@ nonisolated enum StudioAdvancedEngines {
         fileExtension: String = "md"
     ) throws -> StudioOutputFile {
         let outputDir = try studioOutputDirectory()
-        let ext = ["txt", "md", "srt", "json", "csv"].contains(fileExtension.lowercased())
-            ? fileExtension.lowercased()
-            : "md"
+        let allowedTextExts: Set<String> = ["txt", "md", "srt", "vtt", "json", "csv", "tsv", "xml", "yaml", "yml", "svg"]
+        let lowerExt = fileExtension.lowercased()
+        let ext = allowedTextExts.contains(lowerExt) ? lowerExt : "md"
         let cleanStem = title
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "/", with: "-")
@@ -1485,6 +1497,52 @@ nonisolated enum StudioAdvancedEngines {
             let data = try Data(contentsOf: src.url)
             return decodeTextData(data)
         }
+    }
+
+    /// Codex-style targeted text reader supporting keyword search (`searchQuery`) and 1-based
+    /// line-range slicing (`startLine`/`lineCount`) so Apple Intelligence can inspect large logs,
+    /// CSVs, JSONs, or transcripts without overflowing the on-device context window.
+    static func readTextFileExcerpt(
+        _ file: IntentFile,
+        searchQuery: String? = nil,
+        startLine: Int? = nil,
+        lineCount: Int? = nil
+    ) throws -> String {
+        let full = try readTextFile(file)
+        let query = searchQuery?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !query.isEmpty || startLine != nil || lineCount != nil else {
+            return full
+        }
+
+        let normalized = full.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        let allLines = normalized.components(separatedBy: "\n")
+        guard !allLines.isEmpty else { return "" }
+
+        if !query.isEmpty {
+            let lowerQuery = query.lowercased()
+            var matched: [String] = []
+            for (idx, line) in allLines.enumerated() {
+                if line.lowercased().contains(lowerQuery) {
+                    matched.append("L\(idx + 1): \(line)")
+                    if matched.count >= 40 { break }
+                }
+            }
+            if matched.isEmpty {
+                return "No lines matching \"\(query)\" in \(file.filename) (\(allLines.count) lines total)."
+            }
+            return "Matches for \"\(query)\" in \(file.filename) (\(matched.count) shown of \(allLines.count) lines):\n"
+                + matched.joined(separator: "\n")
+        }
+
+        let first = max(1, min(startLine ?? 1, allLines.count))
+        let count = max(1, min(lineCount ?? 80, 200))
+        let end = min(allLines.count, first + count - 1)
+        let slice = (first...end).map { num in
+            "L\(num): \(allLines[num - 1])"
+        }
+        return "Lines \(first)-\(end) of \(allLines.count) in \(file.filename):\n"
+            + slice.joined(separator: "\n")
     }
 
     /// Decodes text files cleanly across UTF-8, UTF-16, Korean CP949/EUC-KR (Excel CSV & SRT),
@@ -4854,19 +4912,18 @@ nonisolated enum StudioAdvancedEngines {
         defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
 
         let zipData: Data = try SecurityScopedResourceAccess.withAccess(to: src.url) {
-            try Data(contentsOf: src.url)
+            try Data(contentsOf: src.url, options: .mappedIfSafe)
         }
 
         // Parse via Central Directory first (handles macOS Finder & NSFileCoordinator data-descriptor ZIPs),
-        // with automatic local-header fallback.
+        // with automatic local-header fallback — zero-copy over memory-mapped Data.
         let entries = StudioZIPCentralDirectoryParser.parseEntries(from: zipData, maxEntries: 50)
         guard !entries.isEmpty else {
             throw StudioAdvancedEngineError.exportFailed
         }
 
         var outputs: [StudioOutputFile] = []
-        let bytes = [UInt8](zipData)
-        let totalLen = bytes.count
+        let totalLen = zipData.count
 
         for entry in entries {
             try Task.checkCancellation()
@@ -4881,13 +4938,13 @@ nonisolated enum StudioAdvancedEngines {
             if entry.uncompressedSize == 0 {
                 extractedData = Data()
             } else if entry.method == 0 {
-                extractedData = Data(bytes[dataStart..<dataEnd])
+                extractedData = zipData.subdata(in: dataStart..<dataEnd)
             } else if entry.method == 8 && entry.uncompressedSize > 0 && entry.uncompressedSize <= 128 * 1024 * 1024 {
                 var dst = Data(count: entry.uncompressedSize)
                 let decodedCount = dst.withUnsafeMutableBytes { dstPtr -> Int in
                     guard let dstBase = dstPtr.bindMemory(to: UInt8.self).baseAddress else { return 0 }
-                    return bytes.withUnsafeBufferPointer { srcBuf -> Int in
-                        guard let srcBase = srcBuf.baseAddress else { return 0 }
+                    return zipData.withUnsafeBytes { srcRaw -> Int in
+                        guard let srcBase = srcRaw.bindMemory(to: UInt8.self).baseAddress else { return 0 }
                         return compression_decode_buffer(
                             dstBase,
                             entry.uncompressedSize,
@@ -5032,29 +5089,106 @@ nonisolated enum StudioAdvancedEngines {
                 .replacingOccurrences(of: "&", with: "&amp;")
                 .replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
         }
 
-        let bodyHTML = content
-            .components(separatedBy: "\n\n")
-            .map { block -> String in
-                let trimmed = block.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.hasPrefix("### ") {
-                    return "<h3>\(escapeHTML(String(trimmed.dropFirst(4))))</h3>"
+        func renderInlineMarkdown(_ raw: String) -> String {
+            var html = escapeHTML(raw)
+            // Render inline `code` spans first
+            let codeParts = html.components(separatedBy: "`")
+            if codeParts.count >= 3 {
+                var rebuilt = ""
+                for (idx, part) in codeParts.enumerated() {
+                    if idx % 2 == 1 && idx < codeParts.count - 1 {
+                        rebuilt += "<code>\(part)</code>"
+                    } else {
+                        rebuilt += part
+                    }
                 }
-                if trimmed.hasPrefix("## ") {
-                    return "<h2>\(escapeHTML(String(trimmed.dropFirst(3))))</h2>"
-                }
-                if trimmed.hasPrefix("# ") {
-                    return "<h1>\(escapeHTML(String(trimmed.dropFirst(2))))</h1>"
-                }
-                let lines = trimmed.split(whereSeparator: \.isNewline).map { String($0) }
-                if lines.allSatisfy({ $0.hasPrefix("- ") || $0.hasPrefix("* ") }) {
-                    let items = lines.map { "<li>\(escapeHTML(String($0.dropFirst(2))))</li>" }.joined()
-                    return "<ul>\(items)</ul>"
-                }
-                return "<p>\(escapeHTML(trimmed).replacingOccurrences(of: "\n", with: "<br>"))</p>"
+                html = rebuilt
             }
-            .joined(separator: "\n")
+            // Render **bold** spans
+            let boldParts = html.components(separatedBy: "**")
+            if boldParts.count >= 3 {
+                var rebuilt = ""
+                for (idx, part) in boldParts.enumerated() {
+                    if idx % 2 == 1 && idx < boldParts.count - 1 {
+                        rebuilt += "<strong>\(part)</strong>"
+                    } else {
+                        rebuilt += part
+                    }
+                }
+                html = rebuilt
+            }
+            return html
+        }
+
+        func numberedListBody(_ line: String) -> String? {
+            guard let dotIndex = line.firstIndex(of: ".") else { return nil }
+            let prefix = line[..<dotIndex]
+            guard !prefix.isEmpty, prefix.allSatisfy(\.isNumber) else { return nil }
+            let afterDot = line.index(after: dotIndex)
+            guard afterDot < line.endIndex, line[afterDot] == " " else { return nil }
+            return String(line[line.index(after: afterDot)...])
+        }
+
+        let normalizedContent = content
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        let allLines = normalizedContent.components(separatedBy: "\n")
+
+        var blocks: [String] = []
+        var paragraphBuffer: [String] = []
+        var ulBuffer: [String] = []
+        var olBuffer: [String] = []
+
+        func flushBuffers() {
+            if !paragraphBuffer.isEmpty {
+                let joined = paragraphBuffer.map(renderInlineMarkdown).joined(separator: "<br>")
+                blocks.append("<p>\(joined)</p>")
+                paragraphBuffer.removeAll()
+            }
+            if !ulBuffer.isEmpty {
+                let items = ulBuffer.map { "<li>\(renderInlineMarkdown($0))</li>" }.joined()
+                blocks.append("<ul>\(items)</ul>")
+                ulBuffer.removeAll()
+            }
+            if !olBuffer.isEmpty {
+                let items = olBuffer.map { "<li>\(renderInlineMarkdown($0))</li>" }.joined()
+                blocks.append("<ol>\(items)</ol>")
+                olBuffer.removeAll()
+            }
+        }
+
+        for rawLine in allLines {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty {
+                flushBuffers()
+            } else if trimmed == "---" || trimmed == "***" {
+                flushBuffers()
+                blocks.append("<hr>")
+            } else if trimmed.hasPrefix("### ") {
+                flushBuffers()
+                blocks.append("<h3>\(renderInlineMarkdown(String(trimmed.dropFirst(4))))</h3>")
+            } else if trimmed.hasPrefix("## ") {
+                flushBuffers()
+                blocks.append("<h2>\(renderInlineMarkdown(String(trimmed.dropFirst(3))))</h2>")
+            } else if trimmed.hasPrefix("# ") {
+                flushBuffers()
+                blocks.append("<h1>\(renderInlineMarkdown(String(trimmed.dropFirst(2))))</h1>")
+            } else if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") || trimmed.hasPrefix("• ") {
+                if !paragraphBuffer.isEmpty || !olBuffer.isEmpty { flushBuffers() }
+                ulBuffer.append(String(trimmed.dropFirst(2)))
+            } else if let olBody = numberedListBody(trimmed) {
+                if !paragraphBuffer.isEmpty || !ulBuffer.isEmpty { flushBuffers() }
+                olBuffer.append(olBody)
+            } else {
+                if !ulBuffer.isEmpty || !olBuffer.isEmpty { flushBuffers() }
+                paragraphBuffer.append(trimmed)
+            }
+        }
+        flushBuffers()
+        let bodyHTML = blocks.joined(separator: "\n")
 
         let html = """
         <!DOCTYPE html>
@@ -5077,6 +5211,8 @@ nonisolated enum StudioAdvancedEngines {
         @media (prefers-color-scheme: dark) {
             body { color: #f5f5f7; background: #111114; }
             .card { background: #1c1c20; border-color: rgba(255,255,255,0.10); }
+            code { background: rgba(255,255,255,0.10); }
+            hr { border-color: rgba(255,255,255,0.12); }
         }
         .card {
             background: #ffffff;
@@ -5088,8 +5224,16 @@ nonisolated enum StudioAdvancedEngines {
         h1 { font-size: 1.75rem; margin-top: 0; letter-spacing: -0.02em; }
         h2 { font-size: 1.3rem; margin-top: 1.6rem; }
         h3 { font-size: 1.1rem; margin-top: 1.2rem; }
-        ul { padding-left: 1.4rem; }
+        ul, ol { padding-left: 1.45rem; }
         li { margin-bottom: 0.45rem; }
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.9em;
+            padding: 0.12em 0.36em;
+            border-radius: 6px;
+            background: rgba(0,0,0,0.06);
+        }
+        hr { border: 0; border-top: 1px solid rgba(0,0,0,0.10); margin: 1.4rem 0; }
         </style>
         </head>
         <body>
@@ -8175,7 +8319,9 @@ nonisolated enum StudioAdvancedEngines {
                   end > start else {
                 continue
             }
-            let textLines = lines[(arrowIdx + 1)...].joined(separator: "\n")
+            let rawLines = lines[(arrowIdx + 1)...].joined(separator: "\n")
+            let textLines = rawLines
+                .replacingOccurrences(of: #"<[^>]+>"#, with: "", options: .regularExpression)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if !textLines.isEmpty {
                 cues.append((start, end, textLines))
@@ -11473,7 +11619,7 @@ nonisolated struct StudioCustomFFmpegRequest: Sendable {
     let disableVideo: Bool
 }
 
-extension StudioAdvancedEngines {
+nonisolated extension StudioAdvancedEngines {
     private static let allowedCustomExtensions: Set<String> = [
         "mp4", "mov", "mkv", "webm", "gif", "m4v", "ts",
         "mp3", "m4a", "wav", "flac", "opus", "ogg", "aac", "aiff",
@@ -11629,6 +11775,10 @@ extension StudioAdvancedEngines {
                     args += ["-movflags", "+faststart"]
                 }
 
+                if targetExt == "gif" {
+                    args += ["-loop", "0"]
+                }
+
                 if imageOnlyExtensions.contains(targetExt) {
                     args += ["-frames:v", "1"]
                 }
@@ -11683,43 +11833,409 @@ extension StudioAdvancedEngines {
         return trimmed
     }
 
-    /// Enforces LGPL-safe & hardware-accelerated Apple VideoToolbox encoders.
+    /// Enforces LGPL-safe, container-compatible, and hardware-accelerated Apple VideoToolbox encoders.
     private static func sanitizeVideoCodec(_ raw: String?, targetExt: String) -> String? {
         guard let token = sanitizeToken(raw) else { return nil }
+        let mapped: String
         switch token {
         case "copy":
-            return "copy"
+            mapped = "copy"
         case "libx264", "x264", "h264", "avc":
-            return "h264_videotoolbox"
+            mapped = "h264_videotoolbox"
         case "libx265", "x265", "hevc", "h265":
-            return "hevc_videotoolbox"
+            mapped = "hevc_videotoolbox"
         case "prores", "prores_ks", "prores_videotoolbox":
-            return "prores_videotoolbox"
+            mapped = "prores_videotoolbox"
         case "vp9", "libvpx-vp9":
-            return "libvpx-vp9"
+            mapped = "libvpx-vp9"
         case "vp8", "libvpx":
-            return "libvpx"
+            mapped = "libvpx"
         case "av1", "libaom-av1", "libsvtav1":
-            return "libsvtav1"
+            mapped = "libsvtav1"
         default:
             if ["h264_videotoolbox", "hevc_videotoolbox", "mpeg4", "mjpeg", "png", "libwebp", "gif"].contains(token) {
-                return token
+                mapped = token
+            } else {
+                mapped = targetExt == "webm" ? "libvpx-vp9" : "h264_videotoolbox"
             }
-            return targetExt == "webm" ? "libvpx-vp9" : "h264_videotoolbox"
+        }
+
+        // Enforce container-codec compatibility so FFmpeg never aborts on mismatched container/codec pairs
+        switch targetExt {
+        case "webm":
+            return ["libvpx-vp9", "libvpx", "libsvtav1", "copy"].contains(mapped) ? mapped : "libvpx-vp9"
+        case "gif":
+            return "gif"
+        case "png":
+            return "png"
+        case "jpg", "jpeg":
+            return "mjpeg"
+        case "webp":
+            return "libwebp"
+        case "avif", "tiff", "bmp":
+            return nil
+        default:
+            return mapped
         }
     }
 
     private static func sanitizeAudioCodec(_ raw: String?, targetExt: String) -> String? {
         guard let token = sanitizeToken(raw) else { return nil }
+        let mapped: String
         switch token {
         case "copy", "aac", "aac_at", "libmp3lame", "mp3", "flac", "libopus", "opus",
              "libvorbis", "alac", "pcm_s16le", "pcm_s24le", "pcm_f32le":
-            if token == "mp3" { return "libmp3lame" }
-            if token == "opus" { return "libopus" }
-            return token
+            if token == "mp3" { mapped = "libmp3lame" }
+            else if token == "opus" { mapped = "libopus" }
+            else { mapped = token }
         default:
-            return targetExt == "webm" ? "libopus" : "aac"
+            mapped = targetExt == "webm" ? "libopus" : "aac"
         }
+
+        switch targetExt {
+        case "webm":
+            return ["libopus", "libvorbis", "copy"].contains(mapped) ? mapped : "libopus"
+        case "wav", "aiff":
+            return ["pcm_s16le", "pcm_s24le", "pcm_f32le", "copy"].contains(mapped) ? mapped : "pcm_s16le"
+        case "flac":
+            return ["flac", "copy"].contains(mapped) ? mapped : "flac"
+        case "mp3":
+            return ["libmp3lame", "copy"].contains(mapped) ? mapped : "libmp3lame"
+        case "opus":
+            return ["libopus", "copy"].contains(mapped) ? mapped : "libopus"
+        case "ogg":
+            return ["libvorbis", "libopus", "copy"].contains(mapped) ? mapped : "libvorbis"
+        case "m4a":
+            return ["aac", "aac_at", "alac", "copy"].contains(mapped) ? mapped : "aac"
+        default:
+            return mapped
+        }
+    }
+
+    // MARK: - 70. Deterministic CSV / TSV / JSON Statistical Profiler & Group-By Aggregator
+
+    static func analyzeStructuredData(
+        _ file: IntentFile,
+        groupByColumn: String? = nil,
+        valueColumn: String? = nil
+    ) throws -> String {
+        let raw = try readTextFile(file)
+        let ext = URL(filePath: file.filename).pathExtension.lowercased()
+
+        var headers: [String] = []
+        var rows: [[String: String]] = []
+
+        if ext == "json" || raw.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("[") || raw.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{") {
+            if let data = raw.data(using: .utf8),
+               let obj = try? JSONSerialization.jsonObject(with: data) {
+                var objectArray: [[String: Any]]?
+                if let direct = obj as? [[String: Any]] {
+                    objectArray = direct
+                } else if let dict = obj as? [String: Any] {
+                    // Find first array-of-objects property (e.g. {"items": [...], "data": [...]})
+                    for val in dict.values {
+                        if let nested = val as? [[String: Any]], !nested.isEmpty {
+                            objectArray = nested
+                            break
+                        }
+                    }
+                }
+                if let array = objectArray, !array.isEmpty {
+                    var seenKeys = Set<String>()
+                    for item in array.prefix(500) {
+                        for key in item.keys.sorted() where seenKeys.insert(key).inserted {
+                            headers.append(key)
+                        }
+                    }
+                    for item in array {
+                        var row: [String: String] = [:]
+                        for key in headers {
+                            if let val = item[key], !(val is NSNull) {
+                                row[key] = "\(val)"
+                            } else {
+                                row[key] = ""
+                            }
+                        }
+                        rows.append(row)
+                    }
+                }
+            }
+        }
+
+        if rows.isEmpty {
+            let normalized = raw
+                .replacingOccurrences(of: "\r\n", with: "\n")
+                .replacingOccurrences(of: "\r", with: "\n")
+            let rawLines = normalized
+                .components(separatedBy: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            guard rawLines.count >= 2 else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            let delimiter: Character = (ext == "tsv" || (!rawLines[0].contains(",") && rawLines[0].contains("\t"))) ? "\t" : ","
+            headers = parseDelimitedRow(rawLines[0], delimiter: delimiter)
+            for line in rawLines.dropFirst() {
+                let cells = parseDelimitedRow(line, delimiter: delimiter)
+                var row: [String: String] = [:]
+                for (i, header) in headers.enumerated() {
+                    row[header] = i < cells.count ? cells[i] : ""
+                }
+                rows.append(row)
+            }
+        }
+
+        guard !headers.isEmpty, !rows.isEmpty else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+
+        func parseNumeric(_ rawVal: String) -> Double? {
+            let cleaned = rawVal
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: ",", with: "")
+                .replacingOccurrences(of: "$", with: "")
+                .replacingOccurrences(of: "₩", with: "")
+                .replacingOccurrences(of: "€", with: "")
+                .replacingOccurrences(of: "£", with: "")
+                .replacingOccurrences(of: "¥", with: "")
+                .replacingOccurrences(of: "%", with: "")
+            guard !cleaned.isEmpty else { return nil }
+            return Double(cleaned)
+        }
+
+        func fmtNum(_ v: Double) -> String {
+            if abs(v.rounded() - v) < 0.0001 && abs(v) < 1e12 {
+                return String(format: "%.0f", v)
+            }
+            return String(format: "%.2f", v)
+        }
+
+        // Duplicate row count
+        var seenRowFingerprints = Set<String>()
+        var duplicateRows = 0
+        for row in rows {
+            let fp = headers.map { row[$0] ?? "" }.joined(separator: "\u{1F}")
+            if !seenRowFingerprints.insert(fp).inserted {
+                duplicateRows += 1
+            }
+        }
+
+        var reportLines: [String] = [
+            "Dataset: \(file.filename)",
+            "Rows: \(rows.count) | Columns: \(headers.count) (\(headers.joined(separator: ", "))) | Duplicate rows: \(duplicateRows)"
+        ]
+
+        var numericColumns: [String] = []
+        reportLines.append("\nColumn Summary:")
+        for col in headers.prefix(16) {
+            let vals = rows.map { ($0[col] ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+            let nonEmpty = vals.filter { !$0.isEmpty }
+            let missing = rows.count - nonEmpty.count
+            let nums = nonEmpty.compactMap(parseNumeric)
+
+            if !nonEmpty.isEmpty && Double(nums.count) / Double(nonEmpty.count) >= 0.75 {
+                numericColumns.append(col)
+                let sorted = nums.sorted()
+                let sum = nums.reduce(0, +)
+                let mean = sum / Double(nums.count)
+                let median: Double = sorted.count % 2 == 1
+                    ? sorted[sorted.count / 2]
+                    : (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2.0
+                let missingTag = missing > 0 ? ", missing=\(missing)" : ""
+                reportLines.append(
+                    "- \(col) [numeric]: count=\(nums.count), sum=\(fmtNum(sum)), mean=\(fmtNum(mean)), median=\(fmtNum(median)), min=\(fmtNum(sorted.first ?? 0)), max=\(fmtNum(sorted.last ?? 0))\(missingTag)"
+                )
+            } else {
+                var freq: [String: Int] = [:]
+                for v in nonEmpty { freq[v, default: 0] += 1 }
+                let top = freq
+                    .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+                    .prefix(5)
+                    .map { "\($0.key) (\($0.value))" }
+                    .joined(separator: ", ")
+                let missingTag = missing > 0 ? ", missing=\(missing)" : ""
+                reportLines.append(
+                    "- \(col) [text]: unique=\(freq.count)\(missingTag)\(top.isEmpty ? "" : ", top: \(top)")"
+                )
+            }
+        }
+
+        // Optional deterministic group-by aggregation (ideal input for createDataChart)
+        if let rawGroup = groupByColumn?.trimmingCharacters(in: .whitespacesAndNewlines), !rawGroup.isEmpty {
+            let matchedGroup = headers.first { $0.caseInsensitiveCompare(rawGroup) == .orderedSame }
+                ?? headers.first { $0.lowercased().contains(rawGroup.lowercased()) }
+            if let groupCol = matchedGroup {
+                let matchedValCol: String? = {
+                    if let rawVal = valueColumn?.trimmingCharacters(in: .whitespacesAndNewlines), !rawVal.isEmpty {
+                        return headers.first { $0.caseInsensitiveCompare(rawVal) == .orderedSame }
+                            ?? headers.first { $0.lowercased().contains(rawVal.lowercased()) }
+                    }
+                    return numericColumns.first { $0 != groupCol }
+                }()
+
+                var counts: [String: Int] = [:]
+                var sums: [String: Double] = [:]
+                for row in rows {
+                    let keyRaw = (row[groupCol] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let key = keyRaw.isEmpty ? "(empty)" : keyRaw
+                    counts[key, default: 0] += 1
+                    if let valCol = matchedValCol, let num = parseNumeric(row[valCol] ?? "") {
+                        sums[key, default: 0] += num
+                    }
+                }
+
+                if let valCol = matchedValCol, !sums.isEmpty {
+                    let sortedGroups = sums.sorted { $0.value > $1.value }.prefix(15)
+                    reportLines.append("\nGrouped by \(groupCol) (sum & avg of \(valCol)):")
+                    for (k, total) in sortedGroups {
+                        let cnt = counts[k] ?? 1
+                        reportLines.append("- \(k): sum=\(fmtNum(total)), avg=\(fmtNum(total / Double(cnt))), count=\(cnt)")
+                    }
+                } else {
+                    let sortedGroups = counts.sorted { $0.value > $1.value }.prefix(15)
+                    reportLines.append("\nGrouped by \(groupCol) (row count):")
+                    for (k, cnt) in sortedGroups {
+                        reportLines.append("- \(k): count=\(cnt)")
+                    }
+                }
+            }
+        }
+
+        return reportLines.joined(separator: "\n")
+    }
+
+    private static func parseDelimitedRow(_ line: String, delimiter: Character) -> [String] {
+        var result: [String] = []
+        var current = ""
+        var inQuotes = false
+        let chars = Array(line)
+        var i = 0
+        while i < chars.count {
+            let ch = chars[i]
+            if ch == "\"" {
+                if inQuotes && i + 1 < chars.count && chars[i + 1] == "\"" {
+                    current.append("\"")
+                    i += 1
+                } else {
+                    inQuotes.toggle()
+                }
+            } else if ch == delimiter && !inQuotes {
+                result.append(current.trimmingCharacters(in: .whitespaces))
+                current = ""
+            } else {
+                current.append(ch)
+            }
+            i += 1
+        }
+        result.append(current.trimmingCharacters(in: .whitespaces))
+        return result
+    }
+
+    // MARK: - 71. Deterministic Full-File Text Find & Replace
+
+    static func replaceTextInDocument(
+        _ file: IntentFile,
+        find: String,
+        replaceWith: String,
+        caseSensitive: Bool = true
+    ) throws -> (output: StudioOutputFile, replacementCount: Int) {
+        guard !find.isEmpty else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        let original = try readTextFile(file)
+        let options: String.CompareOptions = caseSensitive ? [] : [.caseInsensitive]
+
+        var count = 0
+        var searchStart = original.startIndex
+        while let range = original.range(of: find, options: options, range: searchStart..<original.endIndex) {
+            count += 1
+            searchStart = range.upperBound
+        }
+
+        let updated = original.replacingOccurrences(of: find, with: replaceWith, options: options)
+        let outputDir = try studioOutputDirectory()
+        let ext = URL(filePath: file.filename).pathExtension.lowercased()
+        let safeExt = ext.isEmpty ? "txt" : ext
+        let stem = safeStem(from: file.filename, fallback: "edited")
+        let destURL = outputDir.appending(
+            path: "\(stem)_edited_\(UUID().uuidString.prefix(6)).\(safeExt)",
+            directoryHint: .notDirectory
+        )
+        try updated.write(to: destURL, atomically: true, encoding: .utf8)
+        return (makeOutputFile(url: destURL, filename: "\(stem)_edited.\(safeExt)"), count)
+    }
+
+    // MARK: - 72. Deterministic SRT / VTT Subtitle Timing Shifter (+/- Seconds)
+
+    static func shiftSubtitleTimestamps(
+        _ file: IntentFile,
+        offsetSeconds: Double
+    ) throws -> (output: StudioOutputFile, shiftedCueCount: Int) {
+        let original = try readTextFile(file)
+        let ext = URL(filePath: file.filename).pathExtension.lowercased()
+        let isVTT = ext == "vtt" || original.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().hasPrefix("WEBVTT")
+        let sepChar: String = isVTT ? "." : ","
+
+        let pattern = #"(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+
+        func formatTimestamp(_ totalSeconds: Double) -> String {
+            let clamped = max(0, totalSeconds)
+            let totalMillis = Int((clamped * 1000.0).rounded())
+            let ms = totalMillis % 1000
+            let totalSec = totalMillis / 1000
+            let sec = totalSec % 60
+            let min = (totalSec / 60) % 60
+            let hr = totalSec / 3600
+            return String(format: "%02d:%02d:%02d%@%03d", hr, min, sec, sepChar, ms)
+        }
+
+        let lines = original
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .components(separatedBy: "\n")
+
+        var shiftedCues = 0
+        var outLines: [String] = []
+        for line in lines {
+            guard line.contains("-->") else {
+                outLines.append(line)
+                continue
+            }
+            let nsLine = line as NSString
+            let matches = regex.matches(in: line, range: NSRange(location: 0, length: nsLine.length))
+            guard !matches.isEmpty else {
+                outLines.append(line)
+                continue
+            }
+            var mutable = line
+            for match in matches.reversed() {
+                guard match.numberOfRanges == 5,
+                      let fullRange = Range(match.range, in: mutable),
+                      let h = Int(nsLine.substring(with: match.range(at: 1))),
+                      let m = Int(nsLine.substring(with: match.range(at: 2))),
+                      let s = Int(nsLine.substring(with: match.range(at: 3))),
+                      let ms = Int(nsLine.substring(with: match.range(at: 4))) else {
+                    continue
+                }
+                let seconds = Double(h * 3600 + m * 60 + s) + Double(ms) / 1000.0 + offsetSeconds
+                mutable.replaceSubrange(fullRange, with: formatTimestamp(seconds))
+            }
+            shiftedCues += 1
+            outLines.append(mutable)
+        }
+
+        let updated = outLines.joined(separator: "\n")
+        let outputDir = try studioOutputDirectory()
+        let outExt = isVTT ? "vtt" : "srt"
+        let stem = safeStem(from: file.filename, fallback: "subtitles")
+        let destURL = outputDir.appending(
+            path: "\(stem)_synced_\(UUID().uuidString.prefix(6)).\(outExt)",
+            directoryHint: .notDirectory
+        )
+        try updated.write(to: destURL, atomically: true, encoding: .utf8)
+        return (makeOutputFile(url: destURL, filename: "\(stem)_synced.\(outExt)"), shiftedCues)
     }
 }
 
@@ -11772,13 +12288,23 @@ nonisolated enum StudioFileContextProber {
 
         let ext = url.pathExtension.lowercased()
 
-        // PDF metadata
+        // PDF metadata (page count, lock status, outline/TOC, scanned page hint)
         if ext == "pdf" {
             let pdfInfo: String? = SecurityScopedResourceAccess.withAccess(to: url) {
                 guard let doc = PDFDocument(url: url) else { return nil }
-                var info = "\(doc.pageCount) pages"
-                if doc.isLocked { info += ", locked" }
-                return info
+                var tags: [String] = ["\(doc.pageCount) pages"]
+                if doc.isLocked {
+                    tags.append("locked")
+                } else {
+                    if let root = doc.outlineRoot, root.numberOfChildren > 0 {
+                        tags.append("hasTOC")
+                    }
+                    let firstPageText = (doc.page(at: 0)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if doc.pageCount > 0 && firstPageText.count < 12 {
+                        tags.append("scanned/OCR")
+                    }
+                }
+                return tags.joined(separator: ", ")
             }
             if let pdfInfo { parts.append(pdfInfo) }
             return "- " + parts.joined(separator: " | ")
@@ -11788,19 +12314,36 @@ nonisolated enum StudioFileContextProber {
         if StudioWorkspaceModel.isTextDocumentURL(url) {
             let textInfo: String? = SecurityScopedResourceAccess.withAccess(to: url) {
                 guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+                if ext == "json", data.count <= 2_000_000,
+                   let obj = try? JSONSerialization.jsonObject(with: data) {
+                    if let dict = obj as? [String: Any] {
+                        let keys = dict.keys.sorted().prefix(6).joined(separator: ", ")
+                        return "JSON object (\(dict.count) keys: \(keys))"
+                    }
+                    if let arr = obj as? [Any] {
+                        if let firstObj = arr.first as? [String: Any] {
+                            let keys = firstObj.keys.sorted().prefix(6).joined(separator: ", ")
+                            return "JSON array (\(arr.count) items, keys: \(keys))"
+                        }
+                        return "JSON array (\(arr.count) items)"
+                    }
+                }
                 let sampleData = data.count > 65_536 ? data.prefix(65_536) : data
                 let content = StudioAdvancedEngines.decodeTextData(sampleData)
                 let allLines = content.split(whereSeparator: \.isNewline)
                 let firstLine = allLines.first.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
                 let preview = firstLine.count > 90 ? String(firstLine.prefix(90)) + "…" : firstLine
                 let lineLabel = data.count > 65_536 ? "\(allLines.count)+ lines" : "\(allLines.count) lines"
+                if ext == "csv", !preview.isEmpty {
+                    return "CSV (\(lineLabel), cols: \(preview))"
+                }
                 return lineLabel + (preview.isEmpty ? "" : ", head: \"\(preview)\"")
             }
             if let textInfo { parts.append(textInfo) }
             return "- " + parts.joined(separator: " | ")
         }
 
-        // ZIP archive preview (fast header scan, no decompression)
+        // ZIP archive preview (zero-copy Central Directory scan, no decompression)
         if ext == "zip" {
             let zipSummary: String? = SecurityScopedResourceAccess.withAccess(to: url) {
                 guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
@@ -11830,6 +12373,16 @@ nonisolated enum StudioFileContextProber {
             if meta.videoIsHDR == true { parts.append("HDR") }
             if meta.imageHasAlpha == true || meta.videoHasAlpha == true { parts.append("Alpha") }
             if let ac = meta.audioCodec { parts.append("audio:\(ac.uppercased())") }
+            if ContentViewModelSupport.isImageInputURL(url) {
+                let hasGPS: Bool = SecurityScopedResourceAccess.withAccess(to: url) {
+                    guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+                          let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+                        return false
+                    }
+                    return props[kCGImagePropertyGPSDictionary] != nil
+                }
+                if hasGPS { parts.append("hasGPS") }
+            }
         }
 
         return "- " + parts.joined(separator: " | ")
@@ -11842,7 +12395,7 @@ nonisolated enum StudioFileContextProber {
     }
 }
 
-// MARK: - Unified Cross-Platform ZIP Central Directory Parser (macOS Finder + iOS Files + Streaming ZIPs)
+// MARK: - Unified Cross-Platform ZIP Central Directory Parser (Zero-Copy, macOS Finder + iOS Files + Streaming ZIPs)
 
 nonisolated enum StudioZIPCentralDirectoryParser {
     struct Entry: Sendable {
@@ -11854,130 +12407,138 @@ nonisolated enum StudioZIPCentralDirectoryParser {
     }
 
     static func parseEntries(from data: Data, maxEntries: Int = 200) -> [Entry] {
-        let bytes = [UInt8](data)
-        let totalLen = bytes.count
+        let totalLen = data.count
         guard totalLen >= 22 else { return [] }
 
-        func readUInt16(_ idx: Int) -> Int {
-            Int(bytes[idx]) | (Int(bytes[idx + 1]) << 8)
-        }
-        func readUInt32(_ idx: Int) -> Int {
-            Int(bytes[idx])
-                | (Int(bytes[idx + 1]) << 8)
-                | (Int(bytes[idx + 2]) << 16)
-                | (Int(bytes[idx + 3]) << 24)
-        }
+        return data.withUnsafeBytes { rawBuffer -> [Entry] in
+            let bytes = rawBuffer.bindMemory(to: UInt8.self)
+            guard bytes.count == totalLen else { return [] }
 
-        // 1. Locate End of Central Directory (EOCD: 0x06054b50) scanning backward from end (max 64KB comment)
-        let minSearch = max(0, totalLen - 65_557)
-        var eocdOffset: Int?
-        var cursor = totalLen - 22
-        while cursor >= minSearch {
-            if bytes[cursor] == 0x50, bytes[cursor + 1] == 0x4B,
-               bytes[cursor + 2] == 0x05, bytes[cursor + 3] == 0x06 {
-                eocdOffset = cursor
-                break
+            func readUInt16(_ idx: Int) -> Int {
+                Int(bytes[idx]) | (Int(bytes[idx + 1]) << 8)
             }
-            cursor -= 1
-        }
+            func readUInt32(_ idx: Int) -> Int {
+                Int(bytes[idx])
+                    | (Int(bytes[idx + 1]) << 8)
+                    | (Int(bytes[idx + 2]) << 16)
+                    | (Int(bytes[idx + 3]) << 24)
+            }
+            func readUTF8String(_ start: Int, _ length: Int) -> String {
+                guard length > 0, start >= 0, start + length <= totalLen else { return "" }
+                return String(decoding: bytes[start..<(start + length)], as: UTF8.self)
+            }
 
-        if let eocd = eocdOffset {
-            let cdSize = readUInt32(eocd + 12)
-            let cdOffset = readUInt32(eocd + 16)
-            if cdOffset >= 0, cdSize > 0, cdOffset + cdSize <= totalLen {
-                var entries: [Entry] = []
-                var pos = cdOffset
-                let cdEnd = cdOffset + cdSize
+            // 1. Locate End of Central Directory (EOCD: 0x06054b50) scanning backward from end (max 64KB comment)
+            let minSearch = max(0, totalLen - 65_557)
+            var eocdOffset: Int?
+            var cursor = totalLen - 22
+            while cursor >= minSearch {
+                if bytes[cursor] == 0x50, bytes[cursor + 1] == 0x4B,
+                   bytes[cursor + 2] == 0x05, bytes[cursor + 3] == 0x06 {
+                    eocdOffset = cursor
+                    break
+                }
+                cursor -= 1
+            }
 
-                while pos + 46 <= cdEnd && entries.count < maxEntries {
-                    guard bytes[pos] == 0x50, bytes[pos + 1] == 0x4B,
-                          bytes[pos + 2] == 0x01, bytes[pos + 3] == 0x02 else {
-                        break
-                    }
-                    let method = readUInt16(pos + 10)
-                    let compressedSize = readUInt32(pos + 20)
-                    let uncompressedSize = readUInt32(pos + 24)
-                    let nameLen = readUInt16(pos + 28)
-                    let extraLen = readUInt16(pos + 30)
-                    let commentLen = readUInt16(pos + 32)
-                    let localHeaderOffset = readUInt32(pos + 42)
+            if let eocd = eocdOffset {
+                let cdSize = readUInt32(eocd + 12)
+                let cdOffset = readUInt32(eocd + 16)
+                if cdOffset >= 0, cdSize > 0, cdOffset + cdSize <= totalLen {
+                    var entries: [Entry] = []
+                    var pos = cdOffset
+                    let cdEnd = cdOffset + cdSize
 
-                    let nameStart = pos + 46
-                    let nextPos = nameStart + nameLen + extraLen + commentLen
-                    guard nextPos <= cdEnd else { break }
-
-                    let entryName = String(decoding: bytes[nameStart..<(nameStart + nameLen)], as: UTF8.self)
-                    let leaf = URL(filePath: entryName).lastPathComponent
-                    let isSkippable = entryName.hasSuffix("/")
-                        || entryName.contains("__MACOSX/")
-                        || leaf.isEmpty
-                        || leaf.hasPrefix(".")
-
-                    if !isSkippable,
-                       localHeaderOffset >= 0,
-                       localHeaderOffset + 30 <= totalLen,
-                       bytes[localHeaderOffset] == 0x50, bytes[localHeaderOffset + 1] == 0x4B,
-                       bytes[localHeaderOffset + 2] == 0x03, bytes[localHeaderOffset + 3] == 0x04 {
-                        let localNameLen = readUInt16(localHeaderOffset + 26)
-                        let localExtraLen = readUInt16(localHeaderOffset + 28)
-                        let dataOffset = localHeaderOffset + 30 + localNameLen + localExtraLen
-                        if dataOffset <= totalLen && compressedSize >= 0 && dataOffset + compressedSize <= totalLen {
-                            entries.append(
-                                Entry(
-                                    name: entryName,
-                                    method: method,
-                                    compressedSize: compressedSize,
-                                    uncompressedSize: uncompressedSize,
-                                    dataOffset: dataOffset
-                                )
-                            )
+                    while pos + 46 <= cdEnd && entries.count < maxEntries {
+                        guard bytes[pos] == 0x50, bytes[pos + 1] == 0x4B,
+                              bytes[pos + 2] == 0x01, bytes[pos + 3] == 0x02 else {
+                            break
                         }
+                        let method = readUInt16(pos + 10)
+                        let compressedSize = readUInt32(pos + 20)
+                        let uncompressedSize = readUInt32(pos + 24)
+                        let nameLen = readUInt16(pos + 28)
+                        let extraLen = readUInt16(pos + 30)
+                        let commentLen = readUInt16(pos + 32)
+                        let localHeaderOffset = readUInt32(pos + 42)
+
+                        let nameStart = pos + 46
+                        let nextPos = nameStart + nameLen + extraLen + commentLen
+                        guard nextPos <= cdEnd else { break }
+
+                        let entryName = readUTF8String(nameStart, nameLen)
+                        let leaf = URL(filePath: entryName).lastPathComponent
+                        let isSkippable = entryName.hasSuffix("/")
+                            || entryName.contains("__MACOSX/")
+                            || leaf.isEmpty
+                            || leaf.hasPrefix(".")
+
+                        if !isSkippable,
+                           localHeaderOffset >= 0,
+                           localHeaderOffset + 30 <= totalLen,
+                           bytes[localHeaderOffset] == 0x50, bytes[localHeaderOffset + 1] == 0x4B,
+                           bytes[localHeaderOffset + 2] == 0x03, bytes[localHeaderOffset + 3] == 0x04 {
+                            let localNameLen = readUInt16(localHeaderOffset + 26)
+                            let localExtraLen = readUInt16(localHeaderOffset + 28)
+                            let dataOffset = localHeaderOffset + 30 + localNameLen + localExtraLen
+                            if dataOffset <= totalLen && compressedSize >= 0 && dataOffset + compressedSize <= totalLen {
+                                entries.append(
+                                    Entry(
+                                        name: entryName,
+                                        method: method,
+                                        compressedSize: compressedSize,
+                                        uncompressedSize: uncompressedSize,
+                                        dataOffset: dataOffset
+                                    )
+                                )
+                            }
+                        }
+
+                        pos = nextPos
                     }
 
-                    pos = nextPos
-                }
-
-                if !entries.isEmpty {
-                    return entries
+                    if !entries.isEmpty {
+                        return entries
+                    }
                 }
             }
-        }
 
-        // 2. Fallback: local file header scan for simple non-descriptor archives
-        var fallbackEntries: [Entry] = []
-        var offset = 0
-        while offset + 30 <= totalLen && fallbackEntries.count < maxEntries {
-            guard bytes[offset] == 0x50, bytes[offset + 1] == 0x4B,
-                  bytes[offset + 2] == 0x03, bytes[offset + 3] == 0x04 else {
-                break
-            }
-            let flags = readUInt16(offset + 6)
-            let method = readUInt16(offset + 8)
-            let compressedSize = readUInt32(offset + 18)
-            let uncompressedSize = readUInt32(offset + 22)
-            let nameLen = readUInt16(offset + 26)
-            let extraLen = readUInt16(offset + 28)
-            let nameStart = offset + 30
-            let dataStart = nameStart + nameLen + extraLen
-            guard (flags & 0x08) == 0, compressedSize >= 0, dataStart + compressedSize <= totalLen else {
-                break
-            }
-            let entryName = String(decoding: bytes[nameStart..<(nameStart + nameLen)], as: UTF8.self)
-            let leaf = URL(filePath: entryName).lastPathComponent
-            if !entryName.hasSuffix("/"), !entryName.contains("__MACOSX/"), !leaf.isEmpty, !leaf.hasPrefix(".") {
-                fallbackEntries.append(
-                    Entry(
-                        name: entryName,
-                        method: method,
-                        compressedSize: compressedSize,
-                        uncompressedSize: uncompressedSize,
-                        dataOffset: dataStart
+            // 2. Fallback: local file header scan for simple non-descriptor archives
+            var fallbackEntries: [Entry] = []
+            var offset = 0
+            while offset + 30 <= totalLen && fallbackEntries.count < maxEntries {
+                guard bytes[offset] == 0x50, bytes[offset + 1] == 0x4B,
+                      bytes[offset + 2] == 0x03, bytes[offset + 3] == 0x04 else {
+                    break
+                }
+                let flags = readUInt16(offset + 6)
+                let method = readUInt16(offset + 8)
+                let compressedSize = readUInt32(offset + 18)
+                let uncompressedSize = readUInt32(offset + 22)
+                let nameLen = readUInt16(offset + 26)
+                let extraLen = readUInt16(offset + 28)
+                let nameStart = offset + 30
+                let dataStart = nameStart + nameLen + extraLen
+                guard (flags & 0x08) == 0, compressedSize >= 0, dataStart + compressedSize <= totalLen else {
+                    break
+                }
+                let entryName = readUTF8String(nameStart, nameLen)
+                let leaf = URL(filePath: entryName).lastPathComponent
+                if !entryName.hasSuffix("/"), !entryName.contains("__MACOSX/"), !leaf.isEmpty, !leaf.hasPrefix(".") {
+                    fallbackEntries.append(
+                        Entry(
+                            name: entryName,
+                            method: method,
+                            compressedSize: compressedSize,
+                            uncompressedSize: uncompressedSize,
+                            dataOffset: dataStart
+                        )
                     )
-                )
+                }
+                offset = dataStart + compressedSize
             }
-            offset = dataStart + compressedSize
+            return fallbackEntries
         }
-        return fallbackEntries
     }
 }
 

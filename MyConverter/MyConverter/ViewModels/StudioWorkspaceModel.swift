@@ -126,6 +126,7 @@ final class StudioWorkspaceModel {
     }
 
     @ObservationIgnored private var runningTask: Task<Void, Never>?
+    @ObservationIgnored private var activeRunID = UUID()
     @ObservationIgnored private var initialSuggestionTask: Task<Void, Never>?
     @ObservationIgnored private var followUpTask: Task<Void, Never>?
     @ObservationIgnored private var activeSecurityScopedURLs: [String: URL] = [:]
@@ -348,6 +349,7 @@ final class StudioWorkspaceModel {
     }
 
     func cancelExecution() {
+        activeRunID = UUID()
         runningTask?.cancel()
         runningTask = nil
         isRunning = false
@@ -1116,6 +1118,8 @@ final class StudioWorkspaceModel {
         latestResult = nil
         liveExecutedSteps = []
         liveStepTrace = []
+        let runID = UUID()
+        activeRunID = runID
         executionStartedAt = .now
         isRunning = true
         statusMessage = String(localized: "Understanding your request…")
@@ -1144,22 +1148,39 @@ final class StudioWorkspaceModel {
                     previousOutputFiles: previousOutputsSnapshot,
                     onProgress: { [weak self] message in
                         Task { @MainActor [weak self] in
-                            self?.statusMessage = message
+                            guard let self, self.activeRunID == runID else { return }
+                            self.statusMessage = message
                         }
                     },
                     onStepCompleted: { [weak self] step in
                         Task { @MainActor [weak self] in
-                            self?.liveExecutedSteps.append(step.label)
-                            self?.liveStepTrace.append(step)
+                            guard let self, self.activeRunID == runID else { return }
+                            self.liveExecutedSteps.append(step.label)
+                            self.liveStepTrace.append(step)
                         }
                     }
                 ) {
                     try Task.checkCancellation()
+                    guard self.activeRunID == runID else { return }
                     self.completeExecution(with: agentResult, prompt: trimmed, inputFiles: initialFiles)
                     return
                 }
 
-                guard !initialFiles.isEmpty else {
+                if initialFiles.isEmpty {
+                    if let fileFreeAction = StudioNaturalLanguageRouter.routeFileFreeFallback(prompt: trimmed) {
+                        guard self.activeRunID == runID else { return }
+                        self.statusMessage = fileFreeAction.progressLabel
+                        let stepResult = try await Self.execute(
+                            action: fileFreeAction,
+                            files: [],
+                            originalPrompt: trimmed
+                        )
+                        try Task.checkCancellation()
+                        guard self.activeRunID == runID else { return }
+                        self.completeExecution(with: stepResult, prompt: trimmed, inputFiles: [])
+                        return
+                    }
+                    guard self.activeRunID == runID else { return }
                     self.errorMessage = String(localized: "Attach a file or try asking to generate a QR code, poster card, or Markdown/PDF document.")
                     self.statusMessage = nil
                     self.executionStartedAt = nil
@@ -1186,6 +1207,7 @@ final class StudioWorkspaceModel {
 
                 for (idx, action) in actions.enumerated() {
                     try Task.checkCancellation()
+                    guard self.activeRunID == runID else { return }
                     if totalSteps > 1 {
                         self.statusMessage = String(localized: "Step \(idx + 1)/\(totalSteps): \(action.progressLabel)")
                     } else {
@@ -1198,6 +1220,7 @@ final class StudioWorkspaceModel {
                         files: currentFiles,
                         originalPrompt: trimmed
                     )
+                    guard self.activeRunID == runID else { return }
                     let elapsed = max(0.05, Date().timeIntervalSince(stepStart))
                     self.liveExecutedSteps.append(stepResult.actionLabel)
                     self.liveStepTrace.append(
@@ -1221,6 +1244,7 @@ final class StudioWorkspaceModel {
                 }
 
                 try Task.checkCancellation()
+                guard self.activeRunID == runID else { return }
                 if let finalResult {
                     self.completeExecution(with: finalResult, prompt: trimmed, inputFiles: initialFiles)
                 } else {
@@ -1228,10 +1252,12 @@ final class StudioWorkspaceModel {
                     self.isRunning = false
                 }
             } catch is CancellationError {
+                guard self.activeRunID == runID else { return }
                 self.statusMessage = nil
                 self.isRunning = false
                 self.showsSuggestions = !self.hasExecutedInSession
             } catch {
+                guard self.activeRunID == runID else { return }
                 self.errorMessage = Self.formattedErrorMessage(for: error)
                 self.statusMessage = nil
                 self.isRunning = false
@@ -1795,14 +1821,17 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
-        case .extractPDFText:
+        case let .extractPDFText(startPage, endPage):
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = Array((pdfFiles.isEmpty ? [files[0]] : pdfFiles).prefix(6))
             var sections: [String] = []
             for pdfFile in targetFiles {
                 try Task.checkCancellation()
-                let extracted = try await StudioAdvancedEngines.extractPDFText(pdfFile)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let extracted = try await StudioAdvancedEngines.extractPDFText(
+                    pdfFile,
+                    startPage: startPage,
+                    endPage: endPage
+                ).trimmingCharacters(in: .whitespacesAndNewlines)
                 if !extracted.isEmpty {
                     sections.append(targetFiles.count > 1 ? "=== \(pdfFile.filename) ===\n\(extracted)" : extracted)
                 }
@@ -2098,14 +2127,18 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
-        case .readTextDocument:
+        case let .readTextDocument(searchQuery, startLine, lineCount):
             let textFiles = files.filter { isTextDocumentFile($0) }
             let targetFiles = Array((textFiles.isEmpty ? [files[0]] : textFiles).prefix(6))
             var sections: [String] = []
             for textFile in targetFiles {
                 try Task.checkCancellation()
-                let content = try StudioAdvancedEngines.readTextFile(textFile)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let content = try StudioAdvancedEngines.readTextFileExcerpt(
+                    textFile,
+                    searchQuery: searchQuery,
+                    startLine: startLine,
+                    lineCount: lineCount
+                ).trimmingCharacters(in: .whitespacesAndNewlines)
                 if !content.isEmpty {
                     sections.append(targetFiles.count > 1 ? "=== \(textFile.filename) ===\n\(content)" : content)
                 }
@@ -2529,6 +2562,60 @@ final class StudioWorkspaceModel {
                 systemImage: "tablecells",
                 textOutput: nil,
                 outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .analyzeStructuredData(groupByColumn, valueColumn):
+            let dataFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
+            let report = try StudioAdvancedEngines.analyzeStructuredData(
+                dataFile,
+                groupByColumn: groupByColumn,
+                valueColumn: valueColumn
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Computed exact statistics for \(dataFile.filename)."),
+                actionLabel: String(localized: "Data Analysis"),
+                systemImage: "chart.bar.doc.horizontal",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .replaceTextInDocument(find, replaceWith, caseSensitive):
+            let textFiles = files.filter { isTextDocumentFile($0) }
+            let targetFiles = textFiles.isEmpty ? [files[0]] : textFiles
+            var saved: [StudioOutputFile] = []
+            var totalReplaced = 0
+            for textFile in targetFiles {
+                try Task.checkCancellation()
+                let res = try StudioAdvancedEngines.replaceTextInDocument(
+                    textFile,
+                    find: find,
+                    replaceWith: replaceWith,
+                    caseSensitive: caseSensitive
+                )
+                saved.append(res.output)
+                totalReplaced += res.replacementCount
+            }
+            return StudioExecutionResult(
+                summary: String(localized: "Replaced \(totalReplaced) occurrence(s) across \(saved.count) file(s)."),
+                actionLabel: String(localized: "Find & Replace"),
+                systemImage: "magnifyingglass",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .shiftSubtitleTiming(offsetSeconds):
+            let subFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
+            let res = try StudioAdvancedEngines.shiftSubtitleTimestamps(subFile, offsetSeconds: offsetSeconds)
+            let sign = offsetSeconds >= 0 ? "+" : ""
+            return StudioExecutionResult(
+                summary: String(localized: "Shifted \(res.shiftedCueCount) subtitle cue(s) by \(sign)\(String(format: "%.2fs", offsetSeconds))."),
+                actionLabel: String(localized: "Sync Subtitles"),
+                systemImage: "captions.bubble",
+                textOutput: nil,
+                outputFiles: [res.output],
                 completedAt: .now
             )
 
@@ -3740,9 +3827,13 @@ final class StudioWorkspaceModel {
         return URL(filePath: file.filename).pathExtension.lowercased() == "pdf"
     }
 
+    private nonisolated static let supportedTextExtensions: Set<String> = [
+        "txt", "md", "markdown", "srt", "vtt", "json", "csv", "tsv", "xml", "log",
+        "yaml", "yml", "html", "htm", "css", "js", "ts", "swift", "py", "sh", "sql", "ini", "toml"
+    ]
+
     nonisolated static func isTextDocumentURL(_ url: URL) -> Bool {
-        let ext = url.pathExtension.lowercased()
-        return ["txt", "md", "markdown", "srt", "vtt", "json", "csv", "xml", "log"].contains(ext)
+        supportedTextExtensions.contains(url.pathExtension.lowercased())
     }
 
     nonisolated static func isTextDocumentFile(_ file: IntentFile) -> Bool {
@@ -3753,7 +3844,7 @@ final class StudioWorkspaceModel {
             return true
         }
         let ext = URL(filePath: file.filename).pathExtension.lowercased()
-        return ["txt", "md", "markdown", "srt", "vtt", "json", "csv", "xml", "log"].contains(ext)
+        return supportedTextExtensions.contains(ext)
     }
 
     nonisolated static func isZIPURL(_ url: URL) -> Bool {
@@ -4210,7 +4301,7 @@ nonisolated enum StudioResolvedAction: Sendable {
     case combineImagesToPDF(documentName: String?)
     case renderPDFToImages(format: ThumbnailImageFormatChoice, startPage: Int? = nil, endPage: Int? = nil)
     case mergePDFs
-    case extractPDFText
+    case extractPDFText(startPage: Int? = nil, endPage: Int? = nil)
     case compressPDF
     case createImageCollage(format: ThumbnailImageFormatChoice)
     case watermarkImages(text: String)
@@ -4228,7 +4319,7 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createVideoStoryboard(frameCount: Int, format: ThumbnailImageFormatChoice)
     case captureVideoFrameAt(timestampSeconds: Double, format: ThumbnailImageFormatChoice)
     case modifyPDFPages(reverseOrder: Bool, removePageNumber: Int?)
-    case readTextDocument
+    case readTextDocument(searchQuery: String? = nil, startLine: Int? = nil, lineCount: Int? = nil)
     case extractColorPalette(colorCount: Int)
     case reframeVideo(aspectRatio: String, backgroundStyle: String)
     case watermarkPDF(text: String)
@@ -4256,6 +4347,9 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
     case createCircularAvatar(size: Int)
     case convertStructuredData(targetFormat: String)
+    case analyzeStructuredData(groupByColumn: String?, valueColumn: String?)
+    case replaceTextInDocument(find: String, replaceWith: String, caseSensitive: Bool)
+    case shiftSubtitleTiming(offsetSeconds: Double)
     case createPolaroidFrame(caption: String?)
     case convertImageToBase64DataURI
     case changeAudioSpeed(speedMultiplier: Double)
@@ -4445,6 +4539,9 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
         case .createCircularAvatar: String(localized: "Creating circular avatar PNG…")
         case .convertStructuredData: String(localized: "Converting structured data…")
+        case .analyzeStructuredData: String(localized: "Analyzing dataset statistics…")
+        case .replaceTextInDocument: String(localized: "Replacing text across document…")
+        case .shiftSubtitleTiming: String(localized: "Shifting subtitle timestamps…")
         case .createPolaroidFrame: String(localized: "Framing Polaroid print card…")
         case .convertImageToBase64DataURI: String(localized: "Encoding image as Base64 Data URI…")
         case .changeAudioSpeed: String(localized: "Adjusting audio playback speed…")
@@ -4538,6 +4635,31 @@ nonisolated enum StudioResolvedAction: Sendable {
 /// Lightweight deterministic fallback router used only when Apple Intelligence
 /// (`FoundationModels`) is unavailable or the autonomous tool-calling session cannot run.
 enum StudioNaturalLanguageRouter {
+    /// Deterministic fallback for simple file-free creation prompts (QR code, barcode)
+    /// when Apple Intelligence (`FoundationModels`) is unavailable on the device.
+    nonisolated static func routeFileFreeFallback(prompt: String) -> StudioResolvedAction? {
+        let lower = prompt.lowercased()
+        let urlRegex = try? NSRegularExpression(pattern: #"https?://[^\s"']+"#, options: .caseInsensitive)
+        let nsPrompt = prompt as NSString
+        let detectedURL: String? = urlRegex?
+            .firstMatch(in: prompt, range: NSRange(location: 0, length: nsPrompt.length))
+            .map { nsPrompt.substring(with: $0.range) }
+
+        if lower.contains("qr") || lower.contains("큐알") {
+            let payload = detectedURL ?? extractQuotedText(in: prompt)
+            if let payload, !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return .generateQRCode(content: payload)
+            }
+        }
+        if lower.contains("barcode") || lower.contains("바코드") {
+            let payload = extractQuotedText(in: prompt) ?? detectedURL
+            if let payload, !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return .generateBarcode(content: payload, symbology: "code128")
+            }
+        }
+        return nil
+    }
+
     nonisolated static func routePipeline(
         prompt: String,
         fileCount: Int,
@@ -4615,7 +4737,7 @@ enum StudioNaturalLanguageRouter {
                 return .extractPDFPages(startPage: nil, endPage: nil, splitIndividually: true)
             }
             if lower.contains("text") || lower.contains("텍스트") || lower.contains("글자") || lower.contains("ocr") || lower.contains("extract") {
-                return .extractPDFText
+                return .extractPDFText()
             }
             if lower.contains("compress") || lower.contains("shrink") || lower.contains("smaller") || lower.contains("압축") || lower.contains("용량") {
                 return .compressPDF

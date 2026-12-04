@@ -1414,10 +1414,25 @@
     "An image, screenshot, or video file to read text from." : {
 
     },
+    "analyze" : {
+
+    },
+    "Analyze ${inputFile} with Studio" : {
+
+    },
     "Analyze and summarize key insights from this data" : {
 
     },
+    "Analyze CSV or JSON Data with Studio" : {
+
+    },
     "Analyzed visual scenes in %lld image(s) using on-device Vision." : {
+
+    },
+    "Analyzed with Apple Intelligence." : {
+
+    },
+    "Analyzing dataset statistics…" : {
 
     },
     "Analyzing image scene with Vision…" : {
@@ -2572,6 +2587,9 @@
           }
         }
       }
+    },
+    "average" : {
+
     },
     "AVFoundation cannot open this source and ffmpeg was not found." : {
       "localizations" : {
@@ -4669,7 +4687,13 @@
     "Compute SHA-256 checksum for this archive" : {
 
     },
+    "Computed exact statistics for %@." : {
+
+    },
     "Computed SHA-256 checksums for %lld file(s)." : {
+
+    },
+    "Computes exact statistics (sum, mean, median, min, max, duplicates, and group-by aggregations) on a CSV, TSV, or JSON file and summarizes key insights with Apple Intelligence." : {
 
     },
     "Computing SHA-256 checksums…" : {
@@ -7550,10 +7574,19 @@
     "Dark Mode PDF" : {
 
     },
+    "data" : {
+
+    },
+    "Data Analysis" : {
+
+    },
     "Data Chart" : {
 
     },
     "Data Convert" : {
+
+    },
+    "Data File (.csv / .tsv / .json)" : {
 
     },
     "deck" : {
@@ -9762,6 +9795,9 @@
     "Files to load into the live Studio workspace." : {
 
     },
+    "Find & Replace" : {
+
+    },
     "finder" : {
 
     },
@@ -10066,6 +10102,9 @@
 
     },
     "gb" : {
+
+    },
+    "Generate Chart PNG" : {
 
     },
     "Generate SRT Subtitles" : {
@@ -11546,6 +11585,9 @@
     "jpg" : {
 
     },
+    "json" : {
+
+    },
     "keynote" : {
 
     },
@@ -11836,6 +11878,9 @@
 
     },
     "Loaded %lld file(s) into Studio and started your request." : {
+
+    },
+    "Loaded %lld file(s) into Studio, but another task is currently running." : {
 
     },
     "Loaded %lld video(s) into the Audio tab for %@ extraction." : {
@@ -12561,6 +12606,9 @@
 
     },
     "MyConverter Overview" : {
+
+    },
+    "MyConverter Studio is already running another task. Wait for it to finish or cancel it first." : {
 
     },
     "MyConverter Studio is not currently open." : {
@@ -14571,6 +14619,9 @@
     "Optional 1-based page number to stamp (defaults to the last page)." : {
 
     },
+    "Optional analysis focus (e.g. 'Sum revenue by category and render a bar chart')." : {
+
+    },
     "Optional audio bit rate in Kbps (Auto, or 64 to 320 Kbps) for lossy formats." : {
 
     },
@@ -14689,6 +14740,9 @@
 
     },
     "Optional PNG compression level (Fastest, Balanced, or Smallest File)." : {
+
+    },
+    "Optional Question or Focus" : {
 
     },
     "Optional reason or course completed for this certificate." : {
@@ -16665,6 +16719,16 @@
     "Replace the video's audio with this audio track" : {
 
     },
+    "Replaced %lld occurrence(s) across %lld file(s)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Replaced %1$lld occurrence(s) across %2$lld file(s)."
+          }
+        }
+      }
+    },
     "Replaced audio track on %@ with %@." : {
       "localizations" : {
         "en" : {
@@ -16686,6 +16750,9 @@
       }
     },
     "Replacing background with solid color…" : {
+
+    },
+    "Replacing text across document…" : {
 
     },
     "Reports the current output format, encoder, resolution, frame rate, quality, and audio settings configured in the open MyConverter window." : {
@@ -18034,6 +18101,19 @@
     "Sharpen" : {
 
     },
+    "Shifted %lld subtitle cue(s) by %@%@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shifted %1$lld subtitle cue(s) by %2$@%3$@."
+          }
+        }
+      }
+    },
+    "Shifting subtitle timestamps…" : {
+
+    },
     "shorten" : {
 
     },
@@ -19187,6 +19267,9 @@
     "Starts, cancels, or checks the live progress percentage of the active conversion inside MyConverter." : {
 
     },
+    "statistics" : {
+
+    },
     "status" : {
 
     },
@@ -19451,6 +19534,9 @@
     "Suggest Studio Workflows for Files" : {
 
     },
+    "sum" : {
+
+    },
     "summarize" : {
 
     },
@@ -19491,6 +19577,9 @@
 
     },
     "Supported Video Formats" : {
+
+    },
+    "Sync Subtitles" : {
 
     },
     "Synthesized on-device spoken voiceover audio (%@)." : {
@@ -19699,6 +19788,9 @@
           }
         }
       }
+    },
+    "The CSV, TSV, or JSON dataset file to analyze." : {
+
     },
     "The destination folder where converted files should be saved." : {
 
@@ -20774,6 +20866,9 @@
 
     },
     "True to also export the translated document as a clean paginated PDF file." : {
+
+    },
+    "True to also render a high-resolution chart PNG from the key findings." : {
 
     },
     "True to automatically extract the signature as a transparent PNG before stamping." : {
