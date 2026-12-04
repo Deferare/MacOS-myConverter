@@ -1,4 +1,5 @@
 #if os(iOS)
+import AppIntents
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -98,6 +99,40 @@ struct IOSRootView: View {
             selectedTab: $selectedTab
         )
         .focusedSceneValue(\.converterCommandActions, commandActions)
+        .onAppear {
+            ActiveConverterSessionRegistry.shared.register(
+                viewModel: viewModel,
+                selectedTab: selectedTab,
+                selectTab: { newTab in
+                    selectedTab = newTab
+                },
+                importURLs: { urls in
+                    routeIncomingMediaURLs(urls, cleanupUnretainedManagedImports: false)
+                },
+                startConversion: { kind in
+                    kind.startIOSConversionWithPreflight(in: viewModel)
+                },
+                cancelConversion: { kind in
+                    kind.cancelConversion(in: viewModel)
+                }
+            )
+        }
+        .onDisappear {
+            ActiveConverterSessionRegistry.shared.unregister(viewModel: viewModel)
+        }
+        .onChange(of: selectedTab) { _, newTab in
+            ActiveConverterSessionRegistry.shared.updateSelectedTab(newTab, for: viewModel)
+        }
+        .userActivity(
+            SiriSpotlightEntityIndexer.onscreenActivityType,
+            element: QueuedMediaFileQuery.primaryVisibleEntity(in: viewModel, selectedTab: selectedTab)
+        ) { entity, activity in
+            activity.title = entity.fileName
+            activity.appEntityIdentifier = EntityIdentifier(for: entity)
+        }
+        .onChange(of: QueuedMediaFileQuery.collectQueuedEntities(in: viewModel, filterKind: nil)) { _, _ in
+            SiriSpotlightEntityIndexer.syncActiveQueue(in: viewModel)
+        }
         .task(id: selectedTab) {
             if let kind = selectedTab.mediaKind {
                 kind.scheduleCapabilityBootstrap(in: viewModel)

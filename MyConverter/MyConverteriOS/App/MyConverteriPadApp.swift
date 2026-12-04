@@ -1,9 +1,11 @@
 #if os(iOS)
+import AppIntents
 import SwiftUI
 
 @main
 struct MyConverteriPadApp: App {
     init() {
+        MyConverterShortcuts.updateAppShortcutParameters()
         IOSContinuedConversionTaskManager.shared.registerIfNeeded()
         Task.detached(priority: .utility) {
             OutputPathUtilities.cleanupOrphanedWorkingFiles()

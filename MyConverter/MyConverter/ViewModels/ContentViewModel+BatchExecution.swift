@@ -173,6 +173,9 @@ extension ContentViewModel.MediaKind {
             }
 
             self.setProgress(1, in: viewModel)
+            if skippedEntries.count < preparedSources.count {
+                SiriIntentDonationHelper.donateCompletedConversion(for: self, in: viewModel)
+            }
             if let summary = BatchConversionSupport.skippedFilesSummary(
                 prefix: skippedSummaryPrefix,
                 entries: skippedEntries

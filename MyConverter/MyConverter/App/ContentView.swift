@@ -5,6 +5,7 @@
 //  Created by JiHoon K on 2/14/26.
 //
 
+import AppIntents
 import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -89,9 +90,26 @@ struct ContentView: View {
                 MyConverterAppDelegate.registerWindow(viewModel: viewModel) { urls in
                     routeIncomingMediaURLs(urls)
                 }
+                ActiveConverterSessionRegistry.shared.register(
+                    viewModel: viewModel,
+                    selectedTab: selectedTab,
+                    selectTab: { newTab in
+                        selectedTab = newTab
+                    },
+                    importURLs: { urls in
+                        routeIncomingMediaURLs(urls)
+                    },
+                    startConversion: { kind in
+                        handleStartConversionClick(for: kind)
+                    },
+                    cancelConversion: { kind in
+                        kind.cancelConversion(in: viewModel)
+                    }
+                )
             }
             .onDisappear {
                 MyConverterAppDelegate.unregisterWindow(viewModel: viewModel)
+                ActiveConverterSessionRegistry.shared.unregister(viewModel: viewModel)
             }
             .task {
                 guard !hasTriggeredInitialTabReaction else { return }
@@ -101,9 +119,20 @@ struct ContentView: View {
                 tabActivationToken += 1
             }
             .onChange(of: selectedTab) { _, newTab in
+                ActiveConverterSessionRegistry.shared.updateSelectedTab(newTab, for: viewModel)
                 if newTab.mediaKind != nil {
                     tabActivationToken += 1
                 }
+            }
+            .userActivity(
+                SiriSpotlightEntityIndexer.onscreenActivityType,
+                element: QueuedMediaFileQuery.primaryVisibleEntity(in: viewModel, selectedTab: selectedTab)
+            ) { entity, activity in
+                activity.title = entity.fileName
+                activity.appEntityIdentifier = EntityIdentifier(for: entity)
+            }
+            .onChange(of: QueuedMediaFileQuery.collectQueuedEntities(in: viewModel, filterKind: nil)) { _, _ in
+                SiriSpotlightEntityIndexer.syncActiveQueue(in: viewModel)
             }
             .task(id: selectedTab) {
                 if let kind = selectedTab.mediaKind {

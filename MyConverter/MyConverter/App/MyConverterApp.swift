@@ -5,6 +5,7 @@
 //  Created by JiHoon K on 2/14/26.
 //
 
+import AppIntents
 import AppKit
 import SwiftUI
 
@@ -126,6 +127,7 @@ struct MyConverterApp: App {
     @NSApplicationDelegateAdaptor(MyConverterAppDelegate.self) private var appDelegate
 
     init() {
+        MyConverterShortcuts.updateAppShortcutParameters()
         Task.detached(priority: .utility) {
             OutputPathUtilities.cleanupOrphanedWorkingFiles()
         }
