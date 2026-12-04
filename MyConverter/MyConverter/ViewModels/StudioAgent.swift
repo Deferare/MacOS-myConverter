@@ -25,35 +25,152 @@ nonisolated struct StudioAgentTurnMemory: Sendable {
 /// meeting notes, Q&A, captioning, and saving as Markdown/Text/ZIP).
 actor StudioAgentContext {
     private(set) var currentFiles: [IntentFile]
+    private let initialFiles: [IntentFile]
+    private let previousOutputFiles: [IntentFile]
     let originalPrompt: String
     private(set) var steps: [StudioExecutionResult] = []
     private(set) var stepTrace: [StudioLiveStep] = []
+    private(set) var branchCollectedOutputs: [StudioOutputFile] = []
+    private(set) var didSwitchFileBranch: Bool = false
+    private(set) var customFFmpegFailureCount: Int = 0
+    private(set) var recoverableToolFailureCount: Int = 0
     private let startedAt = Date()
     private let onProgress: @Sendable (String) -> Void
     private let onStepCompleted: @Sendable (StudioLiveStep) -> Void
 
     init(
         initialFiles: [IntentFile],
+        previousOutputFiles: [IntentFile] = [],
+        usePreviousOutputsInitially: Bool = false,
         originalPrompt: String,
         onProgress: @escaping @Sendable (String) -> Void,
         onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in }
     ) {
-        self.currentFiles = initialFiles
+        self.initialFiles = initialFiles
+        self.previousOutputFiles = previousOutputFiles
+        self.currentFiles = (usePreviousOutputsInitially && !previousOutputFiles.isEmpty) ? previousOutputFiles : initialFiles
         self.originalPrompt = originalPrompt
         self.onProgress = onProgress
         self.onStepCompleted = onStepCompleted
     }
 
-    func executeAction(_ action: StudioResolvedAction) async throws -> String {
+    /// Codex-style workspace file selector: focuses on specific files by name or 1-based index,
+    /// reorders files, restores all original files, or switches to previous turn outputs.
+    func manageWorkspaceFiles(
+        operation: String,
+        filenames: [String]?,
+        indices: [Int]?
+    ) -> String {
+        // Snapshot the current branch's latest outputs before switching to a new file subset
+        if let latestWithFiles = steps.last(where: { !$0.outputFiles.isEmpty }) {
+            var seen = Set(branchCollectedOutputs.map { $0.url.standardizedFileURL })
+            for out in latestWithFiles.outputFiles {
+                if seen.insert(out.url.standardizedFileURL).inserted {
+                    branchCollectedOutputs.append(out)
+                }
+            }
+            didSwitchFileBranch = true
+        }
+
+        let op = operation.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pool = initialFiles.isEmpty ? currentFiles : initialFiles
+
+        switch op {
+        case "selectByNames":
+            let queries = (filenames ?? [])
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                .filter { !$0.isEmpty }
+            var matched: [IntentFile] = []
+            var seen = Set<String>()
+            for q in queries {
+                if let exact = pool.first(where: { $0.filename.lowercased() == q })
+                    ?? pool.first(where: { $0.filename.lowercased().contains(q) })
+                    ?? currentFiles.first(where: { $0.filename.lowercased().contains(q) }) {
+                    let key = exact.fileURL?.standardizedFileURL.path(percentEncoded: false) ?? exact.filename
+                    if seen.insert(key).inserted {
+                        matched.append(exact)
+                    }
+                }
+            }
+            guard !matched.isEmpty else {
+                let available = pool.map(\.filename).joined(separator: ", ")
+                return "No files matched \(queries). Available files: \(available)"
+            }
+            currentFiles = matched
+        case "selectByIndices":
+            let picks = (indices ?? []).compactMap { idx -> IntentFile? in
+                let zero = idx - 1
+                guard zero >= 0 && zero < pool.count else { return nil }
+                return pool[zero]
+            }
+            guard !picks.isEmpty else {
+                return "Invalid 1-based file indices. Valid range is 1...\(pool.count)."
+            }
+            currentFiles = picks
+        case "usePreviousOutputs":
+            guard !previousOutputFiles.isEmpty else {
+                return "No previous turn output files are available; keeping current files."
+            }
+            currentFiles = previousOutputFiles
+        default: // restoreOriginalFiles
+            if !initialFiles.isEmpty {
+                currentFiles = initialFiles
+            }
+        }
+
+        let names = currentFiles.map(\.filename).joined(separator: ", ")
+        return "Active working files (\(currentFiles.count)): \(names)"
+    }
+
+    /// Executes a custom FFmpeg pipeline with Codex-style self-healing error feedback:
+    /// up to 2 failures return concise FFmpeg diagnostics to the on-device LLM so it can
+    /// fix filter syntax, codec, or parameters and retry automatically.
+    func executeCustomFFmpegWithRecovery(_ request: StudioCustomFFmpegRequest) async throws -> String {
+        do {
+            return try await executeAction(.runCustomFFmpeg(request: request), allowGeneralRecovery: false)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as ConversionError {
+            if case let .ffmpegFailed(_, detail) = error, customFFmpegFailureCount < 2 {
+                customFFmpegFailureCount += 1
+                let clipped = detail
+                    .split(whereSeparator: \.isNewline)
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+                    .suffix(2)
+                    .joined(separator: " | ")
+                let reason = clipped.isEmpty ? error.localizedDescription : String(clipped.prefix(220))
+                return "FFmpeg attempt \(customFFmpegFailureCount)/2 failed: \(reason). Adjust videoFilter/audioFilter syntax, codec (use h264_videotoolbox/hevc_videotoolbox/aac/libmp3lame), pixelFormat, or outputExtension and retry runCustomFFmpeg, or use a native Studio tool."
+            }
+            throw error
+        }
+    }
+
+    func executeAction(
+        _ action: StudioResolvedAction,
+        allowGeneralRecovery: Bool = true
+    ) async throws -> String {
         try Task.checkCancellation()
         onProgress(action.progressLabel)
         let stepStart = Date()
 
-        let result = try await StudioWorkspaceModel.execute(
-            action: action,
-            files: currentFiles,
-            originalPrompt: originalPrompt
-        )
+        let result: StudioExecutionResult
+        do {
+            result = try await StudioWorkspaceModel.execute(
+                action: action,
+                files: currentFiles,
+                originalPrompt: originalPrompt
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if allowGeneralRecovery && recoverableToolFailureCount < 2 {
+                recoverableToolFailureCount += 1
+                let detail = String(error.localizedDescription.prefix(220))
+                return "Tool step failed (\(recoverableToolFailureCount)/2): \(detail). Inspect the error, adjust parameters or switch to a more suitable tool (or `runCustomFFmpeg` for custom media transforms), and retry."
+            }
+            throw error
+        }
         let elapsed = max(0.05, Date().timeIntervalSince(stepStart))
         let liveStep = StudioLiveStep(
             label: result.actionLabel,
@@ -66,36 +183,54 @@ actor StudioAgentContext {
         stepTrace.append(liveStep)
         onStepCompleted(liveStep)
 
-        // Feed newly generated files forward so the next tool call in a multi-step
-        // chain operates on the transformed outputs, while preserving complementary
-        // media types (e.g., an attached audio track when only images were edited).
+        // Action-aware output chaining: feed newly generated files forward while preserving
+        // complementary media types (e.g., extractSignature keeps contract.pdf for signPDF,
+        // trimVideo keeps logo.png for overlayLogo, generateSubtitlesSRT keeps video for burnSubtitles).
         if !result.outputFiles.isEmpty {
             let nextFiles = result.outputFiles.map { out in
                 let ext = out.url.pathExtension
                 let type = UTType(filenameExtension: ext) ?? .item
                 return IntentFile(fileURL: out.url, filename: out.filename, type: type)
             }
-            let producedHasImages = nextFiles.contains { StudioWorkspaceModel.isImageFile($0) }
-            let producedHasVideos = nextFiles.contains { StudioWorkspaceModel.isVideoFile($0) }
-            let producedHasAudio = nextFiles.contains { StudioWorkspaceModel.isAudioFile($0) }
-            let producedHasPDFs = nextFiles.contains { StudioWorkspaceModel.isPDFFile($0) }
-            let producedHasArchiveOrDoc = nextFiles.contains {
-                let ext = URL(filePath: $0.filename).pathExtension.lowercased()
-                return ["zip", "md", "txt"].contains(ext)
-            }
-
-            if producedHasArchiveOrDoc {
-                // Keep generated archive/doc as primary output without discarding media if needed later
+            switch action {
+            case .createZIPArchive:
                 currentFiles = nextFiles
-            } else {
+            case .extractZIPArchive:
+                let preservedNonZIP = currentFiles.filter { !StudioWorkspaceModel.isZIPFile($0) }
+                currentFiles = nextFiles + preservedNonZIP
+            case .combineImagesToPDF, .createImageContactSheetPDF:
+                let preserved = currentFiles.filter {
+                    !StudioWorkspaceModel.isImageFile($0) && !StudioWorkspaceModel.isPDFFile($0)
+                }
+                currentFiles = nextFiles + preserved
+            case .createSlideshowVideo, .createAnimatedGIFFromImages:
+                let preserved = currentFiles.filter {
+                    !StudioWorkspaceModel.isImageFile($0) && !StudioWorkspaceModel.isVideoFile($0)
+                }
+                currentFiles = nextFiles + preserved
+            case .renderPDFToImages:
+                let preserved = currentFiles.filter {
+                    !StudioWorkspaceModel.isPDFFile($0) && !StudioWorkspaceModel.isImageFile($0)
+                }
+                currentFiles = nextFiles + preserved
+            case .generateSubtitlesSRT:
+                let preserved = currentFiles.filter { !StudioWorkspaceModel.isTextDocumentFile($0) }
+                currentFiles = nextFiles + preserved
+            default:
+                let producedHasImages = nextFiles.contains { StudioWorkspaceModel.isImageFile($0) }
+                let producedHasVideos = nextFiles.contains { StudioWorkspaceModel.isVideoFile($0) }
+                let producedHasAudio = nextFiles.contains { StudioWorkspaceModel.isAudioFile($0) }
+                let producedHasPDFs = nextFiles.contains { StudioWorkspaceModel.isPDFFile($0) }
+                let producedHasText = nextFiles.contains { StudioWorkspaceModel.isTextDocumentFile($0) }
+                let producedHasZIP = nextFiles.contains { StudioWorkspaceModel.isZIPFile($0) }
+
                 let preservedComplementary = currentFiles.filter { existing in
                     if producedHasImages && StudioWorkspaceModel.isImageFile(existing) { return false }
                     if producedHasVideos && StudioWorkspaceModel.isVideoFile(existing) { return false }
                     if producedHasAudio && StudioWorkspaceModel.isAudioFile(existing) { return false }
                     if producedHasPDFs && StudioWorkspaceModel.isPDFFile(existing) { return false }
-                    if producedHasPDFs && StudioWorkspaceModel.isImageFile(existing) { return false }
-                    if producedHasVideos && StudioWorkspaceModel.isImageFile(existing) { return false }
-                    if producedHasImages && StudioWorkspaceModel.isPDFFile(existing) { return false }
+                    if producedHasText && StudioWorkspaceModel.isTextDocumentFile(existing) { return false }
+                    if producedHasZIP && StudioWorkspaceModel.isZIPFile(existing) { return false }
                     return true
                 }
                 currentFiles = nextFiles + preservedComplementary
@@ -198,8 +333,22 @@ actor StudioAgentContext {
             combinedText = allTextOutputs.isEmpty ? nil : allTextOutputs.joined(separator: "\n\n")
         }
 
-        // Prefer the latest step that produced files (even if followed by an inspect or summary step).
-        let finalFiles = steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? []
+        // Prefer the latest step that produced files, or merge all branch deliverables when
+        // manageWorkspaceFiles branched across multiple distinct file subsets.
+        let latestStepFiles = steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? []
+        let finalFiles: [StudioOutputFile]
+        if didSwitchFileBranch && !branchCollectedOutputs.isEmpty {
+            var merged = branchCollectedOutputs
+            var seen = Set(merged.map { $0.url.standardizedFileURL })
+            for out in latestStepFiles {
+                if seen.insert(out.url.standardizedFileURL).inserted {
+                    merged.append(out)
+                }
+            }
+            finalFiles = merged
+        } else {
+            finalFiles = latestStepFiles
+        }
         let stepNames = steps.map(\.actionLabel)
 
         let actionLabel: String
@@ -213,8 +362,9 @@ actor StudioAgentContext {
 
         let cleanAgentSummary = agentSummary?
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        let isRawJSONSummary = cleanAgentSummary.map { $0.hasPrefix("{") || $0.hasPrefix("[") } ?? false
         let resolvedSummary: String
-        if let cleanAgentSummary, !cleanAgentSummary.isEmpty, cleanAgentSummary.count <= 240 {
+        if let cleanAgentSummary, !cleanAgentSummary.isEmpty, !isRawJSONSummary, cleanAgentSummary.count <= 240 {
             resolvedSummary = cleanAgentSummary
         } else if steps.count > 1 {
             resolvedSummary = steps.map(\.summary).joined(separator: " ")
@@ -238,10 +388,60 @@ actor StudioAgentContext {
 
 // MARK: - Studio Autonomous Agent Runner (FoundationModels Tool-Calling)
 
+#if canImport(FoundationModels)
+private nonisolated enum StudioToolDomain: String, CaseIterable, Hashable, Sendable {
+    case imageEdit
+    case imageCompose
+    case videoEdit
+    case videoVisuals
+    case audioEdit
+    case speechAndOCR
+    case pdf
+    case textData
+    case creativeDocs
+    case visualDesign
+    case archiveAndFiles
+    case inspectAndConvert
+    case customFFmpeg
+    case textOutput
+}
+
+@Generable(description: "Compact routing plan selecting the 1-3 Studio tool domains needed for a user request.")
+private struct GenerableStudioCapabilityPlan {
+    @Guide(description: "Primary tool domain needed.", .anyOf([
+        "imageEdit", "imageCompose", "videoEdit", "videoVisuals", "audioEdit",
+        "speechAndOCR", "pdf", "textData", "creativeDocs", "visualDesign",
+        "archiveAndFiles", "inspectAndConvert", "customFFmpeg", "textOutput"
+    ]))
+    var primaryDomain: String
+
+    @Guide(description: "Optional second tool domain for multi-step workflows.", .anyOf([
+        "imageEdit", "imageCompose", "videoEdit", "videoVisuals", "audioEdit",
+        "speechAndOCR", "pdf", "textData", "creativeDocs", "visualDesign",
+        "archiveAndFiles", "inspectAndConvert", "customFFmpeg", "textOutput"
+    ]))
+    var secondaryDomain: String?
+
+    @Guide(description: "Optional third tool domain if chaining 3+ steps.", .anyOf([
+        "imageEdit", "imageCompose", "videoEdit", "videoVisuals", "audioEdit",
+        "speechAndOCR", "pdf", "textData", "creativeDocs", "visualDesign",
+        "archiveAndFiles", "inspectAndConvert", "customFFmpeg", "textOutput"
+    ]))
+    var tertiaryDomain: String?
+
+    @Guide(description: "True only if the user explicitly refers to the previous turn's generated output file(s) instead of the original attached files.")
+    var usePreviousOutputs: Bool
+
+    @Guide(description: "Very short 1-line plan (under 15 words).")
+    var briefPlan: String
+}
+#endif
+
 enum StudioAgentRunner {
-    /// Runs the on-device `FoundationModels` autonomous tool-calling agent.
-    /// Returns `nil` only if Apple Intelligence is unavailable or the session fails
-    /// without invoking any tool — allowing a minimal safety fallback on unsupported devices.
+    /// Runs the two-stage Codex-grade on-device `FoundationModels` autonomous agent:
+    /// Stage 1 classifies needed capability domains and probes deep file metadata/schema,
+    /// then Stage 2 runs a focused `LanguageModelSession` capped to <= 8 tools so it stays
+    /// fast and well inside Apple's 4,096-token on-device context window.
     nonisolated static func run(
         prompt: String,
         files: [IntentFile],
@@ -251,6 +451,7 @@ enum StudioAgentRunner {
         hasPDFs: Bool,
         hasTextDocuments: Bool = false,
         recentTurns: [StudioAgentTurnMemory] = [],
+        previousOutputFiles: [IntentFile] = [],
         onProgress: @escaping @Sendable (String) -> Void,
         onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in }
     ) async throws -> StudioExecutionResult? {
@@ -259,60 +460,111 @@ enum StudioAgentRunner {
             return nil
         }
 
+        onProgress(String(localized: "Planning workflow with Apple Intelligence…"))
+
+        // Stage 1: Lightweight structured domain planner + deterministic hints
+        let plan = await planCapabilities(
+            prompt: prompt,
+            files: files,
+            hasVideos: hasVideos,
+            hasImages: hasImages,
+            hasAudio: hasAudio,
+            hasPDFs: hasPDFs,
+            hasTextDocuments: hasTextDocuments,
+            recentTurns: recentTurns,
+            previousOutputFiles: previousOutputFiles
+        )
+        try Task.checkCancellation()
+
+        let wantsPreviousOutputs = !previousOutputFiles.isEmpty
+            && (plan?.usePreviousOutputs == true || referencesPreviousOutput(in: prompt))
+        let workingFiles = wantsPreviousOutputs ? previousOutputFiles : files
+
+        let effVideos = wantsPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isVideoFile($0) } : hasVideos
+        let effImages = wantsPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isImageFile($0) } : hasImages
+        let effAudio = wantsPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isAudioFile($0) } : hasAudio
+        let effPDFs = wantsPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isPDFFile($0) } : hasPDFs
+        let effTextDocs = wantsPreviousOutputs ? workingFiles.contains { StudioWorkspaceModel.isTextDocumentFile($0) } : hasTextDocuments
+        let effZIPs = workingFiles.contains { StudioWorkspaceModel.isZIPFile($0) }
+
+        // Deep parallel file metadata/schema probe (dimensions, duration, FPS, codecs, HDR, PDF pages, CSV/JSON headers)
+        let richFileContext = await StudioFileContextProber.buildRichContext(for: workingFiles)
+        try Task.checkCancellation()
+
+        var selectedDomains = deterministicDomainHints(
+            prompt: prompt,
+            fileCount: workingFiles.count,
+            hasVideos: effVideos,
+            hasImages: effImages,
+            hasAudio: effAudio,
+            hasPDFs: effPDFs,
+            hasTextDocuments: effTextDocs,
+            hasZIPs: effZIPs
+        )
+        if let plan {
+            for raw in [plan.primaryDomain, plan.secondaryDomain, plan.tertiaryDomain].compactMap({ $0 }) {
+                if let domain = StudioToolDomain(rawValue: raw) {
+                    selectedDomains.insert(domain)
+                }
+            }
+        }
+
         let context = StudioAgentContext(
             initialFiles: files,
+            previousOutputFiles: previousOutputFiles,
+            usePreviousOutputsInitially: wantsPreviousOutputs,
             originalPrompt: prompt,
             onProgress: onProgress,
             onStepCompleted: onStepCompleted
         )
 
         let tools = selectTools(
+            for: selectedDomains,
+            prompt: prompt,
             context: context,
-            fileCount: files.count,
-            hasVideos: hasVideos,
-            hasImages: hasImages,
-            hasAudio: hasAudio,
-            hasPDFs: hasPDFs,
-            hasTextDocuments: hasTextDocuments
+            fileCount: workingFiles.count,
+            hasVideos: effVideos,
+            hasImages: effImages,
+            hasAudio: effAudio,
+            hasPDFs: effPDFs,
+            hasTextDocuments: effTextDocs,
+            hasZIPs: effZIPs,
+            maxTools: 8
         )
 
-        let fileSummary = files.prefix(6).map { file -> String in
-            if let url = file.fileURL,
-               let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-               size > 0 {
-                let formatted = ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
-                return "\(file.filename) (\(formatted))"
-            }
-            return file.filename
-        }.joined(separator: ", ")
         let memoryBlock: String
         if recentTurns.isEmpty {
             memoryBlock = ""
         } else {
             let lines = recentTurns.suffix(2).map { turn -> String in
-                var line = "- Previous request: \"\(turn.userPrompt)\" -> \(turn.actionLabel): \(turn.summary)"
+                var line = "- Previous: \"\(turn.userPrompt)\" -> \(turn.actionLabel): \(turn.summary)"
                 if !turn.outputFilenames.isEmpty {
-                    line += " [files: \(turn.outputFilenames.prefix(3).joined(separator: ", "))]"
+                    line += " [outputs: \(turn.outputFilenames.prefix(3).joined(separator: ", "))]"
                 }
                 if let snippet = turn.textSnippet, !snippet.isEmpty {
-                    line += "\n  Previous text snippet: \(snippet)"
+                    let clipped = snippet.count > 800 ? String(snippet.prefix(800)) + "…" : snippet
+                    line += "\n  Text: \(clipped)"
                 }
                 return line
             }
-            memoryBlock = "\nRecent workspace context:\n" + lines.joined(separator: "\n") + "\n"
+            memoryBlock = "\nRecent turns:\n" + lines.joined(separator: "\n") + "\n"
         }
 
+        let planHint = plan.map { "\nPlan hint: \($0.briefPlan)" } ?? ""
+        let sourceNote = wantsPreviousOutputs ? " (operating on previous turn's output files)" : ""
+
         let instructions = """
-        You are the autonomous Apple Intelligence agent inside MyConverter Studio.
-        Attached files (\(files.count)): \(fileSummary)
-        Media flags: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs).\(memoryBlock)
+        You are the autonomous Apple Intelligence agent in MyConverter Studio.
+        Workspace files (\(workingFiles.count))\(sourceNote):
+        \(richFileContext)\(planHint)\(memoryBlock)
 
         Rules:
-        1. ALWAYS use the provided tools to fulfill the user's request — never pretend to process files without calling a tool.
-        2. Freely chain multiple tools in order whenever a request needs more than one step (e.g., remove background -> black & white -> combine into PDF; or PDF to PNG -> bundle as ZIP; or extract PDF/OCR/speech text -> reason over it -> deliverTextResult).
-        3. For language intelligence tasks on attached files (summarize, translate, meeting notes, action items, rewrite, captions, or Q&A): first extract the text with `processPDF(extractPDFText)` or `extractTextOrSpeech`, then write the polished result in the user's requested language via `deliverTextResult` (set `saveAsFile=true` if the user wants a file saved).
-        4. For follow-up questions about previous text already shown in Recent workspace context, you may directly call `deliverTextResult`.
-        5. After all tool calls complete, reply with one crisp sentence in the same language as the user's prompt.
+        1. ALWAYS call the provided tools to fulfill the request — never claim files were processed without calling a tool.
+        2. Chain multiple tools in order whenever needed (each tool automatically feeds its output files forward to the next tool while preserving complementary file types).
+        3. When multiple files are attached and the user targets specific files or different actions per file, use `manageWorkspaceFiles` to select, reorder, or restore files between steps.
+        4. Prefer dedicated native tools first. For custom media requests not covered by native tools (exact FPS, bitrate, resolution/scaling, sample rate, mono/stereo, custom video/audio filters, advanced formats), use `runCustomFFmpeg`. If any tool reports an error, diagnose it, adjust arguments or switch tools, and retry.
+        5. For language tasks on files (summarize, translate, meeting notes, action items, Q&A, rewrite), extract content first (`processPDF(extractPDFText)`, `extractTextOrSpeech`, or `readAttachedTextFile`), then present the result via `deliverTextResult` in the user's language.
+        6. After all tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
         """
 
         let session = LanguageModelSession(
@@ -331,10 +583,8 @@ enum StudioAgentRunner {
                 return built
             }
 
-            // If the model answered directly in text without invoking a tool (e.g. a file-free
-            // question, brainstorming, or follow-up Q&A on recent context), surface its answer cleanly.
             let directText = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !directText.isEmpty && (files.isEmpty || !recentTurns.isEmpty) {
+            if !directText.isEmpty && (workingFiles.isEmpty || !recentTurns.isEmpty) {
                 return StudioExecutionResult(
                     summary: String(localized: "Answered with Apple Intelligence."),
                     actionLabel: String(localized: "Apple Intelligence"),
@@ -350,22 +600,73 @@ enum StudioAgentRunner {
             throw CancellationError()
         } catch {
             if let partial = await context.buildFinalResult(agentSummary: nil) {
+                // If the session overflowed context right after a raw text extraction step
+                // (e.g. long PDF/OCR/transcript) before deliverTextResult could run,
+                // synthesize the answer in a clean 0-tool Apple Intelligence session!
+                if partial.outputFiles.isEmpty,
+                   let rawExtracted = partial.textOutput,
+                   !rawExtracted.isEmpty,
+                   partial.systemImage != "sparkles" {
+                    let clipped = rawExtracted.count > 4_200
+                        ? String(rawExtracted.prefix(4_200)) + "\n…[truncated]"
+                        : rawExtracted
+                    let synthesisInstructions = """
+                    You are Apple Intelligence in MyConverter Studio.
+                    Fulfill the user's request directly using the extracted document content below.
+                    Reply clearly and concisely in the same language as the user's request.
+                    """
+                    let synthesisQuery = """
+                    User request: "\(prompt)"
+
+                    Extracted content:
+                    \(clipped)
+                    """
+                    let synthSession = LanguageModelSession(instructions: synthesisInstructions)
+                    if let synth = try? await synthSession.respond(
+                        to: synthesisQuery,
+                        options: GenerationOptions(samplingMode: .greedy)
+                    ) {
+                        let polished = synth.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !polished.isEmpty {
+                            let lowerPrompt = prompt.lowercased()
+                            let wantsPDF = lowerPrompt.contains("pdf") && (lowerPrompt.contains("저장") || lowerPrompt.contains("만들") || lowerPrompt.contains("save") || lowerPrompt.contains("export"))
+                            let wantsHTML = lowerPrompt.contains("html")
+                            let wantsMD = lowerPrompt.contains("markdown") || lowerPrompt.contains(".md") || lowerPrompt.contains("마크다운")
+                            let saveFile = wantsPDF || wantsHTML || wantsMD
+                            let ext = wantsPDF ? "pdf" : (wantsHTML ? "html" : "md")
+                            _ = try? await context.recordTextIntelligence(
+                                title: String(localized: "Apple Intelligence"),
+                                content: polished,
+                                saveAsFile: saveFile,
+                                fileExtension: ext
+                            )
+                            if let upgraded = await context.buildFinalResult(agentSummary: nil) {
+                                return upgraded
+                            }
+                        }
+                    }
+                }
                 return partial
             }
-            // Context-window recovery: retry once with a compact memory-free session & minimal core tools
+
+            // Targeted context-window recovery: retry once with at most 4 domain-focused tools & compact prompt
             let leanTools = selectTools(
+                for: selectedDomains,
+                prompt: prompt,
                 context: context,
-                fileCount: files.count,
-                hasVideos: hasVideos,
-                hasImages: hasImages,
-                hasAudio: hasAudio,
-                hasPDFs: hasPDFs,
-                hasTextDocuments: hasTextDocuments
-            ).prefix(6).map { $0 }
+                fileCount: workingFiles.count,
+                hasVideos: effVideos,
+                hasImages: effImages,
+                hasAudio: effAudio,
+                hasPDFs: effPDFs,
+                hasTextDocuments: effTextDocs,
+                hasZIPs: effZIPs,
+                maxTools: 4
+            )
+            let shortNames = workingFiles.prefix(4).map(\.filename).joined(separator: ", ")
             let compactInstructions = """
-            You are the autonomous Apple Intelligence agent in MyConverter Studio.
-            Attached files (\(files.count)): \(fileSummary)
-            Call the appropriate tool(s) to fulfill the user's request, then reply with one brief sentence in the user's language.
+            You are MyConverter Studio AI. Files (\(workingFiles.count)): \(shortNames).
+            Call the needed tool(s) to complete the request, then reply with one short sentence in the user's language.
             """
             let retrySession = LanguageModelSession(tools: leanTools, instructions: compactInstructions)
             if let retryResponse = try? await retrySession.respond(
@@ -394,69 +695,303 @@ enum StudioAgentRunner {
     }
 
     #if canImport(FoundationModels)
-    /// Dynamically scopes registered tools to the currently attached file types so the
-    /// on-device model stays fast and well within its context window.
+    private nonisolated static func planCapabilities(
+        prompt: String,
+        files: [IntentFile],
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasTextDocuments: Bool,
+        recentTurns: [StudioAgentTurnMemory],
+        previousOutputFiles: [IntentFile]
+    ) async -> GenerableStudioCapabilityPlan? {
+        let names = files.prefix(5).map(\.filename).joined(separator: ", ")
+        let prevNames = previousOutputFiles.prefix(3).map(\.filename).joined(separator: ", ")
+        let lastTurn = recentTurns.last.map { "Last turn: \($0.actionLabel) -> [\($0.outputFilenames.prefix(3).joined(separator: ", "))]" } ?? "None"
+
+        let instructions = """
+        Route the user's Studio request to 1-3 tool domains:
+        - imageEdit: single/batch image edits, bg removal, blur/filters/crop/resize/watermark/OCR-redact/icons/mockups/stickers
+        - imageCompose: images to PDF, collage, stitch, contact sheet, slideshow video, animated GIF from images
+        - videoEdit: trim, compress MB, speed, mute, mux audio, rotate/flip, reframe/crop 9:16, merge, split, burn subtitles, filters, fade, boomerang
+        - videoVisuals: best thumbnail, highlight clip, cover thumbnail, capture frame, storyboard
+        - audioEdit: extract/convert audio, ringtone m4r, trim/merge/crossfade, speed, normalize, trim silence, waveform
+        - speechAndOCR: OCR text, scan QR/barcodes, speech transcription, generate SRT subtitles
+        - pdf: PDF to images, merge/split/extract/rotate/watermark/compress/encrypt/decrypt/sign/dark-mode/extract text
+        - textData: read/diff/merge txt/md/srt/json/csv, strip subtitle timestamps, JSON<->CSV
+        - creativeDocs: slide deck, invoice, checklist, planner, flashcards, resume, certificate, calendar .ics, contact .vcf
+        - visualDesign: poster/intro video, QR/Wi-Fi/barcode, data chart (bar/pie/line), social carousel, timeline, comparison matrix, quote card, mind map, voiceover TTS
+        - archiveAndFiles: ZIP create/extract/inspect, batch rename
+        - inspectAndConvert: inspect metadata/compare/checksums, smart convert, presets, mixed batch
+        - customFFmpeg: custom FFmpeg filtergraph, exact FPS/bitrate/sample-rate/codec/scaling/mono/stereo/advanced transcode
+        - textOutput: summarize, translate, meeting notes, Q&A, rewrite, save MD/TXT/PDF/HTML/SRT/JSON/CSV
+        """
+        let query = """
+        Request: "\(prompt)"
+        Files (\(files.count)): \(names.isEmpty ? "none" : names)
+        Flags: video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)
+        Previous outputs: \(prevNames.isEmpty ? "none" : prevNames)
+        \(lastTurn)
+        """
+        let session = LanguageModelSession(instructions: instructions)
+        return try? await session.respond(
+            to: query,
+            generating: GenerableStudioCapabilityPlan.self,
+            options: GenerationOptions(samplingMode: .greedy)
+        ).content
+    }
+
+    private nonisolated static func referencesPreviousOutput(in prompt: String) -> Bool {
+        let lower = prompt.lowercased()
+        let tokens = [
+            "방금", "이전 결과", "결과물", "만든 거", "만든거", "생성된", "출력 파일", "이거 다시", "그거 ", "그걸 ",
+            "previous output", "last output", "just created", "just made", "that output", "generated file", "now compress it", "now convert it"
+        ]
+        return tokens.contains { lower.contains($0) }
+    }
+
+    private nonisolated static func deterministicDomainHints(
+        prompt: String,
+        fileCount: Int,
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasTextDocuments: Bool,
+        hasZIPs: Bool = false
+    ) -> Set<StudioToolDomain> {
+        let lower = prompt.lowercased()
+        var domains: Set<StudioToolDomain> = []
+
+        if hasZIPs {
+            domains.insert(.archiveAndFiles)
+        }
+
+        if lower.contains("ffmpeg") || lower.contains("fps") || lower.contains("bitrate") || lower.contains("비트레이트")
+            || lower.contains("kbps") || lower.contains("khz") || lower.contains("48000") || lower.contains("44100")
+            || lower.contains("헤르츠") || lower.contains("코덱") || lower.contains("codec") || lower.contains("scale=")
+            || lower.contains("필터그래프") || lower.contains("mono") || lower.contains("모노") || lower.contains("스테레오")
+            || lower.contains("vp9") || lower.contains("prores") || lower.contains("webm") || lower.contains("opus") {
+            domains.insert(.customFFmpeg)
+        }
+        if lower.contains("요약") || lower.contains("번역") || lower.contains("정리") || lower.contains("회의록")
+            || lower.contains("summar") || lower.contains("translat") || lower.contains("meeting") || lower.contains("rewrite")
+            || lower.contains("caption") || lower.contains("캡션") || lower.contains("해시태그") || lower.contains("질문") || lower.contains("markdown") || lower.contains("html") {
+            domains.insert(.textOutput)
+            if hasPDFs { domains.insert(.pdf) }
+            if hasTextDocuments { domains.insert(.textData) }
+            if hasAudio || hasVideos || hasImages { domains.insert(.speechAndOCR) }
+        }
+        if lower.contains("zip") || lower.contains("압축파일") || lower.contains("압축 풀") || lower.contains("묶어") || lower.contains("rename") || lower.contains("이름 변경") || lower.contains("일괄 이름") {
+            domains.insert(.archiveAndFiles)
+        }
+        if lower.contains("qr") || lower.contains("바코드") || lower.contains("barcode") || lower.contains("포스터") || lower.contains("poster")
+            || lower.contains("차트") || lower.contains("chart") || lower.contains("그래프") || lower.contains("인포그래픽")
+            || lower.contains("타임라인") || lower.contains("timeline") || lower.contains("마인드맵") || lower.contains("mind map")
+            || lower.contains("카드뉴스") || lower.contains("carousel") || lower.contains("명언") || lower.contains("quote")
+            || lower.contains("비교표") || lower.contains("matrix") || lower.contains("음성 합성") || lower.contains("tts") || lower.contains("나레이션") || lower.contains("voiceover") {
+            domains.insert(.visualDesign)
+            if hasPDFs { domains.insert(.pdf) }
+            if hasTextDocuments { domains.insert(.textData) }
+            if hasImages || hasVideos || hasAudio { domains.insert(.speechAndOCR) }
+        }
+        if lower.contains("슬라이드") || lower.contains("slide") || lower.contains("발표") || lower.contains("견적") || lower.contains("invoice")
+            || lower.contains("체크리스트") || lower.contains("checklist") || lower.contains("플래너") || lower.contains("planner")
+            || lower.contains("플래시카드") || lower.contains("flashcard") || lower.contains("이력서") || lower.contains("resume")
+            || lower.contains("수료증") || lower.contains("상장") || lower.contains("certificate") || lower.contains("캘린더") || lower.contains("일정") || lower.contains("ics")
+            || lower.contains("명함") || lower.contains("연락처") || lower.contains("vcard") || lower.contains("vcf") {
+            domains.insert(.creativeDocs)
+            if hasPDFs { domains.insert(.pdf) }
+            if hasTextDocuments { domains.insert(.textData) }
+            if hasImages || hasVideos || hasAudio { domains.insert(.speechAndOCR) }
+        }
+        if lower.contains("서명") || lower.contains("sign") || lower.contains("암호") || lower.contains("비밀번호") || lower.contains("encrypt") || lower.contains("decrypt") || lower.contains("잠금") {
+            if hasPDFs { domains.insert(.pdf) }
+            if hasImages { domains.insert(.imageEdit) }
+        }
+        if lower.contains("배경") || lower.contains("누끼") || lower.contains("모자이크") || lower.contains("얼굴") || lower.contains("blur") || lower.contains("워터마크") || lower.contains("watermark") {
+            if hasImages { domains.insert(.imageEdit) }
+            if hasPDFs { domains.insert(.pdf) }
+            if hasVideos { domains.insert(.videoEdit) }
+        }
+        if lower.contains("자막") || lower.contains("srt") || lower.contains("ocr") || lower.contains("전사") || lower.contains("받아쓰") || lower.contains("transcrib") || lower.contains("글자") {
+            domains.insert(.speechAndOCR)
+        }
+        if lower.contains("썸네일") || lower.contains("thumbnail") || lower.contains("하이라이트") || lower.contains("highlight") || lower.contains("스토리보드") || lower.contains("storyboard") || lower.contains("프레임") {
+            if hasVideos { domains.insert(.videoVisuals) }
+        }
+        if lower.contains("콜라주") || lower.contains("collage") || lower.contains("슬라이드쇼") || lower.contains("slideshow") || lower.contains("이어붙") || lower.contains("stitch") || (hasImages && lower.contains("pdf")) {
+            domains.insert(.imageCompose)
+        }
+        if lower.contains("분석") || lower.contains("비교") || lower.contains("체크섬") || lower.contains("sha") || lower.contains("inspect") || lower.contains("호환") || lower.contains("변환") || lower.contains("convert") {
+            domains.insert(.inspectAndConvert)
+        }
+
+        if domains.isEmpty {
+            if hasVideos { domains.insert(.videoEdit) }
+            if hasImages { domains.insert(.imageEdit) }
+            if hasAudio { domains.insert(.audioEdit) }
+            if hasPDFs { domains.insert(.pdf) }
+            if hasTextDocuments { domains.insert(.textData) }
+            if hasZIPs { domains.insert(.archiveAndFiles) }
+            if fileCount == 0 { domains.insert(.textOutput) }
+        }
+        return domains
+    }
+
+    /// Builds a focused, token-budgeted tool list (capped to `maxTools`) for Stage 2 execution
+    /// so Apple's on-device 4,096-token context window never overflows.
     private nonisolated static func selectTools(
+        for domains: Set<StudioToolDomain>,
+        prompt: String,
         context: StudioAgentContext,
         fileCount: Int,
         hasVideos: Bool,
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
-        hasTextDocuments: Bool
+        hasTextDocuments: Bool,
+        hasZIPs: Bool = false,
+        maxTools: Int = 8
     ) -> [any Tool] {
         var tools: [any Tool] = []
+        var seenNames = Set<String>()
+        let lower = prompt.lowercased()
 
-        if hasImages {
-            tools.append(StudioImageEditTool(context: context))
-        }
-        if hasImages || hasPDFs {
-            tools.append(StudioImageComposeTool(context: context))
-        }
-        if hasVideos {
-            tools.append(StudioVideoEditTool(context: context))
-            tools.append(StudioVideoVisualTool(context: context))
-        }
-        if hasAudio || hasVideos {
-            tools.append(StudioAudioEditTool(context: context))
-        }
-        if hasImages || hasVideos || hasAudio {
-            tools.append(StudioSpeechAndOCRTool(context: context))
-        }
-        if hasPDFs {
-            tools.append(StudioPDFDocumentTool(context: context))
-        }
-        if hasTextDocuments {
-            tools.append(StudioTextFileReadTool(context: context))
-        }
-        if fileCount >= 1 {
-            tools.append(StudioArchiveTool(context: context))
+        func appendTool(_ tool: any Tool) {
+            guard tools.count < maxTools, !seenNames.contains(tool.name) else { return }
+            seenNames.insert(tool.name)
+            tools.append(tool)
         }
 
-        // Always available: AI text intelligence output (Markdown/TXT/PDF), voiceover TTS, data chart renderer,
-        // poster card creator, QR generator, and (when files are attached) batch rename, inspection, and conversion.
-        tools.append(StudioTextIntelligenceTool(context: context))
-        tools.append(StudioVoiceoverTTSTool(context: context))
-        tools.append(StudioDataChartTool(context: context))
-        tools.append(StudioPosterCreatorTool(context: context))
-        tools.append(StudioQRCodeTool(context: context))
-        tools.append(StudioCalendarEventTool(context: context))
-        tools.append(StudioContactCardTool(context: context))
-        tools.append(StudioSlideDeckTool(context: context))
-        tools.append(StudioInvoiceTool(context: context))
-        tools.append(StudioChecklistTool(context: context))
-        tools.append(StudioFlashcardsTool(context: context))
-        tools.append(StudioResumeProfileTool(context: context))
-        tools.append(StudioSocialCarouselTool(context: context))
-        tools.append(StudioCertificateTool(context: context))
-        tools.append(StudioTimelineTool(context: context))
-        tools.append(StudioComparisonMatrixTool(context: context))
-        tools.append(StudioQuoteCardTool(context: context))
-        tools.append(StudioMindMapTool(context: context))
+        // 1. Primary file-attached domain tools
+        if domains.contains(.videoEdit) && hasVideos {
+            appendTool(StudioVideoEditTool(context: context))
+        }
+        if domains.contains(.videoVisuals) && hasVideos {
+            appendTool(StudioVideoVisualTool(context: context))
+        }
+        if domains.contains(.imageEdit) && hasImages {
+            appendTool(StudioImageEditTool(context: context))
+        }
+        if domains.contains(.imageCompose) && (hasImages || hasPDFs) {
+            appendTool(StudioImageComposeTool(context: context))
+        }
+        if domains.contains(.audioEdit) && (hasAudio || hasVideos) {
+            appendTool(StudioAudioEditTool(context: context))
+        }
+        if domains.contains(.pdf) && hasPDFs {
+            appendTool(StudioPDFDocumentTool(context: context))
+        }
+        if domains.contains(.textData) && hasTextDocuments {
+            appendTool(StudioTextFileReadTool(context: context))
+        }
+        if domains.contains(.speechAndOCR) && (hasImages || hasVideos || hasAudio) {
+            appendTool(StudioSpeechAndOCRTool(context: context))
+        }
+        if domains.contains(.customFFmpeg) && fileCount > 0 && (hasVideos || hasAudio || hasImages) {
+            appendTool(StudioCustomFFmpegTool(context: context))
+        }
+
+        // 2. Targeted visual design & creative document tools (pick only matching tools to stay lean)
+        if domains.contains(.visualDesign) {
+            let beforeVisual = tools.count
+            if lower.contains("qr") || lower.contains("바코드") || lower.contains("barcode") || lower.contains("와이파이") || lower.contains("wifi") || lower.contains("링크") {
+                appendTool(StudioQRCodeTool(context: context))
+            }
+            if lower.contains("차트") || lower.contains("chart") || lower.contains("그래프") || lower.contains("파이") || lower.contains("라인") || lower.contains("시각화") {
+                appendTool(StudioDataChartTool(context: context))
+            }
+            if lower.contains("포스터") || lower.contains("poster") || lower.contains("인트로") || lower.contains("intro") || lower.contains("타이틀") || lower.contains("배너") {
+                appendTool(StudioPosterCreatorTool(context: context))
+            }
+            if lower.contains("카드뉴스") || lower.contains("carousel") || lower.contains("캐러셀") {
+                appendTool(StudioSocialCarouselTool(context: context))
+            }
+            if lower.contains("타임라인") || lower.contains("timeline") || lower.contains("로드맵") || lower.contains("roadmap") {
+                appendTool(StudioTimelineTool(context: context))
+            }
+            if lower.contains("비교표") || lower.contains("matrix") || lower.contains("비교 매트릭스") {
+                appendTool(StudioComparisonMatrixTool(context: context))
+            }
+            if lower.contains("명언") || lower.contains("quote") || lower.contains("인용") {
+                appendTool(StudioQuoteCardTool(context: context))
+            }
+            if lower.contains("마인드맵") || lower.contains("mind map") || lower.contains("mindmap") {
+                appendTool(StudioMindMapTool(context: context))
+            }
+            if lower.contains("나레이션") || lower.contains("음성 합성") || lower.contains("tts") || lower.contains("voiceover") || lower.contains("읽어") {
+                appendTool(StudioVoiceoverTTSTool(context: context))
+            }
+            if tools.count == beforeVisual {
+                appendTool(StudioPosterCreatorTool(context: context))
+                appendTool(StudioQRCodeTool(context: context))
+                appendTool(StudioDataChartTool(context: context))
+            }
+        }
+
+        if domains.contains(.creativeDocs) {
+            let beforeCreative = tools.count
+            if lower.contains("슬라이드") || lower.contains("slide") || lower.contains("발표") || lower.contains("deck") {
+                appendTool(StudioSlideDeckTool(context: context))
+            }
+            if lower.contains("견적") || lower.contains("인보이스") || lower.contains("invoice") || lower.contains("영수증") {
+                appendTool(StudioInvoiceTool(context: context))
+            }
+            if lower.contains("체크리스트") || lower.contains("checklist") || lower.contains("할 일") || lower.contains("플래너") || lower.contains("planner") || lower.contains("노트") || lower.contains("속지") {
+                appendTool(StudioChecklistTool(context: context))
+            }
+            if lower.contains("플래시카드") || lower.contains("flashcard") || lower.contains("암기") || lower.contains("퀴즈") {
+                appendTool(StudioFlashcardsTool(context: context))
+            }
+            if lower.contains("이력서") || lower.contains("resume") || lower.contains("프로필") || lower.contains("바이오") {
+                appendTool(StudioResumeProfileTool(context: context))
+            }
+            if lower.contains("수료증") || lower.contains("상장") || lower.contains("인증서") || lower.contains("certificate") {
+                appendTool(StudioCertificateTool(context: context))
+            }
+            if lower.contains("캘린더") || lower.contains("일정") || lower.contains("calendar") || lower.contains("ics") {
+                appendTool(StudioCalendarEventTool(context: context))
+            }
+            if lower.contains("명함") || lower.contains("연락처") || lower.contains("contact") || lower.contains("vcard") || lower.contains("vcf") {
+                appendTool(StudioContactCardTool(context: context))
+            }
+            if tools.count == beforeCreative {
+                appendTool(StudioSlideDeckTool(context: context))
+                appendTool(StudioChecklistTool(context: context))
+            }
+        }
+
+        if domains.contains(.archiveAndFiles) && fileCount > 0 {
+            appendTool(StudioArchiveTool(context: context))
+            appendTool(StudioBatchRenameTool(context: context))
+        }
+
+        if domains.contains(.inspectAndConvert) && fileCount > 0 {
+            appendTool(StudioMediaConvertTool(context: context))
+            appendTool(StudioMediaInspectTool(context: context))
+        }
+
+        // 3. Always ensure text delivery & universal fallbacks fit within the budget
+        if fileCount >= 2 {
+            appendTool(StudioWorkspaceFilesTool(context: context))
+        }
+        if domains.contains(.textOutput) || fileCount == 0 || tools.count < maxTools - 2 {
+            appendTool(StudioTextIntelligenceTool(context: context))
+        }
         if fileCount > 0 {
-            tools.append(StudioBatchRenameTool(context: context))
-            tools.append(StudioMediaInspectTool(context: context))
-            tools.append(StudioMediaConvertTool(context: context))
+            if hasZIPs { appendTool(StudioArchiveTool(context: context)) }
+            if hasVideos || hasAudio || hasImages {
+                appendTool(StudioCustomFFmpegTool(context: context))
+            }
+            appendTool(StudioMediaConvertTool(context: context))
+            appendTool(StudioMediaInspectTool(context: context))
+            if hasImages { appendTool(StudioImageEditTool(context: context)) }
+            if hasVideos { appendTool(StudioVideoEditTool(context: context)) }
+            if hasAudio { appendTool(StudioAudioEditTool(context: context)) }
+            if hasPDFs { appendTool(StudioPDFDocumentTool(context: context)) }
+            if hasTextDocuments { appendTool(StudioTextFileReadTool(context: context)) }
         }
 
         return tools
@@ -2015,6 +2550,111 @@ private nonisolated struct StudioMediaConvertTool: Tool {
     }
 }
 
+// 12. Universal Sandboxed Custom FFmpeg Pipeline Tool (Codex-Style Escape Hatch)
+// 10.5. Codex-Style Multi-File Workspace Selector Tool
+private nonisolated struct StudioWorkspaceFilesTool: Tool {
+    let name = "manageWorkspaceFiles"
+    let description = "Selects a subset of attached workspace files by filename or 1-based index, reorders them, restores all originally attached files, or switches to the previous turn's output files. Use when the user targets only specific files or requests different operations on different attached files."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Workspace file operation.", .anyOf([
+            "selectByNames", "selectByIndices", "restoreOriginalFiles", "usePreviousOutputs"
+        ]))
+        var operation: String
+
+        @Guide(description: "For selectByNames: exact or partial filenames in the desired order.")
+        var filenames: [String]?
+
+        @Guide(description: "For selectByIndices: 1-based file positions in the desired order (e.g. [2] for the second file).")
+        var indices: [Int]?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        await context.manageWorkspaceFiles(
+            operation: arguments.operation,
+            filenames: arguments.filenames,
+            indices: arguments.indices
+        )
+    }
+}
+
+private nonisolated struct StudioCustomFFmpegTool: Tool {
+    let name = "runCustomFFmpeg"
+    let description = "Universal LGPL-compliant FFmpeg pipeline for custom media tasks not covered by dedicated tools: exact FPS, resolution/scaling (vf='scale=1280:-2'), bitrate, sample rate, mono/stereo channels, audio filters (af='loudnorm', 'atempo=1.25'), time slicing, codec conversion (h264_videotoolbox/hevc_videotoolbox/vp9/prores/aac/libmp3lame/flac/libopus), or stripping video/audio."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Target output file extension without dot (e.g. mp4, mov, mkv, webm, gif, mp3, m4a, wav, flac, opus, png, jpg, webp).")
+        var outputExtension: String
+
+        @Guide(description: "Optional FFmpeg -vf video filtergraph (e.g. 'scale=1280:-2', 'eq=brightness=0.08:contrast=1.15', 'hflip').")
+        var videoFilter: String?
+
+        @Guide(description: "Optional FFmpeg -af audio filtergraph (e.g. 'loudnorm', 'volume=1.5', 'highpass=f=80').")
+        var audioFilter: String?
+
+        @Guide(description: "Optional video codec (h264_videotoolbox, hevc_videotoolbox, copy, libvpx-vp9, prores_ks).")
+        var videoCodec: String?
+
+        @Guide(description: "Optional audio codec (aac, libmp3lame, flac, libopus, pcm_s16le, copy).")
+        var audioCodec: String?
+
+        @Guide(description: "Optional target video bitrate in kbps (e.g. 2500, 5000).")
+        var videoBitrateKbps: Int?
+
+        @Guide(description: "Optional target audio bitrate in kbps (e.g. 128, 192, 320).")
+        var audioBitrateKbps: Int?
+
+        @Guide(description: "Optional audio sample rate in Hz (e.g. 44100, 48000, 16000).")
+        var sampleRateHz: Int?
+
+        @Guide(description: "Optional audio channel count (1 for mono, 2 for stereo).")
+        var audioChannels: Int?
+
+        @Guide(description: "Optional output frame rate (e.g. 24, 30, 60).")
+        var frameRate: Double?
+
+        @Guide(description: "Optional start offset in seconds (-ss).")
+        var startSeconds: Double?
+
+        @Guide(description: "Optional clip duration in seconds (-t).")
+        var durationSeconds: Double?
+
+        @Guide(description: "Optional pixel format (e.g. yuv420p, rgb24).")
+        var pixelFormat: String?
+
+        @Guide(description: "True to strip audio (-an).")
+        var disableAudio: Bool?
+
+        @Guide(description: "True to strip video (-vn) for audio-only export.")
+        var disableVideo: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let request = StudioCustomFFmpegRequest(
+            outputExtension: arguments.outputExtension,
+            videoFilter: arguments.videoFilter,
+            audioFilter: arguments.audioFilter,
+            videoCodec: arguments.videoCodec,
+            audioCodec: arguments.audioCodec,
+            videoBitrateKbps: arguments.videoBitrateKbps,
+            audioBitrateKbps: arguments.audioBitrateKbps,
+            sampleRateHz: arguments.sampleRateHz,
+            audioChannels: arguments.audioChannels,
+            frameRate: arguments.frameRate,
+            startSeconds: arguments.startSeconds,
+            durationSeconds: arguments.durationSeconds,
+            pixelFormat: arguments.pixelFormat,
+            disableAudio: arguments.disableAudio ?? false,
+            disableVideo: arguments.disableVideo ?? false
+        )
+        return try await context.executeCustomFFmpegWithRecovery(request)
+    }
+}
+
 // MARK: - Shared Agent Parsing Helpers
 
 private enum StudioAgentParsing {
@@ -2056,14 +2696,15 @@ extension StudioAgentRunner {
         You suggest 2 or 3 concise, immediately actionable natural-language follow-up commands for MyConverter Studio.
         Rules:
         - Write every suggestion in the EXACT same language as the user's original prompt (Korean if Korean, English if English).
-        - Keep each suggestion to one short natural sentence (under 50 characters if Korean, under 10 words if English), with no icons, bullets, or numbering.
-        - Suggest only real Studio capabilities (summarize, translate, save as Markdown/SRT, compress, watermark, blur faces, reframe 9:16, extract color palette, combine into PDF, bundle as ZIP, create slideshow/collage/QR code).
+        - Keep each suggestion to one short natural sentence (under 45 characters if Korean, under 9 words if English), with no icons, bullets, or numbering.
+        - NEVER include raw filenames or file extensions (e.g. never write "IMG_1234.heic" or "video_converted_1.mp4"). Refer naturally to "this video", "this PDF", "these photos", etc.
+        - Suggest only real Studio capabilities (summarize, translate, save as Markdown/PDF/SRT, compress, watermark, blur faces, reframe 9:16, extract color palette, combine into PDF, bundle as ZIP, create slideshow/collage/QR code).
         """
         let contextPrompt = """
         Original user request: "\(originalPrompt)"
         Completed action: \(result.actionLabel)
         Summary: \(result.summary)
-        Output files: \(fileList.isEmpty ? "none" : fileList)
+        Output file count: \(result.outputFiles.count)
         Has text output: \(hasText)
         """
         guard let response = try? await LanguageModelSession(instructions: instructions).respond(
@@ -2081,7 +2722,7 @@ extension StudioAgentRunner {
     }
 
     /// Uses on-device Apple Intelligence (`FoundationModels`) to dynamically recommend 4
-    /// tailored, creative natural-language Studio workflows for the exact files attached.
+    /// tailored, creative natural-language Studio workflows for Siri & Shortcuts.
     nonisolated static func suggestInitialPrompts(
         filenames: [String],
         hasVideos: Bool,
@@ -2092,16 +2733,16 @@ extension StudioAgentRunner {
     ) async -> [String] {
         guard !filenames.isEmpty, case .available = SystemLanguageModel.default.availability else { return [] }
         let preferredLang = Locale.preferredLanguages.first ?? "en"
-        let sampleNames = filenames.prefix(6).joined(separator: ", ")
         let instructions = """
-        You suggest 4 concise, high-value natural-language workflow commands for MyConverter Studio based on the user's attached files.
+        You suggest 4 concise, high-value natural-language workflow commands for MyConverter Studio based on the attached file types and count.
         Rules:
         - Write every suggestion in the user's preferred locale language (\(preferredLang)).
-        - Keep each suggestion to one natural sentence (under 50 characters if Korean, under 10 words if English), with NO icons, bullets, or numbering.
-        - Tailor suggestions to the exact filenames and file types attached, including smart multi-step Apple Intelligence workflows (e.g., transcribe + summarize as PDF, remove background + solid color, reframe 9:16 + compress, screenshot mockup frame, app icon set, PDF encrypt/watermark/summarize, M4R ringtone).
+        - Keep each suggestion to one crisp, single-line natural sentence (under 45 characters if Korean, under 9 words if English), with NO icons, bullets, or numbering.
+        - NEVER include raw filenames or file extensions. Refer naturally to "this video", "these photos", "this PDF", etc.
+        - Highlight high-value Studio workflows (reframe 9:16, AI highlight clip, burn subtitles, remove background, blur background, transcribe + meeting notes, slide deck, Dark Mode PDF, sign PDF, M4R ringtone, ZIP archive).
         """
         let prompt = """
-        Attached files (\(filenames.count)): \(sampleNames)
+        Attached file count: \(filenames.count)
         Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), textDocs=\(hasTextDocuments)
         """
         guard let response = try? await LanguageModelSession(instructions: instructions).respond(
@@ -2118,5 +2759,24 @@ extension StudioAgentRunner {
             .map { $0 }
     }
 }
+#else
+extension StudioAgentRunner {
+    nonisolated static func suggestFollowUpPrompts(
+        originalPrompt: String,
+        result: StudioExecutionResult
+    ) async -> [String] {
+        []
+    }
 
+    nonisolated static func suggestInitialPrompts(
+        filenames: [String],
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasTextDocuments: Bool
+    ) async -> [String] {
+        []
+    }
+}
 #endif

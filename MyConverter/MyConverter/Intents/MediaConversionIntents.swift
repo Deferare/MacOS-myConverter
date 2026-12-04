@@ -511,7 +511,8 @@ nonisolated struct MyConverterShortcuts: AppShortcutsProvider {
             phrases: [
                 "Run Studio in \(.applicationName)",
                 "Ask Studio in \(.applicationName)",
-                "Process with Studio in \(.applicationName)"
+                "Process with Studio in \(.applicationName)",
+                "Use Studio in \(.applicationName)"
             ],
             shortTitle: "Run Studio AI",
             systemImageName: "sparkles"

@@ -130,6 +130,7 @@ final class StudioWorkspaceModel {
     @ObservationIgnored private var followUpTask: Task<Void, Never>?
     @ObservationIgnored private var activeSecurityScopedURLs: [String: URL] = [:]
     @ObservationIgnored private var recentTurnMemory: [StudioAgentTurnMemory] = []
+    @ObservationIgnored private var latestOutputFiles: [IntentFile] = []
 
     isolated deinit {
         runningTask?.cancel()
@@ -149,7 +150,7 @@ final class StudioWorkspaceModel {
     }
 
     var hasAudio: Bool {
-        attachedURLs.contains { ContentViewModelSupport.isAudioInputURL($0) }
+        attachedURLs.contains { Self.isPureAudioURL($0) }
     }
 
     var videoCount: Int {
@@ -161,7 +162,7 @@ final class StudioWorkspaceModel {
     }
 
     var audioCount: Int {
-        attachedURLs.filter { ContentViewModelSupport.isAudioInputURL($0) }.count
+        attachedURLs.filter { Self.isPureAudioURL($0) }.count
     }
 
     var hasPDFs: Bool {
@@ -178,6 +179,14 @@ final class StudioWorkspaceModel {
 
     var textDocumentCount: Int {
         attachedURLs.filter { Self.isTextDocumentURL($0) }.count
+    }
+
+    var hasZIPs: Bool {
+        attachedURLs.contains { Self.isZIPURL($0) }
+    }
+
+    var zipCount: Int {
+        attachedURLs.filter { Self.isZIPURL($0) }.count
     }
 
     var canRun: Bool {
@@ -214,12 +223,10 @@ final class StudioWorkspaceModel {
         }
         errorMessage = nil
         latestResult = nil
+        latestOutputFiles.removeAll()
         showsSuggestions = !hasExecutedInSession
         SmartPresetAssistant.prewarmIfAvailable()
         StudioAgentRunner.prewarmSession()
-        if !hasExecutedInSession {
-            refreshAIInitialSuggestions()
-        }
     }
 
     func removeFile(_ url: URL) {
@@ -232,11 +239,9 @@ final class StudioWorkspaceModel {
             hasExecutedInSession = false
         }
         latestResult = nil
+        latestOutputFiles.removeAll()
         errorMessage = nil
         showsSuggestions = !hasExecutedInSession
-        if !hasExecutedInSession {
-            refreshAIInitialSuggestions()
-        }
     }
 
     func clearFiles() {
@@ -249,6 +254,7 @@ final class StudioWorkspaceModel {
         }
         activeSecurityScopedURLs.removeAll()
         recentTurnMemory.removeAll()
+        latestOutputFiles.removeAll()
         resultHistory.removeAll()
         aiInitialSuggestions.removeAll()
         aiFollowUpPrompts.removeAll()
@@ -258,6 +264,31 @@ final class StudioWorkspaceModel {
         statusMessage = nil
         hasExecutedInSession = false
         showsSuggestions = true
+        Self.pruneStaleStudioTempFiles()
+    }
+
+    /// Removes stale temporary Studio output files older than 24 hours in the background
+    /// so repeated runs never bloat temporary disk storage.
+    private nonisolated static func pruneStaleStudioTempFiles() {
+        Task.detached(priority: .background) {
+            let fm = FileManager.default
+            let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
+            let folders = ["StudioOutputs", "StudioSiriImports", "StudioSiriClipboard"]
+            for folder in folders {
+                let dir = URL.temporaryDirectory.appending(path: folder, directoryHint: .isDirectory)
+                guard let items = try? fm.contentsOfDirectory(
+                    at: dir,
+                    includingPropertiesForKeys: [.contentModificationDateKey],
+                    options: [.skipsHiddenFiles]
+                ) else { continue }
+                for item in items {
+                    if let modDate = (try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate),
+                       modDate < cutoff {
+                        try? fm.removeItem(at: item)
+                    }
+                }
+            }
+        }
     }
 
     private func refreshAIInitialSuggestions() {
@@ -344,6 +375,13 @@ final class StudioWorkspaceModel {
         if resultHistory.count > 5 {
             resultHistory.removeFirst(resultHistory.count - 5)
         }
+        if !enriched.outputFiles.isEmpty {
+            latestOutputFiles = enriched.outputFiles.map { out in
+                let ext = out.url.pathExtension
+                let type = UTType(filenameExtension: ext) ?? .item
+                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
+            }
+        }
         latestResult = enriched
         lastExecutedPrompt = prompt
         aiFollowUpPrompts = []
@@ -352,6 +390,23 @@ final class StudioWorkspaceModel {
         executionStartedAt = nil
         statusMessage = nil
         isRunning = false
+
+        // Asynchronously generate context-aware Apple Intelligence follow-up prompts
+        followUpTask?.cancel()
+        let completedID = enriched.id
+        let completedResult = enriched
+        if SmartPresetAssistant.availability == .available {
+            followUpTask = Task { [weak self] in
+                let suggested = await StudioAgentRunner.suggestFollowUpPrompts(
+                    originalPrompt: prompt,
+                    result: completedResult
+                )
+                guard !Task.isCancelled, let self, self.latestResult?.id == completedID, !suggested.isEmpty else {
+                    return
+                }
+                self.aiFollowUpPrompts = suggested
+            }
+        }
 
         // Donate to Siri / Spotlight so Apple Intelligence learns the user's Studio habits
         let donationIntent = RunStudioAgentIntent()
@@ -383,44 +438,51 @@ final class StudioWorkspaceModel {
 
     var dynamicSuggestions: [StudioSuggestionItem] {
         guard !attachedURLs.isEmpty else { return [] }
-        if !aiInitialSuggestions.isEmpty {
-            return aiInitialSuggestions
-        }
 
         let vCount = videoCount
         let iCount = imageCount
         let aCount = audioCount
-        let total = attachedURLs.count
+        let pCount = pdfCount
+        let tCount = textDocumentCount
+        let zCount = zipCount
 
-        // 1. Video + Audio mixed
-        if vCount > 0 && aCount > 0 && iCount == 0 {
+        let hasSubtitleDocs = attachedURLs.contains { ["srt", "vtt"].contains($0.pathExtension.lowercased()) }
+        let hasStructuredDocs = attachedURLs.contains { ["csv", "json"].contains($0.pathExtension.lowercased()) }
+
+        // 1. Video + Audio mixed (true video + true audio track)
+        if vCount > 0 && aCount > 0 && iCount == 0 && pCount == 0 {
             return [
+                StudioSuggestionItem(
+                    id: "va-bgm",
+                    prompt: String(localized: "Mix this audio softly as background music"),
+                    siriHint: String(localized: "\"Mix background music into this video in Studio\"")
+                ),
                 StudioSuggestionItem(
                     id: "va-mux",
                     prompt: String(localized: "Replace the video's audio with this audio track"),
                     siriHint: String(localized: "\"Combine this video and audio in Studio\"")
                 ),
                 StudioSuggestionItem(
+                    id: "va-burn",
+                    prompt: String(localized: "Generate subtitles and burn them onto the video"),
+                    siriHint: String(localized: "\"Burn subtitles into video with Studio\"")
+                ),
+                StudioSuggestionItem(
                     id: "va-convert",
                     prompt: String(localized: "Convert the video to MP4 and audio to M4A"),
                     siriHint: String(localized: "\"Convert mixed media batch with MyConverter\"")
-                ),
-                StudioSuggestionItem(
-                    id: "va-srt",
-                    prompt: String(localized: "Generate SRT subtitles from the audio"),
-                    siriHint: String(localized: "\"Generate SRT subtitles with MyConverter\"")
-                ),
-                StudioSuggestionItem(
-                    id: "va-inspect",
-                    prompt: String(localized: "Compare codecs, duration, and file sizes"),
-                    siriHint: String(localized: "\"Inspect media batch summary with MyConverter\"")
                 )
             ]
         }
 
-        // 2. Video + Image mixed
-        if vCount > 0 && iCount > 0 && aCount == 0 {
+        // 2. Video + Image mixed (e.g., video + brand logo or cover)
+        if vCount > 0 && iCount > 0 && aCount == 0 && pCount == 0 {
             return [
+                StudioSuggestionItem(
+                    id: "vi-logo",
+                    prompt: String(localized: "Stamp this image as a corner logo on the video"),
+                    siriHint: String(localized: "\"Overlay logo on video in Studio\"")
+                ),
                 StudioSuggestionItem(
                     id: "vi-batch",
                     prompt: String(localized: "Convert videos to MP4 and images to WebP"),
@@ -428,115 +490,176 @@ final class StudioWorkspaceModel {
                 ),
                 StudioSuggestionItem(
                     id: "vi-nobg",
-                    prompt: String(localized: "Remove backgrounds from the images as transparent PNG"),
+                    prompt: String(localized: "Remove background from the image as transparent PNG"),
                     siriHint: String(localized: "\"Remove image background with MyConverter\"")
                 ),
                 StudioSuggestionItem(
                     id: "vi-inspect",
-                    prompt: String(localized: "Inspect resolution, HDR, codecs, and total size"),
+                    prompt: String(localized: "Inspect resolution, HDR, codecs, and file sizes"),
                     siriHint: String(localized: "\"Inspect media batch summary with MyConverter\"")
                 )
             ]
         }
 
-        // 3. Image + Audio mixed
-        if iCount > 0 && aCount > 0 && vCount == 0 {
+        // 3. PDF + Image mixed (e.g., contract + handwritten signature photo)
+        if pCount > 0 && iCount > 0 && vCount == 0 && aCount == 0 {
+            return [
+                StudioSuggestionItem(
+                    id: "pi-sign",
+                    prompt: String(localized: "Extract the signature and sign the last page of this PDF"),
+                    siriHint: String(localized: "\"Sign PDF with Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "pi-combine",
+                    prompt: String(localized: "Combine the images into a single PDF"),
+                    siriHint: String(localized: "\"Combine photos into a PDF with MyConverter\"")
+                ),
+                StudioSuggestionItem(
+                    id: "pi-summary",
+                    prompt: String(localized: "Extract all text and summarize key points"),
+                    siriHint: String(localized: "\"Summarize files in Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "pi-zip",
+                    prompt: String(localized: "Bundle all attached files into a ZIP archive"),
+                    siriHint: String(localized: "\"Create ZIP archive in Studio\"")
+                )
+            ]
+        }
+
+        // 4. Video + Subtitle / Text mixed
+        if vCount > 0 && tCount > 0 && iCount == 0 && aCount == 0 && pCount == 0 {
+            return [
+                StudioSuggestionItem(
+                    id: "vt-burn",
+                    prompt: hasSubtitleDocs
+                        ? String(localized: "Burn these subtitles directly onto the video")
+                        : String(localized: "Generate subtitles and burn them onto the video"),
+                    siriHint: String(localized: "\"Burn subtitles into video with Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "vt-translate",
+                    prompt: String(localized: "Translate the subtitles naturally and save"),
+                    siriHint: String(localized: "\"Translate file with Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "vt-script",
+                    prompt: String(localized: "Strip subtitle timestamps into a clean transcript"),
+                    siriHint: String(localized: "\"Clean subtitle transcript in Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "vt-compress",
+                    prompt: String(localized: "Compress the video under 10 MB for sharing"),
+                    siriHint: String(localized: "\"Compress video under 10 MB with MyConverter\"")
+                )
+            ]
+        }
+
+        // 5. Images + Audio mixed (music slideshow)
+        if iCount > 0 && aCount > 0 && vCount == 0 && pCount == 0 {
             return [
                 StudioSuggestionItem(
                     id: "ia-slideshow",
                     prompt: String(localized: "Turn these photos and audio into a slideshow video"),
-                    siriHint: String(localized: "\"Create a photo slideshow video with music\"")
-                ),
-                StudioSuggestionItem(
-                    id: "ia-batch",
-                    prompt: String(localized: "Convert images to WebP and audio to MP3"),
-                    siriHint: String(localized: "\"Convert mixed media batch with MyConverter\"")
+                    siriHint: String(localized: "\"Create a photo slideshow video in Studio\"")
                 ),
                 StudioSuggestionItem(
                     id: "ia-pdf",
-                    prompt: String(localized: "Combine the images into a single PDF"),
-                    siriHint: String(localized: "\"Combine these photos into a PDF with MyConverter\"")
+                    prompt: String(localized: "Combine the photos into a single PDF"),
+                    siriHint: String(localized: "\"Combine photos into a PDF with MyConverter\"")
                 ),
                 StudioSuggestionItem(
-                    id: "ia-transcribe",
-                    prompt: String(localized: "Transcribe the spoken audio into text"),
-                    siriHint: String(localized: "\"Transcribe audio with MyConverter\"")
+                    id: "ia-collage",
+                    prompt: String(localized: "Make a photo collage from these images"),
+                    siriHint: String(localized: "\"Make a photo collage in Studio\"")
                 ),
                 StudioSuggestionItem(
-                    id: "ia-inspect",
-                    prompt: String(localized: "Inspect total size, duration, and formats"),
-                    siriHint: String(localized: "\"Inspect media batch summary with MyConverter\"")
+                    id: "ia-zip",
+                    prompt: String(localized: "Bundle all attached files into a ZIP archive"),
+                    siriHint: String(localized: "\"Create ZIP archive in Studio\"")
                 )
             ]
         }
 
-        // 4. All 3 media types mixed (Video + Image + Audio)
-        if vCount > 0 && iCount > 0 && aCount > 0 {
+        // 6. Multi-category mixed batch (2+ distinct types)
+        let activeTypeCount = [vCount > 0, iCount > 0, aCount > 0, pCount > 0, tCount > 0, zCount > 0]
+            .filter { $0 }.count
+        if activeTypeCount >= 2 {
             return [
                 StudioSuggestionItem(
-                    id: "all-batch",
-                    prompt: String(localized: "Convert videos to MP4, images to WebP, and audio to M4A"),
+                    id: "mix-convert",
+                    prompt: String(localized: "Convert each file to its most compatible format"),
                     siriHint: String(localized: "\"Convert mixed media batch with MyConverter\"")
                 ),
                 StudioSuggestionItem(
-                    id: "all-inspect",
-                    prompt: String(localized: "Inspect total size, duration, HDR, and codecs for all \(total) files"),
+                    id: "mix-summary",
+                    prompt: String(localized: "Extract all content and summarize into a PDF report"),
+                    siriHint: String(localized: "\"Summarize files in Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "mix-zip",
+                    prompt: String(localized: "Bundle all attached files into a single ZIP archive"),
+                    siriHint: String(localized: "\"Create ZIP archive in Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "mix-inspect",
+                    prompt: String(localized: "Inspect file details and compute SHA-256 checksums"),
                     siriHint: String(localized: "\"Inspect media batch summary with MyConverter\"")
                 )
             ]
         }
 
-        // 5. Video(s) only
+        // 7. Video(s) only
         if vCount > 0 {
             if vCount == 1 {
                 return [
                     StudioSuggestionItem(
+                        id: "v1-reframe",
+                        prompt: String(localized: "Reframe to 9:16 vertical with blurred background"),
+                        siriHint: String(localized: "\"Reframe video to 9:16 in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "v1-highlight",
+                        prompt: String(localized: "Extract a 10-second AI highlight clip"),
+                        siriHint: String(localized: "\"Extract AI video highlight with Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "v1-burnsub",
+                        prompt: String(localized: "Generate subtitles and burn them onto the video"),
+                        siriHint: String(localized: "\"Burn subtitles into video with Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "v1-compress",
-                        prompt: String(localized: "Compress this video under 10 MB for sharing"),
+                        prompt: String(localized: "Compress under 10 MB for easy sharing"),
                         siriHint: String(localized: "\"Compress video under 10 MB with MyConverter\"")
                     ),
                     StudioSuggestionItem(
-                        id: "v1-audio",
-                        prompt: String(localized: "Extract the audio as MP3"),
-                        siriHint: String(localized: "\"Extract MP3 audio with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "v1-srt",
-                        prompt: String(localized: "Generate timestamped SRT subtitles"),
-                        siriHint: String(localized: "\"Generate SRT subtitles with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "v1-mute",
-                        prompt: String(localized: "Mute this video without re-encoding"),
-                        siriHint: String(localized: "\"Remove audio from this video\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "v1-thumb",
-                        prompt: String(localized: "Pick the sharpest AI thumbnail from this video"),
-                        siriHint: String(localized: "\"Pick best video thumbnail with MyConverter\"")
+                        id: "v1-transcribe",
+                        prompt: String(localized: "Transcribe speech and summarize key points"),
+                        siriHint: String(localized: "\"Summarize video with Studio\"")
                     )
                 ]
             } else if vCount == 2 {
                 return [
                     StudioSuggestionItem(
                         id: "v2-merge",
-                        prompt: String(localized: "Merge these 2 videos into one MP4"),
+                        prompt: String(localized: "Merge these 2 videos into one seamless MP4"),
                         siriHint: String(localized: "\"Merge video clips with MyConverter\"")
                     ),
                     StudioSuggestionItem(
+                        id: "v2-split",
+                        prompt: String(localized: "Create a side-by-side split-screen comparison video"),
+                        siriHint: String(localized: "\"Create split-screen video in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "v2-pip",
+                        prompt: String(localized: "Overlay the second video as Picture-in-Picture"),
+                        siriHint: String(localized: "\"Create Picture-in-Picture video in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "v2-compare",
-                        prompt: String(localized: "Compare size, resolution, and codec of these two videos"),
+                        prompt: String(localized: "Compare resolution, duration, codecs, and sizes"),
                         siriHint: String(localized: "\"Compare two media files with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "v2-compress",
-                        prompt: String(localized: "Compress both videos under 10 MB"),
-                        siriHint: String(localized: "\"Compress videos under 10 MB with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "v2-audio",
-                        prompt: String(localized: "Extract MP3 audio from both clips"),
-                        siriHint: String(localized: "\"Extract MP3 audio with MyConverter\"")
                     )
                 ]
             } else {
@@ -552,65 +675,65 @@ final class StudioWorkspaceModel {
                         siriHint: String(localized: "\"Compress videos under 10 MB with MyConverter\"")
                     ),
                     StudioSuggestionItem(
+                        id: "vn-reframe",
+                        prompt: String(localized: "Reframe all \(vCount) videos to 9:16 vertical"),
+                        siriHint: String(localized: "\"Reframe videos to 9:16 in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "vn-audio",
                         prompt: String(localized: "Extract MP3 audio from every video"),
                         siriHint: String(localized: "\"Extract MP3 audio with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "vn-inspect",
-                        prompt: String(localized: "Inspect total duration, HDR, and codecs for all \(vCount) videos"),
-                        siriHint: String(localized: "\"Inspect media batch summary with MyConverter\"")
                     )
                 ]
             }
         }
 
-        // 6. Image(s) only
+        // 8. Image(s) only
         if iCount > 0 {
             if iCount == 1 {
                 return [
                     StudioSuggestionItem(
                         id: "i1-nobg",
-                        prompt: String(localized: "Remove the background and save as transparent PNG"),
+                        prompt: String(localized: "Remove the background as a transparent PNG"),
                         siriHint: String(localized: "\"Remove image background with MyConverter\"")
                     ),
                     StudioSuggestionItem(
+                        id: "i1-bokeh",
+                        prompt: String(localized: "Blur only the background for portrait depth"),
+                        siriHint: String(localized: "\"Blur photo background in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "i1-ocr",
-                        prompt: String(localized: "Extract all visible text from this image"),
+                        prompt: String(localized: "Extract all visible text and summarize it"),
                         siriHint: String(localized: "\"Extract text from this image with MyConverter\"")
                     ),
                     StudioSuggestionItem(
-                        id: "i1-exif",
-                        prompt: String(localized: "Strip GPS location and EXIF metadata"),
-                        siriHint: String(localized: "\"Remove location metadata with MyConverter\"")
+                        id: "i1-scan",
+                        prompt: String(localized: "Auto-scan and perspective-straighten this document"),
+                        siriHint: String(localized: "\"Scan document photo in Studio\"")
                     ),
                     StudioSuggestionItem(
-                        id: "i1-bw",
-                        prompt: String(localized: "Convert this photo to crisp black and white"),
-                        siriHint: String(localized: "\"Make this photo black and white\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "i1-crop",
-                        prompt: String(localized: "Smart crop to 1:1 square around the subject"),
-                        siriHint: String(localized: "\"Smart crop this photo to 1:1 with MyConverter\"")
+                        id: "i1-privacy",
+                        prompt: String(localized: "Blur faces and redact sensitive text for privacy"),
+                        siriHint: String(localized: "\"Blur faces in photo with Studio\"")
                     )
                 ]
             } else if iCount == 2 {
                 return [
+                    StudioSuggestionItem(
+                        id: "i2-beforeafter",
+                        prompt: String(localized: "Create a side-by-side before & after comparison"),
+                        siriHint: String(localized: "\"Create before and after comparison in Studio\"")
+                    ),
                     StudioSuggestionItem(
                         id: "i2-pdf",
                         prompt: String(localized: "Combine these 2 images into a single PDF"),
                         siriHint: String(localized: "\"Combine these photos into a PDF with MyConverter\"")
                     ),
                     StudioSuggestionItem(
-                        id: "i2-collage",
-                        prompt: String(localized: "Make a photo collage from these 2 images"),
-                        siriHint: String(localized: "\"Make a photo collage in Studio\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "i2-compare",
-                        prompt: String(localized: "Compare resolution, format, and size of these two images"),
-                        siriHint: String(localized: "\"Compare two media files with MyConverter\"")
+                        id: "i2-stitch",
+                        prompt: String(localized: "Stitch these 2 images vertically into one strip"),
+                        siriHint: String(localized: "\"Stitch images vertically in Studio\"")
                     ),
                     StudioSuggestionItem(
                         id: "i2-nobg",
@@ -636,6 +759,11 @@ final class StudioWorkspaceModel {
                         siriHint: String(localized: "\"Create a photo slideshow video in Studio\"")
                     ),
                     StudioSuggestionItem(
+                        id: "in-contactsheet",
+                        prompt: String(localized: "Create a printable 2×2 contact sheet PDF"),
+                        siriHint: String(localized: "\"Create photo contact sheet PDF in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "in-nobg",
                         prompt: String(localized: "Remove backgrounds from all \(iCount) images"),
                         siriHint: String(localized: "\"Remove image background with MyConverter\"")
@@ -644,42 +772,47 @@ final class StudioWorkspaceModel {
             }
         }
 
-        // 7. Audio only
+        // 9. Audio only
         if aCount > 0 {
             if aCount == 1 {
                 return [
                     StudioSuggestionItem(
-                        id: "a1-transcribe",
-                        prompt: String(localized: "Transcribe spoken audio into text"),
-                        siriHint: String(localized: "\"Transcribe audio with MyConverter\"")
+                        id: "a1-notes",
+                        prompt: String(localized: "Transcribe and turn into structured meeting notes"),
+                        siriHint: String(localized: "\"Create meeting notes with Studio\"")
                     ),
                     StudioSuggestionItem(
-                        id: "a1-srt",
-                        prompt: String(localized: "Generate timestamped SRT subtitles"),
-                        siriHint: String(localized: "\"Generate SRT subtitles with MyConverter\"")
+                        id: "a1-clean",
+                        prompt: String(localized: "Trim silence and normalize audio loudness"),
+                        siriHint: String(localized: "\"Normalize audio loudness in Studio\"")
                     ),
                     StudioSuggestionItem(
-                        id: "a1-podcast",
-                        prompt: String(localized: "Convert to podcast-ready mono 128 Kbps MP3"),
-                        siriHint: String(localized: "\"Apply Podcast Voice preset with MyConverter\"")
+                        id: "a1-ringtone",
+                        prompt: String(localized: "Create a 30-second iPhone ringtone (.m4r)"),
+                        siriHint: String(localized: "\"Create iPhone ringtone in Studio\"")
                     ),
                     StudioSuggestionItem(
-                        id: "a1-flac",
-                        prompt: String(localized: "Convert to lossless FLAC"),
-                        siriHint: String(localized: "\"Convert audio to FLAC with MyConverter\"")
+                        id: "a1-waveform",
+                        prompt: String(localized: "Render a waveform poster MP4 video"),
+                        siriHint: String(localized: "\"Create waveform video in Studio\"")
                     )
                 ]
             } else if aCount == 2 {
                 return [
                     StudioSuggestionItem(
-                        id: "a2-merge",
-                        prompt: String(localized: "Merge these 2 audio files into one M4A"),
+                        id: "a2-crossfade",
+                        prompt: String(localized: "Merge these 2 audio clips with a smooth crossfade"),
                         siriHint: String(localized: "\"Merge audio clips in Studio\"")
                     ),
                     StudioSuggestionItem(
-                        id: "a2-compare",
-                        prompt: String(localized: "Compare format, bitrate, and size of these two audio files"),
-                        siriHint: String(localized: "\"Compare two media files with MyConverter\"")
+                        id: "a2-transcribe",
+                        prompt: String(localized: "Transcribe and summarize both audio recordings"),
+                        siriHint: String(localized: "\"Summarize audio files in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "a2-normalize",
+                        prompt: String(localized: "Normalize loudness for both audio files"),
+                        siriHint: String(localized: "\"Normalize audio loudness in Studio\"")
                     ),
                     StudioSuggestionItem(
                         id: "a2-flac",
@@ -695,21 +828,25 @@ final class StudioWorkspaceModel {
                         siriHint: String(localized: "\"Merge audio clips in Studio\"")
                     ),
                     StudioSuggestionItem(
+                        id: "an-normalize",
+                        prompt: String(localized: "Normalize loudness for all \(aCount) audio files"),
+                        siriHint: String(localized: "\"Normalize audio loudness in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "an-transcribe",
+                        prompt: String(localized: "Transcribe and summarize all recordings"),
+                        siriHint: String(localized: "\"Summarize audio recordings in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "an-flac",
                         prompt: String(localized: "Convert all \(aCount) audio files to lossless FLAC"),
                         siriHint: String(localized: "\"Convert audio to FLAC with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "an-inspect",
-                        prompt: String(localized: "Inspect total duration, codecs, and file sizes"),
-                        siriHint: String(localized: "\"Inspect media batch summary with MyConverter\"")
                     )
                 ]
             }
         }
 
-        // 8. PDF document(s)
-        let pCount = pdfCount
+        // 10. PDF document(s)
         if pCount > 0 {
             if pCount == 1 {
                 return [
@@ -719,19 +856,24 @@ final class StudioWorkspaceModel {
                         siriHint: String(localized: "\"Summarize this PDF in Studio\"")
                     ),
                     StudioSuggestionItem(
-                        id: "p1-images",
-                        prompt: String(localized: "Convert every page of this PDF to PNG images"),
-                        siriHint: String(localized: "\"Convert PDF pages to PNG images\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "p1-text",
-                        prompt: String(localized: "Extract all text from this PDF"),
-                        siriHint: String(localized: "\"Extract text from this PDF\"")
+                        id: "p1-slides",
+                        prompt: String(localized: "Turn this PDF into a 5-slide 16:9 presentation deck"),
+                        siriHint: String(localized: "\"Create slide deck with Studio\"")
                     ),
                     StudioSuggestionItem(
                         id: "p1-compress",
                         prompt: String(localized: "Compress this PDF to reduce file size"),
                         siriHint: String(localized: "\"Compress this PDF\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "p1-darkmode",
+                        prompt: String(localized: "Convert this PDF into eye-friendly Dark Mode"),
+                        siriHint: String(localized: "\"Convert PDF to Dark Mode in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "p1-images",
+                        prompt: String(localized: "Convert every page of this PDF to PNG images"),
+                        siriHint: String(localized: "\"Convert PDF pages to PNG images\"")
                     )
                 ]
             } else {
@@ -742,46 +884,139 @@ final class StudioWorkspaceModel {
                         siriHint: String(localized: "\"Merge these PDFs into one\"")
                     ),
                     StudioSuggestionItem(
-                        id: "pn-images",
-                        prompt: String(localized: "Convert PDF pages to PNG images"),
-                        siriHint: String(localized: "\"Convert PDF pages to PNG images\"")
+                        id: "pn-compare",
+                        prompt: String(localized: "Extract text from all PDFs and compare key points"),
+                        siriHint: String(localized: "\"Compare PDFs in Studio\"")
                     ),
                     StudioSuggestionItem(
-                        id: "pn-text",
-                        prompt: String(localized: "Extract text from the first PDF"),
-                        siriHint: String(localized: "\"Extract text from this PDF\"")
+                        id: "pn-compress",
+                        prompt: String(localized: "Compress all \(pCount) PDFs to smaller file sizes"),
+                        siriHint: String(localized: "\"Compress PDFs in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "pn-numbers",
+                        prompt: String(localized: "Add page numbers to all \(pCount) PDFs"),
+                        siriHint: String(localized: "\"Add PDF page numbers in Studio\"")
                     )
                 ]
             }
         }
 
-        // 9. Text / Subtitle / Markdown / JSON / CSV document(s)
-        if hasTextDocuments {
+        // 11. Text / Subtitle / CSV / JSON / Markdown document(s)
+        if tCount > 0 {
+            if hasSubtitleDocs {
+                return [
+                    StudioSuggestionItem(
+                        id: "sub-translate",
+                        prompt: String(localized: "Translate these subtitles naturally into Korean"),
+                        siriHint: String(localized: "\"Translate subtitles with Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "sub-strip",
+                        prompt: String(localized: "Strip timestamps into a clean text transcript"),
+                        siriHint: String(localized: "\"Strip subtitle timestamps in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "sub-summary",
+                        prompt: String(localized: "Summarize the key points of this transcript"),
+                        siriHint: String(localized: "\"Summarize transcript in Studio\"")
+                    )
+                ]
+            }
+            if hasStructuredDocs {
+                return [
+                    StudioSuggestionItem(
+                        id: "data-chart",
+                        prompt: String(localized: "Visualize this data as a clean bar chart PNG"),
+                        siriHint: String(localized: "\"Create data chart in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "data-convert",
+                        prompt: String(localized: "Convert cleanly between CSV and formatted JSON"),
+                        siriHint: String(localized: "\"Convert CSV or JSON in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "data-summary",
+                        prompt: String(localized: "Analyze and summarize key insights from this data"),
+                        siriHint: String(localized: "\"Analyze data file in Studio\"")
+                    )
+                ]
+            }
+            if tCount >= 2 {
+                return [
+                    StudioSuggestionItem(
+                        id: "txtn-compare",
+                        prompt: String(localized: "Compare these documents and highlight differences"),
+                        siriHint: String(localized: "\"Compare text documents in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "txtn-merge",
+                        prompt: String(localized: "Merge all \(tCount) documents into one Markdown file"),
+                        siriHint: String(localized: "\"Merge text files in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "txtn-summary",
+                        prompt: String(localized: "Summarize all documents into a PDF report"),
+                        siriHint: String(localized: "\"Summarize documents in Studio\"")
+                    )
+                ]
+            }
             return [
                 StudioSuggestionItem(
-                    id: "txt-summarize",
-                    prompt: String(localized: "Summarize the key points of this file"),
+                    id: "txt-pdf",
+                    prompt: String(localized: "Summarize key points and save as a PDF report"),
                     siriHint: String(localized: "\"Summarize this file in Studio\"")
                 ),
                 StudioSuggestionItem(
                     id: "txt-translate",
-                    prompt: String(localized: "Translate this file naturally into Korean"),
+                    prompt: String(localized: "Translate this document naturally into Korean"),
                     siriHint: String(localized: "\"Translate this file in Studio\"")
                 ),
                 StudioSuggestionItem(
-                    id: "txt-polish",
-                    prompt: String(localized: "Proofread and format this text cleanly as Markdown"),
-                    siriHint: String(localized: "\"Format this document in Studio\"")
+                    id: "txt-mindmap",
+                    prompt: String(localized: "Visualize the key concepts as a mind map PNG"),
+                    siriHint: String(localized: "\"Create mind map with Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "txt-slides",
+                    prompt: String(localized: "Turn this document into a 5-slide presentation deck"),
+                    siriHint: String(localized: "\"Create slide deck with Studio\"")
                 )
             ]
         }
 
-        // 10. Fallback for other file types
+        // 12. ZIP archive(s)
+        if zCount > 0 {
+            return [
+                StudioSuggestionItem(
+                    id: "zip-extract",
+                    prompt: String(localized: "Extract all files from this ZIP archive"),
+                    siriHint: String(localized: "\"Extract this ZIP archive in Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "zip-inspect",
+                    prompt: String(localized: "List all files and sizes inside this ZIP archive"),
+                    siriHint: String(localized: "\"Inspect ZIP contents in Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "zip-checksum",
+                    prompt: String(localized: "Compute SHA-256 checksum for this archive"),
+                    siriHint: String(localized: "\"Verify file checksum in Studio\"")
+                )
+            ]
+        }
+
+        // 13. Fallback for other file types
         return [
             StudioSuggestionItem(
                 id: "other-inspect",
                 prompt: String(localized: "Inspect file details, codecs, and metadata"),
                 siriHint: String(localized: "\"Inspect media batch summary with MyConverter\"")
+            ),
+            StudioSuggestionItem(
+                id: "other-zip",
+                prompt: String(localized: "Bundle attached files into a ZIP archive"),
+                siriHint: String(localized: "\"Create ZIP archive in Studio\"")
             ),
             StudioSuggestionItem(
                 id: "other-smart",
@@ -810,6 +1045,9 @@ final class StudioWorkspaceModel {
     /// Clean, context-aware natural-language follow-up prompts shown after a task completes
     /// so users can chain Apple Intelligence reasoning or next edits with a single tap.
     func contextualFollowUpPrompts(for result: StudioExecutionResult) -> [String] {
+        if !aiFollowUpPrompts.isEmpty {
+            return aiFollowUpPrompts
+        }
         if let text = result.textOutput, !text.isEmpty, result.outputFiles.isEmpty {
             return [
                 String(localized: "Summarize this into 3 key bullet points"),
@@ -818,10 +1056,23 @@ final class StudioWorkspaceModel {
             ]
         }
         if result.outputFiles.count >= 2 {
-            return [
-                String(localized: "Bundle all generated files into a single ZIP archive"),
-                String(localized: "Combine the output images into a single PDF")
+            let exts = result.outputFiles.map { $0.fileExtension.lowercased() }
+            let imageExts: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "tiff", "bmp", "avif"]
+            let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm"]
+            let audioExts: Set<String> = ["mp3", "m4a", "wav", "flac", "aac", "ogg", "opus"]
+            var suggestions = [
+                String(localized: "Bundle all generated files into a single ZIP archive")
             ]
+            if exts.allSatisfy({ imageExts.contains($0) }) {
+                suggestions.append(String(localized: "Combine the output images into a single PDF"))
+            } else if exts.allSatisfy({ $0 == "pdf" }) {
+                suggestions.append(String(localized: "Merge all output PDFs into a single PDF"))
+            } else if exts.allSatisfy({ videoExts.contains($0) }) {
+                suggestions.append(String(localized: "Merge all output videos into a single MP4"))
+            } else if exts.allSatisfy({ audioExts.contains($0) }) {
+                suggestions.append(String(localized: "Merge all output audio clips into a single M4A"))
+            }
+            return suggestions
         }
         if let first = result.outputFiles.first {
             let ext = first.fileExtension.lowercased()
@@ -835,6 +1086,12 @@ final class StudioWorkspaceModel {
                 return [
                     String(localized: "Compress this video under 10 MB for sharing"),
                     String(localized: "Reframe this video to 9:16 vertical with blurred background")
+                ]
+            }
+            if ["png", "jpg", "jpeg", "webp", "heic"].contains(ext) {
+                return [
+                    String(localized: "Remove background as transparent PNG"),
+                    String(localized: "Convert this image to WebP")
                 ]
             }
         }
@@ -874,6 +1131,7 @@ final class StudioWorkspaceModel {
 
                 // 1. Primary path: Autonomous FoundationModels Tool-Calling Agent (multi-step + multi-turn memory)
                 let memorySnapshot = self.recentTurnMemory
+                let previousOutputsSnapshot = self.latestOutputFiles
                 if let agentResult = try await StudioAgentRunner.run(
                     prompt: trimmed,
                     files: initialFiles,
@@ -883,6 +1141,7 @@ final class StudioWorkspaceModel {
                     hasPDFs: hasPDF,
                     hasTextDocuments: hasTextDoc,
                     recentTurns: memorySnapshot,
+                    previousOutputFiles: previousOutputsSnapshot,
                     onProgress: { [weak self] message in
                         Task { @MainActor [weak self] in
                             self?.statusMessage = message
@@ -909,13 +1168,15 @@ final class StudioWorkspaceModel {
                 }
 
                 // 2. Deterministic fallback for devices without Apple Intelligence
+                let hasZIP = initialFiles.contains { Self.isZIPFile($0) }
                 let actions = StudioNaturalLanguageRouter.routePipeline(
                     prompt: trimmed,
                     fileCount: urls.count,
                     hasVideos: hasVid,
                     hasImages: hasImg,
                     hasAudio: hasAud,
-                    hasPDFs: hasPDF
+                    hasPDFs: hasPDF,
+                    hasZIPs: hasZIP
                 )
                 try Task.checkCancellation()
 
@@ -1003,6 +1264,9 @@ final class StudioWorkspaceModel {
         files: [IntentFile],
         originalPrompt: String
     ) async throws -> StudioExecutionResult {
+        if action.requiresInputFiles && files.isEmpty {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "at least one file"))
+        }
         switch action {
         case let .removeBackground(cropToSubject):
             let imageFiles = files.filter { isImageFile($0) }
@@ -1025,16 +1289,30 @@ final class StudioWorkspaceModel {
             )
 
         case let .extractTextOCR(timestampSeconds):
-            let intent = ExtractTextFromMediaIntent()
-            intent.inputFile = files[0]
-            intent.timestampSeconds = timestampSeconds
-            let result = try await intent.perform()
-            donate(intent)
-            let text = result.value ?? ""
+            let ocrCandidates = files.filter { isImageFile($0) || isVideoFile($0) }
+            let targetFiles = Array((ocrCandidates.isEmpty ? files : ocrCandidates).prefix(6))
+            var sections: [String] = []
+            for file in targetFiles {
+                try Task.checkCancellation()
+                let intent = ExtractTextFromMediaIntent()
+                intent.inputFile = file
+                intent.timestampSeconds = timestampSeconds
+                let result = try await intent.perform()
+                if file.filename == targetFiles.first?.filename {
+                    donate(intent)
+                }
+                let extracted = (result.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !extracted.isEmpty {
+                    sections.append(targetFiles.count > 1 ? "=== \(file.filename) ===\n\(extracted)" : extracted)
+                }
+            }
+            let text = sections.joined(separator: "\n\n")
             return StudioExecutionResult(
                 summary: text.isEmpty
                     ? String(localized: "No readable text was found.")
-                    : String(localized: "Extracted text using on-device Vision OCR."),
+                    : (targetFiles.count > 1
+                        ? String(localized: "Extracted text from \(sections.count) of \(targetFiles.count) files using Vision OCR.")
+                        : String(localized: "Extracted text using on-device Vision OCR.")),
                 actionLabel: String(localized: "Vision OCR"),
                 systemImage: "text.viewfinder",
                 textOutput: text,
@@ -1246,17 +1524,30 @@ final class StudioWorkspaceModel {
             )
 
         case let .transcribeSpeech(languageCode):
-            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
-            let intent = TranscribeMediaIntent()
-            intent.inputFile = mediaFile
-            intent.languageCode = languageCode
-            let result = try await intent.perform()
-            donate(intent)
-            let text = result.value ?? ""
+            let mediaCandidates = files.filter { isAudioFile($0) || isVideoFile($0) }
+            let targetFiles = Array((mediaCandidates.isEmpty ? [files[0]] : mediaCandidates).prefix(4))
+            var sections: [String] = []
+            for mediaFile in targetFiles {
+                try Task.checkCancellation()
+                let intent = TranscribeMediaIntent()
+                intent.inputFile = mediaFile
+                intent.languageCode = languageCode
+                let result = try await intent.perform()
+                if mediaFile.filename == targetFiles.first?.filename {
+                    donate(intent)
+                }
+                let transcript = (result.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !transcript.isEmpty {
+                    sections.append(targetFiles.count > 1 ? "=== \(mediaFile.filename) ===\n\(transcript)" : transcript)
+                }
+            }
+            let text = sections.joined(separator: "\n\n")
             return StudioExecutionResult(
                 summary: text.isEmpty
                     ? String(localized: "No speech was detected.")
-                    : String(localized: "Transcribed audio on-device using Apple SpeechAnalyzer."),
+                    : (targetFiles.count > 1
+                        ? String(localized: "Transcribed \(sections.count) media file(s) on-device using Apple SpeechAnalyzer.")
+                        : String(localized: "Transcribed audio on-device using Apple SpeechAnalyzer.")),
                 actionLabel: String(localized: "Speech Transcript"),
                 systemImage: "waveform.badge.mic",
                 textOutput: text,
@@ -1505,12 +1796,24 @@ final class StudioWorkspaceModel {
             )
 
         case .extractPDFText:
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let text = try await StudioAdvancedEngines.extractPDFText(pdfFile)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = Array((pdfFiles.isEmpty ? [files[0]] : pdfFiles).prefix(6))
+            var sections: [String] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                let extracted = try await StudioAdvancedEngines.extractPDFText(pdfFile)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !extracted.isEmpty {
+                    sections.append(targetFiles.count > 1 ? "=== \(pdfFile.filename) ===\n\(extracted)" : extracted)
+                }
+            }
+            let text = sections.joined(separator: "\n\n")
             return StudioExecutionResult(
                 summary: text.isEmpty
                     ? String(localized: "No readable text was found in this PDF.")
-                    : String(localized: "Extracted text from \(pdfFile.filename)."),
+                    : (targetFiles.count > 1
+                        ? String(localized: "Extracted text from \(sections.count) PDF document(s).")
+                        : String(localized: "Extracted text from \(targetFiles[0].filename).")),
                 actionLabel: String(localized: "PDF Text"),
                 systemImage: "doc.text.magnifyingglass",
                 textOutput: text,
@@ -1519,14 +1822,21 @@ final class StudioWorkspaceModel {
             )
 
         case .compressPDF:
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.compressPDF(pdfFile)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
+            var saved: [StudioOutputFile] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.compressPDF(pdfFile))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Compressed \(pdfFile.filename) into a smaller PDF."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Compressed \(saved.count) PDF documents into smaller PDFs.")
+                    : String(localized: "Compressed \(targetFiles[0].filename) into a smaller PDF."),
                 actionLabel: String(localized: "Compress PDF"),
                 systemImage: "arrow.down.right.and.arrow.up.left",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -1607,14 +1917,21 @@ final class StudioWorkspaceModel {
             )
 
         case let .rotateVideo(degrees):
-            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.rotateVideo(videoFile, clockwiseDegrees: degrees)
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            for videoFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.rotateVideo(videoFile, clockwiseDegrees: degrees))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Rotated \(videoFile.filename) by \(degrees)°."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Rotated \(saved.count) videos by \(degrees)°.")
+                    : String(localized: "Rotated \(targetFiles[0].filename) by \(degrees)°."),
                 actionLabel: String(localized: "Rotate Video"),
                 systemImage: "rotate.right",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -1782,12 +2099,24 @@ final class StudioWorkspaceModel {
             )
 
         case .readTextDocument:
-            let textFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
-            let text = try StudioAdvancedEngines.readTextFile(textFile)
+            let textFiles = files.filter { isTextDocumentFile($0) }
+            let targetFiles = Array((textFiles.isEmpty ? [files[0]] : textFiles).prefix(6))
+            var sections: [String] = []
+            for textFile in targetFiles {
+                try Task.checkCancellation()
+                let content = try StudioAdvancedEngines.readTextFile(textFile)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !content.isEmpty {
+                    sections.append(targetFiles.count > 1 ? "=== \(textFile.filename) ===\n\(content)" : content)
+                }
+            }
+            let text = sections.joined(separator: "\n\n")
             return StudioExecutionResult(
                 summary: text.isEmpty
                     ? String(localized: "The selected text file is empty.")
-                    : String(localized: "Read \(textFile.filename) (\(text.count) characters)."),
+                    : (targetFiles.count > 1
+                        ? String(localized: "Read \(sections.count) text document(s) (\(text.count) characters).")
+                        : String(localized: "Read \(targetFiles[0].filename) (\(text.count) characters).")),
                 actionLabel: String(localized: "Read Document"),
                 systemImage: "doc.plaintext",
                 textOutput: text,
@@ -1808,30 +2137,44 @@ final class StudioWorkspaceModel {
             )
 
         case let .reframeVideo(aspectRatio, backgroundStyle):
-            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.reframeVideo(
-                videoFile,
-                aspectRatio: aspectRatio,
-                backgroundStyle: backgroundStyle
-            )
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            for videoFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.reframeVideo(
+                    videoFile,
+                    aspectRatio: aspectRatio,
+                    backgroundStyle: backgroundStyle
+                ))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Reframed \(videoFile.filename) to \(aspectRatio) with \(backgroundStyle) background."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Reframed \(saved.count) videos to \(aspectRatio) with \(backgroundStyle) background.")
+                    : String(localized: "Reframed \(targetFiles[0].filename) to \(aspectRatio) with \(backgroundStyle) background."),
                 actionLabel: String(localized: "Reframe Video"),
                 systemImage: "aspectratio.fill",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
         case let .watermarkPDF(text):
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.watermarkPDF(pdfFile, text: text)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
+            var saved: [StudioOutputFile] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.watermarkPDF(pdfFile, text: text))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Stamped watermark across every page of \(pdfFile.filename)."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Stamped watermark across \(saved.count) PDF documents.")
+                    : String(localized: "Stamped watermark across every page of \(targetFiles[0].filename)."),
                 actionLabel: String(localized: "PDF Watermark"),
                 systemImage: "doc.badge.gearshape",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -1880,14 +2223,21 @@ final class StudioWorkspaceModel {
             )
 
         case let .rotatePDFPages(degrees):
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.rotatePDFPages(pdfFile, clockwiseDegrees: degrees)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
+            var saved: [StudioOutputFile] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.rotatePDFPages(pdfFile, clockwiseDegrees: degrees))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Rotated all pages of \(pdfFile.filename) by \(degrees)°."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Rotated all pages of \(saved.count) PDF documents by \(degrees)°.")
+                    : String(localized: "Rotated all pages of \(targetFiles[0].filename) by \(degrees)°."),
                 actionLabel: String(localized: "Rotate PDF"),
                 systemImage: "rotate.right",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -1989,14 +2339,21 @@ final class StudioWorkspaceModel {
             )
 
         case let .encryptPDF(password):
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.encryptPDF(pdfFile, password: password)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
+            var saved: [StudioOutputFile] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.encryptPDF(pdfFile, password: password))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Password-protected \(pdfFile.filename) with AES-256 encryption."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Password-protected \(saved.count) PDF documents with AES-256 encryption.")
+                    : String(localized: "Password-protected \(targetFiles[0].filename) with AES-256 encryption."),
                 actionLabel: String(localized: "Lock PDF"),
                 systemImage: "lock.doc.fill",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2047,14 +2404,21 @@ final class StudioWorkspaceModel {
             )
 
         case let .decryptPDF(password):
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.decryptPDF(pdfFile, password: password)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
+            var saved: [StudioOutputFile] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.decryptPDF(pdfFile, password: password))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Unlocked \(pdfFile.filename) and saved an unprotected PDF copy."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Unlocked \(saved.count) PDF documents and saved unprotected copies.")
+                    : String(localized: "Unlocked \(targetFiles[0].filename) and saved an unprotected PDF copy."),
                 actionLabel: String(localized: "Unlock PDF"),
                 systemImage: "lock.open.fill",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2109,14 +2473,21 @@ final class StudioWorkspaceModel {
             )
 
         case .addPDFPageNumbers:
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.addPDFPageNumbers(pdfFile)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
+            var saved: [StudioOutputFile] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.addPDFPageNumbers(pdfFile))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Stamped page numbers across every page of \(pdfFile.filename)."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Stamped page numbers across \(saved.count) PDF documents.")
+                    : String(localized: "Stamped page numbers across every page of \(targetFiles[0].filename)."),
                 actionLabel: String(localized: "PDF Page Numbers"),
                 systemImage: "list.number",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2187,14 +2558,24 @@ final class StudioWorkspaceModel {
             )
 
         case let .changeAudioSpeed(speedMultiplier):
-            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
-            let res = try await StudioAdvancedEngines.changeAudioSpeed(audioFile, speedMultiplier: speedMultiplier)
+            let audioFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
+            let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
+            var saved: [StudioOutputFile] = []
+            var applied = speedMultiplier
+            for audioFile in targetFiles {
+                try Task.checkCancellation()
+                let res = try await StudioAdvancedEngines.changeAudioSpeed(audioFile, speedMultiplier: speedMultiplier)
+                saved.append(res.output)
+                applied = res.appliedSpeed
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Adjusted audio playback speed to \(String(format: "%.2gx", res.appliedSpeed))."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Adjusted playback speed to \(String(format: "%.2gx", applied)) for \(saved.count) audio files.")
+                    : String(localized: "Adjusted audio playback speed to \(String(format: "%.2gx", applied))."),
                 actionLabel: String(localized: "Audio Speed"),
                 systemImage: "gauge.with.dots.needle.67percent",
                 textOutput: nil,
-                outputFiles: [res.output],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2215,14 +2596,21 @@ final class StudioWorkspaceModel {
             )
 
         case let .applyVideoFilter(style):
-            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.applyVideoFilter(videoFile, style: style)
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            for videoFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.applyVideoFilter(videoFile, style: style))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Applied \(style.displayLabel) GPU video filter to \(videoFile.filename)."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Applied \(style.displayLabel) GPU video filter to \(saved.count) videos.")
+                    : String(localized: "Applied \(style.displayLabel) GPU video filter to \(targetFiles[0].filename)."),
                 actionLabel: String(localized: "Video \(style.displayLabel)"),
                 systemImage: "camera.filters",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2293,18 +2681,25 @@ final class StudioWorkspaceModel {
             )
 
         case let .addVideoFadeInOut(fadeInSeconds, fadeOutSeconds):
-            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.addVideoFadeInOut(
-                videoFile,
-                fadeInSeconds: fadeInSeconds,
-                fadeOutSeconds: fadeOutSeconds
-            )
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            for videoFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.addVideoFadeInOut(
+                    videoFile,
+                    fadeInSeconds: fadeInSeconds,
+                    fadeOutSeconds: fadeOutSeconds
+                ))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Added smooth fade-in (\(String(format: "%.1fs", fadeInSeconds))) and fade-out (\(String(format: "%.1fs", fadeOutSeconds))) to \(videoFile.filename)."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Added smooth fade-in/out to \(saved.count) videos.")
+                    : String(localized: "Added smooth fade-in (\(String(format: "%.1fs", fadeInSeconds))) and fade-out (\(String(format: "%.1fs", fadeOutSeconds))) to \(targetFiles[0].filename)."),
                 actionLabel: String(localized: "Video Fade"),
                 systemImage: "circle.lefthalf.filled",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2405,27 +2800,44 @@ final class StudioWorkspaceModel {
             )
 
         case let .cropVideoToAspectRatio(aspectRatio):
-            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.cropVideoToAspectRatio(videoFile, aspectRatio: aspectRatio)
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            for videoFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.cropVideoToAspectRatio(videoFile, aspectRatio: aspectRatio))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Center-cropped \(videoFile.filename) to fill \(aspectRatio) with zero borders."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Center-cropped \(saved.count) videos to fill \(aspectRatio) with zero borders.")
+                    : String(localized: "Center-cropped \(targetFiles[0].filename) to fill \(aspectRatio) with zero borders."),
                 actionLabel: String(localized: "Crop Video"),
                 systemImage: "crop",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
         case .normalizeAudioLoudness:
-            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
-            let res = try await StudioAdvancedEngines.normalizeAudioLoudness(audioFile)
-            let sign = res.appliedGainDB >= 0 ? "+" : ""
+            let audioFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
+            let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
+            var saved: [StudioOutputFile] = []
+            var lastGainDB: Double = 0
+            for audioFile in targetFiles {
+                try Task.checkCancellation()
+                let res = try await StudioAdvancedEngines.normalizeAudioLoudness(audioFile)
+                saved.append(res.output)
+                lastGainDB = res.appliedGainDB
+            }
+            let sign = lastGainDB >= 0 ? "+" : ""
             return StudioExecutionResult(
-                summary: String(localized: "Normalized audio loudness for \(audioFile.filename) (\(sign)\(String(format: "%.1f", res.appliedGainDB)) dB)."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Normalized audio loudness for \(saved.count) files.")
+                    : String(localized: "Normalized audio loudness for \(targetFiles[0].filename) (\(sign)\(String(format: "%.1f", lastGainDB)) dB)."),
                 actionLabel: String(localized: "Normalize Audio"),
                 systemImage: "waveform.badge.plus",
                 textOutput: nil,
-                outputFiles: [res.output],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2446,26 +2858,43 @@ final class StudioWorkspaceModel {
             )
 
         case .flipVideoHorizontally:
-            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.flipVideoHorizontally(videoFile)
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
+            var saved: [StudioOutputFile] = []
+            for videoFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.flipVideoHorizontally(videoFile))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Flipped \(videoFile.filename) horizontally on GPU."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Flipped \(saved.count) videos horizontally on GPU.")
+                    : String(localized: "Flipped \(targetFiles[0].filename) horizontally on GPU."),
                 actionLabel: String(localized: "Flip Video"),
                 systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
         case .trimAudioSilence:
-            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
-            let res = try await StudioAdvancedEngines.trimAudioSilence(audioFile)
+            let audioFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
+            let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
+            var saved: [StudioOutputFile] = []
+            var lastRange: (Double, Double) = (0, 0)
+            for audioFile in targetFiles {
+                try Task.checkCancellation()
+                let res = try await StudioAdvancedEngines.trimAudioSilence(audioFile)
+                saved.append(res.output)
+                lastRange = (res.trimmedStart, res.trimmedEnd)
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Trimmed leading/trailing silence (kept \(String(format: "%.1fs", res.trimmedStart))–\(String(format: "%.1fs", res.trimmedEnd)))."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Trimmed leading/trailing silence from \(saved.count) audio files.")
+                    : String(localized: "Trimmed leading/trailing silence (kept \(String(format: "%.1fs", lastRange.0))–\(String(format: "%.1fs", lastRange.1)))."),
                 actionLabel: String(localized: "Trim Silence"),
                 systemImage: "scissors",
                 textOutput: nil,
-                outputFiles: [res.output],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2526,14 +2955,21 @@ final class StudioWorkspaceModel {
             )
 
         case .createDarkModePDF:
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.createDarkModePDF(pdfFile)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
+            var saved: [StudioOutputFile] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.createDarkModePDF(pdfFile))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Converted \(pdfFile.filename) into an eye-friendly Dark Mode PDF."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Converted \(saved.count) PDF documents into Dark Mode PDFs.")
+                    : String(localized: "Converted \(targetFiles[0].filename) into an eye-friendly Dark Mode PDF."),
                 actionLabel: String(localized: "Dark Mode PDF"),
                 systemImage: "moon.fill",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -2670,14 +3106,21 @@ final class StudioWorkspaceModel {
             )
 
         case .stripPDFMetadata:
-            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
-            let saved = try await StudioAdvancedEngines.stripPDFMetadata(pdfFile)
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
+            var saved: [StudioOutputFile] = []
+            for pdfFile in targetFiles {
+                try Task.checkCancellation()
+                saved.append(try await StudioAdvancedEngines.stripPDFMetadata(pdfFile))
+            }
             return StudioExecutionResult(
-                summary: String(localized: "Removed author, creator, and hidden metadata from \(pdfFile.filename)."),
+                summary: targetFiles.count > 1
+                    ? String(localized: "Removed hidden metadata from \(saved.count) PDF documents.")
+                    : String(localized: "Removed author, creator, and hidden metadata from \(targetFiles[0].filename)."),
                 actionLabel: String(localized: "Scrub PDF Metadata"),
                 systemImage: "hand.raised.shield.fill",
                 textOutput: nil,
-                outputFiles: [saved],
+                outputFiles: saved,
                 completedAt: .now
             )
 
@@ -3217,6 +3660,18 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .runCustomFFmpeg(request):
+            let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request)
+            let extLabel = request.outputExtension.uppercased()
+            return StudioExecutionResult(
+                summary: String(localized: "Processed \(saved.count) file(s) with custom FFmpeg pipeline (\(extLabel))."),
+                actionLabel: String(localized: "Custom FFmpeg"),
+                systemImage: "terminal.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
         case .smartConvert:
             let intent = SmartConvertMediaIntent()
             intent.inputFiles = files
@@ -3257,9 +3712,16 @@ final class StudioWorkspaceModel {
         return ["mp4", "mov", "m4v", "mkv", "webm", "avi", "ts", "m2ts", "flv", "wmv"].contains(ext)
     }
 
+    nonisolated static func isPureAudioURL(_ url: URL) -> Bool {
+        ContentViewModelSupport.isAudioInputURL(url) && !ContentViewModelSupport.isVideoInputURL(url)
+    }
+
     nonisolated static func isAudioFile(_ file: IntentFile) -> Bool {
         if let url = file.fileURL {
-            return ContentViewModelSupport.isAudioInputURL(url)
+            return isPureAudioURL(url)
+        }
+        if isVideoFile(file) {
+            return false
         }
         if let type = file.type, type.conforms(to: .audio) {
             return true
@@ -3292,6 +3754,20 @@ final class StudioWorkspaceModel {
         }
         let ext = URL(filePath: file.filename).pathExtension.lowercased()
         return ["txt", "md", "markdown", "srt", "vtt", "json", "csv", "xml", "log"].contains(ext)
+    }
+
+    nonisolated static func isZIPURL(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "zip"
+    }
+
+    nonisolated static func isZIPFile(_ file: IntentFile) -> Bool {
+        if let url = file.fileURL, isZIPURL(url) {
+            return true
+        }
+        if let type = file.type, type.conforms(to: .zip) {
+            return true
+        }
+        return URL(filePath: file.filename).pathExtension.lowercased() == "zip"
     }
 
     private nonisolated static func donate<I: AppIntent>(_ intent: I) {
@@ -3864,7 +4340,43 @@ nonisolated enum StudioResolvedAction: Sendable {
     case checkCompatibility(targetFormat: String)
     case inspectBatch
     case convertMixedBatch(videoFormat: VideoOutputFormatChoice, imageFormat: ImageOutputFormatChoice, audioFormat: AudioOutputFormatChoice)
+    case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
     case smartConvert
+
+    /// Returns `false` for standalone creation actions that work with zero attached files.
+    nonisolated var requiresInputFiles: Bool {
+        switch self {
+        case .generateQRCode,
+             .createGradientPoster,
+             .synthesizeSpeechAudio,
+             .generateDataChart,
+             .createIntroTitleVideo,
+             .generateBarcode,
+             .createCalendarICS,
+             .createContactVCard,
+             .createWiFiQRCodeCard,
+             .createPresentationSlidesPDF,
+             .generatePieChart,
+             .generateLineChart,
+             .createInvoicePDF,
+             .createChecklistPDF,
+             .createFlashcardsPDF,
+             .createResumeProfilePDF,
+             .createSocialCarouselPNGs,
+             .createVisualBusinessCardPNG,
+             .createCertificateAwardPDF,
+             .createMultiQRLinkCard,
+             .createTimelineInfographic,
+             .createComparisonMatrix,
+             .createNotesTemplatePDF,
+             .createWeeklyPlannerPDF,
+             .createQuoteCardPNG,
+             .createMindMapDiagram:
+            return false
+        default:
+            return true
+        }
+    }
 
     nonisolated var progressLabel: String {
         switch self {
@@ -4017,6 +4529,7 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .checkCompatibility: String(localized: "Checking format compatibility…")
         case .inspectBatch: String(localized: "Inspecting media files…")
         case .convertMixedBatch: String(localized: "Converting mixed media batch…")
+        case .runCustomFFmpeg: String(localized: "Running custom FFmpeg pipeline…")
         case .smartConvert: String(localized: "Running smart conversion…")
         }
     }
@@ -4024,14 +4537,15 @@ nonisolated enum StudioResolvedAction: Sendable {
 
 /// Lightweight deterministic fallback router used only when Apple Intelligence
 /// (`FoundationModels`) is unavailable or the autonomous tool-calling session cannot run.
-private enum StudioNaturalLanguageRouter {
+enum StudioNaturalLanguageRouter {
     nonisolated static func routePipeline(
         prompt: String,
         fileCount: Int,
         hasVideos: Bool,
         hasImages: Bool,
         hasAudio: Bool,
-        hasPDFs: Bool = false
+        hasPDFs: Bool = false,
+        hasZIPs: Bool = false
     ) -> [StudioResolvedAction] {
         let lower = prompt.lowercased()
 
@@ -4052,7 +4566,8 @@ private enum StudioNaturalLanguageRouter {
                 hasVideos: hasVideos,
                 hasImages: hasImages,
                 hasAudio: hasAudio,
-                hasPDFs: hasPDFs
+                hasPDFs: hasPDFs,
+                hasZIPs: hasZIPs
             )
         ]
     }
@@ -4063,15 +4578,41 @@ private enum StudioNaturalLanguageRouter {
         hasVideos: Bool,
         hasImages: Bool,
         hasAudio: Bool,
-        hasPDFs: Bool
+        hasPDFs: Bool,
+        hasZIPs: Bool
     ) -> StudioResolvedAction {
         let lower = prompt.lowercased()
         let langCode = detectLanguageCode(in: lower)
+
+        // ZIP archive operations
+        if hasZIPs {
+            if lower.contains("list") || lower.contains("inspect") || lower.contains("목록") || lower.contains("안에") || lower.contains("뭐") || lower.contains("확인") {
+                return .inspectZIPContents
+            }
+            if lower.contains("sha") || lower.contains("checksum") || lower.contains("해시") || lower.contains("체크섬") {
+                return .computeFileChecksums
+            }
+            return .extractZIPArchive
+        }
 
         // PDF document operations
         if hasPDFs {
             if fileCount >= 2 && (lower.contains("merge") || lower.contains("combine") || lower.contains("합쳐") || lower.contains("합치") || lower.contains("병합")) {
                 return .mergePDFs
+            }
+            if lower.contains("dark") || lower.contains("다크") || lower.contains("야간") {
+                return .createDarkModePDF
+            }
+            if lower.contains("watermark") || lower.contains("워터마크") {
+                let extracted = extractQuotedText(in: prompt) ?? "CONFIDENTIAL"
+                return .watermarkPDF(text: extracted)
+            }
+            if lower.contains("rotate") || lower.contains("회전") {
+                let deg = lower.contains("180") ? 180 : ((lower.contains("270") || lower.contains("반시계") || lower.contains("left")) ? 270 : 90)
+                return .rotatePDFPages(degrees: deg)
+            }
+            if lower.contains("split") || lower.contains("분할") || lower.contains("나눠") {
+                return .extractPDFPages(startPage: nil, endPage: nil, splitIndividually: true)
             }
             if lower.contains("text") || lower.contains("텍스트") || lower.contains("글자") || lower.contains("ocr") || lower.contains("extract") {
                 return .extractPDFText
@@ -4083,6 +4624,11 @@ private enum StudioNaturalLanguageRouter {
                 let fmt: ThumbnailImageFormatChoice = (lower.contains("jpg") || lower.contains("jpeg")) ? .jpeg : .png
                 return .renderPDFToImages(format: fmt)
             }
+        }
+
+        // Face blur / privacy redaction on images
+        if hasImages && (lower.contains("모자이크") || lower.contains("얼굴") || lower.contains("blur face") || lower.contains("mosaic")) {
+            return .blurFacesInImages(mosaic: !lower.contains("blur"))
         }
 
         // Photo slideshow video (Images + optional Audio)
@@ -4112,8 +4658,17 @@ private enum StudioNaturalLanguageRouter {
             return .rotateVideo(degrees: deg)
         }
 
-        // Merge or trim audio
+        // Audio-specific operations
         if hasAudio && !hasVideos {
+            if lower.contains("ringtone") || lower.contains("벨소리") || lower.contains("m4r") {
+                return .createRingtoneM4R(startSeconds: 0, durationSeconds: 30)
+            }
+            if lower.contains("normalize") || lower.contains("정규화") || lower.contains("볼륨 맞추") {
+                return .normalizeAudioLoudness
+            }
+            if lower.contains("silence") || lower.contains("무음") || lower.contains("공백 제거") {
+                return .trimAudioSilence
+            }
             if fileCount >= 2 && (lower.contains("merge") || lower.contains("combine") || lower.contains("join") || lower.contains("합쳐") || lower.contains("합치") || lower.contains("병합")) {
                 return .mergeAudioClips
             }

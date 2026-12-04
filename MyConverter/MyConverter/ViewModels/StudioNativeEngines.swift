@@ -24,6 +24,7 @@ nonisolated enum StudioAdvancedEngineError: LocalizedError {
     case noVideoTrackFound
     case exportFailed
     case imageProcessingFailed
+    case missingRequiredFile(String)
 
     var errorDescription: String? {
         switch self {
@@ -43,6 +44,8 @@ nonisolated enum StudioAdvancedEngineError: LocalizedError {
             String(localized: "Could not export the processed file.")
         case .imageProcessingFailed:
             String(localized: "Could not process one or more image files.")
+        case .missingRequiredFile(let expected):
+            String(localized: "Please attach \(expected) to run this action.")
         }
     }
 }
@@ -159,24 +162,48 @@ nonisolated enum StudioAdvancedEngines {
         let src = try materialize(file, fallbackExtension: "pdf")
         defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
 
-        let nativeText: String? = SecurityScopedResourceAccess.withAccess(to: src.url) {
-            guard let doc = PDFDocument(url: src.url) else { return nil }
-            let raw = (doc.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return raw.isEmpty ? nil : raw
+        // Inspect page-by-page native text so hybrid PDFs (some digital pages + some scanned pages)
+        // get Vision OCR on the scanned pages without re-OCRing pages that already have text.
+        let pageInfo: (totalPages: Int, nativePages: [String]) = SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let doc = PDFDocument(url: src.url), doc.pageCount > 0 else { return (0, []) }
+            var pages: [String] = []
+            for idx in 0..<doc.pageCount {
+                let text = (doc.page(at: idx)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                pages.append(text)
+            }
+            return (doc.pageCount, pages)
         }
 
-        if let nativeText, !nativeText.isEmpty {
-            return nativeText
+        guard pageInfo.totalPages > 0 else { return "" }
+
+        let scannedPageIndices = pageInfo.nativePages.enumerated()
+            .filter { $0.element.count < 12 }
+            .map(\.offset)
+            .prefix(15)
+
+        if scannedPageIndices.isEmpty {
+            return pageInfo.nativePages
+                .filter { !$0.isEmpty }
+                .joined(separator: "\n\n")
         }
 
-        // Fallback: OCR rendered pages (handles scanned PDFs cleanly!)
-        let pageImages = try await renderPDFToImages(file, format: .jpeg, scale: 1.5)
-        var ocrPages: [String] = []
+        // Render only pages that need Vision OCR and clean up temporary page JPEGs afterward
+        var resolvedPages = pageInfo.nativePages
         let ciContext = CIContext()
-
-        for (idx, pageFile) in pageImages.prefix(15).enumerated() {
+        for pageIdx in scannedPageIndices {
             try Task.checkCancellation()
-            guard let ciImage = CIImage(contentsOf: pageFile.url),
+            let rendered = try await renderPDFToImages(
+                file,
+                format: .jpeg,
+                scale: 1.5,
+                startPage: pageIdx + 1,
+                endPage: pageIdx + 1
+            )
+            defer {
+                for tmp in rendered { try? OutputPathUtilities.removeFileIfExists(at: tmp.url) }
+            }
+            guard let pageFile = rendered.first,
+                  let ciImage = CIImage(contentsOf: pageFile.url),
                   let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else {
                 continue
             }
@@ -184,16 +211,21 @@ nonisolated enum StudioAdvancedEngines {
             request.recognitionLevel = .accurate
             request.automaticallyDetectsLanguage = true
             if let observations = try? await request.perform(on: cgImage) {
-                let text = observations
+                let ocrText = observations
                     .compactMap { $0.topCandidates(1).first?.string }
                     .joined(separator: "\n")
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty {
-                    ocrPages.append("--- Page \(idx + 1) ---\n\(text)")
+                if !ocrText.isEmpty {
+                    resolvedPages[pageIdx] = ocrText
                 }
             }
         }
-        return ocrPages.joined(separator: "\n\n")
+
+        let nonEmpty = resolvedPages.enumerated().compactMap { idx, text -> String? in
+            guard !text.isEmpty else { return nil }
+            return pageInfo.totalPages > 1 ? "--- Page \(idx + 1) ---\n\(text)" : text
+        }
+        return nonEmpty.joined(separator: "\n\n")
     }
 
     // MARK: - 4. Compress PDF (Balanced Rasterized Re-Pack)
@@ -209,56 +241,84 @@ nonisolated enum StudioAdvancedEngines {
             directoryHint: .notDirectory
         )
 
-        try SecurityScopedResourceAccess.withAccess(to: src.url) {
-            guard let document = PDFDocument(url: src.url), document.pageCount > 0 else {
-                throw StudioAdvancedEngineError.invalidPDF
-            }
+        let originalSize: Int64 = SecurityScopedResourceAccess.withAccess(to: src.url) {
+            (try? src.url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        }
 
-            var defaultBox = CGRect(x: 0, y: 0, width: 612, height: 792)
-            guard let pdfContext = CGContext(destURL as CFURL, mediaBox: &defaultBox, nil) else {
-                throw StudioAdvancedEngineError.exportFailed
-            }
-
-            let renderScale: CGFloat = 1.25
-            for idx in 0..<document.pageCount {
-                try Task.checkCancellation()
-                guard let page = document.page(at: idx) else { continue }
-                let bounds = page.bounds(for: .mediaBox)
-                let pw = max(1, Int((bounds.width * renderScale).rounded()))
-                let ph = max(1, Int((bounds.height * renderScale).rounded()))
-
-                guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-                      let bmp = CGContext(
-                          data: nil,
-                          width: pw,
-                          height: ph,
-                          bitsPerComponent: 8,
-                          bytesPerRow: 0,
-                          space: colorSpace,
-                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                      ) else {
-                    continue
-                }
-                bmp.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-                bmp.fill(CGRect(x: 0, y: 0, width: pw, height: ph))
-                bmp.scaleBy(x: renderScale, y: renderScale)
-                bmp.translateBy(x: -bounds.origin.x, y: -bounds.origin.y)
-                page.draw(with: .mediaBox, to: bmp)
-
-                guard let rawCG = bmp.makeImage(),
-                      let jpegData = encodeJPEGData(from: rawCG, quality: 0.62),
-                      let jpegSource = CGImageSourceCreateWithData(jpegData as CFData, nil),
-                      let compressedCG = CGImageSourceCreateImageAtIndex(jpegSource, 0, nil) else {
-                    continue
+        func rasterize(to url: URL, renderScale: CGFloat, jpegQuality: Double) throws {
+            try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let document = PDFDocument(url: src.url), document.pageCount > 0 else {
+                    throw StudioAdvancedEngineError.invalidPDF
                 }
 
-                var mediaBox = CGRect(origin: .zero, size: bounds.size)
-                let boxData = Data(bytes: &mediaBox, count: MemoryLayout<CGRect>.size)
-                pdfContext.beginPDFPage([kCGPDFContextMediaBox: boxData] as CFDictionary)
-                pdfContext.draw(compressedCG, in: mediaBox)
-                pdfContext.endPDFPage()
+                var defaultBox = CGRect(x: 0, y: 0, width: 612, height: 792)
+                guard let pdfContext = CGContext(url as CFURL, mediaBox: &defaultBox, nil) else {
+                    throw StudioAdvancedEngineError.exportFailed
+                }
+
+                for idx in 0..<document.pageCount {
+                    try Task.checkCancellation()
+                    guard let page = document.page(at: idx) else { continue }
+                    let bounds = page.bounds(for: .mediaBox)
+                    let pw = max(1, Int((bounds.width * renderScale).rounded()))
+                    let ph = max(1, Int((bounds.height * renderScale).rounded()))
+
+                    guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+                          let bmp = CGContext(
+                              data: nil,
+                              width: pw,
+                              height: ph,
+                              bitsPerComponent: 8,
+                              bytesPerRow: 0,
+                              space: colorSpace,
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                          ) else {
+                        continue
+                    }
+                    bmp.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+                    bmp.fill(CGRect(x: 0, y: 0, width: pw, height: ph))
+                    bmp.scaleBy(x: renderScale, y: renderScale)
+                    bmp.translateBy(x: -bounds.origin.x, y: -bounds.origin.y)
+                    page.draw(with: .mediaBox, to: bmp)
+
+                    guard let rawCG = bmp.makeImage(),
+                          let jpegData = encodeJPEGData(from: rawCG, quality: jpegQuality),
+                          let jpegSource = CGImageSourceCreateWithData(jpegData as CFData, nil),
+                          let compressedCG = CGImageSourceCreateImageAtIndex(jpegSource, 0, nil) else {
+                        continue
+                    }
+
+                    var mediaBox = CGRect(origin: .zero, size: bounds.size)
+                    let boxData = Data(bytes: &mediaBox, count: MemoryLayout<CGRect>.size)
+                    pdfContext.beginPDFPage([kCGPDFContextMediaBox: boxData] as CFDictionary)
+                    pdfContext.draw(compressedCG, in: mediaBox)
+                    pdfContext.endPDFPage()
+                }
+                pdfContext.closePDF()
             }
-            pdfContext.closePDF()
+        }
+
+        try rasterize(to: destURL, renderScale: 1.25, jpegQuality: 0.62)
+
+        // Guard against inflating already-compact vector/text PDFs
+        let firstPassSize = (try? destURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        if originalSize > 0 && firstPassSize >= originalSize {
+            let tighterURL = outputDir.appending(
+                path: "\(stem)_compressed2_\(UUID().uuidString.prefix(6)).pdf",
+                directoryHint: .notDirectory
+            )
+            try? rasterize(to: tighterURL, renderScale: 1.0, jpegQuality: 0.45)
+            let secondPassSize = (try? tighterURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? Int64.max
+            if secondPassSize < originalSize {
+                try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                try? FileManager.default.moveItem(at: tighterURL, to: destURL)
+            } else {
+                try? OutputPathUtilities.removeFileIfExists(at: tighterURL)
+                try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                    try FileManager.default.copyItem(at: src.url, to: destURL)
+                }
+            }
         }
 
         return makeOutputFile(url: destURL, filename: "\(stem)_compressed.pdf")
@@ -1422,12 +1482,48 @@ nonisolated enum StudioAdvancedEngines {
         defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
 
         return try SecurityScopedResourceAccess.withAccess(to: src.url) {
-            if let utf8 = try? String(contentsOf: src.url, encoding: .utf8) {
-                return utf8
-            }
             let data = try Data(contentsOf: src.url)
-            return String(decoding: data, as: UTF8.self)
+            return decodeTextData(data)
         }
+    }
+
+    /// Decodes text files cleanly across UTF-8, UTF-16, Korean CP949/EUC-KR (Excel CSV & SRT),
+    /// Shift-JIS, and ISO-Latin-1 so non-UTF-8 documents never render as garbled mojibake.
+    static func decodeTextData(_ data: Data) -> String {
+        func stripBOM(_ text: String) -> String {
+            text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
+        }
+        if let utf8 = String(data: data, encoding: .utf8) {
+            return stripBOM(utf8)
+        }
+        // Check UTF-16 BOM or UTF-16 encoding
+        if data.count >= 2, (data[0] == 0xFF && data[1] == 0xFE) || (data[0] == 0xFE && data[1] == 0xFF),
+           let utf16 = String(data: data, encoding: .utf16) {
+            return stripBOM(utf16)
+        }
+        let cp949 = String.Encoding(
+            rawValue: CFStringConvertEncodingToNSStringEncoding(
+                CFStringEncoding(CFStringEncodings.dosKorean.rawValue)
+            )
+        )
+        if let kr = String(data: data, encoding: cp949) {
+            return kr
+        }
+        let eucKR = String.Encoding(
+            rawValue: CFStringConvertEncodingToNSStringEncoding(
+                CFStringEncoding(CFStringEncodings.EUC_KR.rawValue)
+            )
+        )
+        if let kr2 = String(data: data, encoding: eucKR) {
+            return kr2
+        }
+        if let sjis = String(data: data, encoding: .shiftJIS) {
+            return sjis
+        }
+        if let latin1 = String(data: data, encoding: .isoLatin1) {
+            return latin1
+        }
+        return String(decoding: data, as: UTF8.self)
     }
 
     // MARK: - 22. Extract Dominant Color Palette + Render Swatch Card PNG
@@ -2289,13 +2385,17 @@ nonisolated enum StudioAdvancedEngines {
         }
 
         let titleFont = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, 20, nil)
+        let h2Font = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, 14.5, nil)
+        let h3Font = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, 12.5, nil)
         let bodyFont = CTFontCreateWithName("HelveticaNeue" as CFString, 11.5, nil)
+        let boldBodyFont = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, 11.5, nil)
         let footerFont = CTFontCreateWithName("HelveticaNeue" as CFString, 9, nil)
         let darkInk = CGColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1)
+        let accentInk = CGColor(red: 0.16, green: 0.24, blue: 0.42, alpha: 1)
         let mutedInk = CGColor(red: 0.48, green: 0.48, blue: 0.52, alpha: 1)
 
         var lineSpacing: CGFloat = 5.0
-        var paraSpacing: CGFloat = 8.0
+        var paraSpacing: CGFloat = 6.0
         let bodyParaStyle = withUnsafePointer(to: &lineSpacing) { linePtr in
             withUnsafePointer(to: &paraSpacing) { paraPtr in
                 let settings = [
@@ -2303,6 +2403,55 @@ nonisolated enum StudioAdvancedEngines {
                     CTParagraphStyleSetting(spec: .paragraphSpacing, valueSize: MemoryLayout<CGFloat>.size, value: paraPtr)
                 ]
                 return CTParagraphStyleCreate(settings, settings.count)
+            }
+        }
+
+        var headingBefore: CGFloat = 10.0
+        var headingAfter: CGFloat = 4.0
+        let headingParaStyle = withUnsafePointer(to: &headingBefore) { beforePtr in
+            withUnsafePointer(to: &headingAfter) { afterPtr in
+                let settings = [
+                    CTParagraphStyleSetting(spec: .paragraphSpacingBefore, valueSize: MemoryLayout<CGFloat>.size, value: beforePtr),
+                    CTParagraphStyleSetting(spec: .paragraphSpacing, valueSize: MemoryLayout<CGFloat>.size, value: afterPtr)
+                ]
+                return CTParagraphStyleCreate(settings, settings.count)
+            }
+        }
+
+        var bulletIndent: CGFloat = 14.0
+        let bulletParaStyle = withUnsafePointer(to: &lineSpacing) { linePtr in
+            withUnsafePointer(to: &paraSpacing) { paraPtr in
+                withUnsafePointer(to: &bulletIndent) { indentPtr in
+                    let settings = [
+                        CTParagraphStyleSetting(spec: .lineSpacingAdjustment, valueSize: MemoryLayout<CGFloat>.size, value: linePtr),
+                        CTParagraphStyleSetting(spec: .paragraphSpacing, valueSize: MemoryLayout<CGFloat>.size, value: paraPtr),
+                        CTParagraphStyleSetting(spec: .firstLineHeadIndent, valueSize: MemoryLayout<CGFloat>.size, value: indentPtr),
+                        CTParagraphStyleSetting(spec: .headIndent, valueSize: MemoryLayout<CGFloat>.size, value: indentPtr)
+                    ]
+                    return CTParagraphStyleCreate(settings, settings.count)
+                }
+            }
+        }
+
+        func appendInlineMarkdown(
+            _ line: String,
+            to target: NSMutableAttributedString,
+            regularFont: CTFont,
+            boldFont: CTFont,
+            color: CGColor,
+            paraStyle: CTParagraphStyle
+        ) {
+            let parts = line.components(separatedBy: "**")
+            for (idx, part) in parts.enumerated() where !part.isEmpty {
+                let useBold = (idx % 2 == 1) && parts.count > 2
+                target.append(NSAttributedString(
+                    string: part,
+                    attributes: [
+                        NSAttributedString.Key(kCTFontAttributeName as String): useBold ? boldFont : regularFont,
+                        NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+                        NSAttributedString.Key(kCTParagraphStyleAttributeName as String): paraStyle
+                    ]
+                ))
             }
         }
 
@@ -2314,14 +2463,54 @@ nonisolated enum StudioAdvancedEngines {
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): darkInk
             ]
         ))
-        fullText.append(NSAttributedString(
-            string: content,
-            attributes: [
-                NSAttributedString.Key(kCTFontAttributeName as String): bodyFont,
-                NSAttributedString.Key(kCTForegroundColorAttributeName as String): darkInk,
-                NSAttributedString.Key(kCTParagraphStyleAttributeName as String): bodyParaStyle
-            ]
-        ))
+
+        let lines = content.components(separatedBy: .newlines)
+        for rawLine in lines {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty {
+                fullText.append(NSAttributedString(string: "\n"))
+            } else if trimmed.hasPrefix("### ") {
+                let text = String(trimmed.dropFirst(4)).replacingOccurrences(of: "**", with: "")
+                fullText.append(NSAttributedString(
+                    string: "\(text)\n",
+                    attributes: [
+                        NSAttributedString.Key(kCTFontAttributeName as String): h3Font,
+                        NSAttributedString.Key(kCTForegroundColorAttributeName as String): accentInk,
+                        NSAttributedString.Key(kCTParagraphStyleAttributeName as String): headingParaStyle
+                    ]
+                ))
+            } else if trimmed.hasPrefix("## ") || trimmed.hasPrefix("# ") {
+                let dropCount = trimmed.hasPrefix("## ") ? 3 : 2
+                let text = String(trimmed.dropFirst(dropCount)).replacingOccurrences(of: "**", with: "")
+                fullText.append(NSAttributedString(
+                    string: "\(text)\n",
+                    attributes: [
+                        NSAttributedString.Key(kCTFontAttributeName as String): h2Font,
+                        NSAttributedString.Key(kCTForegroundColorAttributeName as String): accentInk,
+                        NSAttributedString.Key(kCTParagraphStyleAttributeName as String): headingParaStyle
+                    ]
+                ))
+            } else if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
+                let itemText = "• " + String(trimmed.dropFirst(2))
+                appendInlineMarkdown(
+                    itemText + "\n",
+                    to: fullText,
+                    regularFont: bodyFont,
+                    boldFont: boldBodyFont,
+                    color: darkInk,
+                    paraStyle: bulletParaStyle
+                )
+            } else {
+                appendInlineMarkdown(
+                    trimmed + "\n",
+                    to: fullText,
+                    regularFont: bodyFont,
+                    boldFont: boldBodyFont,
+                    color: darkInk,
+                    paraStyle: bodyParaStyle
+                )
+            }
+        }
 
         let framesetter = CTFramesetterCreateWithAttributedString(fullText)
         let marginX: CGFloat = 54
@@ -3890,15 +4079,25 @@ nonisolated enum StudioAdvancedEngines {
         var result: [String] = []
         var current = ""
         var inQuotes = false
-        for ch in line {
+        let chars = Array(line)
+        var i = 0
+        while i < chars.count {
+            let ch = chars[i]
             if ch == "\"" {
-                inQuotes.toggle()
+                if inQuotes && i + 1 < chars.count && chars[i + 1] == "\"" {
+                    // RFC 4180 escaped quote ("") inside a quoted field
+                    current.append("\"")
+                    i += 1
+                } else {
+                    inQuotes.toggle()
+                }
             } else if ch == "," && !inQuotes {
                 result.append(current.trimmingCharacters(in: .whitespaces))
                 current = ""
             } else {
                 current.append(ch)
             }
+            i += 1
         }
         result.append(current.trimmingCharacters(in: .whitespaces))
         return result
@@ -4658,87 +4857,64 @@ nonisolated enum StudioAdvancedEngines {
             try Data(contentsOf: src.url)
         }
 
-        // Parse ZIP local file headers (0x04034b50) cleanly on macOS & iOS without external processes
+        // Parse via Central Directory first (handles macOS Finder & NSFileCoordinator data-descriptor ZIPs),
+        // with automatic local-header fallback.
+        let entries = StudioZIPCentralDirectoryParser.parseEntries(from: zipData, maxEntries: 50)
+        guard !entries.isEmpty else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+
         var outputs: [StudioOutputFile] = []
         let bytes = [UInt8](zipData)
         let totalLen = bytes.count
-        var offset = 0
 
-        func readUInt16(_ idx: Int) -> Int {
-            Int(bytes[idx]) | (Int(bytes[idx + 1]) << 8)
-        }
-        func readUInt32(_ idx: Int) -> Int {
-            Int(bytes[idx]) | (Int(bytes[idx + 1]) << 8) | (Int(bytes[idx + 2]) << 16) | (Int(bytes[idx + 3]) << 24)
-        }
-
-        while offset + 30 <= totalLen && outputs.count < 50 {
+        for entry in entries {
             try Task.checkCancellation()
-            guard bytes[offset] == 0x50, bytes[offset + 1] == 0x4B,
-                  bytes[offset + 2] == 0x03, bytes[offset + 3] == 0x04 else {
-                break
-            }
-            let flags = readUInt16(offset + 6)
-            let method = readUInt16(offset + 8)
-            let compressedSize = readUInt32(offset + 18)
-            let uncompressedSize = readUInt32(offset + 22)
-            let nameLen = readUInt16(offset + 26)
-            let extraLen = readUInt16(offset + 28)
+            let dataStart = entry.dataOffset
+            let dataEnd = dataStart + entry.compressedSize
+            guard dataStart >= 0, dataEnd <= totalLen, entry.compressedSize >= 0 else { continue }
 
-            let nameStart = offset + 30
-            let dataStart = nameStart + nameLen + extraLen
-            guard dataStart <= totalLen, (flags & 0x08) == 0, compressedSize >= 0, dataStart + compressedSize <= totalLen else {
-                break
-            }
+            let cleanLeaf = URL(filePath: entry.name).lastPathComponent
+            guard !cleanLeaf.isEmpty else { continue }
 
-            let entryName = String(decoding: bytes[nameStart..<(nameStart + nameLen)], as: UTF8.self)
-            let nextOffset = dataStart + compressedSize
-
-            let cleanLeaf = URL(filePath: entryName).lastPathComponent
-            let isSkippable = entryName.hasSuffix("/")
-                || entryName.contains("__MACOSX/")
-                || cleanLeaf.isEmpty
-                || cleanLeaf.hasPrefix(".")
-
-            if !isSkippable {
-                let extractedData: Data?
-                if method == 0 {
-                    extractedData = Data(bytes[dataStart..<nextOffset])
-                } else if method == 8 && uncompressedSize > 0 && uncompressedSize <= 128 * 1024 * 1024 {
-                    var dst = Data(count: uncompressedSize)
-                    let decodedCount = dst.withUnsafeMutableBytes { dstPtr -> Int in
-                        guard let dstBase = dstPtr.bindMemory(to: UInt8.self).baseAddress else { return 0 }
-                        return bytes.withUnsafeBufferPointer { srcBuf -> Int in
-                            guard let srcBase = srcBuf.baseAddress else { return 0 }
-                            return compression_decode_buffer(
-                                dstBase,
-                                uncompressedSize,
-                                srcBase.advanced(by: dataStart),
-                                compressedSize,
-                                nil,
-                                COMPRESSION_ZLIB
-                            )
-                        }
-                    }
-                    extractedData = decodedCount > 0 ? dst.prefix(decodedCount) : nil
-                } else {
-                    extractedData = nil
-                }
-
-                if let extractedData {
-                    let ext = URL(filePath: cleanLeaf).pathExtension
-                    let stem = URL(filePath: cleanLeaf).deletingPathExtension().lastPathComponent
-                    let safeStem = stem.isEmpty ? "item" : stem
-                    let diskName = ext.isEmpty
-                        ? "\(safeStem)_\(UUID().uuidString.prefix(5))"
-                        : "\(safeStem)_\(UUID().uuidString.prefix(5)).\(ext)"
-                    let destURL = outputDir.appending(path: diskName, directoryHint: .notDirectory)
-                    if (try? extractedData.write(to: destURL, options: .atomic)) != nil {
-                        outputs.append(makeOutputFile(url: destURL, filename: cleanLeaf))
+            let extractedData: Data?
+            if entry.uncompressedSize == 0 {
+                extractedData = Data()
+            } else if entry.method == 0 {
+                extractedData = Data(bytes[dataStart..<dataEnd])
+            } else if entry.method == 8 && entry.uncompressedSize > 0 && entry.uncompressedSize <= 128 * 1024 * 1024 {
+                var dst = Data(count: entry.uncompressedSize)
+                let decodedCount = dst.withUnsafeMutableBytes { dstPtr -> Int in
+                    guard let dstBase = dstPtr.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                    return bytes.withUnsafeBufferPointer { srcBuf -> Int in
+                        guard let srcBase = srcBuf.baseAddress else { return 0 }
+                        return compression_decode_buffer(
+                            dstBase,
+                            entry.uncompressedSize,
+                            srcBase.advanced(by: dataStart),
+                            entry.compressedSize,
+                            nil,
+                            COMPRESSION_ZLIB
+                        )
                     }
                 }
+                extractedData = decodedCount > 0 ? dst.prefix(decodedCount) : nil
+            } else {
+                extractedData = nil
             }
 
-            offset = nextOffset
+            if let extractedData {
+                let ext = URL(filePath: cleanLeaf).pathExtension
+                let stem = URL(filePath: cleanLeaf).deletingPathExtension().lastPathComponent
+                let safeStem = stem.isEmpty ? "item" : stem
+                let diskName = ext.isEmpty
+                    ? "\(safeStem)_\(UUID().uuidString.prefix(5))"
+                    : "\(safeStem)_\(UUID().uuidString.prefix(5)).\(ext)"
+                let destURL = outputDir.appending(path: diskName, directoryHint: .notDirectory)
+                if (try? extractedData.write(to: destURL, options: .atomic)) != nil {
+                    outputs.append(makeOutputFile(url: destURL, filename: cleanLeaf))
+                }
+            }
         }
 
         if outputs.isEmpty { throw StudioAdvancedEngineError.exportFailed }
@@ -7502,51 +7678,15 @@ nonisolated enum StudioAdvancedEngines {
             try Data(contentsOf: src.url)
         }
 
-        let bytes = [UInt8](zipData)
-        let totalLen = bytes.count
-        var offset = 0
-        var entries: [(name: String, uncompressed: Int64, compressed: Int64)] = []
-
-        func readUInt16(_ idx: Int) -> Int {
-            Int(bytes[idx]) | (Int(bytes[idx + 1]) << 8)
-        }
-        func readUInt32(_ idx: Int) -> Int {
-            Int(bytes[idx]) | (Int(bytes[idx + 1]) << 8) | (Int(bytes[idx + 2]) << 16) | (Int(bytes[idx + 3]) << 24)
-        }
-
-        while offset + 30 <= totalLen && entries.count < 200 {
-            guard bytes[offset] == 0x50, bytes[offset + 1] == 0x4B,
-                  bytes[offset + 2] == 0x03, bytes[offset + 3] == 0x04 else {
-                break
-            }
-            let flags = readUInt16(offset + 6)
-            let compressedSize = readUInt32(offset + 18)
-            let uncompressedSize = readUInt32(offset + 22)
-            let nameLen = readUInt16(offset + 26)
-            let extraLen = readUInt16(offset + 28)
-
-            let nameStart = offset + 30
-            let dataStart = nameStart + nameLen + extraLen
-            guard dataStart <= totalLen, (flags & 0x08) == 0, compressedSize >= 0, dataStart + compressedSize <= totalLen else {
-                break
-            }
-
-            let entryName = String(decoding: bytes[nameStart..<(nameStart + nameLen)], as: UTF8.self)
-            let leaf = URL(filePath: entryName).lastPathComponent
-            if !entryName.hasSuffix("/") && !entryName.contains("__MACOSX/") && !leaf.hasPrefix(".") {
-                entries.append((entryName, Int64(uncompressedSize), Int64(compressedSize)))
-            }
-            offset = dataStart + compressedSize
-        }
-
+        let entries = StudioZIPCentralDirectoryParser.parseEntries(from: zipData, maxEntries: 200)
         guard !entries.isEmpty else {
             return "No readable file entries found in \(file.filename)."
         }
 
-        let totalUncompressed = entries.reduce(Int64(0)) { $0 + $1.uncompressed }
+        let totalUncompressed = entries.reduce(Int64(0)) { $0 + Int64($1.uncompressedSize) }
         let totalSizeStr = ByteCountFormatter.string(fromByteCount: totalUncompressed, countStyle: .file)
         let lines = entries.prefix(50).map { entry -> String in
-            let sizeStr = ByteCountFormatter.string(fromByteCount: entry.uncompressed, countStyle: .file)
+            let sizeStr = ByteCountFormatter.string(fromByteCount: Int64(entry.uncompressedSize), countStyle: .file)
             return "• \(entry.name) (\(sizeStr))"
         }
         return "\(file.filename): \(entries.count) file(s), \(totalSizeStr) uncompressed\n\n" + lines.joined(separator: "\n")
@@ -11312,3 +11452,532 @@ nonisolated enum StudioAdvancedEngines {
         return pixelBuffer
     }
 }
+
+// MARK: - Codex-Grade Custom FFmpeg Pipeline Engine & Rich File Context Prober
+
+nonisolated struct StudioCustomFFmpegRequest: Sendable {
+    let outputExtension: String
+    let videoFilter: String?
+    let audioFilter: String?
+    let videoCodec: String?
+    let audioCodec: String?
+    let videoBitrateKbps: Int?
+    let audioBitrateKbps: Int?
+    let sampleRateHz: Int?
+    let audioChannels: Int?
+    let frameRate: Double?
+    let startSeconds: Double?
+    let durationSeconds: Double?
+    let pixelFormat: String?
+    let disableAudio: Bool
+    let disableVideo: Bool
+}
+
+extension StudioAdvancedEngines {
+    private static let allowedCustomExtensions: Set<String> = [
+        "mp4", "mov", "mkv", "webm", "gif", "m4v", "ts",
+        "mp3", "m4a", "wav", "flac", "opus", "ogg", "aac", "aiff",
+        "png", "jpg", "jpeg", "webp", "avif", "tiff", "bmp"
+    ]
+
+    private static let blockedFilterTokens: [String] = [
+        "movie=", "amovie=", "sendcmd", "asendcmd", "zmq", "azmq",
+        "http://", "https://", "file:", "pipe:", "concat:", ";", "`", "$("
+    ]
+
+    /// Runs a safe, sandboxed, LGPL-compliant custom FFmpeg pipeline using MyConverter's
+    /// bundled `ffmpeg` (macOS) or `EmbeddedFFmpegBridge` (iOS/iPadOS).
+    static func runCustomFFmpegPipeline(
+        _ files: [IntentFile],
+        request: StudioCustomFFmpegRequest
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        guard let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext() else {
+            throw ConversionError.ffmpegUnavailable
+        }
+
+        let cleanExt = request.outputExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        let targetExt = allowedCustomExtensions.contains(cleanExt) ? cleanExt : "mp4"
+
+        if let vf = request.videoFilter, isUnsafeFilterGraph(vf) {
+            throw ConversionError.ffmpegFailed(-1, "Unsupported or unsafe video filter expression.")
+        }
+        if let af = request.audioFilter, isUnsafeFilterGraph(af) {
+            throw ConversionError.ffmpegFailed(-1, "Unsupported or unsafe audio filter expression.")
+        }
+
+        let audioOnlyExtensions: Set<String> = ["mp3", "m4a", "wav", "flac", "opus", "ogg", "aac", "aiff"]
+        let imageOnlyExtensions: Set<String> = ["png", "jpg", "jpeg", "webp", "avif", "tiff", "bmp"]
+        let effectiveDisableVideo = request.disableVideo || audioOnlyExtensions.contains(targetExt)
+        let effectiveDisableAudio = request.disableAudio || imageOnlyExtensions.contains(targetExt) || targetExt == "gif"
+
+        // Filter out non-media files (PDF/TXT/ZIP) when mixed with media files so FFmpeg never crashes on documents
+        let mediaOnlyFiles = files.filter {
+            StudioWorkspaceModel.isVideoFile($0)
+                || StudioWorkspaceModel.isAudioFile($0)
+                || StudioWorkspaceModel.isImageFile($0)
+        }
+        var targetFiles = mediaOnlyFiles.isEmpty ? files : mediaOnlyFiles
+        if effectiveDisableVideo {
+            let avFiles = targetFiles.filter { StudioWorkspaceModel.isVideoFile($0) || StudioWorkspaceModel.isAudioFile($0) }
+            if !avFiles.isEmpty { targetFiles = avFiles }
+        } else if imageOnlyExtensions.contains(targetExt) {
+            let visualFiles = targetFiles.filter { StudioWorkspaceModel.isVideoFile($0) || StudioWorkspaceModel.isImageFile($0) }
+            if !visualFiles.isEmpty { targetFiles = visualFiles }
+        }
+
+        let outputDir = try studioOutputDirectory()
+        var outputs: [StudioOutputFile] = []
+
+        for file in targetFiles {
+            try Task.checkCancellation()
+            let fallbackExt = URL(filePath: file.filename).pathExtension.isEmpty ? "mp4" : URL(filePath: file.filename).pathExtension
+            let src = try materialize(file, fallbackExtension: fallbackExt)
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let stem = safeStem(from: file.filename, fallback: "studio_out")
+            let destURL = outputDir.appending(
+                path: "\(stem)_custom_\(UUID().uuidString.prefix(6)).\(targetExt)",
+                directoryHint: .notDirectory
+            )
+
+            try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedInputURL in
+                var args: [String] = ["-y", "-hide_banner", "-loglevel", "error"]
+
+                if let start = request.startSeconds, start > 0 {
+                    args += ["-ss", String(format: "%.3f", start)]
+                }
+
+                args += ["-i", stagedInputURL.path(percentEncoded: false)]
+
+                if let dur = request.durationSeconds, dur > 0.05 {
+                    args += ["-t", String(format: "%.3f", dur)]
+                }
+
+                let trimmedVF = request.videoFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let trimmedAF = request.audioFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let needsVideoReencode = !trimmedVF.isEmpty
+                    || request.frameRate != nil
+                    || request.videoBitrateKbps != nil
+                    || request.pixelFormat != nil
+                let needsAudioReencode = !trimmedAF.isEmpty
+                    || request.audioBitrateKbps != nil
+                    || request.sampleRateHz != nil
+                    || request.audioChannels != nil
+
+                if effectiveDisableVideo {
+                    args.append("-vn")
+                } else {
+                    if !trimmedVF.isEmpty {
+                        // Prevent odd-dimension H.264/HEVC failures from `scale=W:-1` or `scale=-1:H`
+                        let normalizedVF: String
+                        if ["mp4", "mov", "m4v"].contains(targetExt) && trimmedVF.contains("scale=") {
+                            normalizedVF = trimmedVF
+                                .replacingOccurrences(of: ":-1", with: ":-2")
+                                .replacingOccurrences(of: "scale=-1:", with: "scale=-2:")
+                        } else {
+                            normalizedVF = trimmedVF
+                        }
+                        args += ["-vf", normalizedVF]
+                    }
+                    if let fps = request.frameRate, fps >= 1, fps <= 120 {
+                        args += ["-r", String(format: "%.3g", fps)]
+                    }
+                    if let resolvedVC = sanitizeVideoCodec(request.videoCodec, targetExt: targetExt) {
+                        // Never combine `-c:v copy` with video filters/rescaling/re-framing
+                        if !(resolvedVC == "copy" && needsVideoReencode) {
+                            args += ["-c:v", resolvedVC]
+                        }
+                    }
+                    if let vBitrate = request.videoBitrateKbps, vBitrate >= 64, vBitrate <= 100_000 {
+                        args += ["-b:v", "\(vBitrate)k"]
+                    }
+                    if let pixFmt = sanitizeToken(request.pixelFormat), !pixFmt.isEmpty {
+                        args += ["-pix_fmt", pixFmt]
+                    }
+                }
+
+                if effectiveDisableAudio {
+                    args.append("-an")
+                } else {
+                    if !trimmedAF.isEmpty {
+                        args += ["-af", trimmedAF]
+                    }
+                    if let resolvedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt) {
+                        // Never combine `-c:a copy` with audio filters/resampling/channel remapping
+                        if !(resolvedAC == "copy" && needsAudioReencode) {
+                            args += ["-c:a", resolvedAC]
+                        }
+                    }
+                    if let aBitrate = request.audioBitrateKbps, aBitrate >= 32, aBitrate <= 1024 {
+                        args += ["-b:a", "\(aBitrate)k"]
+                    }
+                    if let sr = request.sampleRateHz, [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 96000].contains(sr) {
+                        args += ["-ar", "\(sr)"]
+                    }
+                    if let ch = request.audioChannels, ch >= 1, ch <= 8 {
+                        args += ["-ac", "\(ch)"]
+                    }
+                }
+
+                if ["mp4", "mov", "m4v"].contains(targetExt) && !effectiveDisableVideo {
+                    args += ["-movflags", "+faststart"]
+                }
+
+                if imageOnlyExtensions.contains(targetExt) {
+                    args += ["-frames:v", "1"]
+                }
+
+                args.append(destURL.path(percentEncoded: false))
+
+                let result = try await ffmpegContext.runtime.runCommand(
+                    arguments: args,
+                    outputLineHandler: nil
+                )
+                guard result.terminationStatus == 0 else {
+                    let detail = result.output
+                        .split(whereSeparator: \.isNewline)
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                        .suffix(3)
+                        .joined(separator: " | ")
+                    throw ConversionError.ffmpegFailed(
+                        result.terminationStatus,
+                        detail.isEmpty ? "FFmpeg exited with code \(result.terminationStatus)." : detail
+                    )
+                }
+            }
+
+            guard FileManager.default.fileExists(atPath: destURL.path(percentEncoded: false)),
+                  let size = (try? destURL.resourceValues(forKeys: [.fileSizeKey]).fileSize),
+                  size > 0 else {
+                try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                throw ConversionError.ffmpegFailed(-1, "FFmpeg produced an empty output file.")
+            }
+
+            outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)"))
+        }
+
+        if outputs.isEmpty {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        return outputs
+    }
+
+    private static func isUnsafeFilterGraph(_ graph: String) -> Bool {
+        let lower = graph.lowercased()
+        return blockedFilterTokens.contains { lower.contains($0) }
+    }
+
+    private static func sanitizeToken(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty else { return nil }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
+        guard trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+        return trimmed
+    }
+
+    /// Enforces LGPL-safe & hardware-accelerated Apple VideoToolbox encoders.
+    private static func sanitizeVideoCodec(_ raw: String?, targetExt: String) -> String? {
+        guard let token = sanitizeToken(raw) else { return nil }
+        switch token {
+        case "copy":
+            return "copy"
+        case "libx264", "x264", "h264", "avc":
+            return "h264_videotoolbox"
+        case "libx265", "x265", "hevc", "h265":
+            return "hevc_videotoolbox"
+        case "prores", "prores_ks", "prores_videotoolbox":
+            return "prores_videotoolbox"
+        case "vp9", "libvpx-vp9":
+            return "libvpx-vp9"
+        case "vp8", "libvpx":
+            return "libvpx"
+        case "av1", "libaom-av1", "libsvtav1":
+            return "libsvtav1"
+        default:
+            if ["h264_videotoolbox", "hevc_videotoolbox", "mpeg4", "mjpeg", "png", "libwebp", "gif"].contains(token) {
+                return token
+            }
+            return targetExt == "webm" ? "libvpx-vp9" : "h264_videotoolbox"
+        }
+    }
+
+    private static func sanitizeAudioCodec(_ raw: String?, targetExt: String) -> String? {
+        guard let token = sanitizeToken(raw) else { return nil }
+        switch token {
+        case "copy", "aac", "aac_at", "libmp3lame", "mp3", "flac", "libopus", "opus",
+             "libvorbis", "alac", "pcm_s16le", "pcm_s24le", "pcm_f32le":
+            if token == "mp3" { return "libmp3lame" }
+            if token == "opus" { return "libopus" }
+            return token
+        default:
+            return targetExt == "webm" ? "libopus" : "aac"
+        }
+    }
+}
+
+// MARK: - Fast Parallel Workspace File Context Prober (Codex-Style Pre-Execution Inspection)
+
+nonisolated enum StudioFileContextProber {
+    /// Produces a compact, token-budgeted 1-line-per-file metadata summary for up to 6 files
+    /// so on-device Apple Intelligence knows exact durations, resolutions, codecs, PDF page counts,
+    /// and CSV/JSON/text headers before selecting or chaining tools.
+    static func buildRichContext(for files: [IntentFile]) async -> String {
+        guard !files.isEmpty else { return "none" }
+        let sample = Array(files.prefix(6))
+
+        let lines = await withTaskGroup(of: (Int, String).self) { group in
+            for (index, file) in sample.enumerated() {
+                group.addTask {
+                    let spec = await describeSingleFile(file)
+                    return (index, spec)
+                }
+            }
+            var collected: [(Int, String)] = []
+            for await item in group {
+                collected.append(item)
+            }
+            return collected.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+
+        if files.count > 6 {
+            return lines.joined(separator: "\n") + "\n…and \(files.count - 6) more file(s)."
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func describeSingleFile(_ file: IntentFile) async -> String {
+        var parts: [String] = [file.filename]
+
+        guard let url = file.fileURL else {
+            if let type = file.type?.preferredFilenameExtension {
+                parts.append(type.uppercased())
+            }
+            return "- " + parts.joined(separator: " | ")
+        }
+
+        let sizeBytes: Int64? = SecurityScopedResourceAccess.withAccess(to: url) {
+            (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
+        }
+        if let sizeBytes, sizeBytes > 0 {
+            parts.append(ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file))
+        }
+
+        let ext = url.pathExtension.lowercased()
+
+        // PDF metadata
+        if ext == "pdf" {
+            let pdfInfo: String? = SecurityScopedResourceAccess.withAccess(to: url) {
+                guard let doc = PDFDocument(url: url) else { return nil }
+                var info = "\(doc.pageCount) pages"
+                if doc.isLocked { info += ", locked" }
+                return info
+            }
+            if let pdfInfo { parts.append(pdfInfo) }
+            return "- " + parts.joined(separator: " | ")
+        }
+
+        // Text / CSV / JSON / SRT / Markdown schema preview (UTF-8 / UTF-16 / CP949 / EUC-KR aware)
+        if StudioWorkspaceModel.isTextDocumentURL(url) {
+            let textInfo: String? = SecurityScopedResourceAccess.withAccess(to: url) {
+                guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+                let sampleData = data.count > 65_536 ? data.prefix(65_536) : data
+                let content = StudioAdvancedEngines.decodeTextData(sampleData)
+                let allLines = content.split(whereSeparator: \.isNewline)
+                let firstLine = allLines.first.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+                let preview = firstLine.count > 90 ? String(firstLine.prefix(90)) + "…" : firstLine
+                let lineLabel = data.count > 65_536 ? "\(allLines.count)+ lines" : "\(allLines.count) lines"
+                return lineLabel + (preview.isEmpty ? "" : ", head: \"\(preview)\"")
+            }
+            if let textInfo { parts.append(textInfo) }
+            return "- " + parts.joined(separator: " | ")
+        }
+
+        // ZIP archive preview (fast header scan, no decompression)
+        if ext == "zip" {
+            let zipSummary: String? = SecurityScopedResourceAccess.withAccess(to: url) {
+                guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+                let names = scanZIPFilenames(from: data, limit: 8)
+                guard !names.isEmpty else { return "ZIP archive" }
+                let preview = names.prefix(5).joined(separator: ", ")
+                let suffix = names.count > 5 ? ", …" : ""
+                return "ZIP archive (\(names.count)+ entries: \(preview)\(suffix))"
+            }
+            if let zipSummary { parts.append(zipSummary) }
+            return "- " + parts.joined(separator: " | ")
+        }
+
+        // Media metadata (video / audio / image) via existing cached loader
+        if ContentViewModelSupport.isVideoInputURL(url)
+            || ContentViewModelSupport.isAudioInputURL(url)
+            || ContentViewModelSupport.isImageInputURL(url) {
+            let meta = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            if let dims = meta.dimensionsText { parts.append(dims) }
+            if let dur = meta.durationSeconds, dur > 0 {
+                parts.append(String(format: "%.1fs", dur))
+            }
+            if let fps = meta.nominalFrameRate, fps > 0 {
+                parts.append("\(Int(fps.rounded()))fps")
+            }
+            if let vc = meta.videoCodec { parts.append(vc.uppercased()) }
+            if meta.videoIsHDR == true { parts.append("HDR") }
+            if meta.imageHasAlpha == true || meta.videoHasAlpha == true { parts.append("Alpha") }
+            if let ac = meta.audioCodec { parts.append("audio:\(ac.uppercased())") }
+        }
+
+        return "- " + parts.joined(separator: " | ")
+    }
+
+    private static func scanZIPFilenames(from data: Data, limit: Int) -> [String] {
+        StudioZIPCentralDirectoryParser
+            .parseEntries(from: data, maxEntries: limit)
+            .map { URL(filePath: $0.name).lastPathComponent }
+    }
+}
+
+// MARK: - Unified Cross-Platform ZIP Central Directory Parser (macOS Finder + iOS Files + Streaming ZIPs)
+
+nonisolated enum StudioZIPCentralDirectoryParser {
+    struct Entry: Sendable {
+        let name: String
+        let method: Int
+        let compressedSize: Int
+        let uncompressedSize: Int
+        let dataOffset: Int
+    }
+
+    static func parseEntries(from data: Data, maxEntries: Int = 200) -> [Entry] {
+        let bytes = [UInt8](data)
+        let totalLen = bytes.count
+        guard totalLen >= 22 else { return [] }
+
+        func readUInt16(_ idx: Int) -> Int {
+            Int(bytes[idx]) | (Int(bytes[idx + 1]) << 8)
+        }
+        func readUInt32(_ idx: Int) -> Int {
+            Int(bytes[idx])
+                | (Int(bytes[idx + 1]) << 8)
+                | (Int(bytes[idx + 2]) << 16)
+                | (Int(bytes[idx + 3]) << 24)
+        }
+
+        // 1. Locate End of Central Directory (EOCD: 0x06054b50) scanning backward from end (max 64KB comment)
+        let minSearch = max(0, totalLen - 65_557)
+        var eocdOffset: Int?
+        var cursor = totalLen - 22
+        while cursor >= minSearch {
+            if bytes[cursor] == 0x50, bytes[cursor + 1] == 0x4B,
+               bytes[cursor + 2] == 0x05, bytes[cursor + 3] == 0x06 {
+                eocdOffset = cursor
+                break
+            }
+            cursor -= 1
+        }
+
+        if let eocd = eocdOffset {
+            let cdSize = readUInt32(eocd + 12)
+            let cdOffset = readUInt32(eocd + 16)
+            if cdOffset >= 0, cdSize > 0, cdOffset + cdSize <= totalLen {
+                var entries: [Entry] = []
+                var pos = cdOffset
+                let cdEnd = cdOffset + cdSize
+
+                while pos + 46 <= cdEnd && entries.count < maxEntries {
+                    guard bytes[pos] == 0x50, bytes[pos + 1] == 0x4B,
+                          bytes[pos + 2] == 0x01, bytes[pos + 3] == 0x02 else {
+                        break
+                    }
+                    let method = readUInt16(pos + 10)
+                    let compressedSize = readUInt32(pos + 20)
+                    let uncompressedSize = readUInt32(pos + 24)
+                    let nameLen = readUInt16(pos + 28)
+                    let extraLen = readUInt16(pos + 30)
+                    let commentLen = readUInt16(pos + 32)
+                    let localHeaderOffset = readUInt32(pos + 42)
+
+                    let nameStart = pos + 46
+                    let nextPos = nameStart + nameLen + extraLen + commentLen
+                    guard nextPos <= cdEnd else { break }
+
+                    let entryName = String(decoding: bytes[nameStart..<(nameStart + nameLen)], as: UTF8.self)
+                    let leaf = URL(filePath: entryName).lastPathComponent
+                    let isSkippable = entryName.hasSuffix("/")
+                        || entryName.contains("__MACOSX/")
+                        || leaf.isEmpty
+                        || leaf.hasPrefix(".")
+
+                    if !isSkippable,
+                       localHeaderOffset >= 0,
+                       localHeaderOffset + 30 <= totalLen,
+                       bytes[localHeaderOffset] == 0x50, bytes[localHeaderOffset + 1] == 0x4B,
+                       bytes[localHeaderOffset + 2] == 0x03, bytes[localHeaderOffset + 3] == 0x04 {
+                        let localNameLen = readUInt16(localHeaderOffset + 26)
+                        let localExtraLen = readUInt16(localHeaderOffset + 28)
+                        let dataOffset = localHeaderOffset + 30 + localNameLen + localExtraLen
+                        if dataOffset <= totalLen && compressedSize >= 0 && dataOffset + compressedSize <= totalLen {
+                            entries.append(
+                                Entry(
+                                    name: entryName,
+                                    method: method,
+                                    compressedSize: compressedSize,
+                                    uncompressedSize: uncompressedSize,
+                                    dataOffset: dataOffset
+                                )
+                            )
+                        }
+                    }
+
+                    pos = nextPos
+                }
+
+                if !entries.isEmpty {
+                    return entries
+                }
+            }
+        }
+
+        // 2. Fallback: local file header scan for simple non-descriptor archives
+        var fallbackEntries: [Entry] = []
+        var offset = 0
+        while offset + 30 <= totalLen && fallbackEntries.count < maxEntries {
+            guard bytes[offset] == 0x50, bytes[offset + 1] == 0x4B,
+                  bytes[offset + 2] == 0x03, bytes[offset + 3] == 0x04 else {
+                break
+            }
+            let flags = readUInt16(offset + 6)
+            let method = readUInt16(offset + 8)
+            let compressedSize = readUInt32(offset + 18)
+            let uncompressedSize = readUInt32(offset + 22)
+            let nameLen = readUInt16(offset + 26)
+            let extraLen = readUInt16(offset + 28)
+            let nameStart = offset + 30
+            let dataStart = nameStart + nameLen + extraLen
+            guard (flags & 0x08) == 0, compressedSize >= 0, dataStart + compressedSize <= totalLen else {
+                break
+            }
+            let entryName = String(decoding: bytes[nameStart..<(nameStart + nameLen)], as: UTF8.self)
+            let leaf = URL(filePath: entryName).lastPathComponent
+            if !entryName.hasSuffix("/"), !entryName.contains("__MACOSX/"), !leaf.isEmpty, !leaf.hasPrefix(".") {
+                fallbackEntries.append(
+                    Entry(
+                        name: entryName,
+                        method: method,
+                        compressedSize: compressedSize,
+                        uncompressedSize: uncompressedSize,
+                        dataOffset: dataStart
+                    )
+                )
+            }
+            offset = dataStart + compressedSize
+        }
+        return fallbackEntries
+    }
+}
+

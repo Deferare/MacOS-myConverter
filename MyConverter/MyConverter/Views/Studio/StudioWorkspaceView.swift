@@ -363,6 +363,11 @@ struct StudioWorkspaceView: View {
                 model.showsSuggestions = true
             }
         }
+        .onChange(of: model.isRunning) { _, running in
+            if running {
+                isPromptFocused = false
+            }
+        }
     }
 
     /// Single unified Liquid Glass surface combining visual Media Stage + Morphing Command Dock.
@@ -475,6 +480,11 @@ struct StudioWorkspaceView: View {
                     triggerRunIfPossible()
                 }
                 .disabled(model.isRunning)
+                #if os(iOS)
+                .foregroundStyle(model.isRunning ? Color.secondary : Color.primary)
+                .opacity(model.isRunning ? 0.55 : 1.0)
+                .animation(.easeInOut(duration: 0.2), value: model.isRunning)
+                #endif
                 .padding(.vertical, 4)
 
                 runActionButton

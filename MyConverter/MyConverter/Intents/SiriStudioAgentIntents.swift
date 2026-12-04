@@ -11,15 +11,15 @@ import UIKit
 
 /// Exposes MyConverter Studio's full on-device Apple Intelligence (`FoundationModels` Tool-Calling)
 /// autonomous agent directly to Siri, Shortcuts, Spotlight, and Action Button.
-struct RunStudioAgentIntent: AppIntent {
+struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Run MyConverter Studio Task"
     static let description = IntentDescription(
-        "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device Apple Intelligence autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, QR codes, ZIP archiving, and AI summaries/translations).",
+        "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device Apple Intelligence autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, custom FFmpeg pipelines, QR codes, ZIP archiving, and AI summaries/translations).",
         categoryName: "Studio AI",
         searchKeywords: [
             "studio", "ai", "apple intelligence", "agent", "natural language", "siri",
             "pdf", "summarize", "translate", "ocr", "transcribe", "subtitles", "blur faces",
-            "remove background", "reframe", "collage", "slideshow", "watermark", "qr", "zip"
+            "remove background", "reframe", "collage", "slideshow", "watermark", "qr", "zip", "ffmpeg"
         ]
     )
     static let openAppWhenRun: Bool = false
@@ -29,7 +29,7 @@ struct RunStudioAgentIntent: AppIntent {
         description: "Optional media, PDF, or text files to process in Studio. Leave empty for file-free tasks like generating a QR code, designing a poster card, or creating an AI Markdown/PDF document.",
         supportedContentTypes: [
             .movie, .video, .audiovisualContent, .image, .audio, .pdf,
-            .plainText, .json, .commaSeparatedText, .item
+            .plainText, .json, .commaSeparatedText, .zip, .item
         ]
     )
     var inputFiles: [IntentFile]?
@@ -47,7 +47,23 @@ struct RunStudioAgentIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
-        let outcome = try await Self.execute(inputFiles: inputFiles, request: request)
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        progress.localizedDescription = String(localized: "Planning Studio workflow…")
+        let intentProgress = progress
+        let outcome = try await Self.execute(
+            inputFiles: inputFiles,
+            request: request,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
         return .result(
             value: outcome.files,
             dialog: IntentDialog(stringLiteral: outcome.dialog)
@@ -56,7 +72,8 @@ struct RunStudioAgentIntent: AppIntent {
 
     static func execute(
         inputFiles: [IntentFile]?,
-        request: String
+        request: String,
+        onProgress: (@Sendable (String) -> Void)? = nil
     ) async throws -> (files: [IntentFile], dialog: String) {
         let trimmed = request.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -69,6 +86,7 @@ struct RunStudioAgentIntent: AppIntent {
         let hasAudio = files.contains { StudioWorkspaceModel.isAudioFile($0) }
         let hasPDFs = files.contains { StudioWorkspaceModel.isPDFFile($0) }
         let hasTextDocs = files.contains { StudioWorkspaceModel.isTextDocumentFile($0) }
+        let hasZIPs = files.contains { StudioWorkspaceModel.isZIPFile($0) }
 
         let result: StudioExecutionResult
         if let agentResult = try await StudioAgentRunner.run(
@@ -79,16 +97,45 @@ struct RunStudioAgentIntent: AppIntent {
             hasAudio: hasAudio,
             hasPDFs: hasPDFs,
             hasTextDocuments: hasTextDocs,
-            onProgress: { _ in }
+            onProgress: { message in
+                onProgress?(message)
+            }
         ) {
             result = agentResult
         } else if !files.isEmpty {
-            // Clean fallback when Apple Intelligence is unavailable on the device
-            result = try await StudioWorkspaceModel.execute(
-                action: .smartConvert,
-                files: files,
-                originalPrompt: trimmed
+            // Multi-step deterministic fallback when Apple Intelligence is unavailable on the device
+            let actions = StudioNaturalLanguageRouter.routePipeline(
+                prompt: trimmed,
+                fileCount: files.count,
+                hasVideos: hasVideos,
+                hasImages: hasImages,
+                hasAudio: hasAudio,
+                hasPDFs: hasPDFs,
+                hasZIPs: hasZIPs
             )
+            var currentFiles = files
+            var finalStepResult: StudioExecutionResult?
+            for (idx, action) in actions.enumerated() {
+                try Task.checkCancellation()
+                onProgress?(action.progressLabel)
+                let stepResult = try await StudioWorkspaceModel.execute(
+                    action: action,
+                    files: currentFiles,
+                    originalPrompt: trimmed
+                )
+                finalStepResult = stepResult
+                if idx + 1 < actions.count, !stepResult.outputFiles.isEmpty {
+                    currentFiles = stepResult.outputFiles.map { out in
+                        let ext = out.url.pathExtension
+                        let type = UTType(filenameExtension: ext) ?? .item
+                        return IntentFile(fileURL: out.url, filename: out.filename, type: type)
+                    }
+                }
+            }
+            guard let finalStepResult else {
+                return ([], "Could not complete the requested Studio action.")
+            }
+            result = finalStepResult
         } else {
             return ([], "Apple Intelligence is unavailable on this device. Attach a file to run on-device media tasks.")
         }
@@ -110,6 +157,12 @@ struct RunStudioAgentIntent: AppIntent {
         return (outputIntentFiles, spokenText)
     }
 }
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RunStudioAgentIntent: CancellableIntent {}
+
+@available(iOS 27.0, macOS 27.0, *)
+extension RunStudioAgentIntent: LongRunningIntent {}
 
 // MARK: - 2. Siri Live In-App Studio Workspace Command Intent
 
@@ -497,7 +550,7 @@ struct StudioRecipeEntityQuery: EntityStringQuery {
 
 /// Runs one of the user's pinned Studio natural-language prompt recipes on provided files
 /// (or standalone without files) via Siri or Shortcuts.
-struct RunSavedStudioRecipeIntent: AppIntent {
+struct RunSavedStudioRecipeIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Run Saved Studio Recipe"
     static let description = IntentDescription(
         "Runs a pinned natural-language workflow recipe saved in MyConverter Studio on the provided files.",
@@ -517,7 +570,7 @@ struct RunSavedStudioRecipeIntent: AppIntent {
         description: "Optional files to run the saved recipe on.",
         supportedContentTypes: [
             .movie, .video, .audiovisualContent, .image, .audio, .pdf,
-            .plainText, .json, .commaSeparatedText, .item
+            .plainText, .json, .commaSeparatedText, .zip, .item
         ]
     )
     var inputFiles: [IntentFile]?
@@ -541,7 +594,22 @@ struct RunSavedStudioRecipeIntent: AppIntent {
             )
         }
 
-        let outcome = try await RunStudioAgentIntent.execute(inputFiles: inputFiles, request: recipePrompt)
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.execute(
+            inputFiles: inputFiles,
+            request: recipePrompt,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
         return .result(
             value: outcome.files,
             dialog: IntentDialog(stringLiteral: outcome.dialog)
@@ -677,7 +745,7 @@ struct RunStudioOnClipboardIntent: AppIntent {
 /// Extracts text from any attached file (PDF, Vision OCR screenshot, SpeechAnalyzer audio/video,
 /// or text document) and translates it naturally using on-device Apple Intelligence, optionally
 /// exporting the translated result as a paginated PDF document.
-struct TranslateFileWithStudioIntent: AppIntent {
+struct TranslateFileWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Translate File with Studio"
     static let description = IntentDescription(
         "Translates any PDF, screenshot, audio/video recording, or text file into a target language using on-device Vision, SpeechAnalyzer, and Apple Intelligence, optionally saving as a PDF.",
@@ -726,7 +794,22 @@ struct TranslateFileWithStudioIntent: AppIntent {
             : "and present it via deliverTextResult(saveAsFile: false)"
         let prompt = "Extract all text or speech from this file, translate it naturally and accurately into \(resolvedLang), \(exportClause)."
 
-        let outcome = try await RunStudioAgentIntent.execute(inputFiles: [inputFile], request: prompt)
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.execute(
+            inputFiles: [inputFile],
+            request: prompt,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
         return .result(
             value: outcome.files,
             dialog: IntentDialog(stringLiteral: outcome.dialog)
@@ -739,7 +822,7 @@ struct TranslateFileWithStudioIntent: AppIntent {
 /// Transcribes an audio/video recording (or reads a PDF/text transcript) on-device and uses
 /// Apple Intelligence to generate structured meeting notes (summary, key decisions, action items),
 /// optionally saving them as a downloadable Markdown or PDF document.
-struct CreateMeetingNotesWithStudioIntent: AppIntent {
+struct CreateMeetingNotesWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Create Meeting Notes with Studio"
     static let description = IntentDescription(
         "Transcribes an audio/video recording or reads a document on-device and uses Apple Intelligence to produce structured meeting notes with key decisions and action items.",
@@ -778,7 +861,22 @@ struct CreateMeetingNotesWithStudioIntent: AppIntent {
         let ext = saveAsPDF ? "pdf" : "md"
         let prompt = "Transcribe or extract all content from this file, then organize it into clear structured Meeting Notes (1. Summary, 2. Key Decisions, 3. Action Items) in \(preferredLang) and save via deliverTextResult(title: \"Meeting Notes\", saveAsFile: true, fileExtension: \"\(ext)\")."
 
-        let outcome = try await RunStudioAgentIntent.execute(inputFiles: [inputFile], request: prompt)
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.execute(
+            inputFiles: [inputFile],
+            request: prompt,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
         return .result(
             value: outcome.files,
             dialog: IntentDialog(stringLiteral: outcome.dialog)
@@ -1659,3 +1757,55 @@ struct CreateMindMapWithStudioIntent: AppIntent {
         )
     }
 }
+
+// MARK: - Modern App Intents Lifecycle Conformances (Cancellation & Long-Running Background Execution)
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RunSavedStudioRecipeIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RunSavedStudioRecipeIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RunStudioOnClipboardIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RunStudioOnClipboardIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension TranslateFileWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension TranslateFileWithStudioIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateMeetingNotesWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateMeetingNotesWithStudioIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateStudyGuideWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateStudyGuideWithStudioIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreatePresentationDeckWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreatePresentationDeckWithStudioIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BurnSubtitlesToVideoIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BurnSubtitlesToVideoIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractVideoHighlightWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractVideoHighlightWithStudioIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AskStudioAssistantIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AskStudioAssistantIntent: LongRunningIntent {}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateSocialCarouselWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateSocialCarouselWithStudioIntent: LongRunningIntent {}
