@@ -105,6 +105,23 @@ struct QueuedMediaFileEntity: IndexedEntity, Transferable, Sendable, Hashable {
         }
     }
 
+    @DeferredProperty(title: "HDR")
+    var isHDR: Bool? {
+        get async {
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+            return metadata.videoIsHDR
+        }
+    }
+
+    @DeferredProperty(title: "Has Alpha")
+    var hasAlpha: Bool? {
+        get async {
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+            if let videoAlpha = metadata.videoHasAlpha { return videoAlpha }
+            return metadata.imageHasAlpha
+        }
+    }
+
     init(
         id: String,
         fileName: String,

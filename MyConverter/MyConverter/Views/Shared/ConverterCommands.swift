@@ -82,10 +82,16 @@ struct ConverterCommands: Commands {
             .keyboardShortcut("3", modifiers: [.command])
             .disabled(actions == nil)
 
+            Button(ConverterTab.studio.title) {
+                actions?.selectedTab.wrappedValue = .studio
+            }
+            .keyboardShortcut("4", modifiers: [.command])
+            .disabled(actions == nil)
+
             Button(ConverterTab.about.title) {
                 actions?.selectedTab.wrappedValue = .about
             }
-            .keyboardShortcut("4", modifiers: [.command])
+            .keyboardShortcut("5", modifiers: [.command])
             .disabled(actions == nil)
         }
     }

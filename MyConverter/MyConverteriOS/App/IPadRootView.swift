@@ -4,11 +4,14 @@ import SwiftUI
 struct IOSRegularRootContent: View {
     let viewModel: ContentViewModel
     @Binding var selectedTab: ConverterTab
-    @State private var tabActivationTokens: [ContentViewModel.MediaKind: Int] = [:]
+    @State private var tabActivationTokens: [ConverterTab: Int] = [:]
     @State private var hasTriggeredInitialTabReaction = false
 
     private var activeTint: Color {
-        selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
+        if selectedTab == .studio {
+            return StudioWorkspaceView.studioPrimaryTint
+        }
+        return selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
     }
 
     private func badgeCount(for kind: ContentViewModel.MediaKind) -> Int {
@@ -50,6 +53,16 @@ struct IOSRegularRootContent: View {
                     }
                 }
                 .badge(badgeCount(for: .image))
+
+                Tab(ConverterTab.studio.title, systemImage: ConverterTab.studio.systemImage, value: ConverterTab.studio) {
+                    NavigationStack {
+                        StudioWorkspaceView(
+                            model: viewModel.studioModel,
+                            tabActivationToken: tabActivationTokens[.studio, default: 0]
+                        )
+                    }
+                }
+                .badge(viewModel.studioModel.attachedURLs.count)
             }
 
             TabSection("App") {
@@ -68,13 +81,13 @@ struct IOSRegularRootContent: View {
             guard !hasTriggeredInitialTabReaction else { return }
             hasTriggeredInitialTabReaction = true
             try? await Task.sleep(for: .milliseconds(220))
-            guard !Task.isCancelled, let kind = selectedTab.mediaKind else { return }
-            guard tabActivationTokens[kind, default: 0] == 0 else { return }
-            tabActivationTokens[kind, default: 0] += 1
+            guard !Task.isCancelled, selectedTab.mediaKind != nil || selectedTab == .studio else { return }
+            guard tabActivationTokens[selectedTab, default: 0] == 0 else { return }
+            tabActivationTokens[selectedTab, default: 0] += 1
         }
         .onChange(of: selectedTab) { _, newTab in
-            guard let kind = newTab.mediaKind else { return }
-            tabActivationTokens[kind, default: 0] += 1
+            guard newTab.mediaKind != nil || newTab == .studio else { return }
+            tabActivationTokens[newTab, default: 0] += 1
         }
     }
 }

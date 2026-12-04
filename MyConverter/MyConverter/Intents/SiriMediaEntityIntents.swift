@@ -205,6 +205,26 @@ struct OpenMediaTabIntent: AppIntent {
     }
 }
 
+struct OpenStudioTabIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open MyConverter Studio"
+    static let description = IntentDescription(
+        "Opens MyConverter directly to the Studio workspace where you can drop any media and run natural-language AI tasks.",
+        categoryName: "Navigation",
+        searchKeywords: ["open", "studio", "ai", "workspace", "siri", "natural language", "myconverter"]
+    )
+    static let openAppWhenRun: Bool = true
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Open Studio in MyConverter")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        ActiveConverterSessionRegistry.shared.requestTabSelection(.studio)
+        return .result()
+    }
+}
+
 // MARK: - 5. Open Specific Queued Media File (Spotlight & Onscreen Entity Deep-Link)
 
 struct OpenQueuedMediaFileIntent: OpenIntent {

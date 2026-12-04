@@ -294,7 +294,8 @@ enum SmartPresetAssistant {
             let tools: [any Tool] = [
                 InspectActiveQueueTool(),
                 EstimateActiveQueueSizeTool(),
-                ReadActiveIssuesTool()
+                ReadActiveIssuesTool(),
+                CheckStreamCopyCompatibilityTool()
             ]
             let kindHint = preferredKind.map { "Preferred active tab: \($0.rawValue)." } ?? ""
             let instructions = """
@@ -474,7 +475,8 @@ enum SmartPresetAssistant {
     ) -> VideoSuggestion {
         let lower = prompt.lowercased()
         let wantsAudioOnly = lower.contains("소리만") || lower.contains("오디오만")
-            || lower.contains("음성만") || lower.contains("audio only") || lower.contains("extract audio")
+            || lower.contains("음성만") || lower.contains("audio only")
+            || (lower.contains("extract") && (lower.contains("audio") || lower.contains("sound")))
         var format = detectFirstMatchingExtension(
             in: lower,
             candidates: availableExtensions,
@@ -820,6 +822,48 @@ private struct ReadActiveIssuesTool: Tool {
             }
             return messages.isEmpty ? "No active errors or warnings for \(kind.rawValue)." : messages.joined(separator: "\n")
         }
+    }
+}
+
+private struct CheckStreamCopyCompatibilityTool: Tool {
+    let name = "checkStreamCopyCompatibility"
+    let description = "Checks whether videos currently queued in MyConverter can be losslessly stream-copied (remuxed without re-encoding) into a requested container format like mp4, mov, mkv, or webm."
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Target container extension such as mp4, mov, mkv, webm, or gif.")
+        var targetContainer: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let target = arguments.targetContainer
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        let muxer: String = switch target {
+        case "mkv": "matroska"
+        case "ts", "m2ts": "mpegts"
+        default: target
+        }
+
+        let urls: [URL]? = await MainActor.run {
+            guard let session = ActiveConverterSessionRegistry.shared.activeSession else { return nil }
+            return ContentViewModel.MediaKind.video.mediaStateSnapshot(in: session.viewModel).selectedSourceURLs
+        }
+        guard let urls else { return "MyConverter is not currently open." }
+        guard !urls.isEmpty else { return "No videos are queued in MyConverter." }
+
+        var rows: [String] = []
+        for url in urls.prefix(5) {
+            let meta = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            if let codec = meta.videoCodec {
+                let copyOK = target != "gif" && FFmpegVideoEncodingSupport.canStreamCopyVideo(sourceCodec: codec, toMuxer: muxer)
+                rows.append("\(url.lastPathComponent) (\(codec.uppercased())): \(copyOK ? "stream copy supported" : "requires re-encoding") for \(target.uppercased())")
+            } else {
+                rows.append("\(url.lastPathComponent): codec unknown")
+            }
+        }
+        return rows.joined(separator: "\n")
     }
 }
 

@@ -46,6 +46,31 @@ struct ContentView: View {
     }
 
     private var commandActions: ConverterCommandActions {
+        if selectedTab == .studio {
+            let studio = viewModel.studioModel
+            return ConverterCommandActions(
+                selectedTab: $selectedTab,
+                canAddFiles: !studio.isRunning,
+                canImportFromPhotoLibrary: false,
+                canClearFiles: !studio.attachedURLs.isEmpty && !studio.isRunning,
+                canStartConversion: studio.canRun,
+                isConverting: studio.isRunning,
+                addFiles: {
+                    studio.isImportingFiles = true
+                },
+                importFromPhotoLibrary: nil,
+                clearFiles: {
+                    studio.clearFiles()
+                },
+                startConversion: {
+                    studio.runPrompt()
+                },
+                cancelConversion: {
+                    studio.cancelExecution()
+                }
+            )
+        }
+
         let activeKind = selectedTab.mediaKind
         let screenState = activeKind?.converterRenderState(in: viewModel).screenState
         let isBusy = activeKind?.isConversionBusy(in: viewModel) ?? false
@@ -116,12 +141,12 @@ struct ContentView: View {
                 guard !hasTriggeredInitialTabReaction else { return }
                 hasTriggeredInitialTabReaction = true
                 try? await Task.sleep(for: .milliseconds(160))
-                guard !Task.isCancelled, tabActivationToken == 0, selectedTab.mediaKind != nil else { return }
+                guard !Task.isCancelled, tabActivationToken == 0, selectedTab.mediaKind != nil || selectedTab == .studio else { return }
                 tabActivationToken += 1
             }
             .onChange(of: selectedTab) { _, newTab in
                 ActiveConverterSessionRegistry.shared.updateSelectedTab(newTab, for: viewModel)
-                if newTab.mediaKind != nil {
+                if newTab.mediaKind != nil || newTab == .studio {
                     tabActivationToken += 1
                 }
             }
@@ -193,11 +218,17 @@ struct ContentView: View {
     }
 
     private var activeBackdropPrimaryTint: Color {
-        selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
+        if selectedTab == .studio {
+            return StudioWorkspaceView.studioPrimaryTint
+        }
+        return selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
     }
 
     private var activeBackdropSecondaryTint: Color {
-        selectedTab.mediaKind?.secondaryGlassTint ?? LiquidGlassBrandPalette.tealTop
+        if selectedTab == .studio {
+            return StudioWorkspaceView.studioSecondaryTint
+        }
+        return selectedTab.mediaKind?.secondaryGlassTint ?? LiquidGlassBrandPalette.tealTop
     }
 
     @ViewBuilder
@@ -205,7 +236,11 @@ struct ContentView: View {
         NavigationSplitView {
             SidebarView(
                 selectedTab: $selectedTab,
-                statusByKind: sidebarStatusByKind
+                statusByKind: sidebarStatusByKind,
+                studioStatus: SidebarTabStatus(
+                    fileCount: viewModel.studioModel.attachedURLs.count,
+                    isConverting: viewModel.studioModel.isRunning
+                )
             )
         } detail: {
             ZStack {
@@ -227,6 +262,11 @@ struct ContentView: View {
     private func detailView(for tab: ConverterTab) -> some View {
         if let kind = tab.mediaKind {
             mediaDetailView(for: kind)
+        } else if tab == .studio {
+            StudioWorkspaceView(
+                model: viewModel.studioModel,
+                tabActivationToken: tabActivationToken
+            )
         } else {
             AboutDetailView()
         }

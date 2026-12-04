@@ -3,13 +3,20 @@ import AppIntents
 // MARK: - Xcode 27.3+ Siri AI ToolIntent Readiness Switch
 //
 // When upgrading to Xcode 27.3+ (iOS 27.3 / macOS 27.3 SDK):
-// Add `MYCONVERTER_SIRI_AI_TOOLS` to `SWIFT_ACTIVE_COMPILATION_CONDITIONS`
-// in the `MyConverter` (macOS) and `MyConverteriPad` (iOS/iPadOS) targets.
+// 1. Add `MYCONVERTER_SIRI_AI_TOOLS` to `SWIFT_ACTIVE_COMPILATION_CONDITIONS`
+//    in the `MyConverter` (macOS) and `MyConverteriPad` (iOS/iPadOS) targets.
+// 2. Add `MyConverter/SiriAISkills/Skills.skillsbundle` to the `Copy Bundle Resources`
+//    build phase of both `MyConverter` and `MyConverteriPad` targets so Siri AI
+//    indexes MyConverter's multi-step orchestration App Skills.
 //
-// All 15 intents below are equipped with Siri AI-ready titles,
+// All 57 intents below are equipped with Siri AI-ready titles,
 // `IntentDescription` metadata, parameter descriptions, broad content types,
-// `AppEntity` + `IndexedEntity` + `Transferable` models, onscreen context,
-// and chaining-friendly return types.
+// `AppEntity` + `IndexedEntity` + `@DeferredProperty` + `Transferable` models,
+// onscreen context, interactive `SnippetIntent` cards, and chaining-friendly return types.
+//
+// Note: Internal snippet action intents (`SnippetStartConversionActionIntent`,
+// `SnippetCancelConversionActionIntent`) and `ConversionControlSnippetIntent` are
+// intentionally excluded from `ToolIntent` per Apple's Siri AI guidelines.
 
 #if MYCONVERTER_SIRI_AI_TOOLS
 @available(iOS 27.3, macOS 27.3, *)
@@ -89,4 +96,97 @@ extension ConvertQueuedMediaFilesIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension AskMediaAssistantIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ConfigureVideoSettingsIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ConfigureImageSettingsIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ConfigureAudioSettingsIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ApplyConversionPresetToQueueIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateGIFFromVideoIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ResizeAndOptimizeImagesIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension GetConversionQueueSummaryIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ConvertCurrentQueueAndExportIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RemuxVideoContainerIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CompareMediaFilesIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CheckFormatCompatibilityIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension MoveQueuedVideosToAudioTabIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension PrioritizeQueuedFileIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ResetOutputFolderIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ConvertFilesWithPresetIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ConvertMixedMediaBatchIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractMultipleVideoFramesIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension InspectMediaBatchSummaryIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ClearAllQueuesIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RemoveImageBackgroundIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractTextFromMediaIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractBestVideoThumbnailIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension SmartCropImageIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension TrimVideoClipIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension TranscribeMediaIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension GenerateVideoSubtitlesIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CombineImagesToPDFIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension StripImageMetadataIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension MergeVideoClipsIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ChangeVideoSpeedIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension OpenStudioTabIntent: ToolIntent {}
 #endif

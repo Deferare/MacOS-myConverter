@@ -50,6 +50,33 @@ struct IOSRootView: View {
     }
 
     private var commandActions: ConverterCommandActions {
+        if selectedTab == .studio {
+            let studio = viewModel.studioModel
+            return ConverterCommandActions(
+                selectedTab: $selectedTab,
+                canAddFiles: !studio.isRunning,
+                canImportFromPhotoLibrary: !studio.isRunning,
+                canClearFiles: !studio.attachedURLs.isEmpty && !studio.isRunning,
+                canStartConversion: studio.canRun,
+                isConverting: studio.isRunning,
+                addFiles: {
+                    studio.isImportingFiles = true
+                },
+                importFromPhotoLibrary: {
+                    studio.isImportingPhotos = true
+                },
+                clearFiles: {
+                    studio.clearFiles()
+                },
+                startConversion: {
+                    studio.runPrompt()
+                },
+                cancelConversion: {
+                    studio.cancelExecution()
+                }
+            )
+        }
+
         let activeKind = selectedTab.mediaKind
         let screenState = activeKind?.converterRenderState(in: viewModel).screenState
         let isBusy = activeKind?.isConversionBusy(in: viewModel) ?? false

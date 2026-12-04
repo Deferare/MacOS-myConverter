@@ -81,9 +81,18 @@ struct MorphingLensHeroEmblem: View {
         case bloom
     }
 
+    private enum ReactionStyle: Equatable {
+        case video
+        case audio
+        case image
+        case studio
+    }
+
     let primaryTint: Color
     let secondaryTint: Color
     var mediaKind: ContentViewModel.MediaKind? = nil
+    var customReactionSymbol: String? = nil
+    var customReactionTint: Color? = nil
     var activationTrigger: Int = 0
     var isDropTargeted: Bool = false
     var isHovered: Bool = false
@@ -94,6 +103,17 @@ struct MorphingLensHeroEmblem: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reactionPhase: TabReactionPhase = .idle
     @State private var showsKindGlyph = false
+
+    private var reactionStyle: ReactionStyle {
+        if let mediaKind {
+            switch mediaKind {
+            case .video: return .video
+            case .audio: return .audio
+            case .image: return .image
+            }
+        }
+        return customReactionSymbol != nil ? .studio : .video
+    }
 
     private var isReacting: Bool {
         reactionPhase != .idle
@@ -113,7 +133,7 @@ struct MorphingLensHeroEmblem: View {
 
     private var reactionSpreadDelta: CGFloat {
         guard !reduceMotion else { return 0 }
-        switch (mediaKind ?? .video, reactionPhase) {
+        switch (reactionStyle, reactionPhase) {
         case (_, .idle):
             return 0
         case (.video, .impulse):
@@ -128,18 +148,26 @@ struct MorphingLensHeroEmblem: View {
             return -8.5 * scale
         case (.image, .bloom):
             return 4.5 * scale
+        case (.studio, .impulse):
+            return -4.5 * scale
+        case (.studio, .bloom):
+            return 7.5 * scale
         }
     }
 
     private var leftPlateVerticalOffset: CGFloat {
         guard !reduceMotion else { return 0 }
-        switch (mediaKind ?? .video, reactionPhase) {
+        switch (reactionStyle, reactionPhase) {
         case (.audio, .impulse):
             return -4.0 * scale
         case (.audio, .bloom):
             return 2.5 * scale
         case (.image, .bloom):
             return -2.0 * scale
+        case (.studio, .impulse):
+            return 3.0 * scale
+        case (.studio, .bloom):
+            return -3.5 * scale
         default:
             return 0
         }
@@ -147,13 +175,17 @@ struct MorphingLensHeroEmblem: View {
 
     private var rightPlateVerticalOffset: CGFloat {
         guard !reduceMotion else { return 0 }
-        switch (mediaKind ?? .video, reactionPhase) {
+        switch (reactionStyle, reactionPhase) {
         case (.audio, .impulse):
             return 4.0 * scale
         case (.audio, .bloom):
             return -2.5 * scale
         case (.image, .bloom):
             return -2.0 * scale
+        case (.studio, .impulse):
+            return -3.0 * scale
+        case (.studio, .bloom):
+            return -3.5 * scale
         default:
             return 0
         }
@@ -161,7 +193,7 @@ struct MorphingLensHeroEmblem: View {
 
     private var leftPlateRotation: Double {
         if !reduceMotion {
-            switch (mediaKind ?? .video, reactionPhase) {
+            switch (reactionStyle, reactionPhase) {
             case (.video, .impulse):
                 return -6.5
             case (.video, .bloom):
@@ -174,6 +206,10 @@ struct MorphingLensHeroEmblem: View {
                 return 7.5
             case (.image, .bloom):
                 return -2.5
+            case (.studio, .impulse):
+                return -9.5
+            case (.studio, .bloom):
+                return 4.5
             case (_, .idle):
                 break
             }
@@ -183,7 +219,7 @@ struct MorphingLensHeroEmblem: View {
 
     private var rightPlateRotation: Double {
         if !reduceMotion {
-            switch (mediaKind ?? .video, reactionPhase) {
+            switch (reactionStyle, reactionPhase) {
             case (.video, .impulse):
                 return 6.5
             case (.video, .bloom):
@@ -196,6 +232,10 @@ struct MorphingLensHeroEmblem: View {
                 return -7.5
             case (.image, .bloom):
                 return 2.5
+            case (.studio, .impulse):
+                return 9.5
+            case (.studio, .bloom):
+                return -4.5
             case (_, .idle):
                 break
             }
@@ -205,7 +245,7 @@ struct MorphingLensHeroEmblem: View {
 
     private var plateScaleX: CGFloat {
         guard !reduceMotion else { return 1.0 }
-        switch (mediaKind ?? .video, reactionPhase) {
+        switch (reactionStyle, reactionPhase) {
         case (_, .idle):
             return 1.0
         case (.video, .impulse):
@@ -220,12 +260,16 @@ struct MorphingLensHeroEmblem: View {
             return 0.91
         case (.image, .bloom):
             return 1.05
+        case (.studio, .impulse):
+            return 0.92
+        case (.studio, .bloom):
+            return 1.07
         }
     }
 
     private var plateScaleY: CGFloat {
         guard !reduceMotion else { return 1.0 }
-        switch (mediaKind ?? .video, reactionPhase) {
+        switch (reactionStyle, reactionPhase) {
         case (_, .idle):
             return 1.0
         case (.video, .impulse):
@@ -240,42 +284,58 @@ struct MorphingLensHeroEmblem: View {
             return 0.92
         case (.image, .bloom):
             return 1.05
+        case (.studio, .impulse):
+            return 1.06
+        case (.studio, .bloom):
+            return 1.06
         }
     }
 
     private var lensReactionScale: CGFloat {
         guard !reduceMotion else { return 1.0 }
-        switch reactionPhase {
-        case .idle:
+        switch (reactionStyle, reactionPhase) {
+        case (_, .idle):
             return 1.0
-        case .impulse:
+        case (.studio, .impulse):
+            return 0.91
+        case (.studio, .bloom):
+            return 1.12
+        case (_, .impulse):
             return 0.93
-        case .bloom:
+        case (_, .bloom):
             return 1.09
         }
     }
 
     private var lensReactionLift: CGFloat {
         guard !reduceMotion else { return 0 }
-        switch reactionPhase {
-        case .idle:
+        switch (reactionStyle, reactionPhase) {
+        case (_, .idle):
             return 0
-        case .impulse:
+        case (.studio, .impulse):
+            return 2.0 * scale
+        case (.studio, .bloom):
+            return -4.5 * scale
+        case (_, .impulse):
             return 1.5 * scale
-        case .bloom:
+        case (_, .bloom):
             return -2.5 * scale
         }
     }
 
     private var lensReactionTilt: Double {
         guard !reduceMotion else { return 0 }
-        switch (mediaKind ?? .video, reactionPhase) {
+        switch (reactionStyle, reactionPhase) {
         case (.video, .impulse):
             return -4.5
         case (.audio, .impulse):
             return 4.0
         case (.image, .impulse):
             return -5.5
+        case (.studio, .impulse):
+            return 7.0
+        case (.studio, .bloom):
+            return -3.0
         case (_, .bloom):
             return 1.5
         default:
@@ -285,12 +345,16 @@ struct MorphingLensHeroEmblem: View {
 
     private var apertureHaloScale: CGFloat {
         if !reduceMotion {
-            switch reactionPhase {
-            case .impulse:
+            switch (reactionStyle, reactionPhase) {
+            case (.studio, .impulse):
+                return 0.90
+            case (.studio, .bloom):
+                return 1.34
+            case (_, .impulse):
                 return 0.96
-            case .bloom:
+            case (_, .bloom):
                 return 1.26
-            case .idle:
+            case (_, .idle):
                 break
             }
         }
@@ -299,12 +363,16 @@ struct MorphingLensHeroEmblem: View {
 
     private var apertureHaloOpacity: Double {
         if !reduceMotion {
-            switch reactionPhase {
-            case .impulse:
+            switch (reactionStyle, reactionPhase) {
+            case (.studio, .impulse):
+                return 0.78
+            case (.studio, .bloom):
+                return 0.70
+            case (_, .impulse):
                 return 0.72
-            case .bloom:
+            case (_, .bloom):
                 return 0.56
-            case .idle:
+            case (_, .idle):
                 break
             }
         }
@@ -313,12 +381,16 @@ struct MorphingLensHeroEmblem: View {
 
     private var auraScale: CGFloat {
         guard !reduceMotion else { return 1.0 }
-        switch reactionPhase {
-        case .impulse:
+        switch (reactionStyle, reactionPhase) {
+        case (.studio, .impulse):
+            return 0.88
+        case (.studio, .bloom):
+            return 1.24
+        case (_, .impulse):
             return 0.92
-        case .bloom:
+        case (_, .bloom):
             return 1.18
-        case .idle:
+        case (_, .idle):
             return isEngaged ? 1.10 : 0.96
         }
     }
@@ -327,15 +399,25 @@ struct MorphingLensHeroEmblem: View {
         if isDropTargeted {
             return "arrow.down"
         }
-        if showsKindGlyph, let mediaKind {
-            return mediaKind.sidebarSystemImage
+        if showsKindGlyph {
+            if let customReactionSymbol {
+                return customReactionSymbol
+            }
+            if let mediaKind {
+                return mediaKind.sidebarSystemImage
+            }
         }
         return "plus"
     }
 
     private var centerSymbolColor: Color {
-        if !isDropTargeted, showsKindGlyph, let mediaKind {
-            return colorScheme == .dark ? Color.white : mediaKind.accessibleTint(for: colorScheme)
+        if !isDropTargeted, showsKindGlyph {
+            if let customReactionTint {
+                return colorScheme == .dark ? Color.white : customReactionTint
+            }
+            if let mediaKind {
+                return colorScheme == .dark ? Color.white : mediaKind.accessibleTint(for: colorScheme)
+            }
         }
         return colorScheme == .dark ? Color.white : Color.primary
     }

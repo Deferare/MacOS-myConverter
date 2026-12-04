@@ -9,16 +9,35 @@ enum ConverterTab: String, CaseIterable, Identifiable, Hashable {
     case video
     case audio
     case image
+    case studio
     case about
 
-    static let mediaTabs: [Self] = [.video, .audio, .image]
+    static let mediaTabs: [Self] = [.video, .audio, .image, .studio]
     static let appTabs: [Self] = [.about]
 
     var id: String { rawValue }
 
-    var title: String { mediaKind?.sidebarTitle ?? String(localized: "About") }
+    var title: String {
+        switch self {
+        case .studio:
+            return String(localized: "Studio")
+        case .about:
+            return String(localized: "About")
+        default:
+            return mediaKind?.sidebarTitle ?? String(localized: "About")
+        }
+    }
 
-    var systemImage: String { mediaKind?.sidebarSystemImage ?? "info.circle" }
+    var systemImage: String {
+        switch self {
+        case .studio:
+            return "sparkles"
+        case .about:
+            return "info.circle"
+        default:
+            return mediaKind?.sidebarSystemImage ?? "info.circle"
+        }
+    }
 
     init(kind: ContentViewModel.MediaKind) {
         self = Self(rawValue: kind.rawValue) ?? .video
@@ -70,6 +89,7 @@ final class ContentViewModel {
     var videoRuntimeState = VideoRuntimeState()
     var imageRuntimeState = ImageRuntimeState()
     var audioRuntimeState = AudioRuntimeState()
+    let studioModel = StudioWorkspaceModel()
     var videoOptionsState = VideoOptionsState() {
         didSet {
             handleOptionsDidChange(

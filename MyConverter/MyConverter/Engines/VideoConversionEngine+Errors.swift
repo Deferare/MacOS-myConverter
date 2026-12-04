@@ -241,6 +241,9 @@ nonisolated enum ConversionErrorMetadataProvider {
                 || output.localizedCaseInsensitiveContains("invalid data found")
                 || output.localizedCaseInsensitiveContains("could not find codec parameters") {
                 errorDescription = String(localized: "This file format or codec is corrupted or not supported on this device.")
+            } else if output.localizedCaseInsensitiveContains("matches no streams")
+                || output.localizedCaseInsensitiveContains("does not contain any stream") {
+                errorDescription = String(localized: "This file does not contain an audio track to extract.")
             } else if output.localizedCaseInsensitiveContains("unknown encoder") ||
                 output.localizedCaseInsensitiveContains("encoder not found") {
                 errorDescription = String(localized: "Selected output format is not supported by the bundled ffmpeg encoders.")
