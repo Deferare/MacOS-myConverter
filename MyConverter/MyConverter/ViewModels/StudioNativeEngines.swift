@@ -10,8 +10,16 @@ import CryptoKit
 import Foundation
 import ImageIO
 import PDFKit
+#if canImport(SoundAnalysis)
+import SoundAnalysis
+#endif
 import UniformTypeIdentifiers
 import Vision
+#if canImport(AppKit)
+import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - Studio Native Advanced Media & Document Engines (macOS + iPadOS + iOS)
 
@@ -11596,6 +11604,771 @@ nonisolated enum StudioAdvancedEngines {
         ctx.interpolationQuality = .high
         ctx.draw(cgImage, in: drawRect)
         return pixelBuffer
+    }
+
+    // MARK: - 117. Vision Aesthetics & Face Capture Quality Best-Photo Picker
+
+    static func pickBestPhotos(
+        _ files: [IntentFile],
+        topCount: Int = 3
+    ) async throws -> (outputs: [StudioOutputFile], reportText: String) {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+
+        struct ScoredPhoto {
+            let file: IntentFile
+            let aestheticScore: Float
+            let faceQuality: Float?
+            let isUtility: Bool
+            let compositeScore: Float
+        }
+
+        var scored: [ScoredPhoto] = []
+        for file in files.prefix(40) {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            let aestheticsRequest = CalculateImageAestheticsScoresRequest()
+            let aesthetics = try? await aestheticsRequest.perform(on: cgImage)
+            let aestheticScore = aesthetics?.overallScore ?? 0.0
+            let isUtility = aesthetics?.isUtility ?? false
+
+            let faceRequest = DetectFaceCaptureQualityRequest()
+            let faces = (try? await faceRequest.perform(on: cgImage)) ?? []
+            let faceScores = faces.compactMap { $0.captureQuality?.score }
+            let avgFaceQuality: Float? = faceScores.isEmpty
+                ? nil
+                : faceScores.reduce(0, +) / Float(faceScores.count)
+
+            // Composite score favors high aesthetic score + crisp face quality while penalizing utility/blurry shots
+            var composite = aestheticScore
+            if let avgFaceQuality {
+                composite += (avgFaceQuality - 0.5) * 0.45
+            }
+            if isUtility {
+                composite -= 0.75
+            }
+
+            scored.append(ScoredPhoto(
+                file: file,
+                aestheticScore: aestheticScore,
+                faceQuality: avgFaceQuality,
+                isUtility: isUtility,
+                compositeScore: composite
+            ))
+        }
+
+        guard !scored.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        scored.sort { $0.compositeScore > $1.compositeScore }
+        let targetCount = max(1, min(topCount, scored.count))
+        let winners = Array(scored.prefix(targetCount))
+
+        var outputs: [StudioOutputFile] = []
+        for (rankIdx, winner) in winners.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(winner.file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let ext = src.url.pathExtension.isEmpty ? "jpg" : src.url.pathExtension
+            let stem = safeStem(from: winner.file.filename, fallback: "photo")
+            let destURL = outputDir.appending(
+                path: "top\(rankIdx + 1)_\(stem)_\(UUID().uuidString.prefix(5)).\(ext)",
+                directoryHint: .notDirectory
+            )
+            try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                try FileManager.default.copyItem(at: src.url, to: destURL)
+            }
+            outputs.append(makeOutputFile(url: destURL, filename: "Top\(rankIdx + 1)_\(stem).\(ext)"))
+        }
+
+        var reportLines: [String] = [
+            "Vision Aesthetics Photo Ranking (Top \(targetCount) of \(scored.count)):"
+        ]
+        for (idx, item) in scored.enumerated() {
+            let badge = idx < targetCount ? "★" : "•"
+            let aesStr = String(format: "%+.2f", item.aestheticScore)
+            var extras: [String] = ["aesthetics \(aesStr)"]
+            if let fq = item.faceQuality {
+                extras.append(String(format: "face quality %.0f%%", fq * 100))
+            }
+            if item.isUtility {
+                extras.append("utility/blurry")
+            }
+            reportLines.append("\(badge) #\(idx + 1) \(item.file.filename) — \(extras.joined(separator: ", "))")
+        }
+
+        return (outputs, reportLines.joined(separator: "\n"))
+    }
+
+    // MARK: - 118. Vision Horizon Auto-Straighten (Zero Black Corners Inscribed Crop)
+
+    static func straightenPhotoHorizon(
+        _ files: [IntentFile]
+    ) async throws -> (outputs: [StudioOutputFile], correctedCount: Int, summaryLines: [String]) {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        var outputs: [StudioOutputFile] = []
+        var correctedCount = 0
+        var summaryLines: [String] = []
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let stem = safeStem(from: file.filename, fallback: "leveled")
+            let ext = src.url.pathExtension.lowercased() == "png" ? "png" : "jpg"
+            let utType: UTType = ext == "png" ? .png : .jpeg
+            let destURL = outputDir.appending(
+                path: "\(stem)_leveled_\(UUID().uuidString.prefix(6)).\(ext)",
+                directoryHint: .notDirectory
+            )
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            let horizonRequest = DetectHorizonRequest()
+            let observation = try? await horizonRequest.perform(on: cgImage)
+            let angleRadians = observation?.angle.converted(to: .radians).value ?? 0.0
+            let absAngle = abs(angleRadians)
+
+            let finalCG: CGImage?
+            if absAngle > 0.005 && absAngle < (.pi / 4.0) {
+                correctedCount += 1
+                let baseCI = CIImage(cgImage: cgImage)
+                let w = baseCI.extent.width
+                let h = baseCI.extent.height
+                let cx = baseCI.extent.midX
+                let cy = baseCI.extent.midY
+
+                let rotateTransform = CGAffineTransform(translationX: -cx, y: -cy)
+                    .concatenating(CGAffineTransform(rotationAngle: CGFloat(-angleRadians)))
+                    .concatenating(CGAffineTransform(translationX: cx, y: cy))
+                let rotatedCI = baseCI.transformed(by: rotateTransform)
+
+                // Largest inscribed axis-aligned rectangle of the original aspect ratio (zero black corners)
+                let cosA = cos(absAngle)
+                let sinA = sin(absAngle)
+                let scaleW = w / (w * cosA + h * sinA)
+                let scaleH = h / (w * sinA + h * cosA)
+                let inscribedScale = min(scaleW, scaleH)
+                let cropW = max(2, (w * inscribedScale).rounded(.down))
+                let cropH = max(2, (h * inscribedScale).rounded(.down))
+                let cropRect = CGRect(
+                    x: rotatedCI.extent.midX - cropW / 2.0,
+                    y: rotatedCI.extent.midY - cropH / 2.0,
+                    width: cropW,
+                    height: cropH
+                )
+                finalCG = ciContext.createCGImage(rotatedCI.cropped(to: cropRect), from: cropRect)
+                let degrees = absAngle * 180.0 / .pi
+                summaryLines.append(String(format: "%@: straightened %.1f°", file.filename, degrees))
+            } else {
+                finalCG = cgImage
+                summaryLines.append("\(file.filename): already level")
+            }
+
+            if let finalCG, writeCGImage(finalCG, to: destURL, utType: utType) {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_leveled.\(ext)"))
+            }
+        }
+
+        if outputs.isEmpty { throw StudioAdvancedEngineError.imageProcessingFailed }
+        return (outputs, correctedCount, summaryLines)
+    }
+
+    // MARK: - 119. PDF Keyword Highlighter (PDFKit Search + Native Highlight Annotations)
+
+    static func highlightPDFKeywords(
+        _ file: IntentFile,
+        keywords: [String]
+    ) async throws -> (output: StudioOutputFile, matchCount: Int, matchedPages: [Int]) {
+        let cleanedKeywords = keywords
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !cleanedKeywords.isEmpty else {
+            throw StudioAdvancedEngineError.invalidPDF
+        }
+
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "pdf")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "document")
+        let destURL = outputDir.appending(
+            path: "\(stem)_highlighted_\(UUID().uuidString.prefix(6)).pdf",
+            directoryHint: .notDirectory
+        )
+
+        let (totalMatches, pageSet): (Int, Set<Int>) = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let doc = PDFDocument(url: src.url), doc.pageCount > 0 else {
+                throw StudioAdvancedEngineError.invalidPDF
+            }
+
+            var matches = 0
+            var pages = Set<Int>()
+
+            for keyword in cleanedKeywords {
+                try Task.checkCancellation()
+                let selections = doc.findString(keyword, withOptions: [.caseInsensitive])
+                for selection in selections {
+                    for page in selection.pages {
+                        let bounds = selection.bounds(for: page)
+                        guard !bounds.isEmpty else { continue }
+                        let annotation = PDFAnnotation(bounds: bounds, forType: .highlight, withProperties: nil)
+                        #if canImport(AppKit)
+                        annotation.color = NSColor.systemYellow.withAlphaComponent(0.45)
+                        #elseif canImport(UIKit)
+                        annotation.color = UIColor.systemYellow.withAlphaComponent(0.45)
+                        #endif
+                        page.addAnnotation(annotation)
+                        matches += 1
+                        let pageIdx = doc.index(for: page)
+                        if pageIdx != NSNotFound {
+                            pages.insert(pageIdx + 1)
+                        }
+                    }
+                }
+            }
+
+            guard doc.write(to: destURL) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            return (matches, pages)
+        }
+
+        return (
+            makeOutputFile(url: destURL, filename: "\(stem)_highlighted.pdf"),
+            totalMatches,
+            pageSet.sorted()
+        )
+    }
+
+    // MARK: - 120. Apple SoundAnalysis On-Device Audio & Video Sound Event Classifier
+
+    static func classifyAudioSounds(
+        _ file: IntentFile,
+        confidenceThreshold: Double = 0.35
+    ) async throws -> String {
+        #if canImport(SoundAnalysis)
+        let src = try materialize(file, fallbackExtension: "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        // SNAudioFileAnalyzer requires an audio-readable file; if input is a video container,
+        // extract a lightweight temporary M4A track first.
+        let ext = src.url.pathExtension.lowercased()
+        let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "ts", "m2ts", "mts"]
+        var tempAudioURL: URL?
+        defer {
+            if let tempAudioURL { try? OutputPathUtilities.removeFileIfExists(at: tempAudioURL) }
+        }
+
+        let analysisURL: URL
+        if videoExts.contains(ext) {
+            let extracted = URL.temporaryDirectory.appending(
+                path: "StudioSoundAnalysis_\(UUID().uuidString.prefix(8)).m4a",
+                directoryHint: .notDirectory
+            )
+            try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+                let asset = AVURLAsset(url: src.url)
+                let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+                guard !audioTracks.isEmpty else {
+                    throw StudioAdvancedEngineError.noAudioTrackFound
+                }
+                guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
+                    throw StudioAdvancedEngineError.exportFailed
+                }
+                try await exporter.export(to: extracted, as: .m4a)
+            }
+            tempAudioURL = extracted
+            analysisURL = extracted
+        } else {
+            analysisURL = src.url
+        }
+
+        final class SoundResultsObserver: NSObject, SNResultsObserving, @unchecked Sendable {
+            struct Hit {
+                let label: String
+                let confidence: Double
+                let start: Double
+                let end: Double
+            }
+            let threshold: Double
+            let lock = NSLock()
+            var hits: [Hit] = []
+            var error: Error?
+            init(threshold: Double) { self.threshold = threshold }
+
+            func request(_ request: any SNRequest, didProduce result: any SNResult) {
+                guard let classificationResult = result as? SNClassificationResult else { return }
+                let startSec = CMTimeGetSeconds(classificationResult.timeRange.start)
+                let durSec = CMTimeGetSeconds(classificationResult.timeRange.duration)
+                let endSec = startSec + max(0.25, durSec)
+                let topMatches = classificationResult.classifications
+                    .filter { $0.confidence >= threshold }
+                    .prefix(3)
+                guard !topMatches.isEmpty else { return }
+                lock.lock()
+                for item in topMatches {
+                    hits.append(Hit(
+                        label: item.identifier,
+                        confidence: item.confidence,
+                        start: max(0, startSec),
+                        end: max(startSec, endSec)
+                    ))
+                }
+                lock.unlock()
+            }
+
+            func request(_ request: any SNRequest, didFailWithError error: any Error) {
+                lock.lock()
+                self.error = error
+                lock.unlock()
+            }
+        }
+
+        let observer = SoundResultsObserver(threshold: max(0.15, min(confidenceThreshold, 0.90)))
+        let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+        request.windowDuration = CMTime(seconds: 1.5, preferredTimescale: 600)
+        request.overlapFactor = 0.5
+
+        try SecurityScopedResourceAccess.withAccess(to: analysisURL) {
+            let analyzer = try SNAudioFileAnalyzer(url: analysisURL)
+            try analyzer.add(request, withObserver: observer)
+            analyzer.analyze()
+        }
+
+        if let err = observer.error {
+            throw err
+        }
+
+        // Aggregate hits by label into peak confidence + merged time spans
+        struct AggregatedSound {
+            let label: String
+            var peakConfidence: Double
+            var spans: [(Double, Double)]
+            var totalDuration: Double {
+                spans.reduce(0) { $0 + max(0, $1.1 - $1.0) }
+            }
+        }
+
+        var byLabel: [String: AggregatedSound] = [:]
+        for hit in observer.hits.sorted(by: { $0.start < $1.start }) {
+            var agg = byLabel[hit.label] ?? AggregatedSound(label: hit.label, peakConfidence: 0, spans: [])
+            agg.peakConfidence = max(agg.peakConfidence, hit.confidence)
+            if let last = agg.spans.last, hit.start <= last.1 + 1.5 {
+                agg.spans[agg.spans.count - 1] = (last.0, max(last.1, hit.end))
+            } else {
+                agg.spans.append((hit.start, hit.end))
+            }
+            byLabel[hit.label] = agg
+        }
+
+        let ranked = byLabel.values.sorted {
+            if abs($0.peakConfidence - $1.peakConfidence) > 0.08 {
+                return $0.peakConfidence > $1.peakConfidence
+            }
+            return $0.totalDuration > $1.totalDuration
+        }
+
+        guard !ranked.isEmpty else {
+            return "No distinct sound events detected above \(Int((confidenceThreshold * 100).rounded()))% confidence in \(file.filename)."
+        }
+
+        func formatTS(_ seconds: Double) -> String {
+            let total = max(0, Int(seconds.rounded()))
+            return String(format: "%d:%02d", total / 60, total % 60)
+        }
+
+        var lines: [String] = ["On-Device SoundAnalysis Report (\(file.filename)):"]
+        for item in ranked.prefix(12) {
+            let prettyLabel = item.label
+                .replacingOccurrences(of: "_", with: " ")
+                .capitalized
+            let pct = Int((item.peakConfidence * 100).rounded())
+            let spanSummary = item.spans.prefix(4)
+                .map { "\(formatTS($0.0))–\(formatTS($0.1))" }
+                .joined(separator: ", ")
+            let suffix = item.spans.count > 4 ? " (+\(item.spans.count - 4) more)" : ""
+            lines.append("• \(prettyLabel) — peak \(pct)% (\(spanSummary)\(suffix))")
+        }
+        return lines.joined(separator: "\n")
+        #else
+        throw StudioAdvancedEngineError.exportFailed
+        #endif
+    }
+
+    // MARK: - 121. Vision Visual Similarity & Duplicate Photo Clusterer (FeaturePrint + Aesthetics)
+
+    static func findSimilarPhotos(
+        _ files: [IntentFile],
+        maxDistance: Float = 0.65
+    ) async throws -> (outputs: [StudioOutputFile], reportText: String, duplicateGroupsCount: Int) {
+        guard files.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        let threshold = max(0.15, min(maxDistance, 1.5))
+
+        struct AnalyzedPhoto {
+            let index: Int
+            let file: IntentFile
+            let featurePrint: FeaturePrintObservation
+            let aestheticScore: Float
+        }
+
+        var analyzed: [AnalyzedPhoto] = []
+        for (idx, file) in files.prefix(40).enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            let fpRequest = GenerateImageFeaturePrintRequest()
+            guard let fp = try? await fpRequest.perform(on: cgImage) else { continue }
+            let aesRequest = CalculateImageAestheticsScoresRequest()
+            let aesScore = (try? await aesRequest.perform(on: cgImage))?.overallScore ?? 0.0
+
+            analyzed.append(AnalyzedPhoto(
+                index: idx,
+                file: file,
+                featurePrint: fp,
+                aestheticScore: aesScore
+            ))
+        }
+
+        guard analyzed.count >= 2 else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        // Union-Find clustering for near-duplicate / burst photos
+        var parent = Array(0..<analyzed.count)
+        func find(_ x: Int) -> Int {
+            var cur = x
+            while parent[cur] != cur {
+                parent[cur] = parent[parent[cur]]
+                cur = parent[cur]
+            }
+            return cur
+        }
+        func union(_ a: Int, _ b: Int) {
+            let ra = find(a)
+            let rb = find(b)
+            if ra != rb { parent[rb] = ra }
+        }
+
+        for i in 0..<analyzed.count {
+            for j in (i + 1)..<analyzed.count {
+                if let dist = try? analyzed[i].featurePrint.distance(to: analyzed[j].featurePrint),
+                   dist <= Double(threshold) {
+                    union(i, j)
+                }
+            }
+        }
+
+        var clustersByRoot: [Int: [AnalyzedPhoto]] = [:]
+        for i in 0..<analyzed.count {
+            clustersByRoot[find(i), default: []].append(analyzed[i])
+        }
+
+        let orderedClusters = clustersByRoot.values.sorted { ($0.first?.index ?? 0) < ($1.first?.index ?? 0) }
+        var keepers: [AnalyzedPhoto] = []
+        var duplicateGroupLines: [String] = []
+        var dupGroups = 0
+
+        for cluster in orderedClusters {
+            let sortedByQuality = cluster.sorted { $0.aestheticScore > $1.aestheticScore }
+            guard let best = sortedByQuality.first else { continue }
+            keepers.append(best)
+            if sortedByQuality.count >= 2 {
+                dupGroups += 1
+                let others = sortedByQuality.dropFirst().map(\.file.filename).joined(separator: ", ")
+                duplicateGroupLines.append(
+                    "Group \(dupGroups): Keep ★ \(best.file.filename) (score \(String(format: "%+.2f", best.aestheticScore))) · Similar: \(others)"
+                )
+            }
+        }
+
+        var outputs: [StudioOutputFile] = []
+        for keeper in keepers {
+            try Task.checkCancellation()
+            let src = try materialize(keeper.file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+            let ext = src.url.pathExtension.isEmpty ? "jpg" : src.url.pathExtension
+            let stem = safeStem(from: keeper.file.filename, fallback: "photo")
+            let destURL = outputDir.appending(
+                path: "\(stem)_unique_\(UUID().uuidString.prefix(5)).\(ext)",
+                directoryHint: .notDirectory
+            )
+            try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                try FileManager.default.copyItem(at: src.url, to: destURL)
+            }
+            outputs.append(makeOutputFile(url: destURL, filename: "\(stem).\(ext)"))
+        }
+
+        var report: [String] = [
+            "Vision Visual Similarity Scan (\(analyzed.count) photos -> \(keepers.count) unique keeper(s), \(dupGroups) similar group(s)):"
+        ]
+        if duplicateGroupLines.isEmpty {
+            report.append("All \(analyzed.count) photos are visually distinct (no near-duplicates detected).")
+        } else {
+            report.append(contentsOf: duplicateGroupLines)
+        }
+
+        return (outputs, report.joined(separator: "\n"), dupGroups)
+    }
+
+    // MARK: - 122. Vision Video Scene-Change & Slide-Transition Detector (FeaturePrint Keyframes)
+
+    static func detectVideoScenes(
+        _ file: IntentFile,
+        sensitivity: Float = 0.65,
+        exportKeyframes: Bool = true
+    ) async throws -> (outputs: [StudioOutputFile], reportText: String, sceneCount: Int) {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let threshold = max(0.25, min(sensitivity, 1.4))
+
+        struct DetectedScene {
+            let index: Int
+            let timestampSeconds: Double
+            let visualDelta: Float?
+            let image: CGImage
+        }
+
+        let scenes: [DetectedScene] = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let duration = try await asset.load(.duration)
+            let totalSec = CMTimeGetSeconds(duration)
+            guard totalSec.isFinite, totalSec > 0.2 else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 1280, height: 720)
+            generator.requestedTimeToleranceBefore = CMTime(seconds: 0.35, preferredTimescale: 600)
+            generator.requestedTimeToleranceAfter = CMTime(seconds: 0.35, preferredTimescale: 600)
+
+            // Sample up to 48 evenly distributed points across the video
+            let sampleCount = max(4, min(48, Int(ceil(totalSec / max(1.0, totalSec / 40.0)))))
+            var captured: [DetectedScene] = []
+            var previousFP: FeaturePrintObservation?
+
+            for idx in 0..<sampleCount {
+                try Task.checkCancellation()
+                let t = (Double(idx) / Double(max(1, sampleCount - 1))) * max(0, totalSec - 0.1)
+                guard let frame = try? await generator.image(at: CMTime(seconds: t, preferredTimescale: 600)) else {
+                    continue
+                }
+                let fpReq = GenerateImageFeaturePrintRequest()
+                guard let fp = try? await fpReq.perform(on: frame.image) else { continue }
+
+                if let prev = previousFP {
+                    if let dist = try? prev.distance(to: fp),
+                       dist >= Double(threshold) && captured.count < 24 {
+                        captured.append(DetectedScene(
+                            index: captured.count + 1,
+                            timestampSeconds: t,
+                            visualDelta: Float(dist),
+                            image: frame.image
+                        ))
+                        previousFP = fp
+                    }
+                } else {
+                    captured.append(DetectedScene(
+                        index: 1,
+                        timestampSeconds: t,
+                        visualDelta: nil,
+                        image: frame.image
+                    ))
+                    previousFP = fp
+                }
+            }
+            return captured
+        }
+
+        guard !scenes.isEmpty else {
+            throw StudioAdvancedEngineError.noVideoTrackFound
+        }
+
+        func formatTS(_ seconds: Double) -> String {
+            let total = max(0, Int(seconds.rounded()))
+            return String(format: "%d:%02d", total / 60, total % 60)
+        }
+
+        var outputs: [StudioOutputFile] = []
+        var lines: [String] = [
+            "Vision Scene / Slide Chapters (\(file.filename) · \(scenes.count) scene(s) detected):"
+        ]
+
+        for scene in scenes {
+            let ts = formatTS(scene.timestampSeconds)
+            if let delta = scene.visualDelta {
+                lines.append(String(format: "• %@ — Scene %d (visual change Δ %.2f)", ts, scene.index, delta))
+            } else {
+                lines.append("• \(ts) — Scene 1 (Opening)")
+            }
+
+            if exportKeyframes {
+                let destURL = outputDir.appending(
+                    path: "\(stem)_scene\(scene.index)_\(UUID().uuidString.prefix(5)).png",
+                    directoryHint: .notDirectory
+                )
+                if writeCGImage(scene.image, to: destURL, utType: .png) {
+                    outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_scene\(scene.index)_\(ts.replacingOccurrences(of: ":", with: "-")).png"))
+                }
+            }
+        }
+
+        return (outputs, lines.joined(separator: "\n"), scenes.count)
+    }
+
+    // MARK: - 123. Vision Spatial OCR Table-to-CSV Extractor (Images & Scanned PDFs)
+
+    static func extractTableToCSV(
+        _ files: [IntentFile]
+    ) async throws -> (output: StudioOutputFile, markdownPreview: String, rowCount: Int) {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let ciContext = CIContext()
+        var targetImages: [CGImage] = []
+
+        for file in files.prefix(6) {
+            try Task.checkCancellation()
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            if ext == "pdf" {
+                let rendered = try await renderPDFToImages(file, format: .jpeg, scale: 1.8, startPage: 1, endPage: 3)
+                defer {
+                    for tmp in rendered { try? OutputPathUtilities.removeFileIfExists(at: tmp.url) }
+                }
+                for pageFile in rendered {
+                    if let cg = loadOrientedCGImage(from: pageFile.url, context: ciContext) {
+                        targetImages.append(cg)
+                    }
+                }
+            } else {
+                let src = try materialize(file, fallbackExtension: "png")
+                defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+                let loaded: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                    loadOrientedCGImage(from: src.url, context: ciContext)
+                }
+                if let loaded { targetImages.append(loaded) }
+            }
+        }
+
+        guard !targetImages.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        struct OCRCell {
+            let text: String
+            let minX: CGFloat
+            let midY: CGFloat
+            let height: CGFloat
+        }
+
+        var allRows: [[String]] = []
+        for cgImage in targetImages {
+            try Task.checkCancellation()
+            var req = RecognizeTextRequest()
+            req.recognitionLevel = .accurate
+            req.automaticallyDetectsLanguage = true
+            let observations = (try? await req.perform(on: cgImage)) ?? []
+            var cells: [OCRCell] = []
+            for obs in observations {
+                guard let candidate = obs.topCandidates(1).first else { continue }
+                let text = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                let box = obs.boundingBox.cgRect
+                cells.append(OCRCell(text: text, minX: box.minX, midY: box.midY, height: max(box.height, 0.01)))
+            }
+
+            // Sort top-to-bottom (Vision lower-left origin => descending midY)
+            cells.sort { $0.midY > $1.midY }
+            var rowBuckets: [[OCRCell]] = []
+            for cell in cells {
+                if let lastIdx = rowBuckets.indices.last {
+                    let avgY = rowBuckets[lastIdx].map(\.midY).reduce(0, +) / CGFloat(rowBuckets[lastIdx].count)
+                    let avgH = rowBuckets[lastIdx].map(\.height).reduce(0, +) / CGFloat(rowBuckets[lastIdx].count)
+                    if abs(cell.midY - avgY) <= max(0.014, avgH * 0.65) {
+                        rowBuckets[lastIdx].append(cell)
+                        continue
+                    }
+                }
+                rowBuckets.append([cell])
+            }
+
+            for bucket in rowBuckets {
+                let ordered = bucket.sorted { $0.minX < $1.minX }.map(\.text)
+                if !ordered.isEmpty {
+                    allRows.append(ordered)
+                }
+            }
+        }
+
+        guard !allRows.isEmpty else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+
+        let maxCols = allRows.map(\.count).max() ?? 1
+        let normalizedRows = allRows.map { row -> [String] in
+            if row.count >= maxCols { return row }
+            return row + Array(repeating: "", count: maxCols - row.count)
+        }
+
+        let csvText = normalizedRows
+            .map { row in row.map(escapeCSVCell).joined(separator: ",") }
+            .joined(separator: "\n")
+
+        let stem = safeStem(from: files[0].filename, fallback: "ExtractedTable")
+        let csvFile = try saveTextDocument(title: "\(stem)_table", content: csvText, fileExtension: "csv")
+
+        var mdLines: [String] = []
+        if let header = normalizedRows.first {
+            mdLines.append("| " + header.map { $0.replacingOccurrences(of: "|", with: "/") }.joined(separator: " | ") + " |")
+            mdLines.append("| " + Array(repeating: "---", count: maxCols).joined(separator: " | ") + " |")
+            for row in normalizedRows.dropFirst().prefix(25) {
+                mdLines.append("| " + row.map { $0.replacingOccurrences(of: "|", with: "/") }.joined(separator: " | ") + " |")
+            }
+            if normalizedRows.count > 26 {
+                mdLines.append("\n… (\(normalizedRows.count - 26) more rows saved in \(csvFile.filename))")
+            }
+        }
+
+        return (csvFile, mdLines.joined(separator: "\n"), normalizedRows.count)
     }
 }
 

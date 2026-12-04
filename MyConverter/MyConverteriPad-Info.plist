@@ -291,5 +291,14 @@
 			</dict>
 		</dict>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>MyConverter Studio uses the microphone for on-device voice commands.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>MyConverter Studio uses on-device speech recognition to convert your voice commands into Studio prompts.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.deferare.MyConverter.ViewingQueuedMedia</string>
+		<string>com.deferare.MyConverter.ViewingStudioFile</string>
+	</array>
 </dict>
 </plist>

@@ -1,5 +1,8 @@
 import AppIntents
+import CoreSpotlight
+import CoreTransferable
 import Foundation
+import SwiftUI
 import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
@@ -46,12 +49,12 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
 
     init() {}
 
-    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
         progress.totalUnitCount = 100
         progress.completedUnitCount = 5
         progress.localizedDescription = String(localized: "Planning Studio workflow…")
         let intentProgress = progress
-        let outcome = try await Self.execute(
+        let outcome = try await Self.executeDetailed(
             inputFiles: inputFiles,
             request: request,
             onProgress: { message in
@@ -64,9 +67,19 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
             }
         )
         progress.completedUnitCount = 100
+        let badges = StudioResultSnippetIntent.makeBadges(
+            files: outcome.files,
+            stepCount: outcome.stepCount
+        )
         return .result(
             value: outcome.files,
-            dialog: IntentDialog(stringLiteral: outcome.dialog)
+            dialog: IntentDialog(stringLiteral: outcome.dialog),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: outcome.actionLabel,
+                detail: outcome.dialog,
+                badges: badges,
+                outputFileCount: outcome.files.count
+            )
         )
     }
 
@@ -75,9 +88,18 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
         request: String,
         onProgress: (@Sendable (String) -> Void)? = nil
     ) async throws -> (files: [IntentFile], dialog: String) {
+        let detailed = try await executeDetailed(inputFiles: inputFiles, request: request, onProgress: onProgress)
+        return (detailed.files, detailed.dialog)
+    }
+
+    static func executeDetailed(
+        inputFiles: [IntentFile]?,
+        request: String,
+        onProgress: (@Sendable (String) -> Void)? = nil
+    ) async throws -> (files: [IntentFile], dialog: String, actionLabel: String, stepCount: Int) {
         let trimmed = request.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            return ([], "Tell MyConverter Studio what you want to do.")
+            return ([], "Tell MyConverter Studio what you want to do.", String(localized: "MyConverter Studio"), 0)
         }
 
         let files = inputFiles ?? []
@@ -133,7 +155,7 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
                 }
             }
             guard let finalStepResult else {
-                return ([], "Could not complete the requested Studio action.")
+                return ([], "Could not complete the requested Studio action.", String(localized: "MyConverter Studio"), 0)
             }
             result = finalStepResult
         } else if let fileFreeAction = StudioNaturalLanguageRouter.routeFileFreeFallback(prompt: trimmed) {
@@ -144,7 +166,7 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
                 originalPrompt: trimmed
             )
         } else {
-            return ([], "Apple Intelligence is unavailable on this device. Attach a file to run on-device media tasks.")
+            return ([], "Apple Intelligence is unavailable on this device. Attach a file to run on-device media tasks.", String(localized: "MyConverter Studio"), 0)
         }
 
         let outputIntentFiles: [IntentFile] = result.outputFiles.map { out in
@@ -161,7 +183,8 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
             spokenText = result.summary
         }
 
-        return (outputIntentFiles, spokenText)
+        let stepCount = max(1, result.executedSteps.count)
+        return (outputIntentFiles, spokenText, result.actionLabel, stepCount)
     }
 }
 
@@ -242,11 +265,18 @@ struct GetLatestStudioResultIntent: AppIntent {
     init() {}
 
     @MainActor
-    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
         guard let result = ActiveConverterSessionRegistry.shared.activeSession?.viewModel.studioModel.latestResult else {
+            let msg = String(localized: "There is no completed Studio result yet.")
             return .result(
                 value: [],
-                dialog: IntentDialog("There is no completed Studio result yet.")
+                dialog: IntentDialog(stringLiteral: msg),
+                snippetIntent: StudioResultSnippetIntent(
+                    headline: String(localized: "MyConverter Studio"),
+                    detail: msg,
+                    badges: [],
+                    outputFileCount: 0
+                )
             )
         }
 
@@ -264,9 +294,19 @@ struct GetLatestStudioResultIntent: AppIntent {
             spoken = result.summary
         }
 
+        let badges = StudioResultSnippetIntent.makeBadges(
+            files: files,
+            stepCount: max(1, result.executedSteps.count)
+        )
         return .result(
             value: files,
-            dialog: IntentDialog(stringLiteral: spoken)
+            dialog: IntentDialog(stringLiteral: spoken),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: result.actionLabel,
+                detail: spoken,
+                badges: badges,
+                outputFileCount: files.count
+            )
         )
     }
 }
@@ -519,44 +559,81 @@ struct SpeakStudioSummaryIntent: AppIntent {
 // MARK: - 8. Siri & Shortcuts Saved Studio Prompt Recipe Entity & Runner Intent
 
 /// Exposes the user's pinned Studio natural-language prompt recipes as first-class Siri,
-/// Shortcuts, and Spotlight entities so they can be chosen by name or voice.
-struct StudioRecipeEntity: AppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Studio Recipe")
-    static let defaultQuery = StudioRecipeEntityQuery()
+/// Shortcuts, and Spotlight `IndexedEntity` items so they can be discovered and run by name or voice.
+struct StudioRecipeEntity: IndexedEntity, Sendable, Hashable {
+    nonisolated static let typeDisplayRepresentation = TypeDisplayRepresentation(
+        name: "Studio Recipe",
+        numericFormat: "\(placeholder: .int) Studio recipes"
+    )
+    nonisolated static let defaultQuery = StudioRecipeEntityQuery()
 
     let id: String
     let prompt: String
 
-    var displayRepresentation: DisplayRepresentation {
+    nonisolated var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(prompt)",
             subtitle: "Saved MyConverter Studio Recipe",
             image: .init(systemName: "sparkles")
         )
     }
+
+    nonisolated var attributeSet: CSSearchableItemAttributeSet {
+        let attributes = defaultAttributeSet
+        attributes.title = prompt
+        attributes.contentDescription = "Saved MyConverter Studio AI Workflow Recipe"
+        attributes.keywords = [prompt, "Studio", "Recipe", "MyConverter", "Apple Intelligence"]
+        return attributes
+    }
 }
 
-struct StudioRecipeEntityQuery: EntityStringQuery {
+nonisolated struct StudioRecipeEntityQuery: EnumerableEntityQuery, EntityStringQuery, Sendable {
     func entities(for identifiers: [String]) async throws -> [StudioRecipeEntity] {
-        let all = allEntities()
+        let all = try await allEntities()
         let wanted = Set(identifiers)
         return all.filter { wanted.contains($0.id) }
     }
 
     func entities(matching string: String) async throws -> [StudioRecipeEntity] {
         let query = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let all = allEntities()
+        let all = try await allEntities()
         guard !query.isEmpty else { return all }
         return all.filter { $0.prompt.lowercased().contains(query) }
     }
 
-    func suggestedEntities() async throws -> [StudioRecipeEntity] {
-        allEntities()
-    }
-
-    private func allEntities() -> [StudioRecipeEntity] {
+    func allEntities() async throws -> [StudioRecipeEntity] {
         StudioWorkspaceModel.savedPinnedPrompts().map { prompt in
             StudioRecipeEntity(id: prompt, prompt: prompt)
+        }
+    }
+
+    func suggestedEntities() async throws -> [StudioRecipeEntity] {
+        try await allEntities()
+    }
+}
+
+/// Syncs pinned Studio recipes with CoreSpotlight so Siri & Spotlight can surface them directly.
+@MainActor
+enum StudioSpotlightRecipeIndexer {
+    private static var lastIndexedIDs: Set<String> = []
+
+    static func syncPinnedRecipes(_ prompts: [String]) {
+        let entities = prompts.map { StudioRecipeEntity(id: $0, prompt: $0) }
+        let currentIDs = Set(entities.map(\.id))
+        let removedIDs = Array(lastIndexedIDs.subtracting(currentIDs))
+        lastIndexedIDs = currentIDs
+
+        Task.detached(priority: .utility) {
+            let index = CSSearchableIndex.default()
+            if !removedIDs.isEmpty {
+                try? await index.deleteAppEntities(
+                    identifiedBy: removedIDs,
+                    ofType: StudioRecipeEntity.self
+                )
+            }
+            if !entities.isEmpty {
+                try? await index.indexAppEntities(entities)
+            }
         }
     }
 }
@@ -655,11 +732,21 @@ struct AskStudioAssistantIntent: AppIntent {
 
     init() {}
 
-    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog {
-        let outcome = try await RunStudioAgentIntent.execute(inputFiles: nil, request: prompt)
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        let outcome = try await RunStudioAgentIntent.executeDetailed(inputFiles: nil, request: prompt)
+        let badges = StudioResultSnippetIntent.makeBadges(
+            files: outcome.files,
+            stepCount: outcome.stepCount
+        )
         return .result(
             value: outcome.files,
-            dialog: IntentDialog(stringLiteral: outcome.dialog)
+            dialog: IntentDialog(stringLiteral: outcome.dialog),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: outcome.actionLabel,
+                detail: outcome.dialog,
+                badges: badges,
+                outputFileCount: outcome.files.count
+            )
         )
     }
 }
@@ -1947,3 +2034,748 @@ struct AnalyzeDataWithStudioIntent: AppIntent, ProgressReportingIntent {
 extension AnalyzeDataWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension AnalyzeDataWithStudioIntent: LongRunningIntent {}
+
+// MARK: - 31. Interactive Siri & Spotlight Studio Result SnippetIntent (iOS 26 / macOS 26)
+
+struct SnippetRevealLatestStudioOutputIntent: AppIntent {
+    static let title: LocalizedStringResource = "Reveal Latest Studio Output"
+    static let isDiscoverable: Bool = false
+    static let openAppWhenRun: Bool = false
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if os(macOS)
+        if let urls = ActiveConverterSessionRegistry.shared.activeSession?.viewModel.studioModel.latestResult?.outputFiles.map(\.url),
+           !urls.isEmpty {
+            NSWorkspace.shared.activateFileViewerSelecting(urls)
+        }
+        #endif
+        return .result()
+    }
+}
+
+struct StudioResultSnippetIntent: SnippetIntent {
+    static let title: LocalizedStringResource = "Studio Result Snippet"
+
+    @Parameter(title: "Headline")
+    var headline: String
+
+    @Parameter(title: "Detail")
+    var detail: String
+
+    @Parameter(title: "Badges")
+    var badges: [String]
+
+    @Parameter(title: "Output File Count")
+    var outputFileCount: Int
+
+    init() {
+        self.headline = String(localized: "MyConverter Studio")
+        self.detail = ""
+        self.badges = []
+        self.outputFileCount = 0
+    }
+
+    init(
+        headline: String,
+        detail: String,
+        badges: [String],
+        outputFileCount: Int
+    ) {
+        self.headline = headline
+        self.detail = detail
+        self.badges = badges
+        self.outputFileCount = outputFileCount
+    }
+
+    nonisolated static func makeBadges(files: [IntentFile], stepCount: Int) -> [String] {
+        var result: [String] = ["Apple Intelligence"]
+        if stepCount > 1 {
+            result.append("\(stepCount) steps")
+        }
+        if !files.isEmpty {
+            let exts = Set(files.map { URL(filePath: $0.filename).pathExtension.uppercased() }.filter { !$0.isEmpty })
+            if files.count == 1, let onlyExt = exts.first {
+                result.append(onlyExt)
+            } else {
+                result.append("\(files.count) files")
+            }
+        }
+        return Array(result.prefix(4))
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ShowsSnippetView {
+        let hasOpenStudioOutputs = (ActiveConverterSessionRegistry.shared.activeSession?.viewModel.studioModel.latestResult?.outputFiles.isEmpty == false)
+        return .result(
+            view: SiriStudioResultSnippetView(
+                headline: headline.isEmpty ? String(localized: "MyConverter Studio") : headline,
+                detail: detail,
+                badges: badges,
+                canRevealInFinder: hasOpenStudioOutputs || outputFileCount > 0
+            )
+        )
+    }
+}
+
+struct SiriStudioResultSnippetView: View {
+    let headline: String
+    let detail: String
+    let badges: [String]
+    let canRevealInFinder: Bool
+
+    private let studioTint = Color(red: 0.95, green: 0.42, blue: 0.24)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SiriConversionSnippetView(
+                title: headline,
+                subtitle: detail,
+                systemImage: "sparkles",
+                tint: studioTint,
+                badges: badges
+            )
+
+            HStack(spacing: 8) {
+                Button(intent: OpenStudioTabIntent()) {
+                    Label("Open Studio", systemImage: "wand.and.sparkles")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(studioTint)
+
+                #if os(macOS)
+                if canRevealInFinder {
+                    Button(intent: SnippetRevealLatestStudioOutputIntent()) {
+                        Label("Reveal", systemImage: "folder.fill")
+                    }
+                    .buttonStyle(.bordered)
+                }
+                #endif
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 12)
+        }
+    }
+}
+
+// MARK: - 32. Studio Onscreen Awareness Entity (IndexedEntity + Transferable + Siri Targeting)
+
+/// Exposes files attached in (or generated by) the open Studio tab as first-class Siri Onscreen
+/// Awareness, Spotlight `IndexedEntity`, and `Transferable` entities so Siri can act on "this file"
+/// directly while Studio is open.
+struct StudioWorkspaceFileEntity: IndexedEntity, Transferable, Sendable, Hashable {
+    nonisolated static let typeDisplayRepresentation = TypeDisplayRepresentation(
+        name: "Studio File",
+        numericFormat: "\(placeholder: .int) Studio files"
+    )
+    nonisolated static let defaultQuery = StudioWorkspaceFileQuery()
+
+    let id: String
+    let fileURL: URL
+    let isGeneratedOutput: Bool
+
+    @Property(title: "File Name")
+    var fileName: String
+
+    @Property(title: "File Type")
+    var fileExtension: String
+
+    @DeferredProperty(title: "File Size")
+    var fileSize: String? {
+        get async {
+            let size = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
+            guard let size, size > 0 else { return nil }
+            return ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+        }
+    }
+
+    init(url: URL, isGeneratedOutput: Bool) {
+        let path = url.standardizedFileURL.path(percentEncoded: false)
+        self.id = "\(isGeneratedOutput ? "out" : "in")::\(path)"
+        self.fileURL = url
+        self.isGeneratedOutput = isGeneratedOutput
+        self.fileName = url.lastPathComponent
+        let ext = url.pathExtension.uppercased()
+        self.fileExtension = ext.isEmpty ? "FILE" : ext
+    }
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.fileURL == rhs.fileURL && lhs.isGeneratedOutput == rhs.isGeneratedOutput
+    }
+
+    nonisolated func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(fileURL)
+        hasher.combine(isGeneratedOutput)
+    }
+
+    nonisolated var displayRepresentation: DisplayRepresentation {
+        let subtitle: LocalizedStringResource = isGeneratedOutput
+            ? "\(fileExtension) · Studio Output"
+            : "\(fileExtension) · Attached in Studio"
+        let symbol: String = {
+            let ext = fileURL.pathExtension.lowercased()
+            if ext == "pdf" { return "doc.richtext" }
+            if ext == "zip" { return "doc.zipper" }
+            if StudioWorkspaceModel.isTextDocumentURL(fileURL) { return "doc.plaintext" }
+            if ContentViewModelSupport.isImageInputURL(fileURL) { return "photo" }
+            if StudioWorkspaceModel.isPureAudioURL(fileURL) { return "waveform" }
+            return "film"
+        }()
+        return DisplayRepresentation(
+            title: "\(fileName)",
+            subtitle: subtitle,
+            image: .init(systemName: symbol)
+        )
+    }
+
+    nonisolated var attributeSet: CSSearchableItemAttributeSet {
+        let attributes = defaultAttributeSet
+        attributes.title = fileName
+        attributes.contentDescription = isGeneratedOutput
+            ? "Generated by MyConverter Studio (\(fileExtension))"
+            : "Open in MyConverter Studio (\(fileExtension))"
+        attributes.keywords = [fileName, fileExtension, "Studio", "MyConverter", "Apple Intelligence"]
+        return attributes
+    }
+
+    nonisolated static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .item) { entity in
+            SentTransferredFile(entity.fileURL)
+        }
+        ProxyRepresentation(exporting: \.fileName)
+    }
+}
+
+nonisolated struct StudioWorkspaceFileQuery: EnumerableEntityQuery, EntityStringQuery, Sendable {
+    func entities(for identifiers: [String]) async throws -> [StudioWorkspaceFileEntity] {
+        let wanted = Set(identifiers)
+        return try await allEntities().filter { wanted.contains($0.id) }
+    }
+
+    func entities(matching string: String) async throws -> [StudioWorkspaceFileEntity] {
+        let query = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let all = try await allEntities()
+        guard !query.isEmpty else { return all }
+        return all.filter {
+            $0.fileName.lowercased().contains(query) || $0.fileExtension.lowercased().contains(query)
+        }
+    }
+
+    func allEntities() async throws -> [StudioWorkspaceFileEntity] {
+        await MainActor.run { Self.collectEntities() }
+    }
+
+    func suggestedEntities() async throws -> [StudioWorkspaceFileEntity] {
+        try await allEntities()
+    }
+
+    @MainActor
+    static func collectEntities() -> [StudioWorkspaceFileEntity] {
+        guard let studio = ActiveConverterSessionRegistry.shared.activeSession?.viewModel.studioModel else {
+            return []
+        }
+        var entities: [StudioWorkspaceFileEntity] = []
+        if let latestOutputs = studio.latestResult?.outputFiles {
+            for out in latestOutputs {
+                entities.append(StudioWorkspaceFileEntity(url: out.url, isGeneratedOutput: true))
+            }
+        }
+        for url in studio.attachedURLs {
+            entities.append(StudioWorkspaceFileEntity(url: url, isGeneratedOutput: false))
+        }
+        return entities
+    }
+}
+
+@MainActor
+enum StudioSpotlightFileIndexer {
+    static let onscreenActivityType = "com.deferare.MyConverter.ViewingStudioFile"
+    private static var lastIndexedIDs: Set<String> = []
+
+    static func syncStudioFiles(attachedURLs: [URL], outputURLs: [URL]) {
+        let entities = outputURLs.map { StudioWorkspaceFileEntity(url: $0, isGeneratedOutput: true) }
+            + attachedURLs.map { StudioWorkspaceFileEntity(url: $0, isGeneratedOutput: false) }
+        let currentIDs = Set(entities.map(\.id))
+        let removedIDs = Array(lastIndexedIDs.subtracting(currentIDs))
+        lastIndexedIDs = currentIDs
+
+        Task.detached(priority: .utility) {
+            let index = CSSearchableIndex.default()
+            if !removedIDs.isEmpty {
+                try? await index.deleteAppEntities(
+                    identifiedBy: removedIDs,
+                    ofType: StudioWorkspaceFileEntity.self
+                )
+            }
+            if !entities.isEmpty {
+                try? await index.indexAppEntities(entities)
+            }
+        }
+    }
+}
+
+/// Runs any natural-language Apple Intelligence workflow directly on a specific onscreen or
+/// Spotlight-indexed `StudioWorkspaceFileEntity`.
+struct RunStudioOnFileEntityIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Run Studio on Active Studio File"
+    static let description = IntentDescription(
+        "Runs any natural-language Apple Intelligence workflow directly on a file currently open or generated in MyConverter Studio (supports Siri Onscreen Awareness).",
+        categoryName: "Studio AI",
+        searchKeywords: ["studio", "onscreen", "this file", "siri", "apple intelligence", "summarize", "edit", "convert"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Studio File",
+        description: "The attached or generated file in MyConverter Studio."
+    )
+    var file: StudioWorkspaceFileEntity
+
+    @Parameter(
+        title: "Instruction",
+        description: "What MyConverter Studio should do with this file."
+    )
+    var request: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Run Studio on \(\.$file) with \(\.$request)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        let ext = file.fileURL.pathExtension
+        let type = UTType(filenameExtension: ext) ?? .item
+        let intentFile = IntentFile(fileURL: file.fileURL, filename: file.fileName, type: type)
+
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 5
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.executeDetailed(
+            inputFiles: [intentFile],
+            request: request,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
+        let badges = StudioResultSnippetIntent.makeBadges(
+            files: outcome.files,
+            stepCount: outcome.stepCount
+        )
+        return .result(
+            value: outcome.files,
+            dialog: IntentDialog(stringLiteral: outcome.dialog),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: outcome.actionLabel,
+                detail: outcome.dialog,
+                badges: badges,
+                outputFileCount: outcome.files.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RunStudioOnFileEntityIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RunStudioOnFileEntityIntent: LongRunningIntent {}
+
+// MARK: - Pick Best Photos Intent (Vision Aesthetics + Face Capture Quality)
+
+struct PickBestPhotosWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Pick Best Photos with Studio"
+    static let description = IntentDescription(
+        "Scores a batch of photos on-device using Apple Vision Image Aesthetics and Face Capture Quality, returning the top-ranked shots and score breakdown.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "best photo", "pick best", "aesthetics", "rank photos", "photo score", "select best shots",
+            "베스트 샷", "잘 나온 사진", "사진 선별", "미학 점수"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "The batch of photos to score and rank on-device.",
+        supportedContentTypes: [.image]
+    )
+    var photos: [IntentFile]
+
+    @Parameter(
+        title: "Top Count",
+        description: "How many top-ranked photos to return (default 3).",
+        default: 3,
+        inclusiveRange: (1, 10)
+    )
+    var topCount: Int
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Pick top \(\.$topCount) best photos from \(\.$photos)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !photos.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("photos")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Scoring photos with Vision Aesthetics…")
+
+        let res = try await StudioAdvancedEngines.pickBestPhotos(photos, topCount: topCount)
+        let intentFiles = res.outputs.map { file in
+            let ext = file.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .image
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        progress.completedUnitCount = 100
+        let dialogText = String(localized: "Selected the top \(intentFiles.count) photo(s) from \(photos.count) using Vision Aesthetics.")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 1)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: dialogText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Best Photos Selected"),
+                detail: res.reportText,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension PickBestPhotosWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension PickBestPhotosWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Highlight PDF Keywords Intent (PDFKit Search + Highlight Annotations)
+
+struct HighlightPDFKeywordsWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Highlight Keywords in PDF"
+    static let description = IntentDescription(
+        "Searches a PDF document for one or more keywords and adds yellow PDF highlight annotations across every matching page.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "highlight pdf", "pdf keyword", "mark pdf", "annotate pdf",
+            "pdf 형광펜", "pdf 하이라이트", "키워드 표시"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "PDF Document",
+        description: "The PDF document to search and highlight.",
+        supportedContentTypes: [.pdf]
+    )
+    var pdfFile: IntentFile
+
+    @Parameter(
+        title: "Keywords",
+        description: "Comma-separated keywords or phrases to highlight in yellow."
+    )
+    var keywords: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Highlight \(\.$keywords) in \(\.$pdfFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        let terms = keywords
+            .split(separator: ",")
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !terms.isEmpty else {
+            throw StudioAdvancedEngineError.invalidPDF
+        }
+
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Highlighting keywords in PDF…")
+
+        let res = try await StudioAdvancedEngines.highlightPDFKeywords(pdfFile, keywords: terms)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .pdf)
+        progress.completedUnitCount = 100
+
+        let detail = res.matchedPages.isEmpty
+            ? String(localized: "No occurrences of \(terms.joined(separator: ", ")) were found.")
+            : String(localized: "Highlighted \(res.matchCount) match(es) across page(s) \(res.matchedPages.map(String.init).joined(separator: ", ")).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: [outFile], stepCount: 1)
+
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "PDF Highlighted"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension HighlightPDFKeywordsWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension HighlightPDFKeywordsWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Find Similar / Duplicate Photos Intent (Vision FeaturePrint + Aesthetics)
+
+struct FindSimilarPhotosWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Find Similar Photos with Studio"
+    static let description = IntentDescription(
+        "Clusters near-duplicate or burst photos on-device using Apple Vision FeaturePrint visual similarity and returns the best keeper photo from each group.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "similar photos", "duplicate photos", "burst cleanup", "deduplicate photos", "vision feature print",
+            "비슷한 사진", "중복 사진", "연사 정리", "사진 정리"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "The batch of photos to compare for visual similarity.",
+        supportedContentTypes: [.image]
+    )
+    var photos: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Find similar photos and keep best shots from \(\.$photos)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard photos.count >= 2 else {
+            throw StudioAdvancedEngineError.needsAtLeastTwoImages
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Clustering similar photos with Vision FeaturePrint…")
+
+        let res = try await StudioAdvancedEngines.findSimilarPhotos(photos, maxDistance: 0.65)
+        let intentFiles = res.outputs.map { file in
+            let ext = file.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .image
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        progress.completedUnitCount = 100
+        let dialogText = res.duplicateGroupsCount == 0
+            ? String(localized: "All \(intentFiles.count) photos are visually unique.")
+            : String(localized: "Found \(res.duplicateGroupsCount) similar photo group(s) and kept \(intentFiles.count) best unique shot(s).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 1)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: dialogText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Similar Photos Clustered"),
+                detail: res.reportText,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension FindSimilarPhotosWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension FindSimilarPhotosWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Classify Audio Sounds Intent (Apple SoundAnalysis On-Device Classifier)
+
+struct ClassifyAudioSoundsWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Classify Audio Sounds with Studio"
+    static let description = IntentDescription(
+        "Detects and timestamps 300+ on-device sound events (speech, music, applause, laughter, instruments, nature, etc.) in an audio or video file using Apple SoundAnalysis.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "sound analysis", "classify sounds", "detect sounds", "audio events", "applause", "music detection",
+            "소리 분석", "효과음 찾기", "음향 분류", "오디오 분석"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio or Video File",
+        description: "The audio or video file to analyze for sound events.",
+        supportedContentTypes: [.audio, .movie, .video]
+    )
+    var mediaFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Classify sounds in \(\.$mediaFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Classifying sound events with Apple SoundAnalysis…")
+
+        let report = try await StudioAdvancedEngines.classifyAudioSounds(mediaFile)
+        progress.completedUnitCount = 100
+
+        let dialogText = String(localized: "Finished classifying sound events in \(mediaFile.filename).")
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: dialogText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "SoundAnalysis Report"),
+                detail: report,
+                badges: ["SoundAnalysis", "On-Device"],
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ClassifyAudioSoundsWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ClassifyAudioSoundsWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Detect Video Scenes / Slide Transitions Intent (Vision FeaturePrint)
+
+struct DetectVideoScenesWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Detect Video Scenes with Studio"
+    static let description = IntentDescription(
+        "Detects visual scene cuts or lecture slide transitions in a video on-device using Apple Vision FeaturePrint, returning timestamped chapter keyframes.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "video scenes", "scene detection", "slide transitions", "video chapters", "keyframes",
+            "장면 전환", "슬라이드 캡처", "영상 챕터", "장면 감지"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Video",
+        description: "The video file to analyze for scene cuts or slide transitions.",
+        supportedContentTypes: [.movie, .video]
+    )
+    var videoFile: IntentFile
+
+    @Parameter(
+        title: "Export Keyframes",
+        description: "Whether to export a PNG keyframe for every detected scene or slide.",
+        default: true
+    )
+    var exportKeyframes: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Detect scenes in \(\.$videoFile)") {
+            \.$exportKeyframes
+        }
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Detecting video scenes with Vision FeaturePrint…")
+
+        let res = try await StudioAdvancedEngines.detectVideoScenes(
+            videoFile,
+            sensitivity: 0.65,
+            exportKeyframes: exportKeyframes
+        )
+        let intentFiles = res.outputs.map { file in
+            IntentFile(fileURL: file.url, filename: file.filename, type: .png)
+        }
+        progress.completedUnitCount = 100
+        let dialogText = String(localized: "Detected \(res.sceneCount) scene or slide transition(s) in \(videoFile.filename).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 1)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: dialogText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Video Scenes Detected"),
+                detail: res.reportText,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension DetectVideoScenesWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension DetectVideoScenesWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Extract Table to CSV Intent (Vision Spatial OCR)
+
+struct ExtractTableToCSVWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Table to CSV with Studio"
+    static let description = IntentDescription(
+        "Reads a table from one or more photos, screenshots, or scanned PDFs using Apple Vision spatial OCR and saves it as a structured CSV spreadsheet.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "extract table", "image to csv", "ocr table", "spreadsheet from photo", "table ocr",
+            "표 추출", "표 csv", "이미지 엑셀", "스캔 표"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Images or PDF",
+        description: "Photos, screenshots, or scanned PDFs containing a table.",
+        supportedContentTypes: [.image, .pdf]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract table to CSV from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("an image or PDF containing a table")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Extracting table rows with Vision OCR…")
+
+        let res = try await StudioAdvancedEngines.extractTableToCSV(inputFiles)
+        let csvFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .commaSeparatedText)
+        progress.completedUnitCount = 100
+
+        let dialogText = String(localized: "Extracted \(res.rowCount) table row(s) into \(res.output.filename).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: [csvFile], stepCount: 1)
+        return .result(
+            value: csvFile,
+            dialog: IntentDialog(stringLiteral: dialogText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Table Extracted to CSV"),
+                detail: res.markdownPreview,
+                badges: badges,
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractTableToCSVWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractTableToCSVWithStudioIntent: LongRunningIntent {}

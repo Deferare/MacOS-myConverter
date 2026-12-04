@@ -332,6 +332,7 @@ struct ContentView: View {
         var videoURLs: [URL] = []
         var imageURLs: [URL] = []
         var audioURLs: [URL] = []
+        var studioOnlyURLs: [URL] = []
         var unsupportedCount = 0
 
         for url in candidateURLs {
@@ -341,8 +342,21 @@ struct ContentView: View {
                 videoURLs.append(url)
             } else if ContentViewModelSupport.isAudioInputURL(url) {
                 audioURLs.append(url)
+            } else if url.pathExtension.lowercased() == "pdf"
+                || StudioWorkspaceModel.isTextDocumentURL(url)
+                || StudioWorkspaceModel.isZIPURL(url) {
+                studioOnlyURLs.append(url)
             } else {
                 unsupportedCount += 1
+            }
+        }
+
+        // Route PDFs, text/subtitle/CSV/JSON documents, and ZIP archives directly to Studio!
+        if !studioOnlyURLs.isEmpty && !viewModel.studioModel.isRunning {
+            viewModel.studioModel.addFiles(studioOnlyURLs)
+            if videoURLs.isEmpty && imageURLs.isEmpty && audioURLs.isEmpty {
+                selectedTab = .studio
+                return
             }
         }
 

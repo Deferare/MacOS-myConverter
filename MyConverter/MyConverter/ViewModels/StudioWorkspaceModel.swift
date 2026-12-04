@@ -3,6 +3,7 @@ import AVFoundation
 import CoreGraphics
 import CoreImage
 import CoreMedia
+import CoreSpotlight
 import Foundation
 import ImageIO
 import Observation
@@ -70,6 +71,7 @@ struct StudioExecutionResult: Identifiable, Sendable {
     var executedSteps: [String] = []
     var stepTrace: [StudioLiveStep] = []
     var totalDurationSeconds: Double? = nil
+    var sourcePrompt: String? = nil
 }
 
 // MARK: - Studio Workspace ViewModel (Shared Across macOS, iPadOS, and iPhone)
@@ -83,6 +85,9 @@ final class StudioWorkspaceModel {
     var showsSuggestions: Bool = true
     var hasExecutedInSession: Bool = false
     var statusMessage: String?
+    var livePlanSummary: String?
+    var livePlannedSteps: [String] = []
+    var streamingTextOutput: String = ""
     var executionStartedAt: Date?
     var liveExecutedSteps: [String] = []
     var liveStepTrace: [StudioLiveStep] = []
@@ -95,7 +100,24 @@ final class StudioWorkspaceModel {
     var aiFollowUpPrompts: [String] = []
     var isImportingFiles: Bool = false
     var isImportingPhotos: Bool = false
+    var isEnhancingPrompt: Bool = false
     var fileToExport: URL?
+
+    /// Primary Studio file exposed to Siri Onscreen Awareness (`NSUserActivity.appEntityIdentifier`).
+    var primaryOnscreenFileEntity: StudioWorkspaceFileEntity? {
+        if let firstOut = latestResult?.outputFiles.first {
+            return StudioWorkspaceFileEntity(url: firstOut.url, isGeneratedOutput: true)
+        }
+        if let firstAttached = attachedURLs.first {
+            return StudioWorkspaceFileEntity(url: firstAttached, isGeneratedOutput: false)
+        }
+        return nil
+    }
+
+    private func syncSpotlightStudioFiles() {
+        let outputURLs = latestResult?.outputFiles.map(\.url) ?? []
+        StudioSpotlightFileIndexer.syncStudioFiles(attachedURLs: attachedURLs, outputURLs: outputURLs)
+    }
 
     private nonisolated static let pinnedPromptsStorageKey = "StudioPinnedPromptsV1"
 
@@ -123,6 +145,7 @@ final class StudioWorkspaceModel {
             Self.donate(recipeIntent)
         }
         UserDefaults.standard.set(pinnedPrompts, forKey: Self.pinnedPromptsStorageKey)
+        StudioSpotlightRecipeIndexer.syncPinnedRecipes(pinnedPrompts)
     }
 
     @ObservationIgnored private var runningTask: Task<Void, Never>?
@@ -228,6 +251,8 @@ final class StudioWorkspaceModel {
         showsSuggestions = !hasExecutedInSession
         SmartPresetAssistant.prewarmIfAvailable()
         StudioAgentRunner.prewarmSession()
+        refreshAIInitialSuggestions()
+        syncSpotlightStudioFiles()
     }
 
     func removeFile(_ url: URL) {
@@ -243,6 +268,7 @@ final class StudioWorkspaceModel {
         latestOutputFiles.removeAll()
         errorMessage = nil
         showsSuggestions = !hasExecutedInSession
+        syncSpotlightStudioFiles()
     }
 
     func clearFiles() {
@@ -263,8 +289,12 @@ final class StudioWorkspaceModel {
         latestResult = nil
         errorMessage = nil
         statusMessage = nil
+        livePlanSummary = nil
+        livePlannedSteps = []
+        streamingTextOutput = ""
         hasExecutedInSession = false
         showsSuggestions = true
+        syncSpotlightStudioFiles()
         Self.pruneStaleStudioTempFiles()
     }
 
@@ -345,6 +375,9 @@ final class StudioWorkspaceModel {
         latestResult = nil
         aiFollowUpPrompts = []
         errorMessage = nil
+        livePlanSummary = nil
+        livePlannedSteps = []
+        streamingTextOutput = ""
         showsSuggestions = !hasExecutedInSession
     }
 
@@ -354,6 +387,9 @@ final class StudioWorkspaceModel {
         runningTask = nil
         isRunning = false
         statusMessage = nil
+        livePlanSummary = nil
+        livePlannedSteps = []
+        streamingTextOutput = ""
         executionStartedAt = nil
         liveExecutedSteps = []
         liveStepTrace = []
@@ -366,6 +402,7 @@ final class StudioWorkspaceModel {
         inputFiles: [IntentFile]
     ) {
         var enriched = result
+        enriched.sourcePrompt = prompt
         if enriched.totalDurationSeconds == nil, let started = executionStartedAt {
             enriched.totalDurationSeconds = max(0.05, Date().timeIntervalSince(started))
         }
@@ -389,6 +426,9 @@ final class StudioWorkspaceModel {
         aiFollowUpPrompts = []
         liveExecutedSteps = []
         liveStepTrace = []
+        livePlanSummary = nil
+        livePlannedSteps = []
+        streamingTextOutput = ""
         executionStartedAt = nil
         statusMessage = nil
         isRunning = false
@@ -410,11 +450,43 @@ final class StudioWorkspaceModel {
             }
         }
 
+        syncSpotlightStudioFiles()
+
         // Donate to Siri / Spotlight so Apple Intelligence learns the user's Studio habits
         let donationIntent = RunStudioAgentIntent()
         donationIntent.inputFiles = inputFiles
         donationIntent.request = prompt
         Self.donate(donationIntent)
+    }
+
+    /// Uses on-device Apple Intelligence (`FoundationModels`) to refine a brief draft in the
+    /// command bar into a crisp, concrete multi-step Studio workflow tailored to attached files.
+    func enhanceCurrentPrompt() {
+        let draft = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !draft.isEmpty, !isRunning, !isEnhancingPrompt, SmartPresetAssistant.availability == .available else {
+            return
+        }
+        isEnhancingPrompt = true
+        let count = attachedURLs.count
+        let hasVid = hasVideos
+        let hasImg = hasImages
+        let hasAud = hasAudio
+        let hasPDF = hasPDFs
+        let hasTxt = hasTextDocuments
+        Task { [weak self] in
+            defer { self?.isEnhancingPrompt = false }
+            if let enhanced = await StudioAgentRunner.enhancePrompt(
+                draft: draft,
+                fileCount: count,
+                hasVideos: hasVid,
+                hasImages: hasImg,
+                hasAudio: hasAud,
+                hasPDFs: hasPDF,
+                hasTextDocuments: hasTxt
+            ), let self, !self.isRunning {
+                self.promptText = enhanced
+            }
+        }
     }
 
     private func recordTurnMemory(prompt: String, result: StudioExecutionResult) {
@@ -437,6 +509,29 @@ final class StudioWorkspaceModel {
     }
 
     // MARK: - Dynamic Context-Aware Natural-Language Suggestions
+
+    /// Blends on-device Apple Intelligence tailored suggestions (when available) with
+    /// instant file-aware deterministic suggestions so the prompt list is both immediate and adaptive.
+    var displayedSuggestions: [StudioSuggestionItem] {
+        let base = dynamicSuggestions
+        guard !aiInitialSuggestions.isEmpty else { return base }
+        var combined: [StudioSuggestionItem] = []
+        var seen = Set<String>()
+        for item in aiInitialSuggestions.prefix(2) {
+            let key = item.prompt.lowercased()
+            if seen.insert(key).inserted {
+                combined.append(item)
+            }
+        }
+        for item in base {
+            let key = item.prompt.lowercased()
+            if seen.insert(key).inserted {
+                combined.append(item)
+            }
+            if combined.count >= 5 { break }
+        }
+        return combined
+    }
 
     var dynamicSuggestions: [StudioSuggestionItem] {
         guard !attachedURLs.isEmpty else { return [] }
@@ -1118,6 +1213,9 @@ final class StudioWorkspaceModel {
         latestResult = nil
         liveExecutedSteps = []
         liveStepTrace = []
+        livePlanSummary = nil
+        livePlannedSteps = []
+        streamingTextOutput = ""
         let runID = UUID()
         activeRunID = runID
         executionStartedAt = .now
@@ -1157,6 +1255,24 @@ final class StudioWorkspaceModel {
                             guard let self, self.activeRunID == runID else { return }
                             self.liveExecutedSteps.append(step.label)
                             self.liveStepTrace.append(step)
+                        }
+                    },
+                    onPlanReady: { [weak self] planLine in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.activeRunID == runID else { return }
+                            self.livePlanSummary = planLine
+                        }
+                    },
+                    onPlannedSteps: { [weak self] steps in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.activeRunID == runID else { return }
+                            self.livePlannedSteps = steps
+                        }
+                    },
+                    onStreamingText: { [weak self] partial in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.activeRunID == runID else { return }
+                            self.streamingTextOutput = partial
                         }
                     }
                 ) {
@@ -3747,6 +3863,108 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .pickBestPhotos(topCount):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.pickBestPhotos(targetFiles, topCount: topCount)
+            return StudioExecutionResult(
+                summary: String(localized: "Selected top \(res.outputs.count) photo(s) using Vision Aesthetics & Face Quality."),
+                actionLabel: String(localized: "Best Photos"),
+                systemImage: "star.bubble.fill",
+                textOutput: res.reportText,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .straightenHorizon:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.straightenPhotoHorizon(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Auto-leveled horizon on \(res.correctedCount) of \(res.outputs.count) photo(s) with Vision."),
+                actionLabel: String(localized: "Auto-Straighten"),
+                systemImage: "level.fill",
+                textOutput: res.summaryLines.joined(separator: "\n"),
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .highlightPDFKeywords(keywords):
+            guard let pdfFile = files.first(where: { isPDFFile($0) }) ?? files.first else {
+                throw StudioAdvancedEngineError.missingRequiredFile("a PDF document")
+            }
+            let res = try await StudioAdvancedEngines.highlightPDFKeywords(pdfFile, keywords: keywords)
+            let pageSummary = res.matchedPages.isEmpty
+                ? String(localized: "No matching keywords found.")
+                : String(localized: "Highlighted \(res.matchCount) match(es) across page(s) \(res.matchedPages.map(String.init).joined(separator: ", ")).")
+            return StudioExecutionResult(
+                summary: pageSummary,
+                actionLabel: String(localized: "Highlight PDF"),
+                systemImage: "highlighter",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .classifyAudioSounds:
+            guard let targetFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files.first else {
+                throw StudioAdvancedEngineError.missingRequiredFile("an audio or video file")
+            }
+            let report = try await StudioAdvancedEngines.classifyAudioSounds(targetFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Classified on-device sound events in \(targetFile.filename) with SoundAnalysis."),
+                actionLabel: String(localized: "Sound Analysis"),
+                systemImage: "waveform.badge.magnifyingglass",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .findSimilarPhotos(maxDistance):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.findSimilarPhotos(targetFiles, maxDistance: maxDistance)
+            let summaryText = res.duplicateGroupsCount == 0
+                ? String(localized: "All \(res.outputs.count) photos are visually unique.")
+                : String(localized: "Found \(res.duplicateGroupsCount) similar group(s) and kept \(res.outputs.count) best unique photo(s).")
+            return StudioExecutionResult(
+                summary: summaryText,
+                actionLabel: String(localized: "Find Similar Photos"),
+                systemImage: "photo.stack.fill",
+                textOutput: res.reportText,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .detectVideoScenes(sensitivity, exportKeyframes):
+            guard let videoFile = files.first(where: { isVideoFile($0) }) ?? files.first else {
+                throw StudioAdvancedEngineError.missingRequiredFile("a video file")
+            }
+            let res = try await StudioAdvancedEngines.detectVideoScenes(
+                videoFile,
+                sensitivity: sensitivity,
+                exportKeyframes: exportKeyframes
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Detected \(res.sceneCount) scene/slide transition(s) in \(videoFile.filename) with Vision FeaturePrint."),
+                actionLabel: String(localized: "Video Scenes"),
+                systemImage: "film.stack",
+                textOutput: res.reportText,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .extractTableToCSV:
+            let res = try await StudioAdvancedEngines.extractTableToCSV(files)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted \(res.rowCount) table row(s) with Vision OCR into \(res.output.filename)."),
+                actionLabel: String(localized: "Table to CSV"),
+                systemImage: "tablecells.fill",
+                textOutput: res.markdownPreview,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case let .runCustomFFmpeg(request):
             let saved = try await StudioAdvancedEngines.runCustomFFmpegPipeline(files, request: request)
             let extLabel = request.outputExtension.uppercased()
@@ -4425,6 +4643,13 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createMindMapDiagram(centralTopic: String, branches: [String], theme: String)
     case inspectPDFStructure
     case applyImageTiltShift
+    case pickBestPhotos(topCount: Int)
+    case straightenHorizon
+    case highlightPDFKeywords(keywords: [String])
+    case classifyAudioSounds
+    case findSimilarPhotos(maxDistance: Float)
+    case detectVideoScenes(sensitivity: Float, exportKeyframes: Bool)
+    case extractTableToCSV
     case stripMetadata(format: ThumbnailImageFormatChoice)
     case compressVideoToTargetSize(targetMB: Double)
     case createGIF(resolution: MediaResolutionChoice, fps: VideoFrameRateChoice, speed: GIFSpeedChoice)
@@ -4617,6 +4842,13 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createMindMapDiagram: String(localized: "Rendering radial mind map diagram PNG…")
         case .inspectPDFStructure: String(localized: "Inspecting PDF table of contents & structure…")
         case .applyImageTiltShift: String(localized: "Applying tilt-shift miniature depth-of-field…")
+        case .pickBestPhotos: String(localized: "Ranking best photos with Vision Aesthetics…")
+        case .straightenHorizon: String(localized: "Detecting & straightening horizon with Vision…")
+        case .highlightPDFKeywords: String(localized: "Highlighting keywords across PDF pages…")
+        case .classifyAudioSounds: String(localized: "Classifying sound events with SoundAnalysis…")
+        case .findSimilarPhotos: String(localized: "Clustering similar photos with Vision FeaturePrint…")
+        case .detectVideoScenes: String(localized: "Detecting video scene transitions with Vision…")
+        case .extractTableToCSV: String(localized: "Extracting structured table into CSV with Vision OCR…")
         case .stripMetadata: String(localized: "Removing GPS & EXIF metadata…")
         case .compressVideoToTargetSize: String(localized: "Compressing video to target size…")
         case .createGIF: String(localized: "Creating animated GIF…")
@@ -4721,6 +4953,12 @@ enum StudioNaturalLanguageRouter {
         if hasPDFs {
             if fileCount >= 2 && (lower.contains("merge") || lower.contains("combine") || lower.contains("합쳐") || lower.contains("합치") || lower.contains("병합")) {
                 return .mergePDFs
+            }
+            if lower.contains("highlight") || lower.contains("형광펜") || lower.contains("하이라이트") {
+                if let quoted = extractQuotedText(in: prompt), !quoted.isEmpty {
+                    let terms = quoted.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                    if !terms.isEmpty { return .highlightPDFKeywords(keywords: terms) }
+                }
             }
             if lower.contains("dark") || lower.contains("다크") || lower.contains("야간") {
                 return .createDarkModePDF

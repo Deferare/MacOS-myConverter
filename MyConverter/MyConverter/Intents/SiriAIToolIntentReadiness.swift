@@ -276,4 +276,28 @@ extension CreateQuoteCardWithStudioIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension CreateMindMapWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension AnalyzeDataWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RunStudioOnFileEntityIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension PickBestPhotosWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension HighlightPDFKeywordsWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension FindSimilarPhotosWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ClassifyAudioSoundsWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension DetectVideoScenesWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractTableToCSVWithStudioIntent: ToolIntent {}
 #endif

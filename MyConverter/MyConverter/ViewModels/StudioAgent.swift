@@ -1,9 +1,33 @@
 import AppIntents
 import Foundation
+import NaturalLanguage
 import UniformTypeIdentifiers
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
+
+// MARK: - On-Device NaturalLanguage Detector
+
+enum StudioLanguageDetector {
+    nonisolated static func bcp47LanguageCode(for text: String) -> String {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(String(text.prefix(1_000)))
+        switch recognizer.dominantLanguage {
+        case .korean: return "ko-KR"
+        case .english: return "en-US"
+        case .japanese: return "ja-JP"
+        case .simplifiedChinese: return "zh-CN"
+        case .traditionalChinese: return "zh-TW"
+        case .spanish: return "es-ES"
+        case .french: return "fr-FR"
+        case .german: return "de-DE"
+        case .italian: return "it-IT"
+        case .portuguese: return "pt-BR"
+        default:
+            return Locale.preferredLanguages.first ?? "en-US"
+        }
+    }
+}
 
 // MARK: - Multi-Turn Conversational Memory
 
@@ -34,9 +58,11 @@ actor StudioAgentContext {
     private(set) var didSwitchFileBranch: Bool = false
     private(set) var customFFmpegFailureCount: Int = 0
     private(set) var recoverableToolFailureCount: Int = 0
+    private(set) var fullExtractedText: String = ""
     private let startedAt = Date()
     private let onProgress: @Sendable (String) -> Void
     private let onStepCompleted: @Sendable (StudioLiveStep) -> Void
+    private let onStreamingText: @Sendable (String) -> Void
 
     init(
         initialFiles: [IntentFile],
@@ -44,7 +70,8 @@ actor StudioAgentContext {
         usePreviousOutputsInitially: Bool = false,
         originalPrompt: String,
         onProgress: @escaping @Sendable (String) -> Void,
-        onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in }
+        onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in },
+        onStreamingText: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.initialFiles = initialFiles
         self.previousOutputFiles = previousOutputFiles
@@ -52,6 +79,19 @@ actor StudioAgentContext {
         self.originalPrompt = originalPrompt
         self.onProgress = onProgress
         self.onStepCompleted = onStepCompleted
+        self.onStreamingText = onStreamingText
+    }
+
+    func readFullExtractedText() -> String {
+        fullExtractedText
+    }
+
+    func reportProgress(_ message: String) {
+        onProgress(message)
+    }
+
+    func reportStreamingText(_ text: String) {
+        onStreamingText(text)
     }
 
     /// Codex-style workspace file selector: focuses on specific files by name or 1-based index,
@@ -243,11 +283,17 @@ actor StudioAgentContext {
             report += " Produced \(result.outputFiles.count) file(s): \(names)."
         }
         if let text = result.textOutput, !text.isEmpty {
+            let maxStored = 60_000
+            if fullExtractedText.count < maxStored {
+                let remaining = maxStored - fullExtractedText.count
+                let addition = text.count > remaining ? String(text.prefix(remaining)) : text
+                fullExtractedText = fullExtractedText.isEmpty ? addition : (fullExtractedText + "\n\n" + addition)
+            }
             // Give the on-device LLM enough extracted text to summarize, translate,
             // extract action items, or answer user questions accurately.
             let budget = 2_400
             let snippet = text.count > budget
-                ? String(text.prefix(budget)) + "\n…[truncated: showing first \(budget) of \(text.count) chars. Use processPDF(extractPDFText, startPage, endPage) or readAttachedTextFile(searchQuery/startLine/lineCount) to inspect specific sections.]"
+                ? String(text.prefix(budget)) + "\n…[truncated: showing first \(budget) of \(text.count) chars. Call `analyzeFullDocument` to run on-device Map-Reduce across all \(text.count) chars without losing later sections, or use processPDF/readAttachedTextFile for specific pages/lines.]"
                 : text
             report += "\nExtracted text:\n\(snippet)"
         }
@@ -457,6 +503,9 @@ private struct GenerableStudioCapabilityPlan {
 
     @Guide(description: "Very short 1-line plan (under 15 words).")
     var briefPlan: String
+
+    @Guide(description: "2 to 4 concise step labels (3-6 words each) in the user's language outlining the planned workflow.")
+    var plannedSteps: [String]
 }
 #endif
 
@@ -476,7 +525,10 @@ enum StudioAgentRunner {
         recentTurns: [StudioAgentTurnMemory] = [],
         previousOutputFiles: [IntentFile] = [],
         onProgress: @escaping @Sendable (String) -> Void,
-        onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in }
+        onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in },
+        onPlanReady: @escaping @Sendable (String) -> Void = { _ in },
+        onPlannedSteps: @escaping @Sendable ([String]) -> Void = { _ in },
+        onStreamingText: @escaping @Sendable (String) -> Void = { _ in }
     ) async throws -> StudioExecutionResult? {
         #if canImport(FoundationModels)
         guard case .available = SystemLanguageModel.default.availability else {
@@ -498,6 +550,19 @@ enum StudioAgentRunner {
             previousOutputFiles: previousOutputFiles
         )
         try Task.checkCancellation()
+
+        if let brief = plan?.briefPlan.trimmingCharacters(in: .whitespacesAndNewlines), !brief.isEmpty {
+            onPlanReady(brief)
+            onProgress(brief)
+        }
+        if let steps = plan?.plannedSteps {
+            let cleaned = steps
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if !cleaned.isEmpty {
+                onPlannedSteps(Array(cleaned.prefix(4)))
+            }
+        }
 
         let wantsPreviousOutputs = !previousOutputFiles.isEmpty
             && (plan?.usePreviousOutputs == true || referencesPreviousOutput(in: prompt))
@@ -538,7 +603,8 @@ enum StudioAgentRunner {
             usePreviousOutputsInitially: wantsPreviousOutputs,
             originalPrompt: prompt,
             onProgress: onProgress,
-            onStepCompleted: onStepCompleted
+            onStepCompleted: onStepCompleted,
+            onStreamingText: onStreamingText
         )
 
         let tools = selectTools(
@@ -591,9 +657,45 @@ enum StudioAgentRunner {
         2. Chain multiple tools in order whenever needed (each tool automatically feeds its output files forward to the next tool while preserving complementary file types).
         3. When multiple files are attached and the user targets specific files or different actions per file, use `manageWorkspaceFiles` to select, reorder, or restore files between steps.
         4. Prefer dedicated native tools first. For custom media requests not covered by native tools (exact FPS, bitrate, resolution/scaling, sample rate, mono/stereo, custom video/audio filters, advanced formats), use `runCustomFFmpeg`. If any tool reports an error, diagnose it, adjust arguments or switch tools, and retry.
-        5. For language tasks on files (summarize, translate, meeting notes, action items, Q&A, rewrite), extract content first (`processPDF(extractPDFText)`, `extractTextOrSpeech`, or `readAttachedTextFile`), then present the result via `deliverTextResult` in the user's language.
+        5. For language tasks on files (summarize, translate, meeting notes, action items, Q&A, rewrite), extract content first (`processPDF(extractPDFText)`, `extractTextOrSpeech`, or `readAttachedTextFile`). If the extracted text was truncated (long document/transcript), call `analyzeFullDocument` to run on-device Map-Reduce across the full text; otherwise present the result via `deliverTextResult` in the user's language.
         6. After all tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
         """
+
+        // Fast streaming path for pure file-free conversational Q&A (no creation tools requested)
+        if workingFiles.isEmpty && selectedDomains == [.textOutput] {
+            let chatInstructions = """
+            You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).\(memoryBlock)
+            Answer the user's question clearly, concisely, and helpfully in the same language as their prompt.
+            """
+            let chatSession = LanguageModelSession(instructions: chatInstructions)
+            var streamed = ""
+            do {
+                for try await snapshot in chatSession.streamResponse(
+                    to: prompt,
+                    options: GenerationOptions(samplingMode: .greedy)
+                ) {
+                    try Task.checkCancellation()
+                    streamed = snapshot.content
+                    onStreamingText(streamed)
+                }
+                let cleaned = streamed.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !cleaned.isEmpty {
+                    return StudioExecutionResult(
+                        summary: String(localized: "Answered with Apple Intelligence."),
+                        actionLabel: String(localized: "Apple Intelligence"),
+                        systemImage: "sparkles",
+                        textOutput: cleaned,
+                        outputFiles: [],
+                        completedAt: .now,
+                        executedSteps: [String(localized: "Apple Intelligence")]
+                    )
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // Fall through to full tool-calling session
+            }
+        }
 
         let session = LanguageModelSession(
             tools: tools,
@@ -663,39 +765,61 @@ enum StudioAgentRunner {
                         }
                     }
 
-                    let synthesisInstructions = """
-                    You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).
-                    Fulfill the user's request directly using the extracted document content below.
-                    Reply clearly and concisely in the same language as the user's request.
-                    """
-                    let synthesisQuery = """
-                    User request: "\(prompt)"
+                    let fullText = await context.readFullExtractedText()
+                    let sourceText = fullText.count > rawExtracted.count ? fullText : rawExtracted
+                    let polished: String?
+                    if sourceText.count > 3_200 {
+                        polished = try? await StudioMapReduceIntelligence.analyze(
+                            fullText: sourceText,
+                            instruction: prompt,
+                            currentDateLine: currentDateLine,
+                            onProgress: onProgress,
+                            onStreamingText: onStreamingText
+                        )
+                    } else {
+                        let synthesisInstructions = """
+                        You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).
+                        Fulfill the user's request directly using the extracted document content below.
+                        Reply clearly and concisely in the same language as the user's request.
+                        """
+                        let synthesisQuery = """
+                        User request: "\(prompt)"
 
-                    Extracted content:
-                    \(clipped)
-                    """
-                    let synthSession = LanguageModelSession(instructions: synthesisInstructions)
-                    if let synth = try? await synthSession.respond(
-                        to: synthesisQuery,
-                        options: GenerationOptions(samplingMode: .greedy)
-                    ) {
-                        let polished = synth.content.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !polished.isEmpty {
-                            let lowerPrompt = prompt.lowercased()
-                            let wantsPDF = lowerPrompt.contains("pdf") && (lowerPrompt.contains("저장") || lowerPrompt.contains("만들") || lowerPrompt.contains("save") || lowerPrompt.contains("export"))
-                            let wantsHTML = lowerPrompt.contains("html")
-                            let wantsMD = lowerPrompt.contains("markdown") || lowerPrompt.contains(".md") || lowerPrompt.contains("마크다운")
-                            let saveFile = wantsPDF || wantsHTML || wantsMD
-                            let ext = wantsPDF ? "pdf" : (wantsHTML ? "html" : "md")
-                            _ = try? await context.recordTextIntelligence(
-                                title: String(localized: "Apple Intelligence"),
-                                content: polished,
-                                saveAsFile: saveFile,
-                                fileExtension: ext
-                            )
-                            if let upgraded = await context.buildFinalResult(agentSummary: nil) {
-                                return upgraded
+                        Extracted content:
+                        \(clipped)
+                        """
+                        let synthSession = LanguageModelSession(instructions: synthesisInstructions)
+                        var streamedSynth = ""
+                        do {
+                            for try await snapshot in synthSession.streamResponse(
+                                to: synthesisQuery,
+                                options: GenerationOptions(samplingMode: .greedy)
+                            ) {
+                                try Task.checkCancellation()
+                                streamedSynth = snapshot.content
+                                onStreamingText(streamedSynth)
                             }
+                            polished = streamedSynth.trimmingCharacters(in: .whitespacesAndNewlines)
+                        } catch {
+                            polished = nil
+                        }
+                    }
+
+                    if let polished, !polished.isEmpty {
+                        let lowerPrompt = prompt.lowercased()
+                        let wantsPDF = lowerPrompt.contains("pdf") && (lowerPrompt.contains("저장") || lowerPrompt.contains("만들") || lowerPrompt.contains("save") || lowerPrompt.contains("export"))
+                        let wantsHTML = lowerPrompt.contains("html")
+                        let wantsMD = lowerPrompt.contains("markdown") || lowerPrompt.contains(".md") || lowerPrompt.contains("마크다운")
+                        let saveFile = wantsPDF || wantsHTML || wantsMD
+                        let ext = wantsPDF ? "pdf" : (wantsHTML ? "html" : "md")
+                        _ = try? await context.recordTextIntelligence(
+                            title: String(localized: "Apple Intelligence"),
+                            content: polished,
+                            saveAsFile: saveFile,
+                            fileExtension: ext
+                        )
+                        if let upgraded = await context.buildFinalResult(agentSummary: nil) {
+                            return upgraded
                         }
                     }
                 }
@@ -735,14 +859,13 @@ enum StudioAgentRunner {
         #endif
     }
 
-    /// Prewarms the on-device `FoundationModels` session in the background so the first
+    /// Prewarms and retains an on-device `FoundationModels` session so the first
     /// Studio prompt starts responding with minimal latency.
     nonisolated static func prewarmSession() {
         #if canImport(FoundationModels)
         guard case .available = SystemLanguageModel.default.availability else { return }
-        Task.detached(priority: .utility) {
-            let session = LanguageModelSession()
-            session.prewarm()
+        Task {
+            await StudioSessionPrewarmer.shared.prewarmIfNeeded()
         }
         #endif
     }
@@ -1028,9 +1151,11 @@ enum StudioAgentRunner {
             }
             if lower.contains("캘린더") || lower.contains("일정") || lower.contains("calendar") || lower.contains("ics") {
                 appendTool(StudioCalendarEventTool(context: context))
+                if fileCount > 0 { appendTool(StudioEntityExtractorTool(context: context)) }
             }
             if lower.contains("명함") || lower.contains("연락처") || lower.contains("contact") || lower.contains("vcard") || lower.contains("vcf") {
                 appendTool(StudioContactCardTool(context: context))
+                if fileCount > 0 { appendTool(StudioEntityExtractorTool(context: context)) }
             }
             if tools.count == beforeCreative {
                 appendTool(StudioSlideDeckTool(context: context))
@@ -1048,9 +1173,12 @@ enum StudioAgentRunner {
             appendTool(StudioMediaInspectTool(context: context))
         }
 
-        // 3. Always ensure text delivery & universal fallbacks fit within the budget
+        // 3. Always ensure text delivery, long-document Map-Reduce & universal fallbacks fit within the budget
         if fileCount >= 2 {
             appendTool(StudioWorkspaceFilesTool(context: context))
+        }
+        if domains.contains(.textOutput) && (hasPDFs || hasTextDocuments || hasAudio || hasVideos || hasImages) {
+            appendTool(StudioLongDocumentAnalyzerTool(context: context))
         }
         if domains.contains(.textOutput) || fileCount == 0 || tools.count < maxTools - 2 {
             appendTool(StudioTextIntelligenceTool(context: context))
@@ -1131,13 +1259,13 @@ enum StudioAgentRunner {
 // 1. Image Editing Tool
 private nonisolated struct StudioImageEditTool: Tool {
     let name = "editImages"
-    let description = "Edit or analyze attached images: remove background (transparent PNG cutout), blur only the background while keeping the subject sharp for portrait bokeh depth (blurBackground), extract a handwritten signature or paper sketch as a crisp transparent PNG (extractSignature), convert a photo into a black-and-white pencil sketch or coloring-book line art PNG (coloringPage), apply editorial duotone artwork color grading (duotone: sunset/ocean/emerald/midnight/rose), convert a photo into retro 8-bit pixel art PNG (pixelArt), apply a 35mm vintage analog film look with warm tones, vignette, and film grain (vintageFilm), convert a photo into a pop-art comic-book illustration PNG (comicArt), apply a tilt-shift miniature toy-camera depth-of-field blur keeping the center band razor sharp (tiltShift), create a white-bordered die-cut messaging sticker PNG (createSticker), replace background with a solid color (white/ID-blue/black/#HEX), arrange a printable 4x6-inch 6-up ID/passport photo sheet (idPhotoSheet), auto-scan & perspective-straighten a receipt/document/whiteboard photo with Vision (scanDocument), redact/black-out sensitive text like emails, phone numbers, IDs, or specific keywords (redactText), adjust brightness/contrast/saturation (adjustColor), design a YouTube/Reels cover thumbnail with bold title & dark gradient scrim (createTitleThumbnail), add a uniform gallery mat border frame (addBorderFrame), crop into a circular transparent profile avatar PNG (createCircularAvatar), clip rounded corners with alpha transparency (roundedCorners), wrap screenshot in a gradient presentation mockup frame (createMockupFrame), frame as a Polaroid gallery print with optional caption (polaroidFrame), encode image as a Base64 Data URI (base64DataURI), generate a multi-size App Icon & Favicon PNG set ZIP (1024..16px), split an image into Instagram carousel/grid tiles (splitGrid: e.g. 3x1 panorama carousel or 3x3 profile grid), classify image scene/objects with Vision (use before writing captions, hashtags, or alt-text), blur/mosaic faces for privacy, extract dominant HEX color palette swatch card, apply filters (mono/vivid/warm/sepia/autoEnhance/blur/sharpen), smart crop around subject, aspect-fit pad without cropping (white/black/blur frame), rotate or flip, resize/optimize, strip EXIF/GPS metadata, add corner text watermark (watermark), stamp an attached PNG brand logo onto a photo corner (overlayLogo), or tile a diagonal proof watermark across the entire image (tiledWatermark)."
+    let description = "Edit or analyze attached images: cluster near-duplicate/burst photos with Vision FeaturePrint & keep the sharpest best shot from each group (findSimilarPhotos), rank & pick the top N best photos using Vision Aesthetics and Face Capture Quality (pickBestPhotos), auto-detect & straighten tilted horizons with zero black corners using Vision (straightenHorizon), remove background (transparent PNG cutout), blur only the background while keeping the subject sharp for portrait bokeh depth (blurBackground), extract a handwritten signature or paper sketch as a crisp transparent PNG (extractSignature), convert a photo into a black-and-white pencil sketch or coloring-book line art PNG (coloringPage), apply editorial duotone artwork color grading (duotone: sunset/ocean/emerald/midnight/rose), convert a photo into retro 8-bit pixel art PNG (pixelArt), apply a 35mm vintage analog film look with warm tones, vignette, and film grain (vintageFilm), convert a photo into a pop-art comic-book illustration PNG (comicArt), apply a tilt-shift miniature toy-camera depth-of-field blur keeping the center band razor sharp (tiltShift), create a white-bordered die-cut messaging sticker PNG (createSticker), replace background with a solid color (white/ID-blue/black/#HEX), arrange a printable 4x6-inch 6-up ID/passport photo sheet (idPhotoSheet), auto-scan & perspective-straighten a receipt/document/whiteboard photo with Vision (scanDocument), redact/black-out sensitive text like emails, phone numbers, IDs, or specific keywords (redactText), adjust brightness/contrast/saturation (adjustColor), design a YouTube/Reels cover thumbnail with bold title & dark gradient scrim (createTitleThumbnail), add a uniform gallery mat border frame (addBorderFrame), crop into a circular transparent profile avatar PNG (createCircularAvatar), clip rounded corners with alpha transparency (roundedCorners), wrap screenshot in a gradient presentation mockup frame (createMockupFrame), frame as a Polaroid gallery print with optional caption (polaroidFrame), encode image as a Base64 Data URI (base64DataURI), generate a multi-size App Icon & Favicon PNG set ZIP (1024..16px), split an image into Instagram carousel/grid tiles (splitGrid: e.g. 3x1 panorama carousel or 3x3 profile grid), classify image scene/objects with Vision (use before writing captions, hashtags, or alt-text), blur/mosaic faces for privacy, extract dominant HEX color palette swatch card, apply filters (mono/vivid/warm/sepia/autoEnhance/blur/sharpen), smart crop around subject, aspect-fit pad without cropping (white/black/blur frame), rotate or flip, resize/optimize, strip EXIF/GPS metadata, add corner text watermark (watermark), stamp an attached PNG brand logo onto a photo corner (overlayLogo), or tile a diagonal proof watermark across the entire image (tiledWatermark)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1207,6 +1335,9 @@ private nonisolated struct StudioImageEditTool: Tool {
 
         @Guide(description: "For watermark: text to stamp onto images.")
         var watermarkText: String?
+
+        @Guide(description: "For pickBestPhotos: number of top-ranked photos to select (default 3).")
+        var topCount: Int?
     }
 
     func call(arguments: Arguments) async throws -> String {
@@ -1311,6 +1442,12 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .applyImageComicArt
         case "tiltShift":
             action = .applyImageTiltShift
+        case "findSimilarPhotos":
+            action = .findSimilarPhotos(maxDistance: 0.65)
+        case "pickBestPhotos":
+            action = .pickBestPhotos(topCount: arguments.topCount ?? 3)
+        case "straightenHorizon":
+            action = .straightenHorizon
         default:
             action = .smartConvert
         }
@@ -1526,13 +1663,13 @@ private nonisolated struct StudioVideoEditTool: Tool {
 // 4. Video Visuals Tool (Best Thumbnail & Frame Extraction)
 private nonisolated struct StudioVideoVisualTool: Tool {
     let name = "extractVideoVisuals"
-    let description = "Extract the sharpest AI-scored best thumbnail, automatically extract the highest-scoring AI highlight video clip centered around the best visual moment (extractHighlightClip), design a YouTube/Reels cover thumbnail with bold title overlay (createTitleThumbnail), capture a frame at a specific timestamp in seconds, extract multiple evenly spaced frames, or build a single storyboard contact-sheet grid from a video."
+    let description = "Detect visual scene cuts or lecture slide transitions with Vision FeaturePrint and export timestamped chapter keyframes (detectScenes), extract the sharpest AI-scored best thumbnail, automatically extract the highest-scoring AI highlight video clip centered around the best visual moment (extractHighlightClip), design a YouTube/Reels cover thumbnail with bold title overlay (createTitleThumbnail), capture a frame at a specific timestamp in seconds, extract multiple evenly spaced frames, or build a single storyboard contact-sheet grid from a video."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Visual extraction operation.", .anyOf([
-            "pickBestThumbnail", "extractHighlightClip", "createTitleThumbnail", "captureFrameAtTimestamp", "extractMultipleFrames", "createStoryboard"
+            "detectScenes", "pickBestThumbnail", "extractHighlightClip", "createTitleThumbnail", "captureFrameAtTimestamp", "extractMultipleFrames", "createStoryboard"
         ]))
         var operation: String
 
@@ -1559,6 +1696,8 @@ private nonisolated struct StudioVideoVisualTool: Tool {
         let fmt: ThumbnailImageFormatChoice = arguments.format?.lowercased() == "jpeg" ? .jpeg : .png
         let action: StudioResolvedAction
         switch arguments.operation {
+        case "detectScenes":
+            action = .detectVideoScenes(sensitivity: 0.65, exportKeyframes: true)
         case "extractHighlightClip":
             action = .extractVideoHighlightClip(clipDurationSeconds: arguments.clipDurationSeconds ?? 10.0)
         case "createTitleThumbnail":
@@ -1579,13 +1718,13 @@ private nonisolated struct StudioVideoVisualTool: Tool {
 // 5. Audio Editing Tool
 private nonisolated struct StudioAudioEditTool: Tool {
     let name = "editAudio"
-    let description = "Extract audio from video or convert audio format (MP3/M4A/FLAC/WAV/Opus), create an iPhone ringtone (.m4r, max 30s with fade), adjust audio playback speed (0.5x to 2.0x), loop an audio clip seamlessly 2-10 times (loopAudio), split a long audio/podcast into 2-6 equal-length parts (splitEqualClips), auto-normalize and boost quiet audio loudness cleanly (normalizeLoudness), auto-trim leading and trailing silence (trimSilence), merge multiple audio clips end-to-end (mergeAudio) or with smooth DJ crossfade transitions (crossfadeMergeAudio), trim an audio clip, adjust volume or add fade-in/fade-out, render a standalone high-res audio waveform image PNG (renderWaveformPNG), turn an audio file into a 1080p waveform poster MP4 video (createWaveformVideo), or apply podcast voice optimization."
+    let description = "Classify on-device sound events (speech, music, applause, laughter, instruments, nature, traffic, etc. with timestamps) in audio or video using Apple SoundAnalysis (classifyAudioSounds), extract audio from video or convert audio format (MP3/M4A/FLAC/WAV/Opus), create an iPhone ringtone (.m4r, max 30s with fade), adjust audio playback speed (0.5x to 2.0x), loop an audio clip seamlessly 2-10 times (loopAudio), split a long audio/podcast into 2-6 equal-length parts (splitEqualClips), auto-normalize and boost quiet audio loudness cleanly (normalizeLoudness), auto-trim leading and trailing silence (trimSilence), merge multiple audio clips end-to-end (mergeAudio) or with smooth DJ crossfade transitions (crossfadeMergeAudio), trim an audio clip, adjust volume or add fade-in/fade-out, render a standalone high-res audio waveform image PNG (renderWaveformPNG), turn an audio file into a 1080p waveform poster MP4 video (createWaveformVideo), or apply podcast voice optimization."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "podcastPreset"
+            "classifyAudioSounds", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "podcastPreset"
         ]))
         var operation: String
 
@@ -1657,6 +1796,8 @@ private nonisolated struct StudioAudioEditTool: Tool {
             action = .renderAudioWaveformPNG(title: arguments.videoTitle)
         case "createWaveformVideo":
             action = .createWaveformVideo(title: arguments.videoTitle)
+        case "classifyAudioSounds":
+            action = .classifyAudioSounds
         case "podcastPreset":
             action = .applyPreset(preset: .podcastVoice)
         default:
@@ -1670,13 +1811,13 @@ private nonisolated struct StudioAudioEditTool: Tool {
 // 6. Speech & Vision OCR Tool
 private nonisolated struct StudioSpeechAndOCRTool: Tool {
     let name = "extractTextOrSpeech"
-    let description = "Extract visible text from an image or video frame using Vision OCR, scan QR codes or barcodes from images, transcribe spoken speech from audio/video to text, or generate timestamped SRT subtitles."
+    let description = "Extract visible text from an image or video frame using Vision OCR (ocrText), extract a structured table from a photo/screenshot/scanned PDF directly into a downloadable CSV spreadsheet (extractTableToCSV), scan QR codes or barcodes from images (scanBarcodes), transcribe spoken speech from audio/video to text (transcribeSpeech), or generate timestamped SRT subtitles (generateSubtitlesSRT)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Extraction operation.", .anyOf([
-            "ocrText", "scanBarcodes", "transcribeSpeech", "generateSubtitlesSRT"
+            "ocrText", "extractTableToCSV", "scanBarcodes", "transcribeSpeech", "generateSubtitlesSRT"
         ]))
         var operation: String
 
@@ -1692,6 +1833,8 @@ private nonisolated struct StudioSpeechAndOCRTool: Tool {
         switch arguments.operation {
         case "ocrText":
             action = .extractTextOCR(timestampSeconds: arguments.timestampSeconds)
+        case "extractTableToCSV":
+            action = .extractTableToCSV
         case "scanBarcodes":
             action = .scanBarcodes
         case "generateSubtitlesSRT":
@@ -1706,13 +1849,13 @@ private nonisolated struct StudioSpeechAndOCRTool: Tool {
 // 7. PDF Document Tool
 private nonisolated struct StudioPDFDocumentTool: Tool {
     let name = "processPDF"
-    let description = "Process attached PDF document(s): inspect page count, metadata, and embedded table of contents/bookmarks (inspectStructure), render every PDF page to PNG/JPEG images, merge 2+ PDFs, extract a page range, split every page into separate PDFs, reverse page order, rotate all pages 90/180/270 degrees, delete a specific page, stamp a diagonal text watermark on every page, stamp custom top header and/or bottom footer text across every page (addHeaderFooter), prepend a styled gradient vector cover page to the front of the PDF (prependCoverPage: pass cover title in headerText and optional subtitle in footerText), stamp an attached handwritten signature PNG onto a PDF page (signPDF), stamp page numbers ('1 / N') on every page (addPageNumbers), combine 2 pages per landscape sheet for compact handout printing (twoUpHandout), convert to eye-friendly Dark Mode PDF (darkModePDF), scrub/remove hidden author & creator metadata (stripPDFMetadata), password-protect/encrypt with AES-256 (encryptPDF), unlock/decrypt a password-protected PDF (decryptPDF), extract text (with Vision OCR fallback), or compress PDF size."
+    let description = "Process attached PDF document(s): inspect page count, metadata, and embedded table of contents/bookmarks (inspectStructure), highlight all occurrences of specific keywords in yellow across every page (highlightKeywords), render every PDF page to PNG/JPEG images, merge 2+ PDFs, extract a page range, split every page into separate PDFs, reverse page order, rotate all pages 90/180/270 degrees, delete a specific page, stamp a diagonal text watermark on every page, stamp custom top header and/or bottom footer text across every page (addHeaderFooter), prepend a styled gradient vector cover page to the front of the PDF (prependCoverPage: pass cover title in headerText and optional subtitle in footerText), stamp an attached handwritten signature PNG onto a PDF page (signPDF), stamp page numbers ('1 / N') on every page (addPageNumbers), combine 2 pages per landscape sheet for compact handout printing (twoUpHandout), convert to eye-friendly Dark Mode PDF (darkModePDF), scrub/remove hidden author & creator metadata (stripPDFMetadata), password-protect/encrypt with AES-256 (encryptPDF), unlock/decrypt a password-protected PDF (decryptPDF), extract text (with Vision OCR fallback), or compress PDF size."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "inspectStructure", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -1742,6 +1885,9 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
 
         @Guide(description: "For encryptPDF or decryptPDF: password to lock or unlock the PDF.")
         var password: String?
+
+        @Guide(description: "For highlightKeywords: list of words or phrases to highlight in yellow across the PDF.")
+        var highlightKeywords: [String]?
     }
 
     func call(arguments: Arguments) async throws -> String {
@@ -1788,6 +1934,9 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .encryptPDF(password: arguments.password ?? "1234")
         case "decryptPDF":
             action = .decryptPDF(password: arguments.password ?? "")
+        case "highlightKeywords":
+            let terms = (arguments.highlightKeywords ?? []).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            action = .highlightPDFKeywords(keywords: terms.isEmpty ? ["important"] : terms)
         case "extractPDFText":
             action = .extractPDFText(startPage: arguments.startPage, endPage: arguments.endPage)
         case "compressPDF":
@@ -2513,6 +2662,176 @@ private nonisolated struct StudioTextIntelligenceTool: Tool {
     }
 }
 
+// 9a. Unlimited-Length On-Device Map-Reduce Document Analyzer Tool (Breaks 4,096-Token Limit)
+private nonisolated struct StudioLongDocumentAnalyzerTool: Tool {
+    let name = "analyzeFullDocument"
+    let description = "Analyzes the ENTIRE untruncated text extracted from long PDFs, lecture/meeting transcripts, or large text files using on-device Apple Intelligence Map-Reduce chunking (handles 10x longer documents than a single context window) and saves or presents the synthesized result."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Exact analysis instruction in the user's language (e.g. summarize all sections, extract all action items, translate faithfully, answer a specific question).")
+        var instruction: String
+
+        @Guide(description: "Short title for the result card and saved file (e.g. Full Document Summary, Meeting Notes).")
+        var title: String
+
+        @Guide(description: "True if the user asked to save the analysis as a downloadable file (md, txt, pdf, html).")
+        var saveAsFile: Bool?
+
+        @Guide(description: "File extension when saveAsFile is true.", .anyOf(["md", "txt", "pdf", "html"]))
+        var fileExtension: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let fullText = await context.readFullExtractedText()
+        guard !fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return "No extracted text is available yet. Call processPDF(extractPDFText), extractTextOrSpeech, or readAttachedTextFile first."
+        }
+        let todayFormatter = DateFormatter()
+        todayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        todayFormatter.dateFormat = "yyyy-MM-dd (EEE)"
+        let currentDateLine = todayFormatter.string(from: .now)
+
+        let synthesized = try await StudioMapReduceIntelligence.analyze(
+            fullText: fullText,
+            instruction: arguments.instruction,
+            currentDateLine: currentDateLine,
+            onProgress: { message in
+                Task { await context.reportProgress(message) }
+            },
+            onStreamingText: { partial in
+                Task { await context.reportStreamingText(partial) }
+            }
+        )
+        return try await context.recordTextIntelligence(
+            title: arguments.title,
+            content: synthesized,
+            saveAsFile: arguments.saveAsFile ?? false,
+            fileExtension: arguments.fileExtension ?? "md"
+        )
+    }
+}
+
+// 9a2. Deterministic NaturalLanguage + NSDataDetector Entity Extractor Tool
+private nonisolated struct StudioEntityExtractorTool: Tool {
+    let name = "extractStructuredEntities"
+    let description = "Deterministically extracts exact people, organizations, places, dates, phone numbers, email addresses, URLs, and street addresses — AND optionally computes on-device paragraph-by-paragraph sentiment scores (-1.0 to +1.0) — from extracted text using Apple's NaturalLanguage.NLTagger and NSDataDetector (zero hallucination)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Optional inline text to parse. Leave empty to parse the full text already extracted from attached files.")
+        var textOverride: String?
+
+        @Guide(description: "Set true to also compute on-device NaturalLanguage sentiment scores (-1.0 to +1.0) across paragraphs (ideal for reviews, feedback, or meeting tone analysis).")
+        var includeSentiment: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let overrideText = arguments.textOverride?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let source = overrideText.isEmpty ? await context.readFullExtractedText() : overrideText
+        guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return "No text available yet. Extract text from the file first via OCR, PDF extraction, or transcription."
+        }
+        let bounded = source.count > 12_000 ? String(source.prefix(12_000)) : source
+
+        var people: [String] = []
+        var organizations: [String] = []
+        var places: [String] = []
+        var seenNames = Set<String>()
+
+        let tagger = NLTagger(tagSchemes: [.nameType])
+        tagger.string = bounded
+        let options: NLTagger.Options = [.omitPunctuation, .omitWhitespace, .joinNames]
+        tagger.enumerateTags(in: bounded.startIndex..<bounded.endIndex, unit: .word, scheme: .nameType, options: options) { tag, range in
+            guard let tag else { return true }
+            let token = String(bounded[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard token.count >= 2, seenNames.insert("\(tag.rawValue)::\(token)").inserted else { return true }
+            switch tag {
+            case .personalName: if people.count < 12 { people.append(token) }
+            case .organizationName: if organizations.count < 12 { organizations.append(token) }
+            case .placeName: if places.count < 12 { places.append(token) }
+            default: break
+            }
+            return true
+        }
+
+        var dates: [String] = []
+        var links: [String] = []
+        var phones: [String] = []
+        var addresses: [String] = []
+        let types: NSTextCheckingResult.CheckingType = [.date, .link, .phoneNumber, .address]
+        if let detector = try? NSDataDetector(types: types.rawValue) {
+            let nsRange = NSRange(bounded.startIndex..<bounded.endIndex, in: bounded)
+            let isoFormatter = ISO8601DateFormatter()
+            isoFormatter.formatOptions = [.withInternetDateTime]
+            for match in detector.matches(in: bounded, options: [], range: nsRange) {
+                if let date = match.date, dates.count < 10 {
+                    let iso = isoFormatter.string(from: date)
+                    if !dates.contains(iso) { dates.append(iso) }
+                }
+                if let url = match.url, links.count < 10 {
+                    let str = url.absoluteString
+                    if !links.contains(str) { links.append(str) }
+                }
+                if let phone = match.phoneNumber, phones.count < 10 {
+                    if !phones.contains(phone) { phones.append(phone) }
+                }
+                if let components = match.addressComponents, addresses.count < 6 {
+                    let joined = [components[.street], components[.city], components[.state], components[.country]]
+                        .compactMap { $0 }.joined(separator: ", ")
+                    if !joined.isEmpty, !addresses.contains(joined) { addresses.append(joined) }
+                }
+            }
+        }
+
+        var sections: [String] = []
+        if !people.isEmpty { sections.append("People: " + people.joined(separator: ", ")) }
+        if !organizations.isEmpty { sections.append("Organizations: " + organizations.joined(separator: ", ")) }
+        if !places.isEmpty { sections.append("Places: " + places.joined(separator: ", ")) }
+        if !dates.isEmpty { sections.append("Dates (ISO-8601): " + dates.joined(separator: ", ")) }
+        if !phones.isEmpty { sections.append("Phones: " + phones.joined(separator: ", ")) }
+        if !links.isEmpty { sections.append("Links/Emails: " + links.joined(separator: ", ")) }
+        if !addresses.isEmpty { sections.append("Addresses: " + addresses.joined(separator: " | ")) }
+
+        if arguments.includeSentiment == true {
+            let sentimentTagger = NLTagger(tagSchemes: [.sentimentScore])
+            let paragraphs = bounded
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { $0.count >= 8 }
+            var scores: [(text: String, score: Double)] = []
+            for para in paragraphs.prefix(60) {
+                sentimentTagger.string = para
+                let (tag, _) = sentimentTagger.tag(at: para.startIndex, unit: .paragraph, scheme: .sentimentScore)
+                if let raw = tag?.rawValue, let val = Double(raw) {
+                    scores.append((para, val))
+                }
+            }
+            if !scores.isEmpty {
+                let avg = scores.reduce(0.0) { $0 + $1.score } / Double(scores.count)
+                let posCount = scores.filter { $0.score > 0.15 }.count
+                let negCount = scores.filter { $0.score < -0.15 }.count
+                let neuCount = scores.count - posCount - negCount
+                let mood = avg > 0.15 ? "Positive" : (avg < -0.15 ? "Negative" : "Neutral")
+                var sentLines = [
+                    String(format: "Sentiment (NLTagger): %@ (avg %+.2f across %d segments · %d positive, %d neutral, %d negative)", mood, avg, scores.count, posCount, neuCount, negCount)
+                ]
+                if let best = scores.max(by: { $0.score < $1.score }), best.score > 0.15 {
+                    sentLines.append(String(format: "Most positive (%+.2f): %@", best.score, String(best.text.prefix(120))))
+                }
+                if let worst = scores.min(by: { $0.score < $1.score }), worst.score < -0.15 {
+                    sentLines.append(String(format: "Most negative (%+.2f): %@", worst.score, String(worst.text.prefix(120))))
+                }
+                sections.append(sentLines.joined(separator: "\n"))
+            }
+        }
+
+        return sections.isEmpty ? "No structured entities detected." : sections.joined(separator: "\n")
+    }
+}
+
 // 9b. Gradient Typography Poster Card PNG & Intro Title Video MP4 Creator Tool
 private nonisolated struct StudioPosterCreatorTool: Tool {
     let name = "createPosterCard"
@@ -2818,6 +3137,163 @@ private nonisolated struct StudioCustomFFmpegTool: Tool {
     }
 }
 
+// MARK: - Retained On-Device Session Prewarmer & Map-Reduce Long-Document Intelligence
+
+private actor StudioSessionPrewarmer {
+    static let shared = StudioSessionPrewarmer()
+    private var warmSession: LanguageModelSession?
+
+    func prewarmIfNeeded() {
+        guard case .available = SystemLanguageModel.default.availability else { return }
+        if warmSession == nil {
+            warmSession = LanguageModelSession(
+                instructions: "You are the autonomous Apple Intelligence agent in MyConverter Studio."
+            )
+        }
+        warmSession?.prewarm()
+    }
+}
+
+enum StudioMapReduceIntelligence {
+    /// Splits arbitrarily long extracted text along natural paragraph boundaries using
+    /// Apple's `NaturalLanguage.NLTokenizer`, extracts relevant notes per chunk with lean
+    /// on-device `FoundationModels` sessions, and streams the final synthesized result.
+    nonisolated static func analyze(
+        fullText: String,
+        instruction: String,
+        currentDateLine: String,
+        onProgress: @escaping @Sendable (String) -> Void,
+        onStreamingText: @escaping @Sendable (String) -> Void
+    ) async throws -> String {
+        let chunks = semanticChunks(from: fullText, targetChunkSize: 2_200, maxChunks: 10)
+        if chunks.count <= 1 {
+            onProgress(String(localized: "Synthesizing with Apple Intelligence…"))
+            return try await streamSingleSynthesis(
+                text: chunks.first ?? fullText,
+                instruction: instruction,
+                currentDateLine: currentDateLine,
+                onStreamingText: onStreamingText
+            )
+        }
+
+        var sectionNotes: [String] = []
+        let mapInstructions = """
+        You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).
+        Extract only the essential facts, decisions, numbers, or details from this document section that help fulfill the user's instruction.
+        Keep your notes concise (under 180 words) in the same language as the user's instruction.
+        """
+
+        for (index, chunk) in chunks.enumerated() {
+            try Task.checkCancellation()
+            onProgress(String(localized: "Analyzing section \(index + 1) of \(chunks.count) with Apple Intelligence…"))
+            let mapSession = LanguageModelSession(instructions: mapInstructions)
+            let query = """
+            User instruction: "\(instruction)"
+            Section \(index + 1)/\(chunks.count):
+            \(chunk)
+            """
+            if let resp = try? await mapSession.respond(
+                to: query,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let note = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !note.isEmpty {
+                    sectionNotes.append("[Section \(index + 1)]\n\(note)")
+                }
+            }
+        }
+
+        try Task.checkCancellation()
+        onProgress(String(localized: "Synthesizing final result across \(chunks.count) sections…"))
+        let mergedNotes = sectionNotes.joined(separator: "\n\n")
+        let boundedNotes = mergedNotes.count > 4_800 ? String(mergedNotes.prefix(4_800)) : mergedNotes
+        return try await streamSingleSynthesis(
+            text: boundedNotes,
+            instruction: instruction,
+            currentDateLine: currentDateLine,
+            onStreamingText: onStreamingText
+        )
+    }
+
+    private nonisolated static func streamSingleSynthesis(
+        text: String,
+        instruction: String,
+        currentDateLine: String,
+        onStreamingText: @escaping @Sendable (String) -> Void
+    ) async throws -> String {
+        let reduceInstructions = """
+        You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).
+        Synthesize a clear, well-structured, complete final response that directly fulfills the user's instruction based on the provided notes.
+        Respond in the exact same language as the user's instruction.
+        """
+        let query = """
+        User instruction: "\(instruction)"
+
+        Content:
+        \(text)
+        """
+        let reduceSession = LanguageModelSession(instructions: reduceInstructions)
+        var latest = ""
+        for try await snapshot in reduceSession.streamResponse(
+            to: query,
+            options: GenerationOptions(samplingMode: .greedy)
+        ) {
+            try Task.checkCancellation()
+            latest = snapshot.content
+            onStreamingText(latest)
+        }
+        return latest.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    nonisolated static func semanticChunks(
+        from text: String,
+        targetChunkSize: Int = 2_200,
+        maxChunks: Int = 10
+    ) -> [String] {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > targetChunkSize else { return [trimmed] }
+
+        let tokenizer = NLTokenizer(unit: .paragraph)
+        tokenizer.string = trimmed
+        var paragraphs: [String] = []
+        tokenizer.enumerateTokens(in: trimmed.startIndex..<trimmed.endIndex) { range, _ in
+            let p = String(trimmed[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !p.isEmpty { paragraphs.append(p) }
+            return true
+        }
+        if paragraphs.isEmpty {
+            paragraphs = [trimmed]
+        }
+
+        var chunks: [String] = []
+        var current = ""
+        for para in paragraphs {
+            if para.count > targetChunkSize {
+                if !current.isEmpty {
+                    chunks.append(current)
+                    current = ""
+                }
+                var start = para.startIndex
+                while start < para.endIndex && chunks.count < maxChunks {
+                    let end = para.index(start, offsetBy: targetChunkSize, limitedBy: para.endIndex) ?? para.endIndex
+                    chunks.append(String(para[start..<end]))
+                    start = end
+                }
+            } else if current.count + para.count + 2 > targetChunkSize {
+                if !current.isEmpty { chunks.append(current) }
+                current = para
+            } else {
+                current = current.isEmpty ? para : (current + "\n\n" + para)
+            }
+            if chunks.count >= maxChunks { break }
+        }
+        if !current.isEmpty && chunks.count < maxChunks {
+            chunks.append(current)
+        }
+        return chunks
+    }
+}
+
 // MARK: - Shared Agent Parsing Helpers
 
 private enum StudioAgentParsing {
@@ -2920,6 +3396,48 @@ extension StudioAgentRunner {
             .prefix(4)
             .map { $0 }
     }
+
+    @Generable(description: "A single enhanced, concrete natural-language Studio workflow prompt.")
+    fileprivate struct GenerableEnhancedPrompt {
+        @Guide(description: "Clear, actionable, single-sentence natural-language Studio command in the exact same language as the user's draft.")
+        var enhancedPrompt: String
+    }
+
+    /// Uses on-device Apple Intelligence (`FoundationModels`) to expand a brief or vague user
+    /// draft (e.g. '인스타용', '회의 정리') into a concrete, multi-step Studio prompt tailored to
+    /// the currently attached files.
+    nonisolated static func enhancePrompt(
+        draft: String,
+        fileCount: Int,
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasTextDocuments: Bool
+    ) async -> String? {
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, case .available = SystemLanguageModel.default.availability else { return nil }
+        let instructions = """
+        You refine a brief or vague user command into one crisp, specific, immediately executable natural-language prompt for MyConverter Studio.
+        Rules:
+        - Reply in the EXACT same language as the user's draft (Korean if Korean, English if English).
+        - Keep it to 1 natural sentence (under 75 chars if Korean, under 18 words if English), with no quotes, prefixes, or explanations.
+        - Tailor it to the attached file types using real Studio capabilities (e.g. 9:16 reframe, burn subtitles, AI highlight clip, remove/blur background, OCR + summarize, transcribe + meeting notes PDF, slide deck, Dark Mode PDF, sign PDF, M4R ringtone, ZIP).
+        """
+        let query = """
+        User draft: "\(trimmed)"
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)
+        """
+        guard let response = try? await LanguageModelSession(instructions: instructions).respond(
+            to: query,
+            generating: GenerableEnhancedPrompt.self,
+            options: GenerationOptions(samplingMode: .greedy)
+        ) else {
+            return nil
+        }
+        let refined = response.content.enhancedPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        return refined.isEmpty ? nil : refined
+    }
 }
 #else
 extension StudioAgentRunner {
@@ -2939,6 +3457,18 @@ extension StudioAgentRunner {
         hasTextDocuments: Bool
     ) async -> [String] {
         []
+    }
+
+    nonisolated static func enhancePrompt(
+        draft: String,
+        fileCount: Int,
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasTextDocuments: Bool
+    ) async -> String? {
+        nil
     }
 }
 #endif

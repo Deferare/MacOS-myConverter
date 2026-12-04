@@ -2,8 +2,15 @@ import AppIntents
 import AVFoundation
 import CoreGraphics
 import Foundation
+#if canImport(ImagePlayground)
+import ImagePlayground
+#endif
 import QuickLook
+import Speech
 import SwiftUI
+#if canImport(Translation)
+import Translation
+#endif
 import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
@@ -19,7 +26,11 @@ struct StudioWorkspaceView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if canImport(ImagePlayground)
+    @Environment(\.supportsImagePlayground) private var supportsImagePlayground
+    #endif
 
+    @AppStorage("StudioSiriTipVisibleV1") private var isSiriTipVisible = true
     @FocusState private var isPromptFocused: Bool
     @State private var containerSize: CGSize = .zero
     @State private var isDropTargeted = false
@@ -33,6 +44,10 @@ struct StudioWorkspaceView: View {
     @State private var isStepTraceExpanded = true
     @State private var speechSynthesizer = AVSpeechSynthesizer()
     @State private var isSpeakingText = false
+    @State private var isImagePlaygroundPresented = false
+    @State private var isShowingTranslation = false
+    @State private var translationSourceText = ""
+    @State private var voiceController = StudioVoiceCommandController()
     #if os(iOS)
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isLoadingPhotos = false
@@ -160,6 +175,18 @@ struct StudioWorkspaceView: View {
                     .help("Clear Files")
                     .accessibilityHint(Text("Removes all attached files from Studio."))
 
+                    #if canImport(ImagePlayground)
+                    if supportsImagePlayground {
+                        Button {
+                            isImagePlaygroundPresented = true
+                        } label: {
+                            Label("Image Playground", systemImage: "apple.image.playground")
+                                .labelStyle(.iconOnly)
+                        }
+                        .help("Create or restyle artwork with Apple Intelligence Image Playground")
+                    }
+                    #endif
+
                     Button {
                         pasteFromClipboard()
                     } label: {
@@ -202,6 +229,15 @@ struct StudioWorkspaceView: View {
                         } label: {
                             Label("Files", systemImage: "folder")
                         }
+                        #if canImport(ImagePlayground)
+                        if supportsImagePlayground {
+                            Button {
+                                isImagePlaygroundPresented = true
+                            } label: {
+                                Label("Image Playground", systemImage: "apple.image.playground")
+                            }
+                        }
+                        #endif
                         Button {
                             pasteFromClipboard()
                         } label: {
@@ -274,8 +310,42 @@ struct StudioWorkspaceView: View {
             exportDocument = nil
         }
         .quickLookPreview($previewURL)
+        #if canImport(ImagePlayground)
+        .modifier(
+            StudioImagePlaygroundSheetModifier(
+                isPresented: $isImagePlaygroundPresented,
+                concepts: model.promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? []
+                    : [.text(model.promptText.trimmingCharacters(in: .whitespacesAndNewlines))],
+                sourceImageURL: model.attachedURLs.first(where: { ContentViewModelSupport.isImageInputURL($0) })
+            ) { generatedURL in
+                let dir = URL.temporaryDirectory.appending(path: "StudioPlayground", directoryHint: .isDirectory)
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
+                let ext = generatedURL.pathExtension.isEmpty ? "png" : generatedURL.pathExtension
+                let dest = dir.appending(path: "ImagePlayground_\(UUID().uuidString.prefix(6)).\(ext)", directoryHint: .notDirectory)
+                if (try? FileManager.default.copyItem(at: generatedURL, to: dest)) != nil {
+                    model.addFiles([dest])
+                } else {
+                    model.addFiles([generatedURL])
+                }
+            }
+        )
+        #endif
+        #if canImport(Translation)
+        .translationPresentation(
+            isPresented: $isShowingTranslation,
+            text: translationSourceText
+        )
+        #endif
         .task(id: tabActivationToken) {
             StudioAgentRunner.prewarmSession()
+        }
+        .userActivity(
+            StudioSpotlightFileIndexer.onscreenActivityType,
+            element: model.primaryOnscreenFileEntity
+        ) { entity, activity in
+            activity.title = entity.fileName
+            activity.appEntityIdentifier = EntityIdentifier(for: entity)
         }
         .onChange(of: model.latestResult?.id) { _, _ in
             stopSpeakingText()
@@ -283,6 +353,7 @@ struct StudioWorkspaceView: View {
         }
         .onDisappear {
             stopSpeakingText()
+            voiceController.stopListening()
         }
         #if os(macOS)
         .onPasteCommand(of: [.fileURL, .image, .plainText]) { _ in
@@ -296,24 +367,30 @@ struct StudioWorkspaceView: View {
     // MARK: - State 1: Pure Morphing Lens Empty Drop Stage
 
     private var emptyStage: some View {
-        StudioEmptyDropStageCard(
-            tabActivationToken: tabActivationToken,
-            isCompact: isCompact,
-            dropCardHeight: emptyDropCardHeight,
-            isDropTargeted: isDropTargeted,
-            isLoadingPhotos: isLoadingPhotosFlag,
-            onChooseFiles: { model.isImportingFiles = true },
-            onChoosePhotos: {
-                #if os(iOS)
-                model.isImportingPhotos = true
-                #else
-                model.isImportingFiles = true
-                #endif
+        VStack(spacing: 16) {
+            StudioEmptyDropStageCard(
+                tabActivationToken: tabActivationToken,
+                isCompact: isCompact,
+                dropCardHeight: emptyDropCardHeight,
+                isDropTargeted: isDropTargeted,
+                isLoadingPhotos: isLoadingPhotosFlag,
+                onChooseFiles: { model.isImportingFiles = true },
+                onChoosePhotos: {
+                    #if os(iOS)
+                    model.isImportingPhotos = true
+                    #else
+                    model.isImportingFiles = true
+                    #endif
+                }
+            )
+            .frame(maxWidth: emptyDropCardMaxWidth)
+            .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+                handleFileDrop(providers: providers)
             }
-        )
-        .frame(maxWidth: emptyDropCardMaxWidth)
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-            handleFileDrop(providers: providers)
+
+            SiriTipView(intent: RunStudioAgentIntent(), isVisible: $isSiriTipVisible)
+                .siriTipViewStyle(.automatic)
+                .frame(maxWidth: emptyDropCardMaxWidth)
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: emptyStageMinHeight, alignment: .center)
@@ -487,7 +564,99 @@ struct StudioWorkspaceView: View {
                 #endif
                 .padding(.vertical, 4)
 
+                if !model.isRunning
+                    && !model.promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && SmartPresetAssistant.availability == .available {
+                    Button {
+                        model.enhanceCurrentPrompt()
+                    } label: {
+                        Image(systemName: "wand.and.stars")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(activeTint)
+                            .symbolEffect(.pulse, options: .repeating, isActive: model.isEnhancingPrompt && !reduceMotion)
+                            .frame(width: 32, height: 32)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .disabled(model.isEnhancingPrompt)
+                    .help("Enhance prompt with Apple Intelligence")
+                    .accessibilityLabel(Text("Enhance prompt with Apple Intelligence"))
+                }
+
+                if !model.isRunning && (!model.pinnedPrompts.isEmpty || !model.resultHistory.isEmpty) {
+                    Menu {
+                        if !model.pinnedPrompts.isEmpty {
+                            Section("Pinned Siri Recipes") {
+                                ForEach(model.pinnedPrompts.prefix(6), id: \.self) { recipe in
+                                    Button {
+                                        model.promptText = recipe
+                                        isPromptFocused = true
+                                    } label: {
+                                        Label(recipe, systemImage: "pin.fill")
+                                    }
+                                }
+                            }
+                        }
+                        let recentPrompts = model.resultHistory.compactMap(\.sourcePrompt).filter { !$0.isEmpty }
+                        if !recentPrompts.isEmpty {
+                            Section("Recent Prompts") {
+                                ForEach(Array(recentPrompts.prefix(6).enumerated()), id: \.offset) { _, past in
+                                    Button {
+                                        model.promptText = past
+                                        isPromptFocused = true
+                                    } label: {
+                                        Label(past, systemImage: "clock")
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.secondary)
+                            .frame(width: 32, height: 32)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .menuStyle(.borderlessButton)
+                    .help("Pinned recipes & recent prompts")
+                    .accessibilityLabel(Text("Pinned recipes and recent prompts"))
+                }
+
+                if !model.isRunning {
+                    Button {
+                        if voiceController.isListening {
+                            voiceController.stopListening()
+                        } else {
+                            voiceController.startListening { transcript in
+                                model.promptText = transcript
+                            }
+                        }
+                    } label: {
+                        Image(systemName: voiceController.isListening ? "waveform" : "mic.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(voiceController.isListening ? Color.white : Color.secondary)
+                            .symbolEffect(.variableColor.iterative, isActive: voiceController.isListening && !reduceMotion)
+                            .frame(width: 32, height: 32)
+                            .background(
+                                voiceController.isListening
+                                    ? AnyShapeStyle(activeTint)
+                                    : AnyShapeStyle(Color.clear),
+                                in: Circle()
+                            )
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help(voiceController.isListening ? "Stop voice command" : "Speak a natural-language command on-device")
+                    .accessibilityLabel(Text(voiceController.isListening ? "Stop voice command" : "Voice command"))
+                }
+
                 runActionButton
+            }
+
+            if let voiceError = voiceController.errorMessage, !voiceError.isEmpty {
+                Text(voiceError)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -598,6 +767,46 @@ struct StudioWorkspaceView: View {
                         }
 
                         if isRunning {
+                            if let plan = model.livePlanSummary, !plan.isEmpty {
+                                HStack(alignment: .center, spacing: 8) {
+                                    Image(systemName: "sparkles")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(activeTint)
+                                    Text(plan)
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(activeTint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+
+                            if !model.livePlannedSteps.isEmpty {
+                                let completedCount = model.liveStepTrace.count
+                                VStack(alignment: .leading, spacing: 5) {
+                                    ForEach(Array(model.livePlannedSteps.enumerated()), id: \.offset) { idx, label in
+                                        let isDone = idx < completedCount
+                                        let isActive = idx == completedCount
+                                        HStack(spacing: 7) {
+                                            Image(systemName: isDone ? "checkmark.circle.fill" : (isActive ? "circle.inset.filled" : "circle"))
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(isDone ? Color.green : (isActive ? activeTint : Color.secondary.opacity(0.55)))
+                                            Text(label)
+                                                .font(.caption.weight(isActive ? .semibold : .regular))
+                                                .foregroundStyle(isDone ? .secondary : (isActive ? .primary : .tertiary))
+                                                .strikethrough(isDone, color: .secondary.opacity(0.6))
+                                                .lineLimit(1)
+                                            Spacer(minLength: 0)
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+
                             HStack(alignment: .center, spacing: 10) {
                                 ZStack {
                                     Circle()
@@ -618,6 +827,21 @@ struct StudioWorkspaceView: View {
                                 Spacer(minLength: 0)
                             }
                             .padding(.vertical, 2)
+
+                            if !model.streamingTextOutput.isEmpty {
+                                ScrollView {
+                                    Text(model.streamingTextOutput)
+                                        .font(.callout)
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(maxHeight: 160)
+                                .padding(10)
+                                .background {
+                                    LiquidGlassControlSurface(cornerRadius: 12)
+                                }
+                                .transition(.opacity)
+                            }
                         }
                     }
                     .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.84), value: displayedSteps.count)
@@ -755,7 +979,7 @@ struct StudioWorkspaceView: View {
                 }
             }
 
-            ForEach(Array(model.dynamicSuggestions.enumerated()), id: \.element.id) { index, item in
+            ForEach(Array(model.displayedSuggestions.enumerated()), id: \.element.id) { index, item in
                 StudioPromptSuggestionRow(
                     prompt: item.prompt,
                     siriHint: item.siriHint,
@@ -770,14 +994,14 @@ struct StudioWorkspaceView: View {
                     }
                 }
 
-                if index < model.dynamicSuggestions.count - 1 {
+                if index < model.displayedSuggestions.count - 1 {
                     LiquidGlassHairlineDivider(leadingInset: 12)
                         .opacity(0.65)
                 }
             }
         }
         .padding(.horizontal, isCompact ? 4 : 8)
-        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84), value: model.dynamicSuggestions)
+        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84), value: model.displayedSuggestions)
     }
 
     // MARK: - Error Glass Card
@@ -891,6 +1115,7 @@ struct StudioWorkspaceView: View {
                             Text(textOutput)
                                 .font(isCodeLike ? .system(.callout, design: .monospaced) : .callout)
                                 .textSelection(.enabled)
+                                .writingToolsBehavior(.complete)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .frame(maxHeight: 220)
@@ -914,6 +1139,20 @@ struct StudioWorkspaceView: View {
                                 .glassEffect(.regular.interactive(), in: Capsule())
                             }
                             .buttonStyle(TactileGlassButtonStyle())
+
+                            #if canImport(Translation)
+                            Button {
+                                translationSourceText = textOutput
+                                isShowingTranslation = true
+                            } label: {
+                                Label("Translate", systemImage: "translate")
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            #endif
 
                             Spacer()
 
@@ -1098,6 +1337,71 @@ struct StudioWorkspaceView: View {
                         }
                     }
                 }
+
+                let followUps = model.contextualFollowUpPrompts(for: result)
+                if !followUps.isEmpty && !model.isRunning {
+                    LiquidGlassHairlineDivider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "sparkles")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(activeTint)
+                            Text("Suggested Next")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(followUps, id: \.self) { nextPrompt in
+                                    Button {
+                                        #if os(iOS)
+                                        hapticRunCount += 1
+                                        #endif
+                                        isPromptFocused = false
+                                        model.runFollowUpPrompt(nextPrompt)
+                                    } label: {
+                                        Text(nextPrompt)
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 7)
+                                            .glassEffect(.regular.interactive(), in: Capsule())
+                                    }
+                                    .buttonStyle(TactileGlassButtonStyle())
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+
+                if model.resultHistory.count >= 2 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(model.resultHistory.enumerated()), id: \.element.id) { idx, item in
+                                let isCurrent = (item.id == result.id)
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                        model.selectResultFromHistory(item)
+                                    }
+                                } label: {
+                                    Text("\(idx + 1). \(item.actionLabel)")
+                                        .font(.caption2.weight(isCurrent ? .semibold : .medium))
+                                        .foregroundStyle(isCurrent ? activeTint : .secondary)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            isCurrent ? activeTint.opacity(0.14) : Color.secondary.opacity(0.08),
+                                            in: Capsule()
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1113,6 +1417,7 @@ struct StudioWorkspaceView: View {
     }
 
     private func triggerRunIfPossible() {
+        voiceController.stopListening()
         guard model.canRun else { return }
         #if os(iOS)
         hapticRunCount += 1
@@ -1171,8 +1476,7 @@ struct StudioWorkspaceView: View {
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        let hasHangul = trimmed.unicodeScalars.contains { (0xAC00...0xD7AF).contains($0.value) }
-        let lang = hasHangul ? "ko-KR" : (Locale.preferredLanguages.first ?? "en-US")
+        let lang = StudioLanguageDetector.bcp47LanguageCode(for: trimmed)
         let utterance = AVSpeechUtterance(string: trimmed)
         utterance.voice = AVSpeechSynthesisVoice(language: lang)
         speechSynthesizer.speak(utterance)
@@ -1294,6 +1598,19 @@ private struct StudioEmptyDropStageCard: View {
         hoverLocation != nil
     }
 
+    private var studioIntelligenceStatusLabel: LocalizedStringKey {
+        switch SmartPresetAssistant.availability {
+        case .available:
+            "Apple Intelligence & Siri Ready"
+        case .unavailableAppleIntelligenceDisabled:
+            "Enable Apple Intelligence in Settings · Siri Ready"
+        case .unavailableModelNotReady:
+            "Downloading Apple Intelligence Model · Siri Ready"
+        case .unavailableDeviceNotEligible, .unavailableOther:
+            "On-Device & Siri Ready"
+        }
+    }
+
     private var hoverUnitPoint: UnitPoint? {
         guard !reduceMotion, let loc = hoverLocation, cardSize.width > 0, cardSize.height > 0 else {
             return nil
@@ -1370,11 +1687,11 @@ private struct StudioEmptyDropStageCard: View {
                 #endif
 
                 HStack(spacing: 5) {
-                    Image(systemName: "sparkles")
+                    Image(systemName: SmartPresetAssistant.availability == .unavailableModelNotReady ? "arrow.down.circle" : "sparkles")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(StudioWorkspaceView.accessibleTint(for: colorScheme))
 
-                    Text(SmartPresetAssistant.availability == .available ? "Apple Intelligence & Siri Ready" : "On-Device & Siri Ready")
+                    Text(studioIntelligenceStatusLabel)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.tertiary)
                         .tracking(0.2)
@@ -1717,6 +2034,118 @@ private struct StudioAttachedMediaCard: View {
     }
 }
 
+// MARK: - On-Device Live Voice Command Controller (Apple Speech + AVAudioEngine)
+
+@MainActor
+@Observable
+final class StudioVoiceCommandController {
+    var isListening: Bool = false
+    var errorMessage: String?
+
+    @ObservationIgnored private var audioEngine: AVAudioEngine?
+    @ObservationIgnored private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
+    @ObservationIgnored private var recognitionTask: SFSpeechRecognitionTask?
+
+    func startListening(onTranscript: @escaping @MainActor (String) -> Void) {
+        guard !isListening else { return }
+        errorMessage = nil
+
+        SFSpeechRecognizer.requestAuthorization { [weak self] status in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                guard status == .authorized else {
+                    self.errorMessage = String(localized: "Speech recognition permission is required for voice commands.")
+                    return
+                }
+                self.beginAudioCapture(onTranscript: onTranscript)
+            }
+        }
+    }
+
+    private func beginAudioCapture(onTranscript: @escaping @MainActor (String) -> Void) {
+        stopListening()
+        let preferredLocale = Locale(identifier: Locale.preferredLanguages.first ?? Locale.current.identifier)
+        guard let recognizer = SFSpeechRecognizer(locale: preferredLocale) ?? SFSpeechRecognizer(),
+              recognizer.isAvailable else {
+            errorMessage = String(localized: "On-device speech recognition is currently unavailable.")
+            return
+        }
+
+        #if os(iOS)
+        do {
+            let audioSession = AVAudioSession.sharedInstance()
+            try audioSession.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        #endif
+
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        if recognizer.supportsOnDeviceRecognition {
+            request.requiresOnDeviceRecognition = true
+        }
+
+        let engine = AVAudioEngine()
+        let inputNode = engine.inputNode
+        let recordingFormat = inputNode.outputFormat(forBus: 0)
+        inputNode.removeTap(onBus: 0)
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { buffer, _ in
+            request.append(buffer)
+        }
+
+        do {
+            engine.prepare()
+            try engine.start()
+        } catch {
+            inputNode.removeTap(onBus: 0)
+            errorMessage = error.localizedDescription
+            return
+        }
+
+        self.audioEngine = engine
+        self.recognitionRequest = request
+        self.isListening = true
+
+        self.recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let result {
+                    let text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !text.isEmpty {
+                        onTranscript(text)
+                    }
+                    if result.isFinal {
+                        self.stopListening()
+                    }
+                } else if error != nil {
+                    self.stopListening()
+                }
+            }
+        }
+    }
+
+    func stopListening() {
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        recognitionRequest?.endAudio()
+        recognitionRequest = nil
+        if let engine = audioEngine {
+            if engine.isRunning {
+                engine.stop()
+            }
+            engine.inputNode.removeTap(onBus: 0)
+        }
+        audioEngine = nil
+        isListening = false
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #endif
+    }
+}
+
 // MARK: - FileDocument Wrapper for Native Save/Export
 
 struct StudioExportFileDocument: FileDocument {
@@ -1781,3 +2210,29 @@ struct StudioExportFileDocument: FileDocument {
         FileWrapper(regularFileWithContents: data)
     }
 }
+
+#if canImport(ImagePlayground)
+private struct StudioImagePlaygroundSheetModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    let concepts: [ImagePlaygroundConcept]
+    let sourceImageURL: URL?
+    let onCompletion: (URL) -> Void
+
+    func body(content: Content) -> some View {
+        if let sourceImageURL {
+            content.imagePlaygroundSheet(
+                isPresented: $isPresented,
+                concepts: concepts,
+                sourceImageURL: sourceImageURL,
+                onCompletion: onCompletion
+            )
+        } else {
+            content.imagePlaygroundSheet(
+                isPresented: $isPresented,
+                concepts: concepts,
+                onCompletion: onCompletion
+            )
+        }
+    }
+}
+#endif

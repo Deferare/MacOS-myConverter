@@ -205,10 +205,16 @@
     "%@" : {
 
     },
+    "%@ · Attached in Studio" : {
+
+    },
     "%@ · Converted" : {
 
     },
     "%@ · Queued" : {
+
+    },
+    "%@ · Studio Output" : {
 
     },
     "%@ → ~%@ (about %lld%% larger) for %lld file(s)." : {
@@ -727,8 +733,24 @@
         }
       }
     },
+    "%lld Studio files" : {
+
+    },
+    "%lld Studio recipes" : {
+
+    },
     "%lld-Step Workflow" : {
 
+    },
+    "%lld. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld. %2$@"
+          }
+        }
+      }
     },
     "%lld%%" : {
 
@@ -1396,6 +1418,9 @@
     "all" : {
 
     },
+    "All %lld photos are visually unique." : {
+
+    },
     "All idle queues cleared" : {
 
     },
@@ -1437,6 +1462,16 @@
     },
     "Analyzing image scene with Vision…" : {
 
+    },
+    "Analyzing section %lld of %lld with Apple Intelligence…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Analyzing section %1$lld of %2$lld with Apple Intelligence…"
+          }
+        }
+      }
     },
     "Analyzing source compatibility..." : {
       "localizations" : {
@@ -1682,6 +1717,9 @@
     "animation" : {
 
     },
+    "annotate pdf" : {
+
+    },
     "Anonymized %lld face(s) across %lld image(s)." : {
       "localizations" : {
         "en" : {
@@ -1760,6 +1798,9 @@
       }
     },
     "App Icon Set" : {
+
+    },
+    "applause" : {
 
     },
     "apple" : {
@@ -2265,6 +2306,9 @@
         }
       }
     },
+    "audio events" : {
+
+    },
     "Audio Format" : {
       "localizations" : {
         "de" : {
@@ -2384,6 +2428,9 @@
         }
       }
     },
+    "Audio or Video File" : {
+
+    },
     "Audio settings are ready." : {
 
     },
@@ -2460,10 +2507,23 @@
     "Auto Enhance" : {
 
     },
+    "Auto-leveled horizon on %lld of %lld photo(s) with Vision." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Auto-leveled horizon on %1$lld of %2$lld photo(s) with Vision."
+          }
+        }
+      }
+    },
     "Auto-Remove Paper Background" : {
 
     },
     "Auto-scan and perspective-straighten this document" : {
+
+    },
+    "Auto-Straighten" : {
 
     },
     "Automatically separates a mixed batch of videos, images, and audio files by media type and converts each group to its target format in a single operation." : {
@@ -2923,6 +2983,15 @@
     "best moment" : {
 
     },
+    "best photo" : {
+
+    },
+    "Best Photos" : {
+
+    },
+    "Best Photos Selected" : {
+
+    },
     "best thumbnail" : {
 
     },
@@ -3257,6 +3326,9 @@
 
     },
     "Burns synchronized SRT/VTT subtitles directly onto a video on GPU (automatically generating on-device speech subtitles first if no subtitle file is provided)." : {
+
+    },
+    "burst cleanup" : {
 
     },
     "business card" : {
@@ -4209,6 +4281,24 @@
     "Circular Avatar" : {
 
     },
+    "Classified on-device sound events in %@ with SoundAnalysis." : {
+
+    },
+    "Classify Audio Sounds with Studio" : {
+
+    },
+    "classify sounds" : {
+
+    },
+    "Classify sounds in ${mediaFile}" : {
+
+    },
+    "Classifying sound events with Apple SoundAnalysis…" : {
+
+    },
+    "Classifying sound events with SoundAnalysis…" : {
+
+    },
     "clean" : {
 
     },
@@ -4388,6 +4478,12 @@
     "clips" : {
 
     },
+    "Clustering similar photos with Vision FeaturePrint…" : {
+
+    },
+    "Clusters near-duplicate or burst photos on-device using Apple Vision FeaturePrint visual similarity and returns the best keeper photo from each group." : {
+
+    },
     "codec" : {
 
     },
@@ -4456,6 +4552,9 @@
 
     },
     "Comic Art" : {
+
+    },
+    "Comma-separated keywords or phrases to highlight in yellow." : {
 
     },
     "command" : {
@@ -7595,6 +7694,9 @@
     "Decoded QR / barcode content using Vision." : {
 
     },
+    "deduplicate photos" : {
+
+    },
     "default" : {
 
     },
@@ -7669,10 +7771,54 @@
     "Detail" : {
 
     },
+    "Detect scenes in ${videoFile}" : {
+
+    },
+    "detect sounds" : {
+
+    },
+    "Detect Video Scenes with Studio" : {
+
+    },
+    "Detected %lld scene or slide transition(s) in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Detected %1$lld scene or slide transition(s) in %2$@."
+          }
+        }
+      }
+    },
+    "Detected %lld scene/slide transition(s) in %@ with Vision FeaturePrint." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Detected %1$lld scene/slide transition(s) in %2$@ with Vision FeaturePrint."
+          }
+        }
+      }
+    },
+    "Detecting & straightening horizon with Vision…" : {
+
+    },
     "Detecting and blurring faces with Vision…" : {
 
     },
     "Detecting and trimming audio silence…" : {
+
+    },
+    "Detecting video scene transitions with Vision…" : {
+
+    },
+    "Detecting video scenes with Vision FeaturePrint…" : {
+
+    },
+    "Detects and timestamps 300+ on-device sound events (speech, music, applause, laughter, instruments, nature, etc.) in an audio or video file using Apple SoundAnalysis." : {
+
+    },
+    "Detects visual scene cuts or lecture slide transitions in a video on-device using Apple Vision FeaturePrint, returning timestamped chapter keyframes." : {
 
     },
     "Developer" : {
@@ -7897,6 +8043,9 @@
           }
         }
       }
+    },
+    "Downloading Apple Intelligence Model · Siri Ready" : {
+
     },
     "Drag to reorder or drop more files here." : {
       "extractionState" : "stale",
@@ -8204,10 +8353,16 @@
     "Duotone Art" : {
 
     },
+    "duplicate photos" : {
+
+    },
     "duration" : {
 
     },
     "Duration" : {
+
+    },
+    "edit" : {
 
     },
     "Edit PDF Pages" : {
@@ -8217,6 +8372,9 @@
 
     },
     "empty" : {
+
+    },
+    "Enable Apple Intelligence in Settings · Siri Ready" : {
 
     },
     "Encoded %@ as a Base64 Data URI (%lld chars)." : {
@@ -8248,6 +8406,9 @@
 
     },
     "english" : {
+
+    },
+    "Enhance prompt with Apple Intelligence" : {
 
     },
     "Enhanced %lld image(s) for crisp document readability." : {
@@ -8303,6 +8464,9 @@
 
     },
     "export" : {
+
+    },
+    "Export Keyframes" : {
 
     },
     "extract" : {
@@ -8469,6 +8633,15 @@
     "Extract PDF Pages" : {
 
     },
+    "extract table" : {
+
+    },
+    "Extract table to CSV from ${inputFiles}" : {
+
+    },
+    "Extract Table to CSV with Studio" : {
+
+    },
     "Extract text from ${inputFile}" : {
 
     },
@@ -8538,6 +8711,26 @@
     },
     "Extracted %lld line(s)" : {
 
+    },
+    "Extracted %lld table row(s) into %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extracted %1$lld table row(s) into %2$@."
+          }
+        }
+      }
+    },
+    "Extracted %lld table row(s) with Vision OCR into %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extracted %1$lld table row(s) with Vision OCR into %2$@."
+          }
+        }
+      }
     },
     "Extracted %lld transparent handwritten signature PNG(s)." : {
 
@@ -8654,6 +8847,12 @@
 
     },
     "Extracting PDF pages…" : {
+
+    },
+    "Extracting structured table into CSV with Vision OCR…" : {
+
+    },
+    "Extracting table rows with Vision OCR…" : {
 
     },
     "Extracting text from PDF…" : {
@@ -9670,6 +9869,9 @@
     "File Size" : {
 
     },
+    "File Type" : {
+
+    },
     "files" : {
 
     },
@@ -9798,6 +10000,15 @@
     "Find & Replace" : {
 
     },
+    "Find Similar Photos" : {
+
+    },
+    "Find similar photos and keep best shots from ${photos}" : {
+
+    },
+    "Find Similar Photos with Studio" : {
+
+    },
     "finder" : {
 
     },
@@ -9868,6 +10079,9 @@
           }
         }
       }
+    },
+    "Finished classifying sound events in %@." : {
+
     },
     "first" : {
 
@@ -10008,6 +10222,26 @@
     },
     "formats" : {
 
+    },
+    "Found %lld similar group(s) and kept %lld best unique photo(s)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Found %1$lld similar group(s) and kept %2$lld best unique photo(s)."
+          }
+        }
+      }
+    },
+    "Found %lld similar photo group(s) and kept %lld best unique shot(s)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Found %1$lld similar photo group(s) and kept %2$lld best unique shot(s)."
+          }
+        }
+      }
     },
     "fps" : {
 
@@ -10673,7 +10907,38 @@
     "highlight" : {
 
     },
+    "Highlight ${keywords} in ${pdfFile}" : {
+
+    },
+    "Highlight Keywords in PDF" : {
+
+    },
+    "highlight pdf" : {
+
+    },
+    "Highlight PDF" : {
+
+    },
+    "Highlighted %lld match(es) across page(s) %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Highlighted %1$lld match(es) across page(s) %2$@."
+          }
+        }
+      }
+    },
+    "Highlighting keywords across PDF pages…" : {
+
+    },
+    "Highlighting keywords in PDF…" : {
+
+    },
     "Horizontal Stitch" : {
+
+    },
+    "How many top-ranked photos to return (default 3)." : {
 
     },
     "How would you like to configure or convert the loaded files?" : {
@@ -11100,6 +11365,9 @@
         }
       }
     },
+    "Image Playground" : {
+
+    },
     "Image Quality" : {
       "localizations" : {
         "de" : {
@@ -11164,7 +11432,13 @@
     "Image settings updated" : {
 
     },
+    "image to csv" : {
+
+    },
     "images" : {
+
+    },
+    "Images or PDF" : {
 
     },
     "Images to GIF" : {
@@ -11588,7 +11862,13 @@
     "json" : {
 
     },
+    "keyframes" : {
+
+    },
     "keynote" : {
+
+    },
+    "Keywords" : {
 
     },
     "korean" : {
@@ -12023,6 +12303,9 @@
 
     },
     "Make a photo collage from these images" : {
+
+    },
+    "mark pdf" : {
 
     },
     "Material" : {
@@ -12575,6 +12858,9 @@
     "multiple" : {
 
     },
+    "music detection" : {
+
+    },
     "Mute Video" : {
 
     },
@@ -12606,6 +12892,9 @@
 
     },
     "MyConverter Overview" : {
+
+    },
+    "MyConverter Studio" : {
 
     },
     "MyConverter Studio is already running another task. Wait for it to finish or cancel it first." : {
@@ -13463,6 +13752,9 @@
     "No images were provided to resize." : {
 
     },
+    "No matching keywords found." : {
+
+    },
     "No matching sensitive text was detected in the image(s)." : {
 
     },
@@ -13470,6 +13762,9 @@
 
     },
     "No media files were provided." : {
+
+    },
+    "No occurrences of %@ were found." : {
 
     },
     "No QR codes or barcodes were detected." : {
@@ -14081,6 +14376,9 @@
     "ocr" : {
 
     },
+    "ocr table" : {
+
+    },
     "OK" : {
       "localizations" : {
         "de" : {
@@ -14140,6 +14438,9 @@
       }
     },
     "On-Device & Siri Ready" : {
+
+    },
+    "On-device speech recognition is currently unavailable." : {
 
     },
     "On-device speech transcription is not available for the requested language on this device." : {
@@ -14915,6 +15216,9 @@
     "output" : {
 
     },
+    "Output File Count" : {
+
+    },
     "Output Folder" : {
       "localizations" : {
         "de" : {
@@ -15171,6 +15475,12 @@
     "PDF Header & Footer" : {
 
     },
+    "PDF Highlighted" : {
+
+    },
+    "pdf keyword" : {
+
+    },
     "PDF Page Numbers" : {
 
     },
@@ -15187,6 +15497,12 @@
 
     },
     "PDF 변환" : {
+
+    },
+    "pdf 하이라이트" : {
+
+    },
+    "pdf 형광펜" : {
 
     },
     "PDF, lecture audio/video, photo of notes/whiteboard, or text file." : {
@@ -15378,16 +15694,34 @@
     "Photo of a handwritten signature or drawing on paper." : {
 
     },
+    "photo score" : {
+
+    },
     "Photo Slideshow" : {
 
     },
     "photos" : {
 
     },
+    "Photos" : {
+
+    },
+    "Photos, screenshots, or scanned PDFs containing a table." : {
+
+    },
+    "pick best" : {
+
+    },
     "Pick best ${outputFormat} thumbnail from ${inputFile}" : {
 
     },
+    "Pick Best Photos with Studio" : {
+
+    },
     "Pick Best Video Thumbnail" : {
+
+    },
+    "Pick top ${topCount} best photos from ${photos}" : {
 
     },
     "Picture-in-Picture" : {
@@ -15397,6 +15731,15 @@
 
     },
     "pinned" : {
+
+    },
+    "Pinned recipes & recent prompts" : {
+
+    },
+    "Pinned recipes and recent prompts" : {
+
+    },
+    "Pinned Siri Recipes" : {
 
     },
     "Pixel Art" : {
@@ -15951,6 +16294,12 @@
     "Quote text or instruction (e.g. 'Stay hungry, stay foolish — Steve Jobs' or 'Pick the best quote from this interview')." : {
 
     },
+    "rank photos" : {
+
+    },
+    "Ranking best photos with Vision Aesthetics…" : {
+
+    },
     "read" : {
 
     },
@@ -15987,6 +16336,9 @@
 
     },
     "Reads a poster photo, flight/ticket PDF, screenshot, or audio clip on-device and creates an import-ready Apple Calendar (.ics) invite using Apple Intelligence." : {
+
+    },
+    "Reads a table from one or more photos, screenshots, or scanned PDFs using Apple Vision spatial OCR and saves it as a structured CSV spreadsheet." : {
 
     },
     "Reads and extracts visible text (OCR with automatic language detection) from an image, screenshot, or a frame of a video file using Apple's on-device Vision framework." : {
@@ -16069,6 +16421,9 @@
 
     },
     "Receipts or Invoices" : {
+
+    },
+    "Recent Prompts" : {
 
     },
     "recipe" : {
@@ -16898,6 +17253,9 @@
     "Reveal in Finder" : {
 
     },
+    "Reveal Latest Studio Output" : {
+
+    },
     "Revealed %lld converted file(s) in Finder (%@)." : {
       "localizations" : {
         "en" : {
@@ -17085,7 +17443,13 @@
     "Run Studio AI" : {
 
     },
+    "Run Studio on ${file} with ${request}" : {
+
+    },
     "Run Studio on ${inputFiles} with ${request}" : {
+
+    },
+    "Run Studio on Active Studio File" : {
 
     },
     "Run Studio on Clipboard" : {
@@ -17110,6 +17474,9 @@
 
     },
     "Runs a pinned natural-language workflow recipe saved in MyConverter Studio on the provided files." : {
+
+    },
+    "Runs any natural-language Apple Intelligence workflow directly on a file currently open or generated in MyConverter Studio (supports Siri Onscreen Awareness)." : {
 
     },
     "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device Apple Intelligence autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, custom FFmpeg pipelines, QR codes, ZIP archiving, and AI summaries/translations)." : {
@@ -17301,13 +17668,22 @@
     "Scans a business card photo or contact screenshot on-device using Vision OCR and Apple Intelligence, returning an import-ready Apple Contacts (.vcf) card." : {
 
     },
+    "scene detection" : {
+
+    },
     "schedule" : {
+
+    },
+    "Scores a batch of photos on-device using Apple Vision Image Aesthetics and Face Capture Quality, returning the top-ranked shots and score breakdown." : {
 
     },
     "Scores video frames on-device using Vision Image Aesthetics to find the sharpest visual moment and exports a trimmed highlight MP4 clip." : {
 
     },
     "Scoring frames with Vision Aesthetics…" : {
+
+    },
+    "Scoring photos with Vision Aesthetics…" : {
 
     },
     "Scoring video frames for AI highlight clip…" : {
@@ -17323,6 +17699,9 @@
 
     },
     "Scrubbing hidden PDF metadata…" : {
+
+    },
+    "Searches a PDF document for one or more keywords and adds yellow PDF highlight annotations across every matching page." : {
 
     },
     "Second File (Converted)" : {
@@ -17446,6 +17825,9 @@
           }
         }
       }
+    },
+    "select best shots" : {
+
     },
     "Select the folder where converted files will be saved. Converted outputs are saved only to this folder using the original file names." : {
       "localizations" : {
@@ -17931,6 +18313,19 @@
     "Selected the highest-scoring thumbnail using Vision Image Aesthetics." : {
 
     },
+    "Selected the top %lld photo(s) from %lld using Vision Aesthetics." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Selected the top %1$lld photo(s) from %2$lld using Vision Aesthetics."
+          }
+        }
+      }
+    },
+    "Selected top %lld photo(s) using Vision Aesthetics & Face Quality." : {
+
+    },
     "Selected video encoder is not available for this format." : {
       "localizations" : {
         "de" : {
@@ -18330,6 +18725,12 @@
     "Signature PNG" : {
 
     },
+    "similar photos" : {
+
+    },
+    "Similar Photos Clustered" : {
+
+    },
     "siri" : {
 
     },
@@ -18401,6 +18802,9 @@
 
     },
     "Slide Deck PDF" : {
+
+    },
+    "slide transitions" : {
 
     },
     "slides" : {
@@ -18919,10 +19323,25 @@
     "sound" : {
 
     },
+    "sound analysis" : {
+
+    },
+    "Sound Analysis" : {
+
+    },
+    "SoundAnalysis Report" : {
+
+    },
     "Speak" : {
 
     },
+    "Speak a natural-language command on-device" : {
+
+    },
     "speech" : {
+
+    },
+    "Speech recognition permission is required for voice commands." : {
 
     },
     "Speech Transcript" : {
@@ -19002,6 +19421,9 @@
 
     },
     "spotlight" : {
+
+    },
+    "spreadsheet from photo" : {
 
     },
     "square" : {
@@ -19391,6 +19813,9 @@
     "Stop" : {
 
     },
+    "Stop voice command" : {
+
+    },
     "Stops the current conversion." : {
       "localizations" : {
         "de" : {
@@ -19495,6 +19920,9 @@
     "Studio AI" : {
 
     },
+    "Studio File" : {
+
+    },
     "Studio is currently running a task. Cancel it first before clearing." : {
 
     },
@@ -19502,6 +19930,9 @@
 
     },
     "Studio Recipe" : {
+
+    },
+    "Studio Result Snippet" : {
 
     },
     "study" : {
@@ -19532,6 +19963,9 @@
 
     },
     "Suggest Studio Workflows for Files" : {
+
+    },
+    "Suggested Next" : {
 
     },
     "sum" : {
@@ -19585,13 +20019,28 @@
     "Synthesized on-device spoken voiceover audio (%@)." : {
 
     },
+    "Synthesizing final result across %lld sections…" : {
+
+    },
     "Synthesizing spoken voiceover audio…" : {
+
+    },
+    "Synthesizing with Apple Intelligence…" : {
 
     },
     "tab" : {
 
     },
     "table" : {
+
+    },
+    "Table Extracted to CSV" : {
+
+    },
+    "table ocr" : {
+
+    },
+    "Table to CSV" : {
 
     },
     "tabs" : {
@@ -19664,6 +20113,18 @@
 
     },
     "Text Diff" : {
+
+    },
+    "The attached or generated file in MyConverter Studio." : {
+
+    },
+    "The audio or video file to analyze for sound events." : {
+
+    },
+    "The batch of photos to compare for visual similarity." : {
+
+    },
+    "The batch of photos to score and rank on-device." : {
 
     },
     "The bundled ffmpeg binary is validated during build to reject GPL-enabled configurations." : {
@@ -19978,6 +20439,9 @@
     "The PDF contract or form to sign." : {
 
     },
+    "The PDF document to search and highlight." : {
+
+    },
     "The PDF, image, audio, video, or text file to summarize." : {
 
     },
@@ -20137,6 +20601,9 @@
           }
         }
       }
+    },
+    "The video file to analyze for scene cuts or slide transitions." : {
+
     },
     "The video file to analyze for the best thumbnail." : {
 
@@ -20414,6 +20881,9 @@
           }
         }
       }
+    },
+    "this file" : {
+
     },
     "This file does not contain an audio track to extract." : {
 
@@ -20702,6 +21172,9 @@
     "top" : {
 
     },
+    "Top Count" : {
+
+    },
     "Topic or focus for the slide deck (e.g. '5-slide executive summary of this report' or 'AI trends in 2026')." : {
 
     },
@@ -20757,6 +21230,9 @@
 
     },
     "translate" : {
+
+    },
+    "Translate" : {
 
     },
     "Translate ${inputFile} to ${targetLanguage}" : {
@@ -21340,6 +21816,9 @@
     "Video Bit Rate (Kbps)" : {
 
     },
+    "video chapters" : {
+
+    },
     "Video Clips" : {
 
     },
@@ -21581,6 +22060,15 @@
         }
       }
     },
+    "video scenes" : {
+
+    },
+    "Video Scenes" : {
+
+    },
+    "Video Scenes Detected" : {
+
+    },
     "Video settings are ready." : {
 
     },
@@ -21669,6 +22157,9 @@
     "vision" : {
 
     },
+    "vision feature print" : {
+
+    },
     "Vision OCR" : {
 
     },
@@ -21691,6 +22182,9 @@
 
     },
     "voice" : {
+
+    },
+    "Voice command" : {
 
     },
     "voice memo" : {
@@ -21875,6 +22369,9 @@
     "Weekly Planner PDF" : {
 
     },
+    "What MyConverter Studio should do with this file." : {
+
+    },
     "What MyConverter Studio should do with your clipboard content (e.g. 'Remove background', 'Summarize this', or 'Make a QR code')." : {
 
     },
@@ -21903,6 +22400,9 @@
 
     },
     "where" : {
+
+    },
+    "Whether to export a PNG keyframe for every detected scene or slide." : {
 
     },
     "Whether to keep all animation frames for animated images." : {
@@ -22029,6 +22529,9 @@
     "메타데이터 삭제" : {
 
     },
+    "미학 점수" : {
+
+    },
     "받아쓰기" : {
 
     },
@@ -22038,13 +22541,43 @@
     "배속" : {
 
     },
+    "베스트 샷" : {
+
+    },
     "병합" : {
+
+    },
+    "비슷한 사진" : {
+
+    },
+    "사진 선별" : {
+
+    },
+    "사진 정리" : {
+
+    },
+    "소리 분석" : {
+
+    },
+    "스캔 표" : {
+
+    },
+    "슬라이드 캡처" : {
 
     },
     "슬로우 모션" : {
 
     },
     "썸네일" : {
+
+    },
+    "연사 정리" : {
+
+    },
+    "영상 챕터" : {
+
+    },
+    "오디오 분석" : {
 
     },
     "움짤" : {
@@ -22056,16 +22589,46 @@
     "음성 인식" : {
 
     },
+    "음향 분류" : {
+
+    },
+    "이미지 엑셀" : {
+
+    },
     "자르기" : {
 
     },
     "자막" : {
 
     },
+    "잘 나온 사진" : {
+
+    },
+    "장면 감지" : {
+
+    },
+    "장면 전환" : {
+
+    },
+    "중복 사진" : {
+
+    },
+    "키워드 표시" : {
+
+    },
     "텍스트 추출" : {
 
     },
+    "표 csv" : {
+
+    },
+    "표 추출" : {
+
+    },
     "합치기" : {
+
+    },
+    "효과음 찾기" : {
 
     }
   },
