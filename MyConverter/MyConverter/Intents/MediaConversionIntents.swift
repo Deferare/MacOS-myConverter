@@ -507,22 +507,23 @@ nonisolated struct MyConverterShortcuts: AppShortcutsProvider {
             systemImageName: "arrow.down.right.and.arrow.up.left"
         )
         AppShortcut(
-            intent: EstimateCurrentOutputSizeIntent(),
+            intent: RunStudioAgentIntent(),
             phrases: [
-                "Estimate output size in \(.applicationName)",
-                "Check estimated size in \(.applicationName)"
+                "Run Studio in \(.applicationName)",
+                "Ask Studio in \(.applicationName)",
+                "Process with Studio in \(.applicationName)"
             ],
-            shortTitle: "Estimate Size",
-            systemImageName: "chart.bar"
+            shortTitle: "Run Studio AI",
+            systemImageName: "sparkles"
         )
         AppShortcut(
-            intent: DiagnoseCurrentIssuesIntent(),
+            intent: OpenStudioTabIntent(),
             phrases: [
-                "Diagnose conversion issues in \(.applicationName)",
-                "Check conversion problems in \(.applicationName)"
+                "Open Studio in \(.applicationName)",
+                "Open \(.applicationName) Studio"
             ],
-            shortTitle: "Diagnose Issues",
-            systemImageName: "stethoscope"
+            shortTitle: "Open Studio",
+            systemImageName: "wand.and.sparkles"
         )
     }
 }

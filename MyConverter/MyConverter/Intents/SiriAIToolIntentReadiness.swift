@@ -9,7 +9,7 @@ import AppIntents
 //    build phase of both `MyConverter` and `MyConverteriPad` targets so Siri AI
 //    indexes MyConverter's multi-step orchestration App Skills.
 //
-// All 57 intents below are equipped with Siri AI-ready titles,
+// All 86 intents below are equipped with Siri AI-ready titles,
 // `IntentDescription` metadata, parameter descriptions, broad content types,
 // `AppEntity` + `IndexedEntity` + `@DeferredProperty` + `Transferable` models,
 // onscreen context, interactive `SnippetIntent` cards, and chaining-friendly return types.
@@ -189,4 +189,91 @@ extension ChangeVideoSpeedIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension OpenStudioTabIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RunStudioAgentIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RunStudioOnActiveWorkspaceIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension GetLatestStudioResultIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension AttachFilesToStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension SuggestStudioWorkflowsIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ClearStudioWorkspaceIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension SpeakStudioSummaryIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RunSavedStudioRecipeIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension AskStudioAssistantIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RunStudioOnClipboardIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension TranslateFileWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateMeetingNotesWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateStudyGuideWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractCalendarEventWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ScanBusinessCardToContactIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ScanReceiptToExpenseCSVIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreatePresentationDeckWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateSignatureFromPhotoIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension SignPDFWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension BurnSubtitlesToVideoIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateChecklistWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateFlashcardsWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractVideoHighlightWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateSocialCarouselWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateCertificateWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateTimelineWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateComparisonMatrixWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateQuoteCardWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateMindMapWithStudioIntent: ToolIntent {}
 #endif

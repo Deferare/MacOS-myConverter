@@ -7,9 +7,6 @@ import Foundation
 import ImageIO
 import Observation
 import UniformTypeIdentifiers
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
 
 // MARK: - Studio Suggestion Prompt
 
@@ -53,6 +50,15 @@ struct StudioOutputFile: Identifiable, Hashable, Sendable {
     let fileExtension: String
 }
 
+struct StudioLiveStep: Identifiable, Hashable, Sendable {
+    let id = UUID()
+    let label: String
+    let detail: String
+    let systemImage: String
+    let durationSeconds: Double?
+    let outputCount: Int
+}
+
 struct StudioExecutionResult: Identifiable, Sendable {
     let id = UUID()
     let summary: String
@@ -61,6 +67,9 @@ struct StudioExecutionResult: Identifiable, Sendable {
     let textOutput: String?
     let outputFiles: [StudioOutputFile]
     let completedAt: Date
+    var executedSteps: [String] = []
+    var stepTrace: [StudioLiveStep] = []
+    var totalDurationSeconds: Double? = nil
 }
 
 // MARK: - Studio Workspace ViewModel (Shared Across macOS, iPadOS, and iPhone)
@@ -72,15 +81,55 @@ final class StudioWorkspaceModel {
     var promptText: String = ""
     var isRunning: Bool = false
     var showsSuggestions: Bool = true
+    var hasExecutedInSession: Bool = false
     var statusMessage: String?
+    var executionStartedAt: Date?
+    var liveExecutedSteps: [String] = []
+    var liveStepTrace: [StudioLiveStep] = []
     var errorMessage: String?
     var latestResult: StudioExecutionResult?
+    var lastExecutedPrompt: String?
+    var resultHistory: [StudioExecutionResult] = []
+    var pinnedPrompts: [String] = StudioWorkspaceModel.savedPinnedPrompts()
+    var aiInitialSuggestions: [StudioSuggestionItem] = []
+    var aiFollowUpPrompts: [String] = []
     var isImportingFiles: Bool = false
     var isImportingPhotos: Bool = false
     var fileToExport: URL?
 
+    private nonisolated static let pinnedPromptsStorageKey = "StudioPinnedPromptsV1"
+
+    nonisolated static func savedPinnedPrompts() -> [String] {
+        UserDefaults.standard.stringArray(forKey: pinnedPromptsStorageKey) ?? []
+    }
+
+    func isPromptPinned(_ prompt: String) -> Bool {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        return pinnedPrompts.contains(trimmed)
+    }
+
+    func togglePinPrompt(_ prompt: String) {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if let idx = pinnedPrompts.firstIndex(of: trimmed) {
+            pinnedPrompts.remove(at: idx)
+        } else {
+            pinnedPrompts.insert(trimmed, at: 0)
+            if pinnedPrompts.count > 8 {
+                pinnedPrompts = Array(pinnedPrompts.prefix(8))
+            }
+            let recipeIntent = RunSavedStudioRecipeIntent()
+            recipeIntent.recipe = StudioRecipeEntity(id: trimmed, prompt: trimmed)
+            Self.donate(recipeIntent)
+        }
+        UserDefaults.standard.set(pinnedPrompts, forKey: Self.pinnedPromptsStorageKey)
+    }
+
     @ObservationIgnored private var runningTask: Task<Void, Never>?
+    @ObservationIgnored private var initialSuggestionTask: Task<Void, Never>?
+    @ObservationIgnored private var followUpTask: Task<Void, Never>?
     @ObservationIgnored private var activeSecurityScopedURLs: [String: URL] = [:]
+    @ObservationIgnored private var recentTurnMemory: [StudioAgentTurnMemory] = []
 
     isolated deinit {
         runningTask?.cancel()
@@ -115,14 +164,31 @@ final class StudioWorkspaceModel {
         attachedURLs.filter { ContentViewModelSupport.isAudioInputURL($0) }.count
     }
 
+    var hasPDFs: Bool {
+        attachedURLs.contains { $0.pathExtension.lowercased() == "pdf" }
+    }
+
+    var pdfCount: Int {
+        attachedURLs.filter { $0.pathExtension.lowercased() == "pdf" }.count
+    }
+
+    var hasTextDocuments: Bool {
+        attachedURLs.contains { Self.isTextDocumentURL($0) }
+    }
+
+    var textDocumentCount: Int {
+        attachedURLs.filter { Self.isTextDocumentURL($0) }.count
+    }
+
     var canRun: Bool {
         !isRunning
-            && !attachedURLs.isEmpty
             && !promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (!attachedURLs.isEmpty || SmartPresetAssistant.availability == .available)
     }
 
     var shouldDisplaySuggestions: Bool {
         showsSuggestions
+            && !hasExecutedInSession
             && !isRunning
             && !attachedURLs.isEmpty
             && latestResult == nil
@@ -148,7 +214,12 @@ final class StudioWorkspaceModel {
         }
         errorMessage = nil
         latestResult = nil
-        showsSuggestions = true
+        showsSuggestions = !hasExecutedInSession
+        SmartPresetAssistant.prewarmIfAvailable()
+        StudioAgentRunner.prewarmSession()
+        if !hasExecutedInSession {
+            refreshAIInitialSuggestions()
+        }
     }
 
     func removeFile(_ url: URL) {
@@ -157,36 +228,92 @@ final class StudioWorkspaceModel {
         if let scoped = activeSecurityScopedURLs.removeValue(forKey: path) {
             scoped.stopAccessingSecurityScopedResource()
         }
+        if attachedURLs.isEmpty {
+            hasExecutedInSession = false
+        }
         latestResult = nil
         errorMessage = nil
-        showsSuggestions = true
+        showsSuggestions = !hasExecutedInSession
+        if !hasExecutedInSession {
+            refreshAIInitialSuggestions()
+        }
     }
 
     func clearFiles() {
         guard !isRunning else { return }
+        initialSuggestionTask?.cancel()
+        followUpTask?.cancel()
         attachedURLs.removeAll()
         for url in activeSecurityScopedURLs.values {
             url.stopAccessingSecurityScopedResource()
         }
         activeSecurityScopedURLs.removeAll()
+        recentTurnMemory.removeAll()
+        resultHistory.removeAll()
+        aiInitialSuggestions.removeAll()
+        aiFollowUpPrompts.removeAll()
         promptText = ""
         latestResult = nil
         errorMessage = nil
         statusMessage = nil
+        hasExecutedInSession = false
         showsSuggestions = true
+    }
+
+    private func refreshAIInitialSuggestions() {
+        initialSuggestionTask?.cancel()
+        aiInitialSuggestions = []
+        guard !attachedURLs.isEmpty, SmartPresetAssistant.availability == .available else { return }
+
+        let filenames = attachedURLs.map(\.lastPathComponent)
+        let snapshotPaths = attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }
+        let hasVid = hasVideos
+        let hasImg = hasImages
+        let hasAud = hasAudio
+        let hasPDF = hasPDFs
+        let hasTxt = hasTextDocuments
+
+        initialSuggestionTask = Task { [weak self] in
+            let generated = await StudioAgentRunner.suggestInitialPrompts(
+                filenames: filenames,
+                hasVideos: hasVid,
+                hasImages: hasImg,
+                hasAudio: hasAud,
+                hasPDFs: hasPDF,
+                hasTextDocuments: hasTxt
+            )
+            guard !Task.isCancelled, let self, !generated.isEmpty else { return }
+            let currentPaths = self.attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }
+            guard currentPaths == snapshotPaths else { return }
+            self.aiInitialSuggestions = generated.enumerated().map { idx, text in
+                StudioSuggestionItem(
+                    id: "ai-init-\(idx)-\(text.hashValue)",
+                    prompt: text,
+                    siriHint: text
+                )
+            }
+        }
     }
 
     /// Feeds one or more Studio output files right back into the workspace for chained transformations.
     func useOutputAsInput(_ urls: [URL]) {
         guard !isRunning, !urls.isEmpty else { return }
         clearFiles()
+        hasExecutedInSession = true
         addFiles(urls)
     }
 
+    func selectResultFromHistory(_ result: StudioExecutionResult) {
+        latestResult = result
+        aiFollowUpPrompts = []
+    }
+
     func dismissResult() {
+        followUpTask?.cancel()
         latestResult = nil
+        aiFollowUpPrompts = []
         errorMessage = nil
-        showsSuggestions = true
+        showsSuggestions = !hasExecutedInSession
     }
 
     func cancelExecution() {
@@ -194,13 +321,71 @@ final class StudioWorkspaceModel {
         runningTask = nil
         isRunning = false
         statusMessage = nil
-        showsSuggestions = true
+        executionStartedAt = nil
+        liveExecutedSteps = []
+        liveStepTrace = []
+        showsSuggestions = !hasExecutedInSession
+    }
+
+    private func completeExecution(
+        with result: StudioExecutionResult,
+        prompt: String,
+        inputFiles: [IntentFile]
+    ) {
+        var enriched = result
+        if enriched.totalDurationSeconds == nil, let started = executionStartedAt {
+            enriched.totalDurationSeconds = max(0.05, Date().timeIntervalSince(started))
+        }
+        if enriched.stepTrace.isEmpty && !liveStepTrace.isEmpty {
+            enriched.stepTrace = liveStepTrace
+        }
+        recordTurnMemory(prompt: prompt, result: enriched)
+        resultHistory.append(enriched)
+        if resultHistory.count > 5 {
+            resultHistory.removeFirst(resultHistory.count - 5)
+        }
+        latestResult = enriched
+        lastExecutedPrompt = prompt
+        aiFollowUpPrompts = []
+        liveExecutedSteps = []
+        liveStepTrace = []
+        executionStartedAt = nil
+        statusMessage = nil
+        isRunning = false
+
+        // Donate to Siri / Spotlight so Apple Intelligence learns the user's Studio habits
+        let donationIntent = RunStudioAgentIntent()
+        donationIntent.inputFiles = inputFiles
+        donationIntent.request = prompt
+        Self.donate(donationIntent)
+    }
+
+    private func recordTurnMemory(prompt: String, result: StudioExecutionResult) {
+        let snippet = result.textOutput.map { text -> String in
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.count > 700 ? String(trimmed.prefix(700)) + "…" : trimmed
+        }
+        recentTurnMemory.append(
+            StudioAgentTurnMemory(
+                userPrompt: prompt,
+                actionLabel: result.actionLabel,
+                summary: result.summary,
+                outputFilenames: result.outputFiles.map(\.filename),
+                textSnippet: snippet
+            )
+        )
+        if recentTurnMemory.count > 4 {
+            recentTurnMemory.removeFirst(recentTurnMemory.count - 4)
+        }
     }
 
     // MARK: - Dynamic Context-Aware Natural-Language Suggestions
 
     var dynamicSuggestions: [StudioSuggestionItem] {
         guard !attachedURLs.isEmpty else { return [] }
+        if !aiInitialSuggestions.isEmpty {
+            return aiInitialSuggestions
+        }
 
         let vCount = videoCount
         let iCount = imageCount
@@ -257,6 +442,11 @@ final class StudioWorkspaceModel {
         // 3. Image + Audio mixed
         if iCount > 0 && aCount > 0 && vCount == 0 {
             return [
+                StudioSuggestionItem(
+                    id: "ia-slideshow",
+                    prompt: String(localized: "Turn these photos and audio into a slideshow video"),
+                    siriHint: String(localized: "\"Create a photo slideshow video with music\"")
+                ),
                 StudioSuggestionItem(
                     id: "ia-batch",
                     prompt: String(localized: "Convert images to WebP and audio to MP3"),
@@ -413,6 +603,11 @@ final class StudioWorkspaceModel {
                         siriHint: String(localized: "\"Combine these photos into a PDF with MyConverter\"")
                     ),
                     StudioSuggestionItem(
+                        id: "i2-collage",
+                        prompt: String(localized: "Make a photo collage from these 2 images"),
+                        siriHint: String(localized: "\"Make a photo collage in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "i2-compare",
                         prompt: String(localized: "Compare resolution, format, and size of these two images"),
                         siriHint: String(localized: "\"Compare two media files with MyConverter\"")
@@ -421,11 +616,6 @@ final class StudioWorkspaceModel {
                         id: "i2-nobg",
                         prompt: String(localized: "Remove backgrounds from both images"),
                         siriHint: String(localized: "\"Remove image background with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "i2-webp",
-                        prompt: String(localized: "Resize and optimize both images as 1080p WebP"),
-                        siriHint: String(localized: "\"Resize and optimize images with MyConverter\"")
                     )
                 ]
             } else {
@@ -436,19 +626,19 @@ final class StudioWorkspaceModel {
                         siriHint: String(localized: "\"Combine these photos into a PDF with MyConverter\"")
                     ),
                     StudioSuggestionItem(
+                        id: "in-collage",
+                        prompt: String(localized: "Make a photo collage from all \(iCount) images"),
+                        siriHint: String(localized: "\"Make a photo collage in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "in-slideshow",
+                        prompt: String(localized: "Turn these \(iCount) photos into a slideshow video"),
+                        siriHint: String(localized: "\"Create a photo slideshow video in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "in-nobg",
                         prompt: String(localized: "Remove backgrounds from all \(iCount) images"),
                         siriHint: String(localized: "\"Remove image background with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "in-exif",
-                        prompt: String(localized: "Remove GPS & EXIF metadata from all \(iCount) photos"),
-                        siriHint: String(localized: "\"Remove location metadata with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "in-webp",
-                        prompt: String(localized: "Resize and optimize all \(iCount) images to 1080p WebP"),
-                        siriHint: String(localized: "\"Resize and optimize images with MyConverter\"")
                     )
                 ]
             }
@@ -482,6 +672,11 @@ final class StudioWorkspaceModel {
             } else if aCount == 2 {
                 return [
                     StudioSuggestionItem(
+                        id: "a2-merge",
+                        prompt: String(localized: "Merge these 2 audio files into one M4A"),
+                        siriHint: String(localized: "\"Merge audio clips in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "a2-compare",
                         prompt: String(localized: "Compare format, bitrate, and size of these two audio files"),
                         siriHint: String(localized: "\"Compare two media files with MyConverter\"")
@@ -490,24 +685,19 @@ final class StudioWorkspaceModel {
                         id: "a2-flac",
                         prompt: String(localized: "Convert both audio files to lossless FLAC"),
                         siriHint: String(localized: "\"Convert audio to FLAC with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "a2-mp3",
-                        prompt: String(localized: "Convert both to mono MP3 for podcast"),
-                        siriHint: String(localized: "\"Convert audio to MP3 with MyConverter\"")
                     )
                 ]
             } else {
                 return [
                     StudioSuggestionItem(
+                        id: "an-merge",
+                        prompt: String(localized: "Merge all \(aCount) audio files into one M4A"),
+                        siriHint: String(localized: "\"Merge audio clips in Studio\"")
+                    ),
+                    StudioSuggestionItem(
                         id: "an-flac",
                         prompt: String(localized: "Convert all \(aCount) audio files to lossless FLAC"),
                         siriHint: String(localized: "\"Convert audio to FLAC with MyConverter\"")
-                    ),
-                    StudioSuggestionItem(
-                        id: "an-mp3",
-                        prompt: String(localized: "Convert all \(aCount) files to 128 Kbps MP3"),
-                        siriHint: String(localized: "\"Convert audio to MP3 with MyConverter\"")
                     ),
                     StudioSuggestionItem(
                         id: "an-inspect",
@@ -518,7 +708,75 @@ final class StudioWorkspaceModel {
             }
         }
 
-        // 8. Fallback for other file types
+        // 8. PDF document(s)
+        let pCount = pdfCount
+        if pCount > 0 {
+            if pCount == 1 {
+                return [
+                    StudioSuggestionItem(
+                        id: "p1-summarize",
+                        prompt: String(localized: "Summarize the key points of this PDF"),
+                        siriHint: String(localized: "\"Summarize this PDF in Studio\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "p1-images",
+                        prompt: String(localized: "Convert every page of this PDF to PNG images"),
+                        siriHint: String(localized: "\"Convert PDF pages to PNG images\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "p1-text",
+                        prompt: String(localized: "Extract all text from this PDF"),
+                        siriHint: String(localized: "\"Extract text from this PDF\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "p1-compress",
+                        prompt: String(localized: "Compress this PDF to reduce file size"),
+                        siriHint: String(localized: "\"Compress this PDF\"")
+                    )
+                ]
+            } else {
+                return [
+                    StudioSuggestionItem(
+                        id: "pn-merge",
+                        prompt: String(localized: "Merge all \(pCount) PDFs into a single PDF"),
+                        siriHint: String(localized: "\"Merge these PDFs into one\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "pn-images",
+                        prompt: String(localized: "Convert PDF pages to PNG images"),
+                        siriHint: String(localized: "\"Convert PDF pages to PNG images\"")
+                    ),
+                    StudioSuggestionItem(
+                        id: "pn-text",
+                        prompt: String(localized: "Extract text from the first PDF"),
+                        siriHint: String(localized: "\"Extract text from this PDF\"")
+                    )
+                ]
+            }
+        }
+
+        // 9. Text / Subtitle / Markdown / JSON / CSV document(s)
+        if hasTextDocuments {
+            return [
+                StudioSuggestionItem(
+                    id: "txt-summarize",
+                    prompt: String(localized: "Summarize the key points of this file"),
+                    siriHint: String(localized: "\"Summarize this file in Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "txt-translate",
+                    prompt: String(localized: "Translate this file naturally into Korean"),
+                    siriHint: String(localized: "\"Translate this file in Studio\"")
+                ),
+                StudioSuggestionItem(
+                    id: "txt-polish",
+                    prompt: String(localized: "Proofread and format this text cleanly as Markdown"),
+                    siriHint: String(localized: "\"Format this document in Studio\"")
+                )
+            ]
+        }
+
+        // 10. Fallback for other file types
         return [
             StudioSuggestionItem(
                 id: "other-inspect",
@@ -542,39 +800,126 @@ final class StudioWorkspaceModel {
         }
     }
 
+    func runFollowUpPrompt(_ prompt: String) {
+        promptText = prompt
+        if canRun {
+            runPrompt()
+        }
+    }
+
+    /// Clean, context-aware natural-language follow-up prompts shown after a task completes
+    /// so users can chain Apple Intelligence reasoning or next edits with a single tap.
+    func contextualFollowUpPrompts(for result: StudioExecutionResult) -> [String] {
+        if let text = result.textOutput, !text.isEmpty, result.outputFiles.isEmpty {
+            return [
+                String(localized: "Summarize this into 3 key bullet points"),
+                String(localized: "Translate this naturally into Korean"),
+                String(localized: "Save this as a clean Markdown file")
+            ]
+        }
+        if result.outputFiles.count >= 2 {
+            return [
+                String(localized: "Bundle all generated files into a single ZIP archive"),
+                String(localized: "Combine the output images into a single PDF")
+            ]
+        }
+        if let first = result.outputFiles.first {
+            let ext = first.fileExtension.lowercased()
+            if ext == "pdf" {
+                return [
+                    String(localized: "Compress this PDF to a smaller file size"),
+                    String(localized: "Add a CONFIDENTIAL watermark to every page")
+                ]
+            }
+            if ["mp4", "mov"].contains(ext) {
+                return [
+                    String(localized: "Compress this video under 10 MB for sharing"),
+                    String(localized: "Reframe this video to 9:16 vertical with blurred background")
+                ]
+            }
+        }
+        return []
+    }
+
     func runPrompt() {
         let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !attachedURLs.isEmpty, !isRunning else { return }
+        guard !trimmed.isEmpty, !isRunning else { return }
+        guard !attachedURLs.isEmpty || SmartPresetAssistant.availability == .available else { return }
 
         let urls = attachedURLs
         let hasVid = hasVideos
         let hasImg = hasImages
         let hasAud = hasAudio
+        let hasPDF = hasPDFs
+        let hasTextDoc = hasTextDocuments
 
+        hasExecutedInSession = true
         showsSuggestions = false
         errorMessage = nil
         latestResult = nil
+        liveExecutedSteps = []
+        liveStepTrace = []
+        executionStartedAt = .now
         isRunning = true
         statusMessage = String(localized: "Understanding your request…")
 
         runningTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let actions = await StudioNaturalLanguageRouter.routePipeline(
-                    prompt: trimmed,
-                    fileCount: urls.count,
-                    hasVideos: hasVid,
-                    hasImages: hasImg,
-                    hasAudio: hasAud
-                )
-                try Task.checkCancellation()
-
-                var currentFiles = urls.map { url in
+                let initialFiles = urls.map { url in
                     let ext = url.pathExtension
                     let type = UTType(filenameExtension: ext) ?? .item
                     return IntentFile(fileURL: url, filename: url.lastPathComponent, type: type)
                 }
 
+                // 1. Primary path: Autonomous FoundationModels Tool-Calling Agent (multi-step + multi-turn memory)
+                let memorySnapshot = self.recentTurnMemory
+                if let agentResult = try await StudioAgentRunner.run(
+                    prompt: trimmed,
+                    files: initialFiles,
+                    hasVideos: hasVid,
+                    hasImages: hasImg,
+                    hasAudio: hasAud,
+                    hasPDFs: hasPDF,
+                    hasTextDocuments: hasTextDoc,
+                    recentTurns: memorySnapshot,
+                    onProgress: { [weak self] message in
+                        Task { @MainActor [weak self] in
+                            self?.statusMessage = message
+                        }
+                    },
+                    onStepCompleted: { [weak self] step in
+                        Task { @MainActor [weak self] in
+                            self?.liveExecutedSteps.append(step.label)
+                            self?.liveStepTrace.append(step)
+                        }
+                    }
+                ) {
+                    try Task.checkCancellation()
+                    self.completeExecution(with: agentResult, prompt: trimmed, inputFiles: initialFiles)
+                    return
+                }
+
+                guard !initialFiles.isEmpty else {
+                    self.errorMessage = String(localized: "Attach a file or try asking to generate a QR code, poster card, or Markdown/PDF document.")
+                    self.statusMessage = nil
+                    self.executionStartedAt = nil
+                    self.isRunning = false
+                    return
+                }
+
+                // 2. Deterministic fallback for devices without Apple Intelligence
+                let actions = StudioNaturalLanguageRouter.routePipeline(
+                    prompt: trimmed,
+                    fileCount: urls.count,
+                    hasVideos: hasVid,
+                    hasImages: hasImg,
+                    hasAudio: hasAud,
+                    hasPDFs: hasPDF
+                )
+                try Task.checkCancellation()
+
+                var currentFiles = initialFiles
                 var finalResult: StudioExecutionResult?
                 let totalSteps = actions.count
 
@@ -586,10 +931,22 @@ final class StudioWorkspaceModel {
                         self.statusMessage = action.progressLabel
                     }
 
+                    let stepStart = Date()
                     let stepResult = try await Self.execute(
                         action: action,
                         files: currentFiles,
                         originalPrompt: trimmed
+                    )
+                    let elapsed = max(0.05, Date().timeIntervalSince(stepStart))
+                    self.liveExecutedSteps.append(stepResult.actionLabel)
+                    self.liveStepTrace.append(
+                        StudioLiveStep(
+                            label: stepResult.actionLabel,
+                            detail: stepResult.summary,
+                            systemImage: stepResult.systemImage,
+                            durationSeconds: elapsed,
+                            outputCount: stepResult.outputFiles.count
+                        )
                     )
                     finalResult = stepResult
 
@@ -603,13 +960,16 @@ final class StudioWorkspaceModel {
                 }
 
                 try Task.checkCancellation()
-                self.latestResult = finalResult
-                self.statusMessage = nil
-                self.isRunning = false
+                if let finalResult {
+                    self.completeExecution(with: finalResult, prompt: trimmed, inputFiles: initialFiles)
+                } else {
+                    self.statusMessage = nil
+                    self.isRunning = false
+                }
             } catch is CancellationError {
                 self.statusMessage = nil
                 self.isRunning = false
-                self.showsSuggestions = true
+                self.showsSuggestions = !self.hasExecutedInSession
             } catch {
                 self.errorMessage = Self.formattedErrorMessage(for: error)
                 self.statusMessage = nil
@@ -638,7 +998,7 @@ final class StudioWorkspaceModel {
 
     // MARK: - Intent & Native Engine Execution Bridge
 
-    private nonisolated static func execute(
+    nonisolated static func execute(
         action: StudioResolvedAction,
         files: [IntentFile],
         originalPrompt: String
@@ -1114,6 +1474,1749 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .renderPDFToImages(format, startPage, endPage):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.renderPDFToImages(
+                pdfFile,
+                format: format,
+                startPage: startPage,
+                endPage: endPage
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered \(saved.count) PDF page(s) as \(format.rawValue.uppercased()) images."),
+                actionLabel: String(localized: "PDF to Images"),
+                systemImage: "photo.on.rectangle.angled",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .mergePDFs:
+            let pdfFiles = files.filter { isPDFFile($0) }
+            let targetFiles = pdfFiles.count >= 2 ? pdfFiles : files
+            let saved = try await StudioAdvancedEngines.mergePDFs(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Merged \(targetFiles.count) PDF documents into one PDF."),
+                actionLabel: String(localized: "Merge PDFs"),
+                systemImage: "doc.on.doc.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .extractPDFText:
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let text = try await StudioAdvancedEngines.extractPDFText(pdfFile)
+            return StudioExecutionResult(
+                summary: text.isEmpty
+                    ? String(localized: "No readable text was found in this PDF.")
+                    : String(localized: "Extracted text from \(pdfFile.filename)."),
+                actionLabel: String(localized: "PDF Text"),
+                systemImage: "doc.text.magnifyingglass",
+                textOutput: text,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case .compressPDF:
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.compressPDF(pdfFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Compressed \(pdfFile.filename) into a smaller PDF."),
+                actionLabel: String(localized: "Compress PDF"),
+                systemImage: "arrow.down.right.and.arrow.up.left",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createImageCollage(format):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let saved = try await StudioAdvancedEngines.createImageCollage(targetFiles, format: format)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a photo collage from \(targetFiles.count) image(s)."),
+                actionLabel: String(localized: "Photo Collage"),
+                systemImage: "rectangle.grid.2x2.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .watermarkImages(text):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.watermarkImages(targetFiles, text: text)
+            return StudioExecutionResult(
+                summary: String(localized: "Added watermark to \(saved.count) image(s)."),
+                actionLabel: String(localized: "Watermark"),
+                systemImage: "textformat",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createSlideshowVideo(secondsPerPhoto):
+            let imageFiles = files.filter { isImageFile($0) }
+            let audioFile = files.first(where: { isAudioFile($0) })
+            let targetImages = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createSlideshowVideo(
+                imageFiles: targetImages,
+                audioFile: audioFile,
+                secondsPerPhoto: secondsPerPhoto
+            )
+            let desc = audioFile != nil
+                ? String(localized: "Created a 1080p slideshow video from \(targetImages.count) photo(s) with soundtrack.")
+                : String(localized: "Created a 1080p slideshow video from \(targetImages.count) photo(s).")
+            return StudioExecutionResult(
+                summary: desc,
+                actionLabel: String(localized: "Photo Slideshow"),
+                systemImage: "play.rectangle.on.rectangle.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .mergeAudioClips:
+            let audioFiles = files.filter { isAudioFile($0) }
+            let targetFiles = audioFiles.count >= 2 ? audioFiles : files
+            let saved = try await StudioAdvancedEngines.mergeAudioClips(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Merged \(targetFiles.count) audio clips into one M4A."),
+                actionLabel: String(localized: "Merge Audio"),
+                systemImage: "waveform",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .trimAudio(startSeconds, endSeconds):
+            let audioFile = files.first(where: { isAudioFile($0) }) ?? files[0]
+            let trimmed = try await StudioAdvancedEngines.trimAudio(
+                audioFile,
+                startSeconds: startSeconds,
+                endSeconds: endSeconds
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Trimmed audio from \(String(format: "%.1fs", trimmed.start)) to \(String(format: "%.1fs", trimmed.end))."),
+                actionLabel: String(localized: "Trim Audio"),
+                systemImage: "scissors",
+                textOutput: nil,
+                outputFiles: [trimmed.output],
+                completedAt: .now
+            )
+
+        case let .rotateVideo(degrees):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.rotateVideo(videoFile, clockwiseDegrees: degrees)
+            return StudioExecutionResult(
+                summary: String(localized: "Rotated \(videoFile.filename) by \(degrees)°."),
+                actionLabel: String(localized: "Rotate Video"),
+                systemImage: "rotate.right",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .extractPDFPages(startPage, endPage, splitIndividually):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.extractPDFPages(
+                pdfFile,
+                startPage: startPage,
+                endPage: endPage,
+                splitIndividually: splitIndividually
+            )
+            let label = splitIndividually ? String(localized: "Split PDF") : String(localized: "Extract PDF Pages")
+            let desc = splitIndividually
+                ? String(localized: "Split \(pdfFile.filename) into \(saved.count) separate PDF file(s).")
+                : String(localized: "Extracted selected pages from \(pdfFile.filename).")
+            return StudioExecutionResult(
+                summary: desc,
+                actionLabel: label,
+                systemImage: "doc.on.doc",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createZIPArchive(archiveName):
+            let saved = try await StudioAdvancedEngines.createZIPArchive(files, archiveName: archiveName)
+            return StudioExecutionResult(
+                summary: String(localized: "Bundled \(files.count) file(s) into \(saved.filename)."),
+                actionLabel: String(localized: "ZIP Archive"),
+                systemImage: "doc.zipper",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .padImagesToAspectRatio(aspectRatio, backgroundStyle):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.padImagesToAspectRatio(
+                targetFiles,
+                aspectRatio: aspectRatio,
+                backgroundStyle: backgroundStyle
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Fitted \(saved.count) image(s) to \(aspectRatio) with \(backgroundStyle) canvas."),
+                actionLabel: String(localized: "Fit Canvas"),
+                systemImage: "aspectratio",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .adjustAudioVolume(volumeMultiplier, fadeInSeconds, fadeOutSeconds):
+            let audioFile = files.first(where: { isAudioFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.adjustAudioVolume(
+                audioFile,
+                volumeMultiplier: volumeMultiplier,
+                fadeInSeconds: fadeInSeconds,
+                fadeOutSeconds: fadeOutSeconds
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Adjusted audio volume and fades for \(audioFile.filename)."),
+                actionLabel: String(localized: "Audio Mix"),
+                systemImage: "speaker.wave.3.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .blurFacesInImages(mosaic):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.blurFacesInImages(targetFiles, mosaic: mosaic)
+            let styleLabel = mosaic ? String(localized: "Face Mosaic") : String(localized: "Face Blur")
+            let summaryText = res.totalFacesDetected == 0
+                ? String(localized: "No faces were detected in the provided image(s).")
+                : String(localized: "Anonymized \(res.totalFacesDetected) face(s) across \(res.outputs.count) image(s).")
+            return StudioExecutionResult(
+                summary: summaryText,
+                actionLabel: styleLabel,
+                systemImage: "eye.slash.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .scanBarcodes:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let text = try await StudioAdvancedEngines.scanBarcodes(targetFiles)
+            return StudioExecutionResult(
+                summary: text.isEmpty
+                    ? String(localized: "No QR codes or barcodes were detected.")
+                    : String(localized: "Decoded QR / barcode content using Vision."),
+                actionLabel: String(localized: "QR & Barcode Scan"),
+                systemImage: "qrcode.viewfinder",
+                textOutput: text,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .generateQRCode(content):
+            let saved = try StudioAdvancedEngines.generateQRCode(content: content)
+            return StudioExecutionResult(
+                summary: String(localized: "Generated a high-resolution QR code PNG."),
+                actionLabel: String(localized: "QR Code"),
+                systemImage: "qrcode",
+                textOutput: content,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createVideoStoryboard(frameCount, format):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createVideoStoryboard(
+                videoFile,
+                frameCount: frameCount,
+                format: format
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created a \(frameCount)-frame storyboard grid from \(videoFile.filename)."),
+                actionLabel: String(localized: "Video Storyboard"),
+                systemImage: "rectangle.grid.3x2.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .captureVideoFrameAt(timestampSeconds, format):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let intent = ExtractVideoFrameIntent()
+            intent.inputFile = videoFile
+            intent.timestampSeconds = max(0, timestampSeconds)
+            intent.outputFormat = format
+            let result = try await intent.perform()
+            donate(intent)
+            let saved = try persistIntentFiles(result.value.map { [$0] } ?? [])
+            return StudioExecutionResult(
+                summary: String(localized: "Captured frame at \(String(format: "%.1fs", max(0, timestampSeconds))) as \(format.rawValue.uppercased())."),
+                actionLabel: String(localized: "Capture Frame"),
+                systemImage: "camera.viewfinder",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .modifyPDFPages(reverseOrder, removePageNumber):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.modifyPDFPages(
+                pdfFile,
+                reverseOrder: reverseOrder,
+                removePageNumber: removePageNumber
+            )
+            let label = reverseOrder ? String(localized: "Reverse PDF") : String(localized: "Edit PDF Pages")
+            let desc = reverseOrder
+                ? String(localized: "Reversed the page order of \(pdfFile.filename).")
+                : String(localized: "Updated pages in \(pdfFile.filename).")
+            return StudioExecutionResult(
+                summary: desc,
+                actionLabel: label,
+                systemImage: "doc.badge.gearshape",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .readTextDocument:
+            let textFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
+            let text = try StudioAdvancedEngines.readTextFile(textFile)
+            return StudioExecutionResult(
+                summary: text.isEmpty
+                    ? String(localized: "The selected text file is empty.")
+                    : String(localized: "Read \(textFile.filename) (\(text.count) characters)."),
+                actionLabel: String(localized: "Read Document"),
+                systemImage: "doc.plaintext",
+                textOutput: text,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .extractColorPalette(colorCount):
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let res = try await StudioAdvancedEngines.extractColorPalette(imageFile, colorCount: colorCount)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted \(res.hexList.count) dominant colors from \(imageFile.filename)."),
+                actionLabel: String(localized: "Color Palette"),
+                systemImage: "paintpalette.fill",
+                textOutput: res.hexList.joined(separator: "  "),
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .reframeVideo(aspectRatio, backgroundStyle):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.reframeVideo(
+                videoFile,
+                aspectRatio: aspectRatio,
+                backgroundStyle: backgroundStyle
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Reframed \(videoFile.filename) to \(aspectRatio) with \(backgroundStyle) background."),
+                actionLabel: String(localized: "Reframe Video"),
+                systemImage: "aspectratio.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .watermarkPDF(text):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.watermarkPDF(pdfFile, text: text)
+            return StudioExecutionResult(
+                summary: String(localized: "Stamped watermark across every page of \(pdfFile.filename)."),
+                actionLabel: String(localized: "PDF Watermark"),
+                systemImage: "doc.badge.gearshape",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createWaveformVideo(title):
+            let audioFile = files.first(where: { isAudioFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createWaveformPosterVideo(audioFile, title: title)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a 1080p audio waveform video from \(audioFile.filename)."),
+                actionLabel: String(localized: "Waveform Video"),
+                systemImage: "waveform.circle.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .mixBackgroundMusic(musicVolume):
+            guard let videoFile = files.first(where: { isVideoFile($0) }),
+                  let audioFile = files.first(where: { isAudioFile($0) }) else {
+                throw StudioNativeError.missingVideoAndAudioPair
+            }
+            let saved = try await StudioAdvancedEngines.mixBackgroundMusic(
+                videoFile: videoFile,
+                audioFile: audioFile,
+                musicVolume: musicVolume
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Mixed \(audioFile.filename) as background music onto \(videoFile.filename) while keeping original audio."),
+                actionLabel: String(localized: "Mix BGM"),
+                systemImage: "music.note.tv",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .replaceImageBackgroundColor(hexColor):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.replaceImageBackgroundColor(targetFiles, hexColor: hexColor)
+            return StudioExecutionResult(
+                summary: String(localized: "Replaced background with \(hexColor) on \(saved.count) image(s)."),
+                actionLabel: String(localized: "Solid Background"),
+                systemImage: "person.crop.square.filled.and.at.rectangle",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .rotatePDFPages(degrees):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.rotatePDFPages(pdfFile, clockwiseDegrees: degrees)
+            return StudioExecutionResult(
+                summary: String(localized: "Rotated all pages of \(pdfFile.filename) by \(degrees)°."),
+                actionLabel: String(localized: "Rotate PDF"),
+                systemImage: "rotate.right",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createSideBySideComparison(format):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let saved = try await StudioAdvancedEngines.createSideBySideComparison(targetFiles, format: format)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a before/after side-by-side comparison image."),
+                actionLabel: String(localized: "Side-by-Side Compare"),
+                systemImage: "rectangle.split.2x1.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createGradientPoster(title, subtitle, aspectRatio, theme):
+            let saved = try StudioAdvancedEngines.createGradientPosterImage(
+                title: title,
+                subtitle: subtitle,
+                aspectRatio: aspectRatio,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created a \(aspectRatio) \(theme) poster card PNG."),
+                actionLabel: String(localized: "Poster Card"),
+                systemImage: "rectangle.portrait.on.rectangle.portrait.angled",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .loopVideo(repeatCount):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.loopVideo(videoFile, repeatCount: repeatCount)
+            return StudioExecutionResult(
+                summary: String(localized: "Looped \(videoFile.filename) \(max(2, min(repeatCount, 10)))× seamlessly."),
+                actionLabel: String(localized: "Loop Video"),
+                systemImage: "repeat",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .classifyImages:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let description = try await StudioAdvancedEngines.classifyImages(targetFiles)
+            return StudioExecutionResult(
+                summary: description.isEmpty
+                    ? String(localized: "Could not classify objects in the provided image(s).")
+                    : String(localized: "Analyzed visual scenes in \(targetFiles.count) image(s) using on-device Vision."),
+                actionLabel: String(localized: "Vision Scene Analysis"),
+                systemImage: "eye.fill",
+                textOutput: description,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case .createAppIconSet:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createAppIconSet(imageFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Generated multi-size App Icon & Favicon PNG set (1024px down to 16px) in \(saved.filename)."),
+                actionLabel: String(localized: "App Icon Set"),
+                systemImage: "app.badge.checkmark",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .addVideoTextOverlay(text, position):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.addVideoTextOverlay(
+                videoFile,
+                text: text,
+                position: position
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Added text overlay to \(videoFile.filename) at \(position)."),
+                actionLabel: String(localized: "Video Text Overlay"),
+                systemImage: "textformat.abc",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .stitchImagesVertically(format):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let saved = try await StudioAdvancedEngines.stitchImagesVertically(targetFiles, format: format)
+            return StudioExecutionResult(
+                summary: String(localized: "Stitched \(targetFiles.count) image(s) vertically into one long \(format.rawValue.uppercased())."),
+                actionLabel: String(localized: "Vertical Stitch"),
+                systemImage: "rectangle.split.1x2.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .encryptPDF(password):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.encryptPDF(pdfFile, password: password)
+            return StudioExecutionResult(
+                summary: String(localized: "Password-protected \(pdfFile.filename) with AES-256 encryption."),
+                actionLabel: String(localized: "Lock PDF"),
+                systemImage: "lock.doc.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createRingtoneM4R(startSeconds, durationSeconds):
+            let mediaFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioAdvancedEngines.createRingtoneM4R(
+                mediaFile,
+                startSeconds: startSeconds,
+                durationSeconds: durationSeconds
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created a \(String(format: "%.1fs", res.duration)) iPhone ringtone (.m4r) starting at \(String(format: "%.1fs", res.start))."),
+                actionLabel: String(localized: "iPhone Ringtone"),
+                systemImage: "bell.and.waves.left.and.right.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createScreenshotMockup(theme):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createScreenshotMockup(targetFiles, theme: theme)
+            return StudioExecutionResult(
+                summary: String(localized: "Framed \(saved.count) screenshot(s) in a \(theme) presentation mockup."),
+                actionLabel: String(localized: "Mockup Frame"),
+                systemImage: "macwindow.on.rectangle",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .batchRenameFiles(prefix, suffix, startNumber, lowercaseSlug):
+            let saved = try await StudioAdvancedEngines.batchRenameFiles(
+                files,
+                prefix: prefix,
+                suffix: suffix,
+                startNumber: startNumber,
+                lowercaseSlug: lowercaseSlug
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Renamed \(saved.count) file(s) cleanly."),
+                actionLabel: String(localized: "Batch Rename"),
+                systemImage: "pencil.and.list.clipboard",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .decryptPDF(password):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.decryptPDF(pdfFile, password: password)
+            return StudioExecutionResult(
+                summary: String(localized: "Unlocked \(pdfFile.filename) and saved an unprotected PDF copy."),
+                actionLabel: String(localized: "Unlock PDF"),
+                systemImage: "lock.open.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .splitVideoIntoEqualClips(segmentCount):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.splitVideoIntoEqualClips(videoFile, segmentCount: segmentCount)
+            return StudioExecutionResult(
+                summary: String(localized: "Split \(videoFile.filename) into \(saved.count) equal-length MP4 clip(s)."),
+                actionLabel: String(localized: "Split Video"),
+                systemImage: "rectangle.split.3x1.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createImageContactSheetPDF(columns):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createImageContactSheetPDF(targetFiles, columns: columns)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a \(columns)×\(columns) multi-up photo contact-sheet PDF from \(targetFiles.count) image(s)."),
+                actionLabel: String(localized: "Contact Sheet PDF"),
+                systemImage: "square.grid.2x2.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .synthesizeSpeechAudio(text, languageCode):
+            let saved = try await StudioAdvancedEngines.synthesizeSpeechAudio(
+                text: text,
+                languageCode: languageCode
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Synthesized on-device spoken voiceover audio (\(saved.filename))."),
+                actionLabel: String(localized: "Voiceover Audio"),
+                systemImage: "waveform.and.person.filled",
+                textOutput: text,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .computeFileChecksums:
+            let report = try await StudioAdvancedEngines.computeFileChecksums(files)
+            return StudioExecutionResult(
+                summary: String(localized: "Computed SHA-256 checksums for \(files.count) file(s)."),
+                actionLabel: String(localized: "SHA-256 Checksum"),
+                systemImage: "number.square.fill",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case .addPDFPageNumbers:
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.addPDFPageNumbers(pdfFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Stamped page numbers across every page of \(pdfFile.filename)."),
+                actionLabel: String(localized: "PDF Page Numbers"),
+                systemImage: "list.number",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .generateDataChart(title, labels, values, horizontal):
+            let saved = try StudioAdvancedEngines.generateDataChartPNG(
+                title: title,
+                labels: labels,
+                values: values,
+                horizontal: horizontal
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Generated high-resolution bar chart PNG (\(saved.filename))."),
+                actionLabel: String(localized: "Data Chart"),
+                systemImage: "chart.bar.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createCircularAvatar(size):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createCircularAvatar(targetFiles, size: size)
+            return StudioExecutionResult(
+                summary: String(localized: "Created \(saved.count) circular transparent avatar PNG(s)."),
+                actionLabel: String(localized: "Circular Avatar"),
+                systemImage: "person.crop.circle.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .convertStructuredData(targetFormat):
+            let dataFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
+            let saved = try StudioAdvancedEngines.convertStructuredData(dataFile, targetFormat: targetFormat)
+            return StudioExecutionResult(
+                summary: String(localized: "Converted \(dataFile.filename) cleanly to \(targetFormat.uppercased())."),
+                actionLabel: String(localized: "Data Convert"),
+                systemImage: "tablecells",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createPolaroidFrame(caption):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createPolaroidFrame(targetFiles, caption: caption)
+            return StudioExecutionResult(
+                summary: String(localized: "Framed \(saved.count) photo(s) as Polaroid print card(s)."),
+                actionLabel: String(localized: "Polaroid Frame"),
+                systemImage: "photo.artframe",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .convertImageToBase64DataURI:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let uri = try StudioAdvancedEngines.convertImageToBase64DataURI(imageFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Encoded \(imageFile.filename) as a Base64 Data URI (\(uri.count) chars)."),
+                actionLabel: String(localized: "Base64 Data URI"),
+                systemImage: "chevron.left.forwardslash.chevron.right",
+                textOutput: uri,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .changeAudioSpeed(speedMultiplier):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioAdvancedEngines.changeAudioSpeed(audioFile, speedMultiplier: speedMultiplier)
+            return StudioExecutionResult(
+                summary: String(localized: "Adjusted audio playback speed to \(String(format: "%.2gx", res.appliedSpeed))."),
+                actionLabel: String(localized: "Audio Speed"),
+                systemImage: "gauge.with.dots.needle.67percent",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyImageRoundedCorners(cornerRadiusPercent):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.applyImageRoundedCorners(
+                targetFiles,
+                cornerRadiusPercent: cornerRadiusPercent
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rounded corners on \(saved.count) image(s) as transparent PNG."),
+                actionLabel: String(localized: "Rounded Corners"),
+                systemImage: "square.on.square.dashed",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .applyVideoFilter(style):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.applyVideoFilter(videoFile, style: style)
+            return StudioExecutionResult(
+                summary: String(localized: "Applied \(style.displayLabel) GPU video filter to \(videoFile.filename)."),
+                actionLabel: String(localized: "Video \(style.displayLabel)"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createAnimatedGIFFromImages(frameDelaySeconds):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let saved = try await StudioAdvancedEngines.createAnimatedGIFFromImages(
+                targetFiles,
+                frameDelaySeconds: frameDelaySeconds
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created an animated GIF from \(targetFiles.count) image(s)."),
+                actionLabel: String(localized: "Images to GIF"),
+                systemImage: "sparkles.tv",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .createSplitScreenVideo:
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.count >= 2 ? videoFiles : files
+            let saved = try await StudioAdvancedEngines.createSplitScreenVideo(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a 1080p side-by-side split-screen comparison video."),
+                actionLabel: String(localized: "Split-Screen Video"),
+                systemImage: "rectangle.split.2x1.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createPictureInPictureVideo(corner):
+            let videoFiles = files.filter { isVideoFile($0) }
+            let targetFiles = videoFiles.count >= 2 ? videoFiles : files
+            let saved = try await StudioAdvancedEngines.createPictureInPictureVideo(targetFiles, corner: corner)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a 1080p Picture-in-Picture video with overlay in \(corner)."),
+                actionLabel: String(localized: "Picture-in-Picture"),
+                systemImage: "pip.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .renderAudioWaveformPNG(title):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.renderAudioWaveformPNG(audioFile, title: title)
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered a high-resolution audio waveform PNG from \(audioFile.filename)."),
+                actionLabel: String(localized: "Waveform PNG"),
+                systemImage: "waveform",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .extractZIPArchive:
+            let zipFile = files.first(where: { $0.filename.lowercased().hasSuffix(".zip") }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.extractZIPArchive(zipFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted \(saved.count) file(s) from \(zipFile.filename)."),
+                actionLabel: String(localized: "Extract ZIP"),
+                systemImage: "doc.zipper",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .addVideoFadeInOut(fadeInSeconds, fadeOutSeconds):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.addVideoFadeInOut(
+                videoFile,
+                fadeInSeconds: fadeInSeconds,
+                fadeOutSeconds: fadeOutSeconds
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Added smooth fade-in (\(String(format: "%.1fs", fadeInSeconds))) and fade-out (\(String(format: "%.1fs", fadeOutSeconds))) to \(videoFile.filename)."),
+                actionLabel: String(localized: "Video Fade"),
+                systemImage: "circle.lefthalf.filled",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createIntroTitleVideo(title, subtitle, aspectRatio, theme, durationSeconds):
+            let audioFile = files.first(where: { isAudioFile($0) })
+            let saved = try await StudioAdvancedEngines.createIntroTitleVideo(
+                title: title,
+                subtitle: subtitle,
+                aspectRatio: aspectRatio,
+                theme: theme,
+                durationSeconds: durationSeconds,
+                audioFile: audioFile
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created a \(String(format: "%.1fs", durationSeconds)) \(aspectRatio) intro title video (\(saved.filename))."),
+                actionLabel: String(localized: "Intro Title Video"),
+                systemImage: "sparkles.tv",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .mergeTextDocuments:
+            let textFiles = files.filter { isTextDocumentFile($0) }
+            let targetFiles = textFiles.isEmpty ? files : textFiles
+            let res = try StudioAdvancedEngines.mergeTextDocuments(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Merged \(targetFiles.count) text document(s) into \(res.output.filename)."),
+                actionLabel: String(localized: "Merge Text Docs"),
+                systemImage: "doc.on.doc",
+                textOutput: res.combinedText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .splitImageIntoGrid(columns, rows):
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createImageGridSplit(imageFile, columns: columns, rows: rows)
+            return StudioExecutionResult(
+                summary: String(localized: "Split \(imageFile.filename) into \(saved.count) PNG grid tile(s) (\(columns)×\(rows))."),
+                actionLabel: String(localized: "Grid Split"),
+                systemImage: "square.grid.3x3",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .stripSubtitleTimestamps:
+            let subFile = files.first(where: { isTextDocumentFile($0) }) ?? files[0]
+            let res = try StudioAdvancedEngines.stripSubtitleTimestamps(subFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Stripped timestamps from \(subFile.filename) and saved clean script (\(res.output.filename))."),
+                actionLabel: String(localized: "Clean Script"),
+                systemImage: "text.alignleft",
+                textOutput: res.cleanText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .scanDocumentPerspective(enhanceContrast):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.scanAndDeskewDocuments(targetFiles, enhanceContrast: enhanceContrast)
+            let desc = res.detectedCount > 0
+                ? String(localized: "Deskewed and scanned \(res.detectedCount) document(s) using Vision.")
+                : String(localized: "Enhanced \(res.outputs.count) image(s) for crisp document readability.")
+            return StudioExecutionResult(
+                summary: desc,
+                actionLabel: String(localized: "Document Scan"),
+                systemImage: "doc.viewfinder.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .stitchImagesHorizontally(format):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.count >= 2 ? imageFiles : files
+            let saved = try await StudioAdvancedEngines.stitchImagesHorizontally(targetFiles, format: format)
+            return StudioExecutionResult(
+                summary: String(localized: "Stitched \(targetFiles.count) image(s) horizontally into one \(format.rawValue.uppercased())."),
+                actionLabel: String(localized: "Horizontal Stitch"),
+                systemImage: "rectangle.split.2x1.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .generateBarcode(content, symbology):
+            let saved = try StudioAdvancedEngines.generateBarcodePNG(content: content, symbology: symbology)
+            return StudioExecutionResult(
+                summary: String(localized: "Generated a high-resolution \(symbology.uppercased()) barcode PNG."),
+                actionLabel: String(localized: "Barcode"),
+                systemImage: "barcode",
+                textOutput: content,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .cropVideoToAspectRatio(aspectRatio):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.cropVideoToAspectRatio(videoFile, aspectRatio: aspectRatio)
+            return StudioExecutionResult(
+                summary: String(localized: "Center-cropped \(videoFile.filename) to fill \(aspectRatio) with zero borders."),
+                actionLabel: String(localized: "Crop Video"),
+                systemImage: "crop",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .normalizeAudioLoudness:
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioAdvancedEngines.normalizeAudioLoudness(audioFile)
+            let sign = res.appliedGainDB >= 0 ? "+" : ""
+            return StudioExecutionResult(
+                summary: String(localized: "Normalized audio loudness for \(audioFile.filename) (\(sign)\(String(format: "%.1f", res.appliedGainDB)) dB)."),
+                actionLabel: String(localized: "Normalize Audio"),
+                systemImage: "waveform.badge.plus",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .redactSensitiveText(keywords):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.redactSensitiveTextInImages(targetFiles, keywords: keywords)
+            let desc = res.redactedCount == 0
+                ? String(localized: "No matching sensitive text was detected in the image(s).")
+                : String(localized: "Redacted \(res.redactedCount) sensitive text region(s) across \(res.outputs.count) image(s).")
+            return StudioExecutionResult(
+                summary: desc,
+                actionLabel: String(localized: "Redact Text"),
+                systemImage: "eye.slash.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .flipVideoHorizontally:
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.flipVideoHorizontally(videoFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Flipped \(videoFile.filename) horizontally on GPU."),
+                actionLabel: String(localized: "Flip Video"),
+                systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .trimAudioSilence:
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioAdvancedEngines.trimAudioSilence(audioFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Trimmed leading/trailing silence (kept \(String(format: "%.1fs", res.trimmedStart))–\(String(format: "%.1fs", res.trimmedEnd)))."),
+                actionLabel: String(localized: "Trim Silence"),
+                systemImage: "scissors",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .adjustImageColor(brightness, contrast, saturation):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.adjustImageColor(
+                targetFiles,
+                brightness: brightness,
+                contrast: contrast,
+                saturation: saturation
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Adjusted brightness, contrast, and saturation on \(saved.count) image(s)."),
+                actionLabel: String(localized: "Color Grade"),
+                systemImage: "slider.horizontal.3",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case .createBoomerangVideo:
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createBoomerangVideo(videoFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a smooth forward-and-reverse Boomerang MP4 from \(videoFile.filename)."),
+                actionLabel: String(localized: "Boomerang"),
+                systemImage: "repeat.circle.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createDieCutStickers(borderWidth):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createDieCutStickers(targetFiles, borderWidth: borderWidth)
+            return StudioExecutionResult(
+                summary: String(localized: "Created \(saved.count) white-bordered die-cut sticker PNG(s)."),
+                actionLabel: String(localized: "Die-Cut Sticker"),
+                systemImage: "star.square.on.square.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .crossfadeAudioClips(crossfadeSeconds):
+            let audioFiles = files.filter { isAudioFile($0) }
+            let targetFiles = audioFiles.count >= 2 ? audioFiles : files
+            let saved = try await StudioAdvancedEngines.createAudioCrossfadeMix(targetFiles, crossfadeSeconds: crossfadeSeconds)
+            return StudioExecutionResult(
+                summary: String(localized: "Merged \(targetFiles.count) audio tracks with a \(String(format: "%.1fs", crossfadeSeconds)) crossfade."),
+                actionLabel: String(localized: "Crossfade Audio"),
+                systemImage: "waveform.path",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .createDarkModePDF:
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createDarkModePDF(pdfFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Converted \(pdfFile.filename) into an eye-friendly Dark Mode PDF."),
+                actionLabel: String(localized: "Dark Mode PDF"),
+                systemImage: "moon.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .watermarkImagesTiled(text):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.watermarkImagesTiled(targetFiles, text: text)
+            return StudioExecutionResult(
+                summary: String(localized: "Applied diagonal repeating proof watermark to \(saved.count) image(s)."),
+                actionLabel: String(localized: "Tiled Watermark"),
+                systemImage: "textformat",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createCalendarICS(title, startISO, endISO, location, notes):
+            let saved = try StudioAdvancedEngines.createCalendarICS(
+                title: title,
+                startISO: startISO,
+                endISO: endISO,
+                location: location,
+                notes: notes
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created Apple Calendar event file (\(saved.filename))."),
+                actionLabel: String(localized: "Calendar Event"),
+                systemImage: "calendar.badge.plus",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createContactVCard(fullName, organization, title, phone, email, website, notes):
+            let saved = try StudioAdvancedEngines.createContactVCard(
+                fullName: fullName,
+                organization: organization,
+                title: title,
+                phone: phone,
+                email: email,
+                website: website,
+                notes: notes
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created Apple Contacts vCard (\(saved.filename))."),
+                actionLabel: String(localized: "Contact Card"),
+                systemImage: "person.crop.rectangle.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .createPDFTwoUpHandout:
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createPDFTwoUpHandout(pdfFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a 2-up landscape handout PDF from \(pdfFile.filename)."),
+                actionLabel: String(localized: "2-Up Handout PDF"),
+                systemImage: "rectangle.split.2x1",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createTitleThumbnail(title, subtitle):
+            let targetFile = files.first(where: { isVideoFile($0) || isImageFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createTitleThumbnail(targetFile, title: title, subtitle: subtitle)
+            return StudioExecutionResult(
+                summary: String(localized: "Designed a cover thumbnail PNG with title overlay (\(saved.filename))."),
+                actionLabel: String(localized: "Cover Thumbnail"),
+                systemImage: "photo.artframe",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createWiFiQRCodeCard(ssid, password, security):
+            let saved = try StudioAdvancedEngines.createWiFiQRCodeCard(ssid: ssid, password: password, security: security)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a printable Wi-Fi auto-join QR card for \(ssid)."),
+                actionLabel: String(localized: "Wi-Fi QR Card"),
+                systemImage: "wifi",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createImageBorderFrame(borderPercent, colorHex):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createImageBorderFrame(
+                targetFiles,
+                borderPercent: borderPercent,
+                colorHex: colorHex
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Added a clean \(colorHex) gallery border frame to \(saved.count) image(s)."),
+                actionLabel: String(localized: "Border Frame"),
+                systemImage: "square.dashed",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .overlayLogoOnVideo(corner):
+            guard let videoFile = files.first(where: { isVideoFile($0) }),
+                  let logoFile = files.first(where: { isImageFile($0) }) else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let saved = try await StudioAdvancedEngines.overlayLogoOnVideo(
+                videoFile: videoFile,
+                logoFile: logoFile,
+                corner: corner
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Overlaid \(logoFile.filename) onto \(videoFile.filename) in \(corner)."),
+                actionLabel: String(localized: "Logo Overlay"),
+                systemImage: "photo.badge.plus",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .createPassportIDPhotoSheet:
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.createPassportIDPhotoSheet(imageFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Created a printable 4×6-inch 6-up ID/passport photo sheet from \(imageFile.filename)."),
+                actionLabel: String(localized: "ID Photo Sheet"),
+                systemImage: "person.crop.rectangle.stack.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .stripPDFMetadata:
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.stripPDFMetadata(pdfFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Removed author, creator, and hidden metadata from \(pdfFile.filename)."),
+                actionLabel: String(localized: "Scrub PDF Metadata"),
+                systemImage: "hand.raised.shield.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createPresentationSlidesPDF(deckTitle, subtitle, slideTitles, slideBullets, theme):
+            let saved = try StudioAdvancedEngines.createPresentationSlidesPDF(
+                deckTitle: deckTitle,
+                subtitle: subtitle,
+                slideTitles: slideTitles,
+                slideBullets: slideBullets,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Generated a \(slideTitles.count + 1)-slide 16:9 presentation deck PDF (\(saved.filename))."),
+                actionLabel: String(localized: "Slide Deck PDF"),
+                systemImage: "rectangle.on.rectangle.angled",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .extractSignaturePNG:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createSignatureTransparentPNG(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted \(saved.count) transparent handwritten signature PNG(s)."),
+                actionLabel: String(localized: "Signature PNG"),
+                systemImage: "signature",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .generatePieChart(title, labels, values):
+            let saved = try StudioAdvancedEngines.generatePieChartPNG(title: title, labels: labels, values: values)
+            return StudioExecutionResult(
+                summary: String(localized: "Generated high-resolution donut/pie chart PNG (\(saved.filename))."),
+                actionLabel: String(localized: "Pie Chart"),
+                systemImage: "chart.pie.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .inspectZIPContents:
+            let zipFile = files.first(where: { $0.filename.lowercased().hasSuffix(".zip") }) ?? files[0]
+            let report = try StudioAdvancedEngines.inspectZIPContents(zipFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Inspected contents of \(zipFile.filename) without extracting."),
+                actionLabel: String(localized: "Inspect ZIP"),
+                systemImage: "doc.zipper",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .signPDFWithImage(pageNumber, corner):
+            guard let pdfFile = files.first(where: { isPDFFile($0) }),
+                  let sigFile = files.first(where: { isImageFile($0) }) else {
+                throw StudioAdvancedEngineError.invalidPDF
+            }
+            let saved = try await StudioAdvancedEngines.stampSignatureOnPDF(
+                pdfFile: pdfFile,
+                signatureFile: sigFile,
+                pageNumber: pageNumber,
+                corner: corner
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Stamped signature onto \(pdfFile.filename) (\(saved.filename))."),
+                actionLabel: String(localized: "Sign PDF"),
+                systemImage: "signature",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .generateLineChart(title, labels, values):
+            let saved = try StudioAdvancedEngines.generateLineChartPNG(title: title, labels: labels, values: values)
+            return StudioExecutionResult(
+                summary: String(localized: "Generated high-resolution trend line chart PNG (\(saved.filename))."),
+                actionLabel: String(localized: "Line Chart"),
+                systemImage: "chart.xyaxis.line",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .addPDFHeaderFooter(headerText, footerText):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.addPDFHeaderFooter(
+                pdfFile,
+                headerText: headerText,
+                footerText: footerText
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Added custom header/footer across every page of \(pdfFile.filename)."),
+                actionLabel: String(localized: "PDF Header & Footer"),
+                systemImage: "doc.text.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .burnSubtitlesOnVideo:
+            guard let videoFile = files.first(where: { isVideoFile($0) }),
+                  let subFile = files.first(where: { isTextDocumentFile($0) }) else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            let saved = try await StudioAdvancedEngines.burnSubtitlesOnVideo(
+                videoFile: videoFile,
+                subtitleFile: subFile
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Burned synchronized subtitles from \(subFile.filename) onto \(videoFile.filename) on GPU."),
+                actionLabel: String(localized: "Burn Subtitles"),
+                systemImage: "captions.bubble.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createInvoicePDF(title, issuer, client, itemNames, itemAmounts, currency, notes):
+            let saved = try StudioAdvancedEngines.createInvoicePDF(
+                invoiceTitle: title,
+                issuer: issuer,
+                client: client,
+                itemNames: itemNames,
+                itemAmounts: itemAmounts,
+                currency: currency,
+                notes: notes
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Generated clean vector invoice/quote PDF (\(saved.filename))."),
+                actionLabel: String(localized: "Invoice PDF"),
+                systemImage: "doc.plaintext.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .compareTextDocuments:
+            let textFiles = files.filter { isTextDocumentFile($0) }
+            let pair = textFiles.count >= 2 ? textFiles : files
+            guard pair.count >= 2 else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            let report = try StudioAdvancedEngines.compareTextDocuments(pair[0], pair[1])
+            return StudioExecutionResult(
+                summary: String(localized: "Compared \(pair[0].filename) and \(pair[1].filename) line-by-line."),
+                actionLabel: String(localized: "Text Diff"),
+                systemImage: "arrow.left.arrow.right.square",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case .reverseVideo:
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.reverseVideo(videoFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Reversed video playback for \(videoFile.filename)."),
+                actionLabel: String(localized: "Reverse Video"),
+                systemImage: "backward.frame.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .createColoringPageLineArt:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.createColoringPageLineArt(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Converted \(saved.count) photo(s) into sketch / coloring-page line art PNG."),
+                actionLabel: String(localized: "Line Art Sketch"),
+                systemImage: "pencil.and.outline",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createChecklistPDF(title, items, subtitle):
+            let saved = try StudioAdvancedEngines.createChecklistPDF(title: title, items: items, subtitle: subtitle)
+            return StudioExecutionResult(
+                summary: String(localized: "Created printable vector checklist PDF with \(items.count) items (\(saved.filename))."),
+                actionLabel: String(localized: "Checklist PDF"),
+                systemImage: "checklist",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .loopAudio(repeatCount):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.loopAudio(audioFile, repeatCount: repeatCount)
+            return StudioExecutionResult(
+                summary: String(localized: "Looped \(audioFile.filename) \(max(2, min(repeatCount, 10)))× seamlessly."),
+                actionLabel: String(localized: "Loop Audio"),
+                systemImage: "repeat",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .blurImageBackground(blurRadius):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.blurImageBackground(targetFiles, blurRadius: blurRadius)
+            return StudioExecutionResult(
+                summary: String(localized: "Applied portrait bokeh background blur to \(saved.count) photo(s)."),
+                actionLabel: String(localized: "Background Blur"),
+                systemImage: "camera.aperture",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createFlashcardsPDF(title, questions, answers):
+            let saved = try StudioAdvancedEngines.createFlashcardsPDF(title: title, questions: questions, answers: answers)
+            return StudioExecutionResult(
+                summary: String(localized: "Created printable cut-out flashcards PDF with \(min(questions.count, answers.count)) cards (\(saved.filename))."),
+                actionLabel: String(localized: "Flashcards PDF"),
+                systemImage: "rectangle.on.rectangle.angled",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .extractVideoHighlightClip(clipDurationSeconds):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let res = try await StudioAdvancedEngines.extractVideoHighlightClip(videoFile, clipDurationSeconds: clipDurationSeconds)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted AI-scored highlight clip (\(String(format: "%.1fs", res.startSec))–\(String(format: "%.1fs", res.endSec))) from \(videoFile.filename)."),
+                actionLabel: String(localized: "AI Highlight Clip"),
+                systemImage: "sparkles.tv",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createResumeProfilePDF(fullName, headline, contactLine, summary, sectionTitles, sectionBodies):
+            let saved = try StudioAdvancedEngines.createResumeOrProfilePDF(
+                fullName: fullName,
+                headline: headline,
+                contactLine: contactLine,
+                summary: summary,
+                sectionTitles: sectionTitles,
+                sectionBodies: sectionBodies
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Generated clean vector profile/resume PDF (\(saved.filename))."),
+                actionLabel: String(localized: "Profile PDF"),
+                systemImage: "person.text.rectangle.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .overlayLogoOnImages(corner):
+            let imageFiles = files.filter { isImageFile($0) }
+            guard imageFiles.count >= 2 else {
+                throw StudioAdvancedEngineError.needsAtLeastTwoImages
+            }
+            let logoFile = imageFiles.last!
+            let photoFiles = Array(imageFiles.dropLast())
+            let saved = try await StudioAdvancedEngines.overlayLogoOnImages(photoFiles: photoFiles, logoFile: logoFile, corner: corner)
+            return StudioExecutionResult(
+                summary: String(localized: "Stamped \(logoFile.filename) onto \(saved.count) photo(s) in \(corner)."),
+                actionLabel: String(localized: "Logo Watermark"),
+                systemImage: "photo.badge.plus",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createSocialCarouselPNGs(slideHeadlines, slideBodies, theme):
+            let saved = try StudioAdvancedEngines.createSocialCarouselPNGs(
+                slideHeadlines: slideHeadlines,
+                slideBodies: slideBodies,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Designed \(saved.count) 4:5 social carousel slide PNG(s) in \(theme) theme."),
+                actionLabel: String(localized: "Social Carousel"),
+                systemImage: "rectangle.stack.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .splitAudioIntoEqualClips(segmentCount):
+            let audioFile = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.splitAudioIntoEqualClips(audioFile, segmentCount: segmentCount)
+            return StudioExecutionResult(
+                summary: String(localized: "Split \(audioFile.filename) into \(saved.count) equal-length M4A clip(s)."),
+                actionLabel: String(localized: "Split Audio"),
+                systemImage: "scissors",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createVisualBusinessCardPNG(fullName, title, organization, phone, email, website, theme):
+            let saved = try StudioAdvancedEngines.createVisualBusinessCardPNG(
+                fullName: fullName,
+                title: title,
+                organization: organization,
+                phone: phone,
+                email: email,
+                website: website,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Designed a printable QR business card PNG for \(fullName)."),
+                actionLabel: String(localized: "QR Business Card"),
+                systemImage: "person.crop.rectangle.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createCertificateAwardPDF(recipientName, awardTitle, descriptionText, issuer, dateText):
+            let saved = try StudioAdvancedEngines.createCertificateAwardPDF(
+                recipientName: recipientName,
+                awardTitle: awardTitle,
+                descriptionText: descriptionText,
+                issuer: issuer,
+                dateText: dateText
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created printable landscape vector certificate PDF for \(recipientName) (\(saved.filename))."),
+                actionLabel: String(localized: "Certificate PDF"),
+                systemImage: "rosette",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .applyImageDuotone(theme):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.applyImageDuotoneEffect(targetFiles, theme: theme)
+            return StudioExecutionResult(
+                summary: String(localized: "Applied \(theme) editorial duotone effect to \(saved.count) image(s)."),
+                actionLabel: String(localized: "Duotone Art"),
+                systemImage: "paintpalette.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createMultiQRLinkCard(title, subtitle, labels, urls, theme):
+            let saved = try StudioAdvancedEngines.createMultiQRLinkCardPNG(
+                title: title,
+                subtitle: subtitle,
+                labels: labels,
+                urls: urls,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Designed a printable multi-QR link card PNG with \(min(labels.count, urls.count)) QR codes."),
+                actionLabel: String(localized: "Multi-QR Link Card"),
+                systemImage: "qrcode",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createTimelineInfographic(title, dates, events, theme):
+            let saved = try StudioAdvancedEngines.createTimelineInfographicPNG(
+                title: title,
+                dates: dates,
+                events: events,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered a \(min(dates.count, events.count))-milestone visual timeline infographic PNG."),
+                actionLabel: String(localized: "Timeline Roadmap"),
+                systemImage: "timeline.selection",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .applyImagePixelArt:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.applyImagePixelArtEffect(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Converted \(saved.count) photo(s) into retro 8-bit pixel art PNG."),
+                actionLabel: String(localized: "Pixel Art"),
+                systemImage: "squareshape.split.3x3",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .prependPDFCoverPage(title, subtitle, theme):
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let saved = try await StudioAdvancedEngines.prependCoverPageToPDF(
+                pdfFile,
+                title: title,
+                subtitle: subtitle,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Prepended a styled \(theme) cover page to \(pdfFile.filename)."),
+                actionLabel: String(localized: "PDF Cover Page"),
+                systemImage: "doc.richtext.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createComparisonMatrix(title, optionNames, criteria, rows, theme):
+            let saved = try StudioAdvancedEngines.createComparisonMatrixPNG(
+                title: title,
+                optionNames: optionNames,
+                criteria: criteria,
+                rows: rows,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered a \(optionNames.count)-option comparison matrix PNG (\(saved.filename))."),
+                actionLabel: String(localized: "Comparison Matrix"),
+                systemImage: "tablecells.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createNotesTemplatePDF(title, style, pageCount):
+            let saved = try StudioAdvancedEngines.createNotesTemplatePDF(
+                title: title,
+                style: style,
+                pageCount: pageCount
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Generated a \(max(1, min(pageCount, 10)))-page printable \(style) notes template PDF (\(saved.filename))."),
+                actionLabel: String(localized: "Notes Template PDF"),
+                systemImage: "note.text",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .applyImageVintageFilm:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.applyImageVintageFilmLook(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Applied 35mm vintage film look with grain and vignette to \(saved.count) photo(s)."),
+                actionLabel: String(localized: "Vintage Film"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createWeeklyPlannerPDF(weekTitle, theme):
+            let saved = try StudioAdvancedEngines.createWeeklyPlannerPDF(weekTitle: weekTitle, theme: theme)
+            return StudioExecutionResult(
+                summary: String(localized: "Generated printable A4 landscape weekly planner PDF (\(saved.filename))."),
+                actionLabel: String(localized: "Weekly Planner PDF"),
+                systemImage: "calendar",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case let .createQuoteCardPNG(quote, author, aspectRatio, theme):
+            let saved = try StudioAdvancedEngines.createQuoteCardPNG(
+                quote: quote,
+                author: author,
+                aspectRatio: aspectRatio,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Designed a \(aspectRatio) \(theme) editorial quote card PNG (\(saved.filename))."),
+                actionLabel: String(localized: "Quote Card"),
+                systemImage: "quote.bubble.fill",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .applyImageComicArt:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.applyImageComicArtEffect(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Converted \(saved.count) photo(s) into pop-art comic illustration PNG."),
+                actionLabel: String(localized: "Comic Art"),
+                systemImage: "sparkles.rectangle.stack.fill",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
+        case let .createMindMapDiagram(centralTopic, branches, theme):
+            let saved = try StudioAdvancedEngines.createMindMapDiagramPNG(
+                centralTopic: centralTopic,
+                branches: branches,
+                theme: theme
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered a \(min(branches.count, 8))-branch visual mind map PNG (\(saved.filename))."),
+                actionLabel: String(localized: "Mind Map"),
+                systemImage: "point.3.connected.trianglepath.dotted",
+                textOutput: nil,
+                outputFiles: [saved],
+                completedAt: .now
+            )
+
+        case .inspectPDFStructure:
+            let pdfFile = files.first(where: { isPDFFile($0) }) ?? files[0]
+            let report = try await StudioAdvancedEngines.inspectPDFStructure(pdfFile)
+            return StudioExecutionResult(
+                summary: String(localized: "Inspected page structure and table of contents for \(pdfFile.filename)."),
+                actionLabel: String(localized: "PDF Structure"),
+                systemImage: "list.bullet.indent",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case .applyImageTiltShift:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let saved = try await StudioAdvancedEngines.applyImageTiltShiftMiniature(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Applied tilt-shift miniature depth-of-field effect to \(saved.count) photo(s)."),
+                actionLabel: String(localized: "Tilt-Shift"),
+                systemImage: "camera.aperture",
+                textOutput: nil,
+                outputFiles: saved,
+                completedAt: .now
+            )
+
         case .smartConvert:
             let intent = SmartConvertMediaIntent()
             intent.inputFiles = files
@@ -1132,7 +3235,7 @@ final class StudioWorkspaceModel {
         }
     }
 
-    private nonisolated static func isImageFile(_ file: IntentFile) -> Bool {
+    nonisolated static func isImageFile(_ file: IntentFile) -> Bool {
         if let url = file.fileURL {
             return ContentViewModelSupport.isImageInputURL(url)
         }
@@ -1143,7 +3246,7 @@ final class StudioWorkspaceModel {
         return ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "tif", "bmp"].contains(ext)
     }
 
-    private nonisolated static func isVideoFile(_ file: IntentFile) -> Bool {
+    nonisolated static func isVideoFile(_ file: IntentFile) -> Bool {
         if let url = file.fileURL {
             return ContentViewModelSupport.isVideoInputURL(url)
         }
@@ -1154,7 +3257,7 @@ final class StudioWorkspaceModel {
         return ["mp4", "mov", "m4v", "mkv", "webm", "avi", "ts", "m2ts", "flv", "wmv"].contains(ext)
     }
 
-    private nonisolated static func isAudioFile(_ file: IntentFile) -> Bool {
+    nonisolated static func isAudioFile(_ file: IntentFile) -> Bool {
         if let url = file.fileURL {
             return ContentViewModelSupport.isAudioInputURL(url)
         }
@@ -1163,6 +3266,32 @@ final class StudioWorkspaceModel {
         }
         let ext = URL(filePath: file.filename).pathExtension.lowercased()
         return ["mp3", "m4a", "wav", "flac", "aac", "ogg", "opus", "aiff", "caf"].contains(ext)
+    }
+
+    nonisolated static func isPDFFile(_ file: IntentFile) -> Bool {
+        if let url = file.fileURL, url.pathExtension.lowercased() == "pdf" {
+            return true
+        }
+        if let type = file.type, type.conforms(to: .pdf) {
+            return true
+        }
+        return URL(filePath: file.filename).pathExtension.lowercased() == "pdf"
+    }
+
+    nonisolated static func isTextDocumentURL(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        return ["txt", "md", "markdown", "srt", "vtt", "json", "csv", "xml", "log"].contains(ext)
+    }
+
+    nonisolated static func isTextDocumentFile(_ file: IntentFile) -> Bool {
+        if let url = file.fileURL, isTextDocumentURL(url) {
+            return true
+        }
+        if let type = file.type, type.conforms(to: .plainText) || type.conforms(to: .json) || type.conforms(to: .commaSeparatedText) {
+            return true
+        }
+        let ext = URL(filePath: file.filename).pathExtension.lowercased()
+        return ["txt", "md", "markdown", "srt", "vtt", "json", "csv", "xml", "log"].contains(ext)
     }
 
     private nonisolated static func donate<I: AppIntent>(_ intent: I) {
@@ -1583,9 +3712,9 @@ private enum StudioNativeMediaOperations {
     }
 }
 
-// MARK: - Studio Action Routing (On-Device FoundationModels + Chained Pipeline + Deterministic Fallback)
+// MARK: - Studio Action Catalog & Deterministic Fallback Router
 
-private enum StudioResolvedAction: Sendable {
+nonisolated enum StudioResolvedAction: Sendable {
     case removeBackground(cropToSubject: Bool)
     case extractTextOCR(timestampSeconds: Double?)
     case pickBestThumbnail(format: ThumbnailImageFormatChoice)
@@ -1603,6 +3732,129 @@ private enum StudioResolvedAction: Sendable {
     case transcribeSpeech(languageCode: String?)
     case generateSubtitlesSRT(languageCode: String?)
     case combineImagesToPDF(documentName: String?)
+    case renderPDFToImages(format: ThumbnailImageFormatChoice, startPage: Int? = nil, endPage: Int? = nil)
+    case mergePDFs
+    case extractPDFText
+    case compressPDF
+    case createImageCollage(format: ThumbnailImageFormatChoice)
+    case watermarkImages(text: String)
+    case createSlideshowVideo(secondsPerPhoto: Double)
+    case mergeAudioClips
+    case trimAudio(startSeconds: Double, endSeconds: Double)
+    case rotateVideo(degrees: Int)
+    case extractPDFPages(startPage: Int?, endPage: Int?, splitIndividually: Bool)
+    case createZIPArchive(archiveName: String?)
+    case padImagesToAspectRatio(aspectRatio: String, backgroundStyle: String)
+    case adjustAudioVolume(volumeMultiplier: Float, fadeInSeconds: Double, fadeOutSeconds: Double)
+    case blurFacesInImages(mosaic: Bool)
+    case scanBarcodes
+    case generateQRCode(content: String)
+    case createVideoStoryboard(frameCount: Int, format: ThumbnailImageFormatChoice)
+    case captureVideoFrameAt(timestampSeconds: Double, format: ThumbnailImageFormatChoice)
+    case modifyPDFPages(reverseOrder: Bool, removePageNumber: Int?)
+    case readTextDocument
+    case extractColorPalette(colorCount: Int)
+    case reframeVideo(aspectRatio: String, backgroundStyle: String)
+    case watermarkPDF(text: String)
+    case createWaveformVideo(title: String?)
+    case mixBackgroundMusic(musicVolume: Float)
+    case replaceImageBackgroundColor(hexColor: String)
+    case rotatePDFPages(degrees: Int)
+    case createSideBySideComparison(format: ThumbnailImageFormatChoice)
+    case createGradientPoster(title: String, subtitle: String?, aspectRatio: String, theme: String)
+    case loopVideo(repeatCount: Int)
+    case classifyImages
+    case createAppIconSet
+    case addVideoTextOverlay(text: String, position: String)
+    case stitchImagesVertically(format: ThumbnailImageFormatChoice)
+    case encryptPDF(password: String)
+    case createRingtoneM4R(startSeconds: Double, durationSeconds: Double)
+    case createScreenshotMockup(theme: String)
+    case batchRenameFiles(prefix: String?, suffix: String?, startNumber: Int, lowercaseSlug: Bool)
+    case decryptPDF(password: String)
+    case splitVideoIntoEqualClips(segmentCount: Int)
+    case createImageContactSheetPDF(columns: Int)
+    case synthesizeSpeechAudio(text: String, languageCode: String?)
+    case computeFileChecksums
+    case addPDFPageNumbers
+    case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
+    case createCircularAvatar(size: Int)
+    case convertStructuredData(targetFormat: String)
+    case createPolaroidFrame(caption: String?)
+    case convertImageToBase64DataURI
+    case changeAudioSpeed(speedMultiplier: Double)
+    case applyImageRoundedCorners(cornerRadiusPercent: Double)
+    case applyVideoFilter(style: StudioImageFilterStyle)
+    case createAnimatedGIFFromImages(frameDelaySeconds: Double)
+    case createSplitScreenVideo
+    case createPictureInPictureVideo(corner: String)
+    case renderAudioWaveformPNG(title: String?)
+    case extractZIPArchive
+    case addVideoFadeInOut(fadeInSeconds: Double, fadeOutSeconds: Double)
+    case createIntroTitleVideo(title: String, subtitle: String?, aspectRatio: String, theme: String, durationSeconds: Double)
+    case mergeTextDocuments
+    case splitImageIntoGrid(columns: Int, rows: Int)
+    case stripSubtitleTimestamps
+    case scanDocumentPerspective(enhanceContrast: Bool)
+    case stitchImagesHorizontally(format: ThumbnailImageFormatChoice)
+    case generateBarcode(content: String, symbology: String)
+    case cropVideoToAspectRatio(aspectRatio: String)
+    case normalizeAudioLoudness
+    case redactSensitiveText(keywords: [String])
+    case flipVideoHorizontally
+    case trimAudioSilence
+    case adjustImageColor(brightness: Double, contrast: Double, saturation: Double)
+    case createBoomerangVideo
+    case createDieCutStickers(borderWidth: Int)
+    case crossfadeAudioClips(crossfadeSeconds: Double)
+    case createDarkModePDF
+    case watermarkImagesTiled(text: String)
+    case createCalendarICS(title: String, startISO: String, endISO: String?, location: String?, notes: String?)
+    case createContactVCard(fullName: String, organization: String?, title: String?, phone: String?, email: String?, website: String?, notes: String?)
+    case createPDFTwoUpHandout
+    case createTitleThumbnail(title: String, subtitle: String?)
+    case createWiFiQRCodeCard(ssid: String, password: String?, security: String)
+    case createImageBorderFrame(borderPercent: Double, colorHex: String)
+    case overlayLogoOnVideo(corner: String)
+    case createPassportIDPhotoSheet
+    case stripPDFMetadata
+    case createPresentationSlidesPDF(deckTitle: String, subtitle: String?, slideTitles: [String], slideBullets: [String], theme: String)
+    case extractSignaturePNG
+    case generatePieChart(title: String, labels: [String], values: [Double])
+    case inspectZIPContents
+    case signPDFWithImage(pageNumber: Int?, corner: String)
+    case generateLineChart(title: String, labels: [String], values: [Double])
+    case addPDFHeaderFooter(headerText: String?, footerText: String?)
+    case burnSubtitlesOnVideo
+    case createInvoicePDF(title: String, issuer: String?, client: String?, itemNames: [String], itemAmounts: [Double], currency: String, notes: String?)
+    case compareTextDocuments
+    case reverseVideo
+    case createColoringPageLineArt
+    case createChecklistPDF(title: String, items: [String], subtitle: String?)
+    case loopAudio(repeatCount: Int)
+    case blurImageBackground(blurRadius: Double)
+    case createFlashcardsPDF(title: String, questions: [String], answers: [String])
+    case extractVideoHighlightClip(clipDurationSeconds: Double)
+    case createResumeProfilePDF(fullName: String, headline: String?, contactLine: String?, summary: String?, sectionTitles: [String], sectionBodies: [String])
+    case overlayLogoOnImages(corner: String)
+    case createSocialCarouselPNGs(slideHeadlines: [String], slideBodies: [String], theme: String)
+    case splitAudioIntoEqualClips(segmentCount: Int)
+    case createVisualBusinessCardPNG(fullName: String, title: String?, organization: String?, phone: String?, email: String?, website: String?, theme: String)
+    case createCertificateAwardPDF(recipientName: String, awardTitle: String, descriptionText: String?, issuer: String?, dateText: String?)
+    case applyImageDuotone(theme: String)
+    case createMultiQRLinkCard(title: String, subtitle: String?, labels: [String], urls: [String], theme: String)
+    case createTimelineInfographic(title: String, dates: [String], events: [String], theme: String)
+    case applyImagePixelArt
+    case prependPDFCoverPage(title: String, subtitle: String?, theme: String)
+    case createComparisonMatrix(title: String, optionNames: [String], criteria: [String], rows: [String], theme: String)
+    case createNotesTemplatePDF(title: String?, style: String, pageCount: Int)
+    case applyImageVintageFilm
+    case createWeeklyPlannerPDF(weekTitle: String?, theme: String)
+    case createQuoteCardPNG(quote: String, author: String?, aspectRatio: String, theme: String)
+    case applyImageComicArt
+    case createMindMapDiagram(centralTopic: String, branches: [String], theme: String)
+    case inspectPDFStructure
+    case applyImageTiltShift
     case stripMetadata(format: ThumbnailImageFormatChoice)
     case compressVideoToTargetSize(targetMB: Double)
     case createGIF(resolution: MediaResolutionChoice, fps: VideoFrameRateChoice, speed: GIFSpeedChoice)
@@ -1633,6 +3885,129 @@ private enum StudioResolvedAction: Sendable {
         case .transcribeSpeech: String(localized: "Transcribing speech on-device…")
         case .generateSubtitlesSRT: String(localized: "Generating SRT subtitles…")
         case .combineImagesToPDF: String(localized: "Building PDF document…")
+        case .renderPDFToImages: String(localized: "Rendering PDF pages as images…")
+        case .mergePDFs: String(localized: "Merging PDF documents…")
+        case .extractPDFText: String(localized: "Extracting text from PDF…")
+        case .compressPDF: String(localized: "Compressing PDF document…")
+        case .createImageCollage: String(localized: "Composing photo collage…")
+        case .watermarkImages: String(localized: "Applying watermark to images…")
+        case .createSlideshowVideo: String(localized: "Rendering 1080p photo slideshow video…")
+        case .mergeAudioClips: String(localized: "Merging audio clips…")
+        case .trimAudio: String(localized: "Trimming audio clip…")
+        case .rotateVideo: String(localized: "Rotating video…")
+        case let .extractPDFPages(_, _, split): split ? String(localized: "Splitting PDF pages…") : String(localized: "Extracting PDF pages…")
+        case .createZIPArchive: String(localized: "Creating ZIP archive…")
+        case .padImagesToAspectRatio: String(localized: "Fitting images to canvas…")
+        case .adjustAudioVolume: String(localized: "Adjusting audio volume & fades…")
+        case .blurFacesInImages: String(localized: "Detecting and blurring faces with Vision…")
+        case .scanBarcodes: String(localized: "Scanning QR & barcodes with Vision…")
+        case .generateQRCode: String(localized: "Generating high-res QR code…")
+        case .createVideoStoryboard: String(localized: "Building video storyboard grid…")
+        case .captureVideoFrameAt: String(localized: "Capturing video frame…")
+        case .modifyPDFPages: String(localized: "Updating PDF pages…")
+        case .readTextDocument: String(localized: "Reading attached text document…")
+        case .extractColorPalette: String(localized: "Extracting dominant color palette…")
+        case .reframeVideo: String(localized: "Reframing video aspect ratio on GPU…")
+        case .watermarkPDF: String(localized: "Stamping watermark across PDF pages…")
+        case .createWaveformVideo: String(localized: "Rendering audio waveform video…")
+        case .mixBackgroundMusic: String(localized: "Mixing background music with video audio…")
+        case .replaceImageBackgroundColor: String(localized: "Replacing background with solid color…")
+        case .rotatePDFPages: String(localized: "Rotating PDF pages…")
+        case .createSideBySideComparison: String(localized: "Creating side-by-side comparison…")
+        case .createGradientPoster: String(localized: "Rendering gradient poster card…")
+        case .loopVideo: String(localized: "Looping video clip…")
+        case .classifyImages: String(localized: "Analyzing image scene with Vision…")
+        case .createAppIconSet: String(localized: "Generating App Icon & Favicon set…")
+        case .addVideoTextOverlay: String(localized: "Rendering video text overlay on GPU…")
+        case .stitchImagesVertically: String(localized: "Stitching images vertically…")
+        case .encryptPDF: String(localized: "Encrypting PDF with password…")
+        case .createRingtoneM4R: String(localized: "Creating iPhone ringtone (.m4r)…")
+        case .createScreenshotMockup: String(localized: "Framing screenshot mockup…")
+        case .batchRenameFiles: String(localized: "Renaming files cleanly…")
+        case .decryptPDF: String(localized: "Unlocking password-protected PDF…")
+        case .splitVideoIntoEqualClips: String(localized: "Splitting video into equal clips…")
+        case .createImageContactSheetPDF: String(localized: "Building photo contact-sheet PDF…")
+        case .synthesizeSpeechAudio: String(localized: "Synthesizing spoken voiceover audio…")
+        case .computeFileChecksums: String(localized: "Computing SHA-256 checksums…")
+        case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
+        case .generateDataChart: String(localized: "Rendering data chart PNG…")
+        case .createCircularAvatar: String(localized: "Creating circular avatar PNG…")
+        case .convertStructuredData: String(localized: "Converting structured data…")
+        case .createPolaroidFrame: String(localized: "Framing Polaroid print card…")
+        case .convertImageToBase64DataURI: String(localized: "Encoding image as Base64 Data URI…")
+        case .changeAudioSpeed: String(localized: "Adjusting audio playback speed…")
+        case .applyImageRoundedCorners: String(localized: "Rounding image corners…")
+        case let .applyVideoFilter(style): String(localized: "Applying \(style.displayLabel) filter to video on GPU…")
+        case .createAnimatedGIFFromImages: String(localized: "Building animated GIF from images…")
+        case .createSplitScreenVideo: String(localized: "Composing split-screen comparison video…")
+        case .createPictureInPictureVideo: String(localized: "Composing Picture-in-Picture video…")
+        case .renderAudioWaveformPNG: String(localized: "Rendering audio waveform PNG…")
+        case .extractZIPArchive: String(localized: "Extracting ZIP archive…")
+        case .addVideoFadeInOut: String(localized: "Applying cinematic video & audio fades…")
+        case .createIntroTitleVideo: String(localized: "Rendering typography intro title video…")
+        case .mergeTextDocuments: String(localized: "Merging text documents…")
+        case .splitImageIntoGrid: String(localized: "Splitting image into grid tiles…")
+        case .stripSubtitleTimestamps: String(localized: "Stripping subtitle timestamps…")
+        case .scanDocumentPerspective: String(localized: "Scanning and straightening document with Vision…")
+        case .stitchImagesHorizontally: String(localized: "Stitching images horizontally…")
+        case .generateBarcode: String(localized: "Generating high-res barcode…")
+        case .cropVideoToAspectRatio: String(localized: "Cropping video to aspect ratio on GPU…")
+        case .normalizeAudioLoudness: String(localized: "Normalizing audio loudness…")
+        case .redactSensitiveText: String(localized: "Redacting sensitive text with Vision…")
+        case .flipVideoHorizontally: String(localized: "Flipping video horizontally on GPU…")
+        case .trimAudioSilence: String(localized: "Detecting and trimming audio silence…")
+        case .adjustImageColor: String(localized: "Adjusting image color and exposure…")
+        case .createBoomerangVideo: String(localized: "Rendering Boomerang loop video…")
+        case .createDieCutStickers: String(localized: "Creating die-cut white-bordered stickers…")
+        case .crossfadeAudioClips: String(localized: "Crossfading and merging audio clips…")
+        case .createDarkModePDF: String(localized: "Converting PDF to Dark Mode…")
+        case .watermarkImagesTiled: String(localized: "Applying full-canvas proof watermark…")
+        case .createCalendarICS: String(localized: "Generating Apple Calendar (.ics) invite…")
+        case .createContactVCard: String(localized: "Creating Apple Contacts (.vcf) card…")
+        case .createPDFTwoUpHandout: String(localized: "Building 2-up handout PDF…")
+        case .createTitleThumbnail: String(localized: "Designing cover thumbnail…")
+        case .createWiFiQRCodeCard: String(localized: "Generating Wi-Fi QR card…")
+        case .createImageBorderFrame: String(localized: "Adding gallery border frame…")
+        case .overlayLogoOnVideo: String(localized: "Compositing logo watermark on video…")
+        case .createPassportIDPhotoSheet: String(localized: "Building 4×6 6-up ID photo sheet…")
+        case .stripPDFMetadata: String(localized: "Scrubbing hidden PDF metadata…")
+        case .createPresentationSlidesPDF: String(localized: "Rendering 16:9 presentation slide deck PDF…")
+        case .extractSignaturePNG: String(localized: "Extracting transparent signature PNG…")
+        case .generatePieChart: String(localized: "Rendering donut/pie chart PNG…")
+        case .inspectZIPContents: String(localized: "Inspecting ZIP archive contents…")
+        case .signPDFWithImage: String(localized: "Stamping signature onto PDF…")
+        case .generateLineChart: String(localized: "Rendering trend line chart PNG…")
+        case .addPDFHeaderFooter: String(localized: "Adding header & footer to PDF…")
+        case .burnSubtitlesOnVideo: String(localized: "Burning synchronized subtitles onto video on GPU…")
+        case .createInvoicePDF: String(localized: "Generating vector invoice/quote PDF…")
+        case .compareTextDocuments: String(localized: "Comparing text files line-by-line…")
+        case .reverseVideo: String(localized: "Reversing video playback…")
+        case .createColoringPageLineArt: String(localized: "Converting photo to sketch line art…")
+        case .createChecklistPDF: String(localized: "Generating printable checklist PDF…")
+        case .loopAudio: String(localized: "Looping audio track seamlessly…")
+        case .blurImageBackground: String(localized: "Blurring photo background with Vision depth cutout…")
+        case .createFlashcardsPDF: String(localized: "Generating printable study flashcards PDF…")
+        case .extractVideoHighlightClip: String(localized: "Scoring video frames for AI highlight clip…")
+        case .createResumeProfilePDF: String(localized: "Generating vector profile/resume PDF…")
+        case .overlayLogoOnImages: String(localized: "Stamping PNG logo watermark onto photo(s)…")
+        case .createSocialCarouselPNGs: String(localized: "Designing 4:5 social carousel slides…")
+        case .splitAudioIntoEqualClips: String(localized: "Splitting audio into equal clips…")
+        case .createVisualBusinessCardPNG: String(localized: "Designing visual QR business card PNG…")
+        case .createCertificateAwardPDF: String(localized: "Generating printable vector certificate PDF…")
+        case .applyImageDuotone: String(localized: "Applying editorial duotone color grade…")
+        case .createMultiQRLinkCard: String(localized: "Designing multi-QR link card PNG…")
+        case .createTimelineInfographic: String(localized: "Rendering visual timeline roadmap PNG…")
+        case .applyImagePixelArt: String(localized: "Converting photo into retro pixel art…")
+        case .prependPDFCoverPage: String(localized: "Prepending styled cover page to PDF…")
+        case .createComparisonMatrix: String(localized: "Rendering visual comparison matrix PNG…")
+        case .createNotesTemplatePDF: String(localized: "Generating printable vector notes template PDF…")
+        case .applyImageVintageFilm: String(localized: "Applying 35mm vintage film color grade & grain…")
+        case .createWeeklyPlannerPDF: String(localized: "Generating printable weekly planner PDF…")
+        case .createQuoteCardPNG: String(localized: "Designing editorial social quote card PNG…")
+        case .applyImageComicArt: String(localized: "Converting photo into pop-art comic illustration…")
+        case .createMindMapDiagram: String(localized: "Rendering radial mind map diagram PNG…")
+        case .inspectPDFStructure: String(localized: "Inspecting PDF table of contents & structure…")
+        case .applyImageTiltShift: String(localized: "Applying tilt-shift miniature depth-of-field…")
         case .stripMetadata: String(localized: "Removing GPS & EXIF metadata…")
         case .compressVideoToTargetSize: String(localized: "Compressing video to target size…")
         case .createGIF: String(localized: "Creating animated GIF…")
@@ -1647,187 +4022,20 @@ private enum StudioResolvedAction: Sendable {
     }
 }
 
+/// Lightweight deterministic fallback router used only when Apple Intelligence
+/// (`FoundationModels`) is unavailable or the autonomous tool-calling session cannot run.
 private enum StudioNaturalLanguageRouter {
     nonisolated static func routePipeline(
         prompt: String,
         fileCount: Int,
         hasVideos: Bool,
         hasImages: Bool,
-        hasAudio: Bool
-    ) async -> [StudioResolvedAction] {
-        #if canImport(FoundationModels)
-        if SmartPresetAssistant.availability == .available {
-            let instructions = """
-            You route a user's natural-language media task into 1 exact Studio action (plus an optional followUpAction ONLY if the user explicitly requested a 2-step chain like "remove background and combine into PDF" or "trim and make a GIF").
-            Attached files: count=\(fileCount), hasVideos=\(hasVideos), hasImages=\(hasImages), hasAudio=\(hasAudio).
-            Allowed action tokens:
-            - removeBackground: remove photo background / cutout / transparent PNG / 누끼 / 배경 제거
-            - extractTextOCR: read or extract visible text from image, screenshot, or video / OCR / 글자 추출
-            - pickBestThumbnail: pick the best/sharpest/nicest thumbnail from a video / 최적 썸네일
-            - extractMultipleFrames: extract multiple frames or storyboard thumbnails (set frameCount 2..12)
-            - smartCrop: crop image to 1:1, 16:9, 9:16, 4:3, or 4:5 around subject / 스마트 크롭
-            - trimVideo: trim/cut video between startSeconds and endSeconds / 구간 자르기
-            - changeVideoSpeed: slow motion (0.25x..0.75x) or fast forward/timelapse (1.25x..4x) / 배속
-            - mergeVideoClips: merge/join 2+ video clips into one MP4 / 영상 합치기
-            - muteVideo: remove audio / mute video / 소리 제거 / 음소거
-            - muxVideoAndAudio: replace or add audio track onto a video when both video & audio are attached / 오디오 입히기 / 배경음악 교체
-            - applyImageFilter: apply visual filter to images (set imageFilter: mono, vivid, warm, sepia, autoEnhance, blur, sharpen) / 흑백 / 보정 / 필터
-            - rotateOrFlipImages: rotate (90/180/270) or flip images horizontally / 회전 / 좌우 반전
-            - resizeImages: resize/shrink/optimize images (set resolution, imageFormat) / 리사이즈 / 크기 줄이기
-            - applyPreset: apply a named preset (discordCompact, youtubeHighQuality, appleHEVC, smoothGIF, webImageWebP, transparentPNG, podcastVoice, losslessAudio)
-            - transcribeSpeech: transcribe spoken audio/video to text / 받아쓰기 / 음성 전사
-            - generateSubtitlesSRT: create .srt subtitles/captions from video or audio / 자막 / SRT
-            - combineImagesToPDF: combine images/screenshots into a PDF / PDF 만들기
-            - stripMetadata: remove GPS location or EXIF camera metadata / 위치 정보 제거 / 메타데이터 삭제
-            - compressVideoToTargetSize: compress video under a specific MB limit (set targetSizeMB) / 용량 줄이기
-            - createGIF: turn video into animated GIF / 움짤
-            - remuxVideo: fast lossless container-only swap (MP4/MOV/MKV) without re-encoding / 무손실 리먹스
-            - extractAudio: extract audio track from video or convert audio (MP3/M4A/FLAC/WAV/Opus)
-            - compareFiles: compare two attached files (size, resolution, codec, bitrate) / 비교
-            - checkCompatibility: check if a file can convert or stream-copy to targetFormat / 호환성 확인
-            - inspectBatch: inspect metadata, codecs, HDR, total size, or duration without converting
-            - convertMixedBatch: convert a mixed batch of videos + images + audio together
-            - smartConvert: general format/resolution/quality conversion
-            """
-            if let response = try? await LanguageModelSession(instructions: instructions).respond(
-                to: prompt,
-                generating: GenerableStudioActionPlan.self,
-                options: GenerationOptions(samplingMode: .greedy)
-            ) {
-                let primary = resolveAction(
-                    token: response.content.action,
-                    plan: response.content,
-                    fileCount: fileCount,
-                    hasVideos: hasVideos,
-                    hasAudio: hasAudio
-                )
-                if let followUp = response.content.followUpAction,
-                   !followUp.isEmpty,
-                   followUp != response.content.action {
-                    let secondary = resolveAction(
-                        token: followUp,
-                        plan: response.content,
-                        fileCount: fileCount,
-                        hasVideos: hasVideos,
-                        hasAudio: hasAudio
-                    )
-                    return [primary, secondary]
-                }
-                return [primary]
-            }
-        }
-        #endif
-
-        return deterministicRoutePipeline(
-            prompt: prompt,
-            fileCount: fileCount,
-            hasVideos: hasVideos,
-            hasImages: hasImages,
-            hasAudio: hasAudio
-        )
-    }
-
-    #if canImport(FoundationModels)
-    private nonisolated static func resolveAction(
-        token: String,
-        plan: GenerableStudioActionPlan,
-        fileCount: Int,
-        hasVideos: Bool,
-        hasAudio: Bool
-    ) -> StudioResolvedAction {
-        switch token {
-        case "removeBackground":
-            return .removeBackground(cropToSubject: plan.cropToSubject ?? false)
-        case "extractTextOCR":
-            return .extractTextOCR(timestampSeconds: plan.startSeconds)
-        case "pickBestThumbnail":
-            return .pickBestThumbnail(format: .png)
-        case "extractMultipleFrames":
-            return .extractMultipleFrames(count: max(2, min(plan.frameCount ?? 4, 12)), format: .png)
-        case "smartCrop":
-            let ratio: SmartCropAspectRatioChoice = switch plan.aspectRatio {
-            case "16:9": .landscape16x9
-            case "9:16": .portrait9x16
-            case "4:3": .classic4x3
-            case "4:5": .social4x5
-            default: .square1x1
-            }
-            return .smartCrop(aspectRatio: ratio, format: .jpeg)
-        case "trimVideo":
-            let start = max(0, plan.startSeconds ?? 0)
-            let end = max(start + 1.0, plan.endSeconds ?? (start + 10.0))
-            return .trimVideo(startSeconds: start, endSeconds: end)
-        case "changeVideoSpeed":
-            let speed = nearestVideoSpeed(plan.speedMultiplier ?? 2.0)
-            return .changeVideoSpeed(speed: speed)
-        case "mergeVideoClips":
-            return fileCount >= 2 ? .mergeVideoClips : .smartConvert
-        case "muteVideo":
-            return .muteVideo
-        case "muxVideoAndAudio":
-            return (hasVideos && hasAudio) ? .muxVideoAndAudio : .smartConvert
-        case "applyImageFilter":
-            let style = StudioImageFilterStyle(rawValue: plan.imageFilter ?? "") ?? .autoEnhance
-            return .applyImageFilter(style: style)
-        case "rotateOrFlipImages":
-            let deg = plan.rotationDegrees ?? 90
-            return .rotateOrFlipImages(degrees: deg, flipHorizontal: plan.flipHorizontal ?? false)
-        case "resizeImages":
-            let res = resolutionChoice(from: plan.resolution) ?? .fhd1080p
-            let fmt = ImageOutputFormatChoice(rawValue: plan.imageFormat?.lowercased() ?? "") ?? .webp
-            return .resizeImages(resolution: res, format: fmt, quality: .high)
-        case "applyPreset":
-            let preset = ConversionUseCasePreset(rawValue: plan.preset ?? "") ?? .discordCompact
-            return .applyPreset(preset: preset)
-        case "transcribeSpeech":
-            return .transcribeSpeech(languageCode: plan.languageCode)
-        case "generateSubtitlesSRT":
-            return .generateSubtitlesSRT(languageCode: plan.languageCode)
-        case "combineImagesToPDF":
-            return .combineImagesToPDF(documentName: nil)
-        case "stripMetadata":
-            return .stripMetadata(format: .jpeg)
-        case "compressVideoToTargetSize":
-            return .compressVideoToTargetSize(targetMB: max(1.0, min(plan.targetSizeMB ?? 10.0, 4096.0)))
-        case "createGIF":
-            return .createGIF(resolution: .hd720p, fps: .fps15, speed: .x1_5)
-        case "remuxVideo":
-            let container: RemuxContainerChoice = switch plan.containerFormat?.lowercased() {
-            case "mov": .mov
-            case "mkv": .mkv
-            default: .mp4
-            }
-            return .remuxVideo(container: container)
-        case "extractAudio":
-            let audioFmt = AudioOutputFormatChoice(rawValue: plan.audioFormat?.lowercased() ?? "") ?? .m4a
-            return .extractAudio(format: audioFmt)
-        case "compareFiles":
-            return fileCount >= 2 ? .compareFiles : .inspectBatch
-        case "checkCompatibility":
-            return .checkCompatibility(targetFormat: plan.containerFormat ?? plan.imageFormat ?? plan.audioFormat ?? "mp4")
-        case "inspectBatch":
-            return .inspectBatch
-        case "convertMixedBatch":
-            let vFmt = VideoOutputFormatChoice(rawValue: plan.containerFormat?.lowercased() ?? "") ?? .mp4
-            let iFmt = ImageOutputFormatChoice(rawValue: plan.imageFormat?.lowercased() ?? "") ?? .webp
-            let aFmt = AudioOutputFormatChoice(rawValue: plan.audioFormat?.lowercased() ?? "") ?? .m4a
-            return .convertMixedBatch(videoFormat: vFmt, imageFormat: iFmt, audioFormat: aFmt)
-        default:
-            return .smartConvert
-        }
-    }
-    #endif
-
-    private nonisolated static func deterministicRoutePipeline(
-        prompt: String,
-        fileCount: Int,
-        hasVideos: Bool,
-        hasImages: Bool,
-        hasAudio: Bool
+        hasAudio: Bool,
+        hasPDFs: Bool = false
     ) -> [StudioResolvedAction] {
         let lower = prompt.lowercased()
 
-        // Detect obvious 2-step chains ("remove background ... pdf", "trim ... gif", "mute ... compress")
+        // Detect obvious 2-step chains
         if (lower.contains("배경") || lower.contains("background") || lower.contains("누끼")) && lower.contains("pdf") {
             return [.removeBackground(cropToSubject: false), .combineImagesToPDF(documentName: nil)]
         }
@@ -1843,7 +4051,8 @@ private enum StudioNaturalLanguageRouter {
                 fileCount: fileCount,
                 hasVideos: hasVideos,
                 hasImages: hasImages,
-                hasAudio: hasAudio
+                hasAudio: hasAudio,
+                hasPDFs: hasPDFs
             )
         ]
     }
@@ -1853,10 +4062,72 @@ private enum StudioNaturalLanguageRouter {
         fileCount: Int,
         hasVideos: Bool,
         hasImages: Bool,
-        hasAudio: Bool
+        hasAudio: Bool,
+        hasPDFs: Bool
     ) -> StudioResolvedAction {
         let lower = prompt.lowercased()
         let langCode = detectLanguageCode(in: lower)
+
+        // PDF document operations
+        if hasPDFs {
+            if fileCount >= 2 && (lower.contains("merge") || lower.contains("combine") || lower.contains("합쳐") || lower.contains("합치") || lower.contains("병합")) {
+                return .mergePDFs
+            }
+            if lower.contains("text") || lower.contains("텍스트") || lower.contains("글자") || lower.contains("ocr") || lower.contains("extract") {
+                return .extractPDFText
+            }
+            if lower.contains("compress") || lower.contains("shrink") || lower.contains("smaller") || lower.contains("압축") || lower.contains("용량") {
+                return .compressPDF
+            }
+            if lower.contains("image") || lower.contains("png") || lower.contains("jpg") || lower.contains("jpeg") || lower.contains("이미지") || lower.contains("사진") {
+                let fmt: ThumbnailImageFormatChoice = (lower.contains("jpg") || lower.contains("jpeg")) ? .jpeg : .png
+                return .renderPDFToImages(format: fmt)
+            }
+        }
+
+        // Photo slideshow video (Images + optional Audio)
+        if hasImages && !hasVideos && (lower.contains("slideshow") || lower.contains("슬라이드쇼") || lower.contains("into a video") || lower.contains("영상으로") || lower.contains("영상 만들")) {
+            let secs = allDoubles(in: lower).first ?? 2.5
+            return .createSlideshowVideo(secondsPerPhoto: max(0.5, min(secs, 15.0)))
+        }
+
+        // Photo collage
+        if hasImages && fileCount >= 2 && (lower.contains("collage") || lower.contains("콜라주") || lower.contains("grid") || lower.contains("그리드")) {
+            let fmt: ThumbnailImageFormatChoice = lower.contains("png") ? .png : .jpeg
+            return .createImageCollage(format: fmt)
+        }
+
+        // Watermark images
+        if hasImages && (lower.contains("watermark") || lower.contains("워터마크")) {
+            let extracted = extractQuotedText(in: prompt) ?? "MyConverter Studio"
+            return .watermarkImages(text: extracted)
+        }
+
+        // Rotate video
+        if hasVideos && (lower.contains("rotate") || lower.contains("회전")) {
+            let deg: Int
+            if lower.contains("180") { deg = 180 }
+            else if lower.contains("270") || lower.contains("left") || lower.contains("왼쪽") || lower.contains("반시계") { deg = 270 }
+            else { deg = 90 }
+            return .rotateVideo(degrees: deg)
+        }
+
+        // Merge or trim audio
+        if hasAudio && !hasVideos {
+            if fileCount >= 2 && (lower.contains("merge") || lower.contains("combine") || lower.contains("join") || lower.contains("합쳐") || lower.contains("합치") || lower.contains("병합")) {
+                return .mergeAudioClips
+            }
+            if lower.contains("trim") || lower.contains("cut") || lower.contains("자르") || lower.contains("구간") {
+                let nums = allDoubles(in: lower)
+                if nums.count >= 2 {
+                    return .trimAudio(startSeconds: nums[0], endSeconds: max(nums[0] + 0.5, nums[1]))
+                }
+                if nums.count == 1 {
+                    return .trimAudio(startSeconds: 0, endSeconds: max(1.0, nums[0]))
+                }
+                return .trimAudio(startSeconds: 0, endSeconds: 15)
+            }
+        }
 
         // Video + Audio muxing
         if hasVideos && hasAudio && (
@@ -2062,15 +4333,6 @@ private enum StudioNaturalLanguageRouter {
         return .smartConvert
     }
 
-    private nonisolated static func resolutionChoice(from raw: String?) -> MediaResolutionChoice? {
-        guard let raw = raw?.lowercased() else { return nil }
-        if raw.contains("4k") || raw.contains("2160") { return .uhd4K }
-        if raw.contains("1440") { return .qhd1440p }
-        if raw.contains("1080") { return .fhd1080p }
-        if raw.contains("720") { return .hd720p }
-        if raw.contains("480") { return .sd480p }
-        return nil
-    }
 
     private nonisolated static func detectLanguageCode(in lower: String) -> String? {
         if lower.contains("한국어") || lower.contains("korean") { return "ko-KR" }
@@ -2085,9 +4347,6 @@ private enum StudioNaturalLanguageRouter {
         return tokens.first { lower.contains($0) }
     }
 
-    private nonisolated static func nearestVideoSpeed(_ value: Double) -> VideoPlaybackSpeedChoice {
-        VideoPlaybackSpeedChoice.allCases.min(by: { abs($0.multiplier - value) < abs($1.multiplier - value) }) ?? .x2_0
-    }
 
     private nonisolated static func firstInteger(in text: String) -> Int? {
         let digits = text.split { !$0.isNumber }
@@ -2108,71 +4367,17 @@ private enum StudioNaturalLanguageRouter {
         if !current.isEmpty, let val = Double(current) { results.append(val) }
         return results
     }
+    private nonisolated static func extractQuotedText(in text: String) -> String? {
+        for quote in ["\"", "'", "“", "‘"] {
+            if let start = text.range(of: quote) {
+                let remainder = text[start.upperBound...]
+                let close = quote == "“" ? "”" : (quote == "‘" ? "’" : quote)
+                if let end = remainder.range(of: close) {
+                    let candidate = String(remainder[..<end.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !candidate.isEmpty { return candidate }
+                }
+            }
+        }
+        return nil
+    }
 }
-
-#if canImport(FoundationModels)
-@Generable(description: "Structured Studio task plan routed from a user's natural-language request.")
-private struct GenerableStudioActionPlan {
-    @Guide(description: "Exact Studio action token.", .anyOf([
-        "removeBackground", "extractTextOCR", "pickBestThumbnail", "extractMultipleFrames",
-        "smartCrop", "trimVideo", "changeVideoSpeed", "mergeVideoClips",
-        "muteVideo", "muxVideoAndAudio", "applyImageFilter", "rotateOrFlipImages",
-        "resizeImages", "applyPreset", "transcribeSpeech", "generateSubtitlesSRT",
-        "combineImagesToPDF", "stripMetadata", "compressVideoToTargetSize", "createGIF",
-        "remuxVideo", "extractAudio", "compareFiles", "checkCompatibility",
-        "inspectBatch", "convertMixedBatch", "smartConvert"
-    ]))
-    var action: String
-
-    @Guide(description: "Optional second chained action ONLY if user asked for two sequential tasks.")
-    var followUpAction: String?
-
-    @Guide(description: "For removeBackground: true to crop tightly around subject.")
-    var cropToSubject: Bool?
-
-    @Guide(description: "For smartCrop: target aspect ratio.", .anyOf(["1:1", "16:9", "9:16", "4:3", "4:5"]))
-    var aspectRatio: String?
-
-    @Guide(description: "For applyImageFilter: filter style.", .anyOf(["mono", "vivid", "warm", "sepia", "autoEnhance", "blur", "sharpen"]))
-    var imageFilter: String?
-
-    @Guide(description: "For rotateOrFlipImages: clockwise rotation degrees (90, 180, or 270).")
-    var rotationDegrees: Int?
-
-    @Guide(description: "For rotateOrFlipImages: true to flip horizontally.")
-    var flipHorizontal: Bool?
-
-    @Guide(description: "For resizeImages: target resolution like 1080p, 720p, or 4K.")
-    var resolution: String?
-
-    @Guide(description: "For resizeImages or convertMixedBatch: target image format (webp, png, jpeg, heic, avif).")
-    var imageFormat: String?
-
-    @Guide(description: "For applyPreset: preset identifier.")
-    var preset: String?
-
-    @Guide(description: "For trimVideo or extractTextOCR: start or target timestamp in seconds.")
-    var startSeconds: Double?
-
-    @Guide(description: "For trimVideo: end timestamp in seconds.")
-    var endSeconds: Double?
-
-    @Guide(description: "For changeVideoSpeed: playback speed multiplier (0.25 to 4.0).")
-    var speedMultiplier: Double?
-
-    @Guide(description: "For extractMultipleFrames: number of frames (2 to 12).")
-    var frameCount: Int?
-
-    @Guide(description: "For compressVideoToTargetSize: target file size in megabytes.")
-    var targetSizeMB: Double?
-
-    @Guide(description: "For remuxVideo, checkCompatibility, or convertMixedBatch: target video container (mp4, mov, mkv).")
-    var containerFormat: String?
-
-    @Guide(description: "For extractAudio or convertMixedBatch: target audio format (mp3, m4a, flac, wav, opus).")
-    var audioFormat: String?
-
-    @Guide(description: "For transcribeSpeech or generateSubtitlesSRT: optional BCP-47 language code like ko-KR or en-US.")
-    var languageCode: String?
-}
-#endif

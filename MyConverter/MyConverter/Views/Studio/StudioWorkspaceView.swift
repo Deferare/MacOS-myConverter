@@ -1,5 +1,8 @@
+import AppIntents
+import AVFoundation
 import CoreGraphics
 import Foundation
+import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 #if os(macOS)
@@ -25,6 +28,11 @@ struct StudioWorkspaceView: View {
     @State private var exportDefaultFilename: String = "Output"
     @State private var exportContentType: UTType = .data
     @State private var isExportingFile = false
+    @State private var previewURL: URL?
+    @State private var isBundlingZIP = false
+    @State private var isStepTraceExpanded = true
+    @State private var speechSynthesizer = AVSpeechSynthesizer()
+    @State private var isSpeakingText = false
     #if os(iOS)
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isLoadingPhotos = false
@@ -100,10 +108,17 @@ struct StudioWorkspaceView: View {
 
 
 
+    private var showsActiveWorkspace: Bool {
+        !model.attachedURLs.isEmpty
+            || model.isRunning
+            || model.latestResult != nil
+            || model.errorMessage != nil
+    }
+
     var body: some View {
         ScrollView(.vertical, showsIndicators: true) {
             Group {
-                if model.attachedURLs.isEmpty {
+                if !showsActiveWorkspace {
                     emptyStage
                         .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 } else {
@@ -118,7 +133,7 @@ struct StudioWorkspaceView: View {
             .frame(maxWidth: .infinity)
             .animation(
                 reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.84),
-                value: model.attachedURLs.isEmpty
+                value: showsActiveWorkspace
             )
         }
         .scrollDismissesKeyboard(.interactively)
@@ -144,6 +159,15 @@ struct StudioWorkspaceView: View {
                     }
                     .help("Clear Files")
                     .accessibilityHint(Text("Removes all attached files from Studio."))
+
+                    Button {
+                        pasteFromClipboard()
+                    } label: {
+                        Label("Paste from Clipboard", systemImage: "doc.on.clipboard")
+                            .labelStyle(.iconOnly)
+                    }
+                    .help("Paste image, file, or text from clipboard")
+                    .accessibilityHint(Text("Imports copied files, screenshots, or text into Studio."))
 
                     Button {
                         model.isImportingFiles = true
@@ -178,6 +202,11 @@ struct StudioWorkspaceView: View {
                         } label: {
                             Label("Files", systemImage: "folder")
                         }
+                        Button {
+                            pasteFromClipboard()
+                        } label: {
+                            Label("Paste from Clipboard", systemImage: "doc.on.clipboard")
+                        }
                     } label: {
                         Label("Add Files", systemImage: "plus")
                             .labelStyle(.iconOnly)
@@ -205,7 +234,7 @@ struct StudioWorkspaceView: View {
         #endif
         .fileImporter(
             isPresented: $model.isImportingFiles,
-            allowedContentTypes: [.movie, .video, .audiovisualContent, .image, .audio, .item],
+            allowedContentTypes: [.movie, .video, .audiovisualContent, .image, .audio, .pdf, .zip, .plainText, .json, .commaSeparatedText, .item],
             allowsMultipleSelection: true
         ) { result in
             if case let .success(urls) = result {
@@ -244,31 +273,47 @@ struct StudioWorkspaceView: View {
         ) { _ in
             exportDocument = nil
         }
+        .quickLookPreview($previewURL)
+        .task(id: tabActivationToken) {
+            StudioAgentRunner.prewarmSession()
+        }
+        .onChange(of: model.latestResult?.id) { _, _ in
+            stopSpeakingText()
+            isStepTraceExpanded = true
+        }
+        .onDisappear {
+            stopSpeakingText()
+        }
+        #if os(macOS)
+        .onPasteCommand(of: [.fileURL, .image, .plainText]) { _ in
+            if !model.isRunning {
+                pasteFromClipboard()
+            }
+        }
+        #endif
     }
 
     // MARK: - State 1: Pure Morphing Lens Empty Drop Stage
 
     private var emptyStage: some View {
-        VStack {
-            StudioEmptyDropStageCard(
-                tabActivationToken: tabActivationToken,
-                isCompact: isCompact,
-                dropCardHeight: emptyDropCardHeight,
-                isDropTargeted: isDropTargeted,
-                isLoadingPhotos: isLoadingPhotosFlag,
-                onChooseFiles: { model.isImportingFiles = true },
-                onChoosePhotos: {
-                    #if os(iOS)
-                    model.isImportingPhotos = true
-                    #else
-                    model.isImportingFiles = true
-                    #endif
-                }
-            )
-            .frame(maxWidth: emptyDropCardMaxWidth)
-            .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-                handleFileDrop(providers: providers)
+        StudioEmptyDropStageCard(
+            tabActivationToken: tabActivationToken,
+            isCompact: isCompact,
+            dropCardHeight: emptyDropCardHeight,
+            isDropTargeted: isDropTargeted,
+            isLoadingPhotos: isLoadingPhotosFlag,
+            onChooseFiles: { model.isImportingFiles = true },
+            onChoosePhotos: {
+                #if os(iOS)
+                model.isImportingPhotos = true
+                #else
+                model.isImportingFiles = true
+                #endif
             }
+        )
+        .frame(maxWidth: emptyDropCardMaxWidth)
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            handleFileDrop(providers: providers)
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: emptyStageMinHeight, alignment: .center)
@@ -279,6 +324,11 @@ struct StudioWorkspaceView: View {
     private var activeWorkspace: some View {
         VStack(alignment: .leading, spacing: isCompact ? 14 : 18) {
             unifiedComposerCard
+
+            if model.isRunning || model.latestResult != nil {
+                executionActivityGlassCard
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
 
             if model.shouldDisplaySuggestions {
                 suggestionPromptsList
@@ -306,6 +356,7 @@ struct StudioWorkspaceView: View {
         .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.latestResult?.id)
         .onChange(of: model.promptText) { _, newValue in
             if newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               !model.hasExecutedInSession,
                !model.isRunning,
                model.latestResult == nil,
                model.errorMessage == nil {
@@ -324,11 +375,13 @@ struct StudioWorkspaceView: View {
             isDropTargeted: isDropTargeted
         ) {
             VStack(alignment: .leading, spacing: 0) {
-                mediaStageSection
-                    .padding(.horizontal, isCompact ? 16 : 20)
-                    .padding(.vertical, isCompact ? 14 : 18)
+                if !model.attachedURLs.isEmpty {
+                    mediaStageSection
+                        .padding(.horizontal, isCompact ? 16 : 20)
+                        .padding(.vertical, isCompact ? 14 : 18)
 
-                LiquidGlassHairlineDivider()
+                    LiquidGlassHairlineDivider()
+                }
 
                 commandComposerSection
                     .padding(.horizontal, isCompact ? 16 : 20)
@@ -356,6 +409,9 @@ struct StudioWorkspaceView: View {
                             isCompact: isCompact,
                             canRemove: !model.isRunning,
                             activeTint: activeTint,
+                            onPreview: {
+                                previewURL = url
+                            },
                             onRemove: {
                                 withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
                                     model.removeFile(url)
@@ -380,6 +436,8 @@ struct StudioWorkspaceView: View {
         if model.videoCount > 0 { kinds.append(String(localized: "Video")) }
         if model.imageCount > 0 { kinds.append(String(localized: "Image")) }
         if model.audioCount > 0 { kinds.append(String(localized: "Audio")) }
+        if model.pdfCount > 0 { kinds.append(String(localized: "PDF")) }
+        if model.textDocumentCount > 0 { kinds.append(String(localized: "Text")) }
         if kinds.isEmpty {
             return countLabel
         }
@@ -396,13 +454,16 @@ struct StudioWorkspaceView: View {
                             ? activeTint
                             : Color.secondary
                     )
+                    .symbolEffect(.pulse, options: .repeating, isActive: model.isRunning && !reduceMotion)
                     .frame(width: 24, height: 24)
                     .animation(.easeInOut(duration: 0.22), value: isPromptFocused)
 
                 TextField(
-                    model.attachedURLs.count == 1
-                        ? "What should I do with this?"
-                        : "What should I do with these?",
+                    model.attachedURLs.isEmpty
+                        ? "Ask Studio anything, or drop files above…"
+                        : (model.attachedURLs.count == 1
+                            ? "What should I do with this?"
+                            : "What should I do with these?"),
                     text: $model.promptText,
                     axis: .vertical
                 )
@@ -418,24 +479,183 @@ struct StudioWorkspaceView: View {
 
                 runActionButton
             }
+        }
+    }
 
-            if let status = model.statusMessage {
+    // MARK: - Persistent Execution Activity Glass Card (Live Timeline -> Completed Summary)
+
+    private var executionActivityGlassCard: some View {
+        let isRunning = model.isRunning
+        let displayedSteps: [StudioLiveStep] = {
+            if isRunning {
+                return model.liveStepTrace
+            }
+            guard let result = model.latestResult else { return [] }
+            if !result.stepTrace.isEmpty {
+                return result.stepTrace
+            }
+            return [
+                StudioLiveStep(
+                    label: result.actionLabel,
+                    detail: result.summary,
+                    systemImage: result.systemImage,
+                    durationSeconds: result.totalDurationSeconds,
+                    outputCount: result.outputFiles.count
+                )
+            ]
+        }()
+
+        return LiquidGlassSurfaceCard(
+            tint: isRunning ? Self.studioPrimaryTint : .green,
+            secondaryTint: Self.studioSecondaryTint,
+            cornerRadius: isCompact ? 22 : 24,
+            contentPadding: isCompact ? 16 : 20,
+            tracksPointerCatchlight: false
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
-                    MorphingLensMiniBridge(
-                        primaryTint: Self.studioPrimaryTint,
-                        secondaryTint: Self.studioSecondaryTint,
-                        isConverting: true
-                    )
+                    if isRunning {
+                        MorphingLensMiniBridge(
+                            primaryTint: Self.studioPrimaryTint,
+                            secondaryTint: Self.studioSecondaryTint,
+                            isConverting: true
+                        )
+                    } else {
+                        ZStack {
+                            Circle()
+                                .fill(Color.green.opacity(0.16))
+                                .frame(width: 28, height: 28)
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.green)
+                        }
+                    }
 
-                    Text(status)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if isRunning {
+                            Text(model.liveStepTrace.isEmpty ? "Working in Studio" : "Step \(model.liveStepTrace.count + 1) in progress")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+
+                            if let started = model.executionStartedAt {
+                                TimelineView(.periodic(from: started, by: 0.2)) { timeline in
+                                    let elapsed = max(0, timeline.date.timeIntervalSince(started))
+                                    Text(String(format: "%.1fs elapsed", elapsed))
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        } else {
+                            Text(displayedSteps.count == 1 ? "Completed 1 step" : "Completed \(displayedSteps.count) steps")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+
+                            if let totalDuration = model.latestResult?.totalDurationSeconds {
+                                Text(String(format: "%.1fs elapsed", totalDuration))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+
+                    Spacer(minLength: 8)
+
+                    if !isRunning {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                isStepTraceExpanded.toggle()
+                            }
+                        } label: {
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
+                                .frame(width: 28, height: 28)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .accessibilityLabel(Text(isStepTraceExpanded ? "Collapse steps" : "Expand steps"))
+                    }
+                }
+
+                if isRunning || isStepTraceExpanded {
+                    LiquidGlassHairlineDivider()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(displayedSteps) { step in
+                            liveStepRow(step)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+
+                        if isRunning {
+                            HStack(alignment: .center, spacing: 10) {
+                                ZStack {
+                                    Circle()
+                                        .fill(activeTint.opacity(0.18))
+                                        .frame(width: 22, height: 22)
+                                    Circle()
+                                        .fill(activeTint)
+                                        .frame(width: 8, height: 8)
+                                        .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                                }
+
+                                Text(model.statusMessage ?? String(localized: "Thinking with Apple Intelligence…"))
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(2)
+                                    .contentTransition(.numericText())
+
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                    .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.84), value: displayedSteps.count)
+                }
+            }
+        }
+    }
+
+    private func liveStepRow(_ step: StudioLiveStep) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.green)
+                .frame(width: 22, height: 22)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Image(systemName: step.systemImage)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(activeTint)
+
+                    Text(step.label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
 
-                    Spacer(minLength: 0)
+                    if step.outputCount > 0 {
+                        Text(step.outputCount == 1 ? "1 file" : "\(step.outputCount) files")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(activeTint)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(activeTint.opacity(0.12), in: Capsule())
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if let dur = step.durationSeconds {
+                        Text(String(format: "%.1fs", dur))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.tertiary)
+                    }
                 }
-                .padding(.top, 2)
-                .transition(.opacity)
+
+                Text(step.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
         }
     }
@@ -478,6 +698,7 @@ struct StudioWorkspaceView: View {
         }
         .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.06, pressedScale: 0.92))
         .disabled(!model.canRun && !model.isRunning)
+        .keyboardShortcut(.return, modifiers: .command)
         .accessibilityLabel(Text(model.isRunning ? "Cancel" : "Run"))
     }
 
@@ -485,6 +706,45 @@ struct StudioWorkspaceView: View {
 
     private var suggestionPromptsList: some View {
         VStack(alignment: .leading, spacing: 2) {
+            if !model.pinnedPrompts.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(model.pinnedPrompts, id: \.self) { savedPrompt in
+                            Button {
+                                #if os(iOS)
+                                hapticRunCount += 1
+                                #endif
+                                isPromptFocused = false
+                                model.runFollowUpPrompt(savedPrompt)
+                            } label: {
+                                Text(savedPrompt)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(activeTint)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(activeTint.opacity(0.12), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button {
+                                    model.runFollowUpPrompt(savedPrompt)
+                                } label: {
+                                    Label("Run Recipe", systemImage: "play.fill")
+                                }
+                                Button(role: .destructive) {
+                                    model.togglePinPrompt(savedPrompt)
+                                } label: {
+                                    Label("Remove Recipe", systemImage: "bookmark.slash")
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                }
+            }
+
             ForEach(Array(model.dynamicSuggestions.enumerated()), id: \.element.id) { index, item in
                 StudioPromptSuggestionRow(
                     prompt: item.prompt,
@@ -568,6 +828,30 @@ struct StudioWorkspaceView: View {
 
                     Spacer(minLength: 8)
 
+                    if let activePrompt = model.lastExecutedPrompt, !activePrompt.isEmpty {
+                        let pinned = model.isPromptPinned(activePrompt)
+                        Button {
+                            model.togglePinPrompt(activePrompt)
+                        } label: {
+                            Image(systemName: pinned ? "bookmark.fill" : "bookmark")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(pinned ? activeTint : .secondary)
+                                .frame(width: 24, height: 24)
+                        }
+                        .buttonStyle(.plain)
+                        .help(pinned ? "Remove saved recipe" : "Save prompt as reusable Studio & Siri recipe")
+                        .accessibilityLabel(Text(pinned ? "Remove saved recipe" : "Save recipe"))
+                    }
+
+                    if let totalDur = result.totalDurationSeconds {
+                        Text(String(format: "%.1fs", totalDur))
+                            .font(.caption2.weight(.medium).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color.secondary.opacity(0.10), in: Capsule())
+                    }
+
                     Image(systemName: "checkmark.circle.fill")
                         .font(.subheadline)
                         .foregroundStyle(.green)
@@ -591,21 +875,60 @@ struct StudioWorkspaceView: View {
                     .foregroundStyle(.secondary)
 
                 if let textOutput = result.textOutput, !textOutput.isEmpty {
+                    let isCodeLike = result.actionLabel.localizedCaseInsensitiveContains("SRT")
                     VStack(alignment: .leading, spacing: 10) {
                         ScrollView {
                             Text(textOutput)
-                                .font(.system(.callout, design: .monospaced))
+                                .font(isCodeLike ? .system(.callout, design: .monospaced) : .callout)
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxHeight: 190)
+                        .frame(maxHeight: 220)
                         .padding(12)
                         .background {
                             LiquidGlassControlSurface(cornerRadius: 14)
                         }
 
-                        HStack {
+                        HStack(spacing: 8) {
+                            Button {
+                                toggleSpeakText(textOutput)
+                            } label: {
+                                Label(
+                                    isSpeakingText ? "Stop" : "Speak",
+                                    systemImage: isSpeakingText ? "stop.fill" : "speaker.wave.2"
+                                )
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(isSpeakingText ? activeTint : .primary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+
                             Spacer()
+
+                            Button {
+                                exportTextAsPDF(title: result.actionLabel, content: textOutput)
+                            } label: {
+                                Label("Save PDF", systemImage: "doc.richtext")
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+
+                            Button {
+                                exportTextAsMarkdown(title: result.actionLabel, content: textOutput)
+                            } label: {
+                                Label("Save .md", systemImage: "square.and.arrow.down")
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+
                             Button {
                                 copyToClipboard(textOutput)
                             } label: {
@@ -627,12 +950,18 @@ struct StudioWorkspaceView: View {
                     VStack(spacing: 10) {
                         ForEach(result.outputFiles) { file in
                             HStack(spacing: 12) {
-                                StudioMediaThumbnailView(
-                                    url: file.url,
-                                    size: CGSize(width: 54, height: 54),
-                                    cornerRadius: 12,
-                                    accentTint: activeTint
-                                )
+                                Button {
+                                    previewURL = file.url
+                                } label: {
+                                    StudioMediaThumbnailView(
+                                        url: file.url,
+                                        size: CGSize(width: 54, height: 54),
+                                        cornerRadius: 12,
+                                        accentTint: activeTint
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .help("Quick Look preview")
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(file.filename)
@@ -715,6 +1044,47 @@ struct StudioWorkspaceView: View {
                             .background {
                                 LiquidGlassControlSurface(cornerRadius: 16)
                             }
+                            .draggable(file.url)
+                        }
+
+                        if result.outputFiles.count >= 2 {
+                            HStack(spacing: 8) {
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                        model.useOutputAsInput(result.outputFiles.map(\.url))
+                                    }
+                                } label: {
+                                    Label(
+                                        "Continue with All \(result.outputFiles.count)",
+                                        systemImage: "arrow.uturn.up"
+                                    )
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(activeTint)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+
+                                Spacer(minLength: 8)
+
+                                Button {
+                                    saveAllOutputsAsZIP(result.outputFiles)
+                                } label: {
+                                    Label(
+                                        isBundlingZIP ? "Zipping…" : "Save All as ZIP",
+                                        systemImage: "doc.zipper"
+                                    )
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .disabled(isBundlingZIP)
+                            }
+                            .padding(.top, 2)
                         }
                     }
                 }
@@ -763,6 +1133,107 @@ struct StudioWorkspaceView: View {
         exportDefaultFilename = file.filename
         exportDocument = StudioExportFileDocument(data: data)
         isExportingFile = true
+    }
+
+    private func exportTextAsMarkdown(title: String, content: String) {
+        guard let data = content.data(using: .utf8) else { return }
+        let cleanTitle = title
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+        let filename = (cleanTitle.isEmpty ? "StudioNote" : cleanTitle) + ".md"
+        exportContentType = StudioExportFileDocument.preferredExportType(forExtension: "md")
+        exportDefaultFilename = filename
+        exportDocument = StudioExportFileDocument(data: data)
+        isExportingFile = true
+    }
+
+    private func exportTextAsPDF(title: String, content: String) {
+        if let pdfOutput = try? StudioAdvancedEngines.createTextPDF(title: title, content: content) {
+            prepareExport(for: pdfOutput)
+        }
+    }
+
+    private func toggleSpeakText(_ text: String) {
+        if isSpeakingText || speechSynthesizer.isSpeaking {
+            stopSpeakingText()
+            return
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let hasHangul = trimmed.unicodeScalars.contains { (0xAC00...0xD7AF).contains($0.value) }
+        let lang = hasHangul ? "ko-KR" : (Locale.preferredLanguages.first ?? "en-US")
+        let utterance = AVSpeechUtterance(string: trimmed)
+        utterance.voice = AVSpeechSynthesisVoice(language: lang)
+        speechSynthesizer.speak(utterance)
+        isSpeakingText = true
+    }
+
+    private func stopSpeakingText() {
+        if speechSynthesizer.isSpeaking {
+            speechSynthesizer.stopSpeaking(at: .immediate)
+        }
+        isSpeakingText = false
+    }
+
+    private func saveAllOutputsAsZIP(_ files: [StudioOutputFile]) {
+        guard !isBundlingZIP, !files.isEmpty else { return }
+        isBundlingZIP = true
+        Task {
+            defer { isBundlingZIP = false }
+            let intentFiles = files.map { file in
+                let ext = file.url.pathExtension
+                let type = UTType(filenameExtension: ext) ?? .item
+                return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+            }
+            if let zipOutput = try? await StudioAdvancedEngines.createZIPArchive(intentFiles, archiveName: "StudioOutputs") {
+                prepareExport(for: zipOutput)
+            }
+        }
+    }
+
+    private func pasteFromClipboard() {
+        let clipDir = URL.temporaryDirectory.appending(path: "StudioClipboard", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: clipDir, withIntermediateDirectories: true, attributes: nil)
+
+        #if os(macOS)
+        let pb = NSPasteboard.general
+        if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
+            model.addFiles(urls)
+            return
+        }
+        if let image = NSImage(pasteboard: pb),
+           let tiff = image.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff),
+           let pngData = rep.representation(using: .png, properties: [:]) {
+            let dest = clipDir.appending(path: "Clipboard_\(UUID().uuidString.prefix(6)).png", directoryHint: .notDirectory)
+            if (try? pngData.write(to: dest, options: .atomic)) != nil {
+                model.addFiles([dest])
+                return
+            }
+        }
+        if let text = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+            let dest = clipDir.appending(path: "ClipboardText_\(UUID().uuidString.prefix(6)).txt", directoryHint: .notDirectory)
+            if (try? text.write(to: dest, atomically: true, encoding: .utf8)) != nil {
+                model.addFiles([dest])
+            }
+        }
+        #else
+        let pb = UIPasteboard.general
+        if let image = pb.image, let pngData = image.pngData() {
+            let dest = clipDir.appending(path: "Clipboard_\(UUID().uuidString.prefix(6)).png", directoryHint: .notDirectory)
+            if (try? pngData.write(to: dest, options: .atomic)) != nil {
+                model.addFiles([dest])
+                return
+            }
+        }
+        if let text = pb.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+            let dest = clipDir.appending(path: "ClipboardText_\(UUID().uuidString.prefix(6)).txt", directoryHint: .notDirectory)
+            if (try? text.write(to: dest, atomically: true, encoding: .utf8)) != nil {
+                model.addFiles([dest])
+            }
+        }
+        #endif
     }
 
     private func handleFileDrop(providers: [NSItemProvider]) -> Bool {
@@ -1144,6 +1615,7 @@ private struct StudioAttachedMediaCard: View {
     let isCompact: Bool
     let canRemove: Bool
     let activeTint: Color
+    let onPreview: () -> Void
     let onRemove: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1168,13 +1640,17 @@ private struct StudioAttachedMediaCard: View {
 
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
-                StudioMediaThumbnailView(
-                    url: url,
-                    size: CGSize(width: cardWidth, height: thumbHeight),
-                    cornerRadius: 14,
-                    accentTint: activeTint,
-                    durationBadge: metadata?.durationText
-                )
+                Button(action: onPreview) {
+                    StudioMediaThumbnailView(
+                        url: url,
+                        size: CGSize(width: cardWidth, height: thumbHeight),
+                        cornerRadius: 14,
+                        accentTint: activeTint,
+                        durationBadge: metadata?.durationText
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Quick Look preview")
 
                 HStack(alignment: .top) {
                     Text(formatLabel)
@@ -1237,13 +1713,14 @@ struct StudioExportFileDocument: FileDocument {
     static let supportedExportTypes: [UTType] = {
         var types: [UTType] = [
             .pdf,
+            .zip,
             .mpeg4Movie, .quickTimeMovie, .movie, .video, .gif,
             .png, .jpeg, .webP, .heic, .tiff, .image,
             .mp3, .mpeg4Audio, .wav, .aiff, .audio,
             .plainText, .utf8PlainText,
             .data, .item
         ]
-        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt"] {
+        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "md", "m4r", "json", "csv", "html", "ics", "vcf"] {
             if let ut = UTType(filenameExtension: ext), !types.contains(ut) {
                 types.append(ut)
             }
@@ -1257,6 +1734,7 @@ struct StudioExportFileDocument: FileDocument {
     static func preferredExportType(forExtension ext: String) -> UTType {
         switch ext.lowercased() {
         case "pdf": return .pdf
+        case "zip": return .zip
         case "mp4", "m4v": return .mpeg4Movie
         case "mov": return .quickTimeMovie
         case "gif": return .gif
