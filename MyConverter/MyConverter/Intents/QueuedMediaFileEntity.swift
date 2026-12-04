@@ -66,6 +66,45 @@ struct QueuedMediaFileEntity: IndexedEntity, Transferable, Sendable, Hashable {
     @Property(title: "Is Converted")
     var isConverted: Bool
 
+    @DeferredProperty(title: "Resolution")
+    var resolution: String? {
+        get async {
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+            return metadata.dimensionsText
+        }
+    }
+
+    @DeferredProperty(title: "Codec")
+    var codec: String? {
+        get async {
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+            if let videoCodec = metadata.videoCodec {
+                return videoCodec.uppercased()
+            }
+            if let audioCodec = metadata.audioCodec {
+                return audioCodec.uppercased()
+            }
+            return nil
+        }
+    }
+
+    @DeferredProperty(title: "Duration")
+    var duration: String? {
+        get async {
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+            return metadata.durationText
+        }
+    }
+
+    @DeferredProperty(title: "File Size")
+    var fileSize: String? {
+        get async {
+            let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: sourceURL)
+            guard let sizeBytes = metadata.sizeBytes, sizeBytes > 0 else { return nil }
+            return ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
+        }
+    }
+
     init(
         id: String,
         fileName: String,
@@ -130,7 +169,14 @@ struct QueuedMediaFileEntity: IndexedEntity, Transferable, Sendable, Hashable {
         attributes.contentDescription = displayIsConverted
             ? "Converted to \(displayTargetFormat) in MyConverter"
             : "Queued for \(displayTargetFormat) conversion in MyConverter"
-        attributes.keywords = [displayFileName, displayTargetFormat, displayMediaKind.rawValue, "MyConverter"]
+        let ext = sourceURL.pathExtension.lowercased()
+        attributes.keywords = [
+            displayFileName,
+            ext,
+            displayTargetFormat,
+            displayMediaKind.rawValue,
+            "MyConverter"
+        ].filter { !$0.isEmpty }
         return attributes
     }
 
@@ -142,11 +188,11 @@ struct QueuedMediaFileEntity: IndexedEntity, Transferable, Sendable, Hashable {
     }
 }
 
-// MARK: - Enumerable Entity Query & Onscreen Context
+// MARK: - Enumerable & String-Searchable Entity Query
 
-nonisolated struct QueuedMediaFileQuery: EnumerableEntityQuery, Sendable {
+nonisolated struct QueuedMediaFileQuery: EnumerableEntityQuery, EntityStringQuery, Sendable {
     static let findIntentDescription = IntentDescription(
-        "Finds media files currently loaded in the open MyConverter window.",
+        "Finds media files currently loaded in the open MyConverter window by name, format, or media type.",
         categoryName: "In-App Control",
         searchKeywords: ["queue", "files", "loaded", "video", "image", "audio", "myconverter"]
     )
@@ -154,6 +200,20 @@ nonisolated struct QueuedMediaFileQuery: EnumerableEntityQuery, Sendable {
     func entities(for identifiers: [String]) async throws -> [QueuedMediaFileEntity] {
         let idSet = Set(identifiers)
         return try await allEntities().filter { idSet.contains($0.id) }
+    }
+
+    func entities(matching string: String) async throws -> [QueuedMediaFileEntity] {
+        let query = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let all = try await allEntities()
+        guard !query.isEmpty else { return all }
+
+        let tokens = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        return all.filter { entity in
+            let searchable = Self.searchableText(for: entity)
+            return tokens.allSatisfy { token in
+                searchable.contains(token)
+            }
+        }
     }
 
     func allEntities() async throws -> [QueuedMediaFileEntity] {
@@ -164,6 +224,22 @@ nonisolated struct QueuedMediaFileQuery: EnumerableEntityQuery, Sendable {
 
     func suggestedEntities() async throws -> [QueuedMediaFileEntity] {
         try await allEntities()
+    }
+
+    private nonisolated static func searchableText(for entity: QueuedMediaFileEntity) -> String {
+        let kindAliases: String = switch entity.displayMediaKind {
+        case .video: "video movie clip 동영상 비디오 영상"
+        case .image: "image photo picture 이미지 사진 그림"
+        case .audio: "audio sound music voice 오디오 음성 소리 음악"
+        }
+        let statusToken = entity.displayIsConverted ? "converted done 완료 변환됨" : "queued pending 대기"
+        return [
+            entity.displayFileName.lowercased(),
+            entity.sourceURL.pathExtension.lowercased(),
+            entity.displayTargetFormat.lowercased(),
+            kindAliases,
+            statusToken
+        ].joined(separator: " ")
     }
 
     @MainActor

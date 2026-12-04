@@ -258,16 +258,15 @@ struct GetCurrentSettingsSummaryIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
         guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
             let message = String(localized: "MyConverter is not currently open.")
             return .result(
                 value: message,
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: String(localized: "MyConverter"),
-                    subtitle: message,
-                    systemImage: "slider.horizontal.3"
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: message
                 )
             )
         }
@@ -322,11 +321,10 @@ struct GetCurrentSettingsSummaryIntent: AppIntent {
         return .result(
             value: summary,
             dialog: IntentDialog(full: "\(summary)", supporting: "Current settings"),
-            view: SiriConversionSnippetView(
-                title: targetKind.converterTitle,
-                subtitle: summary,
-                systemImage: targetKind.sidebarSystemImage,
-                tint: targetKind.liquidGlassTint,
+            snippetIntent: ConversionControlSnippetIntent(
+                headline: targetKind.converterTitle,
+                detail: summary,
+                mediaKind: MediaKindChoice(kind: targetKind),
                 badges: badges
             )
         )
@@ -442,16 +440,15 @@ struct EstimateCurrentOutputSizeIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
         guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
             let message = String(localized: "MyConverter is not currently open.")
             return .result(
                 value: message,
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: String(localized: "MyConverter"),
-                    subtitle: message,
-                    systemImage: "chart.bar"
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: message
                 )
             )
         }
@@ -462,17 +459,17 @@ struct EstimateCurrentOutputSizeIntent: AppIntent {
                 in: viewModel,
                 activeTab: session.entry.selectedTab
             )
+        let targetChoice = MediaKindChoice(kind: targetKind)
         let urls = targetKind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
         guard !urls.isEmpty else {
             let message = String(localized: "There are no files loaded in MyConverter to estimate.")
             return .result(
                 value: message,
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: targetKind.converterTitle,
-                    subtitle: message,
-                    systemImage: targetKind.sidebarSystemImage,
-                    tint: targetKind.liquidGlassTint
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: targetKind.converterTitle,
+                    detail: message,
+                    mediaKind: targetChoice
                 )
             )
         }
@@ -500,11 +497,10 @@ struct EstimateCurrentOutputSizeIntent: AppIntent {
             return .result(
                 value: message,
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: targetKind.converterTitle,
-                    subtitle: message,
-                    systemImage: targetKind.sidebarSystemImage,
-                    tint: targetKind.liquidGlassTint
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: targetKind.converterTitle,
+                    detail: message,
+                    mediaKind: targetChoice
                 )
             )
         }
@@ -532,11 +528,10 @@ struct EstimateCurrentOutputSizeIntent: AppIntent {
         return .result(
             value: summary,
             dialog: IntentDialog(full: "\(summary)", supporting: "Estimated ~\(estimatedText)"),
-            view: SiriConversionSnippetView(
-                title: targetKind.converterTitle,
-                subtitle: summary,
-                systemImage: targetKind.sidebarSystemImage,
-                tint: targetKind.liquidGlassTint,
+            snippetIntent: ConversionControlSnippetIntent(
+                headline: targetKind.converterTitle,
+                detail: summary,
+                mediaKind: targetChoice,
                 badges: badges
             )
         )
@@ -728,16 +723,15 @@ struct DiagnoseCurrentIssuesIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
         guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
             let message = String(localized: "MyConverter is not currently open.")
             return .result(
                 value: message,
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: String(localized: "MyConverter"),
-                    subtitle: message,
-                    systemImage: "stethoscope"
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: message
                 )
             )
         }
@@ -748,6 +742,7 @@ struct DiagnoseCurrentIssuesIntent: AppIntent {
                 in: viewModel,
                 activeTab: session.entry.selectedTab
             )
+        let targetChoice = MediaKindChoice(kind: targetKind)
 
         let conversionError = targetKind.conversionErrorMessage(in: viewModel)
         let compatibilityError = targetKind.compatibilityErrorMessage(in: viewModel)
@@ -762,11 +757,12 @@ struct DiagnoseCurrentIssuesIntent: AppIntent {
             return .result(
                 value: message,
                 dialog: IntentDialog(full: "\(message)", supporting: "Ready to convert"),
-                view: SiriConversionSnippetView(
-                    title: targetKind.converterTitle,
-                    subtitle: message,
-                    systemImage: "checkmark.shield.fill",
-                    tint: .green
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: targetKind.converterTitle,
+                    detail: message,
+                    mediaKind: targetChoice,
+                    badges: ["Ready"],
+                    tone: .success
                 )
             )
         }
@@ -793,12 +789,12 @@ struct DiagnoseCurrentIssuesIntent: AppIntent {
         return .result(
             value: explained,
             dialog: IntentDialog(full: "\(explained)", supporting: isWarningOnly ? "Compatibility warning" : "Conversion issue"),
-            view: SiriConversionSnippetView(
-                title: targetKind.converterTitle,
-                subtitle: explained,
-                systemImage: isWarningOnly ? "exclamationmark.triangle.fill" : "xmark.octagon.fill",
-                tint: isWarningOnly ? .orange : .red,
-                badges: [badge]
+            snippetIntent: ConversionControlSnippetIntent(
+                headline: targetKind.converterTitle,
+                detail: explained,
+                mediaKind: targetChoice,
+                badges: [badge],
+                tone: isWarningOnly ? .warning : .error
             )
         )
     }
@@ -821,6 +817,14 @@ struct RevealOutputFolderIntent: AppIntent {
         description: "Optional media type (Video, Image, or Audio). Leave empty to use the active tab."
     )
     var mediaKind: MediaKindChoice?
+
+    init() {
+        self.mediaKind = nil
+    }
+
+    init(mediaKind: MediaKindChoice?) {
+        self.mediaKind = mediaKind
+    }
 
     static var parameterSummary: some ParameterSummary {
         Summary("Show \(\.$mediaKind) output folder in MyConverter")
@@ -907,6 +911,69 @@ struct RevealOutputFolderIntent: AppIntent {
                 subtitle: fallbackMessage,
                 systemImage: "folder",
                 tint: targetKind.liquidGlassTint
+            )
+        )
+    }
+}
+
+// MARK: - 10. On-Device Apple Intelligence Media Advisor (FoundationModels Tool Calling)
+
+struct AskMediaAssistantIntent: AppIntent {
+    static let title: LocalizedStringResource = "Ask MyConverter Assistant"
+    static let description = IntentDescription(
+        "Uses on-device Apple Intelligence with live queue inspection tools to answer questions about your loaded files, codecs, HDR/alpha traits, estimated output sizes, and recommended settings.",
+        categoryName: "Media Info",
+        searchKeywords: ["ask", "assistant", "ai", "apple intelligence", "codec", "hdr", "size", "recommend", "advice"],
+        resultValueName: "Assistant Answer"
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Question",
+        description: "What you want to ask about the loaded files or conversion settings.",
+        requestValueDialog: IntentDialog("What would you like to ask about your files in MyConverter?")
+    )
+    var question: String
+
+    @Parameter(
+        title: "Media Type",
+        description: "Optional media type focus (Video, Image, or Audio). Leave empty to use the active tab."
+    )
+    var mediaKind: MediaKindChoice?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Ask MyConverter \(\.$question)") {
+            \.$mediaKind
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        let answer = await SmartPresetAssistant.askMediaAssistant(
+            question: question,
+            preferredKind: mediaKind?.mediaKind
+        )
+        let resolvedKind: MediaKindChoice?
+        if let mediaKind {
+            resolvedKind = mediaKind
+        } else if let session = ActiveConverterSessionRegistry.shared.activeSession {
+            let kind = ActiveConverterSessionRegistry.shared.resolveTargetKind(
+                in: session.viewModel,
+                activeTab: session.entry.selectedTab
+            )
+            resolvedKind = MediaKindChoice(kind: kind)
+        } else {
+            resolvedKind = nil
+        }
+
+        return .result(
+            value: answer,
+            dialog: IntentDialog(full: "\(answer)", supporting: "MyConverter Assistant"),
+            snippetIntent: ConversionControlSnippetIntent(
+                headline: String(localized: "MyConverter Assistant"),
+                detail: answer,
+                mediaKind: resolvedKind,
+                badges: ["Apple Intelligence"]
             )
         )
     }

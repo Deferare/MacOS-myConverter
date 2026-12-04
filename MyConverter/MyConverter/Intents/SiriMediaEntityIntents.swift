@@ -184,6 +184,14 @@ struct OpenMediaTabIntent: AppIntent {
     )
     var mediaKind: MediaKindChoice
 
+    init() {
+        self.mediaKind = .video
+    }
+
+    init(mediaKind: MediaKindChoice) {
+        self.mediaKind = mediaKind
+    }
+
     static var parameterSummary: some ParameterSummary {
         Summary("Open \(\.$mediaKind) converter in MyConverter")
     }
@@ -194,5 +202,148 @@ struct OpenMediaTabIntent: AppIntent {
             ConverterTab(kind: mediaKind.mediaKind)
         )
         return .result()
+    }
+}
+
+// MARK: - 5. Open Specific Queued Media File (Spotlight & Onscreen Entity Deep-Link)
+
+struct OpenQueuedMediaFileIntent: OpenIntent {
+    static let title: LocalizedStringResource = "Open Queued Media File"
+    static let description = IntentDescription(
+        "Opens MyConverter directly to the converter tab containing the selected queued or converted media file.",
+        categoryName: "Navigation",
+        searchKeywords: ["open", "file", "queued", "spotlight", "video", "image", "audio"]
+    )
+
+    @Parameter(
+        title: "Queued File",
+        description: "The queued media file to open in MyConverter."
+    )
+    var target: QueuedMediaFileEntity
+
+    init() {}
+
+    init(target: QueuedMediaFileEntity) {
+        self.target = target
+    }
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Open \(\.$target) in MyConverter")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        ActiveConverterSessionRegistry.shared.requestTabSelection(
+            ConverterTab(kind: target.displayMediaKind.mediaKind)
+        )
+        return .result()
+    }
+}
+
+// MARK: - 6. Convert Specific Queued / Onscreen Entities with Natural-Language Request
+
+struct ConvertQueuedMediaFilesIntent: AppIntent {
+    static let title: LocalizedStringResource = "Convert Queued Media Files"
+    static let description = IntentDescription(
+        "Applies an optional natural-language conversion instruction to one or more queued or onscreen MyConverter files and starts converting them.",
+        categoryName: "In-App Control",
+        searchKeywords: ["convert", "queued", "onscreen", "this", "file", "mp4", "gif", "webp", "mp3"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Queued Files",
+        description: "One or more queued media files in MyConverter (including the file currently onscreen)."
+    )
+    var files: [QueuedMediaFileEntity]
+
+    @Parameter(
+        title: "Request",
+        description: "Optional natural-language instruction such as 'to MP4 only' or 'compress for Discord'. Leave empty to use current settings."
+    )
+    var request: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Convert \(\.$files) in MyConverter") {
+            \.$request
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
+        guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
+            let message = String(localized: "MyConverter is not currently open.")
+            return .result(
+                dialog: IntentDialog("\(message)"),
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: message,
+                    tone: .warning
+                )
+            )
+        }
+
+        guard let firstEntity = files.first else {
+            let message = String(localized: "No queued files were specified to convert.")
+            return .result(
+                dialog: IntentDialog("\(message)"),
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: message,
+                    tone: .warning
+                )
+            )
+        }
+
+        let viewModel = session.viewModel
+        let targetKind = firstEntity.displayMediaKind.mediaKind
+        let targetChoice = MediaKindChoice(kind: targetKind)
+        let desiredTab = ConverterTab(kind: targetKind)
+        if session.entry.selectedTab != desiredTab {
+            session.entry.selectTab(desiredTab)
+        }
+
+        if targetKind.isConversionBusy(in: viewModel) {
+            let message = String(localized: "A conversion is already running in \(targetKind.converterTitle).")
+            return .result(
+                dialog: IntentDialog("\(message)"),
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: targetKind.converterTitle,
+                    detail: message,
+                    mediaKind: targetChoice,
+                    tone: .warning
+                )
+            )
+        }
+
+        var badges: [String] = []
+        var summaryText = String(localized: "Started converting \(files.count) queued file(s).")
+        var shouldStart = true
+
+        if let trimmedRequest = request?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !trimmedRequest.isEmpty {
+            let applied = try await viewModel.applySmartPreset(prompt: trimmedRequest, for: targetKind)
+            badges = applied.appliedBadges
+            if applied.prefersStreamCopy && !badges.contains("Stream Copy") {
+                badges.append("Stream Copy")
+            }
+            summaryText = applied.summary
+            shouldStart = applied.shouldStartConversion
+        }
+
+        let screenState = targetKind.converterRenderState(in: viewModel).screenState
+        if shouldStart && screenState.canConvert {
+            session.entry.startConversion(targetKind)
+        }
+
+        return .result(
+            dialog: IntentDialog(full: "\(summaryText)", supporting: "Ready in \(targetKind.converterTitle)"),
+            snippetIntent: ConversionControlSnippetIntent(
+                headline: targetKind.converterTitle,
+                detail: summaryText,
+                mediaKind: targetChoice,
+                badges: badges
+            )
+        )
     }
 }

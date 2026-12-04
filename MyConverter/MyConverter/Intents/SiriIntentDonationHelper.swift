@@ -10,8 +10,10 @@ enum SiriIntentDonationHelper {
         in viewModel: ContentViewModel
     ) {
         let startIntent = StartCurrentConversionIntent()
+        let openTabIntent = OpenMediaTabIntent(mediaKind: MediaKindChoice(kind: kind))
         Task.detached(priority: .utility) {
-            try? await IntentDonationManager.shared.donate(intent: startIntent)
+            _ = try? await IntentDonationManager.shared.donate(intent: startIntent)
+            _ = try? await IntentDonationManager.shared.donate(intent: openTabIntent)
         }
 
         switch kind {
@@ -21,7 +23,7 @@ enum SiriIntentDonationHelper {
                 let intent = ConvertVideoIntent()
                 intent.outputFormat = formatChoice
                 Task.detached(priority: .utility) {
-                    try? await IntentDonationManager.shared.donate(intent: intent)
+                    _ = try? await IntentDonationManager.shared.donate(intent: intent)
                 }
             }
 
@@ -32,7 +34,7 @@ enum SiriIntentDonationHelper {
                 let intent = ConvertImageIntent()
                 intent.outputFormat = formatChoice
                 Task.detached(priority: .utility) {
-                    try? await IntentDonationManager.shared.donate(intent: intent)
+                    _ = try? await IntentDonationManager.shared.donate(intent: intent)
                 }
             }
 
@@ -42,7 +44,7 @@ enum SiriIntentDonationHelper {
                 let intent = ExtractAudioIntent()
                 intent.outputFormat = formatChoice
                 Task.detached(priority: .utility) {
-                    try? await IntentDonationManager.shared.donate(intent: intent)
+                    _ = try? await IntentDonationManager.shared.donate(intent: intent)
                 }
             }
         }

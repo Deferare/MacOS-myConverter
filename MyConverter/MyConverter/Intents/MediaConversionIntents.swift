@@ -497,5 +497,32 @@ nonisolated struct MyConverterShortcuts: AppShortcutsProvider {
             shortTitle: "Conversion Status",
             systemImageName: "gauge.with.dots.needle.33percent"
         )
+        AppShortcut(
+            intent: CompressVideoToTargetSizeIntent(),
+            phrases: [
+                "Compress a video with \(.applicationName)",
+                "Shrink video size in \(.applicationName)"
+            ],
+            shortTitle: "Compress Video",
+            systemImageName: "arrow.down.right.and.arrow.up.left"
+        )
+        AppShortcut(
+            intent: EstimateCurrentOutputSizeIntent(),
+            phrases: [
+                "Estimate output size in \(.applicationName)",
+                "Check estimated size in \(.applicationName)"
+            ],
+            shortTitle: "Estimate Size",
+            systemImageName: "chart.bar"
+        )
+        AppShortcut(
+            intent: DiagnoseCurrentIssuesIntent(),
+            phrases: [
+                "Diagnose conversion issues in \(.applicationName)",
+                "Check conversion problems in \(.applicationName)"
+            ],
+            shortTitle: "Diagnose Issues",
+            systemImageName: "stethoscope"
+        )
     }
 }

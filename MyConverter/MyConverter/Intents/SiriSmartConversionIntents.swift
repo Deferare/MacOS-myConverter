@@ -478,15 +478,14 @@ struct ControlCurrentConversionIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
             let message = String(localized: "MyConverter doesn't have an open window right now. Open the app or pass files directly to Smart Convert Media.")
             return .result(
                 dialog: IntentDialog(full: "\(message)", supporting: "MyConverter isn't open."),
-                view: SiriConversionSnippetView(
-                    title: String(localized: "MyConverter"),
-                    subtitle: message,
-                    systemImage: "sparkles"
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: message
                 )
             )
         }
@@ -496,18 +495,17 @@ struct ControlCurrentConversionIntent: AppIntent {
             in: viewModel,
             activeTab: session.entry.selectedTab
         )
+        let targetChoice = MediaKindChoice(kind: targetKind)
 
         if targetKind.isConversionBusy(in: viewModel) {
             let message = String(localized: "A conversion is already running. Cancel it or wait for it to finish first.")
-            let snapshot = targetKind.mediaStateSnapshot(in: viewModel)
             return .result(
                 dialog: IntentDialog(full: "\(message)", supporting: "Conversion in progress."),
-                view: SiriConversionSnippetView(
-                    title: targetKind.converterTitle,
-                    subtitle: message,
-                    systemImage: targetKind.sidebarSystemImage,
-                    tint: targetKind.liquidGlassTint,
-                    progress: snapshot.displayedProgress
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: targetKind.converterTitle,
+                    detail: message,
+                    mediaKind: targetChoice,
+                    tone: .warning
                 )
             )
         }
@@ -531,22 +529,20 @@ struct ControlCurrentConversionIntent: AppIntent {
                     let full = String(localized: "\(audioResult.summary) Started extracting audio from \(queuedVideos.count) file(s).")
                     return .result(
                         dialog: IntentDialog(full: "\(full)", supporting: "Extracting audio…"),
-                        view: SiriConversionSnippetView(
-                            title: String(localized: "Extracting Audio"),
-                            subtitle: audioResult.summary,
-                            systemImage: "waveform",
-                            tint: ContentViewModel.MediaKind.audio.liquidGlassTint,
+                        snippetIntent: ConversionControlSnippetIntent(
+                            headline: String(localized: "Extracting Audio"),
+                            detail: audioResult.summary,
+                            mediaKind: .audio,
                             badges: badges
                         )
                     )
                 }
                 return .result(
                     dialog: IntentDialog(full: "\(audioResult.summary)", supporting: "Audio settings updated."),
-                    view: SiriConversionSnippetView(
-                        title: String(localized: "Audio Settings Updated"),
-                        subtitle: audioResult.summary,
-                        systemImage: "waveform",
-                        tint: ContentViewModel.MediaKind.audio.liquidGlassTint,
+                    snippetIntent: ConversionControlSnippetIntent(
+                        headline: String(localized: "Audio Settings Updated"),
+                        detail: audioResult.summary,
+                        mediaKind: .audio,
                         badges: badges
                     )
                 )
@@ -566,11 +562,10 @@ struct ControlCurrentConversionIntent: AppIntent {
                 let full = String(localized: "\(result.summary) Started converting \(fileCount) file(s).")
                 return .result(
                     dialog: IntentDialog(full: "\(full)", supporting: "Converting \(fileCount) file(s)…"),
-                    view: SiriConversionSnippetView(
-                        title: targetKind.converterTitle,
-                        subtitle: result.summary,
-                        systemImage: targetKind.sidebarSystemImage,
-                        tint: targetKind.liquidGlassTint,
+                    snippetIntent: ConversionControlSnippetIntent(
+                        headline: targetKind.converterTitle,
+                        detail: result.summary,
+                        mediaKind: targetChoice,
                         badges: badges
                     )
                 )
@@ -579,11 +574,10 @@ struct ControlCurrentConversionIntent: AppIntent {
 
         return .result(
             dialog: IntentDialog(full: "\(result.summary)", supporting: "Settings updated."),
-            view: SiriConversionSnippetView(
-                title: targetKind.converterTitle,
-                subtitle: result.summary,
-                systemImage: targetKind.sidebarSystemImage,
-                tint: targetKind.liquidGlassTint,
+            snippetIntent: ConversionControlSnippetIntent(
+                headline: targetKind.converterTitle,
+                detail: result.summary,
+                mediaKind: targetChoice,
                 badges: badges
             )
         )
@@ -606,15 +600,14 @@ struct StartCurrentConversionIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
             let message = String(localized: "MyConverter is not currently open.")
             return .result(
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: String(localized: "MyConverter"),
-                    subtitle: message,
-                    systemImage: "play.fill"
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: message
                 )
             )
         }
@@ -624,18 +617,17 @@ struct StartCurrentConversionIntent: AppIntent {
             in: viewModel,
             activeTab: session.entry.selectedTab
         )
+        let targetChoice = MediaKindChoice(kind: targetKind)
         let snapshot = targetKind.mediaStateSnapshot(in: viewModel)
 
         if snapshot.isConverting {
             let message = String(localized: "Conversion is already in progress.")
             return .result(
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: targetKind.converterTitle,
-                    subtitle: message,
-                    systemImage: targetKind.sidebarSystemImage,
-                    tint: targetKind.liquidGlassTint,
-                    progress: snapshot.displayedProgress
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: targetKind.converterTitle,
+                    detail: message,
+                    mediaKind: targetChoice
                 )
             )
         }
@@ -643,11 +635,10 @@ struct StartCurrentConversionIntent: AppIntent {
             let message = String(localized: "There are no files loaded in MyConverter yet.")
             return .result(
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: targetKind.converterTitle,
-                    subtitle: message,
-                    systemImage: targetKind.sidebarSystemImage,
-                    tint: targetKind.liquidGlassTint
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: targetKind.converterTitle,
+                    detail: message,
+                    mediaKind: targetChoice
                 )
             )
         }
@@ -657,11 +648,10 @@ struct StartCurrentConversionIntent: AppIntent {
         let message = String(localized: "Started converting \(snapshot.selectedFileCount) file(s).")
         return .result(
             dialog: IntentDialog(full: "\(message)", supporting: "Converting \(snapshot.selectedFileCount) file(s)…"),
-            view: SiriConversionSnippetView(
-                title: targetKind.converterTitle,
-                subtitle: message,
-                systemImage: targetKind.sidebarSystemImage,
-                tint: targetKind.liquidGlassTint,
+            snippetIntent: ConversionControlSnippetIntent(
+                headline: targetKind.converterTitle,
+                detail: message,
+                mediaKind: targetChoice,
                 badges: formatLabel.map { [$0] } ?? []
             )
         )
@@ -703,15 +693,14 @@ struct ControlActiveConversionLifecycleIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
             let message = String(localized: "MyConverter is not currently open.")
             return .result(
                 dialog: IntentDialog("\(message)"),
-                view: SiriConversionSnippetView(
-                    title: String(localized: "MyConverter"),
-                    subtitle: message,
-                    systemImage: "gauge.with.dots.needle.33percent"
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: message
                 )
             )
         }
@@ -721,6 +710,7 @@ struct ControlActiveConversionLifecycleIntent: AppIntent {
             in: viewModel,
             activeTab: session.entry.selectedTab
         )
+        let targetChoice = MediaKindChoice(kind: targetKind)
         let snapshot = targetKind.mediaStateSnapshot(in: viewModel)
 
         switch action {
@@ -729,12 +719,10 @@ struct ControlActiveConversionLifecycleIntent: AppIntent {
                 let message = String(localized: "Conversion is already in progress.")
                 return .result(
                     dialog: IntentDialog("\(message)"),
-                    view: SiriConversionSnippetView(
-                        title: targetKind.converterTitle,
-                        subtitle: message,
-                        systemImage: targetKind.sidebarSystemImage,
-                        tint: targetKind.liquidGlassTint,
-                        progress: snapshot.displayedProgress
+                    snippetIntent: ConversionControlSnippetIntent(
+                        headline: targetKind.converterTitle,
+                        detail: message,
+                        mediaKind: targetChoice
                     )
                 )
             }
@@ -742,11 +730,10 @@ struct ControlActiveConversionLifecycleIntent: AppIntent {
                 let message = String(localized: "There are no files loaded in MyConverter yet.")
                 return .result(
                     dialog: IntentDialog("\(message)"),
-                    view: SiriConversionSnippetView(
-                        title: targetKind.converterTitle,
-                        subtitle: message,
-                        systemImage: targetKind.sidebarSystemImage,
-                        tint: targetKind.liquidGlassTint
+                    snippetIntent: ConversionControlSnippetIntent(
+                        headline: targetKind.converterTitle,
+                        detail: message,
+                        mediaKind: targetChoice
                     )
                 )
             }
@@ -754,11 +741,10 @@ struct ControlActiveConversionLifecycleIntent: AppIntent {
             let message = String(localized: "Started converting \(snapshot.selectedFileCount) file(s).")
             return .result(
                 dialog: IntentDialog(full: "\(message)", supporting: "Converting…"),
-                view: SiriConversionSnippetView(
-                    title: targetKind.converterTitle,
-                    subtitle: message,
-                    systemImage: targetKind.sidebarSystemImage,
-                    tint: targetKind.liquidGlassTint
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: targetKind.converterTitle,
+                    detail: message,
+                    mediaKind: targetChoice
                 )
             )
 
@@ -768,21 +754,21 @@ struct ControlActiveConversionLifecycleIntent: AppIntent {
                 let message = String(localized: "Cancelled the active conversion.")
                 return .result(
                     dialog: IntentDialog("\(message)"),
-                    view: SiriConversionSnippetView(
-                        title: kind.converterTitle,
-                        subtitle: message,
-                        systemImage: "xmark.circle.fill",
-                        tint: .orange
+                    snippetIntent: ConversionControlSnippetIntent(
+                        headline: kind.converterTitle,
+                        detail: message,
+                        mediaKind: MediaKindChoice(kind: kind),
+                        tone: .warning
                     )
                 )
             }
             let idleMessage = String(localized: "There is no active conversion to cancel.")
             return .result(
                 dialog: IntentDialog("\(idleMessage)"),
-                view: SiriConversionSnippetView(
-                    title: String(localized: "MyConverter"),
-                    subtitle: idleMessage,
-                    systemImage: "checkmark.circle"
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: idleMessage,
+                    mediaKind: targetChoice
                 )
             )
 
@@ -795,12 +781,10 @@ struct ControlActiveConversionLifecycleIntent: AppIntent {
                     : String(localized: "Conversion is \(percent)% complete.")
                 return .result(
                     dialog: IntentDialog(full: "\(detail)", supporting: "\(percent)% complete"),
-                    view: SiriConversionSnippetView(
-                        title: kind.converterTitle,
-                        subtitle: detail,
-                        systemImage: kind.sidebarSystemImage,
-                        tint: kind.liquidGlassTint,
-                        progress: kindSnapshot.displayedProgress
+                    snippetIntent: ConversionControlSnippetIntent(
+                        headline: kind.converterTitle,
+                        detail: detail,
+                        mediaKind: MediaKindChoice(kind: kind)
                     )
                 )
             }
@@ -808,21 +792,20 @@ struct ControlActiveConversionLifecycleIntent: AppIntent {
                 let message = String(localized: "\(snapshot.selectedFileCount) file(s) are queued and ready to convert.")
                 return .result(
                     dialog: IntentDialog("\(message)"),
-                    view: SiriConversionSnippetView(
-                        title: targetKind.converterTitle,
-                        subtitle: message,
-                        systemImage: targetKind.sidebarSystemImage,
-                        tint: targetKind.liquidGlassTint
+                    snippetIntent: ConversionControlSnippetIntent(
+                        headline: targetKind.converterTitle,
+                        detail: message,
+                        mediaKind: targetChoice
                     )
                 )
             }
             let idle = String(localized: "MyConverter is idle with no files queued.")
             return .result(
                 dialog: IntentDialog("\(idle)"),
-                view: SiriConversionSnippetView(
-                    title: String(localized: "MyConverter"),
-                    subtitle: idle,
-                    systemImage: "sparkles"
+                snippetIntent: ConversionControlSnippetIntent(
+                    headline: String(localized: "MyConverter"),
+                    detail: idle,
+                    mediaKind: targetChoice
                 )
             )
         }

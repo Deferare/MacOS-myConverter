@@ -14,6 +14,26 @@ enum SmartPresetAssistant {
 
     nonisolated static let unchangedToken = "Unchanged"
 
+    #if canImport(FoundationModels)
+    @MainActor
+    private static var warmupSession: LanguageModelSession?
+    #endif
+
+    /// Opportunistically prewarms the on-device Apple Intelligence model so Siri and smart
+    /// conversion requests have lower first-token latency.
+    @MainActor
+    static func prewarmIfAvailable() {
+        #if canImport(FoundationModels)
+        guard availability == .available else { return }
+        if warmupSession == nil {
+            warmupSession = LanguageModelSession(
+                instructions: "You are a precision media conversion assistant for MyConverter."
+            )
+        }
+        warmupSession?.prewarm()
+        #endif
+    }
+
     struct VideoSuggestion: Equatable, Sendable {
         let formatExtension: String?
         let encoderPreference: String?
@@ -129,7 +149,8 @@ enum SmartPresetAssistant {
 
             if let response = try? await LanguageModelSession(instructions: instructions).respond(
                 to: trimmed,
-                generating: GenerableVideoSuggestion.self
+                generating: GenerableVideoSuggestion.self,
+                options: GenerationOptions(samplingMode: .greedy)
             ) {
                 let c = response.content
                 return VideoSuggestion(
@@ -185,7 +206,8 @@ enum SmartPresetAssistant {
 
             if let response = try? await LanguageModelSession(instructions: instructions).respond(
                 to: trimmed,
-                generating: GenerableImageSuggestion.self
+                generating: GenerableImageSuggestion.self,
+                options: GenerationOptions(samplingMode: .greedy)
             ) {
                 let c = response.content
                 return ImageSuggestion(
@@ -235,7 +257,8 @@ enum SmartPresetAssistant {
 
             if let response = try? await LanguageModelSession(instructions: instructions).respond(
                 to: trimmed,
-                generating: GenerableAudioSuggestion.self
+                generating: GenerableAudioSuggestion.self,
+                options: GenerationOptions(samplingMode: .greedy)
             ) {
                 let c = response.content
                 return AudioSuggestion(
@@ -254,6 +277,50 @@ enum SmartPresetAssistant {
         return fallbackAudioSuggestion(for: trimmed, availableExtensions: availableExtensions)
     }
 
+    /// Uses on-device Apple Intelligence (when available) with live FoundationModels Tools
+    /// to answer natural-language questions about queued files, codecs, size estimates,
+    /// and compatibility warnings in the open MyConverter session.
+    nonisolated static func askMediaAssistant(
+        question: String,
+        preferredKind: ContentViewModel.MediaKind? = nil
+    ) async -> String {
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return String(localized: "Ask a question about your queued files, formats, or conversion settings.")
+        }
+
+        #if canImport(FoundationModels)
+        if availability == .available {
+            let tools: [any Tool] = [
+                InspectActiveQueueTool(),
+                EstimateActiveQueueSizeTool(),
+                ReadActiveIssuesTool()
+            ]
+            let kindHint = preferredKind.map { "Preferred active tab: \($0.rawValue)." } ?? ""
+            let instructions = """
+            You are an expert on-device media conversion advisor inside MyConverter on macOS and iPadOS.
+            Use the available tools to inspect the live queue, read real file codecs/HDR/alpha/duration metadata,
+            estimate output file size, or check active compatibility warnings before answering.
+            Respond in 1-3 crisp, helpful sentences in the SAME language as the user's question.
+            Never fabricate file names, codecs, or sizes that were not returned by tools.
+            \(kindHint)
+            """
+            let session = LanguageModelSession(tools: tools, instructions: instructions)
+            if let response = try? await session.respond(
+                to: trimmed,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty {
+                    return text
+                }
+            }
+        }
+        #endif
+
+        return await deterministicSessionSummary(preferredKind: preferredKind)
+    }
+
     /// Uses on-device Apple Intelligence (when available) to turn technical FFmpeg/AVFoundation
     /// compatibility warnings or errors into a friendly 1-2 sentence explanation and fix suggestion.
     nonisolated static func explainConversionIssue(
@@ -266,14 +333,19 @@ enum SmartPresetAssistant {
 
         #if canImport(FoundationModels)
         if availability == .available {
+            let tools: [any Tool] = [InspectActiveQueueTool()]
             let instructions = """
             You are a helpful troubleshooting assistant for a native Apple media converter app.
             Explain the given media conversion error or compatibility warning in 1-2 concise, friendly sentences
-            and suggest the single clearest setting change to fix it.
+            and suggest the single clearest setting change to fix it. You may call inspectActiveQueue if needed.
             Respond in the SAME language as the error message if clear, otherwise match the user's locale.
             Current app state: \(mediaKindLabel) — \(currentSettingsContext)
             """
-            if let response = try? await LanguageModelSession(instructions: instructions).respond(to: trimmed) {
+            let session = LanguageModelSession(tools: tools, instructions: instructions)
+            if let response = try? await session.respond(
+                to: trimmed,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
                 let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !text.isEmpty {
                     return text
@@ -283,6 +355,33 @@ enum SmartPresetAssistant {
         #endif
 
         return trimmed
+    }
+
+    private nonisolated static func deterministicSessionSummary(
+        preferredKind: ContentViewModel.MediaKind?
+    ) async -> String {
+        await MainActor.run {
+            guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
+                return String(localized: "MyConverter is not currently open.")
+            }
+            let viewModel = session.viewModel
+            let kind = preferredKind
+                ?? ActiveConverterSessionRegistry.shared.resolveTargetKind(
+                    in: viewModel,
+                    activeTab: session.entry.selectedTab
+                )
+            let snapshot = kind.mediaStateSnapshot(in: viewModel)
+            if let issue = kind.conversionErrorMessage(in: viewModel)
+                ?? kind.compatibilityErrorMessage(in: viewModel)
+                ?? kind.compatibilityWarningMessage(in: viewModel),
+               !issue.isEmpty {
+                return issue
+            }
+            if snapshot.selectedFileCount == 0 {
+                return String(localized: "No files are currently loaded in \(kind.converterTitle).")
+            }
+            return String(localized: "\(snapshot.selectedFileCount) file(s) are queued in \(kind.converterTitle) and ready to convert.")
+        }
     }
 
     // MARK: - Normalization & Deterministic Fallback
@@ -544,7 +643,186 @@ enum SmartPresetAssistant {
     }
 }
 
+// MARK: - On-Device FoundationModels Tools (Live Session Introspection)
+
 #if canImport(FoundationModels)
+private struct InspectActiveQueueTool: Tool {
+    let name = "inspectActiveQueue"
+    let description = "Inspects the files, codecs, resolutions, HDR/alpha traits, and current target settings loaded in the open MyConverter window."
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Optional media type to inspect: video, image, audio, or all.", .anyOf(["all", "video", "image", "audio"]))
+        var mediaKind: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let requestedKind: ContentViewModel.MediaKind? = switch arguments.mediaKind.lowercased() {
+        case "video": .video
+        case "image": .image
+        case "audio": .audio
+        default: nil
+        }
+
+        let snapshotInfo: (urlsByKind: [(ContentViewModel.MediaKind, [URL], String)], isOpen: Bool) = await MainActor.run {
+            guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
+                return ([], false)
+            }
+            let viewModel = session.viewModel
+            let kinds = requestedKind.map { [$0] } ?? ContentViewModel.MediaKind.allCases
+            var rows: [(ContentViewModel.MediaKind, [URL], String)] = []
+            for kind in kinds {
+                let urls = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+                let settingsLine: String
+                switch kind {
+                case .video:
+                    let opts = viewModel.videoOptionsState
+                    settingsLine = "target=\(opts.selectedOutputFormat.displayName), encoder=\(opts.selectedVideoEncoder.rawValue), resolution=\(opts.selectedResolution.rawValue), fps=\(opts.selectedFrameRate.rawValue), quality=\(opts.selectedVideoQuality.rawValue)"
+                case .image:
+                    let opts = viewModel.imageOptionsState
+                    settingsLine = "target=\(opts.selectedOutputFormat.displayName), resolution=\(opts.selectedResolution.rawValue), quality=\(opts.selectedQuality.rawValue)"
+                case .audio:
+                    let opts = viewModel.audioOptionsState
+                    settingsLine = "target=\(opts.selectedOutputFormat.displayName), encoder=\(opts.selectedOutputEncoder.rawValue), mode=\(opts.selectedOutputMode.rawValue), bitrate=\(opts.selectedOutputBitRate.rawValue)"
+                }
+                rows.append((kind, urls, settingsLine))
+            }
+            return (rows, true)
+        }
+
+        guard snapshotInfo.isOpen else {
+            return "MyConverter is not currently open."
+        }
+
+        var lines: [String] = []
+        for (kind, urls, settingsLine) in snapshotInfo.urlsByKind {
+            if urls.isEmpty {
+                lines.append("\(kind.rawValue.uppercased()): 0 files (\(settingsLine))")
+                continue
+            }
+            lines.append("\(kind.rawValue.uppercased()): \(urls.count) file(s) (\(settingsLine))")
+            for url in urls.prefix(5) {
+                let meta = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+                var parts = [url.lastPathComponent]
+                if let dims = meta.dimensionsText { parts.append(dims) }
+                if let fps = meta.nominalFrameRate, fps > 0 { parts.append("\(Int(fps.rounded()))fps") }
+                if let vc = meta.videoCodec { parts.append(vc.uppercased()) }
+                if meta.videoIsHDR == true { parts.append("HDR") }
+                if meta.videoIsTenBit == true { parts.append("10-bit") }
+                if meta.imageHasAlpha == true || meta.videoHasAlpha == true { parts.append("Alpha") }
+                if let ac = meta.audioCodec { parts.append("audio:\(ac.uppercased())") }
+                if let dur = meta.durationText { parts.append(dur) }
+                if let bytes = meta.sizeBytes, bytes > 0 {
+                    parts.append(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                }
+                lines.append("  - " + parts.joined(separator: ", "))
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+private struct EstimateActiveQueueSizeTool: Tool {
+    let name = "estimateActiveQueueSize"
+    let description = "Estimates the total source size and projected converted output size for the active queue in MyConverter."
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Media type to estimate: active, video, image, or audio.", .anyOf(["active", "video", "image", "audio"]))
+        var mediaKind: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let work: (urls: [URL], config: OutputSizeEstimator.RowEstimateConfig, kindLabel: String)? = await MainActor.run {
+            guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
+                return nil
+            }
+            let viewModel = session.viewModel
+            let kind: ContentViewModel.MediaKind = switch arguments.mediaKind.lowercased() {
+            case "video": .video
+            case "image": .image
+            case "audio": .audio
+            default:
+                ActiveConverterSessionRegistry.shared.resolveTargetKind(
+                    in: viewModel,
+                    activeTab: session.entry.selectedTab
+                )
+            }
+            let urls = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+            let config = kind.rowEstimateConfig(in: viewModel)
+            return (urls, config, kind.rawValue)
+        }
+
+        guard let work else { return "MyConverter is not currently open." }
+        guard !work.urls.isEmpty else { return "No files are queued in \(work.kindLabel)." }
+
+        var totalSource: Int64 = 0
+        var totalEstimated: Int64 = 0
+        for url in work.urls {
+            let meta = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            if let src = meta.sizeBytes, src > 0 { totalSource += src }
+            if let est = OutputSizeEstimator.estimateSingleFileBytes(
+                url: url,
+                metadata: meta,
+                config: work.config
+            ), est > 0 {
+                totalEstimated += est
+            }
+        }
+        guard totalEstimated > 0 else {
+            return "Unable to estimate output size for the \(work.urls.count) \(work.kindLabel) file(s)."
+        }
+        let estStr = FileRowMetadataFormatter.formatByteCount(totalEstimated)
+        if totalSource > 0 {
+            let srcStr = FileRowMetadataFormatter.formatByteCount(totalSource)
+            let delta = Int(((Double(totalEstimated - totalSource) / Double(totalSource)) * 100).rounded())
+            return "\(work.urls.count) \(work.kindLabel) file(s): source \(srcStr) -> estimated ~\(estStr) (\(delta)% change)."
+        }
+        return "\(work.urls.count) \(work.kindLabel) file(s): estimated output ~\(estStr)."
+    }
+}
+
+private struct ReadActiveIssuesTool: Tool {
+    let name = "readActiveIssues"
+    let description = "Reads any active conversion errors or compatibility warnings in the open MyConverter window."
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Media type to check: active, video, image, or audio.", .anyOf(["active", "video", "image", "audio"]))
+        var mediaKind: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        await MainActor.run {
+            guard let session = ActiveConverterSessionRegistry.shared.activeSession else {
+                return "MyConverter is not currently open."
+            }
+            let viewModel = session.viewModel
+            let kind: ContentViewModel.MediaKind = switch arguments.mediaKind.lowercased() {
+            case "video": .video
+            case "image": .image
+            case "audio": .audio
+            default:
+                ActiveConverterSessionRegistry.shared.resolveTargetKind(
+                    in: viewModel,
+                    activeTab: session.entry.selectedTab
+                )
+            }
+            var messages: [String] = []
+            if let err = kind.conversionErrorMessage(in: viewModel), !err.isEmpty {
+                messages.append("Conversion Error: \(err)")
+            }
+            if let compatErr = kind.compatibilityErrorMessage(in: viewModel), !compatErr.isEmpty {
+                messages.append("Compatibility Error: \(compatErr)")
+            }
+            if let warn = kind.compatibilityWarningMessage(in: viewModel), !warn.isEmpty {
+                messages.append("Compatibility Warning: \(warn)")
+            }
+            return messages.isEmpty ? "No active errors or warnings for \(kind.rawValue)." : messages.joined(separator: "\n")
+        }
+    }
+}
+
 @Generable(description: "Structured video conversion plan parsed from a user's natural-language request.")
 private struct GenerableVideoSuggestion {
     @Guide(description: "Lowercase output container extension (e.g. mp4, mov, mkv, webm, gif), or nil if unchanged.")

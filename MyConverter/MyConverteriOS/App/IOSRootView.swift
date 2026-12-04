@@ -116,6 +116,7 @@ struct IOSRootView: View {
                     kind.cancelConversion(in: viewModel)
                 }
             )
+            SmartPresetAssistant.prewarmIfAvailable()
         }
         .onDisappear {
             ActiveConverterSessionRegistry.shared.unregister(viewModel: viewModel)

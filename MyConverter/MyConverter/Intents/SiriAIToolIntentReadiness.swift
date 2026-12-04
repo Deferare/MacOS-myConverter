@@ -80,4 +80,13 @@ extension ExtractVideoFrameIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension SetOutputFolderIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension OpenQueuedMediaFileIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ConvertQueuedMediaFilesIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension AskMediaAssistantIntent: ToolIntent {}
 #endif

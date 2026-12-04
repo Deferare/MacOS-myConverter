@@ -1,863 +1,1073 @@
 {
-  "sourceLanguage" : "en",
-  "strings" : {
-    "Check conversion status in ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konvertierungsstatus in ${applicationName} prüfen"
+  "sourceLanguage": "en",
+  "strings": {
+    "Check conversion status in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konvertierungsstatus in ${applicationName} prüfen"
           }
         },
-        "en" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
               "Check conversion status in ${applicationName}",
               "Control conversion in ${applicationName}",
               "${action} in ${applicationName}"
             ]
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobar estado de conversión en ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobar estado de conversión en ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifier l’état de conversion dans ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier l’état de conversion dans ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Controlla stato conversione in ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla stato conversione in ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}の変換状況を確認"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}の変換状況を確認"
           }
         },
-        "ko" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
               "${applicationName} 변환 상태 확인",
               "${applicationName} 변환 제어",
               "${applicationName}에서 ${action}"
             ]
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verificar status de conversão no ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar status de conversão no ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看 ${applicationName} 转换状态"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 ${applicationName} 转换状态"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看 ${applicationName} 轉換狀態"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 ${applicationName} 轉換狀態"
           }
         }
       }
     },
-    "Configure conversion in ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konvertierung in ${applicationName} konfigurieren"
+    "Compress a video with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video mit ${applicationName} komprimieren"
           }
         },
-        "en" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Compress a video with ${applicationName}",
+              "Shrink video size in ${applicationName}"
+            ]
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprimir un video con ${applicationName}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compresser une vidéo avec ${applicationName}"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprimi un video con ${applicationName}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で動画を圧縮"
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}로 동영상 용량 줄이기",
+              "${applicationName}에서 비디오 압축"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprimir um vídeo com ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 压缩视频"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 壓縮影片"
+          }
+        }
+      }
+    },
+    "Configure conversion in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konvertierung in ${applicationName} konfigurieren"
+          }
+        },
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
               "Configure conversion in ${applicationName}",
               "Convert current files in ${applicationName}"
             ]
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurar conversión en ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar conversión en ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurer la conversion dans ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurer la conversion dans ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configura conversione in ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura conversione in ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}で変換を設定"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で変換を設定"
           }
         },
-        "ko" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
               "${applicationName}에서 변환 설정",
               "${applicationName}에서 현재 파일 변환"
             ]
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurar conversão no ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar conversão no ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中配置转换"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中配置转换"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中設定轉換"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中設定轉換"
           }
         }
       }
     },
-    "Convert a video to ${outputFormat} with ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video mit ${applicationName} in ${outputFormat} konvertieren"
+    "Convert a video to ${outputFormat} with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video mit ${applicationName} in ${outputFormat} konvertieren"
           }
         },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convert a video to ${outputFormat} with ${applicationName}"
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convert a video to ${outputFormat} with ${applicationName}"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir un video a ${outputFormat} con ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir un video a ${outputFormat} con ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir une vidéo en ${outputFormat} avec ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir une vidéo en ${outputFormat} avec ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converti un video in ${outputFormat} con ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converti un video in ${outputFormat} con ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}でビデオを${outputFormat}に変換"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}でビデオを${outputFormat}に変換"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}로 비디오를 ${outputFormat}로 변환"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}로 비디오를 ${outputFormat}로 변환"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converter um vídeo para ${outputFormat} com ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converter um vídeo para ${outputFormat} com ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 ${applicationName} 将视频转换为 ${outputFormat}"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 将视频转换为 ${outputFormat}"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 ${applicationName} 將影片轉換為 ${outputFormat}"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 將影片轉換為 ${outputFormat}"
           }
         }
       }
     },
-    "Convert a video with ${applicationName}" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Video mit ${applicationName} konvertieren"
+    "Convert a video with ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Video mit ${applicationName} konvertieren"
           }
         },
-        "en" : {
-          "stringSet" : {
-            "state" : "new",
-            "values" : [
+        "en": {
+          "stringSet": {
+            "state": "new",
+            "values": [
               "Convert a video with ${applicationName}",
               "Convert video in ${applicationName}",
               "Convert a video to ${outputFormat} with ${applicationName}"
             ]
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Convertir un video con ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Convertir un video con ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Convertir une vidéo avec ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Convertir une vidéo avec ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Converti un video con ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Converti un video con ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "${applicationName}でビデオを変換"
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "${applicationName}でビデオを変換"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "${applicationName}로 비디오 변환"
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "${applicationName}로 비디오 변환"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Converter um vídeo com ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Converter um vídeo com ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "用 ${applicationName} 转换视频"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "用 ${applicationName} 转换视频"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "用 ${applicationName} 轉換影片"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "用 ${applicationName} 轉換影片"
           }
         }
       }
     },
-    "Convert an image to ${outputFormat} with ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bild mit ${applicationName} in ${outputFormat} konvertieren"
+    "Convert an image to ${outputFormat} with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild mit ${applicationName} in ${outputFormat} konvertieren"
           }
         },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convert an image to ${outputFormat} with ${applicationName}"
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convert an image to ${outputFormat} with ${applicationName}"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir una imagen a ${outputFormat} con ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir una imagen a ${outputFormat} con ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir une image en ${outputFormat} avec ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir une image en ${outputFormat} avec ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converti un’immagine in ${outputFormat} con ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converti un’immagine in ${outputFormat} con ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}で画像を${outputFormat}に変換"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で画像を${outputFormat}に変換"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}로 이미지를 ${outputFormat}로 변환"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}로 이미지를 ${outputFormat}로 변환"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converter uma imagem para ${outputFormat} com ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converter uma imagem para ${outputFormat} com ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 ${applicationName} 将图像转换为 ${outputFormat}"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 将图像转换为 ${outputFormat}"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 ${applicationName} 將圖片轉換為 ${outputFormat}"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 將圖片轉換為 ${outputFormat}"
           }
         }
       }
     },
-    "Convert an image with ${applicationName}" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Bild mit ${applicationName} konvertieren"
+    "Convert an image with ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bild mit ${applicationName} konvertieren"
           }
         },
-        "en" : {
-          "stringSet" : {
-            "state" : "new",
-            "values" : [
+        "en": {
+          "stringSet": {
+            "state": "new",
+            "values": [
               "Convert an image with ${applicationName}",
               "Convert image in ${applicationName}",
               "Convert an image to ${outputFormat} with ${applicationName}"
             ]
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Convertir una imagen con ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Convertir una imagen con ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Convertir une image avec ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Convertir une image avec ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Converti un’immagine con ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Converti un’immagine con ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "${applicationName}で画像を変換"
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "${applicationName}で画像を変換"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "${applicationName}로 이미지 변환"
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "${applicationName}로 이미지 변환"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Converter uma imagem com ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Converter uma imagem com ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "用 ${applicationName} 转换图像"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "用 ${applicationName} 转换图像"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "用 ${applicationName} 轉換圖片"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "用 ${applicationName} 轉換圖片"
           }
         }
       }
     },
-    "Convert audio in ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio in ${applicationName} konvertieren"
+    "Convert audio in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio in ${applicationName} konvertieren"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir audio en ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir audio en ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir l’audio dans ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir l’audio dans ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converti audio in ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converti audio in ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}で音声を変換"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で音声を変換"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}에서 오디오 변환"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}에서 오디오 변환"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converter áudio no ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converter áudio no ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中转换音频"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中转换音频"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中轉換音訊"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中轉換音訊"
           }
         }
       }
     },
-    "Convert image in ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bild in ${applicationName} konvertieren"
+    "Convert image in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild in ${applicationName} konvertieren"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir imagen en ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir imagen en ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir une image dans ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir une image dans ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converti immagine in ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converti immagine in ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}で写真を変換"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で写真を変換"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}에서 사진 변환"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}에서 사진 변환"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converter imagem no ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converter imagem no ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中转换图片"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中转换图片"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中轉換照片"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中轉換照片"
           }
         }
       }
     },
-    "Convert video in ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video in ${applicationName} konvertieren"
+    "Convert video in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video in ${applicationName} konvertieren"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir video en ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir video en ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir une vidéo dans ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir une vidéo dans ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converti video in ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converti video in ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}で動画を変換"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で動画を変換"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}에서 동영상 변환"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}에서 동영상 변환"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converter vídeo no ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converter vídeo no ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中转换视频"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中转换视频"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中轉換影片"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中轉換影片"
           }
         }
       }
     },
-    "Extract ${outputFormat} audio with ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${outputFormat}-Audio mit ${applicationName} extrahieren"
+    "Diagnose conversion issues in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konvertierungsprobleme in ${applicationName} diagnostizieren"
           }
         },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extract ${outputFormat} audio with ${applicationName}"
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Diagnose conversion issues in ${applicationName}",
+              "Check conversion problems in ${applicationName}"
+            ]
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extraer audio ${outputFormat} con ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnosticar problemas de conversión en ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extraire l’audio ${outputFormat} avec ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostiquer les problèmes de conversion dans ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estrai audio ${outputFormat} con ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostica problemi di conversione in ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}で${outputFormat}オーディオを抽出"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}の変換エラーを診断"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}로 ${outputFormat} 오디오 추출"
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}에서 변환 문제 진단",
+              "${applicationName} 변환 오류 확인"
+            ]
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extrair áudio ${outputFormat} com ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnosticar problemas de conversão no ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 ${applicationName} 提取 ${outputFormat} 音频"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断 ${applicationName} 转换问题"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 ${applicationName} 擷取 ${outputFormat} 音訊"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診斷 ${applicationName} 轉換問題"
           }
         }
       }
     },
-    "Extract audio with ${applicationName}" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Audio mit ${applicationName} extrahieren"
+    "Estimate output size in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgabegröße in ${applicationName} schätzen"
           }
         },
-        "en" : {
-          "stringSet" : {
-            "state" : "new",
-            "values" : [
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Estimate output size in ${applicationName}",
+              "Check estimated size in ${applicationName}"
+            ]
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimar tamaño de salida en ${applicationName}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimer la taille de sortie dans ${applicationName}"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stima dimensioni di output in ${applicationName}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で出力サイズを予測"
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}에서 예상 용량 확인",
+              "${applicationName} 출력 크기 예측"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimar tamanho de saída no ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中估算输出大小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中預估輸出大小"
+          }
+        }
+      }
+    },
+    "Extract ${outputFormat} audio with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${outputFormat}-Audio mit ${applicationName} extrahieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract ${outputFormat} audio with ${applicationName}"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraer audio ${outputFormat} con ${applicationName}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraire l’audio ${outputFormat} avec ${applicationName}"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estrai audio ${outputFormat} con ${applicationName}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で${outputFormat}オーディオを抽出"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}로 ${outputFormat} 오디오 추출"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extrair áudio ${outputFormat} com ${applicationName}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 提取 ${outputFormat} 音频"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 擷取 ${outputFormat} 音訊"
+          }
+        }
+      }
+    },
+    "Extract audio with ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Audio mit ${applicationName} extrahieren"
+          }
+        },
+        "en": {
+          "stringSet": {
+            "state": "new",
+            "values": [
               "Extract audio with ${applicationName}",
               "Convert audio in ${applicationName}",
               "Extract ${outputFormat} audio with ${applicationName}"
             ]
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Extraer audio con ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Extraer audio con ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Extraire l’audio avec ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Extraire l’audio avec ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Estrai audio con ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Estrai audio con ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "${applicationName}でオーディオを抽出"
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "${applicationName}でオーディオを抽出"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "${applicationName}로 오디오 추출"
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "${applicationName}로 오디오 추출"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Extrair áudio com ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Extrair áudio com ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "用 ${applicationName} 提取音频"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "用 ${applicationName} 提取音频"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "用 ${applicationName} 擷取音訊"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "用 ${applicationName} 擷取音訊"
           }
         }
       }
     },
-    "Smart convert with ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Smart mit ${applicationName} konvertieren"
+    "Smart convert with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart mit ${applicationName} konvertieren"
           }
         },
-        "en" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
               "Smart convert with ${applicationName}",
               "Convert media with ${applicationName}"
             ]
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversión inteligente con ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversión inteligente con ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversion intelligente avec ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversion intelligente avec ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Converti in modo smart con ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converti in modo smart con ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}でスマート変換"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}でスマート変換"
           }
         },
-        "ko" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
               "${applicationName}로 스마트 변환",
               "${applicationName}로 파일 변환"
             ]
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conversão inteligente com ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversão inteligente com ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 ${applicationName} 智能转换"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 智能转换"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 ${applicationName} 智慧轉換"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 ${applicationName} 智慧轉換"
           }
         }
       }
     },
-    "Start converting in ${applicationName}" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konvertierung in ${applicationName} starten"
+    "Start converting in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konvertierung in ${applicationName} starten"
           }
         },
-        "en" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
               "Start converting in ${applicationName}",
               "Start conversion in ${applicationName}",
               "Convert now in ${applicationName}"
             ]
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iniciar conversión en ${applicationName}"
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar conversión en ${applicationName}"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Démarrer la conversion dans ${applicationName}"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrer la conversion dans ${applicationName}"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avvia conversione in ${applicationName}"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvia conversione in ${applicationName}"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${applicationName}で変換を開始"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で変換を開始"
           }
         },
-        "ko" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
               "${applicationName}에서 변환 시작",
               "${applicationName} 변환 시작",
               "${applicationName}에서 바로 변환"
             ]
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iniciar conversão no ${applicationName}"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar conversão no ${applicationName}"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中开始转换"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中开始转换"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 ${applicationName} 中開始轉換"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 ${applicationName} 中開始轉換"
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

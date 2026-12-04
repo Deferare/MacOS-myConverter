@@ -237,6 +237,9 @@
     "%lld" : {
       "shouldTranslate" : false
     },
+    "%lld converted file(s) ready." : {
+
+    },
     "%lld converted, %lld skipped." : {
       "localizations" : {
         "de" : {
@@ -296,6 +299,19 @@
       }
     },
     "%lld file(s) are queued and ready to convert." : {
+
+    },
+    "%lld file(s) are queued in %@ and ready to convert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld file(s) are queued in %2$@ and ready to convert."
+          }
+        }
+      }
+    },
+    "%lld file(s) queued and ready to convert." : {
 
     },
     "%lld files" : {
@@ -676,6 +692,9 @@
     "1440p (2560x1440)" : {
 
     },
+    "A conversion is already running in %@." : {
+
+    },
     "A conversion is already running. Cancel it or wait for it to finish first." : {
 
     },
@@ -804,6 +823,9 @@
           }
         }
       }
+    },
+    "Accent" : {
+
     },
     "Action" : {
 
@@ -934,6 +956,12 @@
       }
     },
     "Added %lld file(s) to MyConverter." : {
+
+    },
+    "advice" : {
+
+    },
+    "ai" : {
 
     },
     "Analyzing source compatibility..." : {
@@ -1229,10 +1257,34 @@
         }
       }
     },
+    "apple intelligence" : {
+
+    },
     "Applies a natural-language conversion instruction to the video, image, or audio files currently loaded in the open MyConverter window and starts converting them unless the user only asked to adjust settings." : {
 
     },
+    "Applies an optional natural-language conversion instruction to one or more queued or onscreen MyConverter files and starts converting them." : {
+
+    },
     "Apply ${request} to current files in MyConverter" : {
+
+    },
+    "ask" : {
+
+    },
+    "Ask a question about your queued files, formats, or conversion settings." : {
+
+    },
+    "Ask MyConverter ${question}" : {
+
+    },
+    "Ask MyConverter Assistant" : {
+
+    },
+    "assistant" : {
+
+    },
+    "Assistant Answer" : {
 
     },
     "audio" : {
@@ -1891,6 +1943,9 @@
     "AVIF" : {
 
     },
+    "Badges" : {
+
+    },
     "Balanced" : {
       "localizations" : {
         "de" : {
@@ -2476,6 +2531,9 @@
           }
         }
       }
+    },
+    "Cancel Running Conversion" : {
+
     },
     "Cancelled the active conversion." : {
 
@@ -3304,6 +3362,9 @@
     "codec" : {
 
     },
+    "Codec" : {
+
+    },
     "codecs" : {
 
     },
@@ -3375,6 +3436,9 @@
 
     },
     "Compress ${inputFiles} under ${targetSizeMB} MB as ${outputFormat}" : {
+
+    },
+    "Compress Video" : {
 
     },
     "Compress Video to Target Size" : {
@@ -3728,6 +3792,9 @@
           }
         }
       }
+    },
+    "Conversion Control Snippet" : {
+
     },
     "Conversion could not complete with the current settings." : {
       "localizations" : {
@@ -4341,6 +4408,9 @@
         }
       }
     },
+    "Convert ${files} in MyConverter" : {
+
+    },
     "Convert ${inputFiles} to ${outputFormat}" : {
       "localizations" : {
         "de" : {
@@ -4576,6 +4646,9 @@
         }
       }
     },
+    "Convert Queued Media Files" : {
+
+    },
     "Convert Video" : {
       "localizations" : {
         "de" : {
@@ -4658,6 +4731,9 @@
     "converter" : {
 
     },
+    "Converting (%lld%% complete)." : {
+
+    },
     "Converting %@" : {
       "localizations" : {
         "de" : {
@@ -4718,6 +4794,16 @@
     },
     "Converting %lld file(s)…" : {
 
+    },
+    "Converting file %lld of %lld (%lld%%)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Converting file %1$lld of %2$lld (%3$lld%%)."
+          }
+        }
+      }
     },
     "Converting file %lld of %lld, %lld%% complete." : {
       "localizations" : {
@@ -5723,6 +5809,9 @@
     "destination" : {
 
     },
+    "Detail" : {
+
+    },
     "Developer" : {
       "localizations" : {
         "de" : {
@@ -5847,6 +5936,9 @@
 
     },
     "Diagnose Conversion Issues" : {
+
+    },
+    "Diagnose Issues" : {
 
     },
     "Diagnosis Summary" : {
@@ -6213,6 +6305,9 @@
     "duration" : {
 
     },
+    "Duration" : {
+
+    },
     "email" : {
 
     },
@@ -6222,6 +6317,9 @@
     "error" : {
 
     },
+    "Error" : {
+
+    },
     "estimate" : {
 
     },
@@ -6229,6 +6327,9 @@
 
     },
     "Estimate output size for ${mediaKind} in MyConverter" : {
+
+    },
+    "Estimate Size" : {
 
     },
     "Estimated ~%@" : {
@@ -7402,6 +7503,9 @@
         }
       }
     },
+    "File Size" : {
+
+    },
     "files" : {
 
     },
@@ -7524,7 +7628,7 @@
     "finder" : {
 
     },
-    "Finds media files currently loaded in the open MyConverter window." : {
+    "Finds media files currently loaded in the open MyConverter window by name, format, or media type." : {
 
     },
     "Finish or cancel the active conversion before importing shared files." : {
@@ -8005,6 +8109,9 @@
       }
     },
     "hdr" : {
+
+    },
+    "Headline" : {
 
     },
     "heic" : {
@@ -9604,6 +9711,9 @@
     "MyConverter" : {
       "shouldTranslate" : false
     },
+    "MyConverter Assistant" : {
+
+    },
     "MyConverter doesn't have an open window right now. Open the app or pass files directly to Smart Convert Media." : {
 
     },
@@ -10249,6 +10359,12 @@
         }
       }
     },
+    "No files are currently loaded in %@." : {
+
+    },
+    "No files queued in %@." : {
+
+    },
     "No files were converted." : {
       "localizations" : {
         "de" : {
@@ -10431,6 +10547,9 @@
           }
         }
       }
+    },
+    "No queued files were specified to convert." : {
+
     },
     "No readable audio track found in this source." : {
       "localizations" : {
@@ -11035,6 +11154,9 @@
     "One or more image files to convert." : {
 
     },
+    "One or more queued media files in MyConverter (including the file currently onscreen)." : {
+
+    },
     "One or more specific files currently loaded in MyConverter to remove from the queue." : {
 
     },
@@ -11048,6 +11170,9 @@
 
     },
     "One or more video, image, or audio files to add to the MyConverter queue." : {
+
+    },
+    "onscreen" : {
 
     },
     "open" : {
@@ -11114,7 +11239,16 @@
     "Open ${mediaKind} converter in MyConverter" : {
 
     },
+    "Open ${target} in MyConverter" : {
+
+    },
     "Open Converter Tab" : {
+
+    },
+    "Open MyConverter" : {
+
+    },
+    "Open Queued Media File" : {
 
     },
     "Open Source Licenses" : {
@@ -11240,6 +11374,9 @@
       }
     },
     "Opens MyConverter and adds one or more video, image, or audio files to the conversion queue so you can inspect or convert them." : {
+
+    },
+    "Opens MyConverter directly to the converter tab containing the selected queued or converted media file." : {
 
     },
     "Opens MyConverter directly to the Video, Image, or Audio converter tab." : {
@@ -11443,7 +11580,13 @@
     "Optional media type filter (Video, Image, or Audio). Leave empty to return all queued files." : {
 
     },
+    "Optional media type focus (Video, Image, or Audio). Leave empty to use the active tab." : {
+
+    },
     "Optional media type queue to clear (Video, Image, or Audio). Leave empty to clear the active tab." : {
+
+    },
+    "Optional natural-language instruction such as 'to MP4 only' or 'compress for Discord'. Leave empty to use current settings." : {
 
     },
     "Optional time in seconds at which to capture the frame. Leave empty to capture automatically at 10% into the video." : {
@@ -12254,6 +12397,9 @@
         }
       }
     },
+    "Question" : {
+
+    },
     "queue" : {
 
     },
@@ -12261,6 +12407,12 @@
 
     },
     "Queue Updated" : {
+
+    },
+    "queued" : {
+
+    },
+    "Queued File" : {
 
     },
     "Queued Files" : {
@@ -12395,7 +12547,13 @@
         }
       }
     },
+    "Ready in %@" : {
+
+    },
     "Ready to convert" : {
+
+    },
+    "recommend" : {
 
     },
     "Release to add files" : {
@@ -14174,6 +14332,9 @@
     "Smart Converting Video" : {
 
     },
+    "Snippet Tone" : {
+
+    },
     "Some audio files were skipped:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14502,6 +14663,9 @@
     "sound" : {
 
     },
+    "spotlight" : {
+
+    },
     "start" : {
 
     },
@@ -14624,7 +14788,13 @@
     "Start converting in MyConverter" : {
 
     },
+    "Start Queued Conversion" : {
+
+    },
     "Started converting %lld file(s)." : {
+
+    },
+    "Started converting %lld queued file(s)." : {
 
     },
     "Starts converting the queued files." : {
@@ -14812,6 +14982,9 @@
           }
         }
       }
+    },
+    "Success" : {
+
     },
     "summary" : {
 
@@ -15164,6 +15337,9 @@
     "The queue is already empty." : {
 
     },
+    "The queued media file to open in MyConverter." : {
+
+    },
     "The selected output folder is no longer available or cannot be written to. Please choose another folder and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15304,6 +15480,9 @@
 
     },
     "There is no active conversion to cancel." : {
+
+    },
+    "this" : {
 
     },
     "This app bundles an LGPL-only FFmpeg 9.1 build with permissive static codec libraries." : {
@@ -15786,6 +15965,9 @@
     "Timestamp (Seconds)" : {
 
     },
+    "Tone" : {
+
+    },
     "Unable to estimate the output size for the current settings." : {
 
     },
@@ -15914,6 +16096,9 @@
           }
         }
       }
+    },
+    "Uses on-device Apple Intelligence with live queue inspection tools to answer questions about your loaded files, codecs, HDR/alpha traits, estimated output sizes, and recommended settings." : {
+
     },
     "Version" : {
       "localizations" : {
@@ -16507,6 +16692,9 @@
     "warning" : {
 
     },
+    "Warning" : {
+
+    },
     "wav" : {
 
     },
@@ -16584,6 +16772,12 @@
 
     },
     "What to change or convert, e.g. 'change format to MP4 only without touching anything else' or 'make it a GIF'." : {
+
+    },
+    "What would you like to ask about your files in MyConverter?" : {
+
+    },
+    "What you want to ask about the loaded files or conversion settings." : {
 
     },
     "where" : {

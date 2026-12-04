@@ -106,6 +106,7 @@ struct ContentView: View {
                         kind.cancelConversion(in: viewModel)
                     }
                 )
+                SmartPresetAssistant.prewarmIfAvailable()
             }
             .onDisappear {
                 MyConverterAppDelegate.unregisterWindow(viewModel: viewModel)
