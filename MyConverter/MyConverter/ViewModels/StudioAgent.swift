@@ -1289,13 +1289,13 @@ enum StudioAgentRunner {
 // 1. Image Editing Tool
 private nonisolated struct StudioImageEditTool: Tool {
     let name = "editImages"
-    let description = "Edit or analyze attached images: cluster near-duplicate/burst photos with Vision FeaturePrint & keep the sharpest best shot from each group (findSimilarPhotos), rank & pick the top N best photos using Vision Aesthetics and Face Capture Quality (pickBestPhotos), auto-detect & straighten tilted horizons with zero black corners using Vision (straightenHorizon), remove background (transparent PNG cutout), blur only the background while keeping the subject sharp for portrait bokeh depth (blurBackground), extract a handwritten signature or paper sketch as a crisp transparent PNG (extractSignature), convert a photo into a black-and-white pencil sketch or coloring-book line art PNG (coloringPage), apply editorial duotone artwork color grading (duotone: sunset/ocean/emerald/midnight/rose), convert a photo into retro 8-bit pixel art PNG (pixelArt), apply a 35mm vintage analog film look with warm tones, vignette, and film grain (vintageFilm), convert a photo into a pop-art comic-book illustration PNG (comicArt), apply a tilt-shift miniature toy-camera depth-of-field blur keeping the center band razor sharp (tiltShift), create a white-bordered die-cut messaging sticker PNG (createSticker), replace background with a solid color (white/ID-blue/black/#HEX), arrange a printable 4x6-inch 6-up ID/passport photo sheet (idPhotoSheet), auto-scan & perspective-straighten a receipt/document/whiteboard photo with Vision (scanDocument), redact/black-out sensitive text like emails, phone numbers, IDs, or specific keywords (redactText), adjust brightness/contrast/saturation (adjustColor), design a YouTube/Reels cover thumbnail with bold title & dark gradient scrim (createTitleThumbnail), add a uniform gallery mat border frame (addBorderFrame), crop into a circular transparent profile avatar PNG (createCircularAvatar), clip rounded corners with alpha transparency (roundedCorners), wrap screenshot in a gradient presentation mockup frame (createMockupFrame), frame as a Polaroid gallery print with optional caption (polaroidFrame), encode image as a Base64 Data URI (base64DataURI), generate a multi-size App Icon & Favicon PNG set ZIP (1024..16px), split an image into Instagram carousel/grid tiles (splitGrid: e.g. 3x1 panorama carousel or 3x3 profile grid), classify image scene/objects with Vision (use before writing captions, hashtags, or alt-text), blur/mosaic faces for privacy, extract dominant HEX color palette swatch card, apply filters (mono/vivid/warm/sepia/autoEnhance/blur/sharpen), smart crop around subject, aspect-fit pad without cropping (white/black/blur frame), rotate or flip, resize/optimize, strip EXIF/GPS metadata, add corner text watermark (watermark), stamp an attached PNG brand logo onto a photo corner (overlayLogo), or tile a diagonal proof watermark across the entire image (tiledWatermark)."
+    let description = "Edit or analyze attached images: upscale 2x/4x & denoise low-res photos with Metal CoreImage (upscaleEnhance), cluster near-duplicate/burst photos with Vision FeaturePrint & keep the sharpest best shot from each group (findSimilarPhotos), rank & pick the top N best photos using Vision Aesthetics and Face Capture Quality (pickBestPhotos), auto-detect & straighten tilted horizons with zero black corners using Vision (straightenHorizon), remove background (transparent PNG cutout), blur only the background while keeping the subject sharp for portrait bokeh depth (blurBackground), extract a handwritten signature or paper sketch as a crisp transparent PNG (extractSignature), convert a photo into a black-and-white pencil sketch or coloring-book line art PNG (coloringPage), apply editorial duotone artwork color grading (duotone: sunset/ocean/emerald/midnight/rose), convert a photo into retro 8-bit pixel art PNG (pixelArt), apply a 35mm vintage analog film look with warm tones, vignette, and film grain (vintageFilm), convert a photo into a pop-art comic-book illustration PNG (comicArt), apply a tilt-shift miniature toy-camera depth-of-field blur keeping the center band razor sharp (tiltShift), create a white-bordered die-cut messaging sticker PNG (createSticker), replace background with a solid color (white/ID-blue/black/#HEX), arrange a printable 4x6-inch 6-up ID/passport photo sheet (idPhotoSheet), auto-scan & perspective-straighten a receipt/document/whiteboard photo with Vision (scanDocument), redact/black-out sensitive text like emails, phone numbers, IDs, or specific keywords (redactText), adjust brightness/contrast/saturation (adjustColor), design a YouTube/Reels cover thumbnail with bold title & dark gradient scrim (createTitleThumbnail), add a uniform gallery mat border frame (addBorderFrame), crop into a circular transparent profile avatar PNG (createCircularAvatar), clip rounded corners with alpha transparency (roundedCorners), wrap screenshot in a gradient presentation mockup frame (createMockupFrame), frame as a Polaroid gallery print with optional caption (polaroidFrame), encode image as a Base64 Data URI (base64DataURI), generate a multi-size App Icon & Favicon PNG set ZIP (1024..16px), split an image into Instagram carousel/grid tiles (splitGrid: e.g. 3x1 panorama carousel or 3x3 profile grid), classify image scene/objects with Vision (use before writing captions, hashtags, or alt-text), blur/mosaic faces for privacy, extract dominant HEX color palette swatch card, apply filters (mono/vivid/warm/sepia/autoEnhance/blur/sharpen), smart crop around subject, aspect-fit pad without cropping (white/black/blur frame), rotate or flip, resize/optimize, strip EXIF/GPS metadata, add corner text watermark (watermark), stamp an attached PNG brand logo onto a photo corner (overlayLogo), or tile a diagonal proof watermark across the entire image (tiledWatermark)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "upscaleEnhance", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1474,6 +1474,9 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .applyImageTiltShift
         case "findSimilarPhotos":
             action = .findSimilarPhotos(maxDistance: 0.65)
+        case "upscaleEnhance":
+            let factor = Double(arguments.topCount ?? 2)
+            action = .upscaleImages(scaleFactor: max(1.5, min(factor, 4.0)), denoise: true)
         case "pickBestPhotos":
             action = .pickBestPhotos(topCount: arguments.topCount ?? 3)
         case "straightenHorizon":
@@ -1546,13 +1549,13 @@ private nonisolated struct StudioImageComposeTool: Tool {
 // 3. Video Editing Tool
 private nonisolated struct StudioVideoEditTool: Tool {
     let name = "editVideo"
-    let description = "Edit attached video(s): compress under a target MB size, trim time range, split into 2-6 equal-length clips (splitEqualClips), change playback speed, loop seamlessly 2-10 times, reverse video playback backwards (reverseVideo), create a forward-and-reverse Boomerang loop video (createBoomerang), apply GPU color/visual filters (applyFilter: mono/vivid/warm/sepia/autoEnhance/blur/sharpen), add cinematic GPU video+audio fade-in/fade-out (fadeInOut), add a GPU text overlay/title/watermark (top/center/bottom), burn time-synced .srt/.vtt subtitles directly onto the video on GPU (burnSubtitles — attach an SRT/VTT file or chain right after generateSubtitlesSRT / translated SRT), overlay an attached PNG/image logo watermark in a corner (overlayLogo), mute audio, rotate 90/180/270 degrees, flip/mirror horizontally (flipHorizontal), reframe aspect ratio with blur/black/white background (reframeAspectRatio), center-crop video to fill 9:16/1:1/4:5/16:9 with zero borders (cropAspectRatio), losslessly remux container, create animated GIF, merge multiple clips sequentially (mergeClips), combine 2 videos side-by-side in split-screen (splitScreenCompare), overlay a 2nd video as Picture-in-Picture (pictureInPicture), replace video audio with attached audio track (muxWithAudio), or layer attached background music while keeping original video audio (mixBackgroundMusic)."
+    let description = "Edit attached video(s): automatically detect & cut silent dead-air pauses for tight jump-cut editing (removeSilence), compress under a target MB size, trim time range, split into 2-6 equal-length clips (splitEqualClips), change playback speed, loop seamlessly 2-10 times, reverse video playback backwards (reverseVideo), create a forward-and-reverse Boomerang loop video (createBoomerang), apply GPU color/visual filters (applyFilter: mono/vivid/warm/sepia/autoEnhance/blur/sharpen), add cinematic GPU video+audio fade-in/fade-out (fadeInOut), add a GPU text overlay/title/watermark (top/center/bottom), burn time-synced .srt/.vtt subtitles directly onto the video on GPU (burnSubtitles — attach an SRT/VTT file or chain right after generateSubtitlesSRT / translated SRT), overlay an attached PNG/image logo watermark in a corner (overlayLogo), mute audio, rotate 90/180/270 degrees, flip/mirror horizontally (flipHorizontal), reframe aspect ratio with blur/black/white background (reframeAspectRatio), center-crop video to fill 9:16/1:1/4:5/16:9 with zero borders (cropAspectRatio), losslessly remux container, create animated GIF, merge multiple clips sequentially (mergeClips), combine 2 videos side-by-side in split-screen (splitScreenCompare), overlay a 2nd video as Picture-in-Picture (pictureInPicture), replace video audio with attached audio track (muxWithAudio), or layer attached background music while keeping original video audio (mixBackgroundMusic)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Video editing operation.", .anyOf([
-            "compressToTargetMB", "trim", "splitEqualClips", "changeSpeed", "loopVideo", "reverseVideo", "createBoomerang", "applyFilter", "fadeInOut", "addTextOverlay", "burnSubtitles", "overlayLogo", "mute",
+            "removeSilence", "compressToTargetMB", "trim", "splitEqualClips", "changeSpeed", "loopVideo", "reverseVideo", "createBoomerang", "applyFilter", "fadeInOut", "addTextOverlay", "burnSubtitles", "overlayLogo", "mute",
             "rotate", "flipHorizontal", "reframeAspectRatio", "cropAspectRatio", "remux", "createGIF", "mergeClips", "splitScreenCompare", "pictureInPicture", "muxWithAudio", "mixBackgroundMusic"
         ]))
         var operation: String
@@ -1629,6 +1632,8 @@ private nonisolated struct StudioVideoEditTool: Tool {
             action = .changeVideoSpeed(speed: speed)
         case "loopVideo":
             action = .loopVideo(repeatCount: max(2, min(arguments.loopCount ?? 3, 10)))
+        case "removeSilence":
+            action = .removeVideoSilence
         case "reverseVideo":
             action = .reverseVideo
         case "createBoomerang":
@@ -1879,13 +1884,13 @@ private nonisolated struct StudioSpeechAndOCRTool: Tool {
 // 7. PDF Document Tool
 private nonisolated struct StudioPDFDocumentTool: Tool {
     let name = "processPDF"
-    let description = "Process attached PDF document(s): inspect page count, metadata, and embedded table of contents/bookmarks (inspectStructure), highlight all occurrences of specific keywords in yellow across every page (highlightKeywords), render every PDF page to PNG/JPEG images, merge 2+ PDFs, extract a page range, split every page into separate PDFs, reverse page order, rotate all pages 90/180/270 degrees, delete a specific page, stamp a diagonal text watermark on every page, stamp custom top header and/or bottom footer text across every page (addHeaderFooter), prepend a styled gradient vector cover page to the front of the PDF (prependCoverPage: pass cover title in headerText and optional subtitle in footerText), stamp an attached handwritten signature PNG onto a PDF page (signPDF), stamp page numbers ('1 / N') on every page (addPageNumbers), combine 2 pages per landscape sheet for compact handout printing (twoUpHandout), convert to eye-friendly Dark Mode PDF (darkModePDF), scrub/remove hidden author & creator metadata (stripPDFMetadata), password-protect/encrypt with AES-256 (encryptPDF), unlock/decrypt a password-protected PDF (decryptPDF), extract text (with Vision OCR fallback), or compress PDF size."
+    let description = "Process attached PDF document(s): convert a scanned PDF into a fully text-searchable & selectable OCR PDF using Apple Vision (makeSearchablePDF), inspect page count, metadata, and embedded table of contents/bookmarks (inspectStructure), highlight all occurrences of specific keywords in yellow across every page (highlightKeywords), render every PDF page to PNG/JPEG images, merge 2+ PDFs, extract a page range, split every page into separate PDFs, reverse page order, rotate all pages 90/180/270 degrees, delete a specific page, stamp a diagonal text watermark on every page, stamp custom top header and/or bottom footer text across every page (addHeaderFooter), prepend a styled gradient vector cover page to the front of the PDF (prependCoverPage: pass cover title in headerText and optional subtitle in footerText), stamp an attached handwritten signature PNG onto a PDF page (signPDF), stamp page numbers ('1 / N') on every page (addPageNumbers), combine 2 pages per landscape sheet for compact handout printing (twoUpHandout), convert to eye-friendly Dark Mode PDF (darkModePDF), scrub/remove hidden author & creator metadata (stripPDFMetadata), password-protect/encrypt with AES-256 (encryptPDF), unlock/decrypt a password-protected PDF (decryptPDF), extract text (with Vision OCR fallback), or compress PDF size."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -1964,6 +1969,8 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .encryptPDF(password: arguments.password ?? "1234")
         case "decryptPDF":
             action = .decryptPDF(password: arguments.password ?? "")
+        case "makeSearchablePDF":
+            action = .makeSearchablePDF
         case "highlightKeywords":
             let terms = (arguments.highlightKeywords ?? []).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             action = .highlightPDFKeywords(keywords: terms.isEmpty ? ["important"] : terms)
@@ -3397,33 +3404,36 @@ extension StudioAgentRunner {
     }
 
     /// Uses on-device Apple Intelligence (`FoundationModels`) to dynamically recommend 4
-    /// tailored, creative natural-language Studio workflows for Siri & Shortcuts.
+    /// diverse, metadata-aware natural-language Studio workflows across distinct categories.
     nonisolated static func suggestInitialPrompts(
         filenames: [String],
         hasVideos: Bool,
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
-        hasTextDocuments: Bool
+        hasTextDocuments: Bool,
+        richFileContext: String? = nil
     ) async -> [String] {
         guard !filenames.isEmpty, case .available = SystemLanguageModel.default.availability else { return [] }
         let preferredLang = Locale.preferredLanguages.first ?? "en"
         let instructions = """
-        You suggest 4 concise, high-value natural-language workflow commands for MyConverter Studio based on the attached file types and count.
+        You suggest 4 diverse, high-value natural-language workflow commands for MyConverter Studio tailored to the attached file metadata.
         Rules:
         - Write every suggestion in the user's preferred locale language (\(preferredLang)).
         - Keep each suggestion to one crisp, single-line natural sentence (under 45 characters if Korean, under 9 words if English), with NO icons, bullets, or numbering.
         - NEVER include raw filenames or file extensions. Refer naturally to "this video", "these photos", "this PDF", etc.
-        - Highlight high-value Studio workflows (reframe 9:16, AI highlight clip, burn subtitles, remove background, blur background, transcribe + meeting notes, slide deck, Dark Mode PDF, sign PDF, M4R ringtone, ZIP archive).
+        - Cover 4 DIFFERENT categories across your 4 suggestions: (1) smart optimization/conversion or jump-cut/upscale, (2) AI Vision/Speech/OCR intelligence or searchable PDF, (3) creative/visual design (poster, slides, carousel, mockup, bokeh, film look, waveform), (4) practical utility/privacy/chaining (blur faces, scrub EXIF, compress, ZIP, ringtone, Dark Mode PDF).
+        - Adapt directly to the probed metadata (e.g., if a PDF is scanned suggest searchable OCR PDF; if a video is landscape & large suggest 9:16 reframe or target-size compress; if long video suggest jump-cut silence removal or AI highlight; if low-res image suggest 2x upscale).
         """
+        let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let prompt = """
         Attached file count: \(filenames.count)
-        Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), textDocs=\(hasTextDocuments)
+        Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), textDocs=\(hasTextDocuments)\(metadataBlock)
         """
         guard let response = try? await LanguageModelSession(instructions: instructions).respond(
             to: prompt,
             generating: GenerableStudioFollowUps.self,
-            options: GenerationOptions(samplingMode: .greedy)
+            options: GenerationOptions(temperature: 0.45)
         ) else {
             return []
         }
@@ -3442,7 +3452,7 @@ extension StudioAgentRunner {
 
     /// Uses on-device Apple Intelligence (`FoundationModels`) to expand a brief or vague user
     /// draft (e.g. '인스타용', '회의 정리') into a concrete, multi-step Studio prompt tailored to
-    /// the currently attached files.
+    /// the currently attached files and their probed metadata.
     nonisolated static func enhancePrompt(
         draft: String,
         fileCount: Int,
@@ -3450,7 +3460,8 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
-        hasTextDocuments: Bool
+        hasTextDocuments: Bool,
+        richFileContext: String? = nil
     ) async -> String? {
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, case .available = SystemLanguageModel.default.availability else { return nil }
@@ -3459,11 +3470,12 @@ extension StudioAgentRunner {
         Rules:
         - Reply in the EXACT same language as the user's draft (Korean if Korean, English if English).
         - Keep it to 1 natural sentence (under 75 chars if Korean, under 18 words if English), with no quotes, prefixes, or explanations.
-        - Tailor it to the attached file types using real Studio capabilities (e.g. 9:16 reframe, burn subtitles, AI highlight clip, remove/blur background, OCR + summarize, transcribe + meeting notes PDF, slide deck, Dark Mode PDF, sign PDF, M4R ringtone, ZIP).
+        - Tailor it to the attached file types and metadata using real Studio capabilities (e.g. 9:16 reframe, jump-cut silence removal, burn subtitles, AI highlight clip, 2x upscale & denoise, remove/blur background, searchable OCR PDF, OCR + summarize, transcribe + meeting notes PDF, slide deck, Dark Mode PDF, sign PDF, M4R ringtone, ZIP).
         """
+        let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let query = """
         User draft: "\(trimmed)"
-        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(metadataBlock)
         """
         guard let response = try? await LanguageModelSession(instructions: instructions).respond(
             to: query,
@@ -3491,7 +3503,8 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
-        hasTextDocuments: Bool
+        hasTextDocuments: Bool,
+        richFileContext: String? = nil
     ) async -> [String] {
         []
     }
@@ -3503,7 +3516,8 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
-        hasTextDocuments: Bool
+        hasTextDocuments: Bool,
+        richFileContext: String? = nil
     ) async -> String? {
         nil
     }

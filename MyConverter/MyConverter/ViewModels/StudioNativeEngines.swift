@@ -13010,6 +13010,521 @@ nonisolated extension StudioAdvancedEngines {
         try updated.write(to: destURL, atomically: true, encoding: .utf8)
         return (makeOutputFile(url: destURL, filename: "\(stem)_synced.\(outExt)"), shiftedCues)
     }
+
+    // MARK: - Searchable OCR PDF (Apple Vision RecognizeTextRequest + Invisible CoreGraphics Text Layer)
+
+    /// Converts a scanned or image-based PDF into a fully text-searchable & selectable PDF
+    /// by running on-device Apple Vision OCR on each page and embedding an invisible aligned
+    /// CoreText layer directly over the original page content.
+    static func createSearchablePDF(_ file: IntentFile) async throws -> (output: StudioOutputFile, ocrPageCount: Int, totalBlocks: Int) {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "pdf")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "document")
+        let destURL = outputDir.appending(
+            path: "\(stem)_searchable_\(UUID().uuidString.prefix(6)).pdf",
+            directoryHint: .notDirectory
+        )
+
+        struct OCRPageLine: Sendable {
+            let text: String
+            let normalizedBox: CGRect
+        }
+
+        let pageCount: Int = SecurityScopedResourceAccess.withAccess(to: src.url) {
+            PDFDocument(url: src.url)?.pageCount ?? 0
+        }
+        guard pageCount > 0 else {
+            throw StudioAdvancedEngineError.invalidPDF
+        }
+
+        let maxPages = min(pageCount, 30)
+        var ocrResultsByPage: [Int: [OCRPageLine]] = [:]
+        var ocrPages = 0
+        var totalBlocks = 0
+
+        for pageIndex in 0..<maxPages {
+            try Task.checkCancellation()
+            let (existingTextCount, renderedCG): (Int, CGImage?) = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let doc = PDFDocument(url: src.url), let page = doc.page(at: pageIndex) else {
+                    return (0, nil)
+                }
+                let existing = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if existing.count >= 40 {
+                    return (existing.count, nil)
+                }
+                let bounds = page.bounds(for: .mediaBox)
+                let renderScale: CGFloat = 2.0
+                let pw = max(1, Int((bounds.width * renderScale).rounded()))
+                let ph = max(1, Int((bounds.height * renderScale).rounded()))
+                guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+                      let bmp = CGContext(
+                          data: nil,
+                          width: pw,
+                          height: ph,
+                          bitsPerComponent: 8,
+                          bytesPerRow: 0,
+                          space: colorSpace,
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                      ) else {
+                    return (0, nil)
+                }
+                bmp.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+                bmp.fill(CGRect(x: 0, y: 0, width: pw, height: ph))
+                bmp.scaleBy(x: renderScale, y: renderScale)
+                bmp.translateBy(x: -bounds.origin.x, y: -bounds.origin.y)
+                page.draw(with: .mediaBox, to: bmp)
+                return (existing.count, bmp.makeImage())
+            }
+
+            guard existingTextCount < 40, let cgImage = renderedCG else { continue }
+            var request = RecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.automaticallyDetectsLanguage = true
+            let observations = (try? await request.perform(on: cgImage)) ?? []
+            var lines: [OCRPageLine] = []
+            for obs in observations {
+                guard let candidate = obs.topCandidates(1).first else { continue }
+                let text = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                let box = obs.boundingBox.cgRect
+                lines.append(OCRPageLine(text: text, normalizedBox: box))
+            }
+            if !lines.isEmpty {
+                ocrResultsByPage[pageIndex] = lines
+                ocrPages += 1
+                totalBlocks += lines.count
+            }
+        }
+
+        try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let doc = PDFDocument(url: src.url), doc.pageCount > 0 else {
+                throw StudioAdvancedEngineError.invalidPDF
+            }
+            var defaultBox = CGRect(x: 0, y: 0, width: 612, height: 792)
+            guard let pdfCtx = CGContext(destURL as CFURL, mediaBox: &defaultBox, nil) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            for idx in 0..<doc.pageCount {
+                try Task.checkCancellation()
+                guard let page = doc.page(at: idx) else { continue }
+                let bounds = page.bounds(for: .mediaBox)
+                var mediaBox = CGRect(origin: .zero, size: bounds.size)
+                let boxData = Data(bytes: &mediaBox, count: MemoryLayout<CGRect>.size)
+
+                pdfCtx.beginPDFPage([kCGPDFContextMediaBox: boxData] as CFDictionary)
+                pdfCtx.saveGState()
+                pdfCtx.translateBy(x: -bounds.origin.x, y: -bounds.origin.y)
+                page.draw(with: .mediaBox, to: pdfCtx)
+                pdfCtx.restoreGState()
+
+                if let ocrLines = ocrResultsByPage[idx], !ocrLines.isEmpty {
+                    pdfCtx.saveGState()
+                    pdfCtx.setTextDrawingMode(.invisible)
+                    for item in ocrLines {
+                        let rectX = item.normalizedBox.minX * bounds.width
+                        let rectY = item.normalizedBox.minY * bounds.height
+                        let rectW = max(12, item.normalizedBox.width * bounds.width)
+                        let rectH = max(8, item.normalizedBox.height * bounds.height)
+                        let fontSize = max(6, min(rectH * 0.85, 72))
+                        let font = CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
+                        let attrs: [NSAttributedString.Key: Any] = [
+                            NSAttributedString.Key(kCTFontAttributeName as String): font
+                        ]
+                        let line = CTLineCreateWithAttributedString(NSAttributedString(string: item.text, attributes: attrs))
+                        let lineWidth = max(1, CTLineGetTypographicBounds(line, nil, nil, nil))
+                        let scaleX = min(max(rectW / lineWidth, 0.35), 2.5)
+                        pdfCtx.saveGState()
+                        pdfCtx.translateBy(x: rectX, y: rectY)
+                        pdfCtx.scaleBy(x: scaleX, y: 1.0)
+                        pdfCtx.textPosition = .zero
+                        CTLineDraw(line, pdfCtx)
+                        pdfCtx.restoreGState()
+                    }
+                    pdfCtx.restoreGState()
+                }
+
+                pdfCtx.endPDFPage()
+            }
+            pdfCtx.closePDF()
+        }
+
+        return (makeOutputFile(url: destURL, filename: "\(stem)_searchable.pdf"), ocrPages, totalBlocks)
+    }
+
+    // MARK: - Metal CoreImage Smart Upscale & Denoise (2× / 4× Super-Resolution)
+
+    /// Upscales and restores images using Apple's GPU-accelerated CoreImage pipeline:
+    /// optional `CINoiseReduction` + `CILanczosScaleTransform` + `CIUnsharpMask`.
+    static func upscaleAndEnhanceImages(
+        _ files: [IntentFile],
+        scaleFactor: Double = 2.0,
+        denoise: Bool = true
+    ) async throws -> [StudioOutputFile] {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        let clampedScale = max(1.25, min(scaleFactor, 4.0))
+        var outputs: [StudioOutputFile] = []
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let stem = safeStem(from: file.filename, fallback: "upscaled")
+            let ext = src.url.pathExtension.lowercased() == "jpg" || src.url.pathExtension.lowercased() == "jpeg" ? "jpg" : "png"
+            let utType: UTType = ext == "png" ? .png : .jpeg
+            let scaleTag = clampedScale.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(clampedScale))x" : String(format: "%.1fx", clampedScale)
+            let destURL = outputDir.appending(
+                path: "\(stem)_\(scaleTag)_\(UUID().uuidString.prefix(6)).\(ext)",
+                directoryHint: .notDirectory
+            )
+
+            let ok: Bool = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let baseImage = CIImage(contentsOf: src.url, options: [.applyOrientationProperty: true]) else {
+                    return false
+                }
+                let srcW = max(baseImage.extent.width, 1)
+                let srcH = max(baseImage.extent.height, 1)
+                // Guard against exceeding safe 8K GPU texture dimension
+                let maxDim: CGFloat = 7680
+                let effectiveScale = min(CGFloat(clampedScale), maxDim / max(srcW, srcH))
+                var working = baseImage
+
+                if denoise, let nr = CIFilter(name: "CINoiseReduction") {
+                    nr.setValue(working, forKey: kCIInputImageKey)
+                    nr.setValue(0.02, forKey: "inputNoiseLevel")
+                    nr.setValue(0.45, forKey: "inputSharpness")
+                    if let out = nr.outputImage { working = out }
+                }
+
+                if effectiveScale > 1.01, let lanczos = CIFilter(name: "CILanczosScaleTransform") {
+                    lanczos.setValue(working, forKey: kCIInputImageKey)
+                    lanczos.setValue(effectiveScale, forKey: kCIInputScaleKey)
+                    lanczos.setValue(1.0, forKey: kCIInputAspectRatioKey)
+                    if let out = lanczos.outputImage { working = out }
+                }
+
+                if let sharpen = CIFilter(name: "CIUnsharpMask") {
+                    sharpen.setValue(working, forKey: kCIInputImageKey)
+                    sharpen.setValue(1.8, forKey: kCIInputRadiusKey)
+                    sharpen.setValue(0.55, forKey: kCIInputIntensityKey)
+                    if let out = sharpen.outputImage { working = out }
+                }
+
+                let targetExtent = CGRect(
+                    x: working.extent.origin.x.rounded(),
+                    y: working.extent.origin.y.rounded(),
+                    width: max(1, working.extent.width.rounded()),
+                    height: max(1, working.extent.height.rounded())
+                )
+                guard let cgImage = ciContext.createCGImage(working, from: targetExtent) else {
+                    return false
+                }
+                return writeCGImage(cgImage, to: destURL, utType: utType)
+            }
+
+            if ok {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_\(scaleTag).\(ext)"))
+            }
+        }
+
+        if outputs.isEmpty { throw StudioAdvancedEngineError.imageProcessingFailed }
+        return outputs
+    }
+
+    // MARK: - Automatic Video Jump-Cut Silence Remover (AVAssetReader PCM Energy + AVMutableComposition)
+
+    /// Analyzes the audio track of a video using `AVAssetReader` to locate silent pauses
+    /// (dead air) and splices active speech/sound segments together via `AVMutableComposition`.
+    static func removeVideoSilence(
+        _ file: IntentFile,
+        minSilenceDuration: Double = 0.65
+    ) async throws -> (output: StudioOutputFile, removedSeconds: Double, keptSegments: Int) {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "video")
+        let destURL = outputDir.appending(
+            path: "\(stem)_jumpcut_\(UUID().uuidString.prefix(6)).mp4",
+            directoryHint: .notDirectory
+        )
+
+        let (removedSec, segmentCount): (Double, Int) = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let duration = try await asset.load(.duration)
+            let totalSec = CMTimeGetSeconds(duration)
+            guard totalSec.isFinite, totalSec > 0.5,
+                  let vTrack = try await asset.loadTracks(withMediaType: .video).first else {
+                throw StudioAdvancedEngineError.noVideoTrackFound
+            }
+            guard let aTrack = try await asset.loadTracks(withMediaType: .audio).first else {
+                throw StudioAdvancedEngineError.noAudioTrackFound
+            }
+
+            // Compute 50ms RMS energy bins across the audio track
+            let binDuration = 0.05
+            let reader = try AVAssetReader(asset: asset)
+            let outputSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsNonInterleaved: false,
+                AVSampleRateKey: 16_000,
+                AVNumberOfChannelsKey: 1
+            ]
+            let trackOutput = AVAssetReaderTrackOutput(track: aTrack, outputSettings: outputSettings)
+            guard reader.canAdd(trackOutput) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(trackOutput)
+            reader.startReading()
+
+            let samplesPerBin = Int(16_000.0 * binDuration)
+            var binRMS: [Double] = []
+            var sumSq: Double = 0
+            var countInBin = 0
+
+            while let sampleBuffer = trackOutput.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                guard let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else { continue }
+                let length = CMBlockBufferGetDataLength(blockBuffer)
+                var data = Data(count: length)
+                data.withUnsafeMutableBytes { rawPtr in
+                    if let base = rawPtr.baseAddress {
+                        _ = CMBlockBufferCopyDataBytes(blockBuffer, atOffset: 0, dataLength: length, destination: base)
+                    }
+                }
+                data.withUnsafeBytes { ptr in
+                    let int16Ptr = ptr.bindMemory(to: Int16.self)
+                    for i in 0..<int16Ptr.count {
+                        let norm = Double(int16Ptr[i]) / Double(Int16.max)
+                        sumSq += norm * norm
+                        countInBin += 1
+                        if countInBin >= samplesPerBin {
+                            binRMS.append(sqrt(sumSq / Double(countInBin)))
+                            sumSq = 0
+                            countInBin = 0
+                        }
+                    }
+                }
+            }
+            if countInBin > 0 {
+                binRMS.append(sqrt(sumSq / Double(countInBin)))
+            }
+
+            guard !binRMS.isEmpty else {
+                throw StudioAdvancedEngineError.noAudioTrackFound
+            }
+
+            // Adaptive threshold relative to 90th percentile speech energy
+            let sortedRMS = binRMS.sorted()
+            let p90 = sortedRMS[min(sortedRMS.count - 1, Int(Double(sortedRMS.count) * 0.90))]
+            let threshold = max(0.012, min(0.065, p90 * 0.14))
+
+            let isActive = binRMS.map { $0 >= threshold }
+            let minGapBins = max(4, Int((minSilenceDuration / binDuration).rounded()))
+            let padBins = 2 // 0.10s natural breathing margin around speech
+
+            // Merge short silent gaps (< minSilenceDuration) into active speech
+            var mergedActive = isActive
+            var idx = 0
+            while idx < mergedActive.count {
+                if !mergedActive[idx] {
+                    var end = idx
+                    while end < mergedActive.count && !mergedActive[end] { end += 1 }
+                    if end - idx < minGapBins {
+                        for k in idx..<end { mergedActive[k] = true }
+                    }
+                    idx = end
+                } else {
+                    idx += 1
+                }
+            }
+
+            // Expand active segments by padBins and build time ranges
+            var padded = mergedActive
+            for i in 0..<mergedActive.count where mergedActive[i] {
+                let lo = max(0, i - padBins)
+                let hi = min(mergedActive.count - 1, i + padBins)
+                for k in lo...hi { padded[k] = true }
+            }
+
+            var ranges: [(start: Double, end: Double)] = []
+            var cursorIdx = 0
+            while cursorIdx < padded.count {
+                if padded[cursorIdx] {
+                    var endIdx = cursorIdx
+                    while endIdx < padded.count && padded[endIdx] { endIdx += 1 }
+                    let s = max(0, Double(cursorIdx) * binDuration)
+                    let e = min(totalSec, Double(endIdx) * binDuration)
+                    if e - s >= 0.15 {
+                        ranges.append((s, e))
+                    }
+                    cursorIdx = endIdx
+                } else {
+                    cursorIdx += 1
+                }
+            }
+
+            if ranges.isEmpty {
+                ranges = [(0, totalSec)]
+            }
+
+            let comp = AVMutableComposition()
+            guard let compVideo = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+                  let compAudio = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            compVideo.preferredTransform = try await vTrack.load(.preferredTransform)
+
+            var insertAt = CMTime.zero
+            var keptTotal = 0.0
+            for seg in ranges {
+                try Task.checkCancellation()
+                let range = CMTimeRange(
+                    start: CMTime(seconds: seg.start, preferredTimescale: 600),
+                    end: CMTime(seconds: seg.end, preferredTimescale: 600)
+                )
+                try compVideo.insertTimeRange(range, of: vTrack, at: insertAt)
+                try compAudio.insertTimeRange(range, of: aTrack, at: insertAt)
+                insertAt = CMTimeAdd(insertAt, range.duration)
+                keptTotal += (seg.end - seg.start)
+            }
+
+            guard let exporter = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetHighestQuality) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            exporter.shouldOptimizeForNetworkUse = true
+            try await exporter.export(to: destURL, as: .mp4)
+            return (max(0, totalSec - keptTotal), ranges.count)
+        }
+
+        return (makeOutputFile(url: destURL, filename: "\(stem)_jumpcut.mp4"), removedSec, segmentCount)
+    }
+}
+
+// MARK: - Lightweight Attachment Signal Prober (Powers Diverse Pre-Typing Prompt Suggestions)
+
+nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
+    var totalBytes: Int64 = 0
+    var hasLargeVideo: Bool = false
+    var hasLandscapeVideo: Bool = false
+    var hasPortraitVideo: Bool = false
+    var maxVideoDurationSeconds: Double = 0
+    var minVideoDurationSeconds: Double = 0
+    var hasImageWithGPSOrEXIF: Bool = false
+    var hasTransparentPNG: Bool = false
+    var hasScreenshotLikeImage: Bool = false
+    var hasLowResImage: Bool = false
+    var maxPDFPages: Int = 0
+    var hasLockedPDF: Bool = false
+    var hasScannedPDF: Bool = false
+    var maxAudioDurationSeconds: Double = 0
+    var richContextSummary: String = ""
+}
+
+nonisolated enum StudioAttachmentSignalProber {
+    static func probe(urls: [URL]) async -> StudioAttachmentSignals {
+        guard !urls.isEmpty else { return StudioAttachmentSignals() }
+        var signals = StudioAttachmentSignals()
+        let sample = Array(urls.prefix(6))
+
+        let intentFiles = sample.map { url in
+            let ext = url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .item
+            return IntentFile(fileURL: url, filename: url.lastPathComponent, type: type)
+        }
+
+        async let richSummary = StudioFileContextProber.buildRichContext(for: intentFiles)
+
+        for url in sample {
+            if Task.isCancelled { break }
+            let ext = url.pathExtension.lowercased()
+            let bytes: Int64 = SecurityScopedResourceAccess.withAccess(to: url) {
+                (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+            }
+            signals.totalBytes += bytes
+
+            if ext == "pdf" {
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    guard let doc = PDFDocument(url: url) else { return }
+                    signals.maxPDFPages = max(signals.maxPDFPages, doc.pageCount)
+                    if doc.isLocked {
+                        signals.hasLockedPDF = true
+                    } else if doc.pageCount > 0 {
+                        let firstText = (doc.page(at: 0)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        if firstText.count < 16 {
+                            signals.hasScannedPDF = true
+                        }
+                    }
+                }
+            } else if ContentViewModelSupport.isImageInputURL(url) {
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                          let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+                        return
+                    }
+                    let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
+                    let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
+                    if w > 0 && h > 0 && max(w, h) <= 1080 {
+                        signals.hasLowResImage = true
+                    }
+                    let nameLower = url.lastPathComponent.lowercased()
+                    if nameLower.contains("screenshot") || nameLower.contains("스크린샷") || nameLower.contains("화면") || nameLower.contains("capture") {
+                        signals.hasScreenshotLikeImage = true
+                    }
+                    if props[kCGImagePropertyGPSDictionary] != nil || props[kCGImagePropertyExifDictionary] != nil {
+                        signals.hasImageWithGPSOrEXIF = true
+                    }
+                    if ext == "png", (props[kCGImagePropertyHasAlpha] as? Bool) == true {
+                        signals.hasTransparentPNG = true
+                    }
+                }
+            } else if ContentViewModelSupport.isVideoInputURL(url) {
+                if bytes >= 12 * 1024 * 1024 {
+                    signals.hasLargeVideo = true
+                }
+                let videoMeta: (Double, CGFloat, CGFloat)? = await SecurityScopedResourceAccess.withAccess(to: url) {
+                    let asset = AVURLAsset(url: url)
+                    guard let dur = try? await asset.load(.duration) else { return nil }
+                    let sec = CMTimeGetSeconds(dur)
+                    var w: CGFloat = 0
+                    var h: CGFloat = 0
+                    if let track = try? await asset.loadTracks(withMediaType: .video).first,
+                       let nat = try? await track.load(.naturalSize),
+                       let pref = try? await track.load(.preferredTransform) {
+                        let oriented = nat.applying(pref)
+                        w = abs(oriented.width)
+                        h = abs(oriented.height)
+                    }
+                    return (sec.isFinite ? sec : 0, w, h)
+                }
+                if let (sec, w, h) = videoMeta {
+                    signals.maxVideoDurationSeconds = max(signals.maxVideoDurationSeconds, sec)
+                    signals.minVideoDurationSeconds = signals.minVideoDurationSeconds == 0 ? sec : min(signals.minVideoDurationSeconds, sec)
+                    if w > h * 1.1 {
+                        signals.hasLandscapeVideo = true
+                    } else if h > w * 1.1 {
+                        signals.hasPortraitVideo = true
+                    }
+                }
+            } else if StudioWorkspaceModel.isPureAudioURL(url) {
+                let audioDur: Double = await SecurityScopedResourceAccess.withAccess(to: url) {
+                    let asset = AVURLAsset(url: url)
+                    guard let dur = try? await asset.load(.duration) else { return 0 }
+                    let sec = CMTimeGetSeconds(dur)
+                    return sec.isFinite ? sec : 0
+                }
+                signals.maxAudioDurationSeconds = max(signals.maxAudioDurationSeconds, audioDur)
+            }
+        }
+
+        signals.richContextSummary = await richSummary
+        return signals
+    }
 }
 
 // MARK: - Fast Parallel Workspace File Context Prober (Codex-Style Pre-Execution Inspection)

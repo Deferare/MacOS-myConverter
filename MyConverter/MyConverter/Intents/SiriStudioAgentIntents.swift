@@ -2779,3 +2779,187 @@ struct ExtractTableToCSVWithStudioIntent: AppIntent, ProgressReportingIntent {
 extension ExtractTableToCSVWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension ExtractTableToCSVWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Make Scanned PDF Searchable Intent (Vision OCR + Invisible CoreGraphics Layer)
+
+struct MakeSearchablePDFWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Make Scanned PDF Searchable with Studio"
+    static let description = IntentDescription(
+        "Runs on-device Apple Vision OCR on a scanned PDF and embeds an invisible searchable & selectable text layer on every page.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "searchable pdf", "ocr pdf", "scanned pdf", "selectable text pdf", "vision ocr",
+            "검색 가능한 pdf", "스캔 pdf ocr", "텍스트 레이어"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "PDF Document",
+        description: "The scanned or image-based PDF to make text-searchable.",
+        supportedContentTypes: [.pdf]
+    )
+    var pdfFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Make \(\.$pdfFile) searchable with Vision OCR")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Adding Vision OCR searchable text layer…")
+
+        let res = try await StudioAdvancedEngines.createSearchablePDF(pdfFile)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .pdf)
+        progress.completedUnitCount = 100
+
+        let detail = res.ocrPageCount > 0
+            ? String(localized: "Embedded searchable OCR text across \(res.ocrPageCount) page(s) (\(res.totalBlocks) text blocks).")
+            : String(localized: "This PDF already contains selectable digital text.")
+        let badges = StudioResultSnippetIntent.makeBadges(files: [outFile], stepCount: 1)
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Searchable OCR PDF"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension MakeSearchablePDFWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension MakeSearchablePDFWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Upscale & Denoise Images Intent (CoreImage Metal GPU)
+
+struct UpscaleImagesWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Upscale & Denoise Images with Studio"
+    static let description = IntentDescription(
+        "Upscales low-resolution photos and screenshots by 2x to 4x while reducing noise and sharpening details on-device with CoreImage.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "upscale", "super resolution", "denoise", "enhance image", "2x", "4x", "sharpen",
+            "업스케일", "화질 개선", "고화질", "노이즈 제거"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Images",
+        description: "One or more images to upscale and enhance.",
+        supportedContentTypes: [.image]
+    )
+    var images: [IntentFile]
+
+    @Parameter(
+        title: "Scale Factor",
+        description: "Upscale multiplier (2.0 or 4.0).",
+        default: 2.0,
+        inclusiveRange: (1.5, 4.0)
+    )
+    var scaleFactor: Double
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Upscale \(\.$images) by \(\.$scaleFactor)×")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !images.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one image")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Upscaling & denoising images on GPU…")
+
+        let saved = try await StudioAdvancedEngines.upscaleAndEnhanceImages(images, scaleFactor: scaleFactor, denoise: true)
+        let intentFiles = saved.map { file in
+            let ext = file.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .png
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        progress.completedUnitCount = 100
+        let detail = String(localized: "Upscaled and denoised \(intentFiles.count) image(s) by \(String(format: "%.1fx", scaleFactor)).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 1)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Upscaled Images"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension UpscaleImagesWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension UpscaleImagesWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Remove Video Silence (Auto Jump-Cut) Intent
+
+struct RemoveVideoSilenceWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Remove Silent Pauses from Video"
+    static let description = IntentDescription(
+        "Automatically detects silent dead-air pauses in a video on-device and creates a tight jump-cut MP4 keeping active speech.",
+        categoryName: "Studio AI",
+        searchKeywords: [
+            "jump cut", "remove silence", "dead air", "auto edit", "cut pauses",
+            "무음 제거", "점프컷", "말 없는 구간", "자동 컷편집"
+        ]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Video",
+        description: "The video to remove silent pauses from.",
+        supportedContentTypes: [.movie, .video]
+    )
+    var videoFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Remove silent pauses from \(\.$videoFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Detecting & cutting silent pauses…")
+
+        let res = try await StudioAdvancedEngines.removeVideoSilence(videoFile)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Movie)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Removed \(String(format: "%.1fs", res.removedSeconds)) of silence across \(res.keptSegments) speech segment(s).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: [outFile], stepCount: 1)
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Jump-Cut Video"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RemoveVideoSilenceWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RemoveVideoSilenceWithStudioIntent: LongRunningIntent {}

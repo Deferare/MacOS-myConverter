@@ -1,6 +1,10 @@
 import AppIntents
+import AVFoundation
 import CoreGraphics
 import Foundation
+import ImageIO
+import Observation
+import PDFKit
 import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
@@ -1272,13 +1276,18 @@ struct StudioWorkspaceView: View {
         }
     }
 
-    // MARK: - Result Glass Card (Minimal, Interactive Output Surface)
+    // MARK: - Result Glass Card (Format-Adaptive Interactive Output Surface)
 
     private func resultGlassCard(_ result: StudioExecutionResult) -> some View {
         let completedNodes = currentExecutionStepNodes
         let hasMultiStep = completedNodes.count >= 2
         let useGridLayout = prefersOutputGrid ?? (result.outputFiles.count >= 4)
         let historyIndex = model.resultHistory.firstIndex(where: { $0.id == result.id })
+        let primaryCategory: StudioOutputFileCategory? = result.outputFiles.first.map {
+            StudioOutputFileCategory.classify(url: $0.url)
+        }
+        let cardPrimaryTint: Color = primaryCategory?.accentColor ?? .green
+        let cardSecondaryTint: Color = primaryCategory?.secondaryAccentColor ?? Self.studioSecondaryTint
         let headerMetaText: String? = {
             if hasMultiStep {
                 if let totalDur = result.totalDurationSeconds {
@@ -1293,42 +1302,54 @@ struct StudioWorkspaceView: View {
         }()
 
         return LiquidGlassSurfaceCard(
-            tint: .green,
-            secondaryTint: Self.studioSecondaryTint,
-            cornerRadius: isCompact ? 22 : 24,
-            contentPadding: isCompact ? 14 : 18
+            tint: cardPrimaryTint,
+            secondaryTint: cardSecondaryTint,
+            cornerRadius: isCompact ? 24 : 26,
+            contentPadding: isCompact ? 15 : 20
         ) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
                     Button {
                         guard !completedNodes.isEmpty else { return }
                         withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
                             isStepTraceExpanded.toggle()
                         }
                     } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.green)
-                                .symbolEffect(.bounce, value: result.id)
-
-                            Text(result.actionLabel)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-
-                            if let headerMetaText {
-                                Text(headerMetaText)
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.tertiary)
-                                    .lineLimit(1)
+                        HStack(spacing: 9) {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.green.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                    .frame(width: 26, height: 26)
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.green)
+                                    .symbolEffect(.bounce, value: result.id)
                             }
 
-                            if hasMultiStep {
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: 8, weight: .bold))
-                                    .foregroundStyle(.tertiary)
-                                    .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
+                            VStack(alignment: .leading, spacing: 1) {
+                                HStack(spacing: 6) {
+                                    Text(result.actionLabel)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+
+                                    if let headerMetaText {
+                                        Text(headerMetaText)
+                                            .font(.caption2.weight(.medium).monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), in: Capsule())
+                                            .lineLimit(1)
+                                    }
+
+                                    if hasMultiStep {
+                                        Image(systemName: "chevron.down")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(.tertiary)
+                                            .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
+                                    }
+                                }
                             }
                         }
                         .contentShape(Rectangle())
@@ -1404,10 +1425,10 @@ struct StudioWorkspaceView: View {
                         Image(systemName: "xmark")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.tertiary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Circle())
+                            .frame(width: 26, height: 26)
+                            .glassEffect(.regular.interactive(), in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileGlassButtonStyle())
                     .accessibilityLabel(Text("Dismiss result"))
                 }
 
@@ -1432,6 +1453,8 @@ struct StudioWorkspaceView: View {
 
                 if let textOutput = result.textOutput, !textOutput.isEmpty {
                     let isCodeLike = result.actionLabel.localizedCaseInsensitiveContains("SRT")
+                        || result.actionLabel.localizedCaseInsensitiveContains("JSON")
+                        || result.actionLabel.localizedCaseInsensitiveContains("CSV")
                     VStack(alignment: .leading, spacing: 10) {
                         ScrollView {
                             Text(textOutput)
@@ -1440,14 +1463,21 @@ struct StudioWorkspaceView: View {
                                 .writingToolsBehavior(.complete)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxHeight: isTextOutputExpanded ? 360 : 170)
-                        .padding(12)
+                        .frame(maxHeight: isTextOutputExpanded ? 380 : 184)
+                        .padding(14)
                         .background {
-                            LiquidGlassControlSurface(cornerRadius: 14)
+                            LiquidGlassControlSurface(cornerRadius: 16)
                         }
                         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84), value: isTextOutputExpanded)
 
                         HStack(spacing: 8) {
+                            Text("\(textOutput.count.formatted()) chars")
+                                .font(.caption2.weight(.medium).monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), in: Capsule())
+
                             if textOutput.count > 220 {
                                 Button {
                                     withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
@@ -1475,23 +1505,44 @@ struct StudioWorkspaceView: View {
                                         HStack(spacing: 5) {
                                             Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
                                                 .font(.caption.weight(.semibold))
-                                                .foregroundStyle(copiedFeedback ? Color.green : activeTint)
                                                 .contentTransition(.symbolEffect(.replace))
                                             Text(copiedFeedback ? "Copied" : "Copy")
                                                 .font(.caption.weight(.semibold))
-                                                .foregroundStyle(copiedFeedback ? Color.green : .primary)
                                         }
-                                        .padding(.horizontal, 13)
-                                        .padding(.vertical, 6)
-                                        .glassEffect(.regular.interactive(), in: Capsule())
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .background(
+                                            LinearGradient(
+                                                colors: copiedFeedback
+                                                    ? [.green, .mint]
+                                                    : [Self.studioPrimaryTint, Self.studioSecondaryTint],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            ),
+                                            in: Capsule()
+                                        )
                                     }
                                     .buttonStyle(TactileGlassButtonStyle())
+
+                                    Button {
+                                        exportTextAsMarkdown(textOutput, title: result.actionLabel)
+                                    } label: {
+                                        Label("Save .md", systemImage: "square.and.arrow.down")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                            .padding(.horizontal, 11)
+                                            .padding(.vertical, 7)
+                                            .glassEffect(.regular.interactive(), in: Capsule())
+                                    }
+                                    .buttonStyle(TactileGlassButtonStyle())
+                                    .help("Save as Markdown file")
 
                                     ShareLink(item: textOutput) {
                                         Image(systemName: "square.and.arrow.up")
                                             .font(.caption.weight(.semibold))
                                             .foregroundStyle(.primary)
-                                            .frame(width: 28, height: 28)
+                                            .frame(width: 30, height: 30)
                                             .glassEffect(.regular.interactive(), in: Circle())
                                     }
                                     .buttonStyle(TactileGlassButtonStyle())
@@ -1509,45 +1560,72 @@ struct StudioWorkspaceView: View {
                         }
                         return abs(delta)
                     }()
-                    let isSingleFile = result.outputFiles.count == 1
-                    let singleFileSavings = isSingleFile ? sizeSavingsPercent : nil
-                    let singleFileInputBytes = (isSingleFile && singleFileSavings != nil)
-                        ? result.inputTotalBytes
-                        : nil
 
-                    VStack(spacing: 10) {
-                        if result.outputFiles.count >= 2 && useGridLayout {
-                            LazyVGrid(
-                                columns: [GridItem(.adaptive(minimum: isCompact ? 112 : 128), spacing: 10)],
-                                spacing: 10
-                            ) {
-                                ForEach(result.outputFiles) { file in
-                                    StudioOutputGridTile(
-                                        file: file,
-                                        activeTint: activeTint,
-                                        onPreview: { previewURL = file.url },
-                                        onExport: { prepareExport(for: file) }
-                                    )
+                    if result.outputFiles.count == 1, let singleFile = result.outputFiles.first {
+                        StudioSingleOutputHeroCard(
+                            file: singleFile,
+                            isCompact: isCompact,
+                            inputTotalBytes: sizeSavingsPercent != nil ? result.inputTotalBytes : nil,
+                            sizeSavingsPercent: sizeSavingsPercent,
+                            copiedFeedback: copiedFeedback,
+                            onPreview: { previewURL = singleFile.url },
+                            onExport: { prepareExport(for: singleFile) },
+                            onCopyImage: { copyImageToClipboard(singleFile.url) },
+                            onCopyFileText: { copyFileTextToClipboard(singleFile.url) },
+                            onOpenWithSystemApp: { openOutputWithSystemApp(singleFile.url) },
+                            onContinueInStudio: {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                    model.useOutputAsInput([singleFile.url])
                                 }
                             }
-                            .transition(.opacity)
-                        } else {
-                            ForEach(result.outputFiles) { file in
-                                StudioOutputFileRow(
-                                    file: file,
-                                    activeTint: activeTint,
-                                    inputTotalBytes: singleFileInputBytes,
-                                    sizeSavingsPercent: singleFileSavings,
-                                    showsCardSurface: !isSingleFile,
-                                    showsLabeledSaveButton: isSingleFile,
-                                    onPreview: { previewURL = file.url },
-                                    onExport: { prepareExport(for: file) }
-                                )
+                        )
+                    } else {
+                        VStack(spacing: 12) {
+                            if useGridLayout {
+                                LazyVGrid(
+                                    columns: [GridItem(.adaptive(minimum: isCompact ? 118 : 136), spacing: 10)],
+                                    spacing: 10
+                                ) {
+                                    ForEach(result.outputFiles) { file in
+                                        StudioOutputGridTile(
+                                            file: file,
+                                            activeTint: activeTint,
+                                            onPreview: { previewURL = file.url },
+                                            onExport: { prepareExport(for: file) },
+                                            onCopyImage: { copyImageToClipboard(file.url) },
+                                            onContinueInStudio: {
+                                                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                    model.useOutputAsInput([file.url])
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                                .transition(.opacity)
+                            } else {
+                                ForEach(result.outputFiles) { file in
+                                    StudioOutputFileRow(
+                                        file: file,
+                                        activeTint: activeTint,
+                                        inputTotalBytes: nil,
+                                        sizeSavingsPercent: nil,
+                                        showsCardSurface: true,
+                                        showsLabeledSaveButton: false,
+                                        onPreview: { previewURL = file.url },
+                                        onExport: { prepareExport(for: file) },
+                                        onCopyImage: { copyImageToClipboard(file.url) },
+                                        onContinueInStudio: {
+                                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                model.useOutputAsInput([file.url])
+                                            }
+                                        }
+                                    )
+                                }
+                                .transition(.opacity)
                             }
-                            .transition(.opacity)
-                        }
 
-                        if result.outputFiles.count >= 2 {
+                            LiquidGlassHairlineDivider()
+
                             HStack(spacing: 8) {
                                 Button {
                                     withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
@@ -1558,7 +1636,7 @@ struct StudioWorkspaceView: View {
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(.secondary)
                                         .contentTransition(.symbolEffect(.replace))
-                                        .frame(width: 28, height: 28)
+                                        .frame(width: 30, height: 30)
                                         .glassEffect(.regular.interactive(), in: Circle())
                                 }
                                 .buttonStyle(TactileGlassButtonStyle())
@@ -1566,7 +1644,7 @@ struct StudioWorkspaceView: View {
                                 .accessibilityLabel(Text(useGridLayout ? "Switch to list view" : "Switch to grid view"))
 
                                 Text("\(result.outputFiles.count) files")
-                                    .font(.caption.monospacedDigit())
+                                    .font(.caption.weight(.medium).monospacedDigit())
                                     .foregroundStyle(.secondary)
 
                                 if let saved = sizeSavingsPercent, saved > 0 {
@@ -1583,6 +1661,21 @@ struct StudioWorkspaceView: View {
                                 GlassEffectContainer(spacing: 6) {
                                     HStack(spacing: 6) {
                                         Button {
+                                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                model.useOutputAsInput(result.outputFiles.map(\.url))
+                                            }
+                                        } label: {
+                                            Label(isCompact ? "Continue" : "Continue in Studio", systemImage: "arrow.uturn.up")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.primary)
+                                                .padding(.horizontal, 11)
+                                                .padding(.vertical, 7)
+                                                .glassEffect(.regular.interactive(), in: Capsule())
+                                        }
+                                        .buttonStyle(TactileGlassButtonStyle())
+                                        .help("Use these output files as the next Studio input")
+
+                                        Button {
                                             saveAllOutputsAsZIP(result.outputFiles)
                                         } label: {
                                             Label(
@@ -1590,10 +1683,17 @@ struct StudioWorkspaceView: View {
                                                 systemImage: "doc.zipper"
                                             )
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(activeTint)
-                                            .padding(.horizontal, 11)
-                                            .padding(.vertical, 6)
-                                            .glassEffect(.regular.interactive(), in: Capsule())
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 13)
+                                            .padding(.vertical, 7)
+                                            .background(
+                                                LinearGradient(
+                                                    colors: [Self.studioPrimaryTint, Self.studioSecondaryTint],
+                                                    startPoint: .topLeading,
+                                                    endPoint: .bottomTrailing
+                                                ),
+                                                in: Capsule()
+                                            )
                                         }
                                         .buttonStyle(TactileGlassButtonStyle())
                                         .disabled(isBundlingZIP)
@@ -1602,7 +1702,7 @@ struct StudioWorkspaceView: View {
                                             Image(systemName: "square.and.arrow.up")
                                                 .font(.caption.weight(.semibold))
                                                 .foregroundStyle(.primary)
-                                                .frame(width: 28, height: 28)
+                                                .frame(width: 30, height: 30)
                                                 .glassEffect(.regular.interactive(), in: Circle())
                                         }
                                         .buttonStyle(TactileGlassButtonStyle())
@@ -1644,11 +1744,55 @@ struct StudioWorkspaceView: View {
         #else
         UIPasteboard.general.string = text
         #endif
+        triggerCopiedFeedback()
+    }
+
+    private func copyImageToClipboard(_ url: URL) {
+        #if os(macOS)
+        guard let image = NSImage(contentsOf: url) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([image])
+        #else
+        guard let data = try? Data(contentsOf: url), let image = UIImage(data: data) else { return }
+        UIPasteboard.general.image = image
+        #endif
+        triggerCopiedFeedback()
+    }
+
+    private func copyFileTextToClipboard(_ url: URL) {
+        guard let data = try? Data(contentsOf: url) else { return }
+        let decoded = StudioAdvancedEngines.decodeTextData(data)
+        guard !decoded.isEmpty else { return }
+        copyToClipboard(decoded)
+    }
+
+    private func triggerCopiedFeedback() {
         copiedFeedback = true
         Task {
             try? await Task.sleep(for: .seconds(1.5))
             copiedFeedback = false
         }
+    }
+
+    private func openOutputWithSystemApp(_ url: URL) {
+        #if os(macOS)
+        NSWorkspace.shared.open(url)
+        #else
+        previewURL = url
+        #endif
+    }
+
+    private func exportTextAsMarkdown(_ text: String, title: String) {
+        let sanitized = title
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseName = sanitized.isEmpty ? "StudioNote" : sanitized
+        let data = Data(text.utf8)
+        exportContentType = StudioExportFileDocument.preferredExportType(forExtension: "md")
+        exportDefaultFilename = "\(baseName).md"
+        exportDocument = StudioExportFileDocument(data: data)
+        isExportingFile = true
     }
 
     private func prepareExport(for file: StudioOutputFile) {
@@ -2107,7 +2251,946 @@ private struct StudioPromptSuggestionRow: View {
     }
 }
 
-/// Interactive Liquid Glass output file row with isolated hover highlight, Quick Look tap, and Save/Share actions.
+// MARK: - Format-Adaptive Output Result Components
+
+private enum StudioOutputFileCategory: Equatable {
+    case image(hasAlphaPotential: Bool)
+    case video
+    case audio(isRingtone: Bool)
+    case pdf
+    case calendar
+    case contact
+    case webpage
+    case textData
+    case archive
+    case generic
+
+    static func classify(url: URL) -> StudioOutputFileCategory {
+        let ext = url.pathExtension.lowercased()
+        switch ext {
+        case "png", "webp", "tiff", "tif", "heic", "heif", "avif":
+            return .image(hasAlphaPotential: ext == "png" || ext == "webp" || ext == "tiff" || ext == "tif")
+        case "jpg", "jpeg", "bmp", "gif":
+            return .image(hasAlphaPotential: ext == "gif")
+        case "mp4", "mov", "m4v", "mkv", "webm", "avi", "ts":
+            return .video
+        case "m4r":
+            return .audio(isRingtone: true)
+        case "mp3", "m4a", "wav", "aiff", "aif", "flac", "aac", "opus", "ogg", "caf":
+            return .audio(isRingtone: false)
+        case "pdf":
+            return .pdf
+        case "ics":
+            return .calendar
+        case "vcf":
+            return .contact
+        case "html", "htm":
+            return .webpage
+        case "txt", "md", "markdown", "srt", "vtt", "csv", "json", "xml", "rtf":
+            return .textData
+        case "zip":
+            return .archive
+        default:
+            return .generic
+        }
+    }
+
+    var accentColor: Color {
+        switch self {
+        case .image: return Color(red: 0.22, green: 0.62, blue: 0.98)
+        case .video: return Color(red: 0.95, green: 0.42, blue: 0.24)
+        case .audio: return Color(red: 0.92, green: 0.28, blue: 0.56)
+        case .pdf: return Color(red: 0.92, green: 0.26, blue: 0.28)
+        case .calendar: return Color(red: 0.96, green: 0.34, blue: 0.28)
+        case .contact: return Color(red: 0.20, green: 0.72, blue: 0.56)
+        case .webpage: return Color(red: 0.24, green: 0.52, blue: 0.96)
+        case .textData: return Color(red: 0.48, green: 0.42, blue: 0.94)
+        case .archive: return Color(red: 0.88, green: 0.58, blue: 0.16)
+        case .generic: return StudioWorkspaceView.studioPrimaryTint
+        }
+    }
+
+    var secondaryAccentColor: Color {
+        switch self {
+        case .image: return .cyan
+        case .video: return StudioWorkspaceView.studioSecondaryTint
+        case .audio: return .purple
+        case .pdf: return .orange
+        case .calendar: return .orange
+        case .contact: return .teal
+        case .webpage: return .indigo
+        case .textData: return .blue
+        case .archive: return .yellow
+        case .generic: return StudioWorkspaceView.studioSecondaryTint
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .image: return "photo.fill"
+        case .video: return "film.fill"
+        case .audio(let isRingtone): return isRingtone ? "bell.badge.waveform.fill" : "waveform"
+        case .pdf: return "doc.richtext.fill"
+        case .calendar: return "calendar.badge.plus"
+        case .contact: return "person.crop.circle.badge.plus"
+        case .webpage: return "safari.fill"
+        case .textData: return "doc.text.fill"
+        case .archive: return "doc.zipper"
+        case .generic: return "doc.fill"
+        }
+    }
+
+    var primarySaveTitle: String {
+        switch self {
+        case .image: return String(localized: "Save Image")
+        case .video: return String(localized: "Save Video")
+        case .audio(let isRingtone):
+            return isRingtone ? String(localized: "Save Ringtone") : String(localized: "Save Audio")
+        case .pdf: return String(localized: "Save PDF")
+        case .archive: return String(localized: "Save ZIP")
+        case .calendar, .contact, .webpage, .textData, .generic:
+            return String(localized: "Save")
+        }
+    }
+
+    var systemOpenActionTitle: String? {
+        switch self {
+        case .calendar: return String(localized: "Add to Calendar")
+        case .contact: return String(localized: "Add to Contacts")
+        case .webpage: return String(localized: "Open in Browser")
+        default: return nil
+        }
+    }
+
+    var systemOpenActionSymbol: String? {
+        switch self {
+        case .calendar: return "calendar.badge.plus"
+        case .contact: return "person.crop.circle.badge.plus"
+        case .webpage: return "safari"
+        default: return nil
+        }
+    }
+}
+
+/// Subtle transparency grid rendered behind PNG/alpha image outputs so cutout subjects remain legible.
+private struct StudioTransparencyCheckerboard: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var squareSize: CGFloat = 10
+
+    var body: some View {
+        Canvas { context, size in
+            let lightFill = colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
+            let darkFill = colorScheme == .dark ? Color.white.opacity(0.03) : Color.black.opacity(0.015)
+            let cols = Int(ceil(size.width / squareSize))
+            let rows = Int(ceil(size.height / squareSize))
+            for row in 0..<rows {
+                for col in 0..<cols {
+                    let rect = CGRect(
+                        x: CGFloat(col) * squareSize,
+                        y: CGFloat(row) * squareSize,
+                        width: squareSize,
+                        height: squareSize
+                    )
+                    context.fill(Path(rect), with: .color((row + col).isMultiple(of: 2) ? lightFill : darkFill))
+                }
+            }
+        }
+    }
+}
+
+/// Lightweight inline AVAudioPlayer controller for immediate audio/ringtone playback inside the result card.
+@MainActor
+@Observable
+private final class StudioInlineAudioPlayerController: NSObject, AVAudioPlayerDelegate {
+    var isPlaying = false
+    var currentTime: Double = 0
+    var duration: Double = 0
+    var loadedURL: URL?
+
+    private var player: AVAudioPlayer?
+    private var progressTask: Task<Void, Never>?
+
+    func load(url: URL) {
+        if loadedURL == url, player != nil { return }
+        stop()
+        loadedURL = url
+        do {
+            let newPlayer = try AVAudioPlayer(contentsOf: url)
+            newPlayer.delegate = self
+            newPlayer.prepareToPlay()
+            player = newPlayer
+            duration = max(newPlayer.duration, 0)
+            currentTime = 0
+        } catch {
+            player = nil
+            duration = 0
+            currentTime = 0
+        }
+    }
+
+    func togglePlayPause() {
+        guard let player else { return }
+        if player.isPlaying {
+            player.pause()
+            isPlaying = false
+            progressTask?.cancel()
+        } else {
+            #if os(iOS)
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try? AVAudioSession.sharedInstance().setActive(true)
+            #endif
+            if player.currentTime >= max(player.duration - 0.05, 0) {
+                player.currentTime = 0
+                currentTime = 0
+            }
+            if player.play() {
+                isPlaying = true
+                startProgressLoop()
+            }
+        }
+    }
+
+    func seek(to time: Double) {
+        guard let player else { return }
+        let clamped = min(max(time, 0), max(player.duration, 0))
+        player.currentTime = clamped
+        currentTime = clamped
+    }
+
+    func stop() {
+        progressTask?.cancel()
+        progressTask = nil
+        player?.stop()
+        player = nil
+        isPlaying = false
+        currentTime = 0
+    }
+
+    private func startProgressLoop() {
+        progressTask?.cancel()
+        progressTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, let player = self.player, player.isPlaying else { break }
+                self.currentTime = player.currentTime
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.isPlaying = false
+            self.currentTime = self.duration
+            self.progressTask?.cancel()
+        }
+    }
+
+    static func formatClock(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded(.down)))
+        let mins = total / 60
+        let secs = total % 60
+        return String(format: "%d:%02d", mins, secs)
+    }
+}
+
+/// Format-adaptive single-output hero showcase with tailored preview stage, rich metadata pills,
+/// and contextual primary/secondary action buttons for each file type.
+private struct StudioSingleOutputHeroCard: View {
+    let file: StudioOutputFile
+    let isCompact: Bool
+    let inputTotalBytes: Int64?
+    let sizeSavingsPercent: Int?
+    let copiedFeedback: Bool
+    let onPreview: () -> Void
+    let onExport: () -> Void
+    let onCopyImage: () -> Void
+    let onCopyFileText: () -> Void
+    let onOpenWithSystemApp: () -> Void
+    let onContinueInStudio: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var metadata: FileRowMetadataLoader.SourceMetadata?
+    @State private var heroThumbnail: CGImage?
+    @State private var pdfPageCount: Int?
+    @State private var textLineCount: Int?
+    @State private var isPreviewHovered = false
+    @State private var audioController = StudioInlineAudioPlayerController()
+
+    private var category: StudioOutputFileCategory {
+        StudioOutputFileCategory.classify(url: file.url)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            previewStage
+
+            VStack(alignment: .leading, spacing: 7) {
+                Text(file.filename)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+
+                metadataPillsRow
+            }
+
+            LiquidGlassHairlineDivider()
+
+            actionBar
+        }
+        .draggable(file.url)
+        .task(id: file.url) {
+            metadata = await FileRowMetadataLoader.loadSourceMetadata(for: file.url)
+            let cat = StudioOutputFileCategory.classify(url: file.url)
+            switch cat {
+            case .audio:
+                audioController.load(url: file.url)
+            case .pdf:
+                pdfPageCount = await Task.detached(priority: .utility) {
+                    PDFDocument(url: file.url)?.pageCount
+                }.value
+                await loadHeroThumbnail(targetSize: CGSize(width: 240, height: 320))
+            case .image, .video:
+                await loadHeroThumbnail(targetSize: CGSize(width: 560, height: 340))
+            case .textData:
+                textLineCount = await Task.detached(priority: .utility) {
+                    guard let data = try? Data(contentsOf: file.url) else { return nil }
+                    let text = StudioAdvancedEngines.decodeTextData(data)
+                    guard !text.isEmpty else { return nil }
+                    return text.components(separatedBy: .newlines).count
+                }.value
+            default:
+                break
+            }
+        }
+        .onDisappear {
+            audioController.stop()
+        }
+    }
+
+    private func loadHeroThumbnail(targetSize: CGSize) async {
+        let scale = max(displayScale, 2)
+        if let cached = QuickLookThumbnailProviderService.shared.cachedThumbnail(
+            for: file.url,
+            size: targetSize,
+            scale: scale
+        ) {
+            heroThumbnail = cached
+            return
+        }
+        heroThumbnail = await QuickLookThumbnailProviderService.shared.makeThumbnail(
+            for: file.url,
+            size: targetSize,
+            scale: scale
+        )
+    }
+
+    @ViewBuilder
+    private var previewStage: some View {
+        switch category {
+        case .image(let hasAlphaPotential):
+            imageHeroStage(hasAlphaPotential: hasAlphaPotential)
+        case .video:
+            videoHeroStage
+        case .audio(let isRingtone):
+            audioHeroStage(isRingtone: isRingtone)
+        case .pdf:
+            pdfHeroStage
+        case .calendar, .contact, .webpage, .textData, .archive, .generic:
+            emblemHeroStage
+        }
+    }
+
+    private func imageHeroStage(hasAlphaPotential: Bool) -> some View {
+        Button(action: onPreview) {
+            ZStack {
+                if hasAlphaPotential {
+                    StudioTransparencyCheckerboard(squareSize: 11)
+                } else {
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [category.accentColor.opacity(0.14), Color.black.opacity(0.28)]
+                            : [category.accentColor.opacity(0.08), Color.black.opacity(0.03)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+
+                if let heroThumbnail {
+                    Image(decorative: heroThumbnail, scale: displayScale)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(8)
+                } else {
+                    Image(systemName: category.symbolName)
+                        .font(.system(size: 36, weight: .semibold))
+                        .foregroundStyle(category.accentColor)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: isCompact ? 188 : 228)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: 4) {
+                    Image(systemName: "eye.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("Quick Look")
+                        .font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(.black.opacity(isPreviewHovered ? 0.68 : 0.48), in: Capsule())
+                .padding(10)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(
+                        Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08),
+                        lineWidth: 1
+                    )
+            }
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.005, pressedScale: 0.99))
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                isPreviewHovered = hovering
+            }
+        }
+        #endif
+        .help("Quick Look preview")
+    }
+
+    private var videoHeroStage: some View {
+        Button(action: onPreview) {
+            ZStack {
+                if let heroThumbnail {
+                    Image(decorative: heroThumbnail, scale: displayScale)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    LinearGradient(
+                        colors: [
+                            category.accentColor.opacity(colorScheme == .dark ? 0.28 : 0.18),
+                            category.secondaryAccentColor.opacity(colorScheme == .dark ? 0.22 : 0.12)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.36)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+
+                ZStack {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .frame(width: 54, height: 54)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(.white.opacity(0.45), lineWidth: 1)
+                        }
+                        .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
+
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                        .offset(x: 1.5)
+                }
+                .scaleEffect(isPreviewHovered ? 1.08 : 1.0)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: isCompact ? 186 : 222)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(alignment: .bottomTrailing) {
+                if let durationText = metadata?.durationText, !durationText.isEmpty {
+                    Text(durationText)
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.black.opacity(0.62), in: Capsule())
+                        .padding(10)
+                }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(
+                        Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.08),
+                        lineWidth: 1
+                    )
+            }
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.005, pressedScale: 0.99))
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                isPreviewHovered = hovering
+            }
+        }
+        #endif
+        .help("Play video preview")
+    }
+
+    private func audioHeroStage(isRingtone: Bool) -> some View {
+        HStack(spacing: 14) {
+            Button {
+                audioController.togglePlayPause()
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [category.accentColor, category.secondaryAccentColor],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 48, height: 48)
+                        .shadow(color: category.accentColor.opacity(0.32), radius: 10, y: 4)
+
+                    Image(systemName: audioController.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(.white)
+                        .offset(x: audioController.isPlaying ? 0 : 1.5)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.06, pressedScale: 0.94))
+            .accessibilityLabel(Text(audioController.isPlaying ? "Pause audio" : "Play audio"))
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: category.symbolName)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(category.accentColor)
+                        .symbolEffect(.variableColor.iterative, isActive: audioController.isPlaying && !reduceMotion)
+
+                    Text(isRingtone ? "iPhone Ringtone Preview" : "Audio Preview")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    Spacer(minLength: 4)
+
+                    Text("\(StudioInlineAudioPlayerController.formatClock(audioController.currentTime)) / \(StudioInlineAudioPlayerController.formatClock(audioController.duration))")
+                        .font(.caption.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                Slider(
+                    value: Binding(
+                        get: { audioController.currentTime },
+                        set: { audioController.seek(to: $0) }
+                    ),
+                    in: 0...max(audioController.duration, 0.1)
+                )
+                .tint(category.accentColor)
+            }
+        }
+        .padding(14)
+        .background {
+            LiquidGlassControlSurface(cornerRadius: 16, accentTint: category.accentColor)
+        }
+    }
+
+    private var pdfHeroStage: some View {
+        Button(action: onPreview) {
+            HStack(spacing: 16) {
+                ZStack {
+                    if let heroThumbnail {
+                        Image(decorative: heroThumbnail, scale: displayScale)
+                            .resizable()
+                            .scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.14), radius: 10, y: 4)
+                    } else {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(category.accentColor.opacity(colorScheme == .dark ? 0.20 : 0.12))
+                            .overlay {
+                                Image(systemName: "doc.richtext.fill")
+                                    .font(.system(size: 32, weight: .semibold))
+                                    .foregroundStyle(category.accentColor)
+                            }
+                    }
+                }
+                .frame(width: isCompact ? 86 : 104, height: isCompact ? 114 : 138)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.richtext.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(category.accentColor)
+                        Text("PDF Document")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(category.accentColor)
+                    }
+
+                    if let pdfPageCount {
+                        Text(pdfPageCount == 1 ? "1 page ready to view or export" : "\(pdfPageCount) pages ready to view or export")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                    } else {
+                        Text("Tap to inspect with Quick Look")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                    }
+
+                    Text("Drag this card anywhere to drop the PDF directly.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 4)
+            }
+            .padding(14)
+            .background {
+                LiquidGlassControlSurface(
+                    cornerRadius: 16,
+                    isHighlighted: isPreviewHovered,
+                    accentTint: category.accentColor
+                )
+            }
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.005, pressedScale: 0.99))
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                isPreviewHovered = hovering
+            }
+        }
+        #endif
+        .help("Preview PDF in Quick Look")
+    }
+
+    private var emblemHeroStage: some View {
+        let subtitle: String = switch category {
+        case .calendar:
+            String(localized: "Calendar event file (.ics) ready to add to Apple Calendar")
+        case .contact:
+            String(localized: "vCard contact (.vcf) ready to add to Apple Contacts")
+        case .webpage:
+            String(localized: "Standalone HTML document ready to open in your browser")
+        case .textData:
+            textLineCount.map { String(localized: "\($0) lines · tap to preview or copy text") }
+                ?? String(localized: "Text file ready to preview, copy, or save")
+        case .archive:
+            String(localized: "Compressed ZIP archive ready to save or share")
+        default:
+            String(localized: "Output file ready to preview, save, or share")
+        }
+
+        return Button(action: onPreview) {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    category.accentColor.opacity(colorScheme == .dark ? 0.28 : 0.16),
+                                    category.secondaryAccentColor.opacity(colorScheme == .dark ? 0.18 : 0.10)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 56, height: 56)
+
+                    Image(systemName: category.symbolName)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(category.accentColor)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(file.fileExtension)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(category.accentColor)
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "eye")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .background {
+                LiquidGlassControlSurface(
+                    cornerRadius: 16,
+                    isHighlighted: isPreviewHovered,
+                    accentTint: category.accentColor
+                )
+            }
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.005, pressedScale: 0.99))
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                isPreviewHovered = hovering
+            }
+        }
+        #endif
+    }
+
+    private var metadataPillsRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                Text(file.fileExtension)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(category.accentColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(category.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.13), in: Capsule())
+
+                if let dims = metadata?.dimensionsText, !dims.isEmpty {
+                    Text(dims)
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), in: Capsule())
+                }
+
+                if let durationText = metadata?.durationText, !durationText.isEmpty {
+                    Text(durationText)
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), in: Capsule())
+                }
+
+                if let pdfPageCount {
+                    Text(pdfPageCount == 1 ? "1 page" : "\(pdfPageCount) pages")
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), in: Capsule())
+                }
+
+                if let textLineCount {
+                    Text("\(textLineCount) lines")
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), in: Capsule())
+                }
+
+                if let bytes = file.sizeBytes {
+                    let sizeLabel: String = {
+                        if let inputBytes = inputTotalBytes, inputBytes > bytes {
+                            return "\(ByteCountFormatter.string(fromByteCount: inputBytes, countStyle: .file)) → \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))"
+                        }
+                        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+                    }()
+                    Text(sizeLabel)
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), in: Capsule())
+                }
+
+                if let saved = sizeSavingsPercent, saved > 0 {
+                    Text("↓ \(saved)%")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.green.opacity(colorScheme == .dark ? 0.20 : 0.13), in: Capsule())
+                }
+            }
+        }
+    }
+
+    private var actionBar: some View {
+        HStack(spacing: 8) {
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    if let openTitle = category.systemOpenActionTitle,
+                       let openSymbol = category.systemOpenActionSymbol {
+                        Button(action: onOpenWithSystemApp) {
+                            Label(openTitle, systemImage: openSymbol)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(
+                                    LinearGradient(
+                                        colors: [category.accentColor, category.secondaryAccentColor],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Capsule()
+                                )
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                        Button(action: onExport) {
+                            Label("Save", systemImage: "square.and.arrow.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                    } else {
+                        Button(action: onExport) {
+                            Label(category.primarySaveTitle, systemImage: "square.and.arrow.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(
+                                    LinearGradient(
+                                        colors: [category.accentColor, category.secondaryAccentColor],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Capsule()
+                                )
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                    }
+
+                    switch category {
+                    case .image:
+                        Button(action: onCopyImage) {
+                            HStack(spacing: 4) {
+                                Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                    .contentTransition(.symbolEffect(.replace))
+                                Text(copiedFeedback ? "Copied" : "Copy")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Copy image to clipboard")
+
+                    case .video:
+                        Button(action: onPreview) {
+                            Label("Play", systemImage: "play.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Play video in Quick Look")
+
+                    case .pdf:
+                        Button(action: onPreview) {
+                            Label("Preview", systemImage: "eye")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Preview PDF")
+
+                    case .textData:
+                        Button(action: onCopyFileText) {
+                            HStack(spacing: 4) {
+                                Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                    .contentTransition(.symbolEffect(.replace))
+                                Text(copiedFeedback ? "Copied" : "Copy")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Copy file text to clipboard")
+
+                    default:
+                        EmptyView()
+                    }
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    if category != .calendar && category != .contact && category != .webpage {
+                        Button(action: onContinueInStudio) {
+                            if isCompact {
+                                Image(systemName: "arrow.uturn.up")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 32, height: 32)
+                                    .glassEffect(.regular.interactive(), in: Circle())
+                            } else {
+                                Label("Continue", systemImage: "arrow.uturn.up")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 8)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Use this output as the next Studio input")
+                    }
+
+                    #if os(macOS)
+                    Button {
+                        NSWorkspace.shared.activateFileViewerSelecting([file.url])
+                    } label: {
+                        Image(systemName: "folder")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 32, height: 32)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help("Reveal in Finder")
+                    .accessibilityLabel(Text("Reveal in Finder"))
+                    #endif
+
+                    ShareLink(item: file.url) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 32, height: 32)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help("Share")
+                }
+            }
+        }
+    }
+}
+
+/// Interactive Liquid Glass output file row with format-color-coded badge, Quick Look tap, context menu, and Save/Share actions.
 private struct StudioOutputFileRow: View {
     let file: StudioOutputFile
     let activeTint: Color
@@ -2117,11 +3200,18 @@ private struct StudioOutputFileRow: View {
     var showsLabeledSaveButton: Bool = false
     let onPreview: () -> Void
     let onExport: () -> Void
+    var onCopyImage: (() -> Void)? = nil
+    var onContinueInStudio: (() -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
+    private var category: StudioOutputFileCategory {
+        StudioOutputFileCategory.classify(url: file.url)
+    }
+
     var body: some View {
+        let badgeTint = category.accentColor
         HStack(spacing: 12) {
             Button(action: onPreview) {
                 HStack(spacing: 12) {
@@ -2130,7 +3220,7 @@ private struct StudioOutputFileRow: View {
                             url: file.url,
                             size: CGSize(width: 52, height: 52),
                             cornerRadius: 12,
-                            accentTint: activeTint
+                            accentTint: badgeTint
                         )
 
                         if isHovered {
@@ -2155,10 +3245,10 @@ private struct StudioOutputFileRow: View {
                         HStack(spacing: 6) {
                             Text(file.fileExtension)
                                 .font(.caption2.weight(.bold))
-                                .foregroundStyle(activeTint)
+                                .foregroundStyle(badgeTint)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(activeTint.opacity(0.14), in: Capsule())
+                                .background(badgeTint.opacity(0.14), in: Capsule())
 
                             if let bytes = file.sizeBytes {
                                 if let inputBytes = inputTotalBytes, inputBytes > bytes {
@@ -2197,14 +3287,14 @@ private struct StudioOutputFileRow: View {
                         if showsLabeledSaveButton {
                             Label("Save", systemImage: "square.and.arrow.down")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(activeTint)
+                                .foregroundStyle(badgeTint)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .glassEffect(.regular.interactive(), in: Capsule())
                         } else {
                             Image(systemName: "square.and.arrow.down")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(activeTint)
+                                .foregroundStyle(badgeTint)
                                 .frame(width: 30, height: 30)
                                 .glassEffect(.regular.interactive(), in: Circle())
                         }
@@ -2230,14 +3320,39 @@ private struct StudioOutputFileRow: View {
                 LiquidGlassControlSurface(
                     cornerRadius: 16,
                     isHighlighted: isHovered,
-                    accentTint: activeTint
+                    accentTint: badgeTint
                 )
             } else if isHovered {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(activeTint.opacity(0.06))
+                    .fill(badgeTint.opacity(0.06))
             }
         }
         .draggable(file.url)
+        .contextMenu {
+            Button(action: onPreview) {
+                Label("Quick Look", systemImage: "eye")
+            }
+            Button(action: onExport) {
+                Label(category.primarySaveTitle, systemImage: "square.and.arrow.down")
+            }
+            if case .image = category, let onCopyImage {
+                Button(action: onCopyImage) {
+                    Label("Copy Image", systemImage: "doc.on.doc")
+                }
+            }
+            if let onContinueInStudio {
+                Button(action: onContinueInStudio) {
+                    Label("Continue in Studio", systemImage: "arrow.uturn.up")
+                }
+            }
+            #if os(macOS)
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([file.url])
+            } label: {
+                Label("Reveal in Finder", systemImage: "folder")
+            }
+            #endif
+        }
         #if os(macOS)
         .onHover { hovering in
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
@@ -2248,25 +3363,32 @@ private struct StudioOutputFileRow: View {
     }
 }
 
-/// Compact visual grid tile for multi-file Studio outputs with Quick Look tap, drag, and Save/Share actions.
+/// Compact visual grid tile for multi-file Studio outputs with format-color-coded badge, Quick Look tap, drag, context menu, and Save/Share actions.
 private struct StudioOutputGridTile: View {
     let file: StudioOutputFile
     let activeTint: Color
     let onPreview: () -> Void
     let onExport: () -> Void
+    var onCopyImage: (() -> Void)? = nil
+    var onContinueInStudio: (() -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
+    private var category: StudioOutputFileCategory {
+        StudioOutputFileCategory.classify(url: file.url)
+    }
+
     var body: some View {
+        let badgeTint = category.accentColor
         VStack(alignment: .leading, spacing: 6) {
             Button(action: onPreview) {
                 ZStack(alignment: .topLeading) {
                     StudioMediaThumbnailView(
                         url: file.url,
-                        size: CGSize(width: 112, height: 76),
+                        size: CGSize(width: 118, height: 80),
                         cornerRadius: 11,
-                        accentTint: activeTint
+                        accentTint: badgeTint
                     )
                     .frame(maxWidth: .infinity)
 
@@ -2275,7 +3397,7 @@ private struct StudioOutputGridTile: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(.black.opacity(0.58), in: Capsule())
+                        .background(badgeTint.opacity(0.86), in: Capsule())
                         .padding(6)
 
                     if isHovered {
@@ -2289,7 +3411,7 @@ private struct StudioOutputGridTile: View {
                             .transition(.opacity)
                     }
                 }
-                .frame(height: 76)
+                .frame(height: 80)
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -2314,7 +3436,7 @@ private struct StudioOutputGridTile: View {
                         Button(action: onExport) {
                             Image(systemName: "square.and.arrow.down")
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(activeTint)
+                                .foregroundStyle(badgeTint)
                                 .frame(width: 24, height: 24)
                                 .glassEffect(.regular.interactive(), in: Circle())
                         }
@@ -2339,10 +3461,35 @@ private struct StudioOutputGridTile: View {
             LiquidGlassControlSurface(
                 cornerRadius: 14,
                 isHighlighted: isHovered,
-                accentTint: activeTint
+                accentTint: badgeTint
             )
         }
         .draggable(file.url)
+        .contextMenu {
+            Button(action: onPreview) {
+                Label("Quick Look", systemImage: "eye")
+            }
+            Button(action: onExport) {
+                Label(category.primarySaveTitle, systemImage: "square.and.arrow.down")
+            }
+            if case .image = category, let onCopyImage {
+                Button(action: onCopyImage) {
+                    Label("Copy Image", systemImage: "doc.on.doc")
+                }
+            }
+            if let onContinueInStudio {
+                Button(action: onContinueInStudio) {
+                    Label("Continue in Studio", systemImage: "arrow.uturn.up")
+                }
+            }
+            #if os(macOS)
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([file.url])
+            } label: {
+                Label("Reveal in Finder", systemImage: "folder")
+            }
+            #endif
+        }
         #if os(macOS)
         .onHover { hovering in
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
