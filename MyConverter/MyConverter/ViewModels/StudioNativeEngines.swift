@@ -9,6 +9,7 @@ import CoreVideo
 import CryptoKit
 import Foundation
 import ImageIO
+import NaturalLanguage
 import PDFKit
 #if canImport(SoundAnalysis)
 import SoundAnalysis
@@ -13404,6 +13405,807 @@ nonisolated extension StudioAdvancedEngines {
 
         return (makeOutputFile(url: destURL, filename: "\(stem)_jumpcut.mp4"), removedSec, segmentCount)
     }
+
+    // MARK: - Photo EXIF, Camera & GPS Metadata Inspector (ImageIO)
+
+    static func inspectPhotoEXIFMetadata(_ files: [IntentFile]) async throws -> String {
+        var sections: [String] = []
+        for file in files.prefix(8) {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let report: String = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let source = CGImageSourceCreateWithURL(src.url as CFURL, nil),
+                      let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+                    return "\(file.filename): No readable image metadata."
+                }
+                var lines: [String] = ["### \(file.filename)"]
+                let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
+                let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
+                if w > 0 && h > 0 {
+                    let mp = Double(w * h) / 1_000_000.0
+                    lines.append(String(format: "- Resolution: %d × %d (%.1f MP)", w, h, mp))
+                }
+                if let profile = props[kCGImagePropertyProfileName] as? String, !profile.isEmpty {
+                    lines.append("- Color Profile: \(profile)")
+                }
+                if let depth = (props[kCGImagePropertyDepth] as? NSNumber)?.intValue {
+                    let hasAlpha = (props[kCGImagePropertyHasAlpha] as? Bool) == true ? " · Alpha" : ""
+                    lines.append("- Bit Depth: \(depth)-bit\(hasAlpha)")
+                }
+                if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+                    let make = (tiff[kCGImagePropertyTIFFMake] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let model = (tiff[kCGImagePropertyTIFFModel] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let camera = [make, model].filter { !$0.isEmpty }.joined(separator: " ")
+                    if !camera.isEmpty {
+                        lines.append("- Camera: \(camera)")
+                    }
+                }
+                if let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+                    if let lens = exif[kCGImagePropertyExifLensModel] as? String, !lens.isEmpty {
+                        lines.append("- Lens: \(lens)")
+                    }
+                    var exposureParts: [String] = []
+                    if let focal = (exif[kCGImagePropertyExifFocalLength] as? NSNumber)?.doubleValue {
+                        exposureParts.append(String(format: "%.0fmm", focal))
+                    }
+                    if let fNum = (exif[kCGImagePropertyExifFNumber] as? NSNumber)?.doubleValue {
+                        exposureParts.append(String(format: "f/%.1f", fNum))
+                    }
+                    if let expTime = (exif[kCGImagePropertyExifExposureTime] as? NSNumber)?.doubleValue, expTime > 0 {
+                        if expTime < 1.0 {
+                            exposureParts.append("1/\(max(1, Int((1.0 / expTime).rounded())))s")
+                        } else {
+                            exposureParts.append(String(format: "%.1fs", expTime))
+                        }
+                    }
+                    if let isoArr = exif[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber], let iso = isoArr.first?.intValue {
+                        exposureParts.append("ISO \(iso)")
+                    }
+                    if !exposureParts.isEmpty {
+                        lines.append("- Exposure: \(exposureParts.joined(separator: " · "))")
+                    }
+                    if let dateTaken = exif[kCGImagePropertyExifDateTimeOriginal] as? String, !dateTaken.isEmpty {
+                        lines.append("- Captured: \(dateTaken)")
+                    }
+                }
+                if let gps = props[kCGImagePropertyGPSDictionary] as? [CFString: Any],
+                   var lat = (gps[kCGImagePropertyGPSLatitude] as? NSNumber)?.doubleValue,
+                   var lon = (gps[kCGImagePropertyGPSLongitude] as? NSNumber)?.doubleValue {
+                    let latRef = (gps[kCGImagePropertyGPSLatitudeRef] as? String)?.uppercased() ?? "N"
+                    let lonRef = (gps[kCGImagePropertyGPSLongitudeRef] as? String)?.uppercased() ?? "E"
+                    if latRef == "S" { lat = -abs(lat) }
+                    if lonRef == "W" { lon = -abs(lon) }
+                    lines.append(String(format: "- GPS Coordinates: %.5f, %.5f", lat, lon))
+                } else {
+                    lines.append("- GPS Coordinates: None")
+                }
+                return lines.joined(separator: "\n")
+            }
+            sections.append(report)
+        }
+        return sections.joined(separator: "\n\n")
+    }
+
+    // MARK: - 1-Click Privacy Shield (Vision Face Anonymize + Sensitive Text Redact + EXIF/GPS Scrub)
+
+    static func createPrivacySafeImages(
+        _ files: [IntentFile],
+        mosaicFaces: Bool = true
+    ) async throws -> (outputs: [StudioOutputFile], facesDetected: Int, redactedTextRegions: Int) {
+        let facePass = try await blurFacesInImages(files, mosaic: mosaicFaces)
+        let intermediateFiles: [IntentFile] = facePass.outputs.map { out in
+            let ext = out.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .image
+            return IntentFile(fileURL: out.url, filename: out.filename, type: type)
+        }
+        defer {
+            for temp in facePass.outputs {
+                try? OutputPathUtilities.removeFileIfExists(at: temp.url)
+            }
+        }
+        let textPass = try await redactSensitiveTextInImages(intermediateFiles, keywords: [])
+        let renamedOutputs: [StudioOutputFile] = textPass.outputs.map { out in
+            let stem = safeStem(from: out.filename, fallback: "photo")
+                .replacingOccurrences(of: "_redacted", with: "")
+            let ext = out.fileExtension.lowercased().isEmpty ? "jpg" : out.fileExtension.lowercased()
+            return StudioOutputFile(
+                url: out.url,
+                filename: "\(stem)_safe.\(ext)",
+                sizeBytes: out.sizeBytes,
+                fileExtension: out.fileExtension
+            )
+        }
+        return (renamedOutputs, facePass.totalFacesDetected, textPass.redactedCount)
+    }
+
+    // MARK: - Pro Auto-Enhance & Horizon Auto-Level (Vision + CoreImage Metal GPU)
+
+    static func proAutoEnhanceImages(
+        _ files: [IntentFile]
+    ) async throws -> (outputs: [StudioOutputFile], leveledCount: Int) {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        var outputs: [StudioOutputFile] = []
+        var leveledCount = 0
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let stem = safeStem(from: file.filename, fallback: "photo")
+            let ext = src.url.pathExtension.lowercased() == "png" ? "png" : "jpg"
+            let utType: UTType = ext == "png" ? .png : .jpeg
+            let destURL = outputDir.appending(
+                path: "\(stem)_enhanced_\(UUID().uuidString.prefix(6)).\(ext)",
+                directoryHint: .notDirectory
+            )
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            var workingCI = CIImage(cgImage: cgImage)
+            let origExtent = workingCI.extent
+
+            // 1. Vision horizon auto-leveling with inscribed crop (zero black corners)
+            if let horizon = try? await DetectHorizonRequest().perform(on: cgImage) {
+                let radians = horizon.angle.converted(to: .radians).value
+                let absDeg = abs(radians) * 180.0 / .pi
+                if absDeg >= 0.4 && absDeg <= 18.0 {
+                    let cx = origExtent.midX
+                    let cy = origExtent.midY
+                    let rot = CGAffineTransform(translationX: cx, y: cy)
+                        .rotated(by: CGFloat(-radians))
+                        .translatedBy(x: -cx, y: -cy)
+                    let rotated = workingCI.transformed(by: rot)
+                    let absR = abs(radians)
+                    let w = Double(origExtent.width)
+                    let h = Double(origExtent.height)
+                    let cosA = cos(absR)
+                    let sinA = sin(absR)
+                    let cropW = max(1.0, (w * cosA - h * sinA) / max(0.01, cosA * cosA - sinA * sinA))
+                    let cropH = max(1.0, (h * cosA - w * sinA) / max(0.01, cosA * cosA - sinA * sinA))
+                    let safeW = min(w, cropW)
+                    let safeH = min(h, cropH)
+                    if safeW > w * 0.65 && safeH > h * 0.65 {
+                        let cropRect = CGRect(
+                            x: cx - CGFloat(safeW) / 2,
+                            y: cy - CGFloat(safeH) / 2,
+                            width: CGFloat(safeW),
+                            height: CGFloat(safeH)
+                        )
+                        workingCI = rotated.cropped(to: cropRect)
+                        leveledCount += 1
+                    }
+                }
+            }
+
+            // 2. Apple CoreImage auto-adjustment pipeline (exposure, white balance, vibrance, tone)
+            for filter in workingCI.autoAdjustmentFilters() {
+                filter.setValue(workingCI, forKey: kCIInputImageKey)
+                if let out = filter.outputImage {
+                    workingCI = out
+                }
+            }
+
+            // 3. Subtle clarity sharpening
+            if let sharpen = CIFilter(name: "CIUnsharpMask") {
+                sharpen.setValue(workingCI, forKey: kCIInputImageKey)
+                sharpen.setValue(1.4, forKey: kCIInputRadiusKey)
+                sharpen.setValue(0.35, forKey: kCIInputIntensityKey)
+                if let out = sharpen.outputImage {
+                    workingCI = out.cropped(to: workingCI.extent)
+                }
+            }
+
+            if let finalCG = ciContext.createCGImage(workingCI, from: workingCI.extent),
+               writeCGImage(finalCG, to: destURL, utType: utType) {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_pro.\(ext)"))
+            }
+        }
+
+        if outputs.isEmpty { throw StudioAdvancedEngineError.imageProcessingFailed }
+        return (outputs, leveledCount)
+    }
+
+    // MARK: - Smart Content & Date Auto-Rename (Vision + ImageIO EXIF + PDFKit + AVFoundation)
+
+    static func smartAutoRenameFiles(
+        _ files: [IntentFile]
+    ) async throws -> [StudioOutputFile] {
+        let outputDir = try studioOutputDirectory()
+        var outputs: [StudioOutputFile] = []
+        let padWidth = max(2, String(files.count).count)
+
+        let fallbackFormatter = DateFormatter()
+        fallbackFormatter.locale = Locale(identifier: "en_US_POSIX")
+        fallbackFormatter.dateFormat = "yyyy-MM-dd"
+
+        func cleanSlug(_ raw: String) -> String {
+            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+            let lowered = raw
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+                .replacingOccurrences(of: " ", with: "-")
+            let filtered = lowered.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
+            let collapsed = String(filtered)
+                .replacingOccurrences(of: "--", with: "-")
+                .trimmingCharacters(in: CharacterSet(charactersIn: "-_"))
+            return String(collapsed.prefix(28))
+        }
+
+        for (index, file) in files.enumerated() {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "dat")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let seq = String(format: "%0\(padWidth)d", index + 1)
+
+            var datePrefix: String?
+            var descriptor: String?
+
+            if ContentViewModelSupport.isImageInputURL(src.url) {
+                let (exifDate, cgThumb): (String?, CGImage?) = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                    guard let source = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return (nil, nil) }
+                    var parsedDate: String?
+                    if let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                       let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
+                       let rawDate = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
+                        let datePart = rawDate.split(separator: " ").first.map(String.init) ?? ""
+                        let dashed = datePart.replacingOccurrences(of: ":", with: "-")
+                        if dashed.count == 10 { parsedDate = dashed }
+                    }
+                    let opts: [CFString: Any] = [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 512,
+                        kCGImageSourceCreateThumbnailWithTransform: true
+                    ]
+                    return (parsedDate, CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary))
+                }
+                datePrefix = exifDate
+                if let cgThumb,
+                   let labels = try? await ClassifyImageRequest().perform(on: cgThumb),
+                   let top = labels.first(where: { $0.confidence >= 0.25 }) {
+                    descriptor = cleanSlug(top.identifier.replacingOccurrences(of: "_", with: "-"))
+                }
+                if descriptor?.isEmpty != false { descriptor = "photo" }
+            } else if ext == "pdf" {
+                let pdfTitle: String? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                    guard let doc = PDFDocument(url: src.url) else { return nil }
+                    if let title = doc.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String,
+                       !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        return cleanSlug(title)
+                    }
+                    if let firstLine = doc.page(at: 0)?.string?
+                        .components(separatedBy: .newlines)
+                        .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+                        .first(where: { $0.count >= 4 }) {
+                        let slug = cleanSlug(firstLine)
+                        if !slug.isEmpty { return slug }
+                    }
+                    return "document-\(doc.pageCount)p"
+                }
+                descriptor = (pdfTitle?.isEmpty == false) ? pdfTitle : "document"
+            } else if ContentViewModelSupport.isVideoInputURL(src.url) {
+                let resTag: String = await SecurityScopedResourceAccess.withAccess(to: src.url) {
+                    let asset = AVURLAsset(url: src.url)
+                    if let track = try? await asset.loadTracks(withMediaType: .video).first,
+                       let nat = try? await track.load(.naturalSize) {
+                        let maxDim = Int(max(abs(nat.width), abs(nat.height)).rounded())
+                        if maxDim >= 3840 { return "video-4k" }
+                        if maxDim >= 1920 { return "video-1080p" }
+                    }
+                    return "video"
+                }
+                descriptor = resTag
+            } else {
+                descriptor = cleanSlug(safeStem(from: file.filename, fallback: "file"))
+            }
+
+            if datePrefix == nil {
+                let modDate: Date = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                    (try? src.url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey]))
+                        .flatMap { $0.creationDate ?? $0.contentModificationDate } ?? Date()
+                }
+                datePrefix = fallbackFormatter.string(from: modDate)
+            }
+
+            let finalStem = [datePrefix, descriptor, seq]
+                .compactMap { $0 }
+                .filter { !$0.isEmpty }
+                .joined(separator: "_")
+            let displayFilename = ext.isEmpty ? finalStem : "\(finalStem).\(ext)"
+            let uniqueDiskName = ext.isEmpty
+                ? "\(finalStem)_\(UUID().uuidString.prefix(5))"
+                : "\(finalStem)_\(UUID().uuidString.prefix(5)).\(ext)"
+            let destURL = outputDir.appending(path: uniqueDiskName, directoryHint: .notDirectory)
+
+            try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                try? FileManager.default.removeItem(at: destURL)
+                try FileManager.default.copyItem(at: src.url, to: destURL)
+            }
+            outputs.append(makeOutputFile(url: destURL, filename: displayFilename))
+        }
+
+        if outputs.isEmpty { throw StudioAdvancedEngineError.exportFailed }
+        return outputs
+    }
+
+    // MARK: Animated Image Frame Extractor (ImageIO: GIF / WebP / APNG / HEICS)
+
+    /// Extracts evenly spaced or all key frames from an animated image (GIF, animated WebP, APNG)
+    /// into crisp standalone PNG files using native `ImageIO`.
+    static func extractAnimatedImageFrames(
+        _ file: IntentFile,
+        maxFrames: Int = 12
+    ) async throws -> (outputs: [StudioOutputFile], totalFrames: Int) {
+        let src = try materialize(file, fallbackExtension: "gif")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let limit = max(2, min(maxFrames, 24))
+        let outputDir = try studioOutputDirectory()
+        let stem = safeStem(from: file.filename, fallback: "Animated")
+
+        return try SecurityScopedResourceAccess.withAccess(to: src.url) {
+            guard let source = CGImageSourceCreateWithURL(src.url as CFURL, nil) else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+            let totalCount = CGImageSourceGetCount(source)
+            guard totalCount >= 1 else { throw StudioAdvancedEngineError.imageProcessingFailed }
+
+            let indices: [Int]
+            if totalCount <= limit {
+                indices = Array(0..<totalCount)
+            } else {
+                indices = (0..<limit).map { i in
+                    Int((Double(i) * Double(totalCount - 1) / Double(max(1, limit - 1))).rounded())
+                }
+            }
+
+            var outputs: [StudioOutputFile] = []
+            for (seq, frameIdx) in indices.enumerated() {
+                guard let cgImage = CGImageSourceCreateImageAtIndex(source, frameIdx, nil) else { continue }
+                let label = String(format: "%02d", seq + 1)
+                let displayName = "\(stem)_frame_\(label).png"
+                let destURL = outputDir.appending(
+                    path: "\(stem)_frame_\(label)_\(UUID().uuidString.prefix(5)).png",
+                    directoryHint: .notDirectory
+                )
+                guard let dest = CGImageDestinationCreateWithURL(destURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                    continue
+                }
+                CGImageDestinationAddImage(dest, cgImage, nil)
+                if CGImageDestinationFinalize(dest) {
+                    outputs.append(makeOutputFile(url: destURL, filename: displayName))
+                }
+            }
+            if outputs.isEmpty { throw StudioAdvancedEngineError.exportFailed }
+            return (outputs, totalCount)
+        }
+    }
+
+    // MARK: On-Device Document Privacy Redactor (NSDataDetector + Regex)
+
+    /// Redacts emails, phone numbers, card/account numbers, and ID/SSN patterns across attached
+    /// text, Markdown, CSV, JSON, or subtitle documents so they can be shared safely.
+    static func redactSensitiveTextInDocuments(
+        _ files: [IntentFile]
+    ) async throws -> (outputs: [StudioOutputFile], totalRedactions: Int) {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "at least one document"))
+        }
+        let outputDir = try studioOutputDirectory()
+        var outputs: [StudioOutputFile] = []
+        var totalRedactions = 0
+
+        let patterns: [(regex: NSRegularExpression, replacement: String)] = [
+            (try NSRegularExpression(pattern: #"[A-Z0-9a-z._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#), "[REDACTED_EMAIL]"),
+            (try NSRegularExpression(pattern: #"\b\d{6}\s*-\s*[1-4]\d{6}\b"#), "[REDACTED_ID]"),
+            (try NSRegularExpression(pattern: #"\b\d{3}-\d{2}-\d{4}\b"#), "[REDACTED_SSN]"),
+            (try NSRegularExpression(pattern: #"\b(?:\d{4}[\s\-]?){3}\d{4}\b"#), "[REDACTED_CARD]"),
+            (try NSRegularExpression(pattern: #"(?:\+82[\s\-]?|0)(?:10|11|16|17|18|19|2|[3-6][1-5])[\s\-]?\d{3,4}[\s\-]?\d{4}\b"#), "[REDACTED_PHONE]")
+        ]
+        let phoneDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.phoneNumber.rawValue)
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "txt")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let rawText: String = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                let data = try Data(contentsOf: src.url)
+                return decodeTextData(data)
+            }
+            guard !rawText.isEmpty else { continue }
+
+            var working = rawText
+            var fileCount = 0
+
+            for (regex, token) in patterns {
+                let range = NSRange(location: 0, length: (working as NSString).length)
+                let matches = regex.numberOfMatches(in: working, range: range)
+                if matches > 0 {
+                    working = regex.stringByReplacingMatches(in: working, range: range, withTemplate: token)
+                    fileCount += matches
+                }
+            }
+
+            if let phoneDetector {
+                let ns = working as NSString
+                let matches = phoneDetector.matches(in: working, range: NSRange(location: 0, length: ns.length))
+                for match in matches.reversed() {
+                    if let r = Range(match.range, in: working) {
+                        let snippet = String(working[r])
+                        if !snippet.contains("REDACTED") {
+                            working.replaceSubrange(r, with: "[REDACTED_PHONE]")
+                            fileCount += 1
+                        }
+                    }
+                }
+            }
+
+            totalRedactions += fileCount
+            let ext = src.url.pathExtension.isEmpty ? "txt" : src.url.pathExtension.lowercased()
+            let stem = safeStem(from: file.filename, fallback: "Document")
+            let displayName = "\(stem)_redacted.\(ext)"
+            let destURL = outputDir.appending(
+                path: "\(stem)_redacted_\(UUID().uuidString.prefix(5)).\(ext)",
+                directoryHint: .notDirectory
+            )
+            try Data(working.utf8).write(to: destURL, options: .atomic)
+            outputs.append(makeOutputFile(url: destURL, filename: displayName))
+        }
+
+        if outputs.isEmpty { throw StudioAdvancedEngineError.exportFailed }
+        return (outputs, totalRedactions)
+    }
+
+    // MARK: On-Device Document Text Metrics & Entity Analyzer (NaturalLanguage + PDFKit)
+
+    /// Computes word/character/sentence/paragraph counts, estimated reading time, dominant language,
+    /// named entities (people, places, organizations), and top keywords using Apple's `NaturalLanguage`.
+    static func analyzeDocumentTextMetrics(_ files: [IntentFile]) async throws -> String {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "at least one document"))
+        }
+
+        var sections: [String] = []
+        let stopWords: Set<String> = [
+            "the", "and", "for", "that", "this", "with", "from", "have", "were", "been",
+            "are", "was", "not", "but", "you", "your", "they", "their", "about", "into",
+            "more", "also", "can", "will", "just", "than", "then", "when", "what", "which",
+            "there", "here", "some", "other", "such", "only", "very", "most", "over", "each"
+        ]
+
+        for file in files.prefix(6) {
+            try Task.checkCancellation()
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let rawText: String
+            if ext == "pdf" {
+                rawText = try await extractPDFText(file, startPage: nil, endPage: nil)
+            } else {
+                let src = try materialize(file, fallbackExtension: "txt")
+                defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+                rawText = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                    let data = try Data(contentsOf: src.url)
+                    return decodeTextData(data)
+                }
+            }
+
+            let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                sections.append("### \(file.filename)\n- No readable text detected.")
+                continue
+            }
+
+            let charCount = trimmed.count
+            let paragraphs = trimmed
+                .components(separatedBy: "\n\n")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .count
+
+            let wordTokenizer = NLTokenizer(unit: .word)
+            wordTokenizer.string = trimmed
+            var wordCount = 0
+            wordTokenizer.enumerateTokens(in: trimmed.startIndex..<trimmed.endIndex) { _, _ in
+                wordCount += 1
+                return true
+            }
+
+            let sentenceTokenizer = NLTokenizer(unit: .sentence)
+            sentenceTokenizer.string = trimmed
+            var sentenceCount = 0
+            sentenceTokenizer.enumerateTokens(in: trimmed.startIndex..<trimmed.endIndex) { _, _ in
+                sentenceCount += 1
+                return true
+            }
+
+            let recognizer = NLLanguageRecognizer()
+            recognizer.processString(String(trimmed.prefix(4000)))
+            let dominantLang = recognizer.dominantLanguage
+            let langDisplay = dominantLang.flatMap {
+                Locale.current.localizedString(forLanguageCode: $0.rawValue) ?? $0.rawValue.uppercased()
+            } ?? "Unknown"
+
+            let readingMinutes = max(1, Int((Double(max(wordCount, 1)) / 210.0).rounded()))
+
+            // Named entities + top keywords (sample up to 24,000 chars for instant responsiveness)
+            let analysisSlice = String(trimmed.prefix(24_000))
+            let tagger = NLTagger(tagSchemes: [.nameType, .lexicalClass])
+            tagger.string = analysisSlice
+
+            var people = Set<String>()
+            var places = Set<String>()
+            var orgs = Set<String>()
+            var keywordFreq: [String: Int] = [:]
+
+            tagger.enumerateTags(
+                in: analysisSlice.startIndex..<analysisSlice.endIndex,
+                unit: .word,
+                scheme: .nameType,
+                options: [.omitPunctuation, .omitWhitespace, .joinNames]
+            ) { tag, range in
+                let token = String(analysisSlice[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard token.count >= 2 else { return true }
+                switch tag {
+                case .personalName: people.insert(token)
+                case .placeName: places.insert(token)
+                case .organizationName: orgs.insert(token)
+                default: break
+                }
+                return true
+            }
+
+            tagger.enumerateTags(
+                in: analysisSlice.startIndex..<analysisSlice.endIndex,
+                unit: .word,
+                scheme: .lexicalClass,
+                options: [.omitPunctuation, .omitWhitespace]
+            ) { tag, range in
+                if tag == .noun || tag == .verb || tag == .otherWord {
+                    let word = String(analysisSlice[range]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    if word.count >= 2 && !stopWords.contains(word) && !word.allSatisfy(\.isNumber) {
+                        keywordFreq[word, default: 0] += 1
+                    }
+                }
+                return true
+            }
+
+            let topKeywords = keywordFreq
+                .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+                .prefix(8)
+                .map { "\($0.key) (\($0.value))" }
+
+            var lines: [String] = [
+                "### \(file.filename)",
+                "- **Language**: \(langDisplay)",
+                "- **Length**: \(wordCount.formatted()) words · \(charCount.formatted()) characters · \(sentenceCount.formatted()) sentences · \(max(1, paragraphs)) paragraphs",
+                "- **Estimated Reading Time**: ~\(readingMinutes) min"
+            ]
+            if !topKeywords.isEmpty {
+                lines.append("- **Top Keywords**: \(topKeywords.joined(separator: ", "))")
+            }
+            if !people.isEmpty {
+                lines.append("- **People**: \(people.sorted().prefix(6).joined(separator: ", "))")
+            }
+            if !orgs.isEmpty {
+                lines.append("- **Organizations**: \(orgs.sorted().prefix(6).joined(separator: ", "))")
+            }
+            if !places.isEmpty {
+                lines.append("- **Places**: \(places.sorted().prefix(6).joined(separator: ", "))")
+            }
+            sections.append(lines.joined(separator: "\n"))
+        }
+
+        return sections.joined(separator: "\n\n")
+    }
+
+    // MARK: Retro Film Camera EXIF Date Stamp (ImageIO + CoreGraphics + CoreText)
+
+    /// Stamps each photo with its EXIF capture date (or file creation date fallback) in classic
+    /// warm-amber 35mm film camera LED typography in the bottom-right corner.
+    static func stampPhotoDateOverlay(
+        _ files: [IntentFile],
+        customDateText: String? = nil
+    ) async throws -> [StudioOutputFile] {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "at least one image"))
+        }
+        let outputDir = try studioOutputDirectory()
+        var outputs: [StudioOutputFile] = []
+
+        let exifParser: DateFormatter = {
+            let df = DateFormatter()
+            df.dateFormat = "yyyy:MM:dd HH:mm:ss"
+            df.locale = Locale(identifier: "en_US_POSIX")
+            return df
+        }()
+        let stampFormatter: DateFormatter = {
+            let df = DateFormatter()
+            df.dateFormat = "''yy  MM  dd"
+            df.locale = Locale(identifier: "en_US_POSIX")
+            return df
+        }()
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let rendered: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let source = CGImageSourceCreateWithURL(src.url as CFURL, nil) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 4096
+                ]
+                guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary)
+                    ?? CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+
+                var dateString = customDateText?.trimmingCharacters(in: .whitespacesAndNewlines)
+                if dateString == nil || dateString?.isEmpty == true {
+                    if let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                       let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
+                       let rawDate = exif[kCGImagePropertyExifDateTimeOriginal] as? String,
+                       let parsed = exifParser.date(from: rawDate) {
+                        dateString = stampFormatter.string(from: parsed)
+                    } else {
+                        let fallbackDate = (try? src.url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey]))
+                            .flatMap { $0.creationDate ?? $0.contentModificationDate } ?? Date()
+                        dateString = stampFormatter.string(from: fallbackDate)
+                    }
+                }
+
+                let w = cgImage.width
+                let h = cgImage.height
+                guard let ctx = CGContext(
+                    data: nil,
+                    width: w,
+                    height: h,
+                    bitsPerComponent: 8,
+                    bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { return nil }
+
+                ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
+
+                let stamp = dateString ?? stampFormatter.string(from: Date())
+                let fontSize = max(18.0, min(CGFloat(min(w, h)) * 0.042, 88.0))
+                let font = CTFontCreateWithName("Menlo-Bold" as CFString, fontSize, nil)
+                let glowColor = CGColor(red: 1.0, green: 0.36, blue: 0.06, alpha: 0.78)
+                let coreColor = CGColor(red: 1.0, green: 0.56, blue: 0.16, alpha: 0.96)
+
+                let attrs: [NSAttributedString.Key: Any] = [
+                    NSAttributedString.Key(kCTFontAttributeName as String): font,
+                    NSAttributedString.Key(kCTForegroundColorAttributeName as String): coreColor
+                ]
+                let attrString = NSAttributedString(string: stamp, attributes: attrs)
+                let line = CTLineCreateWithAttributedString(attrString)
+                let bounds = CTLineGetBoundsWithOptions(line, .useOpticalBounds)
+
+                let marginX = max(24.0, CGFloat(w) * 0.045)
+                let marginY = max(22.0, CGFloat(h) * 0.045)
+                let x = max(marginX, CGFloat(w) - bounds.width - marginX)
+                let y = marginY
+
+                ctx.saveGState()
+                ctx.setShadow(offset: .zero, blur: fontSize * 0.28, color: glowColor)
+                ctx.textPosition = CGPoint(x: x, y: y)
+                CTLineDraw(line, ctx)
+                ctx.restoreGState()
+
+                return ctx.makeImage()
+            }
+
+            guard let finalImage = rendered else { continue }
+            let stem = safeStem(from: file.filename, fallback: "Photo")
+            let displayName = "\(stem)_dated.jpg"
+            let destURL = outputDir.appending(
+                path: "\(stem)_dated_\(UUID().uuidString.prefix(5)).jpg",
+                directoryHint: .notDirectory
+            )
+            if writeCGImage(finalImage, to: destURL, utType: .jpeg) {
+                outputs.append(makeOutputFile(url: destURL, filename: displayName))
+            }
+        }
+
+        if outputs.isEmpty { throw StudioAdvancedEngineError.imageProcessingFailed }
+        return outputs
+    }
+
+    // MARK: On-Device Sentiment & Tone Analyzer (NaturalLanguage + PDFKit)
+
+    /// Scores overall and paragraph-level sentiment using Apple's on-device `NLTagger(.sentimentScore)`
+    /// across text, Markdown, CSV, subtitle, or PDF documents.
+    static func analyzeDocumentSentiment(_ files: [IntentFile]) async throws -> String {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "at least one document"))
+        }
+
+        var sections: [String] = []
+        for file in files.prefix(6) {
+            try Task.checkCancellation()
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let rawText: String
+            if ext == "pdf" {
+                rawText = try await extractPDFText(file, startPage: nil, endPage: nil)
+            } else {
+                let src = try materialize(file, fallbackExtension: "txt")
+                defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+                rawText = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                    let data = try Data(contentsOf: src.url)
+                    return decodeTextData(data)
+                }
+            }
+
+            let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                sections.append("### \(file.filename)\n- No readable text found for sentiment analysis.")
+                continue
+            }
+
+            let slice = String(trimmed.prefix(20_000))
+            let paragraphs = slice
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { $0.count >= 12 }
+
+            let tagger = NLTagger(tagSchemes: [.sentimentScore])
+            var scores: [(text: String, score: Double)] = []
+            for p in paragraphs.prefix(40) {
+                tagger.string = p
+                if let tag = tagger.tag(at: p.startIndex, unit: .paragraph, scheme: .sentimentScore).0,
+                   let val = Double(tag.rawValue) {
+                    scores.append((p, val))
+                }
+            }
+
+            if scores.isEmpty {
+                tagger.string = slice
+                if let tag = tagger.tag(at: slice.startIndex, unit: .document, scheme: .sentimentScore).0,
+                   let val = Double(tag.rawValue) {
+                    scores.append((String(slice.prefix(120)), val))
+                }
+            }
+
+            let avg = scores.isEmpty ? 0.0 : (scores.map(\.score).reduce(0, +) / Double(scores.count))
+            let toneLabel: String = {
+                if avg >= 0.35 { return "Positive" }
+                if avg >= 0.10 { return "Slightly Positive" }
+                if avg <= -0.35 { return "Negative" }
+                if avg <= -0.10 { return "Slightly Negative" }
+                return "Neutral / Objective"
+            }()
+
+            let posCount = scores.filter { $0.score >= 0.15 }.count
+            let negCount = scores.filter { $0.score <= -0.15 }.count
+            let neuCount = max(0, scores.count - posCount - negCount)
+
+            var lines: [String] = [
+                "### \(file.filename)",
+                "- **Overall Tone**: \(toneLabel) (score: \(String(format: "%+.2f", avg)))",
+                "- **Segment Breakdown**: \(posCount) positive · \(neuCount) neutral · \(negCount) negative"
+            ]
+            if let strongestPos = scores.max(by: { $0.score < $1.score }), strongestPos.score >= 0.25 {
+                let preview = strongestPos.text.count > 90 ? String(strongestPos.text.prefix(90)) + "…" : strongestPos.text
+                lines.append("- **Most Positive**: \"\(preview)\" (\(String(format: "%+.2f", strongestPos.score)))")
+            }
+            if let strongestNeg = scores.min(by: { $0.score < $1.score }), strongestNeg.score <= -0.25 {
+                let preview = strongestNeg.text.count > 90 ? String(strongestNeg.text.prefix(90)) + "…" : strongestNeg.text
+                lines.append("- **Most Negative**: \"\(preview)\" (\(String(format: "%+.2f", strongestNeg.score)))")
+            }
+            sections.append(lines.joined(separator: "\n"))
+        }
+
+        return sections.joined(separator: "\n\n")
+    }
 }
 
 // MARK: - Lightweight Attachment Signal Prober (Powers Diverse Pre-Typing Prompt Suggestions)
@@ -13413,16 +14215,34 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var hasLargeVideo: Bool = false
     var hasLandscapeVideo: Bool = false
     var hasPortraitVideo: Bool = false
+    var videoHasAudioTrack: Bool = true
+    var isHighRes4KVideo: Bool = false
     var maxVideoDurationSeconds: Double = 0
     var minVideoDurationSeconds: Double = 0
     var hasImageWithGPSOrEXIF: Bool = false
     var hasTransparentPNG: Bool = false
     var hasScreenshotLikeImage: Bool = false
     var hasLowResImage: Bool = false
+    var hasFacesInImage: Bool = false
+    var hasBarcodeInImage: Bool = false
+    var hasDocumentInImage: Bool = false
+    var hasTextInImage: Bool = false
+    var detectedImageSceneLabel: String? = nil
+    var isSquareImage: Bool = false
+    var isPanoramaImage: Bool = false
+    var hasAnimatedImage: Bool = false
+    var animatedFrameCount: Int = 0
+    var hasBurstPhotoBatch: Bool = false
     var maxPDFPages: Int = 0
     var hasLockedPDF: Bool = false
     var hasScannedPDF: Bool = false
     var maxAudioDurationSeconds: Double = 0
+    var detectedDocumentLanguage: String? = nil
+    var csvRowCount: Int = 0
+    var csvColumnCount: Int = 0
+    var subtitleCueCount: Int = 0
+    var zipEntryCount: Int = 0
+    var detectedFilenameIntent: String? = nil
     var richContextSummary: String = ""
 }
 
@@ -13439,10 +14259,34 @@ nonisolated enum StudioAttachmentSignalProber {
         }
 
         async let richSummary = StudioFileContextProber.buildRichContext(for: intentFiles)
+        var visionProbedImageCount = 0
+        var probedAnyVideo = false
+        var anyVideoHasAudio = false
+        var exifCaptureDates: [Date] = []
+        let exifDateFormatter: DateFormatter = {
+            let df = DateFormatter()
+            df.dateFormat = "yyyy:MM:dd HH:mm:ss"
+            df.locale = Locale(identifier: "en_US_POSIX")
+            return df
+        }()
 
         for url in sample {
             if Task.isCancelled { break }
             let ext = url.pathExtension.lowercased()
+            if signals.detectedFilenameIntent == nil {
+                let lowerName = url.lastPathComponent.lowercased()
+                if lowerName.contains("receipt") || lowerName.contains("영수증") || lowerName.contains("invoice") || lowerName.contains("명세서") {
+                    signals.detectedFilenameIntent = "receipt"
+                } else if lowerName.contains("card") || lowerName.contains("명함") {
+                    signals.detectedFilenameIntent = "businessCard"
+                } else if lowerName.contains("poster") || lowerName.contains("포스터") || lowerName.contains("ticket") || lowerName.contains("티켓") || lowerName.contains("invite") || lowerName.contains("초대") {
+                    signals.detectedFilenameIntent = "eventPoster"
+                } else if lowerName.contains("contract") || lowerName.contains("계약서") || lowerName.contains("agreement") {
+                    signals.detectedFilenameIntent = "contract"
+                } else if lowerName.contains("meeting") || lowerName.contains("회의") || lowerName.contains("lecture") || lowerName.contains("강의") || lowerName.contains("녹음") {
+                    signals.detectedFilenameIntent = "meeting"
+                }
+            }
             let bytes: Int64 = SecurityScopedResourceAccess.withAccess(to: url) {
                 (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
             }
@@ -13458,19 +14302,34 @@ nonisolated enum StudioAttachmentSignalProber {
                         let firstText = (doc.page(at: 0)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                         if firstText.count < 16 {
                             signals.hasScannedPDF = true
+                        } else if signals.detectedDocumentLanguage == nil {
+                            signals.detectedDocumentLanguage = detectDominantLanguageCode(from: firstText)
                         }
                     }
                 }
             } else if ContentViewModelSupport.isImageInputURL(url) {
-                SecurityScopedResourceAccess.withAccess(to: url) {
+                let thumbnailForVision: CGImage? = SecurityScopedResourceAccess.withAccess(to: url) {
                     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                           let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
-                        return
+                        return nil
+                    }
+                    let frameCount = CGImageSourceGetCount(source)
+                    if frameCount > 1 {
+                        signals.hasAnimatedImage = true
+                        signals.animatedFrameCount = max(signals.animatedFrameCount, frameCount)
                     }
                     let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
                     let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
-                    if w > 0 && h > 0 && max(w, h) <= 1080 {
-                        signals.hasLowResImage = true
+                    if w > 0 && h > 0 {
+                        if max(w, h) <= 1080 {
+                            signals.hasLowResImage = true
+                        }
+                        let ratio = Double(w) / Double(h)
+                        if ratio >= 0.92 && ratio <= 1.08 {
+                            signals.isSquareImage = true
+                        } else if ratio >= 2.1 {
+                            signals.isPanoramaImage = true
+                        }
                     }
                     let nameLower = url.lastPathComponent.lowercased()
                     if nameLower.contains("screenshot") || nameLower.contains("스크린샷") || nameLower.contains("화면") || nameLower.contains("capture") {
@@ -13478,16 +14337,64 @@ nonisolated enum StudioAttachmentSignalProber {
                     }
                     if props[kCGImagePropertyGPSDictionary] != nil || props[kCGImagePropertyExifDictionary] != nil {
                         signals.hasImageWithGPSOrEXIF = true
+                        if let exifDict = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
+                           let dateStr = exifDict[kCGImagePropertyExifDateTimeOriginal] as? String,
+                           let parsedDate = exifDateFormatter.date(from: dateStr) {
+                            exifCaptureDates.append(parsedDate)
+                        }
                     }
                     if ext == "png", (props[kCGImagePropertyHasAlpha] as? Bool) == true {
                         signals.hasTransparentPNG = true
                     }
+                    // Fast downsampled CGImage (<= 512px) for lightweight Vision pre-typing signals
+                    guard visionProbedImageCount < 2 else { return nil }
+                    let thumbOpts: [CFString: Any] = [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 512,
+                        kCGImageSourceCreateThumbnailWithTransform: true
+                    ]
+                    return CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOpts as CFDictionary)
+                }
+                if let cgImage = thumbnailForVision {
+                    visionProbedImageCount += 1
+                    if !signals.hasFacesInImage {
+                        if let faces = try? await DetectFaceRectanglesRequest().perform(on: cgImage), !faces.isEmpty {
+                            signals.hasFacesInImage = true
+                        }
+                    }
+                    if !signals.hasBarcodeInImage {
+                        if let codes = try? await DetectBarcodesRequest().perform(on: cgImage), !codes.isEmpty {
+                            signals.hasBarcodeInImage = true
+                        }
+                    }
+                    if !signals.hasDocumentInImage && !signals.hasScreenshotLikeImage {
+                        if (try? await DetectDocumentSegmentationRequest().perform(on: cgImage)) != nil {
+                            signals.hasDocumentInImage = true
+                        }
+                    }
+                    if !signals.hasTextInImage {
+                        var textReq = RecognizeTextRequest()
+                        textReq.recognitionLevel = .fast
+                        if let obs = try? await textReq.perform(on: cgImage), obs.count >= 2 {
+                            let charCount = obs.compactMap { $0.topCandidates(1).first?.string.count }.reduce(0, +)
+                            if charCount >= 18 {
+                                signals.hasTextInImage = true
+                            }
+                        }
+                    }
+                    if signals.detectedImageSceneLabel == nil {
+                        if let labels = try? await ClassifyImageRequest().perform(on: cgImage),
+                           let top = labels.first(where: { $0.confidence >= 0.35 }) {
+                            signals.detectedImageSceneLabel = top.identifier.replacingOccurrences(of: "_", with: " ")
+                        }
+                    }
                 }
             } else if ContentViewModelSupport.isVideoInputURL(url) {
+                probedAnyVideo = true
                 if bytes >= 12 * 1024 * 1024 {
                     signals.hasLargeVideo = true
                 }
-                let videoMeta: (Double, CGFloat, CGFloat)? = await SecurityScopedResourceAccess.withAccess(to: url) {
+                let videoMeta: (Double, CGFloat, CGFloat, Bool)? = await SecurityScopedResourceAccess.withAccess(to: url) {
                     let asset = AVURLAsset(url: url)
                     guard let dur = try? await asset.load(.duration) else { return nil }
                     let sec = CMTimeGetSeconds(dur)
@@ -13500,9 +14407,12 @@ nonisolated enum StudioAttachmentSignalProber {
                         w = abs(oriented.width)
                         h = abs(oriented.height)
                     }
-                    return (sec.isFinite ? sec : 0, w, h)
+                    let hasAud = ((try? await asset.loadTracks(withMediaType: .audio)) ?? []).isEmpty == false
+                    return (sec.isFinite ? sec : 0, w, h, hasAud)
                 }
-                if let (sec, w, h) = videoMeta {
+                if let (sec, w, h, hasAud) = videoMeta {
+                    if hasAud { anyVideoHasAudio = true }
+                    if max(w, h) >= 3840 { signals.isHighRes4KVideo = true }
                     signals.maxVideoDurationSeconds = max(signals.maxVideoDurationSeconds, sec)
                     signals.minVideoDurationSeconds = signals.minVideoDurationSeconds == 0 ? sec : min(signals.minVideoDurationSeconds, sec)
                     if w > h * 1.1 {
@@ -13519,11 +14429,84 @@ nonisolated enum StudioAttachmentSignalProber {
                     return sec.isFinite ? sec : 0
                 }
                 signals.maxAudioDurationSeconds = max(signals.maxAudioDurationSeconds, audioDur)
+            } else if ext == "zip" {
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
+                        let entries = StudioZIPCentralDirectoryParser.parseEntries(from: data, maxEntries: 120)
+                        signals.zipEntryCount = max(signals.zipEntryCount, entries.count)
+                    }
+                }
+            } else if StudioWorkspaceModel.isTextDocumentURL(url) {
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
+                        let sampleData = data.prefix(16_384)
+                        let text = StudioAdvancedEngines.decodeTextData(Data(sampleData))
+                        if signals.detectedDocumentLanguage == nil {
+                            signals.detectedDocumentLanguage = detectDominantLanguageCode(from: text)
+                        }
+                        if ext == "csv" || ext == "tsv" {
+                            let sep: Character = ext == "tsv" ? "\t" : ","
+                            let nonEmptyLines = text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+                            if let header = nonEmptyLines.first {
+                                signals.csvColumnCount = max(signals.csvColumnCount, header.split(separator: sep, omittingEmptySubsequences: false).count)
+                                signals.csvRowCount = max(signals.csvRowCount, max(0, nonEmptyLines.count - 1))
+                            }
+                        } else if ext == "srt" || ext == "vtt" {
+                            let cueCount = text.components(separatedBy: .newlines).filter { $0.contains("-->") }.count
+                            signals.subtitleCueCount = max(signals.subtitleCueCount, cueCount)
+                        }
+                    }
+                }
+            }
+        }
+        if probedAnyVideo {
+            signals.videoHasAudioTrack = anyVideoHasAudio
+        }
+        if exifCaptureDates.count >= 3 {
+            let sorted = exifCaptureDates.sorted()
+            var closePairs = 0
+            for i in 1..<sorted.count where sorted[i].timeIntervalSince(sorted[i - 1]) <= 15.0 {
+                closePairs += 1
+            }
+            if closePairs >= 2 {
+                signals.hasBurstPhotoBatch = true
             }
         }
 
-        signals.richContextSummary = await richSummary
+        var summary = await richSummary
+        var detectedHints: [String] = []
+        if signals.hasAnimatedImage { detectedHints.append("animated image (\(signals.animatedFrameCount) frames)") }
+        if signals.hasBurstPhotoBatch { detectedHints.append("burst/near-duplicate photo set") }
+        if signals.hasFacesInImage { detectedHints.append("faces detected in image") }
+        if signals.hasBarcodeInImage { detectedHints.append("QR/barcode detected in image") }
+        if signals.hasDocumentInImage { detectedHints.append("document/receipt detected in image") }
+        if signals.hasTextInImage { detectedHints.append("readable text detected in image") }
+        if let scene = signals.detectedImageSceneLabel { detectedHints.append("scene: \(scene)") }
+        if signals.hasTransparentPNG { detectedHints.append("transparent PNG") }
+        if signals.hasImageWithGPSOrEXIF { detectedHints.append("EXIF/GPS metadata present") }
+        if signals.isHighRes4KVideo { detectedHints.append("4K high-resolution video") }
+        if probedAnyVideo && !signals.videoHasAudioTrack { detectedHints.append("silent video with no audio track") }
+        if signals.hasScannedPDF { detectedHints.append("scanned PDF needing OCR") }
+        if signals.hasLockedPDF { detectedHints.append("password-locked PDF") }
+        if let intentHint = signals.detectedFilenameIntent { detectedHints.append("likely file purpose: \(intentHint)") }
+        if signals.csvRowCount > 0 && signals.csvColumnCount > 0 { detectedHints.append("CSV table (\(signals.csvColumnCount) columns, \(signals.csvRowCount)+ rows)") }
+        if signals.subtitleCueCount > 0 { detectedHints.append("subtitles (\(signals.subtitleCueCount)+ cues)") }
+        if signals.zipEntryCount > 0 { detectedHints.append("ZIP archive (\(signals.zipEntryCount) items)") }
+        if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }
+        if !detectedHints.isEmpty {
+            summary += "\nSignals: " + detectedHints.joined(separator: ", ")
+        }
+        signals.richContextSummary = summary
         return signals
+    }
+
+    private static func detectDominantLanguageCode(from text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 20 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(String(trimmed.prefix(800)))
+        guard let lang = recognizer.dominantLanguage, lang != .undetermined else { return nil }
+        return lang.rawValue
     }
 }
 

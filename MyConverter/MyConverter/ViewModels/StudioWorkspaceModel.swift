@@ -151,7 +151,10 @@ final class StudioWorkspaceModel {
     var lastExecutedPrompt: String?
     var resultHistory: [StudioExecutionResult] = []
     var pinnedPrompts: [String] = StudioWorkspaceModel.savedPinnedPrompts()
+    var recentExecutedPrompts: [String] = StudioWorkspaceModel.savedRecentPrompts()
     var aiInitialSuggestions: [StudioSuggestionItem] = []
+    var aiLiveTypingSuggestions: [StudioSuggestionItem] = []
+    var liveTypingQueryKey: String = ""
     var aiFollowUpPrompts: [String] = []
     var attachedFileSignals: StudioAttachmentSignals = StudioAttachmentSignals()
     var suggestionRotationSeed: Int = 0
@@ -200,9 +203,109 @@ final class StudioWorkspaceModel {
     }
 
     private nonisolated static let pinnedPromptsStorageKey = "StudioPinnedPromptsV1"
+    private nonisolated static let recentPromptsStorageKey = "StudioRecentExecutedPromptsV1"
+    private nonisolated static let categoryAffinityStorageKey = "StudioCategoryAffinityV1"
 
     nonisolated static func savedPinnedPrompts() -> [String] {
         UserDefaults.standard.stringArray(forKey: pinnedPromptsStorageKey) ?? []
+    }
+
+    nonisolated static func savedRecentPrompts() -> [String] {
+        UserDefaults.standard.stringArray(forKey: recentPromptsStorageKey) ?? []
+    }
+
+    nonisolated static func savedCategoryAffinity() -> [String: Int] {
+        UserDefaults.standard.dictionary(forKey: categoryAffinityStorageKey) as? [String: Int] ?? [:]
+    }
+
+    func recordRecentExecutedPrompt(_ prompt: String) {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        recentExecutedPrompts.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+        recentExecutedPrompts.insert(trimmed, at: 0)
+        if recentExecutedPrompts.count > 12 {
+            recentExecutedPrompts = Array(recentExecutedPrompts.prefix(12))
+        }
+        UserDefaults.standard.set(recentExecutedPrompts, forKey: Self.recentPromptsStorageKey)
+
+        // Lightweight category affinity update so pre-typing suggestions gently adapt to user habits
+        let lower = trimmed.lowercased()
+        let inferredCategory: StudioSuggestionCategory = {
+            if lower.contains("privacy") || lower.contains("exif") || lower.contains("gps") || lower.contains("blur face") || lower.contains("redact") || lower.contains("lock") || lower.contains("개인정보") || lower.contains("모자이크") || lower.contains("위치") || lower.contains("잠금") {
+                return .privacy
+            }
+            if lower.contains("summarize") || lower.contains("translate") || lower.contains("ocr") || lower.contains("transcribe") || lower.contains("subtitle") || lower.contains("요약") || lower.contains("번역") || lower.contains("전사") || lower.contains("자막") || lower.contains("추출") {
+                return .intelligence
+            }
+            if lower.contains("reframe") || lower.contains("bokeh") || lower.contains("enhance") || lower.contains("slide") || lower.contains("poster") || lower.contains("mockup") || lower.contains("sticker") || lower.contains("collage") || lower.contains("보정") || lower.contains("스티커") || lower.contains("슬라이드") || lower.contains("리프레임") || lower.contains("목업") {
+                return .creative
+            }
+            if lower.contains("compress") || lower.contains("convert") || lower.contains("webp") || lower.contains("mp4") || lower.contains("mp3") || lower.contains("flac") || lower.contains("gif") || lower.contains("upscale") || lower.contains("압축") || lower.contains("변환") || lower.contains("업스케일") {
+                return .conversion
+            }
+            return .workflow
+        }()
+        var affinity = StudioWorkspaceModel.savedCategoryAffinity()
+        affinity[inferredCategory.rawValue, default: 0] += 1
+        // Cap weights gently so diversity rotation never gets permanently locked to one category
+        if (affinity[inferredCategory.rawValue] ?? 0) > 12 {
+            for key in affinity.keys {
+                affinity[key] = max(0, (affinity[key] ?? 0) / 2)
+            }
+        }
+        UserDefaults.standard.set(affinity, forKey: StudioWorkspaceModel.categoryAffinityStorageKey)
+    }
+
+    /// Debounced on-device Apple Intelligence (`FoundationModels`) live completion while typing
+    /// so suggestions under the composer dynamically elevate partial natural-language input.
+    func scheduleLiveTypingSuggestions() {
+        liveSuggestionTask?.cancel()
+        let query = activePromptQuery
+        guard !isRunning, query.count >= 3, SmartPresetAssistant.availability == .available else {
+            if query.isEmpty {
+                aiLiveTypingSuggestions = []
+                liveTypingQueryKey = ""
+            }
+            return
+        }
+        let normalizedKey = query.lowercased()
+        if normalizedKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty {
+            return
+        }
+        let count = attachedURLs.count
+        let hasVid = hasVideos
+        let hasImg = hasImages
+        let hasAud = hasAudio
+        let hasPDF = hasPDFs
+        let hasTxt = hasTextDocuments
+        let richMeta = attachedFileSignals.richContextSummary
+
+        liveSuggestionTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(420))
+            guard !Task.isCancelled, let self else { return }
+            guard self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
+            let generated = await StudioAgentRunner.suggestLiveCompletions(
+                partialQuery: query,
+                fileCount: count,
+                hasVideos: hasVid,
+                hasImages: hasImg,
+                hasAudio: hasAud,
+                hasPDFs: hasPDF,
+                hasTextDocuments: hasTxt,
+                richFileContext: richMeta.isEmpty ? nil : richMeta
+            )
+            guard !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey, !generated.isEmpty else {
+                return
+            }
+            self.liveTypingQueryKey = normalizedKey
+            self.aiLiveTypingSuggestions = generated.enumerated().map { idx, text in
+                StudioSuggestionItem(
+                    id: "ai-live-\(idx)-\(text.hashValue)",
+                    prompt: text,
+                    siriHint: text
+                )
+            }
+        }
     }
 
     func isPromptPinned(_ prompt: String) -> Bool {
@@ -236,6 +339,7 @@ final class StudioWorkspaceModel {
     @ObservationIgnored private var activeRunID = UUID()
     @ObservationIgnored private var signalProbeTask: Task<Void, Never>?
     @ObservationIgnored private var initialSuggestionTask: Task<Void, Never>?
+    @ObservationIgnored private var liveSuggestionTask: Task<Void, Never>?
     @ObservationIgnored private var followUpTask: Task<Void, Never>?
     @ObservationIgnored private var activeSecurityScopedURLs: [String: URL] = [:]
     @ObservationIgnored private var recentTurnMemory: [StudioAgentTurnMemory] = []
@@ -244,6 +348,7 @@ final class StudioWorkspaceModel {
     isolated deinit {
         runningTask?.cancel()
         progressPulseTask?.cancel()
+        liveSuggestionTask?.cancel()
         for url in activeSecurityScopedURLs.values {
             url.stopAccessingSecurityScopedResource()
         }
@@ -383,6 +488,7 @@ final class StudioWorkspaceModel {
         guard !isRunning else { return }
         signalProbeTask?.cancel()
         initialSuggestionTask?.cancel()
+        liveSuggestionTask?.cancel()
         followUpTask?.cancel()
         stopProgressPulse()
         attachedURLs.removeAll()
@@ -395,6 +501,8 @@ final class StudioWorkspaceModel {
         latestOutputFiles.removeAll()
         resultHistory.removeAll()
         aiInitialSuggestions.removeAll()
+        aiLiveTypingSuggestions.removeAll()
+        liveTypingQueryKey = ""
         aiFollowUpPrompts.removeAll()
         promptText = ""
         latestResult = nil
@@ -434,12 +542,16 @@ final class StudioWorkspaceModel {
         }
     }
 
-    /// Probes real metadata signals (orientation, duration, file size, EXIF/GPS, scanned/locked PDF)
-    /// and feeds them into both instant categorized suggestions and on-device Apple Intelligence.
+    /// Probes real metadata & Vision signals (orientation, duration, file size, EXIF/GPS, faces,
+    /// QR/barcodes, documents, scanned/locked PDF, document language) and feeds them into both
+    /// instant categorized suggestions and on-device Apple Intelligence.
     private func refreshFileSignalsAndSuggestions() {
         signalProbeTask?.cancel()
         initialSuggestionTask?.cancel()
+        liveSuggestionTask?.cancel()
         aiInitialSuggestions = []
+        aiLiveTypingSuggestions = []
+        liveTypingQueryKey = ""
         guard !attachedURLs.isEmpty else {
             attachedFileSignals = StudioAttachmentSignals()
             return
@@ -453,6 +565,7 @@ final class StudioWorkspaceModel {
         let hasAud = hasAudio
         let hasPDF = hasPDFs
         let hasTxt = hasTextDocuments
+        let recentSnapshot = recentExecutedPrompts
 
         signalProbeTask = Task { [weak self] in
             let probed = await StudioAttachmentSignalProber.probe(urls: urlsSnapshot)
@@ -471,7 +584,8 @@ final class StudioWorkspaceModel {
                     hasAudio: hasAud,
                     hasPDFs: hasPDF,
                     hasTextDocuments: hasTxt,
-                    richFileContext: probed.richContextSummary
+                    richFileContext: probed.richContextSummary,
+                    recentPrompts: recentSnapshot
                 )
                 guard !Task.isCancelled, let self, !generated.isEmpty else { return }
                 let livePaths = self.attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }
@@ -508,6 +622,7 @@ final class StudioWorkspaceModel {
         livePlanSummary = nil
         livePlannedSteps = []
         streamingTextOutput = ""
+        suggestionRotationSeed &+= 1
         resetExecutionProgressState()
         showsSuggestions = !hasExecutedInSession
     }
@@ -692,6 +807,7 @@ final class StudioWorkspaceModel {
         try? await Task.sleep(for: .milliseconds(200))
         guard activeRunID == runID else { return }
         recordTurnMemory(prompt: prompt, result: enriched)
+        recordRecentExecutedPrompt(prompt)
         resultHistory.append(enriched)
         if resultHistory.count > 5 {
             resultHistory.removeFirst(resultHistory.count - 5)
@@ -876,10 +992,18 @@ final class StudioWorkspaceModel {
     ) -> [StudioSuggestionItem] {
         guard !pool.isEmpty else { return [] }
 
-        // Group by category, preserving priority order inside each bucket with gentle session rotation
+        let recentLower = Set(recentExecutedPrompts.prefix(6).map { $0.lowercased() })
+
+        // Group by category, demoting recently executed prompts so suggestions stay fresh & diverse
         var buckets: [StudioSuggestionCategory: [StudioCategorizedSuggestion]] = [:]
         for entry in pool {
-            buckets[entry.category, default: []].append(entry)
+            let penalty = recentLower.contains(entry.item.prompt.lowercased()) ? 28 : 0
+            let adjusted = StudioCategorizedSuggestion(
+                item: entry.item,
+                category: entry.category,
+                priority: entry.priority - penalty
+            )
+            buckets[entry.category, default: []].append(adjusted)
         }
         let seed = max(0, suggestionRotationSeed)
         for key in buckets.keys {
@@ -894,7 +1018,19 @@ final class StudioWorkspaceModel {
             buckets[key] = sorted
         }
 
-        let categoryOrder: [StudioSuggestionCategory] = [.intelligence, .conversion, .creative, .workflow, .privacy]
+        let affinity = StudioWorkspaceModel.savedCategoryAffinity()
+        let baseOrder: [StudioSuggestionCategory] = [.intelligence, .conversion, .creative, .workflow, .privacy]
+            .sorted { lhs, rhs in
+                let la = affinity[lhs.rawValue] ?? 0
+                let ra = affinity[rhs.rawValue] ?? 0
+                if la != ra { return la > ra }
+                return lhs.rawValue < rhs.rawValue
+            }
+        let orderShift = seed % baseOrder.count
+        let categoryOrder = orderShift == 0
+            ? baseOrder
+            : (Array(baseOrder[orderShift...]) + Array(baseOrder[..<orderShift]))
+
         var picked: [StudioSuggestionItem] = []
         var seenPrompts = Set<String>()
         var round = 0
@@ -917,7 +1053,56 @@ final class StudioWorkspaceModel {
     }
 
     var dynamicSuggestions: [StudioSuggestionItem] {
-        guard !attachedURLs.isEmpty else { return [] }
+        if attachedURLs.isEmpty {
+            let fileFreePool: [StudioCategorizedSuggestion] = [
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-wifi-qr",
+                        prompt: String(localized: "Create a printable Wi-Fi guest QR code card PNG"),
+                        siriHint: String(localized: "\"Create Wi-Fi QR card in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 95
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-flashcards",
+                        prompt: String(localized: "Generate printable Q&A study flashcards PDF on any topic"),
+                        siriHint: String(localized: "\"Create flashcards PDF with Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 92
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-planner",
+                        prompt: String(localized: "Create a printable checklist, invoice, or weekly planner PDF"),
+                        siriHint: String(localized: "\"Create checklist PDF with Studio\"")
+                    ),
+                    category: .workflow,
+                    priority: 90
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-mindmap",
+                        prompt: String(localized: "Visualize any topic as a radial mind map or timeline PNG"),
+                        siriHint: String(localized: "\"Create mind map with Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 88
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-voiceover",
+                        prompt: String(localized: "Synthesize spoken voiceover audio (.m4a) from text"),
+                        siriHint: String(localized: "\"Synthesize voiceover audio in Studio\"")
+                    ),
+                    category: .conversion,
+                    priority: 84
+                )
+            ]
+            return selectDiverseSuggestions(from: fileFreePool, limit: 4)
+        }
 
         let vCount = videoCount
         let iCount = imageCount
@@ -1002,32 +1187,52 @@ final class StudioWorkspaceModel {
         // 7. Video(s) only — metadata-signal-aware & category-diverse
         if vCount > 0 {
             if vCount == 1 {
-                // Signal-driven prioritization
+                let hasAudTrack = signals.videoHasAudioTrack
+                // Signal-driven prioritization (4K, large size, silent screen recording vs spoken video)
+                if signals.isHighRes4KVideo {
+                    add("v1-4k-opt", String(localized: "Optimize 4K video to crisp 1080p MP4"), String(localized: "\"Resize video to 1080p with MyConverter\""), .conversion, priority: 99)
+                }
                 if signals.hasLargeVideo {
                     add("v1-compress", String(localized: "Compress under 10 MB for easy sharing"), String(localized: "\"Compress video under 10 MB with MyConverter\""), .conversion, priority: 98)
                 } else {
                     add("v1-compress", String(localized: "Compress under 10 MB for easy sharing"), String(localized: "\"Compress video under 10 MB with MyConverter\""), .conversion, priority: 82)
                 }
                 if signals.maxVideoDurationSeconds >= 25 {
-                    add("v1-jumpcut", String(localized: "Automatically cut silent pauses for tight jump-cuts"), String(localized: "\"Remove silent pauses from video in Studio\""), .workflow, priority: 96)
+                    if hasAudTrack {
+                        add("v1-jumpcut", String(localized: "Automatically cut silent pauses for tight jump-cuts"), String(localized: "\"Remove silent pauses from video in Studio\""), .workflow, priority: 96)
+                    } else {
+                        add("v1-speed2x", String(localized: "Speed up silent screen recording to 2×"), String(localized: "\"Change video speed with MyConverter\""), .workflow, priority: 95)
+                    }
                     add("v1-highlight", String(localized: "Extract a 10-second AI highlight clip"), String(localized: "\"Extract AI video highlight with Studio\""), .intelligence, priority: 92)
                     add("v1-scenes", String(localized: "Detect scene transitions and export chapter keyframes"), String(localized: "\"Detect video scenes with Studio\""), .intelligence, priority: 78)
                 } else {
-                    add("v1-gif", String(localized: "Convert video to an animated GIF"), String(localized: "\"Create animated GIF with MyConverter\""), .conversion, priority: 88)
-                    add("v1-boomerang", String(localized: "Create a forward-and-reverse Boomerang loop"), String(localized: "\"Create Boomerang video in Studio\""), .creative, priority: 86)
-                    add("v1-jumpcut", String(localized: "Automatically cut silent pauses for tight jump-cuts"), String(localized: "\"Remove silent pauses from video in Studio\""), .workflow, priority: 78)
+                    add("v1-gif", String(localized: "Convert video to an animated GIF"), String(localized: "\"Create animated GIF with MyConverter\""), .conversion, priority: hasAudTrack ? 88 : 97)
+                    add("v1-boomerang", String(localized: "Create a forward-and-reverse Boomerang loop"), String(localized: "\"Create Boomerang video in Studio\""), .creative, priority: hasAudTrack ? 86 : 94)
+                    if hasAudTrack {
+                        add("v1-jumpcut", String(localized: "Automatically cut silent pauses for tight jump-cuts"), String(localized: "\"Remove silent pauses from video in Studio\""), .workflow, priority: 78)
+                    }
                 }
                 if signals.hasLandscapeVideo || !signals.hasPortraitVideo {
                     add("v1-reframe", String(localized: "Reframe to 9:16 vertical with blurred background"), String(localized: "\"Reframe video to 9:16 in Studio\""), .creative, priority: 95)
+                    if hasAudTrack {
+                        add("v1-shorts-chain", String(localized: "Cut silent pauses, reframe 9:16, and burn subtitles"), String(localized: "\"Prepare vertical Shorts video in Studio\""), .workflow, priority: 91)
+                    } else {
+                        add("v1-reframe-compress", String(localized: "Reframe to 9:16 vertical and compress under 10 MB"), String(localized: "\"Reframe and compress video in Studio\""), .workflow, priority: 91)
+                    }
                 } else {
                     add("v1-reframe-169", String(localized: "Reframe to 16:9 widescreen with blurred background"), String(localized: "\"Reframe video to 16:9 in Studio\""), .creative, priority: 90)
                 }
-                add("v1-burnsub", String(localized: "Generate subtitles and burn them onto the video"), String(localized: "\"Burn subtitles into video with Studio\""), .intelligence, priority: 90)
-                add("v1-transcribe", String(localized: "Transcribe speech and summarize key points"), String(localized: "\"Summarize video with Studio\""), .intelligence, priority: 84)
-                add("v1-audio", String(localized: "Extract MP3 audio from the video"), String(localized: "\"Extract MP3 audio with MyConverter\""), .conversion, priority: 75)
-                add("v1-mute", String(localized: "Remove audio track (mute video)"), String(localized: "\"Mute video in Studio\""), .privacy, priority: 72)
-                add("v1-storyboard", String(localized: "Build a 6-frame storyboard contact sheet"), String(localized: "\"Create video storyboard in Studio\""), .creative, priority: 70)
-                add("v1-sound", String(localized: "Classify sound events with Apple SoundAnalysis"), String(localized: "\"Classify audio sounds with Studio\""), .privacy, priority: 66)
+                if hasAudTrack {
+                    add("v1-burnsub", String(localized: "Generate subtitles and burn them onto the video"), String(localized: "\"Burn subtitles into video with Studio\""), .intelligence, priority: 90)
+                    add("v1-sub-compress", String(localized: "Burn subtitles onto the video and compress under 10 MB"), String(localized: "\"Burn subtitles and compress video in Studio\""), .conversion, priority: 86)
+                    add("v1-transcribe", String(localized: "Transcribe speech and summarize key points"), String(localized: "\"Summarize video with Studio\""), .intelligence, priority: 84)
+                    add("v1-audio", String(localized: "Extract MP3 audio from the video"), String(localized: "\"Extract MP3 audio with MyConverter\""), .conversion, priority: 75)
+                    add("v1-mute", String(localized: "Remove audio track (mute video)"), String(localized: "\"Mute video in Studio\""), .privacy, priority: 72)
+                    add("v1-sound", String(localized: "Classify sound events with Apple SoundAnalysis"), String(localized: "\"Classify audio sounds with Studio\""), .privacy, priority: 66)
+                } else {
+                    add("v1-thumb", String(localized: "Pick the sharpest thumbnail frame with Vision AI"), String(localized: "\"Extract best video thumbnail with MyConverter\""), .intelligence, priority: 90)
+                }
+                add("v1-storyboard", String(localized: "Build a 6-frame storyboard contact sheet"), String(localized: "\"Create video storyboard in Studio\""), .creative, priority: hasAudTrack ? 70 : 88)
                 return selectDiverseSuggestions(from: pool)
             } else if vCount == 2 {
                 add("v2-merge", String(localized: "Merge these 2 videos into one seamless MP4"), String(localized: "\"Merge video clips with MyConverter\""), .workflow, priority: 95)
@@ -1046,17 +1251,68 @@ final class StudioWorkspaceModel {
             }
         }
 
-        // 8. Image(s) only — metadata-signal-aware & category-diverse
+        // 8. Image(s) only — Vision scene/text/face/barcode/document-aware + multi-step chaining
         if iCount > 0 {
             if iCount == 1 {
+                let sceneLower = (signals.detectedImageSceneLabel ?? "").lowercased()
+                let isPetOrAnimal = sceneLower.contains("dog") || sceneLower.contains("cat") || sceneLower.contains("animal") || sceneLower.contains("pet")
+                let isFoodScene = sceneLower.contains("food") || sceneLower.contains("meal") || sceneLower.contains("dish") || sceneLower.contains("dessert") || sceneLower.contains("coffee")
+                let isOutdoorLandscape = sceneLower.contains("landscape") || sceneLower.contains("sky") || sceneLower.contains("mountain") || sceneLower.contains("beach") || sceneLower.contains("sea") || sceneLower.contains("outdoor") || sceneLower.contains("architecture")
+
+                if signals.hasAnimatedImage {
+                    add("i1-anim-frames", String(localized: "Extract key frames from this animated image as PNGs"), String(localized: "\"Extract animated image frames in Studio\""), .workflow, priority: 99)
+                }
+                if signals.detectedFilenameIntent == "businessCard" {
+                    add("i1-vcard-intent", String(localized: "Scan business card into an Apple Contacts (.vcf) card"), String(localized: "\"Scan business card with Studio\""), .workflow, priority: 100)
+                } else if signals.detectedFilenameIntent == "eventPoster" {
+                    add("i1-ics-intent", String(localized: "Extract event details into an Apple Calendar (.ics) invite"), String(localized: "\"Extract calendar event with Studio\""), .workflow, priority: 100)
+                } else if signals.detectedFilenameIntent == "receipt" {
+                    add("i1-receipt-intent", String(localized: "Auto-scan perspective, extract text, and summarize"), String(localized: "\"Scan and summarize document in Studio\""), .workflow, priority: 100)
+                }
+                if signals.hasBarcodeInImage {
+                    add("i1-barcode", String(localized: "Scan and decode the QR code or barcode"), String(localized: "\"Scan QR code in Studio\""), .intelligence, priority: 99)
+                }
+                if signals.hasDocumentInImage {
+                    add("i1-scan-ocr", String(localized: "Auto-scan perspective, extract text, and summarize"), String(localized: "\"Scan and summarize document in Studio\""), .workflow, priority: 99)
+                    add("i1-table", String(localized: "Extract table from this document into a CSV"), String(localized: "\"Extract table to CSV with Studio\""), .intelligence, priority: 94)
+                }
+                if signals.hasTextInImage && !signals.hasDocumentInImage {
+                    add("i1-ocr-text", String(localized: "Extract all visible text and summarize it"), String(localized: "\"Extract text from this image with MyConverter\""), .intelligence, priority: 97)
+                }
+                if signals.hasFacesInImage {
+                    add("i1-bokeh", String(localized: "Blur only the background for portrait depth"), String(localized: "\"Blur photo background in Studio\""), .creative, priority: 98)
+                    add("i1-privacy-shield", String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"), String(localized: "\"Make photos privacy-safe with Studio\""), .privacy, priority: 98)
+                    add("i1-idphoto", String(localized: "Create a printable 4×6-inch 6-up ID photo sheet"), String(localized: "\"Create ID photo sheet in Studio\""), .workflow, priority: 84)
+                }
+                if isPetOrAnimal {
+                    add("i1-pet-sticker", String(localized: "Remove background and add a white die-cut sticker border"), String(localized: "\"Create sticker PNG in Studio\""), .creative, priority: 97)
+                }
+                if isFoodScene {
+                    add("i1-food-enhance", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: 97)
+                    add("i1-food-insta", String(localized: "Smart-crop to 4:5 and frame with a clean aesthetic border"), String(localized: "\"Prepare Instagram photo in Studio\""), .workflow, priority: 93)
+                }
+                if isOutdoorLandscape {
+                    add("i1-pro-enhance", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: 98)
+                }
+                if signals.hasTransparentPNG {
+                    add("i1-iconset", String(localized: "Generate a multi-size App Icon & Favicon ZIP"), String(localized: "\"Create app icon set in Studio\""), .conversion, priority: 96)
+                    add("i1-sticker", String(localized: "Add a white die-cut sticker border to this PNG"), String(localized: "\"Create sticker PNG in Studio\""), .creative, priority: 94)
+                }
+                if signals.isPanoramaImage {
+                    add("i1-carousel-split", String(localized: "Split this wide image into a 3-slide Instagram carousel"), String(localized: "\"Split image into carousel tiles in Studio\""), .creative, priority: 97)
+                }
                 if signals.hasScreenshotLikeImage {
                     add("i1-mockup", String(localized: "Frame this screenshot in a clean presentation mockup"), String(localized: "\"Create screenshot mockup in Studio\""), .creative, priority: 98)
                     add("i1-table", String(localized: "Extract table from this screenshot into a CSV"), String(localized: "\"Extract table to CSV with Studio\""), .workflow, priority: 92)
                     add("i1-ocr", String(localized: "Extract all visible text and summarize it"), String(localized: "\"Extract text from this image with MyConverter\""), .intelligence, priority: 96)
                 } else {
-                    add("i1-nobg", String(localized: "Remove the background as a transparent PNG"), String(localized: "\"Remove image background with MyConverter\""), .intelligence, priority: 96)
-                    add("i1-bokeh", String(localized: "Blur only the background for portrait depth"), String(localized: "\"Blur photo background in Studio\""), .creative, priority: 92)
-                    add("i1-ocr", String(localized: "Extract all visible text and summarize it"), String(localized: "\"Extract text from this image with MyConverter\""), .intelligence, priority: 84)
+                    add("i1-nobg", String(localized: "Remove the background as a transparent PNG"), String(localized: "\"Remove image background with MyConverter\""), .intelligence, priority: 94)
+                    add("i1-pro-enhance-std", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: 92)
+                    add("i1-product-chain", String(localized: "Remove background and fit on a clean white 1:1 square"), String(localized: "\"Prepare product photo in Studio\""), .workflow, priority: 89)
+                    add("i1-bokeh", String(localized: "Blur only the background for portrait depth"), String(localized: "\"Blur photo background in Studio\""), .creative, priority: 87)
+                    if signals.hasTextInImage {
+                        add("i1-ocr", String(localized: "Extract all visible text and summarize it"), String(localized: "\"Extract text from this image with MyConverter\""), .intelligence, priority: 90)
+                    }
                 }
                 if signals.hasLowResImage {
                     add("i1-upscale", String(localized: "Upscale 2× and denoise for sharper detail"), String(localized: "\"Upscale and denoise image in Studio\""), .conversion, priority: 97)
@@ -1065,13 +1321,15 @@ final class StudioWorkspaceModel {
                     add("i1-upscale", String(localized: "Upscale 2× and denoise for sharper detail"), String(localized: "\"Upscale and denoise image in Studio\""), .conversion, priority: 78)
                 }
                 if signals.hasImageWithGPSOrEXIF {
-                    add("i1-exif", String(localized: "Scrub GPS location & EXIF metadata for privacy"), String(localized: "\"Strip image metadata with MyConverter\""), .privacy, priority: 95)
+                    add("i1-exif-scrub", String(localized: "Scrub GPS location & EXIF metadata for privacy"), String(localized: "\"Strip image metadata with MyConverter\""), .privacy, priority: 95)
+                    add("i1-exif-inspect", String(localized: "Inspect camera EXIF, lens, exposure, and GPS details"), String(localized: "\"Inspect photo EXIF metadata in Studio\""), .intelligence, priority: 88)
+                    add("i1-film-date", String(localized: "Stamp a retro 35mm film camera date in the corner"), String(localized: "\"Stamp retro film date on photo in Studio\""), .creative, priority: 85)
                 }
-                add("i1-privacy", String(localized: "Blur faces and redact sensitive text for privacy"), String(localized: "\"Blur faces in photo with Studio\""), .privacy, priority: 88)
-                add("i1-scan", String(localized: "Auto-scan and perspective-straighten this document"), String(localized: "\"Scan document photo in Studio\""), .workflow, priority: 86)
+                add("i1-privacy", String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"), String(localized: "\"Make photos privacy-safe with Studio\""), .privacy, priority: 89)
+                add("i1-scan", String(localized: "Auto-scan and perspective-straighten this document"), String(localized: "\"Scan document photo in Studio\""), .workflow, priority: 82)
+                add("i1-polaroid", String(localized: "Frame this photo as a vintage Polaroid print card"), String(localized: "\"Create Polaroid frame in Studio\""), .creative, priority: 79)
                 add("i1-sticker", String(localized: "Create a white-bordered die-cut sticker PNG"), String(localized: "\"Create sticker PNG in Studio\""), .creative, priority: 76)
                 add("i1-palette", String(localized: "Extract the dominant color palette with HEX codes"), String(localized: "\"Extract color palette in Studio\""), .creative, priority: 72)
-                add("i1-horizon", String(localized: "Auto-level tilted horizon with Vision"), String(localized: "\"Straighten photo horizon in Studio\""), .workflow, priority: 70)
                 return selectDiverseSuggestions(from: pool)
             } else if iCount == 2 {
                 add("i2-beforeafter", String(localized: "Create a side-by-side before & after comparison"), String(localized: "\"Create before and after comparison in Studio\""), .creative, priority: 96)
@@ -1082,7 +1340,7 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             } else {
                 add("in-pdf", String(localized: "Combine all \(iCount) images into a single PDF"), String(localized: "\"Combine these photos into a PDF with MyConverter\""), .conversion, priority: 95)
-                add("in-best", String(localized: "Pick the best photos and remove similar duplicates"), String(localized: "\"Pick best photos in Studio\""), .intelligence, priority: 94)
+                add("in-best", String(localized: "Pick the best photos and remove similar duplicates"), String(localized: "\"Pick best photos in Studio\""), .intelligence, priority: signals.hasBurstPhotoBatch ? 99 : 94)
                 add("in-collage", String(localized: "Make a photo collage from all \(iCount) images"), String(localized: "\"Make a photo collage in Studio\""), .creative, priority: 90)
                 add("in-slideshow", String(localized: "Turn these \(iCount) photos into a slideshow video"), String(localized: "\"Create a photo slideshow video in Studio\""), .creative, priority: 84)
                 add("in-contactsheet", String(localized: "Create a printable 2×2 contact sheet PDF"), String(localized: "\"Create photo contact sheet PDF in Studio\""), .workflow, priority: 82)
@@ -1104,7 +1362,9 @@ final class StudioWorkspaceModel {
                 }
                 add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 92)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
+                add("a1-speed15", String(localized: "Speed up this audio to 1.5× for faster listening"), String(localized: "\"Change audio speed in Studio\""), .workflow, priority: 82)
                 add("a1-sound", String(localized: "Detect and timestamp sound events with SoundAnalysis"), String(localized: "\"Classify audio sounds with Studio\""), .privacy, priority: 80)
+                add("a1-wf-png", String(localized: "Render a high-res audio waveform artwork PNG"), String(localized: "\"Render audio waveform PNG in Studio\""), .creative, priority: 74)
                 add("a1-flac", String(localized: "Convert audio to MP3 or lossless FLAC"), String(localized: "\"Convert audio with MyConverter\""), .conversion, priority: 76)
                 return selectDiverseSuggestions(from: pool)
             } else if aCount == 2 {
@@ -1122,17 +1382,28 @@ final class StudioWorkspaceModel {
             }
         }
 
-        // 10. PDF document(s) — locked/scanned/page-count aware & category-diverse
+        // 10. PDF document(s) — locked/scanned/page-count/language aware & category-diverse
         if pCount > 0 {
             if pCount == 1 {
+                if signals.detectedFilenameIntent == "contract" {
+                    add("p1-contract-metrics", String(localized: "Analyze word count, reading time, entities, and keywords"), String(localized: "\"Analyze document metrics in Studio\""), .workflow, priority: 97)
+                }
                 if signals.hasLockedPDF {
                     add("p1-unlock", String(localized: "Unlock this password-protected PDF"), String(localized: "\"Unlock PDF in Studio\""), .privacy, priority: 99)
                 }
                 if signals.hasScannedPDF {
                     add("p1-searchable", String(localized: "Make this scanned PDF text-searchable with Vision OCR"), String(localized: "\"Make scanned PDF searchable with Studio\""), .intelligence, priority: 99)
+                    add("p1-scan-sum", String(localized: "OCR this scanned PDF and summarize key points"), String(localized: "\"OCR and summarize PDF in Studio\""), .workflow, priority: 94)
                     add("p1-table", String(localized: "Extract tables from this scanned PDF into CSV"), String(localized: "\"Extract table to CSV with Studio\""), .workflow, priority: 90)
                 } else {
                     add("p1-summarize", String(localized: "Summarize the key points of this PDF"), String(localized: "\"Summarize this PDF in Studio\""), .intelligence, priority: 96)
+                    if let docLang = signals.detectedDocumentLanguage {
+                        if docLang.hasPrefix("ko") {
+                            add("p1-translate-en", String(localized: "Translate this PDF naturally into English"), String(localized: "\"Translate PDF into English in Studio\""), .intelligence, priority: 92)
+                        } else {
+                            add("p1-translate-ko", String(localized: "Translate this PDF into Korean and summarize key points"), String(localized: "\"Translate and summarize PDF in Studio\""), .intelligence, priority: 97)
+                        }
+                    }
                     add("p1-searchable", String(localized: "Make this PDF text-searchable with Vision OCR"), String(localized: "\"Make scanned PDF searchable with Studio\""), .intelligence, priority: 74)
                 }
                 if signals.maxPDFPages >= 4 {
@@ -1146,7 +1417,9 @@ final class StudioWorkspaceModel {
                 add("p1-darkmode", String(localized: "Convert this PDF into eye-friendly Dark Mode"), String(localized: "\"Convert PDF to Dark Mode in Studio\""), .creative, priority: 86)
                 add("p1-images", String(localized: "Convert every page of this PDF to PNG images"), String(localized: "\"Convert PDF pages to PNG images\""), .conversion, priority: 82)
                 add("p1-lock", String(localized: "Password-protect this PDF or scrub metadata"), String(localized: "\"Lock PDF in Studio\""), .privacy, priority: 80)
+                add("p1-sentiment", String(localized: "Analyze overall tone and sentiment with Apple NaturalLanguage"), String(localized: "\"Analyze document sentiment in Studio\""), .intelligence, priority: 78)
                 add("p1-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .workflow, priority: 76)
+                add("p1-inspect", String(localized: "Inspect PDF page count, dimensions, and metadata"), String(localized: "\"Inspect PDF structure in Studio\""), .privacy, priority: 72)
                 return selectDiverseSuggestions(from: pool)
             } else {
                 add("pn-merge", String(localized: "Merge all \(pCount) PDFs into a single PDF"), String(localized: "\"Merge these PDFs into one\""), .workflow, priority: 96)
@@ -1161,16 +1434,20 @@ final class StudioWorkspaceModel {
         // 11. Text / Subtitle / CSV / JSON / Markdown document(s)
         if tCount > 0 {
             if hasSubtitleDocs {
-                add("sub-translate", String(localized: "Translate these subtitles naturally into Korean"), String(localized: "\"Translate subtitles with Studio\""), .intelligence, priority: 96)
+                let targetSubLang = (signals.detectedDocumentLanguage?.hasPrefix("ko") == true)
+                    ? String(localized: "Translate these subtitles naturally into English")
+                    : String(localized: "Translate these subtitles naturally into Korean")
+                add("sub-translate", targetSubLang, String(localized: "\"Translate subtitles with Studio\""), .intelligence, priority: 96)
                 add("sub-sync", String(localized: "Shift subtitle timing by +1.0 second to fix sync"), String(localized: "\"Shift subtitle timing in Studio\""), .workflow, priority: 90)
                 add("sub-strip", String(localized: "Strip timestamps into a clean text transcript"), String(localized: "\"Strip subtitle timestamps in Studio\""), .conversion, priority: 88)
                 add("sub-summary", String(localized: "Summarize the key points of this transcript"), String(localized: "\"Summarize transcript in Studio\""), .creative, priority: 84)
                 return selectDiverseSuggestions(from: pool)
             }
             if hasStructuredDocs {
-                add("data-chart", String(localized: "Visualize this data as a clean bar chart PNG"), String(localized: "\"Create data chart in Studio\""), .creative, priority: 96)
+                add("data-chart", String(localized: "Analyze this data and visualize top values as a bar chart PNG"), String(localized: "\"Create data chart in Studio\""), .creative, priority: 96)
                 add("data-convert", String(localized: "Convert cleanly between CSV and formatted JSON"), String(localized: "\"Convert CSV or JSON in Studio\""), .conversion, priority: 92)
                 add("data-summary", String(localized: "Analyze and summarize key insights from this data"), String(localized: "\"Analyze data file in Studio\""), .intelligence, priority: 94)
+                add("data-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: 86)
                 add("data-pie", String(localized: "Render a donut/pie chart PNG of the top categories"), String(localized: "\"Create pie chart in Studio\""), .workflow, priority: 80)
                 return selectDiverseSuggestions(from: pool)
             }
@@ -1178,13 +1455,19 @@ final class StudioWorkspaceModel {
                 add("txtn-compare", String(localized: "Compare these documents and highlight differences"), String(localized: "\"Compare text documents in Studio\""), .intelligence, priority: 96)
                 add("txtn-merge", String(localized: "Merge all \(tCount) documents into one Markdown file"), String(localized: "\"Merge text files in Studio\""), .workflow, priority: 92)
                 add("txtn-summary", String(localized: "Summarize all documents into a PDF report"), String(localized: "\"Summarize documents in Studio\""), .conversion, priority: 88)
+                add("txtn-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: 84)
                 add("txtn-zip", String(localized: "Bundle all \(tCount) documents into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .privacy, priority: 76)
                 return selectDiverseSuggestions(from: pool)
             }
+            let targetDocTranslate = (signals.detectedDocumentLanguage?.hasPrefix("ko") == true)
+                ? String(localized: "Translate this document naturally into English")
+                : String(localized: "Translate this document naturally into Korean")
             add("txt-pdf", String(localized: "Summarize key points and save as a PDF report"), String(localized: "\"Summarize this file in Studio\""), .intelligence, priority: 95)
-            add("txt-translate", String(localized: "Translate this document naturally into Korean"), String(localized: "\"Translate this file in Studio\""), .conversion, priority: 90)
+            add("txt-metrics", String(localized: "Analyze word count, reading time, entities, and keywords"), String(localized: "\"Analyze document metrics in Studio\""), .intelligence, priority: 89)
+            add("txt-translate", targetDocTranslate, String(localized: "\"Translate this file in Studio\""), .conversion, priority: 91)
             add("txt-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .creative, priority: 88)
             add("txt-slides", String(localized: "Turn this document into a 5-slide presentation deck"), String(localized: "\"Create slide deck with Studio\""), .workflow, priority: 84)
+            add("txt-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: 85)
             add("txt-voiceover", String(localized: "Synthesize spoken voiceover audio (.m4a) from this text"), String(localized: "\"Generate voiceover audio in Studio\""), .privacy, priority: 74)
             return selectDiverseSuggestions(from: pool)
         }
@@ -1495,7 +1778,380 @@ final class StudioWorkspaceModel {
             }
         }
 
+        // 6. Time / duration values (e.g. "15초", "30s", "10sec")
+        if satisfies(.audioOrVideo) {
+            if let regex = try? NSRegularExpression(pattern: #"(\d+)\s*(?:초|sec|secs|seconds|s\b)"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let numRange = Range(match.range(at: 1), in: normalizedQuery),
+               let secs = Int(normalizedQuery[numRange]), secs >= 2, secs <= 600 {
+                if satisfies(.video) {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-vtrim-\(secs)",
+                            prompt: String(localized: "Trim the first \(secs) seconds of this video"),
+                            siriHint: String(localized: "\"Trim video clip with MyConverter\"")
+                        )
+                    )
+                    if secs <= 30 {
+                        dynamicItems.append(
+                            StudioSuggestionItem(
+                                id: "dyn-vhl-\(secs)",
+                                prompt: String(localized: "Extract a \(secs)-second AI highlight clip"),
+                                siriHint: String(localized: "\"Extract AI video highlight with Studio\"")
+                            )
+                        )
+                    }
+                } else {
+                    if secs <= 30 {
+                        dynamicItems.append(
+                            StudioSuggestionItem(
+                                id: "dyn-aring-\(secs)",
+                                prompt: String(localized: "Create a \(secs)-second iPhone ringtone (.m4r)"),
+                                siriHint: String(localized: "\"Create iPhone ringtone in Studio\"")
+                            )
+                        )
+                    }
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-atrim-\(secs)",
+                            prompt: String(localized: "Trim the first \(secs) seconds of this audio"),
+                            siriHint: String(localized: "\"Trim audio in Studio\"")
+                        )
+                    )
+                }
+            }
+        }
+
+        // 7. Resolution / upscale targets (4k, 1080p, 720p, 2배, 4배)
+        if satisfies(.image) {
+            for (token, resLabel) in [("4k", "4K"), ("1440", "1440p"), ("1080", "1080p"), ("720", "720p")] where normalizedQuery.contains(token) {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-imgres-\(resLabel)",
+                        prompt: String(localized: "Resize and optimize image to \(resLabel)"),
+                        siriHint: String(localized: "\"Resize images with MyConverter\"")
+                    )
+                )
+                break
+            }
+            if normalizedQuery.contains("2배") || normalizedQuery.contains("4배") || normalizedQuery.contains("2x") || normalizedQuery.contains("4x") {
+                let scaleStr = (normalizedQuery.contains("4배") || normalizedQuery.contains("4x")) ? "4×" : "2×"
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-upscale-\(scaleStr)",
+                        prompt: String(localized: "Upscale \(scaleStr) and denoise for sharper detail"),
+                        siriHint: String(localized: "\"Upscale and denoise image in Studio\"")
+                    )
+                )
+            }
+        }
+
+        // 8. Rotation angle (90, 180, 270)
+        if satisfies(.video) || satisfies(.image) || satisfies(.pdf) {
+            for deg in [90, 180, 270] where normalizedQuery.contains("\(deg)") {
+                let prompt: String = if satisfies(.video) {
+                    String(localized: "Rotate video \(deg)° clockwise")
+                } else if satisfies(.pdf) {
+                    String(localized: "Rotate all PDF pages \(deg)° clockwise")
+                } else {
+                    String(localized: "Rotate image \(deg)° clockwise")
+                }
+                dynamicItems.append(StudioSuggestionItem(id: "dyn-rot-\(deg)", prompt: prompt, siriHint: prompt))
+                break
+            }
+        }
+
+        // 9. Split / slide / frame counts (e.g. "3등분", "5장", "8슬라이드")
+        if let regex = try? NSRegularExpression(pattern: #"(\d+)\s*(?:등분|분할|조각|슬라이드|장|프레임|parts|clips|slides|frames)"#, options: .caseInsensitive),
+           let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+           let numRange = Range(match.range(at: 1), in: normalizedQuery),
+           let count = Int(normalizedQuery[numRange]), count >= 2, count <= 12 {
+            if satisfies(.video) && count <= 6 && (normalizedQuery.contains("등분") || normalizedQuery.contains("분할") || normalizedQuery.contains("part") || normalizedQuery.contains("clip")) {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-vsplit-\(count)",
+                        prompt: String(localized: "Split this video into \(count) equal-length clips"),
+                        siriHint: String(localized: "\"Split video into equal clips in Studio\"")
+                    )
+                )
+            } else if satisfies(.video) && (normalizedQuery.contains("프레임") || normalizedQuery.contains("frame")) {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-vstory-\(count)",
+                        prompt: String(localized: "Build a \(count)-frame storyboard contact sheet"),
+                        siriHint: String(localized: "\"Create video storyboard in Studio\"")
+                    )
+                )
+            } else if (satisfies(.pdf) || satisfies(.text)) && count <= 10 && (normalizedQuery.contains("슬라이드") || normalizedQuery.contains("slide") || normalizedQuery.contains("장")) {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-slides-\(count)",
+                        prompt: String(localized: "Turn this into a \(count)-slide 16:9 presentation deck"),
+                        siriHint: String(localized: "\"Create slide deck with Studio\"")
+                    )
+                )
+            }
+        }
+
+        // 10. Destination / Use-case multi-step workflow synthesis
+        let useCaseMap: [(triggers: [String], builder: () -> StudioSuggestionItem?)] = [
+            (["쇼츠", "릴스", "틱톡", "shorts", "reels", "tiktok"], {
+                if self.satisfies(.video) {
+                    return StudioSuggestionItem(
+                        id: "uc-shorts-vid",
+                        prompt: String(localized: "Cut silent pauses, reframe 9:16, and burn subtitles"),
+                        siriHint: String(localized: "\"Prepare vertical Shorts video in Studio\"")
+                    )
+                }
+                if self.satisfies(.image) {
+                    return StudioSuggestionItem(
+                        id: "uc-shorts-img",
+                        prompt: String(localized: "Fit image into 9:16 canvas with blurred background"),
+                        siriHint: String(localized: "\"Fit image to 9:16 in Studio\"")
+                    )
+                }
+                return nil
+            }),
+            (["쇼핑몰", "상품", "제품", "product", "ecommerce", "store"], {
+                guard self.satisfies(.image) else { return nil }
+                return StudioSuggestionItem(
+                    id: "uc-product-img",
+                    prompt: String(localized: "Remove background and fit on a clean white 1:1 square"),
+                    siriHint: String(localized: "\"Prepare product photo in Studio\"")
+                )
+            }),
+            (["인스타", "instagram", "피드", "카드뉴스", "carousel"], {
+                if self.satisfies(.image) {
+                    return StudioSuggestionItem(
+                        id: "uc-insta-img",
+                        prompt: String(localized: "Smart-crop to 4:5 and frame with a clean aesthetic border"),
+                        siriHint: String(localized: "\"Prepare Instagram photo in Studio\"")
+                    )
+                }
+                if self.satisfies(.pdf) || self.satisfies(.text) {
+                    return StudioSuggestionItem(
+                        id: "uc-insta-doc",
+                        prompt: String(localized: "Summarize into a 5-slide 4:5 Instagram carousel"),
+                        siriHint: String(localized: "\"Create social carousel with Studio\"")
+                    )
+                }
+                return nil
+            }),
+            (["공부", "시험", "암기", "study", "exam", "quiz", "강의", "lecture"], {
+                if self.satisfies(.pdf) || self.satisfies(.text) {
+                    return StudioSuggestionItem(
+                        id: "uc-study-doc",
+                        prompt: String(localized: "Summarize key concepts and create printable Q&A flashcards"),
+                        siriHint: String(localized: "\"Create flashcards PDF with Studio\"")
+                    )
+                }
+                if self.satisfies(.audioOrVideo) {
+                    return StudioSuggestionItem(
+                        id: "uc-study-av",
+                        prompt: String(localized: "Transcribe lecture and organize into key study notes"),
+                        siriHint: String(localized: "\"Create study notes in Studio\"")
+                    )
+                }
+                return nil
+            }),
+            (["회의", "미팅", "meeting", "minutes"], {
+                guard self.satisfies(.audioOrVideo) || self.satisfies(.text) || self.satisfies(.pdf) else { return nil }
+                return StudioSuggestionItem(
+                    id: "uc-meeting",
+                    prompt: String(localized: "Transcribe and organize into structured meeting notes & action items"),
+                    siriHint: String(localized: "\"Create meeting notes with Studio\"")
+                )
+            }),
+            (["카톡", "디스코드", "이메일", "discord", "email", "slack", "공유"], {
+                if self.satisfies(.video) {
+                    return StudioSuggestionItem(
+                        id: "uc-share-vid",
+                        prompt: String(localized: "Compress video under 10 MB for fast sharing"),
+                        siriHint: String(localized: "\"Compress video under 10 MB with MyConverter\"")
+                    )
+                }
+                if self.satisfies(.pdf) {
+                    return StudioSuggestionItem(
+                        id: "uc-share-pdf",
+                        prompt: String(localized: "Compress PDF and scrub hidden metadata for sharing"),
+                        siriHint: String(localized: "\"Compress this PDF\"")
+                    )
+                }
+                if self.satisfies(.image) {
+                    return StudioSuggestionItem(
+                        id: "uc-share-img",
+                        prompt: String(localized: "Scrub GPS metadata and optimize to lightweight WebP"),
+                        siriHint: String(localized: "\"Optimize image for sharing in Studio\"")
+                    )
+                }
+                return nil
+            }),
+            (["블로그", "노션", "blog", "notion", "문서화"], {
+                if self.satisfies(.image) {
+                    return StudioSuggestionItem(
+                        id: "uc-blog-img",
+                        prompt: String(localized: "Frame in a presentation mockup and optimize to WebP"),
+                        siriHint: String(localized: "\"Create screenshot mockup in Studio\"")
+                    )
+                }
+                return nil
+            }),
+            (["발표", "피피티", "ppt", "keynote", "presentation"], {
+                guard self.satisfies(.pdf) || self.satisfies(.text) || self.satisfies(.audioOrVideo) else { return nil }
+                return StudioSuggestionItem(
+                    id: "uc-deck",
+                    prompt: String(localized: "Turn this content into a 5-slide 16:9 presentation deck"),
+                    siriHint: String(localized: "\"Create slide deck with Studio\"")
+                )
+            })
+        ]
+
+        for entry in useCaseMap where entry.triggers.contains(where: { normalizedQuery.contains($0) }) {
+            if let item = entry.builder() {
+                dynamicItems.append(item)
+            }
+        }
+
         return dynamicItems
+    }
+
+    private static let cachedEnglishWordEmbedding: NLEmbedding? = NLEmbedding.wordEmbedding(for: .english)
+    private static let cachedKoreanWordEmbedding: NLEmbedding? = NLEmbedding.wordEmbedding(for: .korean)
+
+    /// Synthesizes live 2-step chained workflow completions while the user types a first intent
+    /// or a multi-step connector ("하고", "해서", "and", "then", "+", etc.).
+    private func chainedCompletionSuggestions(for normalizedQuery: String) -> [StudioSuggestionItem] {
+        var results: [StudioSuggestionItem] = []
+        let hasChainCue = normalizedQuery.contains("하고") || normalizedQuery.contains("해서")
+            || normalizedQuery.contains("후") || normalizedQuery.contains("다음")
+            || normalizedQuery.contains("그리고") || normalizedQuery.contains(" and")
+            || normalizedQuery.contains(" then") || normalizedQuery.contains("+")
+            || normalizedQuery.contains(",")
+
+        if satisfies(.image) {
+            if normalizedQuery.contains("배경") || normalizedQuery.contains("누끼") || normalizedQuery.contains("background") || normalizedQuery.contains("cutout") {
+                results.append(StudioSuggestionItem(
+                    id: "chain-img-bg-square",
+                    prompt: String(localized: "Remove background and fit on a clean white 1:1 square"),
+                    siriHint: String(localized: "\"Prepare product photo in Studio\"")
+                ))
+                results.append(StudioSuggestionItem(
+                    id: "chain-img-bg-sticker",
+                    prompt: String(localized: "Remove background and add a white die-cut sticker border"),
+                    siriHint: String(localized: "\"Create sticker PNG in Studio\"")
+                ))
+                if imageCount >= 2 {
+                    results.append(StudioSuggestionItem(
+                        id: "chain-img-bg-pdf",
+                        prompt: String(localized: "Remove backgrounds from all images and combine into a PDF"),
+                        siriHint: String(localized: "\"Remove backgrounds and combine into PDF in Studio\"")
+                    ))
+                }
+            } else if normalizedQuery.contains("모자이크") || normalizedQuery.contains("얼굴") || normalizedQuery.contains("개인정보") || normalizedQuery.contains("privacy") || normalizedQuery.contains("face") || normalizedQuery.contains("blur") {
+                results.append(StudioSuggestionItem(
+                    id: "chain-img-privacy-shield",
+                    prompt: String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"),
+                    siriHint: String(localized: "\"Make photos privacy-safe with Studio\"")
+                ))
+                results.append(StudioSuggestionItem(
+                    id: "chain-img-privacy-webp",
+                    prompt: String(localized: "Mosaic faces, scrub GPS metadata, and optimize to WebP"),
+                    siriHint: String(localized: "\"Anonymize and optimize photo in Studio\"")
+                ))
+            } else if normalizedQuery.contains("스캔") || normalizedQuery.contains("문서") || normalizedQuery.contains("영수증") || normalizedQuery.contains("scan") || normalizedQuery.contains("receipt") {
+                results.append(StudioSuggestionItem(
+                    id: "chain-img-scan-sum",
+                    prompt: String(localized: "Auto-scan perspective, extract text, and summarize"),
+                    siriHint: String(localized: "\"Scan and summarize document in Studio\"")
+                ))
+                results.append(StudioSuggestionItem(
+                    id: "chain-img-scan-csv",
+                    prompt: String(localized: "Auto-scan document and extract tables into a CSV spreadsheet"),
+                    siriHint: String(localized: "\"Extract table to CSV with Studio\"")
+                ))
+            } else if normalizedQuery.contains("보정") || normalizedQuery.contains("수평") || normalizedQuery.contains("화질") || normalizedQuery.contains("enhance") || normalizedQuery.contains("upscale") {
+                results.append(StudioSuggestionItem(
+                    id: "chain-img-pro-enhance",
+                    prompt: String(localized: "Auto-level horizon and pro-enhance color & clarity"),
+                    siriHint: String(localized: "\"Auto-level and enhance photos with Studio\"")
+                ))
+                results.append(StudioSuggestionItem(
+                    id: "chain-img-upscale-webp",
+                    prompt: String(localized: "Upscale 2×, denoise, and save as lightweight WebP"),
+                    siriHint: String(localized: "\"Upscale and optimize image in Studio\"")
+                ))
+            }
+        }
+
+        if satisfies(.video) {
+            if normalizedQuery.contains("자막") || normalizedQuery.contains("subtitle") || normalizedQuery.contains("caption") {
+                results.append(StudioSuggestionItem(
+                    id: "chain-vid-sub-compress",
+                    prompt: String(localized: "Burn subtitles onto the video and compress under 10 MB"),
+                    siriHint: String(localized: "\"Burn subtitles and compress video in Studio\"")
+                ))
+                results.append(StudioSuggestionItem(
+                    id: "chain-vid-sub-reframe",
+                    prompt: String(localized: "Reframe to 9:16 vertical and burn synchronized subtitles"),
+                    siriHint: String(localized: "\"Reframe video and burn subtitles in Studio\"")
+                ))
+            } else if normalizedQuery.contains("무음") || normalizedQuery.contains("점프컷") || normalizedQuery.contains("압축") || normalizedQuery.contains("compress") || normalizedQuery.contains("silence") || normalizedQuery.contains("reframe") {
+                if attachedFileSignals.videoHasAudioTrack {
+                    results.append(StudioSuggestionItem(
+                        id: "chain-vid-shorts",
+                        prompt: String(localized: "Cut silent pauses, reframe 9:16, and burn subtitles"),
+                        siriHint: String(localized: "\"Prepare vertical Shorts video in Studio\"")
+                    ))
+                }
+                results.append(StudioSuggestionItem(
+                    id: "chain-vid-reframe-compress",
+                    prompt: String(localized: "Reframe to 9:16 vertical and compress under 10 MB"),
+                    siriHint: String(localized: "\"Reframe and compress video in Studio\"")
+                ))
+            }
+        }
+
+        if satisfies(.pdf) || satisfies(.text) {
+            if normalizedQuery.contains("요약") || normalizedQuery.contains("정리") || normalizedQuery.contains("summarize") || normalizedQuery.contains("summary") {
+                results.append(StudioSuggestionItem(
+                    id: "chain-doc-sum-slides",
+                    prompt: String(localized: "Summarize key points into a 5-slide 16:9 presentation deck"),
+                    siriHint: String(localized: "\"Create slide deck with Studio\"")
+                ))
+                results.append(StudioSuggestionItem(
+                    id: "chain-doc-sum-flashcards",
+                    prompt: String(localized: "Summarize key concepts and create printable Q&A flashcards"),
+                    siriHint: String(localized: "\"Create flashcards PDF with Studio\"")
+                ))
+            } else if normalizedQuery.contains("번역") || normalizedQuery.contains("translate") {
+                let targetLang = (attachedFileSignals.detectedDocumentLanguage?.hasPrefix("ko") == true)
+                    ? String(localized: "English")
+                    : String(localized: "Korean")
+                results.append(StudioSuggestionItem(
+                    id: "chain-doc-tr-pdf",
+                    prompt: String(localized: "Translate naturally into \(targetLang) and save as a clean PDF"),
+                    siriHint: String(localized: "\"Translate file with Studio\"")
+                ))
+            }
+        }
+
+        if satisfies(.audio) {
+            if normalizedQuery.contains("회의") || normalizedQuery.contains("전사") || normalizedQuery.contains("요약") || normalizedQuery.contains("transcribe") || normalizedQuery.contains("meeting") {
+                results.append(StudioSuggestionItem(
+                    id: "chain-aud-notes-pdf",
+                    prompt: String(localized: "Transcribe speech and export structured meeting notes PDF"),
+                    siriHint: String(localized: "\"Create meeting notes with Studio\"")
+                ))
+            } else if normalizedQuery.contains("정리") || normalizedQuery.contains("무음") || normalizedQuery.contains("볼륨") || normalizedQuery.contains("clean") || normalizedQuery.contains("normalize") {
+                results.append(StudioSuggestionItem(
+                    id: "chain-aud-clean-wf",
+                    prompt: String(localized: "Trim silence, normalize loudness, and render a waveform video"),
+                    siriHint: String(localized: "\"Clean audio and create waveform video in Studio\"")
+                ))
+            }
+        }
+
+        return hasChainCue ? results : Array(results.prefix(2))
     }
 
     private func matchingSuggestions(for rawQuery: String) -> [StudioSuggestionItem] {
@@ -1508,22 +2164,73 @@ final class StudioWorkspaceModel {
             .filter { !$0.isEmpty }
         guard !rawTokens.isEmpty else { return [] }
 
-        let lemmaTokens = Self.lemmatizeTokens(normalizedQuery)
-        let pairedTokens: [(raw: String, lemma: String)] = rawTokens.enumerated().map { idx, tok in
+        let fillerStopWords: Set<String> = [
+            "이", "그", "저", "좀", "더", "잘", "빨리", "예쁘게", "깔끔하게", "자연스럽게",
+            "해줘", "해주세요", "만들어줘", "바꿔줘", "변경해줘", "부탁해", "줘",
+            "파일", "파일을", "사진", "사진을", "영상", "영상을", "동영상", "이미지", "이미지를", "문서", "문서를",
+            "the", "this", "that", "these", "please", "make", "turn", "into", "with", "for", "my", "can", "you", "to", "a", "an"
+        ]
+        let filteredTokens = rawTokens.filter { !fillerStopWords.contains($0) }
+        let effectiveTokens = filteredTokens.isEmpty ? rawTokens : filteredTokens
+
+        let lemmaTokens = Self.lemmatizeTokens(effectiveTokens.joined(separator: " "))
+        let conversationalSynonyms: [String: [String]] = [
+            "카톡": ["compress", "privacy", "sticker", "webp"],
+            "공유": ["compress", "privacy", "webp", "zip"],
+            "share": ["compress", "privacy", "webp", "zip"],
+            "유튜브": ["jumpcut", "subtitle", "thumbnail", "highlight", "reframe"],
+            "youtube": ["jumpcut", "subtitle", "thumbnail", "highlight", "reframe"],
+            "인스타": ["reframe", "crop", "carousel", "collage", "sticker"],
+            "social": ["reframe", "crop", "carousel", "collage", "sticker"],
+            "보안": ["privacy", "redact", "exif", "lock", "mosaic"],
+            "안전": ["privacy", "redact", "exif", "lock", "mosaic"],
+            "secure": ["privacy", "redact", "exif", "lock", "mosaic"],
+            "화질": ["upscale", "enhance", "sharpen", "denoise"],
+            "선명": ["upscale", "enhance", "sharpen", "denoise"],
+            "정리": ["rename", "summarize", "zip", "merge", "best"],
+            "clean": ["normalize", "silence", "redact", "exif", "rename"],
+            "블로그": ["mockup", "webp", "summarize", "watermark"]
+        ]
+        let pairedTokens: [(raw: String, lemma: String, synonyms: [String])] = effectiveTokens.enumerated().map { idx, tok in
             let lem = idx < lemmaTokens.count ? lemmaTokens[idx] : tok
-            return (tok, lem)
+            let syns = conversationalSynonyms[tok]
+                ?? conversationalSynonyms[lem]
+                ?? conversationalSynonyms.first(where: { tok.hasPrefix($0.key) })?.value
+                ?? []
+            return (tok, lem, syns)
         }
 
         var scored: [(item: StudioSuggestionItem, category: StudioSuggestionCategory, score: Int)] = []
         var seenPrompts = Set<String>()
 
-        // 0. Live parameterized dynamic suggestions (exact MB, speed, aspect ratio, language, format)
+        // -1. Live on-device Apple Intelligence completions for the active typing query
+        if liveTypingQueryKey == normalizedQuery && !aiLiveTypingSuggestions.isEmpty {
+            for (idx, item) in aiLiveTypingSuggestions.prefix(2).enumerated() {
+                let key = item.prompt.lowercased()
+                if key != normalizedQuery, seenPrompts.insert(key).inserted {
+                    scored.append((item, idx == 0 ? .intelligence : .workflow, 48 - idx * 3))
+                }
+            }
+        }
+
+        // 0. Live parameterized & use-case dynamic suggestions (exact MB, speed, duration, resolution, aspect ratio, language, format)
         for item in dynamicParameterizedSuggestions(for: normalizedQuery) {
             let key = item.prompt.lowercased()
             if key != normalizedQuery, seenPrompts.insert(key).inserted {
                 scored.append((item, .conversion, 40))
             }
         }
+
+        // 0b. Live multi-step chained workflow completions
+        for (idx, item) in chainedCompletionSuggestions(for: normalizedQuery).enumerated() {
+            let key = item.prompt.lowercased()
+            if key != normalizedQuery, seenPrompts.insert(key).inserted {
+                scored.append((item, .workflow, 38 - idx * 2))
+            }
+        }
+
+        let englishEmbedding = Self.cachedEnglishWordEmbedding
+        let koreanEmbedding = Self.cachedKoreanWordEmbedding
 
         func scoreToken(_ token: String, lemma: String, against lowerKeywords: [String], keywordChosungs: [String], promptWords: [String], promptChosung: String, lowerPrompt: String) -> Int {
             let isSingleASCII = token.count == 1 && token.allSatisfy(\.isASCII)
@@ -1551,6 +2258,9 @@ final class StudioWorkspaceModel {
                         best = max(best, 14)
                     } else if lowerKeywords.contains(where: { $0.hasPrefix(cand) }) {
                         best = max(best, 10)
+                    } else if !cand.allSatisfy(\.isASCII), cand.count >= 2,
+                              lowerKeywords.contains(where: { $0.count >= 2 && !$0.allSatisfy(\.isASCII) && cand.hasPrefix($0) }) {
+                        best = max(best, 10)
                     } else if promptWords.contains(where: { $0.hasPrefix(cand) }) {
                         best = max(best, 9)
                     } else if lowerKeywords.contains(where: { $0.contains(cand) }) {
@@ -1563,6 +2273,35 @@ final class StudioWorkspaceModel {
                         } else if promptWords.contains(where: { $0.count >= 4 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOne(cand, $0) }) {
                             best = max(best, 5)
                         }
+                    }
+                }
+            }
+
+            // On-device NaturalLanguage.NLEmbedding semantic similarity fallback for conceptual/synonym queries
+            if best == 0 && !isSingleASCII && token.count >= 2 && !lowerKeywords.isEmpty {
+                let isASCIIWord = token.allSatisfy(\.isASCII)
+                if isASCIIWord, let embedding = englishEmbedding, token.count >= 3 {
+                    let probeWord = lemma.count >= 3 ? lemma : token
+                    var minDist = Double.greatestFiniteMagnitude
+                    for kw in lowerKeywords where kw.count >= 3 && kw.allSatisfy(\.isASCII) {
+                        let d = embedding.distance(between: probeWord, and: kw, distanceType: .cosine)
+                        if d.isFinite && d < minDist { minDist = d }
+                    }
+                    if minDist <= 0.42 {
+                        best = 8
+                    } else if minDist <= 0.56 {
+                        best = 5
+                    }
+                } else if !isASCIIWord, let embedding = koreanEmbedding {
+                    var minDist = Double.greatestFiniteMagnitude
+                    for kw in lowerKeywords where kw.count >= 2 && !kw.allSatisfy(\.isASCII) {
+                        let d = embedding.distance(between: token, and: kw, distanceType: .cosine)
+                        if d.isFinite && d < minDist { minDist = d }
+                    }
+                    if minDist <= 0.45 {
+                        best = 8
+                    } else if minDist <= 0.58 {
+                        best = 5
                     }
                 }
             }
@@ -1584,7 +2323,7 @@ final class StudioWorkspaceModel {
             var totalScore = 0
             var matchedTokens = 0
             for pair in pairedTokens {
-                let s = scoreToken(
+                var s = scoreToken(
                     pair.raw,
                     lemma: pair.lemma,
                     against: lowerKeywords,
@@ -1593,6 +2332,11 @@ final class StudioWorkspaceModel {
                     promptChosung: promptChosung,
                     lowerPrompt: lowerPrompt
                 )
+                if s == 0 && !pair.synonyms.isEmpty {
+                    if pair.synonyms.contains(where: { syn in lowerKeywords.contains(syn) || promptWords.contains(syn) }) {
+                        s = 9
+                    }
+                }
                 if s > 0 {
                     totalScore += s
                     matchedTokens += 1
@@ -1925,6 +2669,14 @@ final class StudioWorkspaceModel {
             keywords: ["exif", "gps", "location", "metadata", "privacy", "strip", "scrub", "위치", "메타데이터", "개인정보", "제거"],
             requirement: .image,
             category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-exif-inspect",
+            prompt: String(localized: "Inspect camera EXIF, lens, exposure, and GPS details"),
+            siriHint: String(localized: "\"Inspect photo EXIF metadata in Studio\""),
+            keywords: ["exif", "camera", "lens", "iso", "aperture", "shutter", "gps", "location", "metadata", "info", "카메라", "렌즈", "조리개", "셔터", "촬영정보", "메타데이터", "위치확인"],
+            requirement: .image,
+            category: .intelligence
         ),
         StudioSearchableSuggestion(
             id: "cat-img-crop",
@@ -2351,12 +3103,578 @@ final class StudioWorkspaceModel {
             category: .creative
         ),
         StudioSearchableSuggestion(
+            id: "cat-img-privacy-shield",
+            prompt: String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"),
+            siriHint: String(localized: "\"Make photos privacy-safe with Studio\""),
+            keywords: ["privacy", "safe", "shield", "share", "face", "mosaic", "redact", "gps", "exif", "개인정보", "안전공유", "프라이버시", "모자이크", "위치제거", "보호"],
+            requirement: .image,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-pro-enhance",
+            prompt: String(localized: "Auto-level horizon and pro-enhance color & clarity"),
+            siriHint: String(localized: "\"Auto-level and enhance photos with Studio\""),
+            keywords: ["enhance", "pro", "auto", "level", "horizon", "straighten", "color", "exposure", "clarity", "fix", "보정", "프로보정", "자동보정", "수평", "색감", "선명", "노출"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-smart-rename",
+            prompt: String(localized: "Auto-rename files using capture date and Vision AI content"),
+            siriHint: String(localized: "\"Smart auto-rename files with Studio\""),
+            keywords: ["rename", "smart", "auto", "organize", "date", "exif", "vision", "이름", "파일명", "자동정리", "스마트", "촬영일", "날짜"],
+            requirement: .anyFile,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
             id: "cat-any-planner",
             prompt: String(localized: "Create a printable checklist, invoice, or weekly planner PDF"),
             siriHint: String(localized: "\"Create checklist PDF with Studio\""),
             keywords: ["checklist", "planner", "invoice", "certificate", "resume", "체크리스트", "플래너", "견적서", "수료증", "이력서"],
             requirement: .fileFreeOrAny,
             category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-wifi-qr",
+            prompt: String(localized: "Create a printable Wi-Fi guest QR code card PNG"),
+            siriHint: String(localized: "\"Create Wi-Fi QR card in Studio\""),
+            keywords: ["wifi", "guest", "qr", "password", "network", "와이파이", "비밀번호", "큐알", "게스트"],
+            requirement: .fileFreeOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-flashcards",
+            prompt: String(localized: "Generate printable Q&A study flashcards PDF on any topic"),
+            siriHint: String(localized: "\"Create flashcards PDF with Studio\""),
+            keywords: ["flashcards", "study", "quiz", "exam", "memorize", "플래시카드", "공부", "시험", "퀴즈", "암기"],
+            requirement: .fileFreeOrAny,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-mindmap",
+            prompt: String(localized: "Visualize any topic as a radial mind map or timeline PNG"),
+            siriHint: String(localized: "\"Create mind map with Studio\""),
+            keywords: ["mindmap", "timeline", "roadmap", "diagram", "brainstorm", "마인드맵", "타임라인", "로드맵", "다이어그램"],
+            requirement: .fileFreeOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-anim-frames",
+            prompt: String(localized: "Extract key frames from this animated image as PNGs"),
+            siriHint: String(localized: "\"Extract animated image frames in Studio\""),
+            keywords: ["gif", "webp", "apng", "animated", "frames", "extract", "split", "png", "움짤", "프레임", "추출", "분해", "애니메이션"],
+            requirement: .image,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-redact",
+            prompt: String(localized: "Redact emails, phone numbers, and personal info safely"),
+            siriHint: String(localized: "\"Redact sensitive info in Studio\""),
+            keywords: ["redact", "mask", "privacy", "anonymize", "email", "phone", "pii", "ssn", "개인정보", "마스킹", "가려", "익명화", "전화번호", "이메일"],
+            requirement: .text,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-doc-metrics",
+            prompt: String(localized: "Analyze word count, reading time, entities, and keywords"),
+            siriHint: String(localized: "\"Analyze document metrics in Studio\""),
+            keywords: ["words", "count", "reading", "time", "keywords", "entities", "metrics", "stats", "글자수", "단어수", "읽기시간", "키워드", "개체명", "문서분석", "통계"],
+            requirement: .anyFile,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-voiceover",
+            prompt: String(localized: "Synthesize spoken voiceover audio (.m4a) from text"),
+            siriHint: String(localized: "\"Synthesize voiceover audio in Studio\""),
+            keywords: ["tts", "voiceover", "speech", "narration", "audio", "음성합성", "나레이션", "읽어줘"],
+            requirement: .fileFreeOrAny,
+            category: .conversion
+        ),
+        // Expanded Video Pool
+        StudioSearchableSuggestion(
+            id: "cat-vid-reverse",
+            prompt: String(localized: "Reverse this video to play backwards"),
+            siriHint: String(localized: "\"Reverse video in Studio\""),
+            keywords: ["reverse", "backwards", "rewind", "역재생", "거꾸로", "되감기"],
+            requirement: .video,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-slowmo",
+            prompt: String(localized: "Slow down this video to smooth 0.5× slow-motion"),
+            siriHint: String(localized: "\"Slow down video in Studio\""),
+            keywords: ["slow", "slowmo", "0.5x", "cinematic", "느리게", "슬로우", "슬로모션", "감성"],
+            requirement: .video,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-wav",
+            prompt: String(localized: "Extract uncompressed lossless WAV audio from the video"),
+            siriHint: String(localized: "\"Extract WAV audio with MyConverter\""),
+            keywords: ["wav", "lossless", "uncompressed", "audio", "studio", "무손실", "음원", "추출"],
+            requirement: .video,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-text-banner",
+            prompt: String(localized: "Add a bold title banner text overlay on the video"),
+            siriHint: String(localized: "\"Add text overlay on video in Studio\""),
+            keywords: ["text", "title", "banner", "overlay", "caption", "텍스트", "제목", "문구", "배너", "오버레이"],
+            requirement: .video,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-pip",
+            prompt: String(localized: "Overlay the second video as Picture-in-Picture"),
+            siriHint: String(localized: "\"Create Picture-in-Picture video in Studio\""),
+            keywords: ["pip", "picture", "reaction", "overlay", "two", "리액션", "화면속화면", "겹치기"],
+            requirement: .multipleVideos,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-4k-1080p",
+            prompt: String(localized: "Optimize 4K video to crisp 1080p MP4"),
+            siriHint: String(localized: "\"Resize video to 1080p with MyConverter\""),
+            keywords: ["4k", "1080p", "fhd", "downscale", "resize", "mp4", "해상도", "줄이", "변환", "최적화"],
+            requirement: .video,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-frames-png",
+            prompt: String(localized: "Extract 6 evenly spaced key frames as PNGs"),
+            siriHint: String(localized: "\"Extract video frames in Studio\""),
+            keywords: ["frames", "screenshots", "capture", "png", "stills", "프레임", "캡처", "장면", "스틸컷"],
+            requirement: .video,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-loop",
+            prompt: String(localized: "Loop this video 3× seamlessly into one MP4"),
+            siriHint: String(localized: "\"Loop video in Studio\""),
+            keywords: ["loop", "repeat", "3x", "seamless", "반복", "루프", "이어붙이"],
+            requirement: .video,
+            category: .creative
+        ),
+        // Expanded Image Pool
+        StudioSearchableSuggestion(
+            id: "cat-img-date-stamp",
+            prompt: String(localized: "Stamp a retro 35mm film camera date in the corner"),
+            siriHint: String(localized: "\"Stamp retro film date on photo in Studio\""),
+            keywords: ["date", "stamp", "film", "retro", "90s", "exif", "camera", "날짜", "스탬프", "필름", "레트로", "감성", "촬영일"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-rounded",
+            prompt: String(localized: "Clip smooth rounded corners with transparent background"),
+            siriHint: String(localized: "\"Round image corners in Studio\""),
+            keywords: ["rounded", "corners", "radius", "card", "ui", "png", "둥근", "모서리", "라운드", "카드"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-border",
+            prompt: String(localized: "Add a clean minimalist white gallery border frame"),
+            siriHint: String(localized: "\"Add border frame to photo in Studio\""),
+            keywords: ["border", "frame", "mat", "white", "gallery", "instagram", "테두리", "여백", "액자", "프레임", "인스타"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-solid-bg",
+            prompt: String(localized: "Replace background with a clean studio white backdrop"),
+            siriHint: String(localized: "\"Replace image background color in Studio\""),
+            keywords: ["white", "background", "studio", "product", "id", "blue", "흰배경", "배경색", "스튜디오", "증명사진", "상품"],
+            requirement: .image,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-carousel-3",
+            prompt: String(localized: "Split this image into a 3-slide Instagram carousel"),
+            siriHint: String(localized: "\"Split image into carousel tiles in Studio\""),
+            keywords: ["split", "carousel", "panorama", "3x1", "instagram", "tiles", "분할", "파노라마", "캐러셀", "인스타", "3분할"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-grid-3x3",
+            prompt: String(localized: "Split this image into a 3×3 Instagram profile grid"),
+            siriHint: String(localized: "\"Split image into 3x3 grid in Studio\""),
+            keywords: ["grid", "3x3", "9", "tiles", "instagram", "profile", "그리드", "9분할", "바둑판", "인스타"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-yt-thumb",
+            prompt: String(localized: "Design a bold YouTube cover thumbnail with title text"),
+            siriHint: String(localized: "\"Create YouTube thumbnail in Studio\""),
+            keywords: ["youtube", "thumbnail", "cover", "title", "reels", "유튜브", "썸네일", "표지", "제목"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-tiled-wm",
+            prompt: String(localized: "Tile a diagonal SAMPLE proof watermark across the photo"),
+            siriHint: String(localized: "\"Add diagonal proof watermark in Studio\""),
+            keywords: ["tiled", "diagonal", "proof", "sample", "watermark", "copyright", "대각선", "워터마크", "샘플", "저작권", "도용방지"],
+            requirement: .image,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-polaroid",
+            prompt: String(localized: "Frame this photo as a vintage Polaroid print card"),
+            siriHint: String(localized: "\"Create Polaroid frame in Studio\""),
+            keywords: ["polaroid", "instant", "print", "caption", "retro", "폴라로이드", "인화", "감성", "액자"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-base64",
+            prompt: String(localized: "Encode this image as a Base64 Data URI for HTML/CSS"),
+            siriHint: String(localized: "\"Encode image as Base64 in Studio\""),
+            keywords: ["base64", "datauri", "html", "css", "encode", "web", "인코딩", "개발", "웹"],
+            requirement: .image,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-stitch",
+            prompt: String(localized: "Stitch these images vertically into one long strip"),
+            siriHint: String(localized: "\"Stitch images vertically in Studio\""),
+            keywords: ["stitch", "vertical", "long", "webtoon", "scroll", "이어붙이", "세로", "길게", "스크롤", "합치"],
+            requirement: .multipleImages,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-before-after",
+            prompt: String(localized: "Create a side-by-side before & after comparison image"),
+            siriHint: String(localized: "\"Create before and after comparison in Studio\""),
+            keywords: ["before", "after", "compare", "side", "비교", "전후", "나란히"],
+            requirement: .multipleImages,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-contact-pdf",
+            prompt: String(localized: "Create a printable 2×2 photo contact sheet PDF"),
+            siriHint: String(localized: "\"Create photo contact sheet PDF in Studio\""),
+            keywords: ["contact", "sheet", "2x2", "print", "album", "pdf", "밀착인화", "앨범", "인쇄", "모아찍기"],
+            requirement: .multipleImages,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-gif-anim",
+            prompt: String(localized: "Turn these photos into a smooth animated GIF"),
+            siriHint: String(localized: "\"Create animated GIF from images in Studio\""),
+            keywords: ["gif", "animated", "stopmotion", "timelapse", "움짤", "스톱모션", "타임랩스"],
+            requirement: .multipleImages,
+            category: .conversion
+        ),
+        // Expanded Audio Pool
+        StudioSearchableSuggestion(
+            id: "cat-aud-loop",
+            prompt: String(localized: "Loop this audio clip 3× seamlessly"),
+            siriHint: String(localized: "\"Loop audio in Studio\""),
+            keywords: ["loop", "repeat", "3x", "bgm", "반복", "루프", "이어붙이"],
+            requirement: .audio,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-split",
+            prompt: String(localized: "Split this audio into 3 equal-length clips"),
+            siriHint: String(localized: "\"Split audio in Studio\""),
+            keywords: ["split", "divide", "parts", "chapters", "등분", "분할", "나누"],
+            requirement: .audio,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-speed",
+            prompt: String(localized: "Speed up this audio to 1.5× for faster listening"),
+            siriHint: String(localized: "\"Change audio speed in Studio\""),
+            keywords: ["speed", "1.5x", "2x", "fast", "podcast", "lecture", "배속", "빠르게", "속도", "강의"],
+            requirement: .audio,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-waveform-png",
+            prompt: String(localized: "Render a high-res audio waveform artwork PNG"),
+            siriHint: String(localized: "\"Render audio waveform PNG in Studio\""),
+            keywords: ["waveform", "png", "art", "image", "poster", "파형", "이미지", "아트워크"],
+            requirement: .audio,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-fade",
+            prompt: String(localized: "Add smooth fade-in and fade-out to this audio"),
+            siriHint: String(localized: "\"Add audio fade in and out in Studio\""),
+            keywords: ["fade", "smooth", "volume", "intro", "outro", "페이드", "부드럽게", "볼륨"],
+            requirement: .audio,
+            category: .creative
+        ),
+        // Expanded PDF Pool
+        StudioSearchableSuggestion(
+            id: "cat-pdf-cover",
+            prompt: String(localized: "Add a clean styled title cover page to this PDF"),
+            siriHint: String(localized: "\"Add PDF cover page in Studio\""),
+            keywords: ["cover", "title", "front", "report", "표지", "제목", "보고서"],
+            requirement: .pdf,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-reverse",
+            prompt: String(localized: "Reverse the page order of this PDF"),
+            siriHint: String(localized: "\"Reverse PDF page order in Studio\""),
+            keywords: ["reverse", "order", "flip", "pages", "역순", "뒤집", "순서"],
+            requirement: .pdf,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-inspect",
+            prompt: String(localized: "Inspect PDF page count, dimensions, and metadata"),
+            siriHint: String(localized: "\"Inspect PDF structure in Studio\""),
+            keywords: ["inspect", "structure", "metadata", "pages", "size", "정보", "구조", "메타데이터", "확인"],
+            requirement: .pdf,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-scrub-meta",
+            prompt: String(localized: "Scrub hidden author & software metadata from this PDF"),
+            siriHint: String(localized: "\"Scrub PDF metadata in Studio\""),
+            keywords: ["scrub", "strip", "metadata", "author", "privacy", "메타데이터", "작성자", "개인정보", "제거"],
+            requirement: .pdf,
+            category: .privacy
+        ),
+        // Expanded Text / Sentiment / File-Free Creation Pool
+        StudioSearchableSuggestion(
+            id: "cat-doc-sentiment",
+            prompt: String(localized: "Analyze overall tone and sentiment with Apple NaturalLanguage"),
+            siriHint: String(localized: "\"Analyze document sentiment in Studio\""),
+            keywords: ["sentiment", "tone", "mood", "positive", "negative", "review", "feedback", "감성", "감정", "어조", "톤", "리뷰", "피드백", "분석"],
+            requirement: .anyFile,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-data-linechart",
+            prompt: String(localized: "Visualize this trend data as a clean line chart PNG"),
+            siriHint: String(localized: "\"Create line chart in Studio\""),
+            keywords: ["line", "chart", "trend", "graph", "timeseries", "꺾은선", "추세", "그래프", "차트"],
+            requirement: .text,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-data-piechart",
+            prompt: String(localized: "Visualize category proportions as a donut chart PNG"),
+            siriHint: String(localized: "\"Create pie chart in Studio\""),
+            keywords: ["pie", "donut", "ratio", "share", "chart", "원형", "도넛", "비율", "차트"],
+            requirement: .text,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-invoice",
+            prompt: String(localized: "Create a clean, printable invoice PDF"),
+            siriHint: String(localized: "\"Create invoice PDF in Studio\""),
+            keywords: ["invoice", "bill", "quote", "receipt", "pdf", "견적서", "청구서", "인보이스"],
+            requirement: .fileFreeOrAny,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-certificate",
+            prompt: String(localized: "Design a formal printable certificate award PDF"),
+            siriHint: String(localized: "\"Create certificate PDF in Studio\""),
+            keywords: ["certificate", "award", "diploma", "pdf", "수료증", "상장", "인증서"],
+            requirement: .fileFreeOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-resume",
+            prompt: String(localized: "Create a clean single-page resume PDF"),
+            siriHint: String(localized: "\"Create resume PDF in Studio\""),
+            keywords: ["resume", "cv", "profile", "career", "pdf", "이력서", "프로필", "경력"],
+            requirement: .fileFreeOrAny,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-barcode",
+            prompt: String(localized: "Generate a crisp Code 128 barcode PNG"),
+            siriHint: String(localized: "\"Generate barcode in Studio\""),
+            keywords: ["barcode", "code128", "sku", "inventory", "바코드", "상품코드"],
+            requirement: .fileFreeOrAny,
+            category: .conversion
+        ),
+        // Additional Rich Bilingual Catalog Pool
+        StudioSearchableSuggestion(
+            id: "cat-img-duotone",
+            prompt: String(localized: "Apply an editorial duotone artwork color grade"),
+            siriHint: String(localized: "\"Apply duotone filter in Studio\""),
+            keywords: ["duotone", "editorial", "art", "poster", "spotify", "듀오톤", "투톤", "포스터", "색감"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-pixel",
+            prompt: String(localized: "Convert this photo into retro 8-bit pixel art PNG"),
+            siriHint: String(localized: "\"Create pixel art in Studio\""),
+            keywords: ["pixel", "8bit", "retro", "game", "dot", "픽셀", "도트", "레트로", "게임"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-sketch",
+            prompt: String(localized: "Convert this photo into a coloring-book pencil sketch"),
+            siriHint: String(localized: "\"Create pencil sketch in Studio\""),
+            keywords: ["sketch", "pencil", "coloring", "lineart", "drawing", "스케치", "연필", "드로잉", "컬러링", "선화"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-tiltshift",
+            prompt: String(localized: "Apply a miniature tilt-shift toy-camera blur effect"),
+            siriHint: String(localized: "\"Apply tilt-shift effect in Studio\""),
+            keywords: ["tiltshift", "miniature", "toy", "blur", "depth", "미니어처", "틸트시프트", "장난감"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-bw",
+            prompt: String(localized: "Apply a classic high-contrast black & white look"),
+            siriHint: String(localized: "\"Convert photo to black and white in Studio\""),
+            keywords: ["black", "white", "bw", "mono", "monochrome", "grayscale", "흑백", "모노", "무채색"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-avif",
+            prompt: String(localized: "Convert and compress images to ultra-compact AVIF"),
+            siriHint: String(localized: "\"Convert images to AVIF with MyConverter\""),
+            keywords: ["avif", "compact", "web", "compress", "nextgen", "압축", "초경량", "웹"],
+            requirement: .image,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-jpeg",
+            prompt: String(localized: "Convert HEIC or PNG photos to universal JPEG"),
+            siriHint: String(localized: "\"Convert images to JPEG with MyConverter\""),
+            keywords: ["jpg", "jpeg", "heic", "compatible", "universal", "변환", "호환", "제이펙"],
+            requirement: .image,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-remux",
+            prompt: String(localized: "Losslessly remux video container to MP4 without re-encoding"),
+            siriHint: String(localized: "\"Remux video to MP4 with MyConverter\""),
+            keywords: ["remux", "lossless", "fast", "mkv", "mov", "mp4", "리먹싱", "무손실", "빠르게", "컨테이너"],
+            requirement: .video,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-webm",
+            prompt: String(localized: "Convert video to lightweight WebM for web embedding"),
+            siriHint: String(localized: "\"Convert video to WebM with MyConverter\""),
+            keywords: ["webm", "web", "html", "lightweight", "웹", "경량", "변환"],
+            requirement: .video,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-square",
+            prompt: String(localized: "Reframe video to 1:1 square with blurred background"),
+            siriHint: String(localized: "\"Reframe video to 1:1 in Studio\""),
+            keywords: ["1:1", "square", "reframe", "instagram", "feed", "정사각형", "인스타", "피드"],
+            requirement: .video,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-169",
+            prompt: String(localized: "Reframe vertical video to 16:9 widescreen with blur"),
+            siriHint: String(localized: "\"Reframe video to 16:9 in Studio\""),
+            keywords: ["16:9", "widescreen", "landscape", "youtube", "가로", "와이드", "유튜브"],
+            requirement: .video,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-bw",
+            prompt: String(localized: "Apply a classic black & white cinema filter to this video"),
+            siriHint: String(localized: "\"Apply black and white filter to video in Studio\""),
+            keywords: ["bw", "black", "white", "mono", "cinema", "filter", "흑백", "필터", "영화"],
+            requirement: .video,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-frame-5s",
+            prompt: String(localized: "Capture a crisp PNG still frame at 5 seconds"),
+            siriHint: String(localized: "\"Capture video frame at 5 seconds in Studio\""),
+            keywords: ["capture", "frame", "still", "5s", "png", "캡처", "장면", "스틸컷", "5초"],
+            requirement: .video,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-mp3",
+            prompt: String(localized: "Convert audio to universally compatible MP3"),
+            siriHint: String(localized: "\"Convert audio to MP3 with MyConverter\""),
+            keywords: ["mp3", "compatible", "universal", "convert", "변환", "호환", "음원"],
+            requirement: .audio,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-m4a",
+            prompt: String(localized: "Convert audio to crisp Apple M4A (AAC)"),
+            siriHint: String(localized: "\"Convert audio to M4A with MyConverter\""),
+            keywords: ["m4a", "aac", "apple", "iphone", "convert", "변환", "아이폰", "애플"],
+            requirement: .audio,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-trim-15",
+            prompt: String(localized: "Trim the first 15 seconds of this audio clip"),
+            siriHint: String(localized: "\"Trim audio in Studio\""),
+            keywords: ["trim", "cut", "15s", "clip", "intro", "자르", "구간", "15초"],
+            requirement: .audio,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-header-footer",
+            prompt: String(localized: "Add custom header and footer text to every PDF page"),
+            siriHint: String(localized: "\"Add PDF header and footer in Studio\""),
+            keywords: ["header", "footer", "title", "page", "머리글", "바닥글", "문서"],
+            requirement: .pdf,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-extract-1-3",
+            prompt: String(localized: "Extract pages 1 to 3 into a new PDF"),
+            siriHint: String(localized: "\"Extract PDF pages in Studio\""),
+            keywords: ["extract", "pages", "range", "subset", "페이지", "추출", "일부"],
+            requirement: .pdf,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-weekly-planner",
+            prompt: String(localized: "Create a clean printable weekly planner PDF"),
+            siriHint: String(localized: "\"Create weekly planner PDF in Studio\""),
+            keywords: ["weekly", "planner", "schedule", "calendar", "pdf", "주간", "플래너", "계획표", "일정표"],
+            requirement: .fileFreeOrAny,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-comparison-matrix",
+            prompt: String(localized: "Create a visual side-by-side comparison matrix PNG"),
+            siriHint: String(localized: "\"Create comparison matrix in Studio\""),
+            keywords: ["compare", "matrix", "pros", "cons", "table", "비교표", "장단점", "매트릭스"],
+            requirement: .fileFreeOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-quote-card",
+            prompt: String(localized: "Design a minimalist typography quote card PNG"),
+            siriHint: String(localized: "\"Create quote card in Studio\""),
+            keywords: ["quote", "typography", "card", "social", "명언", "글귀", "카드", "타이포"],
+            requirement: .fileFreeOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-multi-qr",
+            prompt: String(localized: "Generate a multi-link QR code contact card PNG"),
+            siriHint: String(localized: "\"Create multi-link QR card in Studio\""),
+            keywords: ["qr", "links", "bio", "portfolio", "card", "링크", "큐알", "포트폴리오", "명함"],
+            requirement: .fileFreeOrAny,
+            category: .creative
         )
     ]
 
@@ -2367,17 +3685,24 @@ final class StudioWorkspaceModel {
         }
     }
 
-    /// Clean, context-aware natural-language follow-up prompts shown after a task completes
+    /// Action-aware & format-aware natural-language follow-up prompts shown after a task completes
     /// so users can chain Apple Intelligence reasoning or next edits with a single tap.
     func contextualFollowUpPrompts(for result: StudioExecutionResult) -> [String] {
         if !aiFollowUpPrompts.isEmpty {
             return aiFollowUpPrompts
         }
+        let actionLower = result.actionLabel.lowercased()
         if let text = result.textOutput, !text.isEmpty, result.outputFiles.isEmpty {
+            if actionLower.contains("exif") {
+                return [
+                    String(localized: "Scrub GPS location & EXIF metadata for privacy"),
+                    String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS")
+                ]
+            }
             return [
                 String(localized: "Summarize this into 3 key bullet points"),
-                String(localized: "Translate this naturally into Korean"),
-                String(localized: "Save this as a clean Markdown file")
+                String(localized: "Turn this into a 5-slide 16:9 presentation deck"),
+                String(localized: "Save this as a clean PDF report")
             ]
         }
         if result.outputFiles.count >= 2 {
@@ -2390,6 +3715,7 @@ final class StudioWorkspaceModel {
             ]
             if exts.allSatisfy({ imageExts.contains($0) }) {
                 suggestions.append(String(localized: "Combine the output images into a single PDF"))
+                suggestions.append(String(localized: "Auto-rename files using capture date and Vision AI content"))
             } else if exts.allSatisfy({ $0 == "pdf" }) {
                 suggestions.append(String(localized: "Merge all output PDFs into a single PDF"))
             } else if exts.allSatisfy({ videoExts.contains($0) }) {
@@ -2404,17 +3730,60 @@ final class StudioWorkspaceModel {
             if ext == "pdf" {
                 return [
                     String(localized: "Compress this PDF to a smaller file size"),
+                    String(localized: "Convert this PDF into eye-friendly Dark Mode"),
                     String(localized: "Add a CONFIDENTIAL watermark to every page")
                 ]
             }
-            if ["mp4", "mov"].contains(ext) {
+            if ["mp4", "mov", "m4v", "mkv", "webm"].contains(ext) {
                 return [
-                    String(localized: "Compress this video under 10 MB for sharing"),
-                    String(localized: "Reframe this video to 9:16 vertical with blurred background")
+                    String(localized: "Generate subtitles and burn them onto the video"),
+                    String(localized: "Pick the sharpest thumbnail frame with Vision AI"),
+                    String(localized: "Compress this video under 10 MB for sharing")
+                ]
+            }
+            if ["mp3", "m4a", "wav", "flac", "aac", "m4r"].contains(ext) {
+                return [
+                    String(localized: "Render a waveform poster MP4 video"),
+                    String(localized: "Trim silence and normalize audio loudness"),
+                    String(localized: "Transcribe speech and turn into structured meeting notes")
+                ]
+            }
+            if ext == "gif" {
+                return [
+                    String(localized: "Extract key frames from this animated image as PNGs"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ["csv", "tsv", "json"].contains(ext) {
+                return [
+                    String(localized: "Analyze this data and visualize top values as a bar chart PNG"),
+                    String(localized: "Convert cleanly between CSV and formatted JSON"),
+                    String(localized: "Redact emails, phone numbers, and personal info safely")
+                ]
+            }
+            if ["srt", "vtt"].contains(ext) {
+                return [
+                    String(localized: "Strip timestamps into a clean text transcript"),
+                    String(localized: "Shift subtitle timing by +1.0 second to fix sync"),
+                    String(localized: "Summarize the key points of this transcript")
+                ]
+            }
+            if ext == "zip" {
+                return [
+                    String(localized: "List all files and sizes inside this ZIP archive"),
+                    String(localized: "Compute SHA-256 checksum for this archive")
                 ]
             }
             if ["png", "jpg", "jpeg", "webp", "heic"].contains(ext) {
+                if actionLower.contains("background") || ext == "png" {
+                    return [
+                        String(localized: "Fit on a clean white 1:1 square"),
+                        String(localized: "Add a white die-cut sticker border to this PNG"),
+                        String(localized: "Convert this image to WebP")
+                    ]
+                }
                 return [
+                    String(localized: "Auto-level horizon and pro-enhance color & clarity"),
                     String(localized: "Remove background as transparent PNG"),
                     String(localized: "Convert this image to WebP")
                 ]
@@ -3916,6 +5285,119 @@ final class StudioWorkspaceModel {
                 summary: String(localized: "Computed SHA-256 checksums for \(files.count) file(s)."),
                 actionLabel: String(localized: "SHA-256 Checksum"),
                 systemImage: "number.square.fill",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case .inspectPhotoEXIF:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let report = try await StudioAdvancedEngines.inspectPhotoEXIFMetadata(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Inspected camera EXIF, exposure, and GPS details for \(targetFiles.count) photo(s)."),
+                actionLabel: String(localized: "Photo EXIF Details"),
+                systemImage: "camera.aperture",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .createPrivacySafeImages(mosaicFaces):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.createPrivacySafeImages(targetFiles, mosaicFaces: mosaicFaces)
+            return StudioExecutionResult(
+                summary: String(localized: "Protected \(res.outputs.count) photo(s): anonymized \(res.facesDetected) face(s), redacted \(res.redactedTextRegions) sensitive text region(s), and scrubbed all GPS/EXIF metadata."),
+                actionLabel: String(localized: "Privacy Shield"),
+                systemImage: "hand.raised.shield.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .proAutoEnhanceImages:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.proAutoEnhanceImages(targetFiles)
+            let desc = res.leveledCount > 0
+                ? String(localized: "Auto-leveled \(res.leveledCount) photo(s) and enhanced exposure, color, and clarity on GPU.")
+                : String(localized: "Enhanced exposure, white balance, and clarity on GPU for \(res.outputs.count) photo(s).")
+            return StudioExecutionResult(
+                summary: desc,
+                actionLabel: String(localized: "Pro Auto-Enhance"),
+                systemImage: "wand.and.stars",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .smartAutoRenameFiles:
+            let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
+            return StudioExecutionResult(
+                summary: String(localized: "Smart-renamed \(renamed.count) file(s) using capture date and on-device Vision AI content."),
+                actionLabel: String(localized: "Smart Auto-Rename"),
+                systemImage: "text.badge.star",
+                textOutput: nil,
+                outputFiles: renamed,
+                completedAt: .now
+            )
+
+        case let .extractAnimatedImageFrames(maxFrames):
+            let imageFile = files.first(where: { isImageFile($0) }) ?? files[0]
+            let res = try await StudioAdvancedEngines.extractAnimatedImageFrames(imageFile, maxFrames: maxFrames)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted \(res.outputs.count) PNG frame(s) from \(imageFile.filename) (\(res.totalFrames) total frames)."),
+                actionLabel: String(localized: "Animated Frames"),
+                systemImage: "photo.stack.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .redactSensitiveDocument:
+            let textFiles = files.filter { isTextDocumentFile($0) }
+            let targetFiles = textFiles.isEmpty ? files : textFiles
+            let res = try await StudioAdvancedEngines.redactSensitiveTextInDocuments(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Redacted \(res.totalRedactions) sensitive item(s) across \(res.outputs.count) document(s)."),
+                actionLabel: String(localized: "Document Privacy Redact"),
+                systemImage: "hand.raised.shield.fill",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .analyzeDocumentTextMetrics:
+            let report = try await StudioAdvancedEngines.analyzeDocumentTextMetrics(files)
+            return StudioExecutionResult(
+                summary: String(localized: "Analyzed word count, reading time, named entities, and keywords with Apple NaturalLanguage."),
+                actionLabel: String(localized: "Document Analytics"),
+                systemImage: "text.magnifyingglass",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
+        case let .stampPhotoDateOverlay(customDateText):
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let stamped = try await StudioAdvancedEngines.stampPhotoDateOverlay(targetFiles, customDateText: customDateText)
+            return StudioExecutionResult(
+                summary: String(localized: "Stamped retro 35mm film date on \(stamped.count) photo(s)."),
+                actionLabel: String(localized: "Film Date Stamp"),
+                systemImage: "calendar.badge.clock",
+                textOutput: nil,
+                outputFiles: stamped,
+                completedAt: .now
+            )
+
+        case .analyzeDocumentSentiment:
+            let report = try await StudioAdvancedEngines.analyzeDocumentSentiment(files)
+            return StudioExecutionResult(
+                summary: String(localized: "Analyzed overall tone and paragraph sentiment with Apple NaturalLanguage."),
+                actionLabel: String(localized: "Sentiment & Tone"),
+                systemImage: "face.smiling",
                 textOutput: report,
                 outputFiles: [],
                 completedAt: .now
@@ -5929,6 +7411,10 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createImageContactSheetPDF(columns: Int)
     case synthesizeSpeechAudio(text: String, languageCode: String?)
     case computeFileChecksums
+    case inspectPhotoEXIF
+    case createPrivacySafeImages(mosaicFaces: Bool)
+    case proAutoEnhanceImages
+    case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
     case createCircularAvatar(size: Int)
@@ -6028,6 +7514,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case extractAudio(format: AudioOutputFormatChoice)
     case compareFiles
     case checkCompatibility(targetFormat: String)
+    case extractAnimatedImageFrames(maxFrames: Int)
+    case redactSensitiveDocument
+    case analyzeDocumentTextMetrics
+    case stampPhotoDateOverlay(customDateText: String?)
+    case analyzeDocumentSentiment
     case inspectBatch
     case convertMixedBatch(videoFormat: VideoOutputFormatChoice, imageFormat: ImageOutputFormatChoice, audioFormat: AudioOutputFormatChoice)
     case runCustomFFmpeg(request: StudioCustomFFmpegRequest)
@@ -6131,6 +7622,10 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createImageContactSheetPDF: String(localized: "Building photo contact-sheet PDF…")
         case .synthesizeSpeechAudio: String(localized: "Synthesizing spoken voiceover audio…")
         case .computeFileChecksums: String(localized: "Computing SHA-256 checksums…")
+        case .inspectPhotoEXIF: String(localized: "Inspecting photo EXIF & GPS metadata…")
+        case .createPrivacySafeImages: String(localized: "Applying Privacy Shield (faces, text, GPS/EXIF)…")
+        case .proAutoEnhanceImages: String(localized: "Auto-leveling horizon and enhancing color & clarity…")
+        case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
         case .createCircularAvatar: String(localized: "Creating circular avatar PNG…")
@@ -6230,6 +7725,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .extractAudio: String(localized: "Extracting audio track…")
         case .compareFiles: String(localized: "Comparing media files…")
         case .checkCompatibility: String(localized: "Checking format compatibility…")
+        case .extractAnimatedImageFrames: String(localized: "Extracting animated image frames…")
+        case .redactSensitiveDocument: String(localized: "Redacting sensitive personal info…")
+        case .analyzeDocumentTextMetrics: String(localized: "Analyzing document text metrics with NaturalLanguage…")
+        case .stampPhotoDateOverlay: String(localized: "Stamping retro film capture date…")
+        case .analyzeDocumentSentiment: String(localized: "Analyzing document sentiment & tone…")
         case .inspectBatch: String(localized: "Inspecting media files…")
         case .convertMixedBatch: String(localized: "Converting mixed media batch…")
         case .runCustomFFmpeg: String(localized: "Running custom FFmpeg pipeline…")
@@ -6287,6 +7787,20 @@ nonisolated enum StudioResolvedAction: Sendable {
             "doc.zipper"
         case .blurFacesInImages, .redactSensitiveText, .stripMetadata:
             "hand.raised.shield"
+        case .createPrivacySafeImages, .redactSensitiveDocument:
+            "hand.raised.shield.fill"
+        case .proAutoEnhanceImages:
+            "wand.and.stars"
+        case .smartAutoRenameFiles:
+            "text.badge.star"
+        case .extractAnimatedImageFrames:
+            "photo.stack.fill"
+        case .analyzeDocumentTextMetrics:
+            "text.magnifyingglass"
+        case .stampPhotoDateOverlay:
+            "calendar.badge.clock"
+        case .analyzeDocumentSentiment:
+            "face.smiling"
         case .scanBarcodes, .generateQRCode, .createMultiQRLinkCard:
             "qrcode"
         case .generateBarcode:
@@ -6303,7 +7817,7 @@ nonisolated enum StudioResolvedAction: Sendable {
             "eye.fill"
         case .scanDocumentPerspective:
             "doc.viewfinder.fill"
-        case .blurImageBackground, .applyImageTiltShift:
+        case .blurImageBackground, .applyImageTiltShift, .inspectPhotoEXIF:
             "camera.aperture"
         case .extractSignaturePNG, .signPDFWithImage:
             "signature"
@@ -6544,6 +8058,31 @@ enum StudioNaturalLanguageRouter {
             return .compareFiles
         }
 
+        // Animated image frame extraction
+        if hasImages && !hasVideos && (lower.contains("frame") || lower.contains("프레임") || lower.contains("분해")) && (lower.contains("gif") || lower.contains("animated") || lower.contains("움짤") || lower.contains("애니메이션") || lower.contains("extract") || lower.contains("추출")) {
+            return .extractAnimatedImageFrames(maxFrames: 12)
+        }
+
+        // Retro film date stamp on photos
+        if hasImages && !hasVideos && (lower.contains("date stamp") || lower.contains("날짜 스탬프") || lower.contains("날짜 찍") || lower.contains("필름 날짜") || (lower.contains("날짜") && (lower.contains("스탬프") || lower.contains("필름") || lower.contains("넣어")))) {
+            return .stampPhotoDateOverlay(customDateText: nil)
+        }
+
+        // Document sentiment & tone analysis
+        if !hasVideos && !hasAudio && (lower.contains("sentiment") || lower.contains("감성") || lower.contains("감정 분석") || lower.contains("감정분석") || lower.contains("어조 분석") || lower.contains("톤 분석")) {
+            return .analyzeDocumentSentiment
+        }
+
+        // Document text analytics (word count, reading time, entities, keywords)
+        if !hasVideos && !hasAudio && (lower.contains("word count") || lower.contains("reading time") || lower.contains("text metrics") || lower.contains("글자수") || lower.contains("단어수") || lower.contains("읽기시간") || lower.contains("읽기 시간") || lower.contains("개체명") || lower.contains("문서분석") || lower.contains("문서 분석")) {
+            return .analyzeDocumentTextMetrics
+        }
+
+        // Document sensitive data redaction
+        if !hasImages && !hasVideos && !hasAudio && (lower.contains("redact") || lower.contains("anonymize") || lower.contains("pii") || lower.contains("마스킹") || lower.contains("익명화") || (lower.contains("개인정보") && (lower.contains("가려") || lower.contains("제거") || lower.contains("삭제")))) {
+            return .redactSensitiveDocument
+        }
+
         // Compatibility check
         if lower.contains("compatible") || lower.contains("compatibility") || lower.contains("호환") {
             let target = detectAnyFormatToken(in: lower) ?? "mp4"
@@ -6574,8 +8113,21 @@ enum StudioNaturalLanguageRouter {
             return .combineImagesToPDF(documentName: nil)
         }
 
-        // Privacy / EXIF
-        if lower.contains("exif") || lower.contains("gps") || lower.contains("위치") || lower.contains("메타데이터") || lower.contains("metadata") || lower.contains("privacy") {
+        // Privacy / EXIF (inspect vs 1-click privacy shield vs scrub)
+        if lower.contains("exif") || lower.contains("gps") || lower.contains("위치") || lower.contains("메타데이터") || lower.contains("metadata") || lower.contains("privacy") || lower.contains("개인정보") || lower.contains("촬영정보") || lower.contains("카메라") || lower.contains("안전공유") || lower.contains("안전 공유") {
+            let wantsInspect = lower.contains("inspect") || lower.contains("show") || lower.contains("info") || lower.contains("details") || lower.contains("camera") || lower.contains("lens")
+                || lower.contains("확인") || lower.contains("보여") || lower.contains("알려") || lower.contains("분석") || lower.contains("촬영정보") || lower.contains("카메라")
+            let wantsStrip = lower.contains("strip") || lower.contains("scrub") || lower.contains("remove") || lower.contains("delete")
+                || lower.contains("제거") || lower.contains("삭제") || lower.contains("지워")
+            let wantsFullShield = lower.contains("shield") || lower.contains("safe") || lower.contains("privacy-safe") || lower.contains("안전")
+                || ((lower.contains("face") || lower.contains("얼굴") || lower.contains("모자이크") || lower.contains("블러")) && (lower.contains("exif") || lower.contains("gps") || lower.contains("위치") || lower.contains("메타") || lower.contains("개인정보") || lower.contains("privacy")))
+            if hasImages && wantsFullShield {
+                let useMosaic = !(lower.contains("soft blur") || lower.contains("가우시안") || lower.contains("흐리게"))
+                return .createPrivacySafeImages(mosaicFaces: useMosaic)
+            }
+            if hasImages && wantsInspect && !wantsStrip {
+                return .inspectPhotoEXIF
+            }
             return .stripMetadata(format: .jpeg)
         }
 
@@ -6593,8 +8145,18 @@ enum StudioNaturalLanguageRouter {
             if lower.contains("warm") || lower.contains("따뜻") {
                 return .applyImageFilter(style: .warm)
             }
-            if lower.contains("auto enhance") || lower.contains("enhance") || lower.contains("자동 보정") || lower.contains("보정") {
-                return .applyImageFilter(style: .autoEnhance)
+            if lower.contains("pro enhance") || lower.contains("auto-level") || lower.contains("프로 보정") || lower.contains("프로보정")
+                || ((lower.contains("수평") || lower.contains("horizon") || lower.contains("level")) && (lower.contains("보정") || lower.contains("enhance") || lower.contains("색감") || lower.contains("선명"))) {
+                return .proAutoEnhanceImages
+            }
+            if lower.contains("auto enhance") || lower.contains("enhance") || lower.contains("자동 보정") || lower.contains("자동보정") || lower.contains("보정") {
+                return .proAutoEnhanceImages
+            }
+            if lower.contains("smart rename") || lower.contains("auto rename") || lower.contains("auto-rename")
+                || lower.contains("스마트 이름") || lower.contains("촬영일")
+                || (lower.contains("날짜") && (lower.contains("이름") || lower.contains("rename")))
+                || (lower.contains("내용") && (lower.contains("이름") || lower.contains("파일명"))) {
+                return .smartAutoRenameFiles
             }
             if lower.contains("blur") || lower.contains("블러") || lower.contains("흐리") {
                 return .applyImageFilter(style: .blur)
