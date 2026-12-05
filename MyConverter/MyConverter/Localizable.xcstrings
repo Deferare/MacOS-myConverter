@@ -37,6 +37,9 @@
     "\"Add video fade in and out in Studio\"" : {
 
     },
+    "\"Analyze contract PDF in Studio\"" : {
+
+    },
     "\"Analyze data file in Studio\"" : {
 
     },
@@ -58,10 +61,19 @@
     "\"Apply duotone filter in Studio\"" : {
 
     },
+    "\"Apply sepia filter in Studio\"" : {
+
+    },
     "\"Apply tilt-shift effect in Studio\"" : {
 
     },
     "\"Apply vintage film look in Studio\"" : {
+
+    },
+    "\"Apply vivid color filter in Studio\"" : {
+
+    },
+    "\"Apply warm tone filter in Studio\"" : {
 
     },
     "\"Auto-level and enhance photos with Studio\"" : {
@@ -127,6 +139,9 @@
     "\"Compress video under %@ MB with MyConverter\"" : {
 
     },
+    "\"Compress video under 8 MB with MyConverter\"" : {
+
+    },
     "\"Compress video under 10 MB with MyConverter\"" : {
 
     },
@@ -145,10 +160,25 @@
     "\"Convert audio to MP3 with MyConverter\"" : {
 
     },
+    "\"Convert audio to Opus with MyConverter\"" : {
+
+    },
+    "\"Convert audio to WAV with MyConverter\"" : {
+
+    },
     "\"Convert audio with MyConverter\"" : {
 
     },
     "\"Convert CSV or JSON in Studio\"" : {
+
+    },
+    "\"Convert CSV to JSON in Studio\"" : {
+
+    },
+    "\"Convert image to HEIC with MyConverter\"" : {
+
+    },
+    "\"Convert image to PNG with MyConverter\"" : {
 
     },
     "\"Convert images to %@ with MyConverter\"" : {
@@ -163,7 +193,16 @@
     "\"Convert images to WebP with MyConverter\"" : {
 
     },
+    "\"Convert JSON to CSV in Studio\"" : {
+
+    },
+    "\"Convert Markdown to HTML in Studio\"" : {
+
+    },
     "\"Convert mixed media batch with MyConverter\"" : {
+
+    },
+    "\"Convert PDF pages to JPEG in Studio\"" : {
 
     },
     "\"Convert PDF pages to PNG images\"" : {
@@ -175,6 +214,9 @@
     "\"Convert photo to black and white in Studio\"" : {
 
     },
+    "\"Convert video to 30fps MP4 in Studio\"" : {
+
+    },
     "\"Convert video to MP4 with MyConverter\"" : {
 
     },
@@ -182,6 +224,9 @@
 
     },
     "\"Create 2-up handout PDF in Studio\"" : {
+
+    },
+    "\"Create 4-up handout PDF in Studio\"" : {
 
     },
     "\"Create a photo slideshow video in Studio\"" : {
@@ -196,6 +241,9 @@
     "\"Create app icon set in Studio\"" : {
 
     },
+    "\"Create audio summary of PDF in Studio\"" : {
+
+    },
     "\"Create before and after comparison in Studio\"" : {
 
     },
@@ -205,7 +253,13 @@
     "\"Create certificate PDF in Studio\"" : {
 
     },
+    "\"Create checklist from PDF in Studio\"" : {
+
+    },
     "\"Create checklist PDF with Studio\"" : {
+
+    },
+    "\"Create circular avatar PNG in Studio\"" : {
 
     },
     "\"Create comparison matrix in Studio\"" : {
@@ -214,10 +268,16 @@
     "\"Create data chart in Studio\"" : {
 
     },
+    "\"Create flashcards PDF in Studio\"" : {
+
+    },
     "\"Create flashcards PDF with Studio\"" : {
 
     },
     "\"Create ID photo sheet in Studio\"" : {
+
+    },
+    "\"Create Instagram carousel in Studio\"" : {
 
     },
     "\"Create invoice PDF in Studio\"" : {
@@ -229,7 +289,13 @@
     "\"Create line chart in Studio\"" : {
 
     },
+    "\"Create meeting minutes in Studio\"" : {
+
+    },
     "\"Create meeting notes with Studio\"" : {
+
+    },
+    "\"Create mind map from PDF in Studio\"" : {
 
     },
     "\"Create mind map with Studio\"" : {
@@ -242,6 +308,9 @@
 
     },
     "\"Create photo contact sheet PDF in Studio\"" : {
+
+    },
+    "\"Create photo slideshow with music in Studio\"" : {
 
     },
     "\"Create Picture-in-Picture video in Studio\"" : {
@@ -265,10 +334,19 @@
     "\"Create resume PDF in Studio\"" : {
 
     },
+    "\"Create roadmap infographic in Studio\"" : {
+
+    },
     "\"Create screenshot mockup in Studio\"" : {
 
     },
+    "\"Create slide deck in Studio\"" : {
+
+    },
     "\"Create slide deck with Studio\"" : {
+
+    },
+    "\"Create social carousel from PDF in Studio\"" : {
 
     },
     "\"Create social carousel with Studio\"" : {
@@ -280,7 +358,16 @@
     "\"Create sticker PNG in Studio\"" : {
 
     },
+    "\"Create study guide from audio in Studio\"" : {
+
+    },
+    "\"Create study notes from video in Studio\"" : {
+
+    },
     "\"Create study notes in Studio\"" : {
+
+    },
+    "\"Create timeline infographic in Studio\"" : {
 
     },
     "\"Create video storyboard in Studio\"" : {
@@ -322,16 +409,28 @@
     "\"Extract best video thumbnail with MyConverter\"" : {
 
     },
+    "\"Extract calendar event in Studio\"" : {
+
+    },
     "\"Extract calendar event with Studio\"" : {
 
     },
     "\"Extract color palette in Studio\"" : {
 
     },
+    "\"Extract M4A audio with MyConverter\"" : {
+
+    },
+    "\"Extract MP3 audio from videos in Studio\"" : {
+
+    },
     "\"Extract MP3 audio with MyConverter\"" : {
 
     },
     "\"Extract PDF pages in Studio\"" : {
+
+    },
+    "\"Extract PDF table to CSV in Studio\"" : {
 
     },
     "\"Extract table to CSV with Studio\"" : {
@@ -352,16 +451,34 @@
     "\"Extract WAV audio with MyConverter\"" : {
 
     },
+    "\"Find duplicate photos in Studio\"" : {
+
+    },
     "\"Fit image to %@ in Studio\"" : {
 
     },
     "\"Fit image to 9:16 in Studio\"" : {
 
     },
+    "\"Fit image to 9:16 story in Studio\"" : {
+
+    },
+    "\"Flip image horizontally in Studio\"" : {
+
+    },
+    "\"Flip video horizontally in Studio\"" : {
+
+    },
     "\"Generate barcode in Studio\"" : {
 
     },
     "\"Generate QR code in Studio\"" : {
+
+    },
+    "\"Generate SRT from audio in Studio\"" : {
+
+    },
+    "\"Generate SRT subtitles with MyConverter\"" : {
 
     },
     "\"Generate voiceover audio in Studio\"" : {
@@ -398,6 +515,9 @@
 
     },
     "\"Make scanned PDF searchable with Studio\"" : {
+
+    },
+    "\"Master podcast audio in Studio\"" : {
 
     },
     "\"Merge audio clips in Studio\"" : {
@@ -442,6 +562,9 @@
     "\"Prepare vertical Shorts video in Studio\"" : {
 
     },
+    "\"Profile dataset in Studio\"" : {
+
+    },
     "\"Redact sensitive info in Studio\"" : {
 
     },
@@ -455,6 +578,9 @@
 
     },
     "\"Reframe video to 1:1 in Studio\"" : {
+
+    },
+    "\"Reframe video to 4:5 in Studio\"" : {
 
     },
     "\"Reframe video to 9:16 in Studio\"" : {
@@ -487,6 +613,9 @@
     "\"Resize images with MyConverter\"" : {
 
     },
+    "\"Resize video to 720p with MyConverter\"" : {
+
+    },
     "\"Resize video to 1080p with MyConverter\"" : {
 
     },
@@ -497,6 +626,9 @@
 
     },
     "\"Rotate image in Studio\"" : {
+
+    },
+    "\"Rotate PDF pages in Studio\"" : {
 
     },
     "\"Rotate video in Studio\"" : {
@@ -517,13 +649,28 @@
     "\"Scan QR code in Studio\"" : {
 
     },
+    "\"Scan receipt to expense CSV with Studio\"" : {
+
+    },
+    "\"Scan whiteboard to PDF in Studio\"" : {
+
+    },
     "\"Scrub PDF metadata in Studio\"" : {
+
+    },
+    "\"Sharpen image in Studio\"" : {
+
+    },
+    "\"Shift subtitle timing earlier in Studio\"" : {
 
     },
     "\"Shift subtitle timing in Studio\"" : {
 
     },
     "\"Sign PDF with Studio\"" : {
+
+    },
+    "\"Slow down audio in Studio\"" : {
 
     },
     "\"Slow down video in Studio\"" : {
@@ -557,6 +704,9 @@
 
     },
     "\"Stamp retro film date on photo in Studio\"" : {
+
+    },
+    "\"Stitch images horizontally in Studio\"" : {
 
     },
     "\"Stitch images vertically in Studio\"" : {
@@ -598,7 +748,16 @@
     "\"Synthesize voiceover audio in Studio\"" : {
 
     },
+    "\"Transcribe and translate audio in Studio\"" : {
+
+    },
     "\"Translate and summarize PDF in Studio\"" : {
+
+    },
+    "\"Translate document into English in Studio\"" : {
+
+    },
+    "\"Translate document into Japanese in Studio\"" : {
 
     },
     "\"Translate file into %@ with Studio\"" : {
@@ -610,10 +769,22 @@
     "\"Translate PDF into English in Studio\"" : {
 
     },
+    "\"Translate PDF into Korean in Studio\"" : {
+
+    },
     "\"Translate subtitles with Studio\"" : {
 
     },
+    "\"Translate text in image with Studio\"" : {
+
+    },
     "\"Translate this file in Studio\"" : {
+
+    },
+    "\"Translate video subtitles in Studio\"" : {
+
+    },
+    "\"Trim 30-second video clip in Studio\"" : {
 
     },
     "\"Trim audio in Studio\"" : {
@@ -1693,6 +1864,26 @@
     "Add ${inputFiles} to MyConverter" : {
 
     },
+    "Add a \"%@\" watermark to every PDF page" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 PDF 페이지에 \"%@\" 워터마크를 넣어줘"
+          }
+        }
+      }
+    },
+    "Add a \"%@\" watermark to this image" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 이미지에 \"%@\" 워터마크를 넣어줘"
+          }
+        }
+      }
+    },
     "Add a bold title banner text overlay on the video" : {
       "localizations" : {
         "ko" : {
@@ -2687,12 +2878,32 @@
         }
       }
     },
+    "Apply a classic warm sepia vintage tone" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클래식한 세피아 빈티지 톤을 적용해줘"
+          }
+        }
+      }
+    },
     "Apply a miniature tilt-shift toy-camera blur effect" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "미니어처 틸트시프트 토이카메라 블러 효과를 적용해줘"
+          }
+        }
+      }
+    },
+    "Apply a warm golden-hour color grade" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "따뜻한 골든아워 감성 색감 필터를 적용해줘"
           }
         }
       }
@@ -2759,6 +2970,16 @@
     },
     "Applying watermark to images…" : {
 
+    },
+    "Arrange into a 4-up compact print handout PDF" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인쇄용 4쪽 모아찍기(4-up) 유인물 PDF로 배치해줘"
+          }
+        }
+      }
     },
     "Arrange into a compact 2-up landscape handout PDF" : {
 
@@ -3778,6 +3999,16 @@
     "batch" : {
 
     },
+    "Batch convert and optimize all images to WebP" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 이미지를 가벼운 WebP로 일괄 변환·최적화해줘"
+          }
+        }
+      }
+    },
     "Batch Inspection Summary" : {
 
     },
@@ -4029,6 +4260,16 @@
     },
     "Boomerang" : {
 
+    },
+    "Boost color vibrance and contrast for social sharing" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SNS 공유용으로 색감과 대비를 생생하게 보정해줘"
+          }
+        }
+      }
     },
     "Border Frame" : {
 
@@ -5312,8 +5553,28 @@
     "clean" : {
 
     },
+    "Clean & Normalize" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무음 제거·음량 정규화"
+          }
+        }
+      }
+    },
     "Clean Script" : {
 
+    },
+    "Clean Transcript" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깔끔한 대본 추출"
+          }
+        }
+      }
     },
     "Cleaned Image Files" : {
 
@@ -5782,6 +6043,16 @@
     "Compress all %lld videos under 10 MB" : {
 
     },
+    "Compress audio to ultra-compact Opus for sharing" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오를 공유용 초경량 Opus로 압축 변환해줘"
+          }
+        }
+      }
+    },
     "Compress both videos under 10 MB for sharing" : {
 
     },
@@ -5825,6 +6096,16 @@
     "Compress video under %@ MB for sharing" : {
 
     },
+    "Compress video under 8 MB for Discord or messaging" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "디스코드·메신저 공유용으로 8 MB 이하로 압축해줘"
+          }
+        }
+      }
+    },
     "Compress video under 10 MB for fast sharing" : {
 
     },
@@ -5867,6 +6148,16 @@
     },
     "Compute SHA-256 checksum for this archive" : {
 
+    },
+    "Compute SHA-256 integrity checksums for all attached files" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첨부한 모든 파일의 SHA-256 무결성 체크섬을 계산해줘"
+          }
+        }
+      }
     },
     "Computed exact statistics for %@." : {
 
@@ -7098,6 +7389,16 @@
     "Convert audio to MP3 or lossless FLAC" : {
 
     },
+    "Convert audio to uncompressed studio WAV" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오를 무압축 스튜디오 WAV로 변환해줘"
+          }
+        }
+      }
+    },
     "Convert audio to universally compatible MP3" : {
       "localizations" : {
         "ko" : {
@@ -7113,6 +7414,16 @@
     },
     "Convert cleanly between CSV and formatted JSON" : {
 
+    },
+    "Convert CSV table cleanly into formatted JSON" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV 표를 깔끔하게 정렬된 JSON으로 변환해줘"
+          }
+        }
+      }
     },
     "Convert Current Queue & Export" : {
 
@@ -7194,6 +7505,36 @@
         }
       }
     },
+    "Convert image to crisp lossless PNG" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지를 무손실 고화질 PNG로 변환해줘"
+          }
+        }
+      }
+    },
+    "Convert image to space-saving Apple HEIC" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지를 용량 절약형 Apple HEIC로 변환해줘"
+          }
+        }
+      }
+    },
+    "Convert JSON records cleanly into an Excel-ready CSV" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON 데이터를 엑셀용 CSV 표로 변환해줘"
+          }
+        }
+      }
+    },
     "Convert mixed batch ${inputFiles}" : {
 
     },
@@ -7231,6 +7572,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 사진을 레트로 8비트 픽셀 아트 PNG로 변환해줘"
+          }
+        }
+      }
+    },
+    "Convert to CSV" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV로 변환"
+          }
+        }
+      }
+    },
+    "Convert to JSON" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON으로 변환"
           }
         }
       }
@@ -7306,11 +7667,41 @@
         }
       }
     },
+    "Convert video to a smooth %lldfps animated GIF" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상을 부드러운 %lldfps 움직이는 GIF로 변환해줘"
+          }
+        }
+      }
+    },
     "Convert video to an animated GIF" : {
 
     },
     "Convert video to compatible MP4" : {
 
+    },
+    "Convert video to crisp %lldfps MP4" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상을 선명한 %lldfps MP4로 변환해줘"
+          }
+        }
+      }
+    },
+    "Convert video to crisp 30fps MP4 for universal playback" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어디서나 재생되는 선명한 30fps MP4로 변환해줘"
+          }
+        }
+      }
     },
     "Convert video to lightweight WebM for web embedding" : {
       "localizations" : {
@@ -8360,6 +8751,16 @@
     "Create a %lld-second iPhone ringtone (.m4r)" : {
 
     },
+    "Create a 5-slide 4:5 Instagram carousel on any topic" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원하는 주제로 5장짜리 4:5 인스타그램 카드뉴스를 만들어줘"
+          }
+        }
+      }
+    },
     "Create a 30-second iPhone ringtone (.m4r)" : {
       "localizations" : {
         "ko" : {
@@ -8750,6 +9151,16 @@
     "crop" : {
 
     },
+    "Crop into a clean circular profile avatar PNG" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깔끔한 원형 프로필 아바타 PNG로 잘라줘"
+          }
+        }
+      }
+    },
     "Crop to Subject" : {
 
     },
@@ -9131,6 +9542,16 @@
         }
       }
     },
+    "Design a visual project roadmap or timeline infographic PNG" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프로젝트 로드맵·타임라인 인포그래픽 PNG를 디자인해줘"
+          }
+        }
+      }
+    },
     "Designed %lld 4:5 social carousel slide PNG(s) in %@ theme." : {
       "localizations" : {
         "en" : {
@@ -9503,6 +9924,16 @@
     },
     "Downloading Apple Intelligence Model · Siri Ready" : {
 
+    },
+    "Downscale video to lightweight 720p MP4" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상을 가벼운 720p MP4로 해상도 축소해줘"
+          }
+        }
+      }
     },
     "Drag to reorder or drop more files here." : {
       "extractionState" : "stale",
@@ -9997,11 +10428,31 @@
         }
       }
     },
+    "Export every PDF page as lightweight JPEG images" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF의 모든 페이지를 가벼운 JPEG 이미지로 저장해줘"
+          }
+        }
+      }
+    },
     "Export Keyframes" : {
 
     },
     "extract" : {
 
+    },
+    "Extract" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "압축 풀기"
+          }
+        }
+      }
     },
     "Extract ${durationSeconds}s highlight clip from ${videoFile}" : {
 
@@ -10028,6 +10479,16 @@
     "Extract a 10-second AI highlight clip" : {
 
     },
+    "Extract actionable tasks from this PDF into a printable checklist PDF" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF에서 실행 항목을 뽑아 인쇄용 체크리스트 PDF로 만들어줘"
+          }
+        }
+      }
+    },
     "Extract AI Video Highlight with Studio" : {
 
     },
@@ -10035,6 +10496,9 @@
 
     },
     "Extract all files from this ZIP archive" : {
+
+    },
+    "Extract all files from ZIP" : {
 
     },
     "Extract all text and summarize key points" : {
@@ -10185,10 +10649,31 @@
     "Extract Calendar Event with Studio" : {
 
     },
+    "Extract clean Apple M4A audio track from this video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상에서 깔끔한 Apple M4A 오디오 트랙만 추출해줘"
+          }
+        }
+      }
+    },
+    "Extract dates and schedules into an Apple Calendar (.ics) invite" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "날짜와 일정을 추출해 Apple 캘린더(.ics) 초대장으로 만들어줘"
+          }
+        }
+      }
+    },
     "Extract event details into an Apple Calendar (.ics) invite" : {
 
     },
     "Extract Files" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -10199,7 +10684,14 @@
       }
     },
     "Extract Frames" : {
-
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프레임 추출"
+          }
+        }
+      }
     },
     "Extract Frames (PNG)" : {
       "localizations" : {
@@ -10214,12 +10706,35 @@
     "Extract handwritten signature as a transparent PNG" : {
 
     },
+    "Extract key clauses, dates, obligations, and parties from this PDF" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF에서 핵심 조항, 날짜, 의무 사항, 당사자를 추출해줘"
+          }
+        }
+      }
+    },
+    "Extract key frames as PNGs" : {
+
+    },
     "Extract key frames from this animated image as PNGs" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 애니메이션 이미지의 주요 프레임을 PNG로 추출해줘"
+          }
+        }
+      }
+    },
+    "Extract MP3 audio from every attached video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첨부한 모든 영상에서 MP3 오디오를 추출해줘"
           }
         }
       }
@@ -10235,6 +10750,16 @@
     },
     "Extract or convert audio to %@" : {
 
+    },
+    "Extract pages %lld to %lld into a new PDF" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld~%2$lld페이지만 새 PDF로 추출해줘"
+          }
+        }
+      }
     },
     "Extract pages 1 to 3 into a new PDF" : {
       "localizations" : {
@@ -10267,6 +10792,16 @@
     "Extract Table to CSV with Studio" : {
 
     },
+    "Extract tables from this PDF into a clean CSV spreadsheet" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 PDF의 표를 깔끔한 CSV 스프레드시트로 추출해줘"
+          }
+        }
+      }
+    },
     "Extract tables from this scanned PDF into CSV" : {
 
     },
@@ -10278,6 +10813,16 @@
     },
     "Extract Text from Media" : {
 
+    },
+    "Extract text from this image and translate it naturally" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 속 텍스트를 추출해 자연스럽게 번역해줘"
+          }
+        }
+      }
     },
     "Extract the dominant color palette with HEX codes" : {
 
@@ -11686,6 +12231,16 @@
     "Find & Replace" : {
 
     },
+    "Find near-duplicate photos and keep the sharpest shots" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비슷한 중복 사진을 찾고 가장 선명한 베스트컷만 골라줘"
+          }
+        }
+      }
+    },
     "Find Similar Photos" : {
 
     },
@@ -11794,6 +12349,16 @@
         }
       }
     },
+    "Fit photo into 9:16 story canvas with blurred backdrop" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "블러 배경을 채워 9:16 스토리 비율에 맞춰줘"
+          }
+        }
+      }
+    },
     "Fitted %lld image(s) to %@ with %@ canvas." : {
       "localizations" : {
         "en" : {
@@ -11827,6 +12392,16 @@
     },
     "Flip Image" : {
 
+    },
+    "Flip image horizontally (mirror)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지를 좌우 반전(거울 모드)해줘"
+          }
+        }
+      }
     },
     "Flip Video" : {
 
@@ -12119,6 +12694,36 @@
     },
     "Generate subtitles and burn them onto the video" : {
 
+    },
+    "Generate subtitles, translate naturally, and save SRT" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자막을 생성하고 자연스럽게 번역해 SRT로 저장해줘"
+          }
+        }
+      }
+    },
+    "Generate timestamped SRT subtitle file from speech" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성에서 타임스탬프 SRT 자막 파일을 생성해줘"
+          }
+        }
+      }
+    },
+    "Generate timestamped SRT subtitles from this audio" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 오디오에서 타임스탬프 SRT 자막 파일을 생성해줘"
+          }
+        }
+      }
     },
     "Generated %@ and saved as %@." : {
       "localizations" : {
@@ -13509,6 +14114,16 @@
         }
       }
     },
+    "Inspect Contents" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내용 목록 보기"
+          }
+        }
+      }
+    },
     "Inspect EXIF & GPS metadata for ${photos}" : {
 
     },
@@ -14003,6 +14618,16 @@
     "List all files and sizes inside this ZIP archive" : {
 
     },
+    "List all files, folder structure, and sizes inside this ZIP" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP 내부의 모든 파일 목록과 폴더 구조, 크기를 확인해줘"
+          }
+        }
+      }
+    },
     "List supported ${mediaKind} formats in MyConverter" : {
 
     },
@@ -14207,6 +14832,16 @@
     },
     "Make a photo collage from these images" : {
 
+    },
+    "Make all photos privacy-safe: mosaic faces and scrub GPS" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 사진의 얼굴 모자이크와 GPS 메타데이터를 제거해줘"
+          }
+        }
+      }
     },
     "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS" : {
       "localizations" : {
@@ -14679,6 +15314,16 @@
     "minutes" : {
 
     },
+    "Mirror this video horizontally" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상을 좌우 반전(거울 모드)해줘"
+          }
+        }
+      }
+    },
     "Mix BGM" : {
 
     },
@@ -14860,6 +15505,16 @@
     },
     "music detection" : {
 
+    },
+    "Mute video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음소거"
+          }
+        }
+      }
     },
     "Mute Video" : {
 
@@ -16392,6 +17047,16 @@
         }
       }
     },
+    "OCR this scanned PDF and summarize key takeaways" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스캔된 PDF를 OCR로 읽고 핵심 내용을 요약해줘"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "de" : {
@@ -17167,6 +17832,16 @@
     "organize files" : {
 
     },
+    "Organize notes into structured meeting minutes and action items" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메모를 구조화된 회의록과 액션 아이템으로 정리해줘"
+          }
+        }
+      }
+    },
     "Original" : {
       "localizations" : {
         "de" : {
@@ -17700,6 +18375,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "個人媒體轉換工具"
+          }
+        }
+      }
+    },
+    "Perspective-scan whiteboard or notes and save as clean PDF" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화이트보드나 필기를 스캔 보정해 깔끔한 PDF로 저장해줘"
           }
         }
       }
@@ -18275,6 +18960,16 @@
         }
       }
     },
+    "Profile dataset statistics, anomalies, and key insights" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터셋의 통계, 이상치, 핵심 인사이트를 분석해줘"
+          }
+        }
+      }
+    },
     "Profile PDF" : {
 
     },
@@ -18545,6 +19240,16 @@
     "read aloud" : {
 
     },
+    "Read aloud" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소리 내어 읽기"
+          }
+        }
+      }
+    },
     "Read Document" : {
 
     },
@@ -18676,6 +19381,16 @@
         }
       }
     },
+    "Redact Personal Info" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 마스킹"
+          }
+        }
+      }
+    },
     "Redact Sensitive Info in Documents with Studio" : {
       "localizations" : {
         "ko" : {
@@ -18731,8 +19446,28 @@
     "reframe" : {
 
     },
+    "Reframe 9:16" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "9:16 리프레임"
+          }
+        }
+      }
+    },
     "Reframe all %lld videos to 9:16 vertical" : {
 
+    },
+    "Reframe all videos to 9:16 vertical for Shorts" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 영상을 쇼츠용 9:16 세로 비율로 리프레임해줘"
+          }
+        }
+      }
     },
     "Reframe to 9:16 vertical and burn synchronized subtitles" : {
       "localizations" : {
@@ -18782,6 +19517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "영상을 블러 배경의 1:1 정사각형으로 리프레임해줘"
+          }
+        }
+      }
+    },
+    "Reframe video to 4:5 portrait for Instagram feed" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인스타그램 피드용 4:5 세로 비율로 리프레임해줘"
           }
         }
       }
@@ -19367,6 +20112,16 @@
     "Render a waveform poster MP4 video" : {
 
     },
+    "Render this Markdown document as a clean standalone HTML page" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마크다운 문서를 깔끔한 독립 HTML 웹페이지로 변환해줘"
+          }
+        }
+      }
+    },
     "Rendered %lld PDF page(s) as %@ images." : {
       "localizations" : {
         "en" : {
@@ -19792,6 +20547,16 @@
     "Rotate all PDF pages %lld° clockwise" : {
 
     },
+    "Rotate all PDF pages 90° clockwise" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF의 모든 페이지를 시계 방향으로 90° 회전해줘"
+          }
+        }
+      }
+    },
     "Rotate Image" : {
 
     },
@@ -20059,12 +20824,42 @@
         }
       }
     },
+    "Save CSV" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV 저장"
+          }
+        }
+      }
+    },
+    "Save GIF" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF 저장"
+          }
+        }
+      }
+    },
     "Save Image" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이미지 저장"
+          }
+        }
+      }
+    },
+    "Save JSON" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON 저장"
           }
         }
       }
@@ -20085,6 +20880,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "벨소리 저장"
+          }
+        }
+      }
+    },
+    "Save SRT" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT 저장"
+          }
+        }
+      }
+    },
+    "Save Text" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "텍스트 저장"
           }
         }
       }
@@ -20196,6 +21011,16 @@
     "Scan ${inputFiles} into an expense CSV" : {
 
     },
+    "Scan and decode any QR code or barcode in this image" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 속 QR 코드나 바코드를 스캔해 읽어줘"
+          }
+        }
+      }
+    },
     "Scan and decode the QR code or barcode" : {
       "localizations" : {
         "ko" : {
@@ -20214,6 +21039,16 @@
     },
     "Scan Business Card with Studio" : {
 
+    },
+    "Scan receipt and extract items into an expense CSV" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영수증을 스캔해 지출 내역 CSV 표로 추출해줘"
+          }
+        }
+      }
     },
     "Scan Receipts to Expense CSV" : {
 
@@ -21100,7 +21935,14 @@
 
     },
     "SHA-256 Checksum" : {
-
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SHA-256 체크섬"
+          }
+        }
+      }
     },
     "share" : {
 
@@ -21123,8 +21965,48 @@
     "Sharpen" : {
 
     },
+    "Sharpen fine details and crisp edges" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "흐린 디테일을 또렷하고 선명하게 보정해줘"
+          }
+        }
+      }
+    },
+    "Shift subtitle timing by %@s to fix sync" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자막 싱크를 %@초 이동해서 맞춰줘"
+          }
+        }
+      }
+    },
     "Shift subtitle timing by +1.0 second to fix sync" : {
 
+    },
+    "Shift subtitle timing earlier by -1.0 second" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자막 싱크를 -1.0초 앞당겨서 맞춰줘"
+          }
+        }
+      }
+    },
+    "Shift Timing (+1s)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "싱크 +1초 이동"
+          }
+        }
+      }
     },
     "Shifted %lld subtitle cue(s) by %@%@." : {
       "localizations" : {
@@ -21449,6 +22331,16 @@
     "slideshow" : {
 
     },
+    "Slow down audio to 0.8× for language listening practice" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어학 리스닝 연습용으로 오디오를 0.8배속으로 느리게 해줘"
+          }
+        }
+      }
+    },
     "Slow down this video to smooth 0.5× slow-motion" : {
       "localizations" : {
         "ko" : {
@@ -21638,6 +22530,16 @@
     },
     "Smart-crop to 4:5 and frame with a clean aesthetic border" : {
 
+    },
+    "Smart-crop to 4:5 portrait and add a clean white border" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4:5 세로 비율로 스마트 크롭하고 깔끔한 흰 테두리를 넣어줘"
+          }
+        }
+      }
     },
     "Smart-cropped %lld image(s) around the main subject." : {
 
@@ -22563,6 +23465,16 @@
     "Stitch these 2 images vertically into one strip" : {
 
     },
+    "Stitch these images side-by-side horizontally" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지들을 가로로 나란히 이어 붙여줘"
+          }
+        }
+      }
+    },
     "Stitch these images vertically into one long strip" : {
       "localizations" : {
         "ko" : {
@@ -22614,6 +23526,16 @@
     },
     "Stop inline playback" : {
 
+    },
+    "Stop reading aloud" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽기 중지"
+          }
+        }
+      }
     },
     "Stops the current conversion." : {
       "localizations" : {
@@ -22693,6 +23615,16 @@
     },
     "Strip metadata from ${inputFiles} as ${outputFormat}" : {
 
+    },
+    "Strip SRT/VTT timestamps into a clean readable transcript" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT/VTT 타임스탬프를 제거해 깔끔한 대본 텍스트로 만들어줘"
+          }
+        }
+      }
     },
     "Strip subtitle timestamps into a clean transcript" : {
 
@@ -22812,6 +23744,26 @@
     },
     "Summarize this into 3 key bullet points" : {
 
+    },
+    "Summarize this PDF and synthesize spoken voiceover audio (.m4a)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF를 요약하고 음성 나레이션(.m4a)으로 합성해줘"
+          }
+        }
+      }
+    },
+    "Summarize this PDF into a 5-slide 4:5 social carousel" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF를 5장짜리 4:5 SNS 카드뉴스로 요약해줘"
+          }
+        }
+      }
     },
     "summary" : {
 
@@ -24080,6 +25032,26 @@
     "Transcribe lecture and organize into key study notes" : {
 
     },
+    "Transcribe lecture video and create structured study notes" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "강의 영상을 전사하고 핵심 스터디 노트로 정리해줘"
+          }
+        }
+      }
+    },
+    "Transcribe recording and build a study guide with quiz" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "녹음을 전사하고 복습 퀴즈가 포함된 스터디 가이드를 만들어줘"
+          }
+        }
+      }
+    },
     "Transcribe speech and export structured meeting notes PDF" : {
       "localizations" : {
         "ko" : {
@@ -24092,6 +25064,16 @@
     },
     "Transcribe speech and summarize key points" : {
 
+    },
+    "Transcribe speech and translate the transcript naturally" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성을 전사하고 자연스럽게 번역해줘"
+          }
+        }
+      }
     },
     "Transcribe speech and turn into structured meeting notes" : {
 
@@ -24150,6 +25132,16 @@
     "Translate this document naturally into English" : {
 
     },
+    "Translate this document naturally into Japanese" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 문서를 자연스러운 일본어로 번역해줘"
+          }
+        }
+      }
+    },
     "Translate this document naturally into Korean" : {
 
     },
@@ -24173,6 +25165,26 @@
         }
       }
     },
+    "Translate this PDF naturally into Korean" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 PDF를 자연스러운 한국어로 번역해줘"
+          }
+        }
+      }
+    },
+    "Translate with Apple Translation" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 번역으로 번역"
+          }
+        }
+      }
+    },
     "Translates any PDF, screenshot, audio/video recording, or text file into a target language using on-device Vision, SpeechAnalyzer, and on-device AI, optionally saving as a PDF." : {
 
     },
@@ -24191,6 +25203,16 @@
     "Trim ${inputFile} from ${startSeconds}s to ${endSeconds}s" : {
 
     },
+    "Trim a crisp 30-second clip from the start" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상 시작부터 30초 클립으로 깔끔하게 잘라줘"
+          }
+        }
+      }
+    },
     "Trim Audio" : {
 
     },
@@ -24200,12 +25222,42 @@
     "Trim silence and normalize audio loudness" : {
 
     },
+    "Trim silence, normalize loudness, and export clean MP3" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무음을 자르고 음량을 정규화해 깔끔한 MP3로 저장해줘"
+          }
+        }
+      }
+    },
     "Trim silence, normalize loudness, and render a waveform video" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "무음 정리·음량 정규화 후 파형 MP4 영상으로 렌더링"
+          }
+        }
+      }
+    },
+    "Trim the first %lld minute(s) of this audio" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오의 처음 %lld분 구간만 잘라줘"
+          }
+        }
+      }
+    },
+    "Trim the first %lld minute(s) of this video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상의 처음 %lld분 구간만 잘라줘"
           }
         }
       }
@@ -24314,8 +25366,28 @@
     "Turn these %lld photos into a slideshow video" : {
 
     },
+    "Turn these notes into printable Q&A study flashcards PDF" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 노트를 인쇄용 Q&A 학습 플래시카드 PDF로 만들어줘"
+          }
+        }
+      }
+    },
     "Turn these photos and audio into a slideshow video" : {
 
+    },
+    "Turn these photos and soundtrack into a 1080p slideshow video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진과 배경음악으로 1080p 슬라이드쇼 영상을 만들어줘"
+          }
+        }
+      }
     },
     "Turn these photos into a slideshow video" : {
 
@@ -24331,6 +25403,9 @@
       }
     },
     "Turn this content into a 5-slide 16:9 presentation deck" : {
+
+    },
+    "Turn this document into a 5-slide 16:9 presentation deck" : {
 
     },
     "Turn this document into a 5-slide presentation deck" : {
@@ -24354,6 +25429,16 @@
     },
     "Turn this PDF into a 5-slide 16:9 presentation deck" : {
 
+    },
+    "Turn this PDF plan into a visual timeline roadmap PNG" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF 계획을 시각적인 타임라인 로드맵 PNG로 만들어줘"
+          }
+        }
+      }
     },
     "Turns a PDF, lecture recording, whiteboard photo, or note into a structured AI study guide with key concepts and review Q&A flashcards." : {
 
@@ -24390,6 +25475,16 @@
     },
     "Unlocking password-protected PDF…" : {
 
+    },
+    "Unmute video" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음소거 해제"
+          }
+        }
+      }
     },
     "Unsupported Files" : {
       "extractionState" : "manual",
@@ -24509,6 +25604,16 @@
     },
     "Upscale 2× and denoise for sharper detail" : {
 
+    },
+    "Upscale 2×, denoise, and optimize as lightweight WebP" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2배 업스케일·노이즈 제거 후 가벼운 WebP로 최적화해줘"
+          }
+        }
+      }
     },
     "Upscale 2×, denoise, and save as lightweight WebP" : {
       "localizations" : {
@@ -25254,11 +26359,31 @@
         }
       }
     },
+    "Visualize Chart PNG" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차트 PNG 시각화"
+          }
+        }
+      }
+    },
     "Visualize the key concepts as a mind map PNG" : {
 
     },
     "Visualize this data as a clean bar chart PNG" : {
 
+    },
+    "Visualize this PDF's key concepts as a radial mind map PNG" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF의 핵심 개념을 방사형 마인드맵 PNG로 시각화해줘"
+          }
+        }
+      }
     },
     "Visualize this trend data as a clean line chart PNG" : {
       "localizations" : {

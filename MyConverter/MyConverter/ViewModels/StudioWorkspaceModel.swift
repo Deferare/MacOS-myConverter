@@ -1099,6 +1099,60 @@ final class StudioWorkspaceModel {
                     ),
                     category: .conversion,
                     priority: 84
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-carousel",
+                        prompt: String(localized: "Create a 5-slide 4:5 Instagram carousel on any topic"),
+                        siriHint: String(localized: "\"Create Instagram carousel in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 86
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-matrix",
+                        prompt: String(localized: "Create a visual side-by-side comparison matrix PNG"),
+                        siriHint: String(localized: "\"Create comparison matrix in Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 83
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-invoice",
+                        prompt: String(localized: "Create a clean, printable invoice PDF"),
+                        siriHint: String(localized: "\"Create invoice PDF in Studio\"")
+                    ),
+                    category: .workflow,
+                    priority: 82
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-resume",
+                        prompt: String(localized: "Create a clean single-page resume PDF"),
+                        siriHint: String(localized: "\"Create resume PDF in Studio\"")
+                    ),
+                    category: .workflow,
+                    priority: 80
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-quote",
+                        prompt: String(localized: "Design a minimalist typography quote card PNG"),
+                        siriHint: String(localized: "\"Create quote card in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 79
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-barcode",
+                        prompt: String(localized: "Generate a crisp Code 128 barcode PNG"),
+                        siriHint: String(localized: "\"Generate barcode in Studio\"")
+                    ),
+                    category: .conversion,
+                    priority: 76
                 )
             ]
             return selectDiverseSuggestions(from: fileFreePool, limit: 4)
@@ -1350,18 +1404,23 @@ final class StudioWorkspaceModel {
             }
         }
 
-        // 9. Audio only — duration-aware & category-diverse
+        // 9. Audio only — duration-aware & intent-aware & category-diverse
         if aCount > 0 {
             if aCount == 1 {
-                if signals.maxAudioDurationSeconds >= 45 {
+                if signals.detectedFilenameIntent == "meeting" {
+                    add("a1-meeting-intent", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 100)
+                    add("a1-study-intent", String(localized: "Transcribe recording and build a study guide with quiz"), String(localized: "\"Create study guide from audio in Studio\""), .workflow, priority: 92)
+                } else if signals.maxAudioDurationSeconds >= 45 {
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 98)
                     add("a1-split", String(localized: "Split this long audio into 3 equal-length parts"), String(localized: "\"Split audio in Studio\""), .workflow, priority: 86)
                 } else {
                     add("a1-ringtone", String(localized: "Create a 30-second iPhone ringtone (.m4r)"), String(localized: "\"Create iPhone ringtone in Studio\""), .workflow, priority: 96)
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 90)
                 }
-                add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 92)
+                add("a1-podcast", String(localized: "Trim silence, normalize loudness, and export clean MP3"), String(localized: "\"Master podcast audio in Studio\""), .conversion, priority: 94)
+                add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 90)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
+                add("a1-srt", String(localized: "Generate timestamped SRT subtitles from this audio"), String(localized: "\"Generate SRT from audio in Studio\""), .intelligence, priority: 84)
                 add("a1-speed15", String(localized: "Speed up this audio to 1.5× for faster listening"), String(localized: "\"Change audio speed in Studio\""), .workflow, priority: 82)
                 add("a1-sound", String(localized: "Detect and timestamp sound events with SoundAnalysis"), String(localized: "\"Classify audio sounds with Studio\""), .privacy, priority: 80)
                 add("a1-wf-png", String(localized: "Render a high-res audio waveform artwork PNG"), String(localized: "\"Render audio waveform PNG in Studio\""), .creative, priority: 74)
@@ -1648,6 +1707,85 @@ final class StudioWorkspaceModel {
             return true
         }
         return lemmas
+    }
+
+    /// Strips common Korean particles (조사) and polite/imperative verb suffixes (어미)
+    /// so natural phrases like "배경을", "압축해줘", "모자이크로" normalize cleanly to their core stem.
+    private static func normalizedKoreanStem(_ token: String) -> String {
+        guard token.count >= 2, !token.allSatisfy(\.isASCII) else { return token }
+        let suffixes = [
+            "해주세요", "해줘요", "만들어줘", "바꿔줘", "줄여줘", "뽑아줘", "합쳐줘", "나눠줘",
+            "해줘", "해서", "하고", "하기", "시켜", "으로", "에서", "까지", "부터",
+            "을", "를", "이", "가", "은", "는", "로", "에", "와", "과", "도", "만", "해"
+        ]
+        for suffix in suffixes where token.hasSuffix(suffix) && token.count > suffix.count + 1 {
+            return String(token.dropLast(suffix.count))
+        }
+        return token
+    }
+
+    /// Computes a lightweight relevance boost from probed Vision/AVFoundation/PDFKit/NaturalLanguage
+    /// attachment signals so typing generic queries (e.g. "보정", "공유", "텍스트") elevates the most
+    /// contextually accurate workflow for the currently attached files.
+    private func signalRelevanceBoost(for id: String, keywords: [String], category: StudioSuggestionCategory) -> Int {
+        let s = attachedFileSignals
+        var boost = 0
+        if s.hasFacesInImage && (id.contains("bokeh") || id.contains("privacy") || id.contains("idphoto")) {
+            boost += 5
+        }
+        if s.hasBarcodeInImage && (id.contains("qr") || id.contains("barcode")) {
+            boost += 6
+        }
+        if (s.hasDocumentInImage || s.hasTextInImage) && (id.contains("ocr") || id.contains("scan") || id.contains("table")) {
+            boost += 5
+        }
+        if s.hasTransparentPNG && (id.contains("sticker") || id.contains("iconset") || id.contains("solid-bg")) {
+            boost += 5
+        }
+        if s.isPanoramaImage && (id.contains("carousel") || id.contains("split")) {
+            boost += 5
+        }
+        if s.hasAnimatedImage && id.contains("anim-frames") {
+            boost += 6
+        }
+        if s.hasLowResImage && id.contains("upscale") {
+            boost += 5
+        }
+        if s.hasImageWithGPSOrEXIF && (id.contains("exif") || id.contains("privacy") || id.contains("date-stamp")) {
+            boost += 4
+        }
+        if s.hasBurstPhotoBatch && id.contains("best") {
+            boost += 6
+        }
+        if s.isHighRes4KVideo && (id.contains("4k") || id.contains("compress") || id.contains("1080")) {
+            boost += 5
+        }
+        if s.hasLargeVideo && id.contains("compress") {
+            boost += 4
+        }
+        if !s.videoHasAudioTrack && hasVideos && (id.contains("transcribe") || id.contains("mute") || id.contains("sound")) {
+            boost -= 8
+        }
+        if s.hasScannedPDF && (id.contains("searchable") || id.contains("ocr")) {
+            boost += 6
+        }
+        if s.hasLockedPDF && (id.contains("lock") || id.contains("unlock")) {
+            boost += 6
+        }
+        if s.maxPDFPages >= 4 && (id.contains("slides") || id.contains("handout") || id.contains("flashcards")) {
+            boost += 4
+        }
+        if s.csvRowCount > 0 && (id.contains("chart") || id.contains("pie") || id.contains("line")) {
+            boost += 5
+        }
+        if s.subtitleCueCount > 0 && (id.contains("sub") || id.contains("sync")) {
+            boost += 5
+        }
+        let affinity = Self.savedCategoryAffinity()[category.rawValue] ?? 0
+        if affinity >= 3 {
+            boost += min(3, affinity / 3)
+        }
+        return boost
     }
 
     /// Synthesizes live parameterized suggestions directly from numbers, formats, aspect ratios,
@@ -2012,6 +2150,95 @@ final class StudioWorkspaceModel {
             }
         }
 
+        // 11. PDF page range (e.g. "1-3페이지", "2~5쪽", "pages 1-4")
+        if satisfies(.pdf) {
+            if let regex = try? NSRegularExpression(pattern: #"(\d+)\s*[-~]\s*(\d+)\s*(?:페이지|쪽|p|pages?)?"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let r1 = Range(match.range(at: 1), in: normalizedQuery),
+               let r2 = Range(match.range(at: 2), in: normalizedQuery),
+               let startP = Int(normalizedQuery[r1]),
+               let endP = Int(normalizedQuery[r2]),
+               startP >= 1, endP >= startP, endP <= 999 {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-pdf-range-\(startP)-\(endP)",
+                        prompt: String(localized: "Extract pages \(startP) to \(endP) into a new PDF"),
+                        siriHint: String(localized: "\"Extract PDF pages in Studio\"")
+                    )
+                )
+            }
+        }
+
+        // 12. Minute-based duration (e.g. "1분", "2min")
+        if satisfies(.audioOrVideo) {
+            if let regex = try? NSRegularExpression(pattern: #"(\d+)\s*(?:분|min|mins|minutes)"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let numRange = Range(match.range(at: 1), in: normalizedQuery),
+               let mins = Int(normalizedQuery[numRange]), mins >= 1, mins <= 60 {
+                let prompt = satisfies(.video)
+                    ? String(localized: "Trim the first \(mins) minute(s) of this video")
+                    : String(localized: "Trim the first \(mins) minute(s) of this audio")
+                dynamicItems.append(StudioSuggestionItem(id: "dyn-min-\(mins)", prompt: prompt, siriHint: prompt))
+            }
+        }
+
+        // 13. Subtitle sync offset (e.g. "+1.5초", "-0.5s")
+        if satisfies(.text) {
+            if let regex = try? NSRegularExpression(pattern: #"([+-]\s*\d+(?:\.\d+)?)\s*(?:초|sec|s\b)?"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let numRange = Range(match.range(at: 1), in: normalizedQuery) {
+                let offsetStr = normalizedQuery[numRange].replacingOccurrences(of: " ", with: "")
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-subsync-\(offsetStr)",
+                        prompt: String(localized: "Shift subtitle timing by \(offsetStr)s to fix sync"),
+                        siriHint: String(localized: "\"Shift subtitle timing in Studio\"")
+                    )
+                )
+            }
+        }
+
+        // 14. FPS target for video or GIF (e.g. "15fps", "30fps", "60fps")
+        if satisfies(.video) {
+            if let regex = try? NSRegularExpression(pattern: #"(\d{2})\s*(?:fps|프레임)"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let numRange = Range(match.range(at: 1), in: normalizedQuery),
+               let fps = Int(normalizedQuery[numRange]), fps >= 10, fps <= 60 {
+                if fps <= 20 {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-gif-fps-\(fps)",
+                            prompt: String(localized: "Convert video to a smooth \(fps)fps animated GIF"),
+                            siriHint: String(localized: "\"Create animated GIF with MyConverter\"")
+                        )
+                    )
+                } else {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-vid-fps-\(fps)",
+                            prompt: String(localized: "Convert video to crisp \(fps)fps MP4"),
+                            siriHint: String(localized: "\"Convert video to MP4 with MyConverter\"")
+                        )
+                    )
+                }
+            }
+        }
+
+        // 15. Quoted watermark text (e.g. "대외비", "CONFIDENTIAL")
+        if satisfies(.image) || satisfies(.pdf) {
+            if let regex = try? NSRegularExpression(pattern: #"[\"'“”]([^\"'“”]{2,24})[\"'“”]"#),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let textRange = Range(match.range(at: 1), in: normalizedQuery) {
+                let stamp = String(normalizedQuery[textRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !stamp.isEmpty {
+                    let prompt = satisfies(.pdf)
+                        ? String(localized: "Add a \"\(stamp)\" watermark to every PDF page")
+                        : String(localized: "Add a \"\(stamp)\" watermark to this image")
+                    dynamicItems.append(StudioSuggestionItem(id: "dyn-wm-\(stamp.hashValue)", prompt: prompt, siriHint: prompt))
+                }
+            }
+        }
+
         return dynamicItems
     }
 
@@ -2173,7 +2400,9 @@ final class StudioWorkspaceModel {
         let filteredTokens = rawTokens.filter { !fillerStopWords.contains($0) }
         let effectiveTokens = filteredTokens.isEmpty ? rawTokens : filteredTokens
 
-        let lemmaTokens = Self.lemmatizeTokens(effectiveTokens.joined(separator: " "))
+        let normalizedEffectiveTokens = effectiveTokens.map { Self.normalizedKoreanStem($0) }
+        let compactQuery = normalizedQuery.replacingOccurrences(of: " ", with: "")
+        let lemmaTokens = Self.lemmatizeTokens(normalizedEffectiveTokens.joined(separator: " "))
         let conversationalSynonyms: [String: [String]] = [
             "카톡": ["compress", "privacy", "sticker", "webp"],
             "공유": ["compress", "privacy", "webp", "zip"],
@@ -2189,9 +2418,27 @@ final class StudioWorkspaceModel {
             "선명": ["upscale", "enhance", "sharpen", "denoise"],
             "정리": ["rename", "summarize", "zip", "merge", "best"],
             "clean": ["normalize", "silence", "redact", "exif", "rename"],
-            "블로그": ["mockup", "webp", "summarize", "watermark"]
+            "블로그": ["mockup", "webp", "summarize", "watermark"],
+            "팟캐스트": ["normalize", "silence", "transcribe", "waveform", "mp3"],
+            "podcast": ["normalize", "silence", "transcribe", "waveform", "mp3"],
+            "강의": ["transcribe", "summarize", "flashcards", "scenes", "handout"],
+            "lecture": ["transcribe", "summarize", "flashcards", "scenes", "handout"],
+            "논문": ["summarize", "translate", "searchable", "highlight", "metrics"],
+            "paper": ["summarize", "translate", "searchable", "highlight", "metrics"],
+            "계약서": ["sign", "lock", "redact", "metrics", "summarize"],
+            "contract": ["sign", "lock", "redact", "metrics", "summarize"],
+            "영수증": ["scan", "ocr", "table", "csv", "summarize"],
+            "receipt": ["scan", "ocr", "table", "csv", "summarize"],
+            "인쇄": ["handout", "idphoto", "contact", "planner", "flashcards"],
+            "print": ["handout", "idphoto", "contact", "planner", "flashcards"],
+            "개발": ["base64", "json", "csv", "icon", "checksum"],
+            "dev": ["base64", "json", "csv", "icon", "checksum"],
+            "다크": ["dark", "night", "invert"],
+            "발표": ["slides", "presentation", "deck", "mockup"],
+            "감성": ["film", "polaroid", "vintage", "date", "bokeh"],
+            "프로필": ["avatar", "circle", "sticker", "bokeh", "crop"]
         ]
-        let pairedTokens: [(raw: String, lemma: String, synonyms: [String])] = effectiveTokens.enumerated().map { idx, tok in
+        let pairedTokens: [(raw: String, lemma: String, synonyms: [String])] = normalizedEffectiveTokens.enumerated().map { idx, tok in
             let lem = idx < lemmaTokens.count ? lemmaTokens[idx] : tok
             let syns = conversationalSynonyms[tok]
                 ?? conversationalSynonyms[lem]
@@ -2319,6 +2566,7 @@ final class StudioWorkspaceModel {
             let lowerKeywords = keywords.map { $0.lowercased() }
             let keywordChosungs = lowerKeywords.map { Self.hangulChosung(of: $0) }
             let promptChosung = Self.hangulChosung(of: lowerPrompt)
+            let compactPrompt = lowerPrompt.replacingOccurrences(of: " ", with: "")
 
             var totalScore = 0
             var matchedTokens = 0
@@ -2343,12 +2591,28 @@ final class StudioWorkspaceModel {
                 }
             }
 
+            // Compound Korean / spaceless match fallback (e.g. "배경제거", "음성추출", "얼굴모자이크", "다크모드")
+            var compactMatched = false
+            if compactQuery.count >= 3 {
+                if compactPrompt.contains(compactQuery) {
+                    totalScore += 12
+                    compactMatched = true
+                } else {
+                    let hitKeywords = lowerKeywords.filter { kw in kw.count >= 2 && compactQuery.contains(kw) }
+                    if hitKeywords.count >= 2 {
+                        totalScore += hitKeywords.count * 9
+                        compactMatched = true
+                    }
+                }
+            }
+
             // Require all tokens to match for 1-2 word queries; allow 1 unmatched filler word for 3+ word queries
             let requiredMatches = pairedTokens.count <= 2 ? pairedTokens.count : max(2, pairedTokens.count - 1)
-            guard matchedTokens >= requiredMatches else { return }
+            guard matchedTokens >= requiredMatches || compactMatched else { return }
 
+            let signalBoost = signalRelevanceBoost(for: item.id, keywords: lowerKeywords, category: category)
             seenPrompts.insert(lowerPrompt)
-            scored.append((item, category, totalScore + contextBoost))
+            scored.append((item, category, totalScore + contextBoost + signalBoost))
         }
 
         // 1. Check current file-aware initial & follow-up suggestions
@@ -3673,6 +3937,579 @@ final class StudioWorkspaceModel {
             prompt: String(localized: "Generate a multi-link QR code contact card PNG"),
             siriHint: String(localized: "\"Create multi-link QR card in Studio\""),
             keywords: ["qr", "links", "bio", "portfolio", "card", "링크", "큐알", "포트폴리오", "명함"],
+            requirement: .fileFreeOrAny,
+            category: .creative
+        ),
+        // Expanded Corpus — Rich Video Workflows
+        StudioSearchableSuggestion(
+            id: "cat-vid-discord-8mb",
+            prompt: String(localized: "Compress video under 8 MB for Discord or messaging"),
+            siriHint: String(localized: "\"Compress video under 8 MB with MyConverter\""),
+            keywords: ["8mb", "discord", "kakao", "slack", "compress", "small", "디스코드", "카톡", "슬랙", "8메가", "초경량", "압축"],
+            requirement: .video,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-720p",
+            prompt: String(localized: "Downscale video to lightweight 720p MP4"),
+            siriHint: String(localized: "\"Resize video to 720p with MyConverter\""),
+            keywords: ["720p", "hd", "lightweight", "downscale", "resize", "small", "저용량", "해상도", "축소", "경량"],
+            requirement: .video,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-45-feed",
+            prompt: String(localized: "Reframe video to 4:5 portrait for Instagram feed"),
+            siriHint: String(localized: "\"Reframe video to 4:5 in Studio\""),
+            keywords: ["4:5", "portrait", "instagram", "feed", "reframe", "인스타", "피드", "세로", "리프레임", "비율"],
+            requirement: .video,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-shorts-bundle",
+            prompt: String(localized: "Cut silent pauses, reframe 9:16, and burn subtitles"),
+            siriHint: String(localized: "\"Prepare vertical Shorts video in Studio\""),
+            keywords: ["shorts", "reels", "tiktok", "jumpcut", "subtitle", "9:16", "쇼츠", "릴스", "틱톡", "원스톱", "자동편집", "자막"],
+            requirement: .video,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-lecture-notes",
+            prompt: String(localized: "Transcribe lecture video and create structured study notes"),
+            siriHint: String(localized: "\"Create study notes from video in Studio\""),
+            keywords: ["lecture", "study", "notes", "transcribe", "summarize", "class", "강의", "수업", "필기", "요약", "공부", "정리"],
+            requirement: .video,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-srt-only",
+            prompt: String(localized: "Generate timestamped SRT subtitle file from speech"),
+            siriHint: String(localized: "\"Generate SRT subtitles with MyConverter\""),
+            keywords: ["srt", "subtitle", "caption", "timestamp", "youtube", "자막파일", "자막생성", "타임스탬프", "유튜브"],
+            requirement: .video,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-translate-sub",
+            prompt: String(localized: "Generate subtitles, translate naturally, and save SRT"),
+            siriHint: String(localized: "\"Translate video subtitles in Studio\""),
+            keywords: ["translate", "subtitle", "bilingual", "english", "korean", "japanese", "자막번역", "번역", "영어자막", "한국어자막"],
+            requirement: .video,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-30s-reel",
+            prompt: String(localized: "Trim a crisp 30-second clip from the start"),
+            siriHint: String(localized: "\"Trim 30-second video clip in Studio\""),
+            keywords: ["30s", "30", "trim", "clip", "reels", "preview", "30초", "자르기", "미리보기", "클립"],
+            requirement: .video,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-m4a-extract",
+            prompt: String(localized: "Extract clean Apple M4A audio track from this video"),
+            siriHint: String(localized: "\"Extract M4A audio with MyConverter\""),
+            keywords: ["m4a", "aac", "audio", "extract", "apple", "오디오추출", "음성추출", "소리만"],
+            requirement: .video,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-flip-horizontal",
+            prompt: String(localized: "Mirror this video horizontally"),
+            siriHint: String(localized: "\"Flip video horizontally in Studio\""),
+            keywords: ["flip", "mirror", "horizontal", "selfie", "좌우반전", "거울모드", "뒤집기", "셀카"],
+            requirement: .video,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-60fps-smooth",
+            prompt: String(localized: "Convert video to crisp 30fps MP4 for universal playback"),
+            siriHint: String(localized: "\"Convert video to 30fps MP4 in Studio\""),
+            keywords: ["30fps", "60fps", "fps", "framerate", "compatible", "프레임", "호환", "변환"],
+            requirement: .video,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-batch-reframe",
+            prompt: String(localized: "Reframe all videos to 9:16 vertical for Shorts"),
+            siriHint: String(localized: "\"Reframe videos to 9:16 in Studio\""),
+            keywords: ["batch", "all", "reframe", "9:16", "shorts", "일괄", "모두", "세로", "쇼츠"],
+            requirement: .multipleVideos,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-batch-audio",
+            prompt: String(localized: "Extract MP3 audio from every attached video"),
+            siriHint: String(localized: "\"Extract MP3 audio from videos in Studio\""),
+            keywords: ["batch", "all", "mp3", "audio", "extract", "일괄", "모두", "음원추출", "오디오"],
+            requirement: .multipleVideos,
+            category: .conversion
+        ),
+        // Expanded Corpus — Rich Image Workflows
+        StudioSearchableSuggestion(
+            id: "cat-img-circle-avatar",
+            prompt: String(localized: "Crop into a clean circular profile avatar PNG"),
+            siriHint: String(localized: "\"Create circular avatar PNG in Studio\""),
+            keywords: ["avatar", "circle", "profile", "round", "png", "dp", "원형", "프로필", "프사", "아바타", "동그랗게"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-product-square",
+            prompt: String(localized: "Remove background and fit on a clean white 1:1 square"),
+            siriHint: String(localized: "\"Prepare product photo in Studio\""),
+            keywords: ["product", "ecommerce", "shop", "store", "white", "1:1", "square", "상품", "쇼핑몰", "스마트스토어", "쿠팡", "누끼", "흰배경"],
+            requirement: .image,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-flip-h",
+            prompt: String(localized: "Flip image horizontally (mirror)"),
+            siriHint: String(localized: "\"Flip image horizontally in Studio\""),
+            keywords: ["flip", "mirror", "horizontal", "selfie", "좌우반전", "거울", "뒤집기", "셀카"],
+            requirement: .image,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-warm-tone",
+            prompt: String(localized: "Apply a warm golden-hour color grade"),
+            siriHint: String(localized: "\"Apply warm tone filter in Studio\""),
+            keywords: ["warm", "golden", "sunset", "cozy", "filter", "tone", "따뜻한", "노을", "감성", "색감", "필터"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-vivid-pop",
+            prompt: String(localized: "Boost color vibrance and contrast for social sharing"),
+            siriHint: String(localized: "\"Apply vivid color filter in Studio\""),
+            keywords: ["vivid", "vibrant", "pop", "color", "food", "bright", "선명한", "생생한", "음식", "색감보정", "화사하게"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-sepia",
+            prompt: String(localized: "Apply a classic warm sepia vintage tone"),
+            siriHint: String(localized: "\"Apply sepia filter in Studio\""),
+            keywords: ["sepia", "classic", "antique", "old", "vintage", "세피아", "옛날", "빈티지", "레트로"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-sharpen",
+            prompt: String(localized: "Sharpen fine details and crisp edges"),
+            siriHint: String(localized: "\"Sharpen image in Studio\""),
+            keywords: ["sharpen", "crisp", "clear", "focus", "blurry", "선명하게", "또렷하게", "흐린사진", "보정"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-receipt-csv",
+            prompt: String(localized: "Scan receipt and extract items into an expense CSV"),
+            siriHint: String(localized: "\"Scan receipt to expense CSV with Studio\""),
+            keywords: ["receipt", "expense", "csv", "accounting", "tax", "영수증", "지출", "경비", "가계부", "엑셀", "정산"],
+            requirement: .image,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-qr-decode",
+            prompt: String(localized: "Scan and decode any QR code or barcode in this image"),
+            siriHint: String(localized: "\"Scan QR code in Studio\""),
+            keywords: ["qr", "barcode", "scan", "decode", "link", "url", "큐알", "바코드", "스캔", "읽기", "링크추출"],
+            requirement: .image,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-translate-ocr",
+            prompt: String(localized: "Extract text from this image and translate it naturally"),
+            siriHint: String(localized: "\"Translate text in image with Studio\""),
+            keywords: ["ocr", "translate", "menu", "sign", "foreign", "이미지번역", "사진번역", "메뉴판", "간판", "번역"],
+            requirement: .image,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-whiteboard-pdf",
+            prompt: String(localized: "Perspective-scan whiteboard or notes and save as clean PDF"),
+            siriHint: String(localized: "\"Scan whiteboard to PDF in Studio\""),
+            keywords: ["whiteboard", "notes", "scan", "pdf", "class", "meeting", "칠판", "화이트보드", "필기", "스캔", "피디에프"],
+            requirement: .image,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-45-insta",
+            prompt: String(localized: "Smart-crop to 4:5 portrait and add a clean white border"),
+            siriHint: String(localized: "\"Prepare Instagram photo in Studio\""),
+            keywords: ["4:5", "instagram", "border", "frame", "portrait", "인스타", "피드", "여백", "테두리", "크롭"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-916-story",
+            prompt: String(localized: "Fit photo into 9:16 story canvas with blurred backdrop"),
+            siriHint: String(localized: "\"Fit image to 9:16 story in Studio\""),
+            keywords: ["9:16", "story", "reels", "wallpaper", "blur", "스토리", "배경화면", "세로", "블러"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-png-lossless",
+            prompt: String(localized: "Convert image to crisp lossless PNG"),
+            siriHint: String(localized: "\"Convert image to PNG with MyConverter\""),
+            keywords: ["png", "lossless", "convert", "highquality", "변환", "무손실", "고화질"],
+            requirement: .image,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-heic-compact",
+            prompt: String(localized: "Convert image to space-saving Apple HEIC"),
+            siriHint: String(localized: "\"Convert image to HEIC with MyConverter\""),
+            keywords: ["heic", "heif", "apple", "iphone", "compact", "save space", "아이폰", "용량절약", "변환"],
+            requirement: .image,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-upscale-webp",
+            prompt: String(localized: "Upscale 2×, denoise, and optimize as lightweight WebP"),
+            siriHint: String(localized: "\"Upscale and optimize image in Studio\""),
+            keywords: ["upscale", "denoise", "webp", "2x", "web", "업스케일", "고화질", "웹최적화", "용량"],
+            requirement: .image,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-stitch-horizontal",
+            prompt: String(localized: "Stitch these images side-by-side horizontally"),
+            siriHint: String(localized: "\"Stitch images horizontally in Studio\""),
+            keywords: ["stitch", "horizontal", "side", "panorama", "가로", "이어붙이기", "나란히", "합치기"],
+            requirement: .multipleImages,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-batch-privacy",
+            prompt: String(localized: "Make all photos privacy-safe: mosaic faces and scrub GPS"),
+            siriHint: String(localized: "\"Make photos privacy-safe with Studio\""),
+            keywords: ["batch", "all", "privacy", "mosaic", "gps", "exif", "일괄", "개인정보", "얼굴모자이크", "위치제거"],
+            requirement: .multipleImages,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-batch-webp",
+            prompt: String(localized: "Batch convert and optimize all images to WebP"),
+            siriHint: String(localized: "\"Convert images to WebP with MyConverter\""),
+            keywords: ["batch", "all", "webp", "optimize", "web", "일괄변환", "웹최적화", "압축"],
+            requirement: .multipleImages,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-dedup-clean",
+            prompt: String(localized: "Find near-duplicate photos and keep the sharpest shots"),
+            siriHint: String(localized: "\"Find duplicate photos in Studio\""),
+            keywords: ["duplicate", "similar", "dedup", "burst", "clean", "중복사진", "유사사진", "연사정리", "베스트컷"],
+            requirement: .multipleImages,
+            category: .intelligence
+        ),
+        // Expanded Corpus — Rich Audio Workflows
+        StudioSearchableSuggestion(
+            id: "cat-aud-podcast-master",
+            prompt: String(localized: "Trim silence, normalize loudness, and export clean MP3"),
+            siriHint: String(localized: "\"Master podcast audio in Studio\""),
+            keywords: ["podcast", "master", "normalize", "silence", "mp3", "voice", "팟캐스트", "음량정규화", "무음제거", "방송"],
+            requirement: .audio,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-lecture-study",
+            prompt: String(localized: "Transcribe recording and build a study guide with quiz"),
+            siriHint: String(localized: "\"Create study guide from audio in Studio\""),
+            keywords: ["lecture", "study", "quiz", "transcribe", "notes", "강의", "녹음", "시험", "퀴즈", "요약"],
+            requirement: .audio,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-translate-voice",
+            prompt: String(localized: "Transcribe speech and translate the transcript naturally"),
+            siriHint: String(localized: "\"Transcribe and translate audio in Studio\""),
+            keywords: ["translate", "transcribe", "english", "korean", "interview", "음성번역", "녹음번역", "인터뷰", "통역"],
+            requirement: .audio,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-wav-lossless",
+            prompt: String(localized: "Convert audio to uncompressed studio WAV"),
+            siriHint: String(localized: "\"Convert audio to WAV with MyConverter\""),
+            keywords: ["wav", "uncompressed", "lossless", "studio", "daw", "무손실", "웨이브", "편집용"],
+            requirement: .audio,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-opus-compact",
+            prompt: String(localized: "Compress audio to ultra-compact Opus for sharing"),
+            siriHint: String(localized: "\"Convert audio to Opus with MyConverter\""),
+            keywords: ["opus", "ogg", "compact", "small", "compress", "초경량", "압축", "용량줄이기"],
+            requirement: .audio,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-slow-language",
+            prompt: String(localized: "Slow down audio to 0.8× for language listening practice"),
+            siriHint: String(localized: "\"Slow down audio in Studio\""),
+            keywords: ["slow", "0.8x", "language", "listening", "study", "느리게", "어학", "리스닝", "쉐도잉"],
+            requirement: .audio,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-srt-captions",
+            prompt: String(localized: "Generate timestamped SRT subtitles from this audio"),
+            siriHint: String(localized: "\"Generate SRT from audio in Studio\""),
+            keywords: ["srt", "subtitle", "timestamp", "caption", "자막", "타임스탬프", "전사"],
+            requirement: .audio,
+            category: .intelligence
+        ),
+        // Expanded Corpus — Rich PDF Workflows
+        StudioSearchableSuggestion(
+            id: "cat-pdf-ocr-summarize",
+            prompt: String(localized: "OCR this scanned PDF and summarize key takeaways"),
+            siriHint: String(localized: "\"OCR and summarize PDF in Studio\""),
+            keywords: ["ocr", "scan", "summarize", "extract", "스캔", "요약", "텍스트추출", "핵심정리"],
+            requirement: .pdf,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-translate-ko",
+            prompt: String(localized: "Translate this PDF naturally into Korean"),
+            siriHint: String(localized: "\"Translate PDF into Korean in Studio\""),
+            keywords: ["translate", "korean", "paper", "manual", "번역", "한국어", "한글번역", "논문번역"],
+            requirement: .pdf,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-translate-en",
+            prompt: String(localized: "Translate this PDF naturally into English"),
+            siriHint: String(localized: "\"Translate PDF into English in Studio\""),
+            keywords: ["translate", "english", "global", "번역", "영어", "영문번역"],
+            requirement: .pdf,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-table-csv",
+            prompt: String(localized: "Extract tables from this PDF into a clean CSV spreadsheet"),
+            siriHint: String(localized: "\"Extract PDF table to CSV in Studio\""),
+            keywords: ["table", "csv", "excel", "data", "extract", "표추출", "엑셀", "스프레드시트", "데이터"],
+            requirement: .pdf,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-4up-handout",
+            prompt: String(localized: "Arrange into a 4-up compact print handout PDF"),
+            siriHint: String(localized: "\"Create 4-up handout PDF in Studio\""),
+            keywords: ["4up", "handout", "print", "save paper", "4쪽", "모아찍기", "유인물", "인쇄"],
+            requirement: .pdf,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-rotate-90",
+            prompt: String(localized: "Rotate all PDF pages 90° clockwise"),
+            siriHint: String(localized: "\"Rotate PDF pages in Studio\""),
+            keywords: ["rotate", "90", "orientation", "landscape", "회전", "돌리기", "가로", "방향"],
+            requirement: .pdf,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-unlock",
+            prompt: String(localized: "Unlock this password-protected PDF"),
+            siriHint: String(localized: "\"Unlock PDF in Studio\""),
+            keywords: ["unlock", "decrypt", "password", "remove", "암호해제", "잠금해제", "비밀번호"],
+            requirement: .pdf,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-jpg-pages",
+            prompt: String(localized: "Export every PDF page as lightweight JPEG images"),
+            siriHint: String(localized: "\"Convert PDF pages to JPEG in Studio\""),
+            keywords: ["jpg", "jpeg", "pages", "export", "image", "이미지변환", "사진변환", "페이지"],
+            requirement: .pdf,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-contract-review",
+            prompt: String(localized: "Extract key clauses, dates, obligations, and parties from this PDF"),
+            siriHint: String(localized: "\"Analyze contract PDF in Studio\""),
+            keywords: ["contract", "clauses", "dates", "legal", "review", "agreement", "계약서", "조항", "날짜", "검토", "핵심"],
+            requirement: .pdf,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-mindmap",
+            prompt: String(localized: "Visualize this PDF's key concepts as a radial mind map PNG"),
+            siriHint: String(localized: "\"Create mind map from PDF in Studio\""),
+            keywords: ["mindmap", "visual", "diagram", "study", "마인드맵", "시각화", "도식화", "정리"],
+            requirement: .pdf,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-roadmap",
+            prompt: String(localized: "Turn this PDF plan into a visual timeline roadmap PNG"),
+            siriHint: String(localized: "\"Create roadmap infographic in Studio\""),
+            keywords: ["roadmap", "timeline", "milestone", "schedule", "로드맵", "타임라인", "일정표", "인포그래픽"],
+            requirement: .pdf,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-carousel",
+            prompt: String(localized: "Summarize this PDF into a 5-slide 4:5 social carousel"),
+            siriHint: String(localized: "\"Create social carousel from PDF in Studio\""),
+            keywords: ["carousel", "instagram", "cardnews", "linkedin", "카드뉴스", "인스타", "캐러셀", "요약"],
+            requirement: .pdf,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-checklist",
+            prompt: String(localized: "Extract actionable tasks from this PDF into a printable checklist PDF"),
+            siriHint: String(localized: "\"Create checklist from PDF in Studio\""),
+            keywords: ["checklist", "todo", "action", "tasks", "체크리스트", "할일", "액션아이템"],
+            requirement: .pdf,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-voiceover",
+            prompt: String(localized: "Summarize this PDF and synthesize spoken voiceover audio (.m4a)"),
+            siriHint: String(localized: "\"Create audio summary of PDF in Studio\""),
+            keywords: ["voiceover", "audiobook", "tts", "listen", "read", "오디오북", "읽어주기", "음성요약", "듣기"],
+            requirement: .pdf,
+            category: .conversion
+        ),
+        // Expanded Corpus — Text / Data / Subtitle / Mixed Workflows
+        StudioSearchableSuggestion(
+            id: "cat-txt-csv-to-json",
+            prompt: String(localized: "Convert CSV table cleanly into formatted JSON"),
+            siriHint: String(localized: "\"Convert CSV to JSON in Studio\""),
+            keywords: ["csv", "json", "convert", "format", "api", "dev", "변환", "데이터", "개발"],
+            requirement: .text,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-json-to-csv",
+            prompt: String(localized: "Convert JSON records cleanly into an Excel-ready CSV"),
+            siriHint: String(localized: "\"Convert JSON to CSV in Studio\""),
+            keywords: ["json", "csv", "excel", "table", "convert", "엑셀", "표", "변환"],
+            requirement: .text,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-data-profile",
+            prompt: String(localized: "Profile dataset statistics, anomalies, and key insights"),
+            siriHint: String(localized: "\"Profile dataset in Studio\""),
+            keywords: ["profile", "stats", "statistics", "analyze", "insights", "csv", "통계", "데이터분석", "인사이트", "프로파일"],
+            requirement: .text,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-sub-strip",
+            prompt: String(localized: "Strip SRT/VTT timestamps into a clean readable transcript"),
+            siriHint: String(localized: "\"Clean subtitle transcript in Studio\""),
+            keywords: ["strip", "timestamp", "srt", "vtt", "transcript", "script", "타임스탬프제거", "대본", "스크립트", "자막정리"],
+            requirement: .text,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-sub-shift-back",
+            prompt: String(localized: "Shift subtitle timing earlier by -1.0 second"),
+            siriHint: String(localized: "\"Shift subtitle timing earlier in Studio\""),
+            keywords: ["shift", "earlier", "sync", "offset", "-1", "srt", "앞당기기", "싱크조정", "자막싱크"],
+            requirement: .text,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-md-html",
+            prompt: String(localized: "Render this Markdown document as a clean standalone HTML page"),
+            siriHint: String(localized: "\"Convert Markdown to HTML in Studio\""),
+            keywords: ["markdown", "html", "webpage", "blog", "convert", "마크다운", "웹페이지", "변환"],
+            requirement: .text,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-meeting-actions",
+            prompt: String(localized: "Organize notes into structured meeting minutes and action items"),
+            siriHint: String(localized: "\"Create meeting minutes in Studio\""),
+            keywords: ["meeting", "minutes", "action", "items", "todo", "회의록", "액션아이템", "정리", "할일"],
+            requirement: .text,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-calendar-ics",
+            prompt: String(localized: "Extract dates and schedules into an Apple Calendar (.ics) invite"),
+            siriHint: String(localized: "\"Extract calendar event in Studio\""),
+            keywords: ["calendar", "ics", "schedule", "date", "event", "캘린더", "일정", "등록", "초대장"],
+            requirement: .text,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-translate-en",
+            prompt: String(localized: "Translate this document naturally into English"),
+            siriHint: String(localized: "\"Translate document into English in Studio\""),
+            keywords: ["translate", "english", "번역", "영어", "영문"],
+            requirement: .text,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-translate-ja",
+            prompt: String(localized: "Translate this document naturally into Japanese"),
+            siriHint: String(localized: "\"Translate document into Japanese in Studio\""),
+            keywords: ["translate", "japanese", "번역", "일본어", "일어"],
+            requirement: .text,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-flashcards",
+            prompt: String(localized: "Turn these notes into printable Q&A study flashcards PDF"),
+            siriHint: String(localized: "\"Create flashcards PDF in Studio\""),
+            keywords: ["flashcards", "study", "quiz", "exam", "qa", "플래시카드", "암기", "시험", "퀴즈"],
+            requirement: .text,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-slides",
+            prompt: String(localized: "Turn this document into a 5-slide 16:9 presentation deck"),
+            siriHint: String(localized: "\"Create slide deck in Studio\""),
+            keywords: ["slides", "deck", "presentation", "ppt", "keynote", "슬라이드", "발표자료", "피피티"],
+            requirement: .text,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-ia-music-slideshow",
+            prompt: String(localized: "Turn these photos and soundtrack into a 1080p slideshow video"),
+            siriHint: String(localized: "\"Create photo slideshow with music in Studio\""),
+            keywords: ["slideshow", "music", "photos", "video", "soundtrack", "슬라이드쇼", "배경음악", "포토무비", "영상제작"],
+            requirement: .imageAndAudio,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-zip-list-inspect",
+            prompt: String(localized: "List all files, folder structure, and sizes inside this ZIP"),
+            siriHint: String(localized: "\"Inspect ZIP contents in Studio\""),
+            keywords: ["zip", "list", "contents", "inspect", "tree", "목록", "내용확인", "압축파일"],
+            requirement: .zip,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-sha256",
+            prompt: String(localized: "Compute SHA-256 integrity checksums for all attached files"),
+            siriHint: String(localized: "\"Verify file checksum in Studio\""),
+            keywords: ["sha256", "hash", "checksum", "verify", "integrity", "해시", "체크섬", "무결성", "검증"],
+            requirement: .anyFile,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-timeline-png",
+            prompt: String(localized: "Design a visual project roadmap or timeline infographic PNG"),
+            siriHint: String(localized: "\"Create timeline infographic in Studio\""),
+            keywords: ["timeline", "roadmap", "project", "infographic", "milestone", "타임라인", "로드맵", "일정", "인포그래픽"],
+            requirement: .fileFreeOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-social-carousel",
+            prompt: String(localized: "Create a 5-slide 4:5 Instagram carousel on any topic"),
+            siriHint: String(localized: "\"Create Instagram carousel in Studio\""),
+            keywords: ["carousel", "instagram", "cardnews", "5", "slides", "카드뉴스", "인스타", "캐러셀"],
             requirement: .fileFreeOrAny,
             category: .creative
         )

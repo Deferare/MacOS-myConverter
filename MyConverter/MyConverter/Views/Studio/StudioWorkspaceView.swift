@@ -9,6 +9,9 @@ import PDFKit
 import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
+#if canImport(Translation)
+import Translation
+#endif
 #if os(macOS)
 import AppKit
 #elseif os(iOS)
@@ -43,6 +46,11 @@ struct StudioWorkspaceView: View {
     @State private var isLiveStreamExpanded = false
     @State private var isTextOutputExpanded = false
     @State private var prefersOutputGrid: Bool? = nil
+    @State private var speechController = StudioSpeechReadAloudController()
+    #if canImport(Translation)
+    @State private var isShowingTranslationSheet = false
+    @State private var translationTargetText = ""
+    #endif
     #if os(iOS)
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isLoadingPhotos = false
@@ -289,6 +297,9 @@ struct StudioWorkspaceView: View {
             exportDocument = nil
         }
         .quickLookPreview($previewURL)
+        #if canImport(Translation)
+        .translationPresentation(isPresented: $isShowingTranslationSheet, text: translationTargetText)
+        #endif
         .task(id: tabActivationToken) {
             StudioAgentRunner.prewarmSession()
         }
@@ -300,11 +311,15 @@ struct StudioWorkspaceView: View {
             activity.appEntityIdentifier = EntityIdentifier(for: entity)
         }
         .onChange(of: model.latestResult?.id) { _, _ in
+            speechController.stop()
             isStepTraceExpanded = false
             selectedStepIndex = nil
             isLiveStreamExpanded = false
             isTextOutputExpanded = false
             prefersOutputGrid = nil
+        }
+        .onDisappear {
+            speechController.stop()
         }
         .onChange(of: model.promptText) { _, _ in
             model.scheduleLiveTypingSuggestions()
@@ -1545,6 +1560,36 @@ struct StudioWorkspaceView: View {
                                         .buttonStyle(TactileGlassButtonStyle())
                                         .help("Save as Markdown file")
 
+                                        Button {
+                                            speechController.toggleSpeak(textOutput)
+                                        } label: {
+                                            Image(systemName: speechController.isSpeaking ? "stop.fill" : "speaker.wave.2")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(speechController.isSpeaking ? activeTint : .primary)
+                                                .contentTransition(.symbolEffect(.replace))
+                                                .frame(width: 32, height: 32)
+                                                .glassEffect(.regular.interactive(), in: Circle())
+                                        }
+                                        .buttonStyle(TactileGlassButtonStyle())
+                                        .help(speechController.isSpeaking ? "Stop reading aloud" : "Read aloud")
+                                        .accessibilityLabel(Text(speechController.isSpeaking ? "Stop reading aloud" : "Read aloud"))
+
+                                        #if canImport(Translation)
+                                        Button {
+                                            translationTargetText = textOutput
+                                            isShowingTranslationSheet = true
+                                        } label: {
+                                            Image(systemName: "translate")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.primary)
+                                                .frame(width: 32, height: 32)
+                                                .glassEffect(.regular.interactive(), in: Circle())
+                                        }
+                                        .buttonStyle(TactileGlassButtonStyle())
+                                        .help("Translate with Apple Translation")
+                                        .accessibilityLabel(Text("Translate with Apple Translation"))
+                                        #endif
+
                                         ShareLink(item: textOutput) {
                                             Image(systemName: "square.and.arrow.up")
                                                 .font(.caption.weight(.semibold))
@@ -1837,6 +1882,38 @@ struct StudioWorkspaceView: View {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Minimal interactive next-step action strip tailored to the output format
+                let quickFollowUps = Array(model.contextualFollowUpPrompts(for: result).prefix(3))
+                if !quickFollowUps.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LiquidGlassHairlineDivider()
+                            .opacity(0.65)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(quickFollowUps, id: \.self) { nextPrompt in
+                                    StudioQuickFollowUpPill(
+                                        title: nextPrompt,
+                                        accentTint: cardAccent
+                                    ) {
+                                        #if os(iOS)
+                                        hapticRunCount += 1
+                                        #endif
+                                        let outputURLs = result.outputFiles.map(\.url)
+                                        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                            if !outputURLs.isEmpty {
+                                                model.useOutputAsInput(outputURLs)
+                                            }
+                                            model.runFollowUpPrompt(nextPrompt)
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.vertical, 1)
                         }
                     }
                 }
@@ -2481,14 +2558,31 @@ private enum StudioOutputFileCategory: Equatable {
     }
 
     var primarySaveTitle: String {
+        primarySaveTitle(for: "")
+    }
+
+    func primarySaveTitle(for fileExtension: String) -> String {
+        let ext = fileExtension.lowercased()
         switch self {
-        case .image: return String(localized: "Save Image")
-        case .video: return String(localized: "Save Video")
+        case .image:
+            return ext == "gif" ? String(localized: "Save GIF") : String(localized: "Save Image")
+        case .video:
+            return String(localized: "Save Video")
         case .audio(let isRingtone):
             return isRingtone ? String(localized: "Save Ringtone") : String(localized: "Save Audio")
-        case .pdf: return String(localized: "Save PDF")
-        case .archive: return String(localized: "Save ZIP")
-        case .calendar, .contact, .webpage, .textData, .generic:
+        case .pdf:
+            return String(localized: "Save PDF")
+        case .archive:
+            return String(localized: "Save ZIP")
+        case .textData:
+            switch ext {
+            case "csv", "tsv": return String(localized: "Save CSV")
+            case "json": return String(localized: "Save JSON")
+            case "srt", "vtt": return String(localized: "Save SRT")
+            case "md", "markdown": return String(localized: "Save .md")
+            default: return String(localized: "Save Text")
+            }
+        case .calendar, .contact, .webpage, .generic:
             return String(localized: "Save")
         }
     }
@@ -3113,6 +3207,8 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var compareSplitFraction: CGFloat = 0.5
     @State private var inlineVideoPlayer: AVPlayer?
     @State private var isPlayingVideoInline = false
+    @State private var isInlineVideoMuted = false
+    @State private var inlineVideoRate: Float = 1.0
     @State private var pdfPageCount: Int?
     @State private var pdfPageIndex: Int = 0
     @State private var pdfRenderedPage: CGImage?
@@ -3216,17 +3312,39 @@ private struct StudioSingleOutputHeroCard: View {
 
     private func startInlineVideo() {
         let player = AVPlayer(url: file.url)
+        player.isMuted = isInlineVideoMuted
         inlineVideoPlayer = player
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.20)) {
             isPlayingVideoInline = true
         }
-        player.play()
+        player.playImmediately(atRate: inlineVideoRate)
+    }
+
+    private func cycleInlineVideoRate() {
+        if inlineVideoRate == 1.0 {
+            inlineVideoRate = 1.5
+        } else if inlineVideoRate == 1.5 {
+            inlineVideoRate = 2.0
+        } else {
+            inlineVideoRate = 1.0
+        }
+        if let player = inlineVideoPlayer, player.timeControlStatus == .playing {
+            player.rate = inlineVideoRate
+        }
+    }
+
+    private var inlineVideoRateLabel: String {
+        if inlineVideoRate == 1.5 { return "1.5×" }
+        if inlineVideoRate == 2.0 { return "2×" }
+        return "1×"
     }
 
     private func stopInlineVideo() {
         inlineVideoPlayer?.pause()
         inlineVideoPlayer = nil
         isPlayingVideoInline = false
+        isInlineVideoMuted = false
+        inlineVideoRate = 1.0
     }
 
     private var showsStandaloneFileMeta: Bool {
@@ -3466,6 +3584,36 @@ private struct StudioSingleOutputHeroCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .topTrailing) {
                         HStack(spacing: 6) {
+                            Button {
+                                cycleInlineVideoRate()
+                            } label: {
+                                Text(inlineVideoRateLabel)
+                                    .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .frame(height: 26)
+                                    .background(
+                                        inlineVideoRate == 1.0 ? Color.black.opacity(0.55) : category.accentColor,
+                                        in: Capsule()
+                                    )
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help("Change playback speed")
+
+                            Button {
+                                isInlineVideoMuted.toggle()
+                                player.isMuted = isInlineVideoMuted
+                            } label: {
+                                Image(systemName: isInlineVideoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .contentTransition(.symbolEffect(.replace))
+                                    .frame(width: 26, height: 26)
+                                    .background(.black.opacity(0.55), in: Circle())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help(isInlineVideoMuted ? "Unmute video" : "Mute video")
+
                             Button {
                                 stopInlineVideo()
                                 onPreview()
@@ -4159,7 +4307,7 @@ private struct StudioSingleOutputHeroCard: View {
                         .buttonStyle(TactileGlassButtonStyle())
                     } else {
                         Button(action: onExport) {
-                            Label(category.primarySaveTitle, systemImage: "square.and.arrow.down")
+                            Label(category.primarySaveTitle(for: file.fileExtension), systemImage: "square.and.arrow.down")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 14)
@@ -4172,22 +4320,37 @@ private struct StudioSingleOutputHeroCard: View {
                     // Format-tailored secondary action
                     switch category {
                     case .image:
-                        Button(action: onCopyImage) {
-                            HStack(spacing: 4) {
-                                Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                        if imageFrameCount > 1 {
+                            Button {
+                                onRunFollowUp(String(localized: "Extract key frames from this animated image as PNGs"))
+                            } label: {
+                                Label("Extract Frames", systemImage: "photo.stack")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
-                                    .contentTransition(.symbolEffect(.replace))
-                                Text(copiedFeedback ? "Copied" : "Copy")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 32)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
                             }
-                            .padding(.horizontal, 12)
-                            .frame(height: 32)
-                            .glassEffect(.regular.interactive(), in: Capsule())
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help("Extract key frames as PNGs")
+                        } else {
+                            Button(action: onCopyImage) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                        .contentTransition(.symbolEffect(.replace))
+                                    Text(copiedFeedback ? "Copied" : "Copy")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                }
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help("Copy image to clipboard")
                         }
-                        .buttonStyle(TactileGlassButtonStyle())
-                        .help("Copy image to clipboard")
 
                     case .audio:
                         Button {
@@ -4229,7 +4392,7 @@ private struct StudioSingleOutputHeroCard: View {
                         .buttonStyle(TactileGlassButtonStyle())
                         .help(isPlayingVideoInline ? "Stop inline playback" : "Play video inline")
 
-                    case .pdf, .archive:
+                    case .pdf:
                         Button(action: onPreview) {
                             Label("Quick Look", systemImage: "eye")
                                 .font(.caption.weight(.semibold))
@@ -4240,6 +4403,20 @@ private struct StudioSingleOutputHeroCard: View {
                         }
                         .buttonStyle(TactileGlassButtonStyle())
                         .help("Open in Quick Look")
+
+                    case .archive:
+                        Button {
+                            onRunFollowUp(String(localized: "Extract all files from this ZIP archive"))
+                        } label: {
+                            Label("Extract", systemImage: "archivebox")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Extract all files from ZIP")
 
                     case .textData:
                         Button(action: onCopyFileText) {
@@ -4296,6 +4473,9 @@ private struct StudioSingleOutputHeroCard: View {
             switch category {
             case .image:
                 if imageFrameCount > 1 {
+                    Button(action: onCopyImage) {
+                        Label("Copy Image", systemImage: "doc.on.doc")
+                    }
                     Button {
                         onRunFollowUp(String(localized: "Extract key frames from this animated image as PNGs"))
                     } label: {
@@ -4306,6 +4486,16 @@ private struct StudioSingleOutputHeroCard: View {
                         onRunFollowUp(String(localized: "Remove background as transparent PNG"))
                     } label: {
                         Label("Remove Background", systemImage: "person.and.background.dotted")
+                    }
+                    Button {
+                        onRunFollowUp(String(localized: "Auto-level horizon and pro-enhance color & clarity"))
+                    } label: {
+                        Label("Pro Auto-Enhance", systemImage: "wand.and.stars")
+                    }
+                    Button {
+                        onRunFollowUp(String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"))
+                    } label: {
+                        Label("Privacy Shield", systemImage: "hand.raised.shield")
                     }
                     Button {
                         onRunFollowUp(String(localized: "Convert this image to WebP"))
@@ -4325,6 +4515,11 @@ private struct StudioSingleOutputHeroCard: View {
                     Label("Generate Subtitles", systemImage: "captions.bubble")
                 }
                 Button {
+                    onRunFollowUp(String(localized: "Reframe to 9:16 vertical with blurred background"))
+                } label: {
+                    Label("Reframe 9:16", systemImage: "rectangle.portrait")
+                }
+                Button {
                     onRunFollowUp(String(localized: "Compress this video under 10 MB for sharing"))
                 } label: {
                     Label("Compress under 10 MB", systemImage: "arrow.down.right.and.arrow.up.left")
@@ -4339,6 +4534,11 @@ private struct StudioSingleOutputHeroCard: View {
                     onRunFollowUp(String(localized: "Transcribe speech and turn into structured meeting notes"))
                 } label: {
                     Label("Transcribe & Summarize", systemImage: "text.quote")
+                }
+                Button {
+                    onRunFollowUp(String(localized: "Trim silence and normalize audio loudness"))
+                } label: {
+                    Label("Clean & Normalize", systemImage: "slider.horizontal.3")
                 }
             case .pdf:
                 Button {
@@ -4367,15 +4567,60 @@ private struct StudioSingleOutputHeroCard: View {
                 }
             case .archive:
                 Button {
-                    onRunFollowUp(String(localized: "Extract all files from this ZIP archive"))
+                    onRunFollowUp(String(localized: "List all files and sizes inside this ZIP archive"))
                 } label: {
-                    Label("Extract Files", systemImage: "archivebox")
+                    Label("Inspect Contents", systemImage: "list.bullet.rectangle")
+                }
+                Button {
+                    onRunFollowUp(String(localized: "Compute SHA-256 checksum for this archive"))
+                } label: {
+                    Label("SHA-256 Checksum", systemImage: "checkmark.shield")
                 }
             case .textData:
-                Button {
-                    onRunFollowUp(String(localized: "Summarize key points and save as a PDF report"))
-                } label: {
-                    Label("Export as PDF", systemImage: "doc.richtext")
+                let ext = file.fileExtension.lowercased()
+                if ext == "srt" || ext == "vtt" {
+                    Button {
+                        onRunFollowUp(String(localized: "Strip timestamps into a clean text transcript"))
+                    } label: {
+                        Label("Clean Transcript", systemImage: "text.alignleft")
+                    }
+                    Button {
+                        onRunFollowUp(String(localized: "Shift subtitle timing by +1.0 second to fix sync"))
+                    } label: {
+                        Label("Shift Timing (+1s)", systemImage: "clock.arrow.2.circlepath")
+                    }
+                } else if ext == "csv" || ext == "tsv" || ext == "json" {
+                    Button {
+                        onRunFollowUp(String(localized: "Analyze this data and visualize top values as a bar chart PNG"))
+                    } label: {
+                        Label("Visualize Chart PNG", systemImage: "chart.bar.fill")
+                    }
+                    Button {
+                        onRunFollowUp(String(localized: "Convert cleanly between CSV and formatted JSON"))
+                    } label: {
+                        Label(ext == "json" ? "Convert to CSV" : "Convert to JSON", systemImage: "arrow.left.arrow.right")
+                    }
+                    Button {
+                        onRunFollowUp(String(localized: "Redact emails, phone numbers, and personal info safely"))
+                    } label: {
+                        Label("Redact Personal Info", systemImage: "hand.raised.shield")
+                    }
+                } else {
+                    Button {
+                        onRunFollowUp(String(localized: "Summarize key points and save as a PDF report"))
+                    } label: {
+                        Label("Export as PDF", systemImage: "doc.richtext")
+                    }
+                    Button {
+                        onRunFollowUp(String(localized: "Turn this document into a 5-slide 16:9 presentation deck"))
+                    } label: {
+                        Label("Create Slide Deck", systemImage: "rectangle.on.rectangle.angled")
+                    }
+                    Button {
+                        onRunFollowUp(String(localized: "Synthesize spoken voiceover audio (.m4a) from this text"))
+                    } label: {
+                        Label("Create Voiceover (.m4a)", systemImage: "waveform")
+                    }
                 }
             default:
                 EmptyView()
@@ -4852,5 +5097,105 @@ struct StudioExportFileDocument: FileDocument {
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
+    }
+}
+
+// MARK: - On-Device Speech Read-Aloud Controller (AVSpeechSynthesizer)
+
+@MainActor
+@Observable
+private final class StudioSpeechReadAloudController: NSObject, AVSpeechSynthesizerDelegate {
+    var isSpeaking = false
+    private let synthesizer = AVSpeechSynthesizer()
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    func toggleSpeak(_ text: String) {
+        if isSpeaking || synthesizer.isSpeaking {
+            stop()
+            return
+        }
+        let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return }
+        let utterance = AVSpeechUtterance(string: String(cleaned.prefix(4_000)))
+        let langCode = StudioLanguageDetector.bcp47LanguageCode(for: cleaned)
+        utterance.voice = AVSpeechSynthesisVoice(language: langCode)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        isSpeaking = true
+        synthesizer.speak(utterance)
+    }
+
+    func stop() {
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        isSpeaking = false
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor [weak self] in
+            self?.isSpeaking = false
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor [weak self] in
+            self?.isSpeaking = false
+        }
+    }
+}
+
+// MARK: - Minimal Interactive Format-Adaptive Next-Step Pill
+
+private struct StudioQuickFollowUpPill: View {
+    let title: String
+    let accentTint: Color
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.turn.down.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(isHovered ? accentTint : .secondary)
+
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(isHovered ? .primary : .secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 28)
+            .background(
+                isHovered
+                    ? accentTint.opacity(colorScheme == .dark ? 0.18 : 0.10)
+                    : Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.045),
+                in: Capsule()
+            )
+            .overlay {
+                Capsule()
+                    .strokeBorder(
+                        isHovered
+                            ? accentTint.opacity(0.32)
+                            : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06),
+                        lineWidth: 0.75
+                    )
+            }
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.02, pressedScale: 0.96))
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.80)) {
+                isHovered = hovering
+            }
+        }
+        #endif
     }
 }

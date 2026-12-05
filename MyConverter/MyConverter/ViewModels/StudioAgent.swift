@@ -3458,13 +3458,16 @@ extension StudioAgentRunner {
         var chainedOrPrivacyWorkflow: String
     }
 
-    @Generable(description: "2 complementary live completions while the user is typing a Studio command.")
+    @Generable(description: "3 complementary live completions while the user is typing a Studio command.")
     fileprivate struct GenerableLiveCompletions {
         @Guide(description: "Direct, concise, immediately executable completion of the user's partial input.")
         var directCompletion: String
 
         @Guide(description: "Richer 2-step chained Studio workflow expanding on the user's intent.")
         var chainedWorkflowExpansion: String
+
+        @Guide(description: "Practical alternative or privacy/format-optimized angle related to the user's partial input.")
+        var creativeAlternative: String
     }
 
     /// Uses on-device Apple Intelligence (`FoundationModels`) with a 4-category `@Generable`
@@ -3490,7 +3493,7 @@ extension StudioAgentRunner {
         - Write every suggestion in the user's preferred locale language (\(preferredLang)).
         - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters if Korean, under 10 words if English), with NO icons, bullets, or numbering.
         - NEVER include raw filenames or file extensions. Refer naturally to "this video", "these photos", "this PDF", etc.
-        - Respect the probed Signals strictly: if silent video with no audio track, NEVER suggest transcribing or muting; if faces detected, suggest portrait bokeh or privacy shield; if QR/barcode detected, suggest decoding it; if readable text detected in image, suggest OCR + summary or translation; if 4K video, suggest 1080p/target-size optimization; if scanned PDF, suggest searchable OCR PDF; if foreign language document, suggest natural translation.\(avoidBlock)
+        - Respect the probed Signals strictly: if silent video with no audio track, NEVER suggest transcribing or muting; if faces detected, suggest portrait bokeh or privacy shield; if QR/barcode detected, suggest decoding it; if readable text detected in image, suggest OCR + summary or translation; if 4K video, suggest 1080p/target-size optimization; if scanned PDF, suggest searchable OCR PDF; if foreign language document, suggest natural translation; if CSV/JSON, suggest profiling or bar/donut chart PNG; if meeting/lecture audio, suggest structured meeting notes or study flashcards.\(avoidBlock)
         """
         let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let prompt = """
@@ -3511,8 +3514,8 @@ extension StudioAgentRunner {
             .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
 
-    /// Uses on-device Apple Intelligence (`FoundationModels`) with a 2-slot `@Generable` schema
-    /// while the user is typing to return 1 direct completion + 1 richer 2-step chained expansion.
+    /// Uses on-device Apple Intelligence (`FoundationModels`) with a 3-slot `@Generable` schema
+    /// while the user is typing to return 1 direct completion + 1 chained expansion + 1 creative/optimized angle.
     nonisolated static func suggestLiveCompletions(
         partialQuery: String,
         fileCount: Int,
@@ -3526,11 +3529,12 @@ extension StudioAgentRunner {
         let trimmed = partialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 3, case .available = SystemLanguageModel.default.availability else { return [] }
         let instructions = """
-        You generate 2 complementary, immediately executable natural-language Studio commands from the user's partial input:
+        You generate 3 complementary, immediately executable natural-language Studio commands from the user's partial input:
         1) directCompletion: completes the user's exact intent crisply.
         2) chainedWorkflowExpansion: elevates the user's intent into a high-value 2-step chained workflow.
+        3) creativeAlternative: offers a distinct, practical optimization, visual polish, or privacy-safe angle.
         Rules:
-        - Write BOTH in the EXACT same language as the user's partial input (Korean if Korean, English if English).
+        - Write ALL 3 in the EXACT same language as the user's partial input (Korean if Korean, English if English).
         - Keep each to one natural sentence (under 50 chars if Korean, under 11 words if English), with NO icons, bullets, numbering, or quotes.
         - NEVER include raw filenames. Use only real MyConverter Studio capabilities matching the attached file types and metadata signals.
         """
@@ -3549,7 +3553,7 @@ extension StudioAgentRunner {
         let lowerInput = trimmed.lowercased()
         let c = response.content
         var seen = Set<String>()
-        return [c.directCompletion, c.chainedWorkflowExpansion]
+        return [c.directCompletion, c.chainedWorkflowExpansion, c.creativeAlternative]
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && $0.lowercased() != lowerInput && seen.insert($0.lowercased()).inserted }
     }
