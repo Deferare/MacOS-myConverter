@@ -436,13 +436,19 @@ struct SuggestStudioWorkflowsIntent: AppIntent {
         let hasPDFs = inputFiles.contains { StudioWorkspaceModel.isPDFFile($0) }
         let hasTextDocs = inputFiles.contains { StudioWorkspaceModel.isTextDocumentFile($0) }
 
+        let probeURLs = inputFiles.compactMap(\.fileURL)
+        let probedSignals = probeURLs.isEmpty ? nil : await StudioAttachmentSignalProber.probe(urls: probeURLs)
+        let richContext = probedSignals?.richContextSummary
+
         let suggestions = await StudioAgentRunner.suggestInitialPrompts(
             filenames: filenames,
             hasVideos: hasVideos,
             hasImages: hasImages,
             hasAudio: hasAudio,
             hasPDFs: hasPDFs,
-            hasTextDocuments: hasTextDocs
+            hasTextDocuments: hasTextDocs,
+            richFileContext: (richContext?.isEmpty == false) ? richContext : nil,
+            recentPrompts: StudioWorkspaceModel.savedRecentPrompts()
         )
 
         if suggestions.isEmpty {
@@ -2052,6 +2058,36 @@ struct SnippetRevealLatestStudioOutputIntent: AppIntent {
     }
 }
 
+struct SnippetCopyStudioSummaryIntent: AppIntent {
+    static let title: LocalizedStringResource = "Copy Studio Summary"
+    static let isDiscoverable: Bool = false
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Text")
+    var text: String
+
+    init() {
+        self.text = ""
+    }
+
+    init(text: String) {
+        self.text = text
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .result() }
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(trimmed, forType: .string)
+        #elseif os(iOS)
+        UIPasteboard.general.string = trimmed
+        #endif
+        return .result()
+    }
+}
+
 struct StudioResultSnippetIntent: SnippetIntent {
     static let title: LocalizedStringResource = "Studio Result Snippet"
 
@@ -2122,15 +2158,43 @@ struct SiriStudioResultSnippetView: View {
     let badges: [String]
     let canRevealInFinder: Bool
 
-    private let studioTint = Color(red: 0.95, green: 0.42, blue: 0.24)
+    private var formatStyle: (symbol: String, tint: Color) {
+        let upperBadges = Set(badges.map { $0.uppercased() })
+        if !upperBadges.isDisjoint(with: ["PNG", "JPG", "JPEG", "WEBP", "HEIC", "AVIF", "GIF", "TIFF"]) {
+            return ("photo.fill", Color(red: 0.16, green: 0.56, blue: 0.96))
+        }
+        if !upperBadges.isDisjoint(with: ["MP4", "MOV", "M4V", "MKV", "WEBM"]) {
+            return ("film.fill", Color(red: 0.92, green: 0.40, blue: 0.22))
+        }
+        if !upperBadges.isDisjoint(with: ["MP3", "M4A", "WAV", "FLAC", "M4R", "OPUS", "AAC"]) {
+            return ("waveform", Color(red: 0.90, green: 0.27, blue: 0.52))
+        }
+        if upperBadges.contains("PDF") {
+            return ("doc.richtext.fill", Color(red: 0.88, green: 0.26, blue: 0.26))
+        }
+        if upperBadges.contains("ZIP") {
+            return ("doc.zipper", Color(red: 0.84, green: 0.56, blue: 0.14))
+        }
+        if upperBadges.contains("ICS") {
+            return ("calendar", Color(red: 0.94, green: 0.32, blue: 0.26))
+        }
+        if upperBadges.contains("VCF") {
+            return ("person.crop.circle.fill", Color(red: 0.18, green: 0.68, blue: 0.54))
+        }
+        if !upperBadges.isDisjoint(with: ["CSV", "JSON", "SRT", "VTT", "MD", "TXT"]) {
+            return ("doc.text.fill", Color(red: 0.44, green: 0.40, blue: 0.90))
+        }
+        return ("sparkles", Color(red: 0.95, green: 0.42, blue: 0.24))
+    }
 
     var body: some View {
+        let style = formatStyle
         VStack(alignment: .leading, spacing: 12) {
             SiriConversionSnippetView(
                 title: headline,
                 subtitle: detail,
-                systemImage: "sparkles",
-                tint: studioTint,
+                systemImage: style.symbol,
+                tint: style.tint,
                 badges: badges
             )
 
@@ -2140,7 +2204,14 @@ struct SiriStudioResultSnippetView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(studioTint)
+                .tint(style.tint)
+
+                if !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button(intent: SnippetCopyStudioSummaryIntent(text: detail)) {
+                        Label("Copy", systemImage: "doc.on.doc")
+                    }
+                    .buttonStyle(.bordered)
+                }
 
                 #if os(macOS)
                 if canRevealInFinder {
@@ -2156,6 +2227,88 @@ struct SiriStudioResultSnippetView: View {
         }
     }
 }
+
+/// Chains a natural-language follow-up transformation directly onto the latest Studio output
+/// from Siri or Shortcuts without manually re-attaching files.
+struct ChainStudioFollowUpIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Chain Follow-Up on Latest Studio Output"
+    static let description = IntentDescription(
+        "Feeds the latest generated MyConverter Studio output directly into a new natural-language AI workflow.",
+        categoryName: "Studio AI",
+        searchKeywords: ["studio", "chain", "follow up", "next step", "continue", "후속", "이어서"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Follow-Up Instruction",
+        description: "What to do next with the latest Studio output (e.g. 'Compress under 10 MB' or 'Convert to WebP')."
+    )
+    var request: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Continue latest Studio output with \(\.$request)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        let latestOutputs: [IntentFile] = await MainActor.run {
+            guard let files = ActiveConverterSessionRegistry.shared.activeSession?.viewModel.studioModel.latestResult?.outputFiles else {
+                return []
+            }
+            return files.map { out in
+                let ext = out.url.pathExtension
+                let type = UTType(filenameExtension: ext) ?? .item
+                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
+            }
+        }
+        guard !latestOutputs.isEmpty else {
+            let msg = String(localized: "There is no recent Studio output file to continue from.")
+            return .result(
+                value: [],
+                dialog: IntentDialog(stringLiteral: msg),
+                snippetIntent: StudioResultSnippetIntent(
+                    headline: String(localized: "MyConverter Studio"),
+                    detail: msg,
+                    badges: [],
+                    outputFileCount: 0
+                )
+            )
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 10
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.executeDetailed(
+            inputFiles: latestOutputs,
+            request: request,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
+        let badges = StudioResultSnippetIntent.makeBadges(files: outcome.files, stepCount: outcome.stepCount)
+        return .result(
+            value: outcome.files,
+            dialog: IntentDialog(stringLiteral: outcome.dialog),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: outcome.actionLabel,
+                detail: outcome.dialog,
+                badges: badges,
+                outputFileCount: outcome.files.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ChainStudioFollowUpIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ChainStudioFollowUpIntent: LongRunningIntent {}
 
 // MARK: - 32. Studio Onscreen Awareness Entity (IndexedEntity + Transferable + Siri Targeting)
 

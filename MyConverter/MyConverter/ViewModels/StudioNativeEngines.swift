@@ -14220,6 +14220,9 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var maxVideoDurationSeconds: Double = 0
     var minVideoDurationSeconds: Double = 0
     var hasImageWithGPSOrEXIF: Bool = false
+    var hasActualGPS: Bool = false
+    var isTiltedHorizon: Bool = false
+    var horizonTiltDegrees: Double = 0
     var hasTransparentPNG: Bool = false
     var hasScreenshotLikeImage: Bool = false
     var hasLowResImage: Bool = false
@@ -14335,7 +14338,11 @@ nonisolated enum StudioAttachmentSignalProber {
                     if nameLower.contains("screenshot") || nameLower.contains("스크린샷") || nameLower.contains("화면") || nameLower.contains("capture") {
                         signals.hasScreenshotLikeImage = true
                     }
-                    if props[kCGImagePropertyGPSDictionary] != nil || props[kCGImagePropertyExifDictionary] != nil {
+                    if props[kCGImagePropertyGPSDictionary] != nil {
+                        signals.hasActualGPS = true
+                        signals.hasImageWithGPSOrEXIF = true
+                    }
+                    if props[kCGImagePropertyExifDictionary] != nil {
                         signals.hasImageWithGPSOrEXIF = true
                         if let exifDict = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
                            let dateStr = exifDict[kCGImagePropertyExifDateTimeOriginal] as? String,
@@ -14357,36 +14364,60 @@ nonisolated enum StudioAttachmentSignalProber {
                 }
                 if let cgImage = thumbnailForVision {
                     visionProbedImageCount += 1
-                    if !signals.hasFacesInImage {
-                        if let faces = try? await DetectFaceRectanglesRequest().perform(on: cgImage), !faces.isEmpty {
-                            signals.hasFacesInImage = true
-                        }
-                    }
-                    if !signals.hasBarcodeInImage {
-                        if let codes = try? await DetectBarcodesRequest().perform(on: cgImage), !codes.isEmpty {
-                            signals.hasBarcodeInImage = true
-                        }
-                    }
-                    if !signals.hasDocumentInImage && !signals.hasScreenshotLikeImage {
-                        if (try? await DetectDocumentSegmentationRequest().perform(on: cgImage)) != nil {
-                            signals.hasDocumentInImage = true
-                        }
-                    }
-                    if !signals.hasTextInImage {
+                    let needFaces = !signals.hasFacesInImage
+                    let needBarcodes = !signals.hasBarcodeInImage
+                    let needDocument = !signals.hasDocumentInImage && !signals.hasScreenshotLikeImage
+                    let needText = !signals.hasTextInImage
+                    let needScene = signals.detectedImageSceneLabel == nil
+                    let needHorizon = !signals.isTiltedHorizon && !signals.hasScreenshotLikeImage
+
+                    // Run all on-device Vision pre-typing probes concurrently for minimal latency
+                    async let facesProbe: Bool = {
+                        guard needFaces else { return false }
+                        let faces = (try? await DetectFaceRectanglesRequest().perform(on: cgImage)) ?? []
+                        return !faces.isEmpty
+                    }()
+                    async let barcodesProbe: Bool = {
+                        guard needBarcodes else { return false }
+                        let codes = (try? await DetectBarcodesRequest().perform(on: cgImage)) ?? []
+                        return !codes.isEmpty
+                    }()
+                    async let documentProbe: Bool = {
+                        guard needDocument else { return false }
+                        return (try? await DetectDocumentSegmentationRequest().perform(on: cgImage)) != nil
+                    }()
+                    async let textProbe: Bool = {
+                        guard needText else { return false }
                         var textReq = RecognizeTextRequest()
                         textReq.recognitionLevel = .fast
-                        if let obs = try? await textReq.perform(on: cgImage), obs.count >= 2 {
-                            let charCount = obs.compactMap { $0.topCandidates(1).first?.string.count }.reduce(0, +)
-                            if charCount >= 18 {
-                                signals.hasTextInImage = true
-                            }
-                        }
-                    }
-                    if signals.detectedImageSceneLabel == nil {
-                        if let labels = try? await ClassifyImageRequest().perform(on: cgImage),
-                           let top = labels.first(where: { $0.confidence >= 0.35 }) {
-                            signals.detectedImageSceneLabel = top.identifier.replacingOccurrences(of: "_", with: " ")
-                        }
+                        guard let obs = try? await textReq.perform(on: cgImage), obs.count >= 2 else { return false }
+                        let charCount = obs.compactMap { $0.topCandidates(1).first?.string.count }.reduce(0, +)
+                        return charCount >= 18
+                    }()
+                    async let sceneProbe: String? = {
+                        guard needScene else { return nil }
+                        guard let labels = try? await ClassifyImageRequest().perform(on: cgImage),
+                              let top = labels.first(where: { $0.confidence >= 0.35 }) else { return nil }
+                        return top.identifier.replacingOccurrences(of: "_", with: " ")
+                    }()
+                    async let horizonProbe: Double = {
+                        guard needHorizon else { return 0 }
+                        guard let obs = try? await DetectHorizonRequest().perform(on: cgImage) else { return 0 }
+                        let deg = abs(obs.angle.converted(to: .degrees).value)
+                        return (deg >= 2.2 && deg <= 25.0) ? deg : 0
+                    }()
+
+                    let (hasFaces, hasBarcodes, hasDoc, hasText, sceneLabel, tiltDeg) = await (
+                        facesProbe, barcodesProbe, documentProbe, textProbe, sceneProbe, horizonProbe
+                    )
+                    if hasFaces { signals.hasFacesInImage = true }
+                    if hasBarcodes { signals.hasBarcodeInImage = true }
+                    if hasDoc { signals.hasDocumentInImage = true }
+                    if hasText { signals.hasTextInImage = true }
+                    if let sceneLabel { signals.detectedImageSceneLabel = sceneLabel }
+                    if tiltDeg >= 2.2 {
+                        signals.isTiltedHorizon = true
+                        signals.horizonTiltDegrees = max(signals.horizonTiltDegrees, tiltDeg)
                     }
                 }
             } else if ContentViewModelSupport.isVideoInputURL(url) {
@@ -14481,9 +14512,14 @@ nonisolated enum StudioAttachmentSignalProber {
         if signals.hasBarcodeInImage { detectedHints.append("QR/barcode detected in image") }
         if signals.hasDocumentInImage { detectedHints.append("document/receipt detected in image") }
         if signals.hasTextInImage { detectedHints.append("readable text detected in image") }
+        if signals.isTiltedHorizon { detectedHints.append(String(format: "tilted horizon (~%.1f°)", signals.horizonTiltDegrees)) }
         if let scene = signals.detectedImageSceneLabel { detectedHints.append("scene: \(scene)") }
         if signals.hasTransparentPNG { detectedHints.append("transparent PNG") }
-        if signals.hasImageWithGPSOrEXIF { detectedHints.append("EXIF/GPS metadata present") }
+        if signals.hasActualGPS {
+            detectedHints.append("actual GPS location coordinates present in EXIF")
+        } else if signals.hasImageWithGPSOrEXIF {
+            detectedHints.append("camera EXIF metadata present")
+        }
         if signals.isHighRes4KVideo { detectedHints.append("4K high-resolution video") }
         if probedAnyVideo && !signals.videoHasAudioTrack { detectedHints.append("silent video with no audio track") }
         if signals.hasScannedPDF { detectedHints.append("scanned PDF needing OCR") }

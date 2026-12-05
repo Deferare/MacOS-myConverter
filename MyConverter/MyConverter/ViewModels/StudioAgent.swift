@@ -3488,12 +3488,12 @@ extension StudioAgentRunner {
             ? ""
             : "\nAvoid repeating these recent prompts: " + recentPrompts.prefix(4).joined(separator: " | ")
         let instructions = """
-        You suggest 4 diverse, high-value natural-language workflow commands for MyConverter Studio tailored to the attached file metadata, Vision scene/text/face signals, and audio/video specs.
+        You suggest 4 diverse, high-value natural-language workflow commands for MyConverter Studio tailored to the attached file metadata, Vision scene/text/face/horizon signals, and audio/video specs.
         Rules:
         - Write every suggestion in the user's preferred locale language (\(preferredLang)).
         - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters if Korean, under 10 words if English), with NO icons, bullets, or numbering.
         - NEVER include raw filenames or file extensions. Refer naturally to "this video", "these photos", "this PDF", etc.
-        - Respect the probed Signals strictly: if silent video with no audio track, NEVER suggest transcribing or muting; if faces detected, suggest portrait bokeh or privacy shield; if QR/barcode detected, suggest decoding it; if readable text detected in image, suggest OCR + summary or translation; if 4K video, suggest 1080p/target-size optimization; if scanned PDF, suggest searchable OCR PDF; if foreign language document, suggest natural translation; if CSV/JSON, suggest profiling or bar/donut chart PNG; if meeting/lecture audio, suggest structured meeting notes or study flashcards.\(avoidBlock)
+        - Respect the probed Signals strictly: if silent video with no audio track, NEVER suggest transcribing or muting; if tilted horizon detected, suggest auto-leveling horizon & pro-enhancing; if actual GPS coordinates present, suggest scrubbing GPS/EXIF for privacy; if faces detected, suggest portrait bokeh or privacy shield; if QR/barcode detected, suggest decoding it; if readable text detected in image, suggest OCR + summary or translation; if 4K video, suggest 1080p/target-size optimization; if scanned PDF, suggest searchable OCR PDF; if foreign language document, suggest natural translation; if CSV/JSON, suggest profiling or bar/donut chart PNG; if meeting/lecture audio, suggest structured meeting notes or study flashcards.\(avoidBlock)
         """
         let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let prompt = """
@@ -3524,10 +3524,18 @@ extension StudioAgentRunner {
         hasAudio: Bool,
         hasPDFs: Bool,
         hasTextDocuments: Bool,
-        richFileContext: String? = nil
+        richFileContext: String? = nil,
+        latestResultContext: String? = nil,
+        recentPrompts: [String] = []
     ) async -> [String] {
         let trimmed = partialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 3, case .available = SystemLanguageModel.default.availability else { return [] }
+        guard trimmed.count >= 2, case .available = SystemLanguageModel.default.availability else { return [] }
+        let avoidBlock = recentPrompts.isEmpty
+            ? ""
+            : "\nRecent prompts (avoid exact repeats): " + recentPrompts.prefix(3).joined(separator: " | ")
+        let resultBlock = (latestResultContext?.isEmpty == false)
+            ? "\nLatest completed output (user may be chaining a follow-up): \(latestResultContext!)"
+            : ""
         let instructions = """
         You generate 3 complementary, immediately executable natural-language Studio commands from the user's partial input:
         1) directCompletion: completes the user's exact intent crisply.
@@ -3536,12 +3544,12 @@ extension StudioAgentRunner {
         Rules:
         - Write ALL 3 in the EXACT same language as the user's partial input (Korean if Korean, English if English).
         - Keep each to one natural sentence (under 50 chars if Korean, under 11 words if English), with NO icons, bullets, numbering, or quotes.
-        - NEVER include raw filenames. Use only real MyConverter Studio capabilities matching the attached file types and metadata signals.
+        - NEVER include raw filenames. Use only real MyConverter Studio capabilities matching the attached file types, latest output, and metadata signals.\(avoidBlock)
         """
         let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let query = """
         Partial input: "\(trimmed)"
-        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(metadataBlock)
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(resultBlock)\(metadataBlock)
         """
         guard let response = try? await LanguageModelSession(instructions: instructions).respond(
             to: query,
@@ -3632,7 +3640,9 @@ extension StudioAgentRunner {
         hasAudio: Bool,
         hasPDFs: Bool,
         hasTextDocuments: Bool,
-        richFileContext: String? = nil
+        richFileContext: String? = nil,
+        latestResultContext: String? = nil,
+        recentPrompts: [String] = []
     ) async -> [String] {
         []
     }

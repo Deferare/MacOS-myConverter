@@ -19,8 +19,10 @@ struct IOSRootView: View {
             },
             set: { isPresented in
                 guard !isPresented else { return }
+                if let activeRequest = viewModel.activePhotoLibraryImportRequest {
+                    pendingPhotoLibraryImportRequest = activeRequest
+                }
                 if !isLoadingPhotoLibraryItems {
-                    pendingPhotoLibraryImportRequest = nil
                     viewModel.finishActiveImportRequest()
                 }
             }
@@ -150,6 +152,9 @@ struct IOSRootView: View {
         }
         .onChange(of: selectedTab) { _, newTab in
             ActiveConverterSessionRegistry.shared.updateSelectedTab(newTab, for: viewModel)
+            if !isLoadingPhotoLibraryItems && viewModel.activePhotoLibraryImportRequest == nil {
+                pendingPhotoLibraryImportRequest = nil
+            }
         }
         .userActivity(
             SiriSpotlightEntityIndexer.onscreenActivityType,

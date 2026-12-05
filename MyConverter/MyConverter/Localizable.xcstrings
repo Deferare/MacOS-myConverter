@@ -1435,6 +1435,9 @@
     "↓ %lld%% smaller" : {
 
     },
+    "+%lld more items" : {
+
+    },
     "${action} in MyConverter" : {
 
     },
@@ -2081,6 +2084,9 @@
     "Add smooth fade-in and fade-out transitions" : {
 
     },
+    "Add Sticker Border" : {
+
+    },
     "Add to Calendar" : {
       "localizations" : {
         "ko" : {
@@ -2275,6 +2281,9 @@
     "Analyze CSV or JSON Data with Studio" : {
 
     },
+    "Analyze Data" : {
+
+    },
     "Analyze Document Metrics with Studio" : {
       "localizations" : {
         "ko" : {
@@ -2309,6 +2318,9 @@
 
     },
     "Analyze text metrics and entities in ${inputFiles}" : {
+
+    },
+    "Analyze these data files and summarize key findings" : {
 
     },
     "Analyze this data and visualize top values as a bar chart PNG" : {
@@ -2745,6 +2757,9 @@
       }
     },
     "App Icon Set" : {
+
+    },
+    "App Icon Set (ZIP)" : {
 
     },
     "applause" : {
@@ -5007,6 +5022,12 @@
     "Certificate Title" : {
 
     },
+    "chain" : {
+
+    },
+    "Chain Follow-Up on Latest Studio Output" : {
+
+    },
     "Change" : {
       "localizations" : {
         "de" : {
@@ -5198,6 +5219,9 @@
       }
     },
     "chart" : {
+
+    },
+    "Chart PNG" : {
 
     },
     "Check Format Compatibility" : {
@@ -6347,6 +6371,9 @@
     "Container Format" : {
 
     },
+    "continue" : {
+
+    },
     "Continue Converting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6421,6 +6448,9 @@
           }
         }
       }
+    },
+    "Continue latest Studio output with ${request}" : {
+
     },
     "contract" : {
 
@@ -8373,6 +8403,24 @@
         }
       }
     },
+    "Copy all text from PDF" : {
+
+    },
+    "Copy Contact Info" : {
+
+    },
+    "Copy CSV to clipboard" : {
+
+    },
+    "Copy current frame as image" : {
+
+    },
+    "Copy Event Details" : {
+
+    },
+    "Copy HTML" : {
+
+    },
     "Copy Image" : {
       "localizations" : {
         "ko" : {
@@ -8398,6 +8446,12 @@
           }
         }
       }
+    },
+    "Copy Studio Summary" : {
+
+    },
+    "Copy Text" : {
+
     },
     "Copy text to clipboard" : {
 
@@ -8901,6 +8955,9 @@
 
     },
     "Create Quote Card with Studio" : {
+
+    },
+    "Create Ringtone (.m4r)" : {
 
     },
     "Create Slide Deck" : {
@@ -11411,6 +11468,9 @@
     "feedback" : {
 
     },
+    "Feeds the latest generated MyConverter Studio output directly into a new natural-language AI workflow." : {
+
+    },
     "ffmpeg" : {
 
     },
@@ -12349,6 +12409,9 @@
         }
       }
     },
+    "Fit on White 1:1" : {
+
+    },
     "Fit photo into 9:16 story canvas with blurred backdrop" : {
       "localizations" : {
         "ko" : {
@@ -12425,6 +12488,12 @@
 
     },
     "Folder" : {
+
+    },
+    "follow up" : {
+
+    },
+    "Follow-Up Instruction" : {
 
     },
     "form" : {
@@ -14095,6 +14164,9 @@
         }
       }
     },
+    "Insert into Prompt" : {
+
+    },
     "inspect" : {
 
     },
@@ -14859,6 +14931,9 @@
     "Make Scanned PDF Searchable with Studio" : {
 
     },
+    "Make Searchable (OCR)" : {
+
+    },
     "Make this PDF text-searchable with Vision OCR" : {
 
     },
@@ -15158,6 +15233,9 @@
     "merge" : {
 
     },
+    "Merge .md" : {
+
+    },
     "Merge ${inputFiles} into one video" : {
 
     },
@@ -15196,6 +15274,9 @@
 
     },
     "Merge all PDFs into a single PDF" : {
+
+    },
+    "Merge all text documents into a single Markdown file" : {
 
     },
     "Merge all videos into a single MP4" : {
@@ -15578,6 +15659,9 @@
 
     },
     "Navigation" : {
+
+    },
+    "next step" : {
 
     },
     "No application is available to open this file." : {
@@ -17288,9 +17372,6 @@
         }
       }
     },
-    "Open in Quick Look" : {
-
-    },
     "Open MyConverter" : {
 
     },
@@ -17298,6 +17379,9 @@
 
     },
     "Open Queued Media File" : {
+
+    },
+    "Open ringtone in Quick Look" : {
 
     },
     "Open Source Licenses" : {
@@ -18203,6 +18287,7 @@
 
     },
     "Pause" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -18880,6 +18965,9 @@
 
     },
     "Preview PDF in Quick Look" : {
+
+    },
+    "Print" : {
 
     },
     "Print PDF" : {
@@ -19865,6 +19953,9 @@
     "Remove Recipe" : {
 
     },
+    "Remove saved recipe" : {
+
+    },
     "Remove Saved Recipe" : {
 
     },
@@ -20658,6 +20749,9 @@
     "Run MyConverter Studio Task" : {
 
     },
+    "Run Now" : {
+
+    },
     "Run Recipe" : {
 
     },
@@ -20802,6 +20896,9 @@
         }
       }
     },
+    "Save AIFF" : {
+
+    },
     "Save as Markdown file" : {
 
     },
@@ -20824,6 +20921,9 @@
         }
       }
     },
+    "Save AVIF" : {
+
+    },
     "Save CSV" : {
       "localizations" : {
         "ko" : {
@@ -20833,6 +20933,9 @@
           }
         }
       }
+    },
+    "Save FLAC" : {
+
     },
     "Save GIF" : {
       "localizations" : {
@@ -20844,6 +20947,9 @@
         }
       }
     },
+    "Save HEIC" : {
+
+    },
     "Save Image" : {
       "localizations" : {
         "ko" : {
@@ -20853,6 +20959,9 @@
           }
         }
       }
+    },
+    "Save JPG" : {
+
     },
     "Save JSON" : {
       "localizations" : {
@@ -20864,6 +20973,21 @@
         }
       }
     },
+    "Save M4A" : {
+
+    },
+    "Save MKV" : {
+
+    },
+    "Save MOV" : {
+
+    },
+    "Save MP3" : {
+
+    },
+    "Save MP4" : {
+
+    },
     "Save PDF" : {
       "localizations" : {
         "ko" : {
@@ -20873,6 +20997,12 @@
           }
         }
       }
+    },
+    "Save PNG" : {
+
+    },
+    "Save prompt as recipe" : {
+
     },
     "Save Ringtone" : {
       "localizations" : {
@@ -20914,6 +21044,9 @@
         }
       }
     },
+    "Save TIFF" : {
+
+    },
     "Save Video" : {
       "localizations" : {
         "ko" : {
@@ -20923,6 +21056,15 @@
           }
         }
       }
+    },
+    "Save WAV" : {
+
+    },
+    "Save WebM" : {
+
+    },
+    "Save WebP" : {
+
     },
     "Save ZIP" : {
       "localizations" : {
@@ -22256,6 +22398,12 @@
 
     },
     "size" : {
+
+    },
+    "Skip back 5 seconds" : {
+
+    },
+    "Skip forward 5 seconds" : {
 
     },
     "Skipped" : {
@@ -24442,6 +24590,9 @@
     "There is no completed Studio result yet." : {
 
     },
+    "There is no recent Studio output file to continue from." : {
+
+    },
     "this" : {
 
     },
@@ -25001,6 +25152,9 @@
     "transcribe" : {
 
     },
+    "Transcribe" : {
+
+    },
     "Transcribe & Summarize" : {
       "localizations" : {
         "ko" : {
@@ -25018,6 +25172,9 @@
 
     },
     "Transcribe and summarize all recordings" : {
+
+    },
+    "Transcribe and summarize audio" : {
 
     },
     "Transcribe and summarize both audio recordings" : {
@@ -26369,6 +26526,9 @@
         }
       }
     },
+    "Visualize data as a bar chart PNG" : {
+
+    },
     "Visualize the key concepts as a mind map PNG" : {
 
     },
@@ -26612,6 +26772,9 @@
 
     },
     "What to compare (e.g. 'MacBook Air vs MacBook Pro' or 'Compare these two vendor quotes')." : {
+
+    },
+    "What to do next with the latest Studio output (e.g. 'Compress under 10 MB' or 'Convert to WebP')." : {
 
     },
     "What to do with the files currently loaded in Studio." : {
@@ -26900,6 +27063,9 @@
     "이미지 엑셀" : {
 
     },
+    "이어서" : {
+
+    },
     "자동 정리" : {
 
     },
@@ -26976,6 +27142,9 @@
 
     },
     "효과음 찾기" : {
+
+    },
+    "후속" : {
 
     }
   },

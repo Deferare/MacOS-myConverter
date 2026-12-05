@@ -155,6 +155,7 @@ final class StudioWorkspaceModel {
     var aiInitialSuggestions: [StudioSuggestionItem] = []
     var aiLiveTypingSuggestions: [StudioSuggestionItem] = []
     var liveTypingQueryKey: String = ""
+    @ObservationIgnored private var aiLiveTypingCache: [String: [StudioSuggestionItem]] = [:]
     var aiFollowUpPrompts: [String] = []
     var attachedFileSignals: StudioAttachmentSignals = StudioAttachmentSignals()
     var suggestionRotationSeed: Int = 0
@@ -246,9 +247,12 @@ final class StudioWorkspaceModel {
             return .workflow
         }()
         var affinity = StudioWorkspaceModel.savedCategoryAffinity()
+        let mediaScope = currentMediaAffinityScope
+        let scopedKey = "\(mediaScope):\(inferredCategory.rawValue)"
         affinity[inferredCategory.rawValue, default: 0] += 1
+        affinity[scopedKey, default: 0] += 2
         // Cap weights gently so diversity rotation never gets permanently locked to one category
-        if (affinity[inferredCategory.rawValue] ?? 0) > 12 {
+        if (affinity[inferredCategory.rawValue] ?? 0) > 12 || (affinity[scopedKey] ?? 0) > 16 {
             for key in affinity.keys {
                 affinity[key] = max(0, (affinity[key] ?? 0) / 2)
             }
@@ -256,12 +260,27 @@ final class StudioWorkspaceModel {
         UserDefaults.standard.set(affinity, forKey: StudioWorkspaceModel.categoryAffinityStorageKey)
     }
 
+    private var currentMediaAffinityScope: String {
+        if attachedURLs.isEmpty { return "fileFree" }
+        if hasVideos && !hasImages && !hasAudio && !hasPDFs { return "video" }
+        if hasImages && !hasVideos && !hasAudio && !hasPDFs { return "image" }
+        if hasAudio && !hasVideos && !hasImages && !hasPDFs { return "audio" }
+        if hasPDFs && !hasVideos && !hasImages && !hasAudio { return "pdf" }
+        if hasTextDocuments && !hasVideos && !hasImages && !hasAudio && !hasPDFs { return "text" }
+        return "mixed"
+    }
+
+    /// Rotates secondary suggestion candidates so users can explore fresh workflows on demand.
+    func cycleSuggestions() {
+        suggestionRotationSeed &+= 1
+    }
+
     /// Debounced on-device Apple Intelligence (`FoundationModels`) live completion while typing
-    /// so suggestions under the composer dynamically elevate partial natural-language input.
+    /// with instant LRU cache recall and post-result follow-up awareness.
     func scheduleLiveTypingSuggestions() {
         liveSuggestionTask?.cancel()
         let query = activePromptQuery
-        guard !isRunning, query.count >= 3, SmartPresetAssistant.availability == .available else {
+        guard !isRunning, query.count >= 2, SmartPresetAssistant.availability == .available else {
             if query.isEmpty {
                 aiLiveTypingSuggestions = []
                 liveTypingQueryKey = ""
@@ -269,6 +288,11 @@ final class StudioWorkspaceModel {
             return
         }
         let normalizedKey = query.lowercased()
+        if let cached = aiLiveTypingCache[normalizedKey], !cached.isEmpty {
+            liveTypingQueryKey = normalizedKey
+            aiLiveTypingSuggestions = cached
+            return
+        }
         if normalizedKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty {
             return
         }
@@ -279,9 +303,14 @@ final class StudioWorkspaceModel {
         let hasPDF = hasPDFs
         let hasTxt = hasTextDocuments
         let richMeta = attachedFileSignals.richContextSummary
+        let recentSnapshot = recentExecutedPrompts
+        let latestContext: String? = latestResult.map { res in
+            let exts = Array(Set(res.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
+            return "\(res.actionLabel) (\(res.outputFiles.count) output file(s)\(exts.isEmpty ? "" : ": " + exts))"
+        }
 
         liveSuggestionTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(420))
+            try? await Task.sleep(for: .milliseconds(320))
             guard !Task.isCancelled, let self else { return }
             guard self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
             let generated = await StudioAgentRunner.suggestLiveCompletions(
@@ -292,19 +321,26 @@ final class StudioWorkspaceModel {
                 hasAudio: hasAud,
                 hasPDFs: hasPDF,
                 hasTextDocuments: hasTxt,
-                richFileContext: richMeta.isEmpty ? nil : richMeta
+                richFileContext: richMeta.isEmpty ? nil : richMeta,
+                latestResultContext: latestContext,
+                recentPrompts: recentSnapshot
             )
             guard !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey, !generated.isEmpty else {
                 return
             }
-            self.liveTypingQueryKey = normalizedKey
-            self.aiLiveTypingSuggestions = generated.enumerated().map { idx, text in
+            let items = generated.enumerated().map { idx, text in
                 StudioSuggestionItem(
                     id: "ai-live-\(idx)-\(text.hashValue)",
                     prompt: text,
                     siriHint: text
                 )
             }
+            if self.aiLiveTypingCache.count > 24 {
+                self.aiLiveTypingCache.removeAll()
+            }
+            self.aiLiveTypingCache[normalizedKey] = items
+            self.liveTypingQueryKey = normalizedKey
+            self.aiLiveTypingSuggestions = items
         }
     }
 
@@ -502,6 +538,7 @@ final class StudioWorkspaceModel {
         resultHistory.removeAll()
         aiInitialSuggestions.removeAll()
         aiLiveTypingSuggestions.removeAll()
+        aiLiveTypingCache.removeAll()
         liveTypingQueryKey = ""
         aiFollowUpPrompts.removeAll()
         promptText = ""
@@ -551,6 +588,7 @@ final class StudioWorkspaceModel {
         liveSuggestionTask?.cancel()
         aiInitialSuggestions = []
         aiLiveTypingSuggestions = []
+        aiLiveTypingCache.removeAll()
         liveTypingQueryKey = ""
         guard !attachedURLs.isEmpty else {
             attachedFileSignals = StudioAttachmentSignals()
@@ -1019,10 +1057,11 @@ final class StudioWorkspaceModel {
         }
 
         let affinity = StudioWorkspaceModel.savedCategoryAffinity()
+        let mediaScope = currentMediaAffinityScope
         let baseOrder: [StudioSuggestionCategory] = [.intelligence, .conversion, .creative, .workflow, .privacy]
             .sorted { lhs, rhs in
-                let la = affinity[lhs.rawValue] ?? 0
-                let ra = affinity[rhs.rawValue] ?? 0
+                let la = (affinity["\(mediaScope):\(lhs.rawValue)"] ?? 0) * 2 + (affinity[lhs.rawValue] ?? 0)
+                let ra = (affinity["\(mediaScope):\(rhs.rawValue)"] ?? 0) * 2 + (affinity[rhs.rawValue] ?? 0)
                 if la != ra { return la > ra }
                 return lhs.rawValue < rhs.rawValue
             }
@@ -1374,8 +1413,15 @@ final class StudioWorkspaceModel {
                     add("i1-webp", String(localized: "Convert and optimize image to lightweight WebP"), String(localized: "\"Convert images to WebP with MyConverter\""), .conversion, priority: 88)
                     add("i1-upscale", String(localized: "Upscale 2× and denoise for sharper detail"), String(localized: "\"Upscale and denoise image in Studio\""), .conversion, priority: 78)
                 }
-                if signals.hasImageWithGPSOrEXIF {
-                    add("i1-exif-scrub", String(localized: "Scrub GPS location & EXIF metadata for privacy"), String(localized: "\"Strip image metadata with MyConverter\""), .privacy, priority: 95)
+                if signals.isTiltedHorizon {
+                    add("i1-tilted-level", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: 99)
+                }
+                if signals.hasActualGPS {
+                    add("i1-exif-scrub", String(localized: "Scrub GPS location & EXIF metadata for privacy"), String(localized: "\"Strip image metadata with MyConverter\""), .privacy, priority: 99)
+                    add("i1-exif-inspect", String(localized: "Inspect camera EXIF, lens, exposure, and GPS details"), String(localized: "\"Inspect photo EXIF metadata in Studio\""), .intelligence, priority: 90)
+                    add("i1-film-date", String(localized: "Stamp a retro 35mm film camera date in the corner"), String(localized: "\"Stamp retro film date on photo in Studio\""), .creative, priority: 85)
+                } else if signals.hasImageWithGPSOrEXIF {
+                    add("i1-exif-scrub", String(localized: "Scrub GPS location & EXIF metadata for privacy"), String(localized: "\"Strip image metadata with MyConverter\""), .privacy, priority: 92)
                     add("i1-exif-inspect", String(localized: "Inspect camera EXIF, lens, exposure, and GPS details"), String(localized: "\"Inspect photo EXIF metadata in Studio\""), .intelligence, priority: 88)
                     add("i1-film-date", String(localized: "Stamp a retro 35mm film camera date in the corner"), String(localized: "\"Stamp retro film date on photo in Studio\""), .creative, priority: 85)
                 }
@@ -1662,11 +1708,69 @@ final class StudioWorkspaceModel {
         return token.unicodeScalars.allSatisfy { $0.value >= 0x3131 && $0.value <= 0x314E }
     }
 
-    /// Fast edit-distance <= 1 check for English typo tolerance (e.g. "compres" -> "compress", "subtitl" -> "subtitle").
-    private static func isWithinEditDistanceOne(_ a: String, _ b: String) -> Bool {
+    /// Korean IME mid-syllable prefix matcher: matches partially composed Hangul tokens like
+    /// "배ㄱ" -> "배경", "압ㅊ" -> "압축", "자ㅁ" -> "자막", or "바" -> "발표" / "박수".
+    private static func matchesHangulPrefix(_ query: String, target: String) -> Bool {
+        let qScalars = Array(query.unicodeScalars)
+        let tScalars = Array(target.unicodeScalars)
+        guard !qScalars.isEmpty, qScalars.count <= tScalars.count else { return false }
+
+        // All preceding scalars before the final character must match strictly
+        if qScalars.count > 1 {
+            for idx in 0..<(qScalars.count - 1) {
+                if qScalars[idx] != tScalars[idx] { return false }
+            }
+        }
+
+        let qLast = qScalars[qScalars.count - 1].value
+        let tCur = tScalars[qScalars.count - 1].value
+        if qLast == tCur { return true }
+
+        guard tCur >= 0xAC00 && tCur <= 0xD7A3 else { return false }
+        let tBase = Int(tCur - 0xAC00)
+        let tCho = tBase / 588
+        let tJung = (tBase % 588) / 28
+
+        let chosungScalars: [UInt32] = [
+            0x3131, 0x3132, 0x3134, 0x3137, 0x3138, 0x3139, 0x3141, 0x3142, 0x3143,
+            0x3145, 0x3146, 0x3147, 0x3148, 0x3149, 0x314A, 0x314B, 0x314C, 0x314D, 0x314E
+        ]
+
+        // Case 1: Final query char is a standalone Hangul compatibility jamo (e.g. "배ㄱ" -> "배경")
+        if qLast >= 0x3131 && qLast <= 0x314E {
+            return chosungScalars[tCho] == qLast
+        }
+
+        // Case 2: Final query char is an open Hangul syllable (no jongseong) matching same cho+jung (e.g. "바" -> "발표")
+        if qLast >= 0xAC00 && qLast <= 0xD7A3 {
+            let qBase = Int(qLast - 0xAC00)
+            let qCho = qBase / 588
+            let qJung = (qBase % 588) / 28
+            let qJong = qBase % 28
+            if qJong == 0 && qCho == tCho && qJung == tJung {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Fast edit-distance <= 1 OR adjacent-character transposition check for English typo tolerance
+    /// (e.g. "compres" -> "compress", "pfd" -> "pdf", "wepb" -> "webp").
+    private static func isWithinEditDistanceOneOrTransposition(_ a: String, _ b: String) -> Bool {
         let ac = Array(a)
         let bc = Array(b)
         if abs(ac.count - bc.count) > 1 { return false }
+        // Adjacent transposition check (same length, 2 swapped neighbors)
+        if ac.count == bc.count && ac.count >= 3 {
+            var diffs: [Int] = []
+            for idx in 0..<ac.count where ac[idx] != bc[idx] {
+                diffs.append(idx)
+                if diffs.count > 2 { break }
+            }
+            if diffs.count == 2 && diffs[1] == diffs[0] + 1 && ac[diffs[0]] == bc[diffs[1]] && ac[diffs[1]] == bc[diffs[0]] {
+                return true
+            }
+        }
         var i = 0, j = 0, edits = 0
         while i < ac.count && j < bc.count {
             if ac[i] == bc[j] {
@@ -1751,7 +1855,12 @@ final class StudioWorkspaceModel {
         if s.hasLowResImage && id.contains("upscale") {
             boost += 5
         }
-        if s.hasImageWithGPSOrEXIF && (id.contains("exif") || id.contains("privacy") || id.contains("date-stamp")) {
+        if s.isTiltedHorizon && (id.contains("horizon") || id.contains("pro-enhance")) {
+            boost += 7
+        }
+        if s.hasActualGPS && (id.contains("exif") || id.contains("privacy")) {
+            boost += 6
+        } else if s.hasImageWithGPSOrEXIF && (id.contains("exif") || id.contains("privacy") || id.contains("date-stamp")) {
             boost += 4
         }
         if s.hasBurstPhotoBatch && id.contains("best") {
@@ -2436,7 +2545,14 @@ final class StudioWorkspaceModel {
             "다크": ["dark", "night", "invert"],
             "발표": ["slides", "presentation", "deck", "mockup"],
             "감성": ["film", "polaroid", "vintage", "date", "bokeh"],
-            "프로필": ["avatar", "circle", "sticker", "bokeh", "crop"]
+            "프로필": ["avatar", "circle", "sticker", "bokeh", "crop"],
+            "bg": ["background", "remove", "transparent", "blur"],
+            "wm": ["watermark", "stamp", "logo"],
+            "hq": ["upscale", "enhance", "sharpen", "denoise"],
+            "ig": ["instagram", "carousel", "reframe", "4:5", "crop"],
+            "yt": ["youtube", "thumbnail", "subtitle", "jumpcut", "highlight"],
+            "sub": ["subtitle", "srt", "caption", "burn", "sync"],
+            "bw": ["mono", "black", "white", "grayscale"]
         ]
         let pairedTokens: [(raw: String, lemma: String, synonyms: [String])] = normalizedEffectiveTokens.enumerated().map { idx, tok in
             let lem = idx < lemmaTokens.count ? lemmaTokens[idx] : tok
@@ -2450,12 +2566,28 @@ final class StudioWorkspaceModel {
         var scored: [(item: StudioSuggestionItem, category: StudioSuggestionCategory, score: Int)] = []
         var seenPrompts = Set<String>()
 
-        // -1. Live on-device Apple Intelligence completions for the active typing query
-        if liveTypingQueryKey == normalizedQuery && !aiLiveTypingSuggestions.isEmpty {
-            for (idx, item) in aiLiveTypingSuggestions.prefix(2).enumerated() {
+        // -1. Live on-device Apple Intelligence completions (exact cache hit or smooth prefix retention while fresh results load)
+        let activeAICompletions: [StudioSuggestionItem] = {
+            if let cached = aiLiveTypingCache[normalizedQuery], !cached.isEmpty {
+                return cached
+            }
+            if liveTypingQueryKey == normalizedQuery && !aiLiveTypingSuggestions.isEmpty {
+                return aiLiveTypingSuggestions
+            }
+            if !liveTypingQueryKey.isEmpty,
+               normalizedQuery.hasPrefix(liveTypingQueryKey),
+               !aiLiveTypingSuggestions.isEmpty {
+                return aiLiveTypingSuggestions
+            }
+            return []
+        }()
+        if !activeAICompletions.isEmpty {
+            let isExactAI = (liveTypingQueryKey == normalizedQuery) || (aiLiveTypingCache[normalizedQuery] != nil)
+            let baseAIScore = isExactAI ? 48 : 34
+            for (idx, item) in activeAICompletions.prefix(2).enumerated() {
                 let key = item.prompt.lowercased()
                 if key != normalizedQuery, seenPrompts.insert(key).inserted {
-                    scored.append((item, idx == 0 ? .intelligence : .workflow, 48 - idx * 3))
+                    scored.append((item, idx == 0 ? .intelligence : .workflow, baseAIScore - idx * 3))
                 }
             }
         }
@@ -2506,18 +2638,18 @@ final class StudioWorkspaceModel {
                     } else if lowerKeywords.contains(where: { $0.hasPrefix(cand) }) {
                         best = max(best, 10)
                     } else if !cand.allSatisfy(\.isASCII), cand.count >= 2,
-                              lowerKeywords.contains(where: { $0.count >= 2 && !$0.allSatisfy(\.isASCII) && cand.hasPrefix($0) }) {
+                              lowerKeywords.contains(where: { $0.count >= 2 && !$0.allSatisfy(\.isASCII) && (cand.hasPrefix($0) || Self.matchesHangulPrefix(cand, target: $0)) }) {
                         best = max(best, 10)
-                    } else if promptWords.contains(where: { $0.hasPrefix(cand) }) {
+                    } else if promptWords.contains(where: { $0.hasPrefix(cand) || (!cand.allSatisfy(\.isASCII) && Self.matchesHangulPrefix(cand, target: $0)) }) {
                         best = max(best, 9)
                     } else if lowerKeywords.contains(where: { $0.contains(cand) }) {
                         best = max(best, 6)
                     } else if lowerPrompt.contains(cand) {
                         best = max(best, 5)
-                    } else if cand.count >= 4 && cand.allSatisfy(\.isASCII) {
-                        if lowerKeywords.contains(where: { $0.count >= 4 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOne(cand, $0) }) {
+                    } else if cand.count >= 3 && cand.allSatisfy(\.isASCII) {
+                        if lowerKeywords.contains(where: { $0.count >= 3 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOneOrTransposition(cand, $0) }) {
                             best = max(best, 7)
-                        } else if promptWords.contains(where: { $0.count >= 4 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOne(cand, $0) }) {
+                        } else if cand.count >= 4, promptWords.contains(where: { $0.count >= 4 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOneOrTransposition(cand, $0) }) {
                             best = max(best, 5)
                         }
                     }
