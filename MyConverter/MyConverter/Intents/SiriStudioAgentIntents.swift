@@ -35,7 +35,7 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
 
     @Parameter(
         title: "Instruction",
-        description: "Natural-language description of what Studio should do (e.g. 'Remove background and combine into a PDF', 'Summarize this PDF as a PDF report', 'Generate a QR code for https://apple.com', or 'Create a 1:1 sunset poster card')."
+        description: "Natural-language description of what Studio should do (e.g. 'Remove background and combine into a PDF', 'Summarize this PDF as a PDF report', 'Generate a QR code for https://example.com', or 'Create a 1:1 sunset poster card')."
     )
     var request: String
 
@@ -3436,7 +3436,7 @@ extension RedactSensitiveDocumentWithStudioIntent: LongRunningIntent {}
 struct AnalyzeDocumentMetricsWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Analyze Document Metrics with Studio"
     static let description = IntentDescription(
-        "Computes word count, reading time, language, named entities, and top keywords on-device using Apple NaturalLanguage.",
+        "Computes word count, reading time, language, named entities, and top keywords on-device using NaturalLanguage.",
         categoryName: "Studio",
         searchKeywords: ["word count", "reading time", "keywords", "entities", "analytics", "글자수", "문서분석"]
     )
@@ -3534,7 +3534,7 @@ extension StampPhotoDateWithStudioIntent: LongRunningIntent {}
 struct AnalyzeDocumentSentimentWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Analyze Document Sentiment & Tone with Studio"
     static let description = IntentDescription(
-        "Scores overall and paragraph-level sentiment and emotional tone on-device using Apple NaturalLanguage.",
+        "Scores overall and paragraph-level sentiment and emotional tone on-device using NaturalLanguage.",
         categoryName: "Studio",
         searchKeywords: ["sentiment", "tone", "mood", "review", "feedback", "감성", "감정", "어조"]
     )
@@ -3581,7 +3581,7 @@ extension AnalyzeDocumentSentimentWithStudioIntent: LongRunningIntent {}
 struct AuditPrivacyWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Audit Files for Privacy & Metadata Risks in Studio"
     static let description = IntentDescription(
-        "Scans photos, PDFs, and text documents completely on-device using Apple Vision, ImageIO, and NSDataDetector to detect embedded GPS coordinates, visible faces, camera EXIF, or personal contact info.",
+        "Scans photos, PDFs, and text documents completely on-device using Vision, ImageIO, and NSDataDetector to detect embedded GPS coordinates, visible faces, camera EXIF, or personal contact info.",
         categoryName: "Studio",
         searchKeywords: ["privacy", "audit", "gps", "exif", "faces", "pii", "security", "개인정보", "보안", "위치", "점검", "감사"]
     )
@@ -3803,13 +3803,13 @@ extension TrimImageMarginsWithStudioIntent: LongRunningIntent {}
 struct AnalyzePhotoQualityWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Analyze Photo Quality with Vision"
     static let description = IntentDescription(
-        "Scores photo aesthetics (0-100), face capture quality, horizon tilt, and resolution on-device using Apple Vision.",
+        "Scores photo aesthetics (0-100), face capture quality, horizon tilt, and resolution on-device using Vision.",
         categoryName: "Studio",
         searchKeywords: ["quality", "aesthetics", "score", "vision", "photo", "analyze", "inspect", "사진품질", "미적점수", "구도", "분석"]
     )
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Photos", description: "Photos to evaluate with Apple Vision.")
+    @Parameter(title: "Photos", description: "Photos to evaluate with Vision.")
     var inputFiles: [IntentFile]
 
     static var parameterSummary: some ParameterSummary {
