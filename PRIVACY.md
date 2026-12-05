@@ -8,8 +8,8 @@ MyConverter ("the app") is developed by Deferare.
 MyConverter does not collect, store, or sell personal data.
 
 ## 2. File Processing
-MyConverter processes files locally on your Mac.  
-Your selected files are used only to perform conversions you request.
+MyConverter processes files locally on your Mac, iPhone, or iPad.  
+Your selected files are used only to perform the conversions and on-device processing tasks you request.
 
 ## 3. Analytics and Tracking
 MyConverter does not use third-party analytics, advertising SDKs, or tracking technologies.
@@ -18,7 +18,7 @@ MyConverter does not use third-party analytics, advertising SDKs, or tracking te
 MyConverter does not offer in-app purchases.
 
 ## 5. Network Access
-MyConverter does not require network access for core conversion features.  
+MyConverter does not require network access for core conversion or on-device processing features.  
 The app can open external links such as email when you choose to contact the developer.
 
 ## 6. Data Sharing

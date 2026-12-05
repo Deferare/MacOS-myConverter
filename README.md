@@ -1,62 +1,141 @@
 # MyConverter
 
-비디오·오디오·이미지를 일괄 변환할 수 있는 Apple 플랫폼 네이티브 미디어 변환기입니다. Apple 기본 프레임워크(`AVFoundation`, `ImageIO`)와 `ffmpeg`를 함께 사용해 MKV, WebM, FLAC, AVIF, WebP 등 폭넓은 포맷을 지원합니다.
+A native Apple-platform media converter for **macOS, iPhone, and iPad** with batch video, audio, and image conversion plus an on-device Apple Intelligence **Studio** workspace for multi-step media and document workflows.
 
-## 타깃 구성
+Combining native Apple frameworks (`AVFoundation`, `VideoToolbox`, `ImageIO`, `Vision`, `SoundAnalysis`, `Speech`, `PDFKit`, `FoundationModels`) with an LGPL-compliant `ffmpeg` build, MyConverter delivers hardware-accelerated conversion and broad format coverage—all running locally on your device.
 
-같은 Xcode 프로젝트(`MyConverter/MyConverter.xcodeproj`) 안에서 아래 타깃을 함께 관리합니다.
+## Key Features
 
-- `MyConverter`: macOS 앱. 앱 번들에 포함된 `ffmpeg` 바이너리를 실행합니다.
-- `MyConverteriPad`: iOS/iPadOS 앱. `FFmpeg-iOS` 패키지를 통해 앱 프로세스 내부에서 `ffmpeg`를 호출합니다.
-- `MyConverterCore`: macOS·iOS 공용 코어 프레임워크(인코딩 인자·파싱, 스테이징, 출력 경로 할당, 배치 플래너 등).
-- `MyConverterCoreTests`: `MyConverterCore` 단위 테스트 타깃.
+### Batch Media Conversion (Video · Audio · Image)
+- **Video**: MP4, MOV, M4V, MKV (Matroska), WebM, AVI, FLV, 3GP, MPEG-TS, Ogg Video, GIF
+- **Audio**: M4A, MP3, WAV, FLAC, Ogg, Opus, AAC, AIFF, CAF, MKA (including audio extraction from video)
+- **Image**: PNG, JPEG, HEIC, WebP, AVIF, GIF, APNG, JPEG XL, JPEG 2000, TIFF, BMP (with animated GIF/WebP/APNG preservation)
+- **Workflow & Ergonomics**:
+  - Per-file estimated output size preview and live metadata badges (codec, resolution, HDR, alpha channel)
+  - Drag and drop (including recursive folder import), macOS Finder "Open With", and keyboard shortcuts
+  - iOS/iPadOS Photo Library (`PhotosUI`) and Files integration, continued background conversion, and instant import via Share Extension
 
-## 프로젝트 구조
+### Studio (Apple Intelligence Autonomous Workspace)
+- An on-device `FoundationModels` agent interprets natural-language prompts and chains multiple native tools to complete complex media and document pipelines.
+- **Video & Audio Editing**: Automatic silence removal (jump-cut), target file size (MB) compression, trim/split/merge/speed/reverse/boomerang, 9:16 reframe and crop, subtitle burn-in, logo/text overlays, scene detection and highlight clips, voice enhancement, sound event classification, iPhone ringtone (`.m4r`) export, and waveform videos
+- **Image & Vision AI**: Background removal and portrait bokeh blur, face mosaic and sensitive-text redaction, perspective document scanning, horizon straightening, 2x/4x upscaling, similar-photo grouping and best-shot selection, collages, stitching, slideshows, app icon sets, mockups, and QR/barcode generation
+- **Documents, Text & Visuals**: Vision OCR, speech transcription and `.srt` subtitle generation, PDF merge/split/rotate/watermark/sign/encrypt/decrypt/searchable OCR PDF/Dark Mode PDF, CSV/JSON data analysis, charts, slide decks, checklists, invoices, `.ics`/`.vcf` export, and ZIP archiving/extraction
+- **Smart Presets**: Describe your goal in natural language inside the conversion tabs to configure output options automatically or ask about queued files and compatibility warnings.
+
+### Siri, Shortcuts (App Intents) & Share Extension
+- **App Intents & App Shortcuts**: Run video, image, and audio conversions, smart conversion, target-size compression, active queue controls, and Studio agent prompts directly from Siri and Shortcuts.
+- **Siri AI App Skills**: Includes 7 domain skill bundles under `MyConverter/SiriAISkills/Skills.skillsbundle`.
+- **Share Extension (iOS/iPadOS)**: Send media files or folders directly from Photos, Files, or other apps into MyConverter with automatic media-tab routing.
+
+### Localization
+Localized into **10 languages** via String Catalogs (`Localizable.xcstrings`, `AppShortcuts.xcstrings`, `InfoPlist.xcstrings`):
+- English (`en`), Korean (`ko`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Traditional Chinese (`zh-Hant`), German (`de`), Spanish (`es`), French (`fr`), Italian (`it`), Portuguese (`pt-BR`)
+
+## Requirements
+
+- **Swift**: 6.0
+- **macOS**: 26.0+ (bundled `arm64` FFmpeg for Apple Silicon)
+- **iOS / iPadOS**: 26.0+
+- **Apple Intelligence**: On-device `FoundationModels` powers the Studio autonomous agent and Smart Presets on eligible devices with Apple Intelligence enabled; deterministic fallbacks handle environments where it is unavailable.
+
+## Targets
+
+All five targets live in a single Xcode project (`MyConverter/MyConverter.xcodeproj`):
+
+- `MyConverter`: macOS app combining native Apple frameworks with a bundled `ffmpeg` binary.
+- `MyConverteriPad`: Universal iPhone and iPad app combining `AVFoundation`/`AVAssetWriter` hardware pipelines with the in-process `FFmpeg-iOS` bridge.
+- `MyConverterShareExtension`: iOS/iPadOS Share Extension for importing shared files and folders into the host app.
+- `MyConverterCore`: Shared macOS/iOS core framework (FFmpeg runtime, bridge, encoding, parsing, staging, output path allocation, batch planner, concurrency/caching, platform services).
+- `MyConverterCoreTests`: Unit test suite for `MyConverterCore` built with Swift Testing.
+
+## Project Structure
 
 ```text
-MyConverter/
+.
 ├── MyConverter/
-│   ├── App/          # 앱 진입점 및 루트 뷰 (macOS)
-│   ├── ViewModels/   # @Observable 기반 ContentViewModel, SecurityScopeManager, SourceSettingsStore
-│   ├── Engines/      # Video/Image 변환 엔진, FFmpegArgumentBuilder, 배치 지원
-│   ├── Models/       # Video/Audio/Image 포맷 카탈로그·옵션·설정 모델
-│   └── Views/        # About, Converter, FileList, Shared UI 컴포넌트
-├── MyConverterCore/
-│   ├── FFmpeg/       # FFmpeg 런타임·브리지·인코딩·파싱·스테이징
-│   ├── Files/        # 출력 경로 할당·파일 작업·보안 범위 유틸리티
-│   ├── Batch/        # 배치 변환 타입·소스 선택 플래너
-│   ├── Concurrency/  # LRU 캐시·In-Flight 중복 제거·프로세스 러너
-│   └── Platform/     # 플랫폼 서비스·출력 코디네이터·썸네일·사인포스트
-├── MyConverteriOS/
-│   ├── App/          # iOS/iPadOS 진입점·루트 뷰·레이아웃 지원
-│   ├── Views/        # About, Converter, FileList 뷰
-│   └── PhotoLibrary/ # PhotosUI 피커 및 임시 임포트 지원
-└── Scripts/          # macOS 번들 ffmpeg 임베드 스크립트
+│   ├── MyConverter.xcodeproj     # macOS · iOS/iPadOS · ShareExtension · Core · Tests project
+│   ├── MyConverter/              # macOS app & shared app layer
+│   │   ├── App/                  # macOS entry point, root view, menu commands
+│   │   ├── ViewModels/           # @Observable ContentViewModel, StudioAgent, StudioWorkspaceModel, StudioNativeEngines
+│   │   ├── Engines/              # Video/Image engines, iOS AVAssetWriter pipelines, SmartPresetAssistant
+│   │   ├── Models/               # Video/Audio/Image format catalogs, codec options, settings models
+│   │   ├── Intents/              # Siri & Shortcuts App Intents, App Shortcuts, Spotlight entity indexing
+│   │   └── Views/                # About, Converter, FileList, Shared, Studio (Liquid Glass UI)
+│   ├── MyConverterCore/          # Shared macOS & iOS core framework
+│   │   ├── FFmpeg/               # FFmpeg runtime, bridge, encoding, parsing, staging
+│   │   ├── Files/                # Output path allocation, file utilities, security-scoped access
+│   │   ├── Batch/                # Batch conversion types & source selection planner
+│   │   ├── Concurrency/          # LRU cache, in-flight deduplication, process runner
+│   │   └── Platform/             # Platform services, output coordinators, thumbnails, signposts
+│   ├── MyConverteriOS/           # iPhone & iPad specific layer
+│   │   ├── App/                  # iOS/iPadOS entry point, root views, layout helpers
+│   │   ├── Views/                # About, Converter, FileList views
+│   │   └── PhotoLibrary/         # PhotosUI picker & temporary import support
+│   ├── MyConverterShareExtension/# iOS/iPadOS Share Extension
+│   ├── SiriAISkills/             # App Skills bundle (Skills.skillsbundle)
+│   └── Scripts/                  # macOS ffmpeg embedding & GPL guard script
+├── MyConverterCoreTests/         # Core unit tests (encoding, size estimation, parsing, concurrency, etc.)
+├── Tools/ffmpeg/                 # LGPL + BSD static FFmpeg build script & macOS binary
+└── PRIVACY.md                    # Privacy Policy
 ```
 
-## 인코딩 및 품질 정책 (LGPL 중심)
+## Encoding & Quality Policy (LGPL-Focused)
 
-- **Auto 모드 기본 동작**: 컨테이너·코덱이 호환되고 리사이즈/필터 재인코딩이 필요 없을 때는 무손실 스트림 복사(`-c copy`) 또는 무손실 패스스루를 우선 적용합니다.
-- **비디오**: VideoToolbox 하드웨어 인코더(`h264_videotoolbox`, `hevc_videotoolbox`, ProRes 등)와 LGPL 호환 소프트웨어 인코더를 사용하며, 10-bit SDR/HDR 보존 및 비지원 코덱 대상 HDR→SDR 톤매핑(`zscale` 폴백 포함)을 지원합니다. `libx264` 등 GPL 전용 인코더는 기본 경로에서 제외합니다.
-- **오디오**: 무손실 PCM 비트 심도(32-bit float 헤드룸 포함) 보존과 커버 아트 매핑을 지원합니다.
-- **이미지**: `ImageIO`와 `ffmpeg`를 조합해 애니메이션 GIF/WebP/APNG 및 무손실 패스스루를 지원합니다.
+- **Auto Mode Defaults**: Prefers lossless stream copy (`-c copy`) or lossless passthrough whenever container/codec compatibility allows and no resize or filter re-encoding is required.
+- **Video**: Uses VideoToolbox hardware encoders (`h264_videotoolbox`, `hevc_videotoolbox`, ProRes, etc.) alongside LGPL/BSD-compatible software encoders (`libvpx`, `libsvtav1`, etc.), preserving 10-bit SDR/HDR where supported and applying HDR-to-SDR tone mapping (with `zscale` fallback) for non-HDR targets. GPL-only encoders such as `libx264` are excluded from the default path.
+- **Audio**: Preserves lossless PCM bit depth (including 32-bit float headroom) and cover art mapping.
+- **Image**: Combines `ImageIO` and `ffmpeg` for animated GIF/WebP/APNG, alpha channel and Display P3 fidelity, and lossless passthrough.
 
-## 번들 ffmpeg 포함하기 (macOS)
+## Bundling `ffmpeg` (macOS)
 
-1. `Tools/ffmpeg/build_ffmpeg_lgpl.sh`로 LGPL 기반 `ffmpeg` 바이너리를 빌드하거나 준비해 `Tools/ffmpeg/ffmpeg`에 배치합니다.
-2. 실행 권한을 부여합니다 (`chmod +x Tools/ffmpeg/ffmpeg`).
-3. Xcode 빌드 시 `Embed ffmpeg` Build Phase(`MyConverter/Scripts/EmbedFFmpegInApp.sh`)가 바이너리를 `MyConverter.app/Contents/Resources/ffmpeg`로 복사합니다.
-4. 앱은 번들 경로(`Contents/Resources/ffmpeg`, `Contents/Resources/bin/ffmpeg`, `Contents/MacOS/ffmpeg`)를 우선 탐색하고, 없을 때만 시스템 PATH의 `ffmpeg`를 사용합니다.
+The macOS app embeds an `arm64` `ffmpeg 9.1` binary built with a strict LGPL + permissive BSD static profile. See [`Tools/ffmpeg/README.md`](Tools/ffmpeg/README.md) for full build details and static library verification.
 
-## iOS FFmpeg 브리지
+1. Build `Tools/ffmpeg/ffmpeg` using `Tools/ffmpeg/build_ffmpeg_lgpl.sh` (or place a compatible LGPL binary there).
+2. Ensure execute permission is set (`chmod +x Tools/ffmpeg/ffmpeg`).
+3. During Xcode builds, the `Embed ffmpeg` Build Phase (`MyConverter/Scripts/EmbedFFmpegInApp.sh`) verifies the binary is not GPL-enabled and copies it to `MyConverter.app/Contents/Resources/ffmpeg`.
+4. At runtime, the app searches bundle locations (`Contents/Resources/ffmpeg`, `Contents/Resources/bin/ffmpeg`, `Contents/MacOS/ffmpeg`) first, falling back to `ffmpeg` on `PATH` only if no bundled binary is found.
 
-iOS/iPadOS 타깃은 외부 프로세스를 실행하지 않고 `FFmpeg-iOS` Swift Package가 제공하는 `FFmpegSupport` 브리지를 통해 프로세스 내부에서 `FFmpeg_main`을 호출합니다.
+## Building & Testing
 
-- 패키지 해상도: `xcodebuild -resolvePackageDependencies -project MyConverter/MyConverter.xcodeproj -scheme MyConverteriPad`
-- iPhone 빌드: `xcodebuild -project MyConverter/MyConverter.xcodeproj -scheme MyConverteriPad -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4' build`
-- iPad 빌드: `xcodebuild -project MyConverter/MyConverter.xcodeproj -scheme MyConverteriPad -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5),OS=26.4' build`
+### Resolve Swift Package Dependencies
+```sh
+xcodebuild -resolvePackageDependencies \
+  -project MyConverter/MyConverter.xcodeproj \
+  -scheme MyConverteriPad
+```
 
-## 라이선스 주의
+### Build for macOS
+```sh
+xcodebuild -project MyConverter/MyConverter.xcodeproj \
+  -scheme MyConverter \
+  -destination 'platform=macOS' build
+```
 
-1. 상용·공개 배포 전 실제 `ffmpeg` 빌드 옵션(`--enable-gpl` 비활성화 여부)과 라이선스 고지 문서를 확인하세요.
-2. iOS 타깃은 [`FFmpeg-iOS`](https://github.com/kewlbear/FFmpeg-iOS.git)와 [`FFmpeg-iOS-Support`](https://github.com/kewlbear/FFmpeg-iOS-Support.git)(LGPL 계열)에 의존하므로 배포 시 라이선스 고지 및 소스 제공 요건을 준수해야 합니다.
+### Build for iPhone & iPad (In-Process iOS FFmpeg Bridge)
+On iOS and iPadOS, MyConverter does not spawn external processes; instead it invokes `FFmpeg_main` in-process through the `FFmpegSupport` bridge provided by the `FFmpeg-iOS` Swift Package.
+
+```sh
+# iPhone Simulator
+xcodebuild -project MyConverter/MyConverter.xcodeproj \
+  -scheme MyConverteriPad \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4' build
+
+# iPad Simulator
+xcodebuild -project MyConverter/MyConverter.xcodeproj \
+  -scheme MyConverteriPad \
+  -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5),OS=26.4' build
+```
+
+### Run Core Unit Tests
+```sh
+xcodebuild test \
+  -project MyConverter/MyConverter.xcodeproj \
+  -scheme MyConverterCore \
+  -destination 'platform=macOS'
+```
+
+## Privacy & Licensing
+
+- **Privacy Policy**: MyConverter does not collect personal data or upload files to external servers—all media conversion and on-device AI processing occur locally. See [`PRIVACY.md`](PRIVACY.md) for details.
+- **FFmpeg (macOS)**: The bundled binary targets an LGPL v2.1+ profile statically linking `libmp3lame` (LGPL v2+), `libogg`, `libvorbis`, `libopus`, `libwebp`, `libvpx`, `dav1d`, `SVT-AV1` (BSD 2/3-Clause), and `zimg` (WTFPL). Verify actual build flags (`--enable-gpl` disabled) and license notices before public or commercial distribution.
+- **FFmpeg-iOS (iOS/iPadOS)**: Depends on [`FFmpeg-iOS`](https://github.com/kewlbear/FFmpeg-iOS.git) and [`FFmpeg-iOS-Support`](https://github.com/kewlbear/FFmpeg-iOS-Support.git) (LGPL v2.1+). Ensure compliance with LGPL attribution and source-availability requirements when distributing.
