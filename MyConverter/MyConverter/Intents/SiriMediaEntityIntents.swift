@@ -210,7 +210,7 @@ struct OpenStudioTabIntent: AppIntent {
     static let description = IntentDescription(
         "Opens MyConverter directly to the Studio workspace where you can drop any media and run natural-language AI tasks.",
         categoryName: "Navigation",
-        searchKeywords: ["open", "studio", "ai", "workspace", "siri", "natural language", "myconverter"]
+        searchKeywords: ["open", "studio", "ai", "workspace", "natural language", "myconverter"]
     )
     static let openAppWhenRun: Bool = true
 

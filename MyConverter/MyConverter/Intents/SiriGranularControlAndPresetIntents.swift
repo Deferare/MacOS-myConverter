@@ -682,9 +682,9 @@ struct ConfigureAudioSettingsIntent: AppIntent {
 struct ApplyConversionPresetToQueueIntent: AppIntent {
     static let title: LocalizedStringResource = "Apply Conversion Preset"
     static let description = IntentDescription(
-        "Applies a curated one-tap conversion preset (such as Discord Compact, YouTube 1080p, Apple HEVC, Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless Audio) to the open MyConverter window and optionally starts converting.",
+        "Applies a curated one-tap conversion preset (such as Discord Compact, YouTube 1080p, HEVC (H.265), Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless Audio) to the open MyConverter window and optionally starts converting.",
         categoryName: "In-App Control",
-        searchKeywords: ["preset", "discord", "youtube", "apple", "hevc", "gif", "web", "webp", "podcast", "lossless", "optimize"]
+        searchKeywords: ["preset", "discord", "youtube", "hevc", "gif", "web", "webp", "podcast", "lossless", "optimize"]
     )
     static let openAppWhenRun: Bool = false
 

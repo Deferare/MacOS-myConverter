@@ -32,7 +32,7 @@ nonisolated enum RemuxContainerChoice: String, AppEnum, Sendable {
 struct ConvertCurrentQueueAndExportIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Convert Current Queue & Export"
     static let description = IntentDescription(
-        "Converts the media files currently loaded in the open MyConverter window using its current settings and returns the converted files directly so Siri or Shortcuts can send, share, or save them in another app.",
+        "Converts the media files currently loaded in the open MyConverter window using its current settings and returns the converted files directly so Shortcuts can send, share, or save them in another app.",
         categoryName: "In-App Control",
         searchKeywords: ["convert", "export", "share", "send", "current", "queue", "files", "myconverter"],
         resultValueName: "Converted Media Files"

@@ -805,7 +805,7 @@ struct DiagnoseCurrentIssuesIntent: AppIntent {
 struct RevealOutputFolderIntent: AppIntent {
     static let title: LocalizedStringResource = "Show Output Folder"
     static let description = IntentDescription(
-        "Reveals the converted files or selected output folder in Finder on macOS, or reports the output folder location on iPhone and iPad.",
+        "Reveals the converted files or selected output folder in Finder on desktop, or reports the output folder location on mobile devices.",
         categoryName: "In-App Control",
         searchKeywords: ["folder", "finder", "output", "where", "saved", "reveal", "open"],
         resultValueName: "Output Folder Path"
@@ -921,9 +921,9 @@ struct RevealOutputFolderIntent: AppIntent {
 struct AskMediaAssistantIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask MyConverter Assistant"
     static let description = IntentDescription(
-        "Uses on-device Apple Intelligence with live queue inspection tools to answer questions about your loaded files, codecs, HDR/alpha traits, estimated output sizes, and recommended settings.",
+        "Uses on-device AI with live queue inspection tools to answer questions about your loaded files, codecs, HDR/alpha traits, estimated output sizes, and recommended settings.",
         categoryName: "Media Info",
-        searchKeywords: ["ask", "assistant", "ai", "apple intelligence", "codec", "hdr", "size", "recommend", "advice"],
+        searchKeywords: ["ask", "assistant", "ai", "codec", "hdr", "size", "recommend", "advice"],
         resultValueName: "Assistant Answer"
     )
     static let openAppWhenRun: Bool = false

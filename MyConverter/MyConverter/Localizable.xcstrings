@@ -2098,16 +2098,10 @@
     "applause" : {
 
     },
-    "apple" : {
-
-    },
     "Apple Devices (HEVC GPU)" : {
 
     },
     "Apple Devices (HEVC)" : {
-
-    },
-    "apple intelligence" : {
 
     },
     "Apple Intelligence" : {
@@ -2191,10 +2185,10 @@
     "Applied tilt-shift miniature depth-of-field effect to %lld photo(s)." : {
 
     },
-    "Applies a curated one-tap conversion preset (such as Discord Compact, YouTube 1080p, Apple HEVC, Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless Audio) to the open MyConverter window and optionally starts converting." : {
+    "Applies a curated one-tap conversion preset (such as Discord Compact, YouTube 1080p, HEVC (H.265), Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless Audio) to the open MyConverter window and optionally starts converting." : {
 
     },
-    "Applies a curated real-world conversion preset (Discord Compact, YouTube 1080p, Apple HEVC, Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless FLAC) directly to one or more files and returns the converted files." : {
+    "Applies a curated real-world conversion preset (Discord Compact, YouTube 1080p, HEVC (H.265), Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless FLAC) directly to one or more files and returns the converted files." : {
 
     },
     "Applies a natural-language conversion instruction to the video, image, or audio files currently loaded in the open MyConverter window and starts converting them unless the user only asked to adjust settings." : {
@@ -2269,7 +2263,7 @@
     "Ask Studio anything, or drop files above…" : {
 
     },
-    "Asks MyConverter Studio's on-device Apple Intelligence assistant any question or runs a file-free creation task (QR codes, poster cards, bar charts, voiceovers, or Markdown/PDF documents)." : {
+    "Asks MyConverter Studio's on-device AI assistant any question or runs a file-free creation task (QR codes, poster cards, bar charts, voiceovers, or Markdown/PDF documents)." : {
 
     },
     "aspect ratio" : {
@@ -2308,7 +2302,7 @@
     "Attach one or more files to get Studio workflow suggestions." : {
 
     },
-    "Attaches one or more files directly into the MyConverter Studio tab and optionally runs a natural-language Apple Intelligence instruction immediately." : {
+    "Attaches one or more files directly into the MyConverter Studio tab and optionally runs a natural-language AI instruction immediately." : {
 
     },
     "audio" : {
@@ -4824,7 +4818,7 @@
     "Clustering similar photos with Vision FeaturePrint…" : {
 
     },
-    "Clusters near-duplicate or burst photos on-device using Apple Vision FeaturePrint visual similarity and returns the best keeper photo from each group." : {
+    "Clusters near-duplicate or burst photos on-device using Vision FeaturePrint visual similarity and returns the best keeper photo from each group." : {
 
     },
     "codec" : {
@@ -5141,7 +5135,7 @@
     "Computed SHA-256 checksums for %lld file(s)." : {
 
     },
-    "Computes exact statistics (sum, mean, median, min, max, duplicates, and group-by aggregations) on a CSV, TSV, or JSON file and summarizes key insights with Apple Intelligence." : {
+    "Computes exact statistics (sum, mean, median, min, max, duplicates, and group-by aggregations) on a CSV, TSV, or JSON file and summarizes key insights with on-device AI." : {
 
     },
     "Computing SHA-256 checksums…" : {
@@ -7136,7 +7130,7 @@
         }
       }
     },
-    "Converts the media files currently loaded in the open MyConverter window using its current settings and returns the converted files directly so Siri or Shortcuts can send, share, or save them in another app." : {
+    "Converts the media files currently loaded in the open MyConverter window using its current settings and returns the converted files directly so Shortcuts can send, share, or save them in another app." : {
 
     },
     "Copied" : {
@@ -7736,31 +7730,31 @@
         }
       }
     },
-    "Creates a crisp 1600x1000 radial visual mind map diagram PNG from any topic or attached PDF, recording, or note using on-device Apple Intelligence." : {
+    "Creates a crisp 1600x1000 radial visual mind map diagram PNG from any topic or attached PDF, recording, or note using on-device AI." : {
 
     },
-    "Creates a crisp 1600x1000 visual roadmap/timeline infographic PNG from any topic or attached PDF, note, or recording using on-device Apple Intelligence." : {
+    "Creates a crisp 1600x1000 visual roadmap/timeline infographic PNG from any topic or attached PDF, note, or recording using on-device AI." : {
 
     },
-    "Creates a crisp 1600x1000 visual side-by-side comparison table PNG comparing 2 to 4 options across key criteria from any topic or attached files using Apple Intelligence." : {
+    "Creates a crisp 1600x1000 visual side-by-side comparison table PNG comparing 2 to 4 options across key criteria from any topic or attached files using on-device AI." : {
 
     },
-    "Creates a printable A4 cut-out Q&A study flashcards PDF from any topic or attached PDF, lecture recording, or note using Apple Intelligence." : {
+    "Creates a printable A4 cut-out Q&A study flashcards PDF from any topic or attached PDF, lecture recording, or note using on-device AI." : {
 
     },
     "Creates a printable A4 landscape vector certificate or appreciation award PDF with recipient name, title, description, and issuer using MyConverter Studio." : {
 
     },
-    "Creates a printable A4 vector checklist PDF with checkboxes from any topic or by extracting action items from an attached recording, PDF, or note using Apple Intelligence." : {
+    "Creates a printable A4 vector checklist PDF with checkboxes from any topic or by extracting action items from an attached recording, PDF, or note using on-device AI." : {
 
     },
-    "Creates a set of 4:5 Instagram/LinkedIn carousel slide PNGs from any topic or attached PDF, note, or recording using on-device Apple Intelligence." : {
+    "Creates a set of 4:5 Instagram/LinkedIn carousel slide PNGs from any topic or attached PDF, note, or recording using on-device AI." : {
 
     },
-    "Creates a styled 16:9 widescreen presentation slide deck PDF from any topic or attached PDF, recording, or note using on-device Apple Intelligence." : {
+    "Creates a styled 16:9 widescreen presentation slide deck PDF from any topic or attached PDF, recording, or note using on-device AI." : {
 
     },
-    "Creates a styled editorial quote card PNG (1:1, 4:5, or 9:16) from a quote or by extracting the standout quote from an attached PDF, audio/video recording, or note using Apple Intelligence." : {
+    "Creates a styled editorial quote card PNG (1:1, 4:5, or 9:16) from a quote or by extracting the standout quote from an attached PDF, audio/video recording, or note using on-device AI." : {
 
     },
     "Creates an animated GIF from one or more video files with customizable resolution, frame rate, and playback speed, returning the generated GIF file(s) for sharing or saving." : {
@@ -7805,7 +7799,7 @@
     "Cropping video to aspect ratio on GPU…" : {
 
     },
-    "Crops one or more images to a target aspect ratio (1:1, 16:9, 9:16, 4:3, or 4:5) centered automatically around the main visual subject using Apple's on-device Vision saliency detection." : {
+    "Crops one or more images to a target aspect ratio (1:1, 16:9, 9:16, 4:3, or 4:5) centered automatically around the main visual subject using on-device Vision saliency detection." : {
 
     },
     "Crossfade Audio" : {
@@ -8239,10 +8233,10 @@
     "Detecting video scenes with Vision FeaturePrint…" : {
 
     },
-    "Detects and timestamps 300+ on-device sound events (speech, music, applause, laughter, instruments, nature, etc.) in an audio or video file using Apple SoundAnalysis." : {
+    "Detects and timestamps 300+ on-device sound events (speech, music, applause, laughter, instruments, nature, etc.) in an audio or video file using on-device SoundAnalysis." : {
 
     },
-    "Detects visual scene cuts or lecture slide transitions in a video on-device using Apple Vision FeaturePrint, returning timestamped chapter keyframes." : {
+    "Detects visual scene cuts or lecture slide transitions in a video on-device using Vision FeaturePrint, returning timestamped chapter keyframes." : {
 
     },
     "Developer" : {
@@ -10930,7 +10924,7 @@
     "Generated timestamped SRT subtitles on-device." : {
 
     },
-    "Generates a timestamped .srt subtitle file from any video or audio file on-device using Apple's SpeechAnalyzer framework." : {
+    "Generates a timestamped .srt subtitle file from any video or audio file on-device using the on-device SpeechAnalyzer framework." : {
 
     },
     "Generating App Icon & Favicon set…" : {
@@ -16932,22 +16926,22 @@
     "Reading attached text document…" : {
 
     },
-    "Reads a PDF, screenshot, audio/video recording, or text file on-device and speaks a crisp Apple Intelligence summary through Siri." : {
+    "Reads a PDF, screenshot, audio/video recording, or text file on-device and speaks a crisp AI summary aloud." : {
 
     },
-    "Reads a poster photo, flight/ticket PDF, screenshot, or audio clip on-device and creates an import-ready Apple Calendar (.ics) invite using Apple Intelligence." : {
+    "Reads a poster photo, flight/ticket PDF, screenshot, or audio clip on-device and creates an import-ready Calendar (.ics) invite using on-device AI." : {
 
     },
-    "Reads a table from one or more photos, screenshots, or scanned PDFs using Apple Vision spatial OCR and saves it as a structured CSV spreadsheet." : {
+    "Reads a table from one or more photos, screenshots, or scanned PDFs using Vision spatial OCR and saves it as a structured CSV spreadsheet." : {
 
     },
-    "Reads and extracts visible text (OCR with automatic language detection) from an image, screenshot, or a frame of a video file using Apple's on-device Vision framework." : {
+    "Reads and extracts visible text (OCR with automatic language detection) from an image, screenshot, or a frame of a video file using the on-device Vision framework." : {
 
     },
-    "Reads one or more receipt photos or invoice PDFs on-device using Vision OCR and Apple Intelligence, exporting a structured expense CSV spreadsheet." : {
+    "Reads one or more receipt photos or invoice PDFs on-device using Vision OCR and on-device AI, exporting a structured expense CSV spreadsheet." : {
 
     },
-    "Reads the current clipboard (copied file, screenshot/image, or text/URL) and executes any natural-language Apple Intelligence workflow in MyConverter Studio." : {
+    "Reads the current clipboard (copied file, screenshot/image, or text/URL) and executes any natural-language AI workflow in MyConverter Studio." : {
 
     },
     "Ready" : {
@@ -17882,7 +17876,7 @@
     "Returns the list of media files currently loaded in the open MyConverter window, optionally filtered by media type (Video, Image, or Audio)." : {
 
     },
-    "Returns the most recently generated files and Apple Intelligence summary from the active MyConverter Studio workspace." : {
+    "Returns the most recently generated files and AI summary from the active MyConverter Studio workspace." : {
 
     },
     "Returns the recently converted output files from the open MyConverter window so they can be shared, saved, or passed to another app." : {
@@ -17968,7 +17962,7 @@
         }
       }
     },
-    "Reveals the converted files or selected output folder in Finder on macOS, or reports the output folder location on iPhone and iPad." : {
+    "Reveals the converted files or selected output folder in Finder on desktop, or reports the output folder location on mobile devices." : {
 
     },
     "Reverse PDF" : {
@@ -18120,19 +18114,19 @@
     "Running your request in MyConverter Studio now." : {
 
     },
-    "Runs a natural-language Apple Intelligence instruction directly on the files currently attached in the open MyConverter Studio workspace." : {
+    "Runs a natural-language AI instruction directly on the files currently attached in the open MyConverter Studio workspace." : {
 
     },
     "Runs a pinned natural-language workflow recipe saved in MyConverter Studio on the provided files." : {
 
     },
-    "Runs any natural-language Apple Intelligence workflow directly on a file currently open or generated in MyConverter Studio (supports Siri Onscreen Awareness)." : {
+    "Runs any natural-language AI workflow directly on a file currently open or generated in MyConverter Studio (supports Onscreen Awareness)." : {
 
     },
-    "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device Apple Intelligence autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, custom FFmpeg pipelines, QR codes, ZIP archiving, and AI summaries/translations)." : {
+    "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device AI autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, custom FFmpeg pipelines, QR codes, ZIP archiving, and AI summaries/translations)." : {
 
     },
-    "Runs on-device Apple Vision OCR on a scanned PDF and embeds an invisible searchable & selectable text layer on every page." : {
+    "Runs on-device Vision OCR on a scanned PDF and embeds an invisible searchable & selectable text layer on every page." : {
 
     },
     "sample rate" : {
@@ -18196,7 +18190,7 @@
         }
       }
     },
-    "Samples multiple frames across a video and uses Apple's on-device Vision Image Aesthetics scoring to automatically select and export the sharpest, best-composed thumbnail." : {
+    "Samples multiple frames across a video and uses on-device Vision Image Aesthetics scoring to automatically select and export the sharpest, best-composed thumbnail." : {
 
     },
     "save" : {
@@ -18339,7 +18333,7 @@
     "Scanning QR & barcodes with Vision…" : {
 
     },
-    "Scans a business card photo or contact screenshot on-device using Vision OCR and Apple Intelligence, returning an import-ready Apple Contacts (.vcf) card." : {
+    "Scans a business card photo or contact screenshot on-device using Vision OCR and on-device AI, returning an import-ready Contacts (.vcf) card." : {
 
     },
     "scene detection" : {
@@ -18348,7 +18342,7 @@
     "schedule" : {
 
     },
-    "Scores a batch of photos on-device using Apple Vision Image Aesthetics and Face Capture Quality, returning the top-ranked shots and score breakdown." : {
+    "Scores a batch of photos on-device using Vision Image Aesthetics and Face Capture Quality, returning the top-ranked shots and score breakdown." : {
 
     },
     "Scores video frames on-device using Vision Image Aesthetics to find the sharpest visual moment and exports a trimmed highlight MP4 clip." : {
@@ -19451,9 +19445,6 @@
 
     },
     "Similar Photos Clustered" : {
-
-    },
-    "siri" : {
 
     },
     "Siri: %@" : {
@@ -21966,10 +21957,10 @@
     "Transcribed audio on-device using Apple SpeechAnalyzer." : {
 
     },
-    "Transcribes an audio/video recording or reads a document on-device and uses Apple Intelligence to produce structured meeting notes with key decisions and action items." : {
+    "Transcribes an audio/video recording or reads a document on-device and uses on-device AI to produce structured meeting notes with key decisions and action items." : {
 
     },
-    "Transcribes spoken audio from any audio or video file into text completely on-device using Apple's iOS 26 / macOS 26 SpeechAnalyzer and SpeechTranscriber framework." : {
+    "Transcribes spoken audio from any audio or video file into text completely on-device using the on-device SpeechAnalyzer and SpeechTranscriber framework." : {
 
     },
     "Transcribing speech on-device…" : {
@@ -22008,7 +21999,7 @@
     "Translate this naturally into Korean" : {
 
     },
-    "Translates any PDF, screenshot, audio/video recording, or text file into a target language using on-device Vision, SpeechAnalyzer, and Apple Intelligence, optionally saving as a PDF." : {
+    "Translates any PDF, screenshot, audio/video recording, or text file into a target language using on-device Vision, SpeechAnalyzer, and on-device AI, optionally saving as a PDF." : {
 
     },
     "transparent" : {
@@ -22135,7 +22126,7 @@
     "Turn this PDF into a 5-slide 16:9 presentation deck" : {
 
     },
-    "Turns a PDF, lecture recording, whiteboard photo, or note into a structured Apple Intelligence study guide with key concepts and review Q&A flashcards." : {
+    "Turns a PDF, lecture recording, whiteboard photo, or note into a structured AI study guide with key concepts and review Q&A flashcards." : {
 
     },
     "Two or more video clips to join sequentially in order." : {
@@ -22383,13 +22374,13 @@
     "Use this output as the next Studio input" : {
 
     },
-    "Uses Apple's on-device Vision framework to isolate the foreground subject and remove the background from one or more photos, returning transparent PNG files." : {
+    "Uses on-device AI to suggest the most useful MyConverter Studio workflows for the provided files." : {
 
     },
-    "Uses on-device Apple Intelligence to suggest the most useful MyConverter Studio workflows for the provided files." : {
+    "Uses on-device AI with live queue inspection tools to answer questions about your loaded files, codecs, HDR/alpha traits, estimated output sizes, and recommended settings." : {
 
     },
-    "Uses on-device Apple Intelligence with live queue inspection tools to answer questions about your loaded files, codecs, HDR/alpha traits, estimated output sizes, and recommended settings." : {
+    "Uses the on-device Vision framework to isolate the foreground subject and remove the background from one or more photos, returning transparent PNG files." : {
 
     },
     "vcard" : {

@@ -44,7 +44,7 @@ nonisolated enum SmartCropAspectRatioChoice: String, AppEnum, Sendable {
 struct RemoveImageBackgroundIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Remove Image Background"
     static let description = IntentDescription(
-        "Uses Apple's on-device Vision framework to isolate the foreground subject and remove the background from one or more photos, returning transparent PNG files.",
+        "Uses the on-device Vision framework to isolate the foreground subject and remove the background from one or more photos, returning transparent PNG files.",
         categoryName: "Image",
         searchKeywords: ["remove background", "cutout", "transparent", "png", "subject", "isolate", "sticker", "누끼", "배경 제거"],
         resultValueName: "Transparent PNG Files"
@@ -148,7 +148,7 @@ extension RemoveImageBackgroundIntent: CancellableIntent {}
 struct ExtractTextFromMediaIntent: AppIntent {
     static let title: LocalizedStringResource = "Extract Text from Media"
     static let description = IntentDescription(
-        "Reads and extracts visible text (OCR with automatic language detection) from an image, screenshot, or a frame of a video file using Apple's on-device Vision framework.",
+        "Reads and extracts visible text (OCR with automatic language detection) from an image, screenshot, or a frame of a video file using the on-device Vision framework.",
         categoryName: "Media Info",
         searchKeywords: ["ocr", "text", "read", "extract", "screenshot", "image", "video", "글자", "텍스트 추출"],
         resultValueName: "Extracted Text"
@@ -257,7 +257,7 @@ struct ExtractTextFromMediaIntent: AppIntent {
 struct ExtractBestVideoThumbnailIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Pick Best Video Thumbnail"
     static let description = IntentDescription(
-        "Samples multiple frames across a video and uses Apple's on-device Vision Image Aesthetics scoring to automatically select and export the sharpest, best-composed thumbnail.",
+        "Samples multiple frames across a video and uses on-device Vision Image Aesthetics scoring to automatically select and export the sharpest, best-composed thumbnail.",
         categoryName: "Video",
         searchKeywords: ["best thumbnail", "smart thumbnail", "cover", "frame", "aesthetics", "vision", "video", "썸네일"],
         resultValueName: "Best Thumbnail Image"
@@ -369,7 +369,7 @@ extension ExtractBestVideoThumbnailIntent: CancellableIntent {}
 struct SmartCropImageIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Smart Crop Images"
     static let description = IntentDescription(
-        "Crops one or more images to a target aspect ratio (1:1, 16:9, 9:16, 4:3, or 4:5) centered automatically around the main visual subject using Apple's on-device Vision saliency detection.",
+        "Crops one or more images to a target aspect ratio (1:1, 16:9, 9:16, 4:3, or 4:5) centered automatically around the main visual subject using on-device Vision saliency detection.",
         categoryName: "Image",
         searchKeywords: ["crop", "aspect ratio", "16:9", "9:16", "1:1", "square", "instagram", "youtube", "smart crop", "자르기"],
         resultValueName: "Cropped Image Files"

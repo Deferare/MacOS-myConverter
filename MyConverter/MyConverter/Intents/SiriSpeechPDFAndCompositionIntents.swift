@@ -53,7 +53,7 @@ nonisolated enum VideoPlaybackSpeedChoice: String, AppEnum, Sendable {
 struct TranscribeMediaIntent: AppIntent {
     static let title: LocalizedStringResource = "Transcribe Audio or Video"
     static let description = IntentDescription(
-        "Transcribes spoken audio from any audio or video file into text completely on-device using Apple's iOS 26 / macOS 26 SpeechAnalyzer and SpeechTranscriber framework.",
+        "Transcribes spoken audio from any audio or video file into text completely on-device using the on-device SpeechAnalyzer and SpeechTranscriber framework.",
         categoryName: "Audio",
         searchKeywords: ["transcribe", "speech", "text", "voice", "memo", "audio", "video", "captions", "받아쓰기", "음성 인식"],
         resultValueName: "Transcript Text"
@@ -119,7 +119,7 @@ struct TranscribeMediaIntent: AppIntent {
 struct GenerateVideoSubtitlesIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Generate SRT Subtitles"
     static let description = IntentDescription(
-        "Generates a timestamped .srt subtitle file from any video or audio file on-device using Apple's SpeechAnalyzer framework.",
+        "Generates a timestamped .srt subtitle file from any video or audio file on-device using the on-device SpeechAnalyzer framework.",
         categoryName: "Video",
         searchKeywords: ["subtitles", "captions", "srt", "transcript", "video", "audio", "자막"],
         resultValueName: "SRT Subtitle File"

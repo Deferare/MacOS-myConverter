@@ -17,13 +17,9 @@ import UIKit
 struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Run MyConverter Studio Task"
     static let description = IntentDescription(
-        "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device Apple Intelligence autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, custom FFmpeg pipelines, QR codes, ZIP archiving, and AI summaries/translations).",
+        "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device AI autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, custom FFmpeg pipelines, QR codes, ZIP archiving, and AI summaries/translations).",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "studio", "ai", "apple intelligence", "agent", "natural language", "siri",
-            "pdf", "summarize", "translate", "ocr", "transcribe", "subtitles", "blur faces",
-            "remove background", "reframe", "collage", "slideshow", "watermark", "qr", "zip", "ffmpeg"
-        ]
+        searchKeywords: ["studio", "ai", "agent", "natural language", "pdf", "summarize", "translate", "ocr", "transcribe", "subtitles", "blur faces", "remove background", "reframe", "collage", "slideshow", "watermark", "qr", "zip", "ffmpeg"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -201,9 +197,9 @@ extension RunStudioAgentIntent: LongRunningIntent {}
 struct RunStudioOnActiveWorkspaceIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Command in Open Studio"
     static let description = IntentDescription(
-        "Runs a natural-language Apple Intelligence instruction directly on the files currently attached in the open MyConverter Studio workspace.",
+        "Runs a natural-language AI instruction directly on the files currently attached in the open MyConverter Studio workspace.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "workspace", "siri", "run", "command", "current files", "apple intelligence"]
+        searchKeywords: ["studio", "workspace", "run", "command", "current files"]
     )
     static let openAppWhenRun: Bool = true
 
@@ -252,9 +248,9 @@ struct RunStudioOnActiveWorkspaceIntent: AppIntent {
 struct GetLatestStudioResultIntent: AppIntent {
     static let title: LocalizedStringResource = "Get Latest Studio Result"
     static let description = IntentDescription(
-        "Returns the most recently generated files and Apple Intelligence summary from the active MyConverter Studio workspace.",
+        "Returns the most recently generated files and AI summary from the active MyConverter Studio workspace.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "latest", "result", "output", "files", "summary", "siri"]
+        searchKeywords: ["studio", "latest", "result", "output", "files", "summary"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -318,9 +314,9 @@ struct GetLatestStudioResultIntent: AppIntent {
 struct AttachFilesToStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Files in MyConverter Studio"
     static let description = IntentDescription(
-        "Attaches one or more files directly into the MyConverter Studio tab and optionally runs a natural-language Apple Intelligence instruction immediately.",
+        "Attaches one or more files directly into the MyConverter Studio tab and optionally runs a natural-language AI instruction immediately.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "open", "attach", "import", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "open", "attach", "import"]
     )
     static let openAppWhenRun: Bool = true
 
@@ -403,9 +399,9 @@ struct AttachFilesToStudioIntent: AppIntent {
 struct SuggestStudioWorkflowsIntent: AppIntent {
     static let title: LocalizedStringResource = "Suggest Studio Workflows for Files"
     static let description = IntentDescription(
-        "Uses on-device Apple Intelligence to suggest the most useful MyConverter Studio workflows for the provided files.",
+        "Uses on-device AI to suggest the most useful MyConverter Studio workflows for the provided files.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "suggest", "recommend", "ideas", "apple intelligence", "siri"]
+        searchKeywords: ["studio", "suggest", "recommend", "ideas"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -472,7 +468,7 @@ struct ClearStudioWorkspaceIntent: AppIntent {
     static let description = IntentDescription(
         "Clears all attached files, prompt text, and results in the active MyConverter Studio workspace.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "clear", "reset", "empty", "workspace", "siri"]
+        searchKeywords: ["studio", "clear", "reset", "empty", "workspace"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -502,9 +498,9 @@ struct ClearStudioWorkspaceIntent: AppIntent {
 struct SpeakStudioSummaryIntent: AppIntent {
     static let title: LocalizedStringResource = "Summarize File with Studio Voice"
     static let description = IntentDescription(
-        "Reads a PDF, screenshot, audio/video recording, or text file on-device and speaks a crisp Apple Intelligence summary through Siri.",
+        "Reads a PDF, screenshot, audio/video recording, or text file on-device and speaks a crisp AI summary aloud.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "summarize", "read aloud", "siri", "voice", "pdf", "audio", "apple intelligence"]
+        searchKeywords: ["studio", "summarize", "read aloud", "voice", "pdf", "audio"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -645,7 +641,7 @@ struct RunSavedStudioRecipeIntent: AppIntent, ProgressReportingIntent {
     static let description = IntentDescription(
         "Runs a pinned natural-language workflow recipe saved in MyConverter Studio on the provided files.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "recipe", "saved", "pinned", "favorite", "workflow", "siri"]
+        searchKeywords: ["studio", "recipe", "saved", "pinned", "favorite", "workflow"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -714,9 +710,9 @@ struct RunSavedStudioRecipeIntent: AppIntent, ProgressReportingIntent {
 struct AskStudioAssistantIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask MyConverter Studio"
     static let description = IntentDescription(
-        "Asks MyConverter Studio's on-device Apple Intelligence assistant any question or runs a file-free creation task (QR codes, poster cards, bar charts, voiceovers, or Markdown/PDF documents).",
+        "Asks MyConverter Studio's on-device AI assistant any question or runs a file-free creation task (QR codes, poster cards, bar charts, voiceovers, or Markdown/PDF documents).",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "ask", "assistant", "apple intelligence", "siri", "qr", "poster", "chart", "codec"]
+        searchKeywords: ["studio", "ask", "assistant", "qr", "poster", "chart", "codec"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -758,9 +754,9 @@ struct AskStudioAssistantIntent: AppIntent {
 struct RunStudioOnClipboardIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Run Studio on Clipboard"
     static let description = IntentDescription(
-        "Reads the current clipboard (copied file, screenshot/image, or text/URL) and executes any natural-language Apple Intelligence workflow in MyConverter Studio.",
+        "Reads the current clipboard (copied file, screenshot/image, or text/URL) and executes any natural-language AI workflow in MyConverter Studio.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "clipboard", "paste", "screenshot", "siri", "apple intelligence", "summarize", "qr"]
+        searchKeywords: ["studio", "clipboard", "paste", "screenshot", "summarize", "qr"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -863,9 +859,9 @@ struct RunStudioOnClipboardIntent: AppIntent, ProgressReportingIntent {
 struct TranslateFileWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Translate File with Studio"
     static let description = IntentDescription(
-        "Translates any PDF, screenshot, audio/video recording, or text file into a target language using on-device Vision, SpeechAnalyzer, and Apple Intelligence, optionally saving as a PDF.",
+        "Translates any PDF, screenshot, audio/video recording, or text file into a target language using on-device Vision, SpeechAnalyzer, and on-device AI, optionally saving as a PDF.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "translate", "pdf", "ocr", "audio", "subtitle", "korean", "english", "japanese", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "translate", "pdf", "ocr", "audio", "subtitle", "korean", "english", "japanese"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -940,9 +936,9 @@ struct TranslateFileWithStudioIntent: AppIntent, ProgressReportingIntent {
 struct CreateMeetingNotesWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Create Meeting Notes with Studio"
     static let description = IntentDescription(
-        "Transcribes an audio/video recording or reads a document on-device and uses Apple Intelligence to produce structured meeting notes with key decisions and action items.",
+        "Transcribes an audio/video recording or reads a document on-device and uses on-device AI to produce structured meeting notes with key decisions and action items.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "meeting notes", "minutes", "action items", "transcribe", "voice memo", "summary", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "meeting notes", "minutes", "action items", "transcribe", "voice memo", "summary"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1007,9 +1003,9 @@ struct CreateMeetingNotesWithStudioIntent: AppIntent, ProgressReportingIntent {
 struct CreateStudyGuideWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Create Study Guide with Studio"
     static let description = IntentDescription(
-        "Turns a PDF, lecture recording, whiteboard photo, or note into a structured Apple Intelligence study guide with key concepts and review Q&A flashcards.",
+        "Turns a PDF, lecture recording, whiteboard photo, or note into a structured AI study guide with key concepts and review Q&A flashcards.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "study guide", "quiz", "flashcards", "lecture", "pdf", "notes", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "study guide", "quiz", "flashcards", "lecture", "pdf", "notes"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1074,9 +1070,9 @@ struct CreateStudyGuideWithStudioIntent: AppIntent, ProgressReportingIntent {
 struct ExtractCalendarEventWithStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Extract Calendar Event with Studio"
     static let description = IntentDescription(
-        "Reads a poster photo, flight/ticket PDF, screenshot, or audio clip on-device and creates an import-ready Apple Calendar (.ics) invite using Apple Intelligence.",
+        "Reads a poster photo, flight/ticket PDF, screenshot, or audio clip on-device and creates an import-ready Calendar (.ics) invite using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "calendar", "ics", "event", "invite", "schedule", "poster", "ticket", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "calendar", "ics", "event", "invite", "schedule", "poster", "ticket"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1113,9 +1109,9 @@ struct ExtractCalendarEventWithStudioIntent: AppIntent {
 struct ScanBusinessCardToContactIntent: AppIntent {
     static let title: LocalizedStringResource = "Scan Business Card with Studio"
     static let description = IntentDescription(
-        "Scans a business card photo or contact screenshot on-device using Vision OCR and Apple Intelligence, returning an import-ready Apple Contacts (.vcf) card.",
+        "Scans a business card photo or contact screenshot on-device using Vision OCR and on-device AI, returning an import-ready Contacts (.vcf) card.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "business card", "contact", "vcard", "vcf", "scan", "ocr", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "business card", "contact", "vcard", "vcf", "scan", "ocr"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1149,9 +1145,9 @@ struct ScanBusinessCardToContactIntent: AppIntent {
 struct ScanReceiptToExpenseCSVIntent: AppIntent {
     static let title: LocalizedStringResource = "Scan Receipts to Expense CSV"
     static let description = IntentDescription(
-        "Reads one or more receipt photos or invoice PDFs on-device using Vision OCR and Apple Intelligence, exporting a structured expense CSV spreadsheet.",
+        "Reads one or more receipt photos or invoice PDFs on-device using Vision OCR and on-device AI, exporting a structured expense CSV spreadsheet.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "receipt", "invoice", "expense", "csv", "accounting", "ocr", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "receipt", "invoice", "expense", "csv", "accounting", "ocr"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1185,9 +1181,9 @@ struct ScanReceiptToExpenseCSVIntent: AppIntent {
 struct CreatePresentationDeckWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Create Slide Deck with Studio"
     static let description = IntentDescription(
-        "Creates a styled 16:9 widescreen presentation slide deck PDF from any topic or attached PDF, recording, or note using on-device Apple Intelligence.",
+        "Creates a styled 16:9 widescreen presentation slide deck PDF from any topic or attached PDF, recording, or note using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "slides", "presentation", "deck", "keynote", "powerpoint", "pdf", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "slides", "presentation", "deck", "keynote", "powerpoint", "pdf"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1252,7 +1248,7 @@ struct CreateSignatureFromPhotoIntent: AppIntent {
     static let description = IntentDescription(
         "Extracts a handwritten signature or ink sketch from a paper photo as a crisp, tightly cropped transparent PNG using MyConverter Studio.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "signature", "sign", "transparent", "png", "contract", "pdf", "siri"]
+        searchKeywords: ["studio", "signature", "sign", "transparent", "png", "contract", "pdf"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1294,7 +1290,7 @@ struct SignPDFWithStudioIntent: AppIntent {
     static let description = IntentDescription(
         "Stamps a handwritten signature image (automatically removing paper background if needed) onto a PDF document page using MyConverter Studio.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "sign", "signature", "pdf", "contract", "form", "stamp", "siri"]
+        searchKeywords: ["studio", "sign", "signature", "pdf", "contract", "form", "stamp"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1372,7 +1368,7 @@ struct BurnSubtitlesToVideoIntent: AppIntent {
     static let description = IntentDescription(
         "Burns synchronized SRT/VTT subtitles directly onto a video on GPU (automatically generating on-device speech subtitles first if no subtitle file is provided).",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "subtitles", "captions", "srt", "burn", "hardcode", "video", "speech", "siri"]
+        searchKeywords: ["studio", "subtitles", "captions", "srt", "burn", "hardcode", "video", "speech"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1443,9 +1439,9 @@ struct BurnSubtitlesToVideoIntent: AppIntent {
 struct CreateChecklistWithStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Checklist PDF with Studio"
     static let description = IntentDescription(
-        "Creates a printable A4 vector checklist PDF with checkboxes from any topic or by extracting action items from an attached recording, PDF, or note using Apple Intelligence.",
+        "Creates a printable A4 vector checklist PDF with checkboxes from any topic or by extracting action items from an attached recording, PDF, or note using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "checklist", "todo", "tasks", "packing list", "pdf", "action items", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "checklist", "todo", "tasks", "packing list", "pdf", "action items"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1493,9 +1489,9 @@ struct CreateChecklistWithStudioIntent: AppIntent {
 struct CreateFlashcardsWithStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Study Flashcards PDF with Studio"
     static let description = IntentDescription(
-        "Creates a printable A4 cut-out Q&A study flashcards PDF from any topic or attached PDF, lecture recording, or note using Apple Intelligence.",
+        "Creates a printable A4 cut-out Q&A study flashcards PDF from any topic or attached PDF, lecture recording, or note using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "flashcards", "study", "quiz", "vocabulary", "exam", "pdf", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "flashcards", "study", "quiz", "vocabulary", "exam", "pdf"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1545,7 +1541,7 @@ struct ExtractVideoHighlightWithStudioIntent: AppIntent {
     static let description = IntentDescription(
         "Scores video frames on-device using Vision Image Aesthetics to find the sharpest visual moment and exports a trimmed highlight MP4 clip.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "highlight", "clip", "best moment", "reels", "shorts", "video", "vision", "siri"]
+        searchKeywords: ["studio", "highlight", "clip", "best moment", "reels", "shorts", "video", "vision"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1592,9 +1588,9 @@ struct ExtractVideoHighlightWithStudioIntent: AppIntent {
 struct CreateSocialCarouselWithStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Social Carousel with Studio"
     static let description = IntentDescription(
-        "Creates a set of 4:5 Instagram/LinkedIn carousel slide PNGs from any topic or attached PDF, note, or recording using on-device Apple Intelligence.",
+        "Creates a set of 4:5 Instagram/LinkedIn carousel slide PNGs from any topic or attached PDF, note, or recording using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "carousel", "instagram", "linkedin", "card news", "slides", "social", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "carousel", "instagram", "linkedin", "card news", "slides", "social"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1644,7 +1640,7 @@ struct CreateCertificateWithStudioIntent: AppIntent {
     static let description = IntentDescription(
         "Creates a printable A4 landscape vector certificate or appreciation award PDF with recipient name, title, description, and issuer using MyConverter Studio.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "certificate", "award", "diploma", "completion", "pdf", "siri"]
+        searchKeywords: ["studio", "certificate", "award", "diploma", "completion", "pdf"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1711,9 +1707,9 @@ struct CreateCertificateWithStudioIntent: AppIntent {
 struct CreateTimelineWithStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Timeline Roadmap with Studio"
     static let description = IntentDescription(
-        "Creates a crisp 1600x1000 visual roadmap/timeline infographic PNG from any topic or attached PDF, note, or recording using on-device Apple Intelligence.",
+        "Creates a crisp 1600x1000 visual roadmap/timeline infographic PNG from any topic or attached PDF, note, or recording using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "timeline", "roadmap", "milestones", "schedule", "infographic", "png", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "timeline", "roadmap", "milestones", "schedule", "infographic", "png"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1761,9 +1757,9 @@ struct CreateTimelineWithStudioIntent: AppIntent {
 struct CreateComparisonMatrixWithStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Comparison Matrix with Studio"
     static let description = IntentDescription(
-        "Creates a crisp 1600x1000 visual side-by-side comparison table PNG comparing 2 to 4 options across key criteria from any topic or attached files using Apple Intelligence.",
+        "Creates a crisp 1600x1000 visual side-by-side comparison table PNG comparing 2 to 4 options across key criteria from any topic or attached files using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "comparison", "matrix", "table", "vs", "pros and cons", "infographic", "png", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "comparison", "matrix", "table", "vs", "pros and cons", "infographic", "png"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1810,9 +1806,9 @@ struct CreateComparisonMatrixWithStudioIntent: AppIntent {
 struct CreateQuoteCardWithStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Quote Card with Studio"
     static let description = IntentDescription(
-        "Creates a styled editorial quote card PNG (1:1, 4:5, or 9:16) from a quote or by extracting the standout quote from an attached PDF, audio/video recording, or note using Apple Intelligence.",
+        "Creates a styled editorial quote card PNG (1:1, 4:5, or 9:16) from a quote or by extracting the standout quote from an attached PDF, audio/video recording, or note using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "quote", "quote card", "instagram", "typography", "highlight", "png", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "quote", "quote card", "instagram", "typography", "highlight", "png"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1860,9 +1856,9 @@ struct CreateQuoteCardWithStudioIntent: AppIntent {
 struct CreateMindMapWithStudioIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Mind Map with Studio"
     static let description = IntentDescription(
-        "Creates a crisp 1600x1000 radial visual mind map diagram PNG from any topic or attached PDF, recording, or note using on-device Apple Intelligence.",
+        "Creates a crisp 1600x1000 radial visual mind map diagram PNG from any topic or attached PDF, recording, or note using on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "mind map", "diagram", "brainstorm", "concept map", "visual", "png", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "mind map", "diagram", "brainstorm", "concept map", "visual", "png"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -1962,9 +1958,9 @@ extension CreateSocialCarouselWithStudioIntent: LongRunningIntent {}
 struct AnalyzeDataWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Analyze CSV or JSON Data with Studio"
     static let description = IntentDescription(
-        "Computes exact statistics (sum, mean, median, min, max, duplicates, and group-by aggregations) on a CSV, TSV, or JSON file and summarizes key insights with Apple Intelligence.",
+        "Computes exact statistics (sum, mean, median, min, max, duplicates, and group-by aggregations) on a CSV, TSV, or JSON file and summarizes key insights with on-device AI.",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "csv", "json", "data", "analyze", "statistics", "chart", "sum", "average", "siri", "apple intelligence"]
+        searchKeywords: ["studio", "csv", "json", "data", "analyze", "statistics", "chart", "sum", "average"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2323,9 +2319,9 @@ enum StudioSpotlightFileIndexer {
 struct RunStudioOnFileEntityIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Run Studio on Active Studio File"
     static let description = IntentDescription(
-        "Runs any natural-language Apple Intelligence workflow directly on a file currently open or generated in MyConverter Studio (supports Siri Onscreen Awareness).",
+        "Runs any natural-language AI workflow directly on a file currently open or generated in MyConverter Studio (supports Onscreen Awareness).",
         categoryName: "Studio AI",
-        searchKeywords: ["studio", "onscreen", "this file", "siri", "apple intelligence", "summarize", "edit", "convert"]
+        searchKeywords: ["studio", "onscreen", "this file", "summarize", "edit", "convert"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2395,12 +2391,9 @@ extension RunStudioOnFileEntityIntent: LongRunningIntent {}
 struct PickBestPhotosWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Pick Best Photos with Studio"
     static let description = IntentDescription(
-        "Scores a batch of photos on-device using Apple Vision Image Aesthetics and Face Capture Quality, returning the top-ranked shots and score breakdown.",
+        "Scores a batch of photos on-device using Vision Image Aesthetics and Face Capture Quality, returning the top-ranked shots and score breakdown.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "best photo", "pick best", "aesthetics", "rank photos", "photo score", "select best shots",
-            "베스트 샷", "잘 나온 사진", "사진 선별", "미학 점수"
-        ]
+        searchKeywords: ["best photo", "pick best", "aesthetics", "rank photos", "photo score", "select best shots", "베스트 샷", "잘 나온 사진", "사진 선별", "미학 점수"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2467,10 +2460,7 @@ struct HighlightPDFKeywordsWithStudioIntent: AppIntent, ProgressReportingIntent 
     static let description = IntentDescription(
         "Searches a PDF document for one or more keywords and adds yellow PDF highlight annotations across every matching page.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "highlight pdf", "pdf keyword", "mark pdf", "annotate pdf",
-            "pdf 형광펜", "pdf 하이라이트", "키워드 표시"
-        ]
+        searchKeywords: ["highlight pdf", "pdf keyword", "mark pdf", "annotate pdf", "pdf 형광펜", "pdf 하이라이트", "키워드 표시"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2538,12 +2528,9 @@ extension HighlightPDFKeywordsWithStudioIntent: LongRunningIntent {}
 struct FindSimilarPhotosWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Find Similar Photos with Studio"
     static let description = IntentDescription(
-        "Clusters near-duplicate or burst photos on-device using Apple Vision FeaturePrint visual similarity and returns the best keeper photo from each group.",
+        "Clusters near-duplicate or burst photos on-device using Vision FeaturePrint visual similarity and returns the best keeper photo from each group.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "similar photos", "duplicate photos", "burst cleanup", "deduplicate photos", "vision feature print",
-            "비슷한 사진", "중복 사진", "연사 정리", "사진 정리"
-        ]
+        searchKeywords: ["similar photos", "duplicate photos", "burst cleanup", "deduplicate photos", "vision feature print", "비슷한 사진", "중복 사진", "연사 정리", "사진 정리"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2602,12 +2589,9 @@ extension FindSimilarPhotosWithStudioIntent: LongRunningIntent {}
 struct ClassifyAudioSoundsWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Classify Audio Sounds with Studio"
     static let description = IntentDescription(
-        "Detects and timestamps 300+ on-device sound events (speech, music, applause, laughter, instruments, nature, etc.) in an audio or video file using Apple SoundAnalysis.",
+        "Detects and timestamps 300+ on-device sound events (speech, music, applause, laughter, instruments, nature, etc.) in an audio or video file using on-device SoundAnalysis.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "sound analysis", "classify sounds", "detect sounds", "audio events", "applause", "music detection",
-            "소리 분석", "효과음 찾기", "음향 분류", "오디오 분석"
-        ]
+        searchKeywords: ["sound analysis", "classify sounds", "detect sounds", "audio events", "applause", "music detection", "소리 분석", "효과음 찾기", "음향 분류", "오디오 분석"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2656,12 +2640,9 @@ extension ClassifyAudioSoundsWithStudioIntent: LongRunningIntent {}
 struct DetectVideoScenesWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Detect Video Scenes with Studio"
     static let description = IntentDescription(
-        "Detects visual scene cuts or lecture slide transitions in a video on-device using Apple Vision FeaturePrint, returning timestamped chapter keyframes.",
+        "Detects visual scene cuts or lecture slide transitions in a video on-device using Vision FeaturePrint, returning timestamped chapter keyframes.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "video scenes", "scene detection", "slide transitions", "video chapters", "keyframes",
-            "장면 전환", "슬라이드 캡처", "영상 챕터", "장면 감지"
-        ]
+        searchKeywords: ["video scenes", "scene detection", "slide transitions", "video chapters", "keyframes", "장면 전환", "슬라이드 캡처", "영상 챕터", "장면 감지"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2726,12 +2707,9 @@ extension DetectVideoScenesWithStudioIntent: LongRunningIntent {}
 struct ExtractTableToCSVWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Extract Table to CSV with Studio"
     static let description = IntentDescription(
-        "Reads a table from one or more photos, screenshots, or scanned PDFs using Apple Vision spatial OCR and saves it as a structured CSV spreadsheet.",
+        "Reads a table from one or more photos, screenshots, or scanned PDFs using Vision spatial OCR and saves it as a structured CSV spreadsheet.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "extract table", "image to csv", "ocr table", "spreadsheet from photo", "table ocr",
-            "표 추출", "표 csv", "이미지 엑셀", "스캔 표"
-        ]
+        searchKeywords: ["extract table", "image to csv", "ocr table", "spreadsheet from photo", "table ocr", "표 추출", "표 csv", "이미지 엑셀", "스캔 표"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2785,12 +2763,9 @@ extension ExtractTableToCSVWithStudioIntent: LongRunningIntent {}
 struct MakeSearchablePDFWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Make Scanned PDF Searchable with Studio"
     static let description = IntentDescription(
-        "Runs on-device Apple Vision OCR on a scanned PDF and embeds an invisible searchable & selectable text layer on every page.",
+        "Runs on-device Vision OCR on a scanned PDF and embeds an invisible searchable & selectable text layer on every page.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "searchable pdf", "ocr pdf", "scanned pdf", "selectable text pdf", "vision ocr",
-            "검색 가능한 pdf", "스캔 pdf ocr", "텍스트 레이어"
-        ]
+        searchKeywords: ["searchable pdf", "ocr pdf", "scanned pdf", "selectable text pdf", "vision ocr", "검색 가능한 pdf", "스캔 pdf ocr", "텍스트 레이어"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2845,10 +2820,7 @@ struct UpscaleImagesWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let description = IntentDescription(
         "Upscales low-resolution photos and screenshots by 2x to 4x while reducing noise and sharpening details on-device with CoreImage.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "upscale", "super resolution", "denoise", "enhance image", "2x", "4x", "sharpen",
-            "업스케일", "화질 개선", "고화질", "노이즈 제거"
-        ]
+        searchKeywords: ["upscale", "super resolution", "denoise", "enhance image", "2x", "4x", "sharpen", "업스케일", "화질 개선", "고화질", "노이즈 제거"]
     )
     static let openAppWhenRun: Bool = false
 
@@ -2915,10 +2887,7 @@ struct RemoveVideoSilenceWithStudioIntent: AppIntent, ProgressReportingIntent {
     static let description = IntentDescription(
         "Automatically detects silent dead-air pauses in a video on-device and creates a tight jump-cut MP4 keeping active speech.",
         categoryName: "Studio AI",
-        searchKeywords: [
-            "jump cut", "remove silence", "dead air", "auto edit", "cut pauses",
-            "무음 제거", "점프컷", "말 없는 구간", "자동 컷편집"
-        ]
+        searchKeywords: ["jump cut", "remove silence", "dead air", "auto edit", "cut pauses", "무음 제거", "점프컷", "말 없는 구간", "자동 컷편집"]
     )
     static let openAppWhenRun: Bool = false
 

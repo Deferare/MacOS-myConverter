@@ -12,9 +12,9 @@ import UniformTypeIdentifiers
 struct ConvertFilesWithPresetIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Convert Files with Preset"
     static let description = IntentDescription(
-        "Applies a curated real-world conversion preset (Discord Compact, YouTube 1080p, Apple HEVC, Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless FLAC) directly to one or more files and returns the converted files.",
+        "Applies a curated real-world conversion preset (Discord Compact, YouTube 1080p, HEVC (H.265), Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless FLAC) directly to one or more files and returns the converted files.",
         categoryName: "Media Conversion",
-        searchKeywords: ["preset", "discord", "youtube", "apple", "hevc", "gif", "web", "webp", "podcast", "lossless", "convert"],
+        searchKeywords: ["preset", "discord", "youtube", "hevc", "gif", "web", "webp", "podcast", "lossless", "convert"],
         resultValueName: "Converted Media Files"
     )
     static let openAppWhenRun: Bool = false
