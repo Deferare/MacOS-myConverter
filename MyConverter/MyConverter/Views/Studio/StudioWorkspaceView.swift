@@ -15,6 +15,7 @@ import Translation
 #if os(macOS)
 import AppKit
 #elseif os(iOS)
+import Photos
 import PhotosUI
 import UIKit
 #endif
@@ -34,6 +35,7 @@ struct StudioWorkspaceView: View {
     @State private var containerSize: CGSize = .zero
     @State private var isDropTargeted = false
     @State private var copiedFeedback = false
+    @State private var savedToPhotosFeedback = false
     @State private var exportDocument: StudioExportFileDocument?
     @State private var exportDefaultFilename: String = "Output"
     @State private var exportContentType: UTType = .data
@@ -379,8 +381,9 @@ struct StudioWorkspaceView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
-            if model.shouldDisplaySuggestions {
-                suggestionPromptsList
+            let currentSuggestions = (!model.isRunning && model.errorMessage == nil) ? model.displayedSuggestions : []
+            if !currentSuggestions.isEmpty {
+                suggestionPromptsList(currentSuggestions)
                     .transition(
                         .asymmetric(
                             insertion: .opacity.combined(with: .move(edge: .top)),
@@ -1176,8 +1179,9 @@ struct StudioWorkspaceView: View {
 
     // MARK: - Contextual Natural-Language Prompt Suggestions (Pure Text, Single Column)
 
-    private var suggestionPromptsList: some View {
-        VStack(alignment: .leading, spacing: 2) {
+    private func suggestionPromptsList(_ suggestions: [StudioSuggestionItem]) -> some View {
+        let highlightTokens = model.resolvedHighlightTokens(for: model.activePromptQuery)
+        return VStack(alignment: .leading, spacing: 2) {
             if !model.pinnedPrompts.isEmpty && !model.isFilteringSuggestionsWhileTyping && model.latestResult == nil {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -1217,11 +1221,11 @@ struct StudioWorkspaceView: View {
                 }
             }
 
-            ForEach(Array(model.displayedSuggestions.enumerated()), id: \.element.id) { index, item in
+            ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, item in
                 StudioPromptSuggestionRow(
                     prompt: item.prompt,
                     siriHint: item.siriHint,
-                    highlightQuery: model.activePromptQuery,
+                    highlightTokens: highlightTokens,
                     isPinned: model.isPromptPinned(item.prompt),
                     accentTint: activeTint,
                     action: {
@@ -1244,13 +1248,13 @@ struct StudioWorkspaceView: View {
                     }
                 )
 
-                if index < model.displayedSuggestions.count - 1 {
+                if index < suggestions.count - 1 {
                     LiquidGlassHairlineDivider(leadingInset: 12)
                         .opacity(0.65)
                 }
             }
 
-            if !model.isFilteringSuggestionsWhileTyping && model.latestResult == nil && model.displayedSuggestions.count >= 3 {
+            if !model.isFilteringSuggestionsWhileTyping && model.latestResult == nil && suggestions.count >= 3 {
                 HStack {
                     Spacer(minLength: 4)
                     Button {
@@ -1722,9 +1726,11 @@ struct StudioWorkspaceView: View {
                             inputTotalBytes: sizeSavingsPercent != nil ? result.inputTotalBytes : nil,
                             sizeSavingsPercent: sizeSavingsPercent,
                             copiedFeedback: copiedFeedback,
+                            savedToPhotosFeedback: savedToPhotosFeedback,
                             isSpeakingText: speechController.isSpeaking,
                             onPreview: { previewURL = singleFile.url },
                             onExport: { prepareExport(for: singleFile) },
+                            onSaveToPhotos: { saveMediaToPhotoLibrary([singleFile.url]) },
                             onCopyImage: { copyImageToClipboard(singleFile.url) },
                             onCopyCGImage: { copyCGImageToClipboard($0) },
                             onCopyFileText: { copyFileTextToClipboard(singleFile.url) },
@@ -1930,6 +1936,15 @@ struct StudioWorkspaceView: View {
                                                     Label(quickBatchAction.title, systemImage: quickBatchAction.symbol)
                                                 }
                                             }
+                                            #if os(iOS)
+                                            if allOutputsAreImages {
+                                                Button {
+                                                    saveMediaToPhotoLibrary(result.outputFiles.map(\.url))
+                                                } label: {
+                                                    Label("Save All to Photos", systemImage: "photo.badge.arrow.down")
+                                                }
+                                            }
+                                            #endif
                                             if allOutputsAreImages && result.outputFiles.count >= 2 {
                                                 Button {
                                                     let urls = result.outputFiles.map(\.url)
@@ -1994,26 +2009,28 @@ struct StudioWorkspaceView: View {
                             .opacity(0.65)
 
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                ForEach(quickFollowUps, id: \.self) { nextPrompt in
-                                    StudioQuickFollowUpPill(
-                                        title: nextPrompt,
-                                        accentTint: cardAccent
-                                    ) {
-                                        #if os(iOS)
-                                        hapticRunCount += 1
-                                        #endif
-                                        let outputURLs = result.outputFiles.map(\.url)
-                                        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                                            if !outputURLs.isEmpty {
-                                                model.useOutputAsInput(outputURLs)
+                            GlassEffectContainer(spacing: 6) {
+                                HStack(spacing: 6) {
+                                    ForEach(quickFollowUps, id: \.self) { nextPrompt in
+                                        StudioQuickFollowUpPill(
+                                            title: nextPrompt,
+                                            accentTint: cardAccent
+                                        ) {
+                                            #if os(iOS)
+                                            hapticRunCount += 1
+                                            #endif
+                                            let outputURLs = result.outputFiles.map(\.url)
+                                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                if !outputURLs.isEmpty {
+                                                    model.useOutputAsInput(outputURLs)
+                                                }
+                                                model.runFollowUpPrompt(nextPrompt)
                                             }
-                                            model.runFollowUpPrompt(nextPrompt)
                                         }
                                     }
                                 }
+                                .padding(.vertical, 2)
                             }
-                            .padding(.vertical, 1)
                         }
                     }
                 }
@@ -2087,6 +2104,32 @@ struct StudioWorkspaceView: View {
             try? await Task.sleep(for: .seconds(1.5))
             copiedFeedback = false
         }
+    }
+
+    private func saveMediaToPhotoLibrary(_ urls: [URL]) {
+        #if os(iOS)
+        guard !urls.isEmpty else { return }
+        Task {
+            let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard status == .authorized || status == .limited else { return }
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    for url in urls {
+                        if ContentViewModelSupport.isVideoInputURL(url) {
+                            PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+                        } else if ContentViewModelSupport.isImageInputURL(url) {
+                            PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url)
+                        }
+                    }
+                }
+                savedToPhotosFeedback = true
+                try? await Task.sleep(for: .seconds(1.6))
+                savedToPhotosFeedback = false
+            } catch {
+                // Silently ignore photo library export cancellations
+            }
+        }
+        #endif
     }
 
     private func openOutputWithSystemApp(_ url: URL) {
@@ -2540,7 +2583,7 @@ private struct StudioMediaThumbnailView: View {
 private struct StudioPromptSuggestionRow: View {
     let prompt: String
     let siriHint: String
-    let highlightQuery: String
+    let highlightTokens: [String]
     let isPinned: Bool
     let accentTint: Color
     let action: () -> Void
@@ -2553,14 +2596,9 @@ private struct StudioPromptSuggestionRow: View {
 
     private var highlightedPrompt: AttributedString {
         var attributed = AttributedString(prompt)
-        let tokens = highlightQuery
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .split(whereSeparator: { $0.isWhitespace })
-            .map(String.init)
-            .filter { $0.count >= 2 }
-        guard !tokens.isEmpty else { return attributed }
+        guard !highlightTokens.isEmpty else { return attributed }
 
-        for token in tokens {
+        for token in highlightTokens {
             var searchStart = attributed.startIndex
             while searchStart < attributed.endIndex,
                   let range = attributed[searchStart..<attributed.endIndex].range(
@@ -3380,9 +3418,11 @@ private struct StudioSingleOutputHeroCard: View {
     let inputTotalBytes: Int64?
     let sizeSavingsPercent: Int?
     let copiedFeedback: Bool
+    let savedToPhotosFeedback: Bool
     let isSpeakingText: Bool
     let onPreview: () -> Void
     let onExport: () -> Void
+    let onSaveToPhotos: () -> Void
     let onCopyImage: () -> Void
     let onCopyCGImage: (CGImage) -> Void
     let onCopyFileText: () -> Void
@@ -3403,11 +3443,13 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var imageFrameCount: Int = 1
     @State private var imageHasAlpha: Bool = false
     @State private var alphaBackdropMode: Int = 0 // 0: checkerboard, 1: light, 2: dark
+    @State private var isImageZoomed = false
     @State private var isComparingBeforeAfter = false
     @State private var compareSplitFraction: CGFloat = 0.5
     @State private var inlineVideoPlayer: AVPlayer?
     @State private var isPlayingVideoInline = false
     @State private var isInlineVideoMuted = false
+    @State private var isInlineVideoLooping = false
     @State private var inlineVideoRate: Float = 1.0
     @State private var capturedFrameFeedback = false
     @State private var pdfPageCount: Int?
@@ -3453,6 +3495,8 @@ private struct StudioSingleOutputHeroCard: View {
             imageFrameCount = 1
             imageHasAlpha = false
             alphaBackdropMode = 0
+            isImageZoomed = false
+            isInlineVideoLooping = false
             pdfPageIndex = 0
             pdfRenderedPage = nil
             pdfHasSelectableText = false
@@ -3699,7 +3743,9 @@ private struct StudioSingleOutputHeroCard: View {
                             Image(decorative: heroThumbnail, scale: displayScale)
                                 .resizable()
                                 .scaledToFit()
+                                .scaleEffect(isImageZoomed ? 1.85 : 1.0)
                                 .padding(hasAlphaPotential ? 10 : 0)
+                                .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82), value: isImageZoomed)
                         } else {
                             Image(systemName: category.symbolName)
                                 .font(.system(size: 34, weight: .medium))
@@ -3709,7 +3755,14 @@ private struct StudioSingleOutputHeroCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .buttonStyle(.plain)
-                .help("Quick Look preview")
+                .simultaneousGesture(
+                    TapGesture(count: 2).onEnded {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
+                            isImageZoomed.toggle()
+                        }
+                    }
+                )
+                .help("Quick Look preview (double-click to zoom)")
             }
         }
         .frame(maxWidth: .infinity)
@@ -3738,6 +3791,27 @@ private struct StudioSingleOutputHeroCard: View {
         .overlay(alignment: .topTrailing) {
             GlassEffectContainer(spacing: 6) {
                 HStack(spacing: 6) {
+                    if !isComparingBeforeAfter && heroThumbnail != nil {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
+                                isImageZoomed.toggle()
+                            }
+                        } label: {
+                            Image(systemName: isImageZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(isImageZoomed ? Color.white : Color.primary)
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 28, height: 28)
+                                .background {
+                                    if isImageZoomed {
+                                        Circle().fill(category.accentColor)
+                                    }
+                                }
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(isImageZoomed ? "Reset zoom" : "Zoom in to inspect detail")
+                    }
                     if !isComparingBeforeAfter && imageHasAlpha && hasAlphaPotential {
                         Button {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
@@ -3856,6 +3930,23 @@ private struct StudioSingleOutputHeroCard: View {
                                 .help("Change playback speed")
 
                                 Button {
+                                    isInlineVideoLooping.toggle()
+                                } label: {
+                                    Image(systemName: "repeat")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(isInlineVideoLooping ? Color.white : Color.primary)
+                                        .frame(width: 28, height: 28)
+                                        .background {
+                                            if isInlineVideoLooping {
+                                                Circle().fill(category.accentColor)
+                                            }
+                                        }
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help(isInlineVideoLooping ? "Disable loop" : "Loop playback")
+
+                                Button {
                                     isInlineVideoMuted.toggle()
                                     player.isMuted = isInlineVideoMuted
                                 } label: {
@@ -3961,6 +4052,14 @@ private struct StudioSingleOutputHeroCard: View {
         .frame(maxWidth: .infinity)
         .frame(height: isCompact ? 194 : 232)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
+            guard isInlineVideoLooping,
+                  let player = inlineVideoPlayer,
+                  let endedItem = notification.object as? AVPlayerItem,
+                  endedItem === player.currentItem else { return }
+            player.seek(to: .zero)
+            player.playImmediately(atRate: inlineVideoRate)
+        }
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(
@@ -3989,10 +4088,16 @@ private struct StudioSingleOutputHeroCard: View {
                 audioController.togglePlayPause()
             } label: {
                 ZStack {
+                    if audioController.isPlaying && !reduceMotion {
+                        Circle()
+                            .strokeBorder(category.accentColor.opacity(0.45), lineWidth: 2)
+                            .frame(width: 50, height: 50)
+                            .transition(.scale.combined(with: .opacity))
+                    }
                     Circle()
                         .fill(category.accentColor)
                         .frame(width: 44, height: 44)
-                        .shadow(color: category.accentColor.opacity(0.28), radius: 8, y: 3)
+                        .shadow(color: category.accentColor.opacity(audioController.isPlaying ? 0.42 : 0.28), radius: audioController.isPlaying ? 11 : 8, y: 3)
 
                     Image(systemName: audioController.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 16, weight: .bold))
@@ -4000,6 +4105,7 @@ private struct StudioSingleOutputHeroCard: View {
                         .offset(x: audioController.isPlaying ? 0 : 1.5)
                         .contentTransition(.symbolEffect(.replace))
                 }
+                .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.78), value: audioController.isPlaying)
             }
             .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.06, pressedScale: 0.94))
             .accessibilityLabel(Text(audioController.isPlaying ? "Pause audio" : "Play audio"))
@@ -4250,6 +4356,7 @@ private struct StudioSingleOutputHeroCard: View {
                         Text("\(pdfPageIndex + 1) / \(totalPages)")
                             .font(.caption2.weight(.semibold).monospacedDigit())
                             .foregroundStyle(.secondary)
+                            .contentTransition(.numericText())
                             .padding(.horizontal, 4)
 
                         Button {
@@ -4946,6 +5053,77 @@ private struct StudioSingleOutputHeroCard: View {
                         .accessibilityLabel(Text("Extract Audio (MP3)"))
                     }
 
+                    if case .audio(let isRingtone) = category, !isRingtone && !isCompact {
+                        Button {
+                            onRunFollowUp(String(localized: "Render a waveform poster MP4 video"))
+                        } label: {
+                            Image(systemName: "waveform.circle")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Create Waveform Video")
+                        .accessibilityLabel(Text("Create Waveform Video"))
+                    }
+
+                    if category == .textData && extLower == "json" && !isCompact {
+                        Button {
+                            onRunFollowUp(String(localized: "Convert cleanly between CSV and formatted JSON"))
+                        } label: {
+                            Image(systemName: "tablecells")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Convert to CSV")
+                        .accessibilityLabel(Text("Convert to CSV"))
+                    }
+
+                    if category == .textData && (extLower == "srt" || extLower == "vtt") && !isCompact {
+                        Button {
+                            onRunFollowUp(String(localized: "Strip timestamps into a clean text transcript"))
+                        } label: {
+                            Image(systemName: "text.alignleft")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Clean Transcript")
+                        .accessibilityLabel(Text("Clean Transcript"))
+                    }
+
+                    #if os(iOS)
+                    if case .image = category {
+                        Button(action: onSaveToPhotos) {
+                            Image(systemName: savedToPhotosFeedback ? "checkmark" : "photo.badge.arrow.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(savedToPhotosFeedback ? Color.green : Color.primary)
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .accessibilityLabel(Text("Save to Photos"))
+                    } else if category == .video && (extLower == "mp4" || extLower == "mov" || extLower == "m4v") {
+                        Button(action: onSaveToPhotos) {
+                            Image(systemName: savedToPhotosFeedback ? "checkmark" : "photo.badge.arrow.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(savedToPhotosFeedback ? Color.green : Color.primary)
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .accessibilityLabel(Text("Save to Photos"))
+                    }
+                    #endif
+
                     if category == .calendar || category == .contact || category == .webpage {
                         Button {
                             if category == .webpage {
@@ -5071,6 +5249,16 @@ private struct StudioSingleOutputHeroCard: View {
                         Label("Pro Auto-Enhance", systemImage: "wand.and.stars")
                     }
                     Button {
+                        onRunFollowUp(String(localized: "Auto-trim uniform outer margins tightly around content"))
+                    } label: {
+                        Label("Auto-Trim Margins", systemImage: "crop")
+                    }
+                    Button {
+                        onRunFollowUp(String(localized: "Score photo aesthetics, composition, and quality with Vision"))
+                    } label: {
+                        Label("Vision Quality Score", systemImage: "sparkles.rectangle.stack")
+                    }
+                    Button {
                         onRunFollowUp(String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"))
                     } label: {
                         Label("Privacy Shield", systemImage: "hand.raised.shield")
@@ -5103,6 +5291,11 @@ private struct StudioSingleOutputHeroCard: View {
                     Label("Compress under 10 MB", systemImage: "arrow.down.right.and.arrow.up.left")
                 }
             case .audio:
+                Button {
+                    onRunFollowUp(String(localized: "Enhance spoken voice clarity and filter background rumble"))
+                } label: {
+                    Label("Enhance Voice Clarity", systemImage: "waveform.badge.mic")
+                }
                 Button {
                     onRunFollowUp(String(localized: "Render a waveform poster MP4 video"))
                 } label: {
@@ -5155,6 +5348,11 @@ private struct StudioSingleOutputHeroCard: View {
                     onRunFollowUp(String(localized: "Convert this PDF into eye-friendly Dark Mode"))
                 } label: {
                     Label("Dark Mode PDF", systemImage: "moon.fill")
+                }
+                Button {
+                    onRunFollowUp(String(localized: "Convert every page of this PDF to PNG images"))
+                } label: {
+                    Label("Export Pages as PNG", systemImage: "photo.stack")
                 }
             case .calendar:
                 Button {
@@ -5772,7 +5970,6 @@ private struct StudioQuickFollowUpPill: View {
     let accentTint: Color
     let action: () -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
@@ -5788,23 +5985,9 @@ private struct StudioQuickFollowUpPill: View {
                     .foregroundStyle(isHovered ? .primary : .secondary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 11)
-            .frame(height: 28)
-            .background(
-                isHovered
-                    ? accentTint.opacity(colorScheme == .dark ? 0.18 : 0.10)
-                    : Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.045),
-                in: Capsule()
-            )
-            .overlay {
-                Capsule()
-                    .strokeBorder(
-                        isHovered
-                            ? accentTint.opacity(0.32)
-                            : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06),
-                        lineWidth: 0.75
-                    )
-            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .glassEffect(.regular.interactive(), in: Capsule())
         }
         .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.02, pressedScale: 0.96))
         #if os(macOS)

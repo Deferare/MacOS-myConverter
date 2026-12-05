@@ -3701,6 +3701,152 @@ extension SmartOrganizeAndBundleWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension SmartOrganizeAndBundleWithStudioIntent: LongRunningIntent {}
 
+// MARK: - On-Device Voice Clarity & Broadcast Enhancer Intent
+
+struct EnhanceVoiceClarityWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Enhance Voice Clarity with Studio"
+    static let description = IntentDescription(
+        "Filters low-frequency rumble, boosts spoken vocal presence, and normalizes loudness on-device for podcasts, voice memos, and videos.",
+        categoryName: "Studio",
+        searchKeywords: ["voice", "clarity", "clean", "audio", "podcast", "speech", "enhance", "음성", "목소리", "선명", "잡음", "보정"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video", description: "Audio or video file whose spoken voice should be enhanced.")
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Enhance voice clarity in \(\.$inputFile)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Enhancing voice clarity on-device…")
+
+        let res = try await StudioAdvancedEngines.enhanceVoiceClarity(inputFile)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Audio)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Enhanced voice clarity and normalized loudness (\(String(format: "%+.1f dB", res.appliedGainDB))) to \(res.output.filename).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: [outFile], stepCount: 1)
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Voice Enhanced"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension EnhanceVoiceClarityWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension EnhanceVoiceClarityWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Smart Auto-Trim Image Margins Intent
+
+struct TrimImageMarginsWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Auto-Trim Image Margins with Studio"
+    static let description = IntentDescription(
+        "Automatically trims uniform white, black, or transparent outer borders from screenshots, logos, or scanned documents.",
+        categoryName: "Studio",
+        searchKeywords: ["trim", "crop", "margin", "margins", "whitespace", "border", "screenshot", "여백", "테두리", "자동자르기", "스크린샷"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Images", description: "Images to trim outer margins from.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Auto-trim outer margins from \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one image")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Auto-trimming outer image margins…")
+
+        let res = try await StudioAdvancedEngines.trimWhitespaceMargins(inputFiles)
+        let outFiles = res.outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .png) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Auto-trimmed margins on \(res.trimmedCount) of \(outFiles.count) image(s).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: outFiles, stepCount: 1)
+        return .result(
+            value: outFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Trimmed Margins"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: outFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension TrimImageMarginsWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension TrimImageMarginsWithStudioIntent: LongRunningIntent {}
+
+// MARK: - On-Device Vision Photo Quality & Aesthetics Inspector Intent
+
+struct AnalyzePhotoQualityWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Photo Quality with Vision"
+    static let description = IntentDescription(
+        "Scores photo aesthetics (0-100), face capture quality, horizon tilt, and resolution on-device using Apple Vision.",
+        categoryName: "Studio",
+        searchKeywords: ["quality", "aesthetics", "score", "vision", "photo", "analyze", "inspect", "사진품질", "미적점수", "구도", "분석"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photos", description: "Photos to evaluate with Apple Vision.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze Vision quality of \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one image")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Scoring photo aesthetics and composition with Vision…")
+
+        let report = try await StudioAdvancedEngines.analyzePhotoQualityWithVision(inputFiles)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Evaluated \(inputFiles.count) photo(s) with Apple Vision Aesthetics & Horizon analysis.")
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Photo Quality Report"),
+                detail: report,
+                badges: ["Vision AI", "\(inputFiles.count) photo(s)"],
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzePhotoQualityWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzePhotoQualityWithStudioIntent: LongRunningIntent {}
+
+
 
 
 

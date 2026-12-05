@@ -156,6 +156,10 @@ final class StudioWorkspaceModel {
     var aiLiveTypingSuggestions: [StudioSuggestionItem] = []
     var liveTypingQueryKey: String = ""
     @ObservationIgnored private var aiLiveTypingCache: [String: [StudioSuggestionItem]] = [:]
+    @ObservationIgnored private var cachedMatchingKey: String = ""
+    @ObservationIgnored private var cachedMatchingResults: [StudioSuggestionItem] = []
+    @ObservationIgnored private var cachedHighlightQuery: String = ""
+    @ObservationIgnored private var cachedHighlightTokens: [String] = []
     var aiFollowUpPrompts: [String] = []
     var attachedFileSignals: StudioAttachmentSignals = StudioAttachmentSignals()
     var suggestionRotationSeed: Int = 0
@@ -206,6 +210,8 @@ final class StudioWorkspaceModel {
     private nonisolated static let pinnedPromptsStorageKey = "StudioPinnedPromptsV1"
     private nonisolated static let recentPromptsStorageKey = "StudioRecentExecutedPromptsV1"
     private nonisolated static let categoryAffinityStorageKey = "StudioCategoryAffinityV1"
+    private nonisolated static let intentAffinityStorageKey = "StudioIntentAffinityV1"
+    private nonisolated static let transitionAffinityStorageKey = "StudioPromptTransitionsV1"
 
     nonisolated static func savedPinnedPrompts() -> [String] {
         UserDefaults.standard.stringArray(forKey: pinnedPromptsStorageKey) ?? []
@@ -219,7 +225,37 @@ final class StudioWorkspaceModel {
         UserDefaults.standard.dictionary(forKey: categoryAffinityStorageKey) as? [String: Int] ?? [:]
     }
 
-    func recordRecentExecutedPrompt(_ prompt: String) {
+    nonisolated static func savedIntentAffinity() -> [String: Int] {
+        UserDefaults.standard.dictionary(forKey: intentAffinityStorageKey) as? [String: Int] ?? [:]
+    }
+
+    nonisolated static func savedPromptTransitions() -> [String: [String]] {
+        UserDefaults.standard.dictionary(forKey: transitionAffinityStorageKey) as? [String: [String]] ?? [:]
+    }
+
+    /// Classifies a prompt into a fine-grained semantic intent bucket for per-media personalization.
+    private nonisolated static func inferredIntentKey(from prompt: String) -> String {
+        let lower = prompt.lowercased()
+        if lower.contains("margin") || lower.contains("여백") { return "trimMargins" }
+        if lower.contains("voice clarity") || lower.contains("음성 선명") || lower.contains("목소리") { return "enhanceVoice" }
+        if lower.contains("quality") || lower.contains("aesthetics") || lower.contains("품질") || lower.contains("미적") { return "photoQuality" }
+        if lower.contains("background") || lower.contains("배경") || lower.contains("누끼") { return "removeBg" }
+        if lower.contains("subtitle") || lower.contains("srt") || lower.contains("자막") { return "subtitle" }
+        if lower.contains("reframe") || lower.contains("9:16") || lower.contains("리프레임") || lower.contains("쇼츠") { return "reframe" }
+        if lower.contains("compress") || lower.contains("mb") || lower.contains("압축") || lower.contains("용량") { return "compress" }
+        if lower.contains("privacy") || lower.contains("exif") || lower.contains("gps") || lower.contains("mosaic") || lower.contains("redact") || lower.contains("개인정보") || lower.contains("모자이크") { return "privacy" }
+        if lower.contains("summarize") || lower.contains("요약") || lower.contains("핵심") { return "summarize" }
+        if lower.contains("translate") || lower.contains("번역") { return "translate" }
+        if lower.contains("ocr") || lower.contains("searchable") || lower.contains("텍스트") { return "ocr" }
+        if lower.contains("transcribe") || lower.contains("meeting") || lower.contains("전사") || lower.contains("회의") { return "transcribe" }
+        if lower.contains("enhance") || lower.contains("upscale") || lower.contains("horizon") || lower.contains("보정") || lower.contains("업스케일") { return "enhance" }
+        if lower.contains("slide") || lower.contains("carousel") || lower.contains("슬라이드") || lower.contains("카드뉴스") { return "slides" }
+        if lower.contains("pdf") { return "pdf" }
+        if lower.contains("webp") || lower.contains("avif") || lower.contains("mp4") || lower.contains("mp3") || lower.contains("flac") { return "convert" }
+        return "workflow"
+    }
+
+    func recordRecentExecutedPrompt(_ prompt: String, actionLabel: String? = nil, previousActionLabel: String? = nil) {
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         recentExecutedPrompts.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
@@ -229,19 +265,19 @@ final class StudioWorkspaceModel {
         }
         UserDefaults.standard.set(recentExecutedPrompts, forKey: Self.recentPromptsStorageKey)
 
-        // Lightweight category affinity update so pre-typing suggestions gently adapt to user habits
-        let lower = trimmed.lowercased()
+        // Combine prompt and canonical actionLabel so category/intent learning works across all 10 languages
+        let lower = "\(trimmed) \(actionLabel ?? "")".lowercased()
         let inferredCategory: StudioSuggestionCategory = {
-            if lower.contains("privacy") || lower.contains("exif") || lower.contains("gps") || lower.contains("blur face") || lower.contains("redact") || lower.contains("lock") || lower.contains("개인정보") || lower.contains("모자이크") || lower.contains("위치") || lower.contains("잠금") {
+            if lower.contains("privacy") || lower.contains("exif") || lower.contains("gps") || lower.contains("blur face") || lower.contains("redact") || lower.contains("lock") || lower.contains("개인정보") || lower.contains("모자이크") || lower.contains("위치") || lower.contains("잠금") || lower.contains("プライバシー") || lower.contains("隐私") || lower.contains("隱私") {
                 return .privacy
             }
-            if lower.contains("summarize") || lower.contains("translate") || lower.contains("ocr") || lower.contains("transcribe") || lower.contains("subtitle") || lower.contains("요약") || lower.contains("번역") || lower.contains("전사") || lower.contains("자막") || lower.contains("추출") {
+            if lower.contains("summarize") || lower.contains("translate") || lower.contains("ocr") || lower.contains("transcribe") || lower.contains("subtitle") || lower.contains("quality") || lower.contains("요약") || lower.contains("번역") || lower.contains("전사") || lower.contains("자막") || lower.contains("추출") || lower.contains("품질") || lower.contains("要約") || lower.contains("翻訳") || lower.contains("字幕") || lower.contains("摘要") || lower.contains("翻译") || lower.contains("翻譯") {
                 return .intelligence
             }
-            if lower.contains("reframe") || lower.contains("bokeh") || lower.contains("enhance") || lower.contains("slide") || lower.contains("poster") || lower.contains("mockup") || lower.contains("sticker") || lower.contains("collage") || lower.contains("보정") || lower.contains("스티커") || lower.contains("슬라이드") || lower.contains("리프레임") || lower.contains("목업") {
+            if lower.contains("reframe") || lower.contains("bokeh") || lower.contains("enhance") || lower.contains("slide") || lower.contains("poster") || lower.contains("mockup") || lower.contains("sticker") || lower.contains("collage") || lower.contains("보정") || lower.contains("스티커") || lower.contains("슬라이드") || lower.contains("리프레임") || lower.contains("목업") || lower.contains("補正") || lower.contains("スライド") {
                 return .creative
             }
-            if lower.contains("compress") || lower.contains("convert") || lower.contains("webp") || lower.contains("mp4") || lower.contains("mp3") || lower.contains("flac") || lower.contains("gif") || lower.contains("upscale") || lower.contains("압축") || lower.contains("변환") || lower.contains("업스케일") {
+            if lower.contains("compress") || lower.contains("convert") || lower.contains("webp") || lower.contains("mp4") || lower.contains("mp3") || lower.contains("flac") || lower.contains("gif") || lower.contains("upscale") || lower.contains("압축") || lower.contains("변환") || lower.contains("업스케일") || lower.contains("圧縮") || lower.contains("変換") || lower.contains("压缩") || lower.contains("壓縮") {
                 return .conversion
             }
             return .workflow
@@ -251,13 +287,89 @@ final class StudioWorkspaceModel {
         let scopedKey = "\(mediaScope):\(inferredCategory.rawValue)"
         affinity[inferredCategory.rawValue, default: 0] += 1
         affinity[scopedKey, default: 0] += 2
-        // Cap weights gently so diversity rotation never gets permanently locked to one category
         if (affinity[inferredCategory.rawValue] ?? 0) > 12 || (affinity[scopedKey] ?? 0) > 16 {
             for key in affinity.keys {
                 affinity[key] = max(0, (affinity[key] ?? 0) / 2)
             }
         }
         UserDefaults.standard.set(affinity, forKey: StudioWorkspaceModel.categoryAffinityStorageKey)
+
+        // Fine-grained per-media intent telemetry with gentle decay
+        let intentKey = "\(mediaScope):\(Self.inferredIntentKey(from: lower))"
+        var intentAffinity = StudioWorkspaceModel.savedIntentAffinity()
+        intentAffinity[intentKey, default: 0] += 2
+        if (intentAffinity[intentKey] ?? 0) > 20 {
+            for k in intentAffinity.keys {
+                intentAffinity[k] = max(0, (intentAffinity[k] ?? 0) / 2)
+            }
+        }
+        UserDefaults.standard.set(intentAffinity, forKey: StudioWorkspaceModel.intentAffinityStorageKey)
+
+        // Markov next-step transition memory: remember A -> B chains for smarter follow-ups
+        if let prevAction = previousActionLabel?.trimmingCharacters(in: .whitespacesAndNewlines), !prevAction.isEmpty {
+            let prevKey = prevAction.lowercased()
+            var transitions = StudioWorkspaceModel.savedPromptTransitions()
+            var nextList = transitions[prevKey] ?? []
+            nextList.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+            nextList.insert(trimmed, at: 0)
+            transitions[prevKey] = Array(nextList.prefix(3))
+            if transitions.count > 24 {
+                let keepKeys = Array(transitions.keys.prefix(24))
+                transitions = transitions.filter { keepKeys.contains($0.key) }
+            }
+            UserDefaults.standard.set(transitions, forKey: StudioWorkspaceModel.transitionAffinityStorageKey)
+        }
+    }
+
+    /// Verifies that an AI-generated suggestion is genuinely written in the app's active language
+    /// so off-language English fallbacks from small on-device models never leak into localized UIs.
+    private static func matchesActiveAppLanguage(_ text: String) -> Bool {
+        let appLang = activeAppNLLanguage
+        switch appLang {
+        case .korean:
+            return text.unicodeScalars.contains { $0.value >= 0xAC00 && $0.value <= 0xD7A3 }
+        case .japanese:
+            return text.unicodeScalars.contains { ($0.value >= 0x3040 && $0.value <= 0x30FF) || ($0.value >= 0x4E00 && $0.value <= 0x9FFF) }
+        case .simplifiedChinese, .traditionalChinese:
+            return text.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF }
+        case .english:
+            return !text.unicodeScalars.contains { ($0.value >= 0xAC00 && $0.value <= 0xD7A3) || ($0.value >= 0x3040 && $0.value <= 0x30FF) || ($0.value >= 0x4E00 && $0.value <= 0x9FFF) }
+        default:
+            // For European languages (de, es, fr, it, pt), reject clearly English AI leaks
+            if text.count >= 12, let detected = NLLanguageRecognizer.dominantLanguage(for: text), detected == .english {
+                return false
+            }
+            return true
+        }
+    }
+
+    /// Filters on-device Apple Intelligence suggestions so they match the active app language,
+    /// never contradict probed file signals (e.g., silent video), and never echo raw filenames.
+    private func sanitizeAISuggestions(_ raw: [String]) -> [String] {
+        let hasSilentVideo = hasVideos && !hasAudio && !attachedFileSignals.videoHasAudioTrack
+        let fileExtPattern = try? NSRegularExpression(pattern: #"\.(heic|jpeg|jpg|png|mov|mp4|mkv|m4a|mp3|wav|pdf|csv|json|srt|zip)\b"#, options: .caseInsensitive)
+        var seen = Set<String>()
+        return raw.compactMap { line -> String? in
+            let clean = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard clean.count >= 4, clean.count <= 96 else { return nil }
+            guard Self.matchesActiveAppLanguage(clean) else { return nil }
+            let lower = clean.lowercased()
+            if lower.hasPrefix("this video ") || lower.hasPrefix("this photo ") || lower.hasPrefix("this pdf ") || lower.hasPrefix("these photos ") {
+                return nil
+            }
+            if hasSilentVideo {
+                if lower.contains("transcrib") || lower.contains("mute") || lower.contains("전사") || lower.contains("음소거") || lower.contains("소리 제거") {
+                    return nil
+                }
+            }
+            if let regex = fileExtPattern,
+               regex.firstMatch(in: clean, range: NSRange(location: 0, length: (clean as NSString).length)) != nil,
+               (clean.contains("IMG_") || clean.contains("DSC") || clean.contains("Screen Shot") || clean.contains("스크린샷")) {
+                return nil
+            }
+            guard seen.insert(lower).inserted else { return nil }
+            return clean
+        }
     }
 
     private var currentMediaAffinityScope: String {
@@ -309,8 +421,12 @@ final class StudioWorkspaceModel {
             return "\(res.actionLabel) (\(res.outputFiles.count) output file(s)\(exts.isEmpty ? "" : ": " + exts))"
         }
 
+        // Adaptive debounce: respond faster at word boundaries (space / completed phrase), gentler mid-word
+        let endsAtWordBoundary = promptText.last?.isWhitespace == true || query.count >= 6
+        let debounceMs = endsAtWordBoundary ? 210 : 330
+
         liveSuggestionTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(320))
+            try? await Task.sleep(for: .milliseconds(debounceMs))
             guard !Task.isCancelled, let self else { return }
             guard self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
             let corrected = Self.layoutCorrectedQueryIfNeeded(query)
@@ -327,10 +443,11 @@ final class StudioWorkspaceModel {
                 latestResultContext: latestContext,
                 recentPrompts: recentSnapshot
             )
-            guard !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey, !generated.isEmpty else {
+            let filtered = self.sanitizeAISuggestions(generated)
+            guard !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey, !filtered.isEmpty else {
                 return
             }
-            let items = generated.enumerated().map { idx, text in
+            let items = filtered.enumerated().map { idx, text in
                 StudioSuggestionItem(
                     id: "ai-live-\(idx)-\(text.hashValue)",
                     prompt: text,
@@ -496,6 +613,7 @@ final class StudioWorkspaceModel {
         showsSuggestions = !hasExecutedInSession
         SmartPresetAssistant.prewarmIfAvailable()
         StudioAgentRunner.prewarmSession()
+        Self.prewarmWordEmbeddingsIfNeeded()
         refreshFileSignalsAndSuggestions()
         syncSpotlightStudioFiles()
     }
@@ -627,10 +745,11 @@ final class StudioWorkspaceModel {
                     richFileContext: probed.richContextSummary,
                     recentPrompts: recentSnapshot
                 )
-                guard !Task.isCancelled, let self, !generated.isEmpty else { return }
+                let filtered = self?.sanitizeAISuggestions(generated) ?? []
+                guard !Task.isCancelled, let self, !filtered.isEmpty else { return }
                 let livePaths = self.attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }
                 guard livePaths == snapshotPaths else { return }
-                self.aiInitialSuggestions = generated.enumerated().map { idx, text in
+                self.aiInitialSuggestions = filtered.enumerated().map { idx, text in
                     StudioSuggestionItem(
                         id: "ai-init-\(idx)-\(text.hashValue)",
                         prompt: text,
@@ -846,8 +965,9 @@ final class StudioWorkspaceModel {
         // Brief 100% completion beat so the ring and bar visibly finish before morphing into the result card.
         try? await Task.sleep(for: .milliseconds(200))
         guard activeRunID == runID else { return }
+        let prevActionLabel = recentTurnMemory.last?.actionLabel
         recordTurnMemory(prompt: prompt, result: enriched)
-        recordRecentExecutedPrompt(prompt)
+        recordRecentExecutedPrompt(prompt, actionLabel: enriched.actionLabel, previousActionLabel: prevActionLabel)
         resultHistory.append(enriched)
         if resultHistory.count > 5 {
             resultHistory.removeFirst(resultHistory.count - 5)
@@ -881,10 +1001,11 @@ final class StudioWorkspaceModel {
                     originalPrompt: prompt,
                     result: completedResult
                 )
-                guard !Task.isCancelled, let self, self.latestResult?.id == completedID, !suggested.isEmpty else {
+                let filtered = self?.sanitizeAISuggestions(suggested) ?? []
+                guard !Task.isCancelled, let self, self.latestResult?.id == completedID, !filtered.isEmpty else {
                     return
                 }
-                self.aiFollowUpPrompts = suggested
+                self.aiFollowUpPrompts = filtered
             }
         }
 
@@ -1033,15 +1154,19 @@ final class StudioWorkspaceModel {
         guard !pool.isEmpty else { return [] }
 
         let recentLower = Set(recentExecutedPrompts.prefix(6).map { $0.lowercased() })
+        let intentAffinity = StudioWorkspaceModel.savedIntentAffinity()
+        let mediaScope = currentMediaAffinityScope
 
-        // Group by category, demoting recently executed prompts so suggestions stay fresh & diverse
+        // Group by category, boosting learned per-media intent preferences while demoting immediate repeats
         var buckets: [StudioSuggestionCategory: [StudioCategorizedSuggestion]] = [:]
         for entry in pool {
             let penalty = recentLower.contains(entry.item.prompt.lowercased()) ? 28 : 0
+            let intentKey = "\(mediaScope):\(Self.inferredIntentKey(from: entry.item.prompt))"
+            let habitBoost = min(8, (intentAffinity[intentKey] ?? 0))
             let adjusted = StudioCategorizedSuggestion(
                 item: entry.item,
                 category: entry.category,
-                priority: entry.priority - penalty
+                priority: entry.priority + habitBoost - penalty
             )
             buckets[entry.category, default: []].append(adjusted)
         }
@@ -1059,7 +1184,6 @@ final class StudioWorkspaceModel {
         }
 
         let affinity = StudioWorkspaceModel.savedCategoryAffinity()
-        let mediaScope = currentMediaAffinityScope
         let baseOrder: [StudioSuggestionCategory] = [.intelligence, .conversion, .creative, .workflow, .privacy]
             .sorted { lhs, rhs in
                 let la = (affinity["\(mediaScope):\(lhs.rawValue)"] ?? 0) * 2 + (affinity[lhs.rawValue] ?? 0)
@@ -1293,10 +1417,13 @@ final class StudioWorkspaceModel {
                 if signals.isHDRVideo {
                     add("v1-hdr-mp4", String(localized: "Convert video to compatible MP4"), String(localized: "\"Convert video to MP4 with MyConverter\""), .conversion, priority: 96)
                 }
-                if signals.hasLargeVideo {
-                    add("v1-compress", String(localized: "Compress under 10 MB for easy sharing"), String(localized: "\"Compress video under 10 MB with MyConverter\""), .conversion, priority: 98)
+                // File-size-aware target MB recommendation before typing
+                let videoMB = Double(signals.totalBytes) / 1_048_576.0
+                let smartTargetMB: Int = videoMB >= 65 ? 25 : (videoMB >= 10 && videoMB < 18 ? 8 : 10)
+                if signals.hasLargeVideo || videoMB >= 10 {
+                    add("v1-compress", String(localized: "Compress under \(smartTargetMB) MB for easy sharing"), String(localized: "\"Compress video under \(smartTargetMB) MB with MyConverter\""), .conversion, priority: 98)
                 } else {
-                    add("v1-compress", String(localized: "Compress under 10 MB for easy sharing"), String(localized: "\"Compress video under 10 MB with MyConverter\""), .conversion, priority: 82)
+                    add("v1-compress", String(localized: "Compress under \(smartTargetMB) MB for easy sharing"), String(localized: "\"Compress video under \(smartTargetMB) MB with MyConverter\""), .conversion, priority: 82)
                 }
                 if signals.maxVideoDurationSeconds >= 25 {
                     if hasAudTrack {
@@ -1404,6 +1531,7 @@ final class StudioWorkspaceModel {
                 }
                 if signals.hasScreenshotLikeImage {
                     add("i1-mockup", String(localized: "Frame this screenshot in a clean presentation mockup"), String(localized: "\"Create screenshot mockup in Studio\""), .creative, priority: 98)
+                    add("i1-trim-margins", String(localized: "Auto-trim uniform outer margins tightly around content"), String(localized: "\"Auto-trim image margins in Studio\""), .workflow, priority: 95)
                     add("i1-table", String(localized: "Extract table from this screenshot into a CSV"), String(localized: "\"Extract table to CSV with Studio\""), .workflow, priority: 92)
                     add("i1-ocr", String(localized: "Extract all visible text and summarize it"), String(localized: "\"Extract text from this image with MyConverter\""), .intelligence, priority: 96)
                 } else {
@@ -1434,6 +1562,8 @@ final class StudioWorkspaceModel {
                     add("i1-film-date", String(localized: "Stamp a retro 35mm film camera date in the corner"), String(localized: "\"Stamp retro film date on photo in Studio\""), .creative, priority: 85)
                 }
                 add("i1-privacy", String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"), String(localized: "\"Make photos privacy-safe with Studio\""), .privacy, priority: 89)
+                add("i1-quality", String(localized: "Score photo aesthetics, composition, and quality with Vision"), String(localized: "\"Analyze photo quality with Vision in Studio\""), .intelligence, priority: 85)
+                add("i1-trim-margins-any", String(localized: "Auto-trim uniform outer margins tightly around content"), String(localized: "\"Auto-trim image margins in Studio\""), .workflow, priority: 83)
                 add("i1-scan", String(localized: "Auto-scan and perspective-straighten this document"), String(localized: "\"Scan document photo in Studio\""), .workflow, priority: 82)
                 add("i1-polaroid", String(localized: "Frame this photo as a vintage Polaroid print card"), String(localized: "\"Create Polaroid frame in Studio\""), .creative, priority: 79)
                 add("i1-sticker", String(localized: "Create a white-bordered die-cut sticker PNG"), String(localized: "\"Create sticker PNG in Studio\""), .creative, priority: 76)
@@ -1471,6 +1601,7 @@ final class StudioWorkspaceModel {
                     add("a1-ringtone", String(localized: "Create a 30-second iPhone ringtone (.m4r)"), String(localized: "\"Create iPhone ringtone in Studio\""), .workflow, priority: 96)
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 90)
                 }
+                add("a1-voice-clarity", String(localized: "Enhance spoken voice clarity and filter background rumble"), String(localized: "\"Enhance voice clarity in Studio\""), .creative, priority: 96)
                 add("a1-podcast", String(localized: "Trim silence, normalize loudness, and export clean MP3"), String(localized: "\"Master podcast audio in Studio\""), .conversion, priority: 94)
                 add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 90)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
@@ -1522,12 +1653,13 @@ final class StudioWorkspaceModel {
                     }
                     add("p1-searchable", String(localized: "Make this PDF text-searchable with Vision OCR"), String(localized: "\"Make scanned PDF searchable with Studio\""), .intelligence, priority: 74)
                 }
+                let adaptiveSlideCount = signals.maxPDFPages >= 10 ? 8 : (signals.maxPDFPages >= 4 ? 5 : 4)
                 if signals.maxPDFPages >= 4 {
-                    add("p1-slides", String(localized: "Turn this PDF into a 5-slide 16:9 presentation deck"), String(localized: "\"Create slide deck with Studio\""), .creative, priority: 94)
+                    add("p1-slides", String(localized: "Turn this PDF into a \(adaptiveSlideCount)-slide 16:9 presentation deck"), String(localized: "\"Create slide deck with Studio\""), .creative, priority: 94)
                     add("p1-handout", String(localized: "Arrange into a compact 2-up landscape handout PDF"), String(localized: "\"Create 2-up handout PDF in Studio\""), .workflow, priority: 84)
                     add("p1-flashcards", String(localized: "Create printable Q&A study flashcards from this PDF"), String(localized: "\"Create flashcards PDF with Studio\""), .creative, priority: 80)
                 } else {
-                    add("p1-slides", String(localized: "Turn this PDF into a 5-slide 16:9 presentation deck"), String(localized: "\"Create slide deck with Studio\""), .creative, priority: 88)
+                    add("p1-slides", String(localized: "Turn this PDF into a \(adaptiveSlideCount)-slide 16:9 presentation deck"), String(localized: "\"Create slide deck with Studio\""), .creative, priority: 88)
                 }
                 add("p1-compress", String(localized: "Compress this PDF to reduce file size"), String(localized: "\"Compress this PDF\""), .conversion, priority: 92)
                 add("p1-darkmode", String(localized: "Convert this PDF into eye-friendly Dark Mode"), String(localized: "\"Convert PDF to Dark Mode in Studio\""), .creative, priority: 86)
@@ -1805,6 +1937,11 @@ final class StudioWorkspaceModel {
     /// Uses Apple's on-device `NaturalLanguage.NLTagger` to lemmatize English query tokens
     /// (e.g. "compressing" -> "compress", "cropped" -> "crop", "subtitles" -> "subtitle").
     private static func lemmatizeTokens(_ query: String) -> [String] {
+        // Skip expensive NLTagger allocation when typing CJK or short tokens that don't benefit from English lemmatization
+        let hasLongASCIIWord = query.split(whereSeparator: { !$0.isLetter }).contains { $0.count >= 4 && $0.allSatisfy(\.isASCII) }
+        guard hasLongASCIIWord else {
+            return query.split(whereSeparator: { $0.isWhitespace }).map { String($0).lowercased() }
+        }
         var lemmas: [String] = []
         let tagger = NLTagger(tagSchemes: [.lemma])
         tagger.string = query
@@ -1997,15 +2134,17 @@ final class StudioWorkspaceModel {
             }
         }
 
-        // 4. Explicit target language while typing (e.g. "일본어", "english", "spanish", "french", "중국어")
+        // 4. Explicit target language while typing across all 10 supported app languages
         let langPairs: [(triggers: [String], display: String)] = [
-            (["english", "영어", "영문"], String(localized: "English")),
-            (["japanese", "일본어", "일어"], String(localized: "Japanese")),
-            (["korean", "한국어", "한글"], String(localized: "Korean")),
-            (["chinese", "중국어"], String(localized: "Chinese")),
-            (["spanish", "스페인어"], String(localized: "Spanish")),
-            (["french", "프랑스어"], String(localized: "French")),
-            (["german", "독일어"], String(localized: "German"))
+            (["english", "영어", "영문", "英語", "英语", "englisch", "inglés", "anglais", "inglese", "inglês"], String(localized: "English")),
+            (["japanese", "일본어", "일어", "日本語", "日语", "日語", "japanisch", "japonés", "japonais", "giapponese", "japonês"], String(localized: "Japanese")),
+            (["korean", "한국어", "한글", "韓国語", "韩语", "韓語", "koreanisch", "coreano", "coréen"], String(localized: "Korean")),
+            (["chinese", "중국어", "中国語", "中文", "汉语", "漢語", "chinesisch", "chino", "chinois", "cinese", "chinês"], String(localized: "Chinese")),
+            (["spanish", "스페인어", "スペイン語", "西班牙语", "西班牙語", "spanisch", "español", "espagnol", "spagnolo", "espanhol"], String(localized: "Spanish")),
+            (["french", "프랑스어", "フランス語", "法语", "法語", "französisch", "francés", "français", "francese", "francês"], String(localized: "French")),
+            (["german", "독일어", "ドイツ語", "德语", "德語", "deutsch", "alemán", "allemand", "tedesco", "alemão"], String(localized: "German")),
+            (["italian", "이탈리아어", "イタリア語", "意大利语", "義大利語", "italienisch", "italiano", "italien"], String(localized: "Italian")),
+            (["portuguese", "포르투갈어", "ポルトガル語", "葡萄牙语", "葡萄牙語", "portugiesisch", "portugués", "portugais", "portoghese", "português"], String(localized: "Portuguese"))
         ]
         if satisfies(.pdf) || satisfies(.text) || satisfies(.image) || satisfies(.audioOrVideo) {
             for pair in langPairs where pair.triggers.contains(where: { normalizedQuery.contains($0) }) {
@@ -2374,8 +2513,94 @@ final class StudioWorkspaceModel {
         return dynamicItems
     }
 
-    private static let cachedEnglishWordEmbedding: NLEmbedding? = NLEmbedding.wordEmbedding(for: .english)
-    private static let cachedKoreanWordEmbedding: NLEmbedding? = NLEmbedding.wordEmbedding(for: .korean)
+    private static var cachedWordEmbeddings: [NLLanguage: NLEmbedding] = [:]
+    private static var attemptedEmbeddingLanguages: Set<NLLanguage> = []
+    private static var cachedSemanticNeighbors: [String: Set<String>] = [:]
+    private static var didStartEmbeddingPrewarm = false
+
+    /// Preloads NLEmbedding off the main thread so typing never stalls on model load.
+    private static func prewarmWordEmbeddingsIfNeeded() {
+        guard !didStartEmbeddingPrewarm else { return }
+        didStartEmbeddingPrewarm = true
+        let langs: [NLLanguage] = Array(Set([.english, activeAppNLLanguage]))
+        Task.detached(priority: .utility) {
+            var loadedMap: [NLLanguage: NLEmbedding] = [:]
+            for lang in langs {
+                if let emb = NLEmbedding.wordEmbedding(for: lang) {
+                    loadedMap[lang] = emb
+                }
+            }
+            await MainActor.run {
+                for lang in langs {
+                    attemptedEmbeddingLanguages.insert(lang)
+                    if let emb = loadedMap[lang] {
+                        cachedWordEmbeddings[lang] = emb
+                    }
+                }
+            }
+        }
+    }
+
+    /// Non-blocking cache lookup: returns preloaded embedding immediately, or nil without stalling MainActor.
+    private static func preloadedWordEmbedding(for language: NLLanguage) -> NLEmbedding? {
+        if !didStartEmbeddingPrewarm {
+            prewarmWordEmbeddingsIfNeeded()
+        }
+        return cachedWordEmbeddings[language]
+    }
+
+    /// Cached O(1) semantic neighbor expansion per query token (avoids O(N*M) distance calls per keystroke).
+    private static func semanticNeighbors(for word: String, language: NLLanguage) -> Set<String> {
+        guard word.count >= 2, let embedding = preloadedWordEmbedding(for: language) else { return [] }
+        let cacheKey = "\(language.rawValue):\(word)"
+        if let cached = cachedSemanticNeighbors[cacheKey] { return cached }
+        var result = Set<String>()
+        embedding.enumerateNeighbors(for: word, maximumCount: 6, distanceType: .cosine) { neighbor, distance in
+            if distance <= 0.48 {
+                result.insert(neighbor.lowercased())
+            }
+            return true
+        }
+        if cachedSemanticNeighbors.count > 256 {
+            cachedSemanticNeighbors.removeAll()
+        }
+        cachedSemanticNeighbors[cacheKey] = result
+        return result
+    }
+
+    private static var activeAppNLLanguage: NLLanguage {
+        let code = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").lowercased()
+        if code.hasPrefix("ko") { return .korean }
+        if code.hasPrefix("ja") { return .japanese }
+        if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") { return .traditionalChinese }
+        if code.hasPrefix("zh") { return .simplifiedChinese }
+        if code.hasPrefix("de") { return .german }
+        if code.hasPrefix("es") { return .spanish }
+        if code.hasPrefix("fr") { return .french }
+        if code.hasPrefix("it") { return .italian }
+        if code.hasPrefix("pt") { return .portuguese }
+        return .english
+    }
+
+    /// Uses Apple's NaturalLanguage `NLTokenizer(unit: .word)` so spaceless CJK languages (Japanese, Chinese)
+    /// tokenize cleanly alongside Korean and European languages.
+    private static func tokenizeWords(in text: String) -> [String] {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = trimmed
+        var tokens: [String] = []
+        tokenizer.enumerateTokens(in: trimmed.startIndex..<trimmed.endIndex) { range, _ in
+            let word = String(trimmed[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !word.isEmpty { tokens.append(word) }
+            return true
+        }
+        if tokens.isEmpty {
+            let seps = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
+            return trimmed.components(separatedBy: seps).filter { !$0.isEmpty }
+        }
+        return tokens
+    }
 
     /// Synthesizes live 2-step chained workflow completions while the user types a first intent
     /// or a multi-step connector ("하고", "해서", "and", "then", "+", etc.).
@@ -2540,91 +2765,208 @@ final class StudioWorkspaceModel {
         }
     }
 
+    private static let fillerStopWords: Set<String> = [
+        "이", "그", "저", "좀", "더", "잘", "빨리", "예쁘게", "깔끔하게", "자연스럽게",
+        "해줘", "해주세요", "만들어줘", "바꿔줘", "변경해줘", "부탁해", "줘",
+        "파일", "파일을", "사진", "사진을", "영상", "영상을", "동영상", "이미지", "이미지를", "문서", "문서를",
+        "the", "this", "that", "these", "please", "make", "turn", "into", "with", "for", "my", "can", "you", "to", "a", "an",
+        "の", "を", "に", "で", "と", "は", "が", "この", "それ", "して", "ください",
+        "的", "把", "这", "这个", "请", "帮我", "將", "這", "這個", "請",
+        "der", "die", "das", "ein", "eine", "bitte", "mit", "für", "und",
+        "el", "la", "los", "las", "por", "favor", "con", "para", "este", "esta",
+        "le", "les", "un", "une", "des", "avec", "pour", "ce", "cette",
+        "il", "lo", "gli", "per", "questo", "questa",
+        "o", "os", "as", "um", "uma", "com", "este", "esta"
+    ]
+
+    private static let conversationalSynonyms: [String: [String]] = [
+        "카톡": ["compress", "privacy", "sticker", "webp"],
+        "공유": ["compress", "privacy", "webp", "zip"],
+        "share": ["compress", "privacy", "webp", "zip"],
+        "유튜브": ["jumpcut", "subtitle", "thumbnail", "highlight", "reframe"],
+        "youtube": ["jumpcut", "subtitle", "thumbnail", "highlight", "reframe"],
+        "인스타": ["reframe", "crop", "carousel", "collage", "sticker"],
+        "social": ["reframe", "crop", "carousel", "collage", "sticker"],
+        "보안": ["privacy", "redact", "exif", "lock", "mosaic"],
+        "안전": ["privacy", "redact", "exif", "lock", "mosaic"],
+        "secure": ["privacy", "redact", "exif", "lock", "mosaic"],
+        "화질": ["upscale", "enhance", "sharpen", "denoise"],
+        "선명": ["upscale", "enhance", "sharpen", "denoise"],
+        "정리": ["rename", "summarize", "zip", "merge", "best"],
+        "clean": ["normalize", "silence", "redact", "exif", "rename"],
+        "블로그": ["mockup", "webp", "summarize", "watermark"],
+        "팟캐스트": ["normalize", "silence", "transcribe", "waveform", "mp3"],
+        "podcast": ["normalize", "silence", "transcribe", "waveform", "mp3"],
+        "강의": ["transcribe", "summarize", "flashcards", "scenes", "handout"],
+        "lecture": ["transcribe", "summarize", "flashcards", "scenes", "handout"],
+        "논문": ["summarize", "translate", "searchable", "highlight", "metrics"],
+        "paper": ["summarize", "translate", "searchable", "highlight", "metrics"],
+        "계약서": ["sign", "lock", "redact", "metrics", "summarize"],
+        "contract": ["sign", "lock", "redact", "metrics", "summarize"],
+        "영수증": ["scan", "ocr", "table", "csv", "summarize"],
+        "receipt": ["scan", "ocr", "table", "csv", "summarize"],
+        "인쇄": ["handout", "idphoto", "contact", "planner", "flashcards"],
+        "print": ["handout", "idphoto", "contact", "planner", "flashcards"],
+        "개발": ["base64", "json", "csv", "icon", "checksum"],
+        "dev": ["base64", "json", "csv", "icon", "checksum"],
+        "다크": ["dark", "night", "invert"],
+        "발표": ["slides", "presentation", "deck", "mockup"],
+        "감성": ["film", "polaroid", "vintage", "date", "bokeh"],
+        "프로필": ["avatar", "circle", "sticker", "bokeh", "crop"],
+        "bg": ["background", "remove", "transparent", "blur"],
+        "wm": ["watermark", "stamp", "logo"],
+        "hq": ["upscale", "enhance", "sharpen", "denoise"],
+        "ig": ["instagram", "carousel", "reframe", "4:5", "crop"],
+        "yt": ["youtube", "thumbnail", "subtitle", "jumpcut", "highlight"],
+        "sub": ["subtitle", "srt", "caption", "burn", "sync"],
+        "bw": ["mono", "black", "white", "grayscale"],
+        // Multilingual cross-language triggers (JA / ZH / DE / ES / FR / IT / PT)
+        "背景": ["background", "remove", "transparent", "blur"],
+        "削除": ["remove", "background", "silence", "exif"],
+        "切り抜き": ["remove", "background", "crop", "trim"],
+        "圧縮": ["compress", "shrink", "small", "webp"],
+        "压缩": ["compress", "shrink", "small", "webp"],
+        "壓縮": ["compress", "shrink", "small", "webp"],
+        "字幕": ["subtitle", "srt", "caption", "burn"],
+        "要約": ["summarize", "summary", "notes", "slides"],
+        "摘要": ["summarize", "summary", "notes", "slides"],
+        "总结": ["summarize", "summary", "notes", "slides"],
+        "總結": ["summarize", "summary", "notes", "slides"],
+        "翻訳": ["translate", "language"],
+        "翻译": ["translate", "language"],
+        "翻譯": ["translate", "language"],
+        "音声": ["audio", "voice", "clarity", "transcribe", "mp3"],
+        "音频": ["audio", "voice", "clarity", "transcribe", "mp3"],
+        "音訊": ["audio", "voice", "clarity", "transcribe", "mp3"],
+        "余白": ["margin", "trim", "crop", "border"],
+        "留白": ["margin", "trim", "crop", "border"],
+        "モザイク": ["mosaic", "face", "privacy", "blur"],
+        "马赛克": ["mosaic", "face", "privacy", "blur"],
+        "馬賽克": ["mosaic", "face", "privacy", "blur"],
+        "結合": ["merge", "combine", "pdf"],
+        "合并": ["merge", "combine", "pdf"],
+        "合併": ["merge", "combine", "pdf"],
+        "変換": ["convert", "mp4", "webp", "mp3"],
+        "转换": ["convert", "mp4", "webp", "mp3"],
+        "轉換": ["convert", "mp4", "webp", "mp3"],
+        "高画質": ["upscale", "enhance", "denoise", "quality"],
+        "高清": ["upscale", "enhance", "denoise", "quality"],
+        "文字起こし": ["transcribe", "meeting", "notes", "srt"],
+        "転写": ["transcribe", "meeting", "notes"],
+        "komprim": ["compress", "shrink", "small"],
+        "hintergrund": ["background", "remove", "blur"],
+        "entfern": ["remove", "background", "silence", "trim"],
+        "untertitel": ["subtitle", "srt", "burn"],
+        "zusammenfass": ["summarize", "summary", "notes"],
+        "übersetz": ["translate", "language"],
+        "transkrib": ["transcribe", "meeting", "notes"],
+        "comprim": ["compress", "shrink", "small"],
+        "fondo": ["background", "remove", "blur"],
+        "eliminar": ["remove", "background", "silence", "trim"],
+        "subtítul": ["subtitle", "srt", "burn"],
+        "resum": ["summarize", "summary", "notes"],
+        "traduc": ["translate", "language"],
+        "arrière-plan": ["background", "remove", "blur"],
+        "supprim": ["remove", "background", "silence", "trim"],
+        "sous-titr": ["subtitle", "srt", "burn"],
+        "résum": ["summarize", "summary", "notes"],
+        "tradui": ["translate", "language"],
+        "sfondo": ["background", "remove", "blur"],
+        "rimuov": ["remove", "background", "silence", "trim"],
+        "sottotitol": ["subtitle", "srt", "burn"],
+        "riassum": ["summarize", "summary", "notes"],
+        "tradur": ["translate", "language"],
+        "fundo": ["background", "remove", "blur"],
+        "remov": ["remove", "background", "silence", "trim"],
+        "legenda": ["subtitle", "srt", "burn"],
+        "traduz": ["translate", "language"]
+    ]
+
+    private struct IndexedSearchableSuggestion {
+        let item: StudioSuggestionItem
+        let lowerPrompt: String
+        let promptWords: [String]
+        let promptWordSet: Set<String>
+        let promptChosung: String
+        let compactPrompt: String
+        let lowerKeywords: [String]
+        let lowerKeywordSet: Set<String>
+        let keywordChosungs: [String]
+        let requirement: StudioCatalogMediaRequirement
+        let category: StudioSuggestionCategory
+    }
+
+    /// Pre-tokenized & pre-indexed catalog computed once to avoid hundreds of NLTokenizer & Chosung allocations per keystroke.
+    private static let indexedPromptCatalog: [IndexedSearchableSuggestion] = searchablePromptCatalog.map { entry in
+        let lowerPrompt = entry.prompt.lowercased()
+        let promptWords = tokenizeWords(in: lowerPrompt)
+        let lowerKeywords = entry.keywords.map { $0.lowercased() }
+        return IndexedSearchableSuggestion(
+            item: StudioSuggestionItem(id: entry.id, prompt: entry.prompt, siriHint: entry.siriHint),
+            lowerPrompt: lowerPrompt,
+            promptWords: promptWords,
+            promptWordSet: Set(promptWords),
+            promptChosung: hangulChosung(of: lowerPrompt),
+            compactPrompt: lowerPrompt.replacingOccurrences(of: " ", with: ""),
+            lowerKeywords: lowerKeywords,
+            lowerKeywordSet: Set(lowerKeywords),
+            keywordChosungs: lowerKeywords.map { hangulChosung(of: $0) },
+            requirement: entry.requirement,
+            category: entry.category
+        )
+    }
+
     private func matchingSuggestions(for rawQuery: String) -> [StudioSuggestionItem] {
         let baseQuery = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !baseQuery.isEmpty else { return [] }
-        let results = matchingSuggestionsCore(for: baseQuery)
-        if !results.isEmpty {
-            return results
+
+        // Memoize per-frame & per-query so repeated SwiftUI reads in the same render pass are O(1)
+        let cacheKey = "\(baseQuery)|\(attachedURLs.count)|\(latestResult?.id.uuidString ?? "")|\(liveTypingQueryKey)|\(aiLiveTypingSuggestions.count)|\(pinnedPrompts.count)|\(suggestionRotationSeed)"
+        if cacheKey == cachedMatchingKey {
+            return cachedMatchingResults
         }
-        // Automatic Korean <-> English keyboard layout fallback (e.g. "dkqcnr" -> "압축", "ㅔㅇㄹ" -> "pdf")
-        if let corrected = Self.layoutCorrectedQueryIfNeeded(rawQuery) {
+
+        var results = matchingSuggestionsCore(for: baseQuery)
+        if results.isEmpty,
+           let corrected = Self.layoutCorrectedQueryIfNeeded(rawQuery) {
             let correctedLower = corrected.lowercased()
             if correctedLower != baseQuery {
-                return matchingSuggestionsCore(for: correctedLower)
+                results = matchingSuggestionsCore(for: correctedLower)
             }
         }
-        return []
+        cachedMatchingKey = cacheKey
+        cachedMatchingResults = results
+        return results
     }
 
     private func matchingSuggestionsCore(for normalizedQuery: String) -> [StudioSuggestionItem] {
-        let separators = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
-        let rawTokens = normalizedQuery
-            .components(separatedBy: separators)
-            .filter { !$0.isEmpty }
+        let rawTokens = Self.tokenizeWords(in: normalizedQuery)
         guard !rawTokens.isEmpty else { return [] }
 
-        let fillerStopWords: Set<String> = [
-            "이", "그", "저", "좀", "더", "잘", "빨리", "예쁘게", "깔끔하게", "자연스럽게",
-            "해줘", "해주세요", "만들어줘", "바꿔줘", "변경해줘", "부탁해", "줘",
-            "파일", "파일을", "사진", "사진을", "영상", "영상을", "동영상", "이미지", "이미지를", "문서", "문서를",
-            "the", "this", "that", "these", "please", "make", "turn", "into", "with", "for", "my", "can", "you", "to", "a", "an"
-        ]
-        let filteredTokens = rawTokens.filter { !fillerStopWords.contains($0) }
+        let filteredTokens = rawTokens.filter { !Self.fillerStopWords.contains($0) }
         let effectiveTokens = filteredTokens.isEmpty ? rawTokens : filteredTokens
 
         let normalizedEffectiveTokens = effectiveTokens.map { Self.normalizedKoreanStem($0) }
         let compactQuery = normalizedQuery.replacingOccurrences(of: " ", with: "")
         let lemmaTokens = Self.lemmatizeTokens(normalizedEffectiveTokens.joined(separator: " "))
-        let conversationalSynonyms: [String: [String]] = [
-            "카톡": ["compress", "privacy", "sticker", "webp"],
-            "공유": ["compress", "privacy", "webp", "zip"],
-            "share": ["compress", "privacy", "webp", "zip"],
-            "유튜브": ["jumpcut", "subtitle", "thumbnail", "highlight", "reframe"],
-            "youtube": ["jumpcut", "subtitle", "thumbnail", "highlight", "reframe"],
-            "인스타": ["reframe", "crop", "carousel", "collage", "sticker"],
-            "social": ["reframe", "crop", "carousel", "collage", "sticker"],
-            "보안": ["privacy", "redact", "exif", "lock", "mosaic"],
-            "안전": ["privacy", "redact", "exif", "lock", "mosaic"],
-            "secure": ["privacy", "redact", "exif", "lock", "mosaic"],
-            "화질": ["upscale", "enhance", "sharpen", "denoise"],
-            "선명": ["upscale", "enhance", "sharpen", "denoise"],
-            "정리": ["rename", "summarize", "zip", "merge", "best"],
-            "clean": ["normalize", "silence", "redact", "exif", "rename"],
-            "블로그": ["mockup", "webp", "summarize", "watermark"],
-            "팟캐스트": ["normalize", "silence", "transcribe", "waveform", "mp3"],
-            "podcast": ["normalize", "silence", "transcribe", "waveform", "mp3"],
-            "강의": ["transcribe", "summarize", "flashcards", "scenes", "handout"],
-            "lecture": ["transcribe", "summarize", "flashcards", "scenes", "handout"],
-            "논문": ["summarize", "translate", "searchable", "highlight", "metrics"],
-            "paper": ["summarize", "translate", "searchable", "highlight", "metrics"],
-            "계약서": ["sign", "lock", "redact", "metrics", "summarize"],
-            "contract": ["sign", "lock", "redact", "metrics", "summarize"],
-            "영수증": ["scan", "ocr", "table", "csv", "summarize"],
-            "receipt": ["scan", "ocr", "table", "csv", "summarize"],
-            "인쇄": ["handout", "idphoto", "contact", "planner", "flashcards"],
-            "print": ["handout", "idphoto", "contact", "planner", "flashcards"],
-            "개발": ["base64", "json", "csv", "icon", "checksum"],
-            "dev": ["base64", "json", "csv", "icon", "checksum"],
-            "다크": ["dark", "night", "invert"],
-            "발표": ["slides", "presentation", "deck", "mockup"],
-            "감성": ["film", "polaroid", "vintage", "date", "bokeh"],
-            "프로필": ["avatar", "circle", "sticker", "bokeh", "crop"],
-            "bg": ["background", "remove", "transparent", "blur"],
-            "wm": ["watermark", "stamp", "logo"],
-            "hq": ["upscale", "enhance", "sharpen", "denoise"],
-            "ig": ["instagram", "carousel", "reframe", "4:5", "crop"],
-            "yt": ["youtube", "thumbnail", "subtitle", "jumpcut", "highlight"],
-            "sub": ["subtitle", "srt", "caption", "burn", "sync"],
-            "bw": ["mono", "black", "white", "grayscale"]
-        ]
-        let pairedTokens: [(raw: String, lemma: String, synonyms: [String])] = normalizedEffectiveTokens.enumerated().map { idx, tok in
+
+        let appLang = Self.activeAppNLLanguage
+        let pairedTokens: [(raw: String, lemma: String, synonyms: [String], semanticSet: Set<String>)] = normalizedEffectiveTokens.enumerated().map { idx, tok in
             let lem = idx < lemmaTokens.count ? lemmaTokens[idx] : tok
-            let syns = conversationalSynonyms[tok]
-                ?? conversationalSynonyms[lem]
-                ?? conversationalSynonyms.first(where: { tok.hasPrefix($0.key) })?.value
+            let syns = Self.conversationalSynonyms[tok]
+                ?? Self.conversationalSynonyms[lem]
+                ?? Self.conversationalSynonyms.first(where: { tok.hasPrefix($0.key) })?.value
                 ?? []
-            return (tok, lem, syns)
+            let probeWord = lem.count >= 2 ? lem : tok
+            var semSet = Set<String>()
+            if tok.count >= 2 {
+                if tok.allSatisfy(\.isASCII), tok.count >= 3 {
+                    semSet.formUnion(Self.semanticNeighbors(for: probeWord, language: .english))
+                } else {
+                    semSet.formUnion(Self.semanticNeighbors(for: probeWord, language: appLang))
+                }
+            }
+            return (tok, lem, syns, semSet)
         }
 
         var scored: [(item: StudioSuggestionItem, category: StudioSuggestionCategory, score: Int)] = []
@@ -2664,6 +3006,14 @@ final class StudioWorkspaceModel {
             }
         }
 
+        // 0a. Composable multi-intent live workflow synthesizer (combines 2+ intents detected in partial typing)
+        if let composed = synthesizeMultiStepQuerySuggestion(for: normalizedQuery) {
+            let key = composed.prompt.lowercased()
+            if key != normalizedQuery, seenPrompts.insert(key).inserted {
+                scored.append((composed, .workflow, 46))
+            }
+        }
+
         // 0b. Live multi-step chained workflow completions
         for (idx, item) in chainedCompletionSuggestions(for: normalizedQuery).enumerated() {
             let key = item.prompt.lowercased()
@@ -2672,10 +3022,18 @@ final class StudioWorkspaceModel {
             }
         }
 
-        let englishEmbedding = Self.cachedEnglishWordEmbedding
-        let koreanEmbedding = Self.cachedKoreanWordEmbedding
-
-        func scoreToken(_ token: String, lemma: String, against lowerKeywords: [String], keywordChosungs: [String], promptWords: [String], promptChosung: String, lowerPrompt: String) -> Int {
+        func scoreToken(
+            _ token: String,
+            lemma: String,
+            semanticSet: Set<String>,
+            against lowerKeywords: [String],
+            lowerKeywordSet: Set<String>,
+            keywordChosungs: [String],
+            promptWords: [String],
+            promptWordSet: Set<String>,
+            promptChosung: String,
+            lowerPrompt: String
+        ) -> Int {
             let isSingleASCII = token.count == 1 && token.allSatisfy(\.isASCII)
             let isChosung = Self.isPureHangulChosung(token)
             var best = 0
@@ -2697,72 +3055,53 @@ final class StudioWorkspaceModel {
                     if lowerKeywords.contains(where: { $0.hasPrefix(cand) }) { best = max(best, 6) }
                     if promptWords.contains(where: { $0.hasPrefix(cand) }) { best = max(best, 5) }
                 } else {
-                    if lowerKeywords.contains(cand) {
+                    if lowerKeywordSet.contains(cand) || promptWordSet.contains(cand) {
                         best = max(best, 14)
-                    } else if lowerKeywords.contains(where: { $0.hasPrefix(cand) }) {
+                    } else if lowerKeywords.contains(where: { $0.hasPrefix(cand) }) || promptWords.contains(where: { $0.hasPrefix(cand) }) {
                         best = max(best, 10)
                     } else if !cand.allSatisfy(\.isASCII), cand.count >= 2,
                               lowerKeywords.contains(where: { $0.count >= 2 && !$0.allSatisfy(\.isASCII) && (cand.hasPrefix($0) || Self.matchesHangulPrefix(cand, target: $0)) }) {
                         best = max(best, 10)
-                    } else if promptWords.contains(where: { $0.hasPrefix(cand) || (!cand.allSatisfy(\.isASCII) && Self.matchesHangulPrefix(cand, target: $0)) }) {
+                    } else if !cand.allSatisfy(\.isASCII), promptWords.contains(where: { Self.matchesHangulPrefix(cand, target: $0) }) {
                         best = max(best, 9)
                     } else if lowerKeywords.contains(where: { $0.contains(cand) }) {
                         best = max(best, 6)
                     } else if lowerPrompt.contains(cand) {
-                        best = max(best, 5)
+                        best = max(best, 6)
                     } else if cand.count >= 3 && cand.allSatisfy(\.isASCII) {
                         if lowerKeywords.contains(where: { $0.count >= 3 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOneOrTransposition(cand, $0) }) {
                             best = max(best, 7)
                         } else if cand.count >= 4, promptWords.contains(where: { $0.count >= 4 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOneOrTransposition(cand, $0) }) {
-                            best = max(best, 5)
+                            best = max(best, 6)
                         }
                     }
                 }
             }
 
-            // On-device NaturalLanguage.NLEmbedding semantic similarity fallback for conceptual/synonym queries
-            if best == 0 && !isSingleASCII && token.count >= 2 && !lowerKeywords.isEmpty {
-                let isASCIIWord = token.allSatisfy(\.isASCII)
-                if isASCIIWord, let embedding = englishEmbedding, token.count >= 3 {
-                    let probeWord = lemma.count >= 3 ? lemma : token
-                    var minDist = Double.greatestFiniteMagnitude
-                    for kw in lowerKeywords where kw.count >= 3 && kw.allSatisfy(\.isASCII) {
-                        let d = embedding.distance(between: probeWord, and: kw, distanceType: .cosine)
-                        if d.isFinite && d < minDist { minDist = d }
-                    }
-                    if minDist <= 0.42 {
-                        best = 8
-                    } else if minDist <= 0.56 {
-                        best = 5
-                    }
-                } else if !isASCIIWord, let embedding = koreanEmbedding {
-                    var minDist = Double.greatestFiniteMagnitude
-                    for kw in lowerKeywords where kw.count >= 2 && !kw.allSatisfy(\.isASCII) {
-                        let d = embedding.distance(between: token, and: kw, distanceType: .cosine)
-                        if d.isFinite && d < minDist { minDist = d }
-                    }
-                    if minDist <= 0.45 {
-                        best = 8
-                    } else if minDist <= 0.58 {
-                        best = 5
-                    }
+            // O(1) semantic neighbor lookup using preloaded NLEmbedding (no per-template ML calls)
+            if best == 0 && !semanticSet.isEmpty {
+                if !semanticSet.isDisjoint(with: lowerKeywordSet) || !semanticSet.isDisjoint(with: promptWordSet) {
+                    best = 7
                 }
             }
             return best
         }
 
-        func evaluate(item: StudioSuggestionItem, keywords: [String], category: StudioSuggestionCategory, contextBoost: Int) {
-            let lowerPrompt = item.prompt.lowercased()
+        func evaluateIndexed(
+            item: StudioSuggestionItem,
+            lowerPrompt: String,
+            promptWords: [String],
+            promptWordSet: Set<String>,
+            promptChosung: String,
+            compactPrompt: String,
+            lowerKeywords: [String],
+            lowerKeywordSet: Set<String>,
+            keywordChosungs: [String],
+            category: StudioSuggestionCategory,
+            contextBoost: Int
+        ) {
             guard lowerPrompt != normalizedQuery else { return }
             guard !seenPrompts.contains(lowerPrompt) else { return }
-
-            let promptWords = lowerPrompt
-                .components(separatedBy: separators)
-                .filter { !$0.isEmpty }
-            let lowerKeywords = keywords.map { $0.lowercased() }
-            let keywordChosungs = lowerKeywords.map { Self.hangulChosung(of: $0) }
-            let promptChosung = Self.hangulChosung(of: lowerPrompt)
-            let compactPrompt = lowerPrompt.replacingOccurrences(of: " ", with: "")
 
             var totalScore = 0
             var matchedTokens = 0
@@ -2770,14 +3109,17 @@ final class StudioWorkspaceModel {
                 var s = scoreToken(
                     pair.raw,
                     lemma: pair.lemma,
+                    semanticSet: pair.semanticSet,
                     against: lowerKeywords,
+                    lowerKeywordSet: lowerKeywordSet,
                     keywordChosungs: keywordChosungs,
                     promptWords: promptWords,
+                    promptWordSet: promptWordSet,
                     promptChosung: promptChosung,
                     lowerPrompt: lowerPrompt
                 )
                 if s == 0 && !pair.synonyms.isEmpty {
-                    if pair.synonyms.contains(where: { syn in lowerKeywords.contains(syn) || promptWords.contains(syn) }) {
+                    if pair.synonyms.contains(where: { syn in lowerKeywordSet.contains(syn) || promptWordSet.contains(syn) }) {
                         s = 9
                     }
                 }
@@ -2811,21 +3153,52 @@ final class StudioWorkspaceModel {
             scored.append((item, category, totalScore + contextBoost + signalBoost))
         }
 
+        func evaluateDynamic(item: StudioSuggestionItem, keywords: [String], category: StudioSuggestionCategory, contextBoost: Int) {
+            let lowerPrompt = item.prompt.lowercased()
+            guard lowerPrompt != normalizedQuery, !seenPrompts.contains(lowerPrompt) else { return }
+            let promptWords = Self.tokenizeWords(in: lowerPrompt)
+            let lowerKeywords = keywords.map { $0.lowercased() }
+            evaluateIndexed(
+                item: item,
+                lowerPrompt: lowerPrompt,
+                promptWords: promptWords,
+                promptWordSet: Set(promptWords),
+                promptChosung: Self.hangulChosung(of: lowerPrompt),
+                compactPrompt: lowerPrompt.replacingOccurrences(of: " ", with: ""),
+                lowerKeywords: lowerKeywords,
+                lowerKeywordSet: Set(lowerKeywords),
+                keywordChosungs: lowerKeywords.map { Self.hangulChosung(of: $0) },
+                category: category,
+                contextBoost: contextBoost
+            )
+        }
+
         // 1. Check current file-aware initial & follow-up suggestions
         for item in initialSuggestions {
-            evaluate(item: item, keywords: [], category: .intelligence, contextBoost: 4)
+            evaluateDynamic(item: item, keywords: [], category: .intelligence, contextBoost: 4)
         }
 
         // 2. Check pinned user recipes
         for saved in pinnedPrompts {
             let item = StudioSuggestionItem(id: "pin-\(saved.hashValue)", prompt: saved, siriHint: saved)
-            evaluate(item: item, keywords: ["recipe", "saved", "레시피"], category: .workflow, contextBoost: 5)
+            evaluateDynamic(item: item, keywords: ["recipe", "saved", "레시피"], category: .workflow, contextBoost: 5)
         }
 
-        // 3. Check full bilingual capability catalog filtered to attached/output media types
-        for entry in Self.searchablePromptCatalog where satisfies(entry.requirement) {
-            let item = StudioSuggestionItem(id: entry.id, prompt: entry.prompt, siriHint: entry.siriHint)
-            evaluate(item: item, keywords: entry.keywords, category: entry.category, contextBoost: 0)
+        // 3. Check pre-indexed bilingual capability catalog filtered to attached/output media types
+        for entry in Self.indexedPromptCatalog where satisfies(entry.requirement) {
+            evaluateIndexed(
+                item: entry.item,
+                lowerPrompt: entry.lowerPrompt,
+                promptWords: entry.promptWords,
+                promptWordSet: entry.promptWordSet,
+                promptChosung: entry.promptChosung,
+                compactPrompt: entry.compactPrompt,
+                lowerKeywords: entry.lowerKeywords,
+                lowerKeywordSet: entry.lowerKeywordSet,
+                keywordChosungs: entry.keywordChosungs,
+                category: entry.category,
+                contextBoost: 0
+            )
         }
 
         scored.sort { lhs, rhs in
@@ -2854,7 +3227,162 @@ final class StudioWorkspaceModel {
         return finalResults
     }
 
+    /// Returns smart highlight tokens (raw query + Korean stems + QWERTY<->Dubeolsik layout-corrected tokens)
+    /// so matched words light up in the suggestion list even when typing particles or mistyped layouts.
+    func resolvedHighlightTokens(for rawQuery: String) -> [String] {
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        if trimmed == cachedHighlightQuery {
+            return cachedHighlightTokens
+        }
+        var tokens: [String] = []
+        var seen = Set<String>()
+        func collect(_ text: String) {
+            for part in Self.tokenizeWords(in: text) where part.count >= 2 || (!part.allSatisfy(\.isASCII) && part.count >= 1) {
+                let lower = part.lowercased()
+                if seen.insert(lower).inserted { tokens.append(part) }
+                let stem = Self.normalizedKoreanStem(lower)
+                if stem.count >= 2, stem != lower, seen.insert(stem).inserted {
+                    tokens.append(stem)
+                }
+            }
+        }
+        collect(trimmed)
+        if let corrected = Self.layoutCorrectedQueryIfNeeded(trimmed) {
+            collect(corrected)
+        }
+        cachedHighlightQuery = trimmed
+        cachedHighlightTokens = tokens
+        return tokens
+    }
+
+    /// Dynamically composes a single executable 2-to-3-step workflow prompt when the user types
+    /// multiple distinct intents in one query (e.g. "배경 제거 webp", "자막 8mb", "trim margins webp").
+    private func synthesizeMultiStepQuerySuggestion(for q: String) -> StudioSuggestionItem? {
+        var clauses: [String] = []
+
+        if satisfies(.image) {
+            if q.contains("배경") || q.contains("누끼") || q.contains("background") || q.contains("cutout") || q.contains("背景") || q.contains("hintergrund") || q.contains("fondo") || q.contains("arrière-plan") || q.contains("sfondo") || q.contains("fundo") {
+                clauses.append(String(localized: "remove background"))
+            }
+            if q.contains("여백") || q.contains("margin") || q.contains("trim") || q.contains("余白") || q.contains("留白") || q.contains("rand") || q.contains("marge") || q.contains("margen") || q.contains("margine") {
+                clauses.append(String(localized: "auto-trim outer margins"))
+            }
+            if q.contains("모자이크") || q.contains("얼굴") || q.contains("face") || q.contains("mosaic") || q.contains("モザイク") || q.contains("顔") || q.contains("马赛克") || q.contains("馬賽克") || q.contains("gesicht") || q.contains("visage") || q.contains("rostro") || q.contains("volto") {
+                clauses.append(String(localized: "mosaic faces"))
+            }
+            if q.contains("exif") || q.contains("gps") || q.contains("위치") || q.contains("位置") {
+                clauses.append(String(localized: "scrub GPS/EXIF metadata"))
+            }
+            if q.contains("보정") || q.contains("enhance") || q.contains("수평") || q.contains("補正") || q.contains("增强") || q.contains("增強") || q.contains("verbesser") || q.contains("amélior") || q.contains("mejor") || q.contains("miglior") || q.contains("melhor") {
+                clauses.append(String(localized: "auto-level and enhance"))
+            }
+            if q.contains("1:1") || q.contains("정사각") || q.contains("square") || q.contains("正方形") || q.contains("quadrat") || q.contains("carré") || q.contains("cuadrad") {
+                clauses.append(String(localized: "fit on a clean 1:1 square"))
+            } else if q.contains("4:5") {
+                clauses.append(String(localized: "smart-crop to 4:5"))
+            }
+            if q.contains("webp") {
+                clauses.append(String(localized: "convert to WebP"))
+            } else if q.contains("avif") {
+                clauses.append(String(localized: "convert to AVIF"))
+            } else if q.contains("pdf") {
+                clauses.append(String(localized: "combine into a PDF"))
+            } else if q.contains("스티커") || q.contains("sticker") || q.contains("ステッカー") || q.contains("贴纸") || q.contains("貼紙") {
+                clauses.append(String(localized: "add a white die-cut sticker border"))
+            }
+        } else if satisfies(.video) {
+            if q.contains("무음") || q.contains("점프컷") || q.contains("silence") || q.contains("jumpcut") || q.contains("無音") || q.contains("静音") || q.contains("靜音") || q.contains("stille") || q.contains("silenc") {
+                clauses.append(String(localized: "cut silent pauses"))
+            }
+            if q.contains("음소거") || q.contains("mute") || q.contains("ミュート") || q.contains("stumm") || q.contains("muet") || q.contains("silenciar") {
+                clauses.append(String(localized: "mute audio"))
+            }
+            if q.contains("9:16") || q.contains("세로") || q.contains("쇼츠") || q.contains("릴스") || q.contains("shorts") || q.contains("reels") || q.contains("縦") || q.contains("竖屏") || q.contains("豎屏") {
+                clauses.append(String(localized: "reframe to 9:16 vertical"))
+            }
+            if q.contains("자막") || q.contains("subtitle") || q.contains("caption") || q.contains("字幕") || q.contains("untertitel") || q.contains("sous-titr") || q.contains("subtítul") || q.contains("sottotitol") || q.contains("legenda") {
+                clauses.append(String(localized: "burn synchronized subtitles"))
+            }
+            if q.contains("압축") || q.contains("compress") || q.contains("mb") || q.contains("메가") || q.contains("圧縮") || q.contains("压缩") || q.contains("壓縮") || q.contains("komprim") || q.contains("comprim") {
+                clauses.append(String(localized: "compress under 10 MB"))
+            }
+        } else if satisfies(.audio) {
+            if q.contains("목소리") || q.contains("선명") || q.contains("clarity") || q.contains("voice") || q.contains("音声") || q.contains("声") || q.contains("人声") || q.contains("人聲") || q.contains("stimme") || q.contains("voix") || q.contains("voz") || q.contains("voce") {
+                clauses.append(String(localized: "enhance voice clarity"))
+            }
+            if q.contains("무음") || q.contains("silence") || q.contains("無音") || q.contains("静音") || q.contains("靜音") {
+                clauses.append(String(localized: "trim silence"))
+            }
+            if q.contains("정규화") || q.contains("normalize") || q.contains("音量") || q.contains("normalis") || q.contains("normaliz") {
+                clauses.append(String(localized: "normalize loudness"))
+            }
+            if q.contains("전사") || q.contains("요약") || q.contains("회의") || q.contains("transcribe") || q.contains("summarize") || q.contains("文字起こし") || q.contains("要約") || q.contains("转录") || q.contains("轉錄") || q.contains("transkrib") || q.contains("zusammenfass") || q.contains("résum") || q.contains("resum") {
+                clauses.append(String(localized: "transcribe and summarize"))
+            }
+            if q.contains("mp3") {
+                clauses.append(String(localized: "export as MP3"))
+            } else if q.contains("파형") || q.contains("waveform") || q.contains("波形") {
+                clauses.append(String(localized: "render a waveform video"))
+            }
+        } else if satisfies(.pdf) || satisfies(.text) {
+            if q.contains("ocr") || q.contains("검색") || q.contains("searchable") || q.contains("検索") || q.contains("搜索") || q.contains("搜尋") {
+                clauses.append(String(localized: "make searchable with Vision OCR"))
+            }
+            if q.contains("요약") || q.contains("summarize") || q.contains("要約") || q.contains("摘要") || q.contains("总结") || q.contains("總結") || q.contains("zusammenfass") || q.contains("résum") || q.contains("resum") || q.contains("riassum") {
+                clauses.append(String(localized: "summarize key points"))
+            }
+            if q.contains("번역") || q.contains("translate") || q.contains("翻訳") || q.contains("翻译") || q.contains("翻譯") || q.contains("übersetz") || q.contains("tradui") || q.contains("traduc") || q.contains("tradur") || q.contains("traduz") {
+                clauses.append(String(localized: "translate naturally"))
+            }
+            if q.contains("다크") || q.contains("dark") || q.contains("ダーク") || q.contains("深色") || q.contains("dunkel") || q.contains("sombre") || q.contains("oscuro") || q.contains("scuro") || q.contains("escuro") {
+                clauses.append(String(localized: "convert to Dark Mode"))
+            }
+            if q.contains("압축") || q.contains("compress") || q.contains("圧縮") || q.contains("压缩") || q.contains("壓縮") || q.contains("komprim") || q.contains("comprim") {
+                clauses.append(String(localized: "compress file size"))
+            }
+            if q.contains("슬라이드") || q.contains("slide") || q.contains("スライド") || q.contains("幻灯片") || q.contains("簡報") || q.contains("folie") || q.contains("diapositive") || q.contains("diapositiva") {
+                clauses.append(String(localized: "build a presentation slide deck"))
+            }
+        }
+
+        guard clauses.count >= 2 else { return nil }
+        let picked = Array(clauses.prefix(3))
+        let joined = ListFormatter.localizedString(byJoining: picked)
+        let capitalized = joined.prefix(1).uppercased() + joined.dropFirst()
+        return StudioSuggestionItem(
+            id: "synth-multi-\(capitalized.hashValue)",
+            prompt: capitalized,
+            siriHint: capitalized
+        )
+    }
+
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
+        // Newly added Apple-framework Studio capabilities
+        StudioSearchableSuggestion(
+            id: "cat-aud-voice-clarity",
+            prompt: String(localized: "Enhance spoken voice clarity and filter background rumble"),
+            siriHint: String(localized: "\"Enhance voice clarity in Studio\""),
+            keywords: ["voice", "clarity", "speech", "podcast", "clean", "denoise", "rumble", "enhance", "vocal", "음성", "목소리", "선명", "잡음", "노이즈", "보정", "팟캐스트", "녹음"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-trim-margins",
+            prompt: String(localized: "Auto-trim uniform outer margins tightly around content"),
+            siriHint: String(localized: "\"Auto-trim image margins in Studio\""),
+            keywords: ["trim", "margin", "margins", "whitespace", "border", "crop", "tight", "screenshot", "logo", "여백", "테두리", "여백제거", "자동자르기", "스크린샷", "로고"],
+            requirement: .image,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-quality-score",
+            prompt: String(localized: "Score photo aesthetics, composition, and quality with Vision"),
+            siriHint: String(localized: "\"Analyze photo quality with Vision in Studio\""),
+            keywords: ["quality", "aesthetics", "score", "rate", "composition", "vision", "inspect", "blur", "사진품질", "점수", "미적", "구도", "평가", "분석"],
+            requirement: .image,
+            category: .intelligence
+        ),
         // Video
         StudioSearchableSuggestion(
             id: "cat-vid-compress",
@@ -4724,14 +5252,19 @@ final class StudioWorkspaceModel {
         let executedLower = (result.sourcePrompt ?? lastExecutedPrompt ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
-        func dedupAgainstExecuted(_ list: [String]) -> [String] {
-            guard !executedLower.isEmpty else { return list }
-            return list.filter { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != executedLower }
+        let learnedNext = StudioWorkspaceModel.savedPromptTransitions()[result.actionLabel.lowercased()] ?? []
+        let base = !aiFollowUpPrompts.isEmpty ? aiFollowUpPrompts : fallbackFollowUpPrompts(for: result)
+        var merged: [String] = []
+        var seen = Set<String>()
+        if !executedLower.isEmpty { seen.insert(executedLower) }
+        // Surface up to 1 learned user transition first, then fill with AI / format-aware follow-ups
+        for item in learnedNext.prefix(1) + base {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed.lowercased()).inserted else { continue }
+            merged.append(trimmed)
+            if merged.count >= 3 { break }
         }
-        if !aiFollowUpPrompts.isEmpty {
-            return dedupAgainstExecuted(aiFollowUpPrompts)
-        }
-        return dedupAgainstExecuted(fallbackFollowUpPrompts(for: result))
+        return merged
     }
 
     private func fallbackFollowUpPrompts(for result: StudioExecutionResult) -> [String] {
@@ -6373,6 +6906,44 @@ final class StudioWorkspaceModel {
                 systemImage: "wand.and.stars",
                 textOutput: nil,
                 outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .enhanceVoiceClarity:
+            let target = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files[0]
+            let res = try await StudioAdvancedEngines.enhanceVoiceClarity(target)
+            return StudioExecutionResult(
+                summary: String(localized: "Enhanced spoken voice clarity and normalized loudness (\(String(format: "%+.1f dB", res.appliedGainDB)))."),
+                actionLabel: String(localized: "Voice Clarity"),
+                systemImage: "waveform.badge.mic",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .trimImageMargins:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.trimWhitespaceMargins(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Auto-trimmed uniform outer margins on \(res.trimmedCount) of \(res.outputs.count) image(s)."),
+                actionLabel: String(localized: "Auto-Trim Margins"),
+                systemImage: "crop",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .analyzePhotoQuality:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let report = try await StudioAdvancedEngines.analyzePhotoQualityWithVision(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Evaluated \(targetFiles.count) photo(s) with Apple Vision Aesthetics & Horizon analysis."),
+                actionLabel: String(localized: "Vision Quality Report"),
+                systemImage: "sparkles.rectangle.stack",
+                textOutput: report,
+                outputFiles: [],
                 completedAt: .now
             )
 
@@ -8458,6 +9029,9 @@ nonisolated enum StudioResolvedAction: Sendable {
     case inspectPhotoEXIF
     case createPrivacySafeImages(mosaicFaces: Bool)
     case proAutoEnhanceImages
+    case enhanceVoiceClarity
+    case trimImageMargins
+    case analyzePhotoQuality
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -8669,6 +9243,9 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .inspectPhotoEXIF: String(localized: "Inspecting photo EXIF & GPS metadata…")
         case .createPrivacySafeImages: String(localized: "Applying Privacy Shield (faces, text, GPS/EXIF)…")
         case .proAutoEnhanceImages: String(localized: "Auto-leveling horizon and enhancing color & clarity…")
+        case .enhanceVoiceClarity: String(localized: "Enhancing spoken voice clarity on-device…")
+        case .trimImageMargins: String(localized: "Auto-trimming outer image margins…")
+        case .analyzePhotoQuality: String(localized: "Scoring photo aesthetics and composition with Vision…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -8835,6 +9412,12 @@ nonisolated enum StudioResolvedAction: Sendable {
             "hand.raised.shield.fill"
         case .proAutoEnhanceImages:
             "wand.and.stars"
+        case .enhanceVoiceClarity:
+            "waveform.badge.mic"
+        case .trimImageMargins:
+            "crop"
+        case .analyzePhotoQuality:
+            "sparkles.rectangle.stack"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -9060,6 +9643,9 @@ enum StudioNaturalLanguageRouter {
             if lower.contains("ringtone") || lower.contains("벨소리") || lower.contains("m4r") {
                 return .createRingtoneM4R(startSeconds: 0, durationSeconds: 30)
             }
+            if lower.contains("voice clarity") || lower.contains("enhance voice") || lower.contains("목소리") || lower.contains("음성 선명") || lower.contains("잡음 제거") {
+                return .enhanceVoiceClarity
+            }
             if lower.contains("normalize") || lower.contains("정규화") || lower.contains("볼륨 맞추") {
                 return .normalizeAudioLoudness
             }
@@ -9188,6 +9774,12 @@ enum StudioNaturalLanguageRouter {
             }
             if lower.contains("warm") || lower.contains("따뜻") {
                 return .applyImageFilter(style: .warm)
+            }
+            if lower.contains("trim margin") || lower.contains("whitespace") || lower.contains("여백 제거") || lower.contains("여백제거") || lower.contains("여백 자르") {
+                return .trimImageMargins
+            }
+            if lower.contains("quality") || lower.contains("aesthetics") || lower.contains("사진 품질") || lower.contains("사진품질") || lower.contains("미적 점수") || lower.contains("구도 평가") {
+                return .analyzePhotoQuality
             }
             if lower.contains("pro enhance") || lower.contains("auto-level") || lower.contains("프로 보정") || lower.contains("프로보정")
                 || ((lower.contains("수평") || lower.contains("horizon") || lower.contains("level")) && (lower.contains("보정") || lower.contains("enhance") || lower.contains("색감") || lower.contains("선명"))) {

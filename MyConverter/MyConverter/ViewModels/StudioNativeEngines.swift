@@ -14206,6 +14206,367 @@ nonisolated extension StudioAdvancedEngines {
 
         return sections.joined(separator: "\n\n")
     }
+
+    // MARK: - 140. On-Device Voice Clarity & Broadcast Enhancer (High-Pass + Presence + Soft Limiter -> M4A)
+
+    static func enhanceVoiceClarity(_ file: IntentFile) async throws -> (output: StudioOutputFile, appliedGainDB: Double) {
+        let outputDir = try studioOutputDirectory()
+        let src = try materialize(file, fallbackExtension: "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let stem = safeStem(from: file.filename, fallback: "voice")
+        let tempCAF = outputDir.appending(
+            path: "\(stem)_voice_raw_\(UUID().uuidString.prefix(6)).caf",
+            directoryHint: .notDirectory
+        )
+        let destM4A = outputDir.appending(
+            path: "\(stem)_voice_clear_\(UUID().uuidString.prefix(6)).m4a",
+            directoryHint: .notDirectory
+        )
+        defer { try? OutputPathUtilities.removeFileIfExists(at: tempCAF) }
+
+        let appliedGainDB: Double = try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            guard let audioTrack = try await asset.loadTracks(withMediaType: .audio).first else {
+                throw StudioAdvancedEngineError.noAudioTrackFound
+            }
+
+            let pcmSettings: [String: Any] = [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVLinearPCMBitDepthKey: 32,
+                AVLinearPCMIsFloatKey: true,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: pcmSettings)
+            guard reader.canAdd(output) else { throw StudioAdvancedEngineError.exportFailed }
+            reader.add(output)
+            reader.startReading()
+
+            var sampleRate: Double = 44_100
+            var channelCount: Int = 1
+            var allSamples: [Float] = []
+
+            while let sampleBuffer = output.copyNextSampleBuffer() {
+                try Task.checkCancellation()
+                if let formatDesc = CMSampleBufferGetFormatDescription(sampleBuffer),
+                   let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(formatDesc)?.pointee {
+                    if asbd.mSampleRate > 0 { sampleRate = asbd.mSampleRate }
+                    if asbd.mChannelsPerFrame > 0 { channelCount = max(1, Int(asbd.mChannelsPerFrame)) }
+                }
+                if let block = CMSampleBufferGetDataBuffer(sampleBuffer) {
+                    let len = CMBlockBufferGetDataLength(block)
+                    if len > 0 {
+                        var data = Data(count: len)
+                        data.withUnsafeMutableBytes { raw in
+                            if let base = raw.baseAddress {
+                                _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: len, destination: base)
+                            }
+                        }
+                        data.withUnsafeBytes { ptr in
+                            let floats = ptr.bindMemory(to: Float.self)
+                            allSamples.append(contentsOf: floats)
+                        }
+                    }
+                }
+            }
+
+            guard !allSamples.isEmpty else { throw StudioAdvancedEngineError.exportFailed }
+
+            let frames = allSamples.count / channelCount
+            let dt = 1.0 / max(sampleRate, 8_000)
+            let rcHP = 1.0 / (2.0 * Double.pi * 85.0)
+            let alphaHP = Float(rcHP / (rcHP + dt))
+            let rcLP = 1.0 / (2.0 * Double.pi * 2_800.0)
+            let alphaLP = Float(dt / (rcLP + dt))
+
+            var prevIn = [Float](repeating: 0, count: channelCount)
+            var prevHP = [Float](repeating: 0, count: channelCount)
+            var prevLP = [Float](repeating: 0, count: channelCount)
+            var processed = [Float](repeating: 0, count: allSamples.count)
+            var maxPeak: Float = 0.0001
+            var rmsSum: Double = 0
+
+            for f in 0..<frames {
+                let baseIdx = f * channelCount
+                for ch in 0..<channelCount {
+                    let x = allSamples[baseIdx + ch]
+                    let hp = alphaHP * (prevHP[ch] + x - prevIn[ch])
+                    prevIn[ch] = x
+                    prevHP[ch] = hp
+
+                    let lp = prevLP[ch] + alphaLP * (hp - prevLP[ch])
+                    prevLP[ch] = lp
+                    let highBand = hp - lp
+                    let enhanced = hp + highBand * 0.32
+                    processed[baseIdx + ch] = enhanced
+                    let a = abs(enhanced)
+                    if a > maxPeak { maxPeak = a }
+                    rmsSum += Double(enhanced * enhanced)
+                }
+            }
+
+            let rms = Float(sqrt(rmsSum / Double(max(processed.count, 1))))
+            let targetRMS: Float = 0.14
+            let desiredGain = rms > 0.0005 ? min(max(targetRMS / rms, 0.7), 6.0) : 1.0
+            let safePeakGain = min(desiredGain, 0.89 / max(maxPeak, 0.0001))
+            let effectiveGain = max(safePeakGain, 0.5)
+
+            for i in 0..<processed.count {
+                let v = processed[i] * effectiveGain
+                processed[i] = abs(v) > 0.82 ? (0.89 * tanhf(v / 0.89)) : v
+            }
+
+            guard let audioFormat = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32,
+                sampleRate: sampleRate,
+                channels: AVAudioChannelCount(channelCount),
+                interleaved: false
+            ) else {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+
+            let outFile = try AVAudioFile(
+                forWriting: tempCAF,
+                settings: audioFormat.settings,
+                commonFormat: .pcmFormatFloat32,
+                interleaved: false
+            )
+            let chunkFrames = 8_192
+            var offsetFrame = 0
+            while offsetFrame < frames {
+                try Task.checkCancellation()
+                let count = min(chunkFrames, frames - offsetFrame)
+                guard let buffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: AVAudioFrameCount(count)),
+                      let channelData = buffer.floatChannelData else {
+                    throw StudioAdvancedEngineError.exportFailed
+                }
+                buffer.frameLength = AVAudioFrameCount(count)
+                for ch in 0..<channelCount {
+                    let dst = channelData[ch]
+                    for i in 0..<count {
+                        dst[i] = processed[(offsetFrame + i) * channelCount + ch]
+                    }
+                }
+                try outFile.write(from: buffer)
+                offsetFrame += count
+            }
+
+            return 20.0 * log10(Double(max(effectiveGain, 0.0001)))
+        }
+
+        let cafAsset = AVURLAsset(url: tempCAF)
+        guard let exporter = AVAssetExportSession(asset: cafAsset, presetName: AVAssetExportPresetAppleM4A) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        try await exporter.export(to: destM4A, as: .m4a)
+        return (makeOutputFile(url: destM4A, filename: "\(stem)_voice_clear.m4a"), appliedGainDB)
+    }
+
+    // MARK: - 141. Smart Auto-Trim Uniform / Transparent Image Margins (CoreGraphics RGBA Bounds)
+
+    static func trimWhitespaceMargins(_ files: [IntentFile]) async throws -> (outputs: [StudioOutputFile], trimmedCount: Int) {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        var outputs: [StudioOutputFile] = []
+        var trimmedCount = 0
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+            let width = cgImage.width
+            let height = cgImage.height
+            guard width >= 16, height >= 16 else { continue }
+
+            let bytesPerRow = width * 4
+            var pixels = [UInt8](repeating: 0, count: height * bytesPerRow)
+            guard let ctx = CGContext(
+                data: &pixels,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { continue }
+            ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+            let bgR = Int(pixels[0])
+            let bgG = Int(pixels[1])
+            let bgB = Int(pixels[2])
+            let bgA = Int(pixels[3])
+            let isTransparentBG = bgA < 16
+            let tolerance = 24
+
+            @inline(__always)
+            func isBackgroundPixel(x: Int, y: Int) -> Bool {
+                let idx = y * bytesPerRow + x * 4
+                let a = Int(pixels[idx + 3])
+                if isTransparentBG {
+                    return a < 16
+                }
+                if a < 16 { return true }
+                return abs(Int(pixels[idx]) - bgR) <= tolerance
+                    && abs(Int(pixels[idx + 1]) - bgG) <= tolerance
+                    && abs(Int(pixels[idx + 2]) - bgB) <= tolerance
+            }
+
+            var minX = width
+            var maxX = -1
+            var minY = height
+            var maxY = -1
+
+            for y in 0..<height {
+                for x in 0..<width {
+                    if !isBackgroundPixel(x: x, y: y) {
+                        if x < minX { minX = x }
+                        if x > maxX { maxX = x }
+                        if y < minY { minY = y }
+                        if y > maxY { maxY = y }
+                    }
+                }
+            }
+
+            let targetCG: CGImage
+            if maxX > minX, maxY > minY {
+                let pad = max(4, min(width, height) / 120)
+                let cropMinX = max(0, minX - pad)
+                let cropMinY = max(0, minY - pad)
+                let cropMaxX = min(width - 1, maxX + pad)
+                let cropMaxY = min(height - 1, maxY + pad)
+                let cropRect = CGRect(
+                    x: cropMinX,
+                    y: cropMinY,
+                    width: max(8, cropMaxX - cropMinX + 1),
+                    height: max(8, cropMaxY - cropMinY + 1)
+                )
+                if cropRect.width < CGFloat(width) * 0.985 || cropRect.height < CGFloat(height) * 0.985,
+                   let cropped = cgImage.cropping(to: cropRect) {
+                    targetCG = cropped
+                    trimmedCount += 1
+                } else {
+                    targetCG = cgImage
+                }
+            } else {
+                targetCG = cgImage
+            }
+
+            let stem = safeStem(from: file.filename, fallback: "image")
+            let dest = outputDir.appending(
+                path: "\(stem)_trimmed_\(UUID().uuidString.prefix(5)).png",
+                directoryHint: .notDirectory
+            )
+            if writeCGImage(targetCG, to: dest, utType: .png) {
+                outputs.append(makeOutputFile(url: dest, filename: "\(stem)_trimmed.png"))
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return (outputs, trimmedCount)
+    }
+
+    // MARK: - 142. On-Device Vision Photo Quality, Aesthetics & Composition Inspector
+
+    static func analyzePhotoQualityWithVision(_ files: [IntentFile]) async throws -> String {
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        var sections: [String] = []
+
+        for file in files.prefix(8) {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loaded: (cgImage: CGImage, hasGPS: Bool, cameraModel: String?)? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                guard let cg = loadOrientedCGImage(from: src.url, context: ciContext) else { return nil }
+                var hasGPS = false
+                var camera: String? = nil
+                if let imgSrc = CGImageSourceCreateWithURL(src.url as CFURL, nil),
+                   let props = CGImageSourceCopyPropertiesAtIndex(imgSrc, 0, nil) as? [CFString: Any] {
+                    hasGPS = props[kCGImagePropertyGPSDictionary] != nil
+                    if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+                        camera = tiff[kCGImagePropertyTIFFModel] as? String
+                    }
+                }
+                return (cg, hasGPS, camera)
+            }
+            guard let info = loaded else { continue }
+            let cgImage = info.cgImage
+
+            async let aestheticsObs = try? CalculateImageAestheticsScoresRequest().perform(on: cgImage)
+            async let faceObs = try? DetectFaceCaptureQualityRequest().perform(on: cgImage)
+            async let horizonObs = try? DetectHorizonRequest().perform(on: cgImage)
+
+            let (aesthetics, faces, horizon) = await (aestheticsObs, faceObs, horizonObs)
+
+            let rawAesthetic = aesthetics?.overallScore ?? 0.0
+            let score100 = max(1, min(100, Int(((Double(rawAesthetic) + 1.0) * 50.0).rounded())))
+            let isUtility = aesthetics?.isUtility ?? false
+            let faceCount = faces?.count ?? 0
+            let avgFaceQuality: Double? = {
+                let vals = (faces ?? []).compactMap { $0.captureQuality?.score }.map(Double.init)
+                guard !vals.isEmpty else { return nil }
+                return vals.reduce(0, +) / Double(vals.count)
+            }()
+            let tiltDegrees = horizon.map { abs($0.angle.converted(to: .degrees).value) } ?? 0
+
+            let megapixels = Double(cgImage.width * cgImage.height) / 1_000_000.0
+            let grade: String = {
+                if score100 >= 78 { return "Standout" }
+                if score100 >= 60 { return "Strong" }
+                if score100 >= 42 { return "Balanced" }
+                return "Needs Polish"
+            }()
+
+            var recommendations: [String] = []
+            if tiltDegrees >= 1.2 && tiltDegrees <= 18.0 {
+                recommendations.append("Auto-level \(String(format: "%.1f°", tiltDegrees)) horizon tilt")
+            }
+            if max(cgImage.width, cgImage.height) <= 1080 {
+                recommendations.append("Upscale 2× & denoise for sharper detail")
+            }
+            if score100 < 62 {
+                recommendations.append("Run Pro Auto-Enhance for color & exposure")
+            }
+            if info.hasGPS {
+                recommendations.append("Scrub GPS location before sharing")
+            }
+
+            var lines: [String] = [
+                "### \(file.filename)",
+                "- **Vision Quality Score**: \(score100) / 100 (\(grade)\(isUtility ? " · Utility/Document shot" : ""))",
+                "- **Resolution**: \(cgImage.width) × \(cgImage.height) (\(String(format: "%.1f MP", megapixels)))\(info.cameraModel.map { " · \($0)" } ?? "")"
+            ]
+            if faceCount > 0 {
+                let fqText = avgFaceQuality.map { String(format: " (capture quality %.0f%%)", $0 * 100.0) } ?? ""
+                lines.append("- **Faces Detected**: \(faceCount)\(fqText)")
+            }
+            if tiltDegrees >= 0.8 {
+                lines.append("- **Horizon Tilt**: \(String(format: "%.1f°", tiltDegrees))")
+            }
+            if info.hasGPS {
+                lines.append("- **Privacy Note**: Contains embedded GPS coordinates")
+            }
+            if !recommendations.isEmpty {
+                lines.append("- **Recommended Next Step**: " + recommendations.joined(separator: " · "))
+            }
+            sections.append(lines.joined(separator: "\n"))
+        }
+
+        guard !sections.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return sections.joined(separator: "\n\n")
+    }
 }
 
 // MARK: - Lightweight Attachment Signal Prober (Powers Diverse Pre-Typing Prompt Suggestions)
