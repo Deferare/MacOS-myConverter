@@ -35,7 +35,7 @@ struct RunStudioAgentIntent: AppIntent, ProgressReportingIntent {
 
     @Parameter(
         title: "Instruction",
-        description: "Natural-language description of what Studio should do (e.g. 'Remove background and combine into a PDF', 'Summarize this PDF as a PDF report', 'Generate a QR code for https://apple.com', or 'Create a 1:1 sunset poster card')."
+        description: "Natural-language description of what Studio should do (e.g. 'Remove background and combine into a PDF', 'Summarize this PDF as a PDF report', 'Generate a QR code for https://example.com', or 'Create a 1:1 sunset poster card')."
     )
     var request: String
 
@@ -436,13 +436,19 @@ struct SuggestStudioWorkflowsIntent: AppIntent {
         let hasPDFs = inputFiles.contains { StudioWorkspaceModel.isPDFFile($0) }
         let hasTextDocs = inputFiles.contains { StudioWorkspaceModel.isTextDocumentFile($0) }
 
+        let probeURLs = inputFiles.compactMap(\.fileURL)
+        let probedSignals = probeURLs.isEmpty ? nil : await StudioAttachmentSignalProber.probe(urls: probeURLs)
+        let richContext = probedSignals?.richContextSummary
+
         let suggestions = await StudioAgentRunner.suggestInitialPrompts(
             filenames: filenames,
             hasVideos: hasVideos,
             hasImages: hasImages,
             hasAudio: hasAudio,
             hasPDFs: hasPDFs,
-            hasTextDocuments: hasTextDocs
+            hasTextDocuments: hasTextDocs,
+            richFileContext: (richContext?.isEmpty == false) ? richContext : nil,
+            recentPrompts: StudioWorkspaceModel.savedRecentPrompts()
         )
 
         if suggestions.isEmpty {
@@ -2052,6 +2058,36 @@ struct SnippetRevealLatestStudioOutputIntent: AppIntent {
     }
 }
 
+struct SnippetCopyStudioSummaryIntent: AppIntent {
+    static let title: LocalizedStringResource = "Copy Studio Summary"
+    static let isDiscoverable: Bool = false
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Text")
+    var text: String
+
+    init() {
+        self.text = ""
+    }
+
+    init(text: String) {
+        self.text = text
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .result() }
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(trimmed, forType: .string)
+        #elseif os(iOS)
+        UIPasteboard.general.string = trimmed
+        #endif
+        return .result()
+    }
+}
+
 struct StudioResultSnippetIntent: SnippetIntent {
     static let title: LocalizedStringResource = "Studio Result Snippet"
 
@@ -2122,15 +2158,43 @@ struct SiriStudioResultSnippetView: View {
     let badges: [String]
     let canRevealInFinder: Bool
 
-    private let studioTint = Color(red: 0.95, green: 0.42, blue: 0.24)
+    private var formatStyle: (symbol: String, tint: Color) {
+        let upperBadges = Set(badges.map { $0.uppercased() })
+        if !upperBadges.isDisjoint(with: ["PNG", "JPG", "JPEG", "WEBP", "HEIC", "AVIF", "GIF", "TIFF"]) {
+            return ("photo.fill", Color(red: 0.16, green: 0.56, blue: 0.96))
+        }
+        if !upperBadges.isDisjoint(with: ["MP4", "MOV", "M4V", "MKV", "WEBM"]) {
+            return ("film.fill", Color(red: 0.92, green: 0.40, blue: 0.22))
+        }
+        if !upperBadges.isDisjoint(with: ["MP3", "M4A", "WAV", "FLAC", "M4R", "OPUS", "AAC"]) {
+            return ("waveform", Color(red: 0.90, green: 0.27, blue: 0.52))
+        }
+        if upperBadges.contains("PDF") {
+            return ("doc.richtext.fill", Color(red: 0.88, green: 0.26, blue: 0.26))
+        }
+        if upperBadges.contains("ZIP") {
+            return ("doc.zipper", Color(red: 0.84, green: 0.56, blue: 0.14))
+        }
+        if upperBadges.contains("ICS") {
+            return ("calendar", Color(red: 0.94, green: 0.32, blue: 0.26))
+        }
+        if upperBadges.contains("VCF") {
+            return ("person.crop.circle.fill", Color(red: 0.18, green: 0.68, blue: 0.54))
+        }
+        if !upperBadges.isDisjoint(with: ["CSV", "JSON", "SRT", "VTT", "MD", "TXT"]) {
+            return ("doc.text.fill", Color(red: 0.44, green: 0.40, blue: 0.90))
+        }
+        return ("sparkles", Color(red: 0.95, green: 0.42, blue: 0.24))
+    }
 
     var body: some View {
+        let style = formatStyle
         VStack(alignment: .leading, spacing: 12) {
             SiriConversionSnippetView(
                 title: headline,
                 subtitle: detail,
-                systemImage: "sparkles",
-                tint: studioTint,
+                systemImage: style.symbol,
+                tint: style.tint,
                 badges: badges
             )
 
@@ -2140,7 +2204,14 @@ struct SiriStudioResultSnippetView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(studioTint)
+                .tint(style.tint)
+
+                if !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button(intent: SnippetCopyStudioSummaryIntent(text: detail)) {
+                        Label("Copy", systemImage: "doc.on.doc")
+                    }
+                    .buttonStyle(.bordered)
+                }
 
                 #if os(macOS)
                 if canRevealInFinder {
@@ -2156,6 +2227,88 @@ struct SiriStudioResultSnippetView: View {
         }
     }
 }
+
+/// Chains a natural-language follow-up transformation directly onto the latest Studio output
+/// from Siri or Shortcuts without manually re-attaching files.
+struct ChainStudioFollowUpIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Chain Follow-Up on Latest Studio Output"
+    static let description = IntentDescription(
+        "Feeds the latest generated MyConverter Studio output directly into a new natural-language AI workflow.",
+        categoryName: "Studio AI",
+        searchKeywords: ["studio", "chain", "follow up", "next step", "continue", "후속", "이어서"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Follow-Up Instruction",
+        description: "What to do next with the latest Studio output (e.g. 'Compress under 10 MB' or 'Convert to WebP')."
+    )
+    var request: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Continue latest Studio output with \(\.$request)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        let latestOutputs: [IntentFile] = await MainActor.run {
+            guard let files = ActiveConverterSessionRegistry.shared.activeSession?.viewModel.studioModel.latestResult?.outputFiles else {
+                return []
+            }
+            return files.map { out in
+                let ext = out.url.pathExtension
+                let type = UTType(filenameExtension: ext) ?? .item
+                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
+            }
+        }
+        guard !latestOutputs.isEmpty else {
+            let msg = String(localized: "There is no recent Studio output file to continue from.")
+            return .result(
+                value: [],
+                dialog: IntentDialog(stringLiteral: msg),
+                snippetIntent: StudioResultSnippetIntent(
+                    headline: String(localized: "MyConverter Studio"),
+                    detail: msg,
+                    badges: [],
+                    outputFileCount: 0
+                )
+            )
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 10
+        let intentProgress = progress
+        let outcome = try await RunStudioAgentIntent.executeDetailed(
+            inputFiles: latestOutputs,
+            request: request,
+            onProgress: { message in
+                Task { @MainActor in
+                    intentProgress.localizedDescription = message
+                    if intentProgress.completedUnitCount < 85 {
+                        intentProgress.completedUnitCount += 15
+                    }
+                }
+            }
+        )
+        progress.completedUnitCount = 100
+        let badges = StudioResultSnippetIntent.makeBadges(files: outcome.files, stepCount: outcome.stepCount)
+        return .result(
+            value: outcome.files,
+            dialog: IntentDialog(stringLiteral: outcome.dialog),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: outcome.actionLabel,
+                detail: outcome.dialog,
+                badges: badges,
+                outputFileCount: outcome.files.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ChainStudioFollowUpIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ChainStudioFollowUpIntent: LongRunningIntent {}
 
 // MARK: - 32. Studio Onscreen Awareness Entity (IndexedEntity + Transferable + Siri Targeting)
 
@@ -2932,3 +3085,770 @@ struct RemoveVideoSilenceWithStudioIntent: AppIntent, ProgressReportingIntent {
 extension RemoveVideoSilenceWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension RemoveVideoSilenceWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Inspect Photo EXIF, Camera & GPS Metadata Intent (ImageIO)
+
+struct InspectPhotoEXIFWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Inspect Photo EXIF & GPS with Studio"
+    static let description = IntentDescription(
+        "Reads camera model, lens, focal length, aperture, shutter speed, ISO, color profile, capture timestamp, and GPS coordinates from photos on-device using ImageIO.",
+        categoryName: "Studio AI",
+        searchKeywords: ["exif", "camera", "lens", "gps", "metadata", "photo info", "iso", "aperture", "카메라", "촬영정보", "메타데이터", "위치정보"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "One or more photos to inspect EXIF & GPS metadata from.",
+        supportedContentTypes: [.image]
+    )
+    var photos: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Inspect EXIF & GPS metadata for \(\.$photos)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        guard !photos.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Inspecting photo EXIF & GPS metadata…")
+
+        let report = try await StudioAdvancedEngines.inspectPhotoEXIFMetadata(photos)
+        progress.completedUnitCount = 100
+        let dialogText = String(localized: "Inspected EXIF metadata for \(photos.count) photo(s).")
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: dialogText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Photo EXIF Details"),
+                detail: report,
+                badges: ["ImageIO", "EXIF"],
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension InspectPhotoEXIFWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension InspectPhotoEXIFWithStudioIntent: LongRunningIntent {}
+
+// MARK: - 1-Click Privacy Shield Photo Intent (Vision Faces + Sensitive Text + EXIF Scrub)
+
+struct CreatePrivacySafePhotoWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Make Photos Privacy-Safe with Studio"
+    static let description = IntentDescription(
+        "Protects photos before sharing by automatically mosaicking faces, redacting emails/phone numbers/IDs with Vision AI, and stripping all GPS & EXIF metadata on-device.",
+        categoryName: "Studio AI",
+        searchKeywords: ["privacy", "safe photo", "blur faces", "redact", "strip gps", "exif", "share safely", "개인정보", "모자이크", "프라이버시", "위치제거", "안전공유"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "One or more photos to anonymize and scrub before sharing.",
+        supportedContentTypes: [.image]
+    )
+    var photos: [IntentFile]
+
+    @Parameter(
+        title: "Use Mosaic Pixellation",
+        description: "True for mosaic pixellation on faces, false for soft Gaussian blur.",
+        default: true
+    )
+    var mosaicFaces: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Make \(\.$photos) privacy-safe") {
+            \.$mosaicFaces
+        }
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !photos.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Applying Privacy Shield to photos…")
+
+        let res = try await StudioAdvancedEngines.createPrivacySafeImages(photos, mosaicFaces: mosaicFaces)
+        let intentFiles = res.outputs.map { file in
+            let ext = file.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .jpeg
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        progress.completedUnitCount = 100
+        let detail = String(localized: "Protected \(intentFiles.count) photo(s): anonymized \(res.facesDetected) face(s), redacted \(res.redactedTextRegions) sensitive text region(s), and scrubbed all GPS/EXIF metadata.")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 3)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Privacy Shield Ready"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreatePrivacySafePhotoWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreatePrivacySafePhotoWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Pro Auto-Enhance & Horizon Level Photo Intent (Vision + CoreImage Metal GPU)
+
+struct ProAutoEnhancePhotoWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Pro Auto-Enhance & Level Photos with Studio"
+    static let description = IntentDescription(
+        "Automatically levels tilted horizons with Vision and enhances exposure, white balance, vibrance, and clarity on GPU with CoreImage.",
+        categoryName: "Studio AI",
+        searchKeywords: ["auto enhance", "pro enhance", "level horizon", "straighten", "color grade", "photo fix", "자동보정", "프로보정", "수평맞추기", "색감보정", "사진보정"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "One or more photos to auto-level and enhance.",
+        supportedContentTypes: [.image]
+    )
+    var photos: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Auto-level and enhance \(\.$photos)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !photos.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Auto-leveling and enhancing photos on GPU…")
+
+        let res = try await StudioAdvancedEngines.proAutoEnhanceImages(photos)
+        let intentFiles = res.outputs.map { file in
+            let ext = file.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .jpeg
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        progress.completedUnitCount = 100
+        let detail = res.leveledCount > 0
+            ? String(localized: "Auto-leveled \(res.leveledCount) photo(s) and enhanced color & clarity for \(intentFiles.count) photo(s).")
+            : String(localized: "Enhanced exposure, color balance, and clarity for \(intentFiles.count) photo(s).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 2)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Pro Auto-Enhanced"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ProAutoEnhancePhotoWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ProAutoEnhancePhotoWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Smart Content & Date Auto-Rename Intent (Vision + ImageIO EXIF + PDFKit)
+
+struct SmartAutoRenameFilesWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Smart Auto-Rename Files with Studio"
+    static let description = IntentDescription(
+        "Automatically renames photos, videos, and PDFs on-device using EXIF capture dates, Vision AI visual subjects, and document titles.",
+        categoryName: "Studio AI",
+        searchKeywords: ["smart rename", "auto rename", "organize files", "exif date rename", "vision rename", "파일 이름 정리", "스마트 이름 변경", "촬영일 이름", "자동 정리"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Files",
+        description: "One or more photos, videos, or PDFs to rename intelligently.",
+        supportedContentTypes: [.image, .movie, .video, .pdf, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Smart-rename \(\.$inputFiles) by date & content")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Analyzing content & dates for smart rename…")
+
+        let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(inputFiles)
+        let intentFiles = renamed.map { file in
+            let ext = file.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .item
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        progress.completedUnitCount = 100
+        let detail = String(localized: "Smart-renamed \(intentFiles.count) file(s) using capture date and on-device Vision AI content.")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 1)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Smart Auto-Rename"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension SmartAutoRenameFilesWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension SmartAutoRenameFilesWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Animated Image Frame Extractor (ImageIO)
+
+struct ExtractAnimatedFramesWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Animated Image Frames in Studio"
+    static let description = IntentDescription(
+        "Extracts evenly spaced PNG frames from an animated GIF, WebP, or APNG using native ImageIO.",
+        categoryName: "Studio",
+        searchKeywords: ["gif", "animated", "frames", "extract", "png", "움짤", "프레임"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Animated Image", description: "Animated GIF, WebP, or APNG image.")
+    var inputFile: IntentFile
+
+    @Parameter(title: "Maximum Frames", default: 12)
+    var maxFrames: Int
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract up to \(\.$maxFrames) PNG frames from \(\.$inputFile)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Extracting animated image frames…")
+
+        let res = try await StudioAdvancedEngines.extractAnimatedImageFrames(inputFile, maxFrames: maxFrames)
+        let intentFiles = res.outputs.map { file in
+            IntentFile(fileURL: file.url, filename: file.filename, type: .png)
+        }
+        progress.completedUnitCount = 100
+        let detail = String(localized: "Extracted \(intentFiles.count) PNG frame(s) from \(inputFile.filename) (\(res.totalFrames) total frames).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 1)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Animated Frames"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractAnimatedFramesWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractAnimatedFramesWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Document Sensitive Data Redactor (NSDataDetector)
+
+struct RedactSensitiveDocumentWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Redact Sensitive Info in Documents with Studio"
+    static let description = IntentDescription(
+        "Anonymizes emails, phone numbers, card numbers, and IDs across text, Markdown, CSV, JSON, or subtitle files on-device.",
+        categoryName: "Studio",
+        searchKeywords: ["redact", "privacy", "anonymize", "pii", "email", "phone", "개인정보", "마스킹"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Documents", description: "One or more text, Markdown, CSV, JSON, or subtitle files.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Redact sensitive personal info in \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one document")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Redacting sensitive personal info…")
+
+        let res = try await StudioAdvancedEngines.redactSensitiveTextInDocuments(inputFiles)
+        let intentFiles = res.outputs.map { file in
+            let ext = file.url.pathExtension
+            let type = UTType(filenameExtension: ext) ?? .plainText
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        progress.completedUnitCount = 100
+        let detail = String(localized: "Redacted \(res.totalRedactions) sensitive item(s) across \(intentFiles.count) document(s).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 1)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Document Privacy Redact"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RedactSensitiveDocumentWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RedactSensitiveDocumentWithStudioIntent: LongRunningIntent {}
+
+// MARK: - On-Device Document Text Analytics (NaturalLanguage)
+
+struct AnalyzeDocumentMetricsWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Document Metrics with Studio"
+    static let description = IntentDescription(
+        "Computes word count, reading time, language, named entities, and top keywords on-device using NaturalLanguage.",
+        categoryName: "Studio",
+        searchKeywords: ["word count", "reading time", "keywords", "entities", "analytics", "글자수", "문서분석"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Documents", description: "One or more PDF, text, Markdown, CSV, or subtitle files.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze text metrics and entities in \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one document")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Analyzing document text metrics with NaturalLanguage…")
+
+        let report = try await StudioAdvancedEngines.analyzeDocumentTextMetrics(inputFiles)
+        progress.completedUnitCount = 100
+        let detail = String(localized: "Analyzed word count, reading time, named entities, and keywords with Apple NaturalLanguage.")
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Document Analytics"),
+                detail: detail,
+                badges: ["NaturalLanguage", "\(inputFiles.count) file(s)"],
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzeDocumentMetricsWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzeDocumentMetricsWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Retro 35mm Film Date Stamp (ImageIO + CoreGraphics)
+
+struct StampPhotoDateWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Stamp Retro Film Date on Photos in Studio"
+    static let description = IntentDescription(
+        "Stamps each photo with its EXIF capture date in classic warm-amber 35mm film camera LED typography.",
+        categoryName: "Studio",
+        searchKeywords: ["date", "stamp", "film", "retro", "exif", "photo", "날짜", "스탬프", "필름"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photos", description: "One or more photos to date-stamp.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Stamp retro film capture date on \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one image")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Stamping retro film capture date…")
+
+        let stamped = try await StudioAdvancedEngines.stampPhotoDateOverlay(inputFiles)
+        let intentFiles = stamped.map { file in
+            IntentFile(fileURL: file.url, filename: file.filename, type: .jpeg)
+        }
+        progress.completedUnitCount = 100
+        let detail = String(localized: "Stamped retro 35mm film date on \(intentFiles.count) photo(s).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: intentFiles, stepCount: 1)
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Film Date Stamp"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension StampPhotoDateWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension StampPhotoDateWithStudioIntent: LongRunningIntent {}
+
+// MARK: - On-Device Document Sentiment & Tone Analyzer (NaturalLanguage)
+
+struct AnalyzeDocumentSentimentWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Document Sentiment & Tone with Studio"
+    static let description = IntentDescription(
+        "Scores overall and paragraph-level sentiment and emotional tone on-device using NaturalLanguage.",
+        categoryName: "Studio",
+        searchKeywords: ["sentiment", "tone", "mood", "review", "feedback", "감성", "감정", "어조"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Documents", description: "One or more PDF, text, Markdown, CSV, or subtitle files.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze sentiment and tone of \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one document")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Analyzing document sentiment & tone…")
+
+        let report = try await StudioAdvancedEngines.analyzeDocumentSentiment(inputFiles)
+        progress.completedUnitCount = 100
+        let detail = String(localized: "Analyzed overall tone and paragraph sentiment with Apple NaturalLanguage.")
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Sentiment & Tone"),
+                detail: detail,
+                badges: ["NaturalLanguage", "\(inputFiles.count) file(s)"],
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzeDocumentSentimentWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzeDocumentSentimentWithStudioIntent: LongRunningIntent {}
+
+// MARK: - On-Device Privacy & Metadata Exposure Audit Intent (Vision + ImageIO + NSDataDetector)
+
+struct AuditPrivacyWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Audit Files for Privacy & Metadata Risks in Studio"
+    static let description = IntentDescription(
+        "Scans photos, PDFs, and text documents completely on-device using Vision, ImageIO, and NSDataDetector to detect embedded GPS coordinates, visible faces, camera EXIF, or personal contact info.",
+        categoryName: "Studio",
+        searchKeywords: ["privacy", "audit", "gps", "exif", "faces", "pii", "security", "개인정보", "보안", "위치", "점검", "감사"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Files", description: "One or more photos, PDFs, or text documents to audit.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Audit \(\.$inputFiles) for privacy & metadata risks")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Auditing files on-device for privacy risks…")
+
+        let urls = inputFiles.compactMap(\.fileURL)
+        guard !urls.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one local file")
+        }
+
+        let (report, riskCount) = await StudioAttachmentSignalProber.auditPrivacyExposure(for: urls)
+        progress.completedUnitCount = 100
+
+        let detail = riskCount == 0
+            ? String(localized: "Privacy audit complete: no obvious GPS, face, or personal contact risks found.")
+            : String(localized: "Privacy audit found \(riskCount) potential exposure item(s).")
+        let badges = [
+            riskCount == 0 ? String(localized: "Clean") : String(localized: "\(riskCount) finding(s)"),
+            "\(urls.count) file(s)"
+        ]
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Privacy Audit"),
+                detail: report,
+                badges: badges,
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AuditPrivacyWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AuditPrivacyWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Smart Content Auto-Rename & ZIP Archive Intent (Vision + ImageIO + PDFKit + Compression)
+
+struct SmartOrganizeAndBundleWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Smart Auto-Rename & Bundle Files as ZIP in Studio"
+    static let description = IntentDescription(
+        "Automatically renames files using EXIF capture dates, Vision AI subjects, and PDF titles, then bundles all organized files into a single clean ZIP archive.",
+        categoryName: "Studio",
+        searchKeywords: ["organize", "rename", "zip", "bundle", "archive", "vision", "정리", "자동이름", "압축", "묶기"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Files", description: "Files to smart-rename and archive.")
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Archive Name", description: "Optional ZIP archive filename.", default: "OrganizedBundle")
+    var archiveName: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Smart-rename \(\.$inputFiles) and bundle as ZIP") {
+            \.$archiveName
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Analyzing content and auto-renaming files…")
+
+        let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(inputFiles)
+        progress.completedUnitCount = 65
+        progress.localizedDescription = String(localized: "Creating ZIP archive…")
+
+        let renamedIntents = renamed.map { file in
+            let type = UTType(filenameExtension: file.url.pathExtension) ?? .item
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        let zipOut = try await StudioAdvancedEngines.createZIPArchive(
+            renamedIntents,
+            archiveName: archiveName ?? "OrganizedBundle"
+        )
+        let zipIntentFile = IntentFile(fileURL: zipOut.url, filename: zipOut.filename, type: .zip)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Auto-renamed \(renamed.count) file(s) and bundled them into \(zipOut.filename).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: [zipIntentFile], stepCount: 2)
+        return .result(
+            value: zipIntentFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Organized ZIP"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension SmartOrganizeAndBundleWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension SmartOrganizeAndBundleWithStudioIntent: LongRunningIntent {}
+
+// MARK: - On-Device Voice Clarity & Broadcast Enhancer Intent
+
+struct EnhanceVoiceClarityWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Enhance Voice Clarity with Studio"
+    static let description = IntentDescription(
+        "Filters low-frequency rumble, boosts spoken vocal presence, and normalizes loudness on-device for podcasts, voice memos, and videos.",
+        categoryName: "Studio",
+        searchKeywords: ["voice", "clarity", "clean", "audio", "podcast", "speech", "enhance", "음성", "목소리", "선명", "잡음", "보정"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video", description: "Audio or video file whose spoken voice should be enhanced.")
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Enhance voice clarity in \(\.$inputFile)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Enhancing voice clarity on-device…")
+
+        let res = try await StudioAdvancedEngines.enhanceVoiceClarity(inputFile)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Audio)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Enhanced voice clarity and normalized loudness (\(String(format: "%+.1f dB", res.appliedGainDB))) to \(res.output.filename).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: [outFile], stepCount: 1)
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Voice Enhanced"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension EnhanceVoiceClarityWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension EnhanceVoiceClarityWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Smart Auto-Trim Image Margins Intent
+
+struct TrimImageMarginsWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Auto-Trim Image Margins with Studio"
+    static let description = IntentDescription(
+        "Automatically trims uniform white, black, or transparent outer borders from screenshots, logos, or scanned documents.",
+        categoryName: "Studio",
+        searchKeywords: ["trim", "crop", "margin", "margins", "whitespace", "border", "screenshot", "여백", "테두리", "자동자르기", "스크린샷"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Images", description: "Images to trim outer margins from.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Auto-trim outer margins from \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one image")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Auto-trimming outer image margins…")
+
+        let res = try await StudioAdvancedEngines.trimWhitespaceMargins(inputFiles)
+        let outFiles = res.outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .png) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Auto-trimmed margins on \(res.trimmedCount) of \(outFiles.count) image(s).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: outFiles, stepCount: 1)
+        return .result(
+            value: outFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Trimmed Margins"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: outFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension TrimImageMarginsWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension TrimImageMarginsWithStudioIntent: LongRunningIntent {}
+
+// MARK: - On-Device Vision Photo Quality & Aesthetics Inspector Intent
+
+struct AnalyzePhotoQualityWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Photo Quality with Vision"
+    static let description = IntentDescription(
+        "Scores photo aesthetics (0-100), face capture quality, horizon tilt, and resolution on-device using Vision.",
+        categoryName: "Studio",
+        searchKeywords: ["quality", "aesthetics", "score", "vision", "photo", "analyze", "inspect", "사진품질", "미적점수", "구도", "분석"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photos", description: "Photos to evaluate with Vision.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze Vision quality of \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one image")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Scoring photo aesthetics and composition with Vision…")
+
+        let report = try await StudioAdvancedEngines.analyzePhotoQualityWithVision(inputFiles)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Evaluated \(inputFiles.count) photo(s) with Apple Vision Aesthetics & Horizon analysis.")
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Photo Quality Report"),
+                detail: report,
+                badges: ["Vision AI", "\(inputFiles.count) photo(s)"],
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzePhotoQualityWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzePhotoQualityWithStudioIntent: LongRunningIntent {}
+
+
+
+
+
+
+

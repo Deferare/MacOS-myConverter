@@ -1289,13 +1289,13 @@ enum StudioAgentRunner {
 // 1. Image Editing Tool
 private nonisolated struct StudioImageEditTool: Tool {
     let name = "editImages"
-    let description = "Edit or analyze attached images: upscale 2x/4x & denoise low-res photos with Metal CoreImage (upscaleEnhance), cluster near-duplicate/burst photos with Vision FeaturePrint & keep the sharpest best shot from each group (findSimilarPhotos), rank & pick the top N best photos using Vision Aesthetics and Face Capture Quality (pickBestPhotos), auto-detect & straighten tilted horizons with zero black corners using Vision (straightenHorizon), remove background (transparent PNG cutout), blur only the background while keeping the subject sharp for portrait bokeh depth (blurBackground), extract a handwritten signature or paper sketch as a crisp transparent PNG (extractSignature), convert a photo into a black-and-white pencil sketch or coloring-book line art PNG (coloringPage), apply editorial duotone artwork color grading (duotone: sunset/ocean/emerald/midnight/rose), convert a photo into retro 8-bit pixel art PNG (pixelArt), apply a 35mm vintage analog film look with warm tones, vignette, and film grain (vintageFilm), convert a photo into a pop-art comic-book illustration PNG (comicArt), apply a tilt-shift miniature toy-camera depth-of-field blur keeping the center band razor sharp (tiltShift), create a white-bordered die-cut messaging sticker PNG (createSticker), replace background with a solid color (white/ID-blue/black/#HEX), arrange a printable 4x6-inch 6-up ID/passport photo sheet (idPhotoSheet), auto-scan & perspective-straighten a receipt/document/whiteboard photo with Vision (scanDocument), redact/black-out sensitive text like emails, phone numbers, IDs, or specific keywords (redactText), adjust brightness/contrast/saturation (adjustColor), design a YouTube/Reels cover thumbnail with bold title & dark gradient scrim (createTitleThumbnail), add a uniform gallery mat border frame (addBorderFrame), crop into a circular transparent profile avatar PNG (createCircularAvatar), clip rounded corners with alpha transparency (roundedCorners), wrap screenshot in a gradient presentation mockup frame (createMockupFrame), frame as a Polaroid gallery print with optional caption (polaroidFrame), encode image as a Base64 Data URI (base64DataURI), generate a multi-size App Icon & Favicon PNG set ZIP (1024..16px), split an image into Instagram carousel/grid tiles (splitGrid: e.g. 3x1 panorama carousel or 3x3 profile grid), classify image scene/objects with Vision (use before writing captions, hashtags, or alt-text), blur/mosaic faces for privacy, extract dominant HEX color palette swatch card, apply filters (mono/vivid/warm/sepia/autoEnhance/blur/sharpen), smart crop around subject, aspect-fit pad without cropping (white/black/blur frame), rotate or flip, resize/optimize, strip EXIF/GPS metadata, add corner text watermark (watermark), stamp an attached PNG brand logo onto a photo corner (overlayLogo), or tile a diagonal proof watermark across the entire image (tiledWatermark)."
+    let description = "Edit or analyze attached images: auto-trim uniform white/black/transparent outer margins on screenshots, logos, or scans (trimMargins), inspect photo quality, aesthetics score (0-100), face capture quality, and horizon tilt with Vision AI (analyzePhotoQuality), upscale 2x/4x & denoise low-res photos with Metal CoreImage (upscaleEnhance), cluster near-duplicate/burst photos with Vision FeaturePrint & keep the sharpest best shot from each group (findSimilarPhotos), rank & pick the top N best photos using Vision Aesthetics and Face Capture Quality (pickBestPhotos), auto-detect & straighten tilted horizons with zero black corners using Vision (straightenHorizon), remove background (transparent PNG cutout), blur only the background while keeping the subject sharp for portrait bokeh depth (blurBackground), extract a handwritten signature or paper sketch as a crisp transparent PNG (extractSignature), convert a photo into a black-and-white pencil sketch or coloring-book line art PNG (coloringPage), apply editorial duotone artwork color grading (duotone: sunset/ocean/emerald/midnight/rose), convert a photo into retro 8-bit pixel art PNG (pixelArt), apply a 35mm vintage analog film look with warm tones, vignette, and film grain (vintageFilm), convert a photo into a pop-art comic-book illustration PNG (comicArt), apply a tilt-shift miniature toy-camera depth-of-field blur keeping the center band razor sharp (tiltShift), create a white-bordered die-cut messaging sticker PNG (createSticker), replace background with a solid color (white/ID-blue/black/#HEX), arrange a printable 4x6-inch 6-up ID/passport photo sheet (idPhotoSheet), auto-scan & perspective-straighten a receipt/document/whiteboard photo with Vision (scanDocument), redact/black-out sensitive text like emails, phone numbers, IDs, or specific keywords (redactText), adjust brightness/contrast/saturation (adjustColor), design a YouTube/Reels cover thumbnail with bold title & dark gradient scrim (createTitleThumbnail), add a uniform gallery mat border frame (addBorderFrame), crop into a circular transparent profile avatar PNG (createCircularAvatar), clip rounded corners with alpha transparency (roundedCorners), wrap screenshot in a gradient presentation mockup frame (createMockupFrame), frame as a Polaroid gallery print with optional caption (polaroidFrame), encode image as a Base64 Data URI (base64DataURI), generate a multi-size App Icon & Favicon PNG set ZIP (1024..16px), split an image into Instagram carousel/grid tiles (splitGrid: e.g. 3x1 panorama carousel or 3x3 profile grid), classify image scene/objects with Vision (use before writing captions, hashtags, or alt-text), blur/mosaic faces for privacy, extract dominant HEX color palette swatch card, apply filters (mono/vivid/warm/sepia/autoEnhance/blur/sharpen), smart crop around subject, aspect-fit pad without cropping (white/black/blur frame), rotate or flip, resize/optimize, strip EXIF/GPS metadata, add corner text watermark (watermark), stamp an attached PNG brand logo onto a photo corner (overlayLogo), or tile a diagonal proof watermark across the entire image (tiledWatermark)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "upscaleEnhance", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1436,6 +1436,14 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .stripMetadata(format: .jpeg)
         case "blurFaces":
             action = .blurFacesInImages(mosaic: arguments.mosaicStyle ?? true)
+        case "privacySafePhoto":
+            action = .createPrivacySafeImages(mosaicFaces: arguments.mosaicStyle ?? true)
+        case "proAutoEnhance":
+            action = .proAutoEnhanceImages
+        case "extractAnimatedFrames":
+            action = .extractAnimatedImageFrames(maxFrames: 12)
+        case "stampDateOverlay":
+            action = .stampPhotoDateOverlay(customDateText: arguments.watermarkText)
         case "extractColorPalette":
             action = .extractColorPalette(colorCount: 5)
         case "watermark":
@@ -1477,6 +1485,10 @@ private nonisolated struct StudioImageEditTool: Tool {
         case "upscaleEnhance":
             let factor = Double(arguments.topCount ?? 2)
             action = .upscaleImages(scaleFactor: max(1.5, min(factor, 4.0)), denoise: true)
+        case "trimMargins":
+            action = .trimImageMargins
+        case "analyzePhotoQuality":
+            action = .analyzePhotoQuality
         case "pickBestPhotos":
             action = .pickBestPhotos(topCount: arguments.topCount ?? 3)
         case "straightenHorizon":
@@ -1753,13 +1765,13 @@ private nonisolated struct StudioVideoVisualTool: Tool {
 // 5. Audio Editing Tool
 private nonisolated struct StudioAudioEditTool: Tool {
     let name = "editAudio"
-    let description = "Classify on-device sound events (speech, music, applause, laughter, instruments, nature, traffic, etc. with timestamps) in audio or video using Apple SoundAnalysis (classifyAudioSounds), extract audio from video or convert audio format (MP3/M4A/FLAC/WAV/Opus), create an iPhone ringtone (.m4r, max 30s with fade), adjust audio playback speed (0.5x to 2.0x), loop an audio clip seamlessly 2-10 times (loopAudio), split a long audio/podcast into 2-6 equal-length parts (splitEqualClips), auto-normalize and boost quiet audio loudness cleanly (normalizeLoudness), auto-trim leading and trailing silence (trimSilence), merge multiple audio clips end-to-end (mergeAudio) or with smooth DJ crossfade transitions (crossfadeMergeAudio), trim an audio clip, adjust volume or add fade-in/fade-out, render a standalone high-res audio waveform image PNG (renderWaveformPNG), turn an audio file into a 1080p waveform poster MP4 video (createWaveformVideo), or apply podcast voice optimization."
+    let description = "Enhance spoken voice clarity by filtering low-frequency rumble, boosting vocal presence, and normalizing loudness on-device (enhanceVoice), classify on-device sound events (speech, music, applause, laughter, instruments, nature, traffic, etc. with timestamps) in audio or video using Apple SoundAnalysis (classifyAudioSounds), extract audio from video or convert audio format (MP3/M4A/FLAC/WAV/Opus), create an iPhone ringtone (.m4r, max 30s with fade), adjust audio playback speed (0.5x to 2.0x), loop an audio clip seamlessly 2-10 times (loopAudio), split a long audio/podcast into 2-6 equal-length parts (splitEqualClips), auto-normalize and boost quiet audio loudness cleanly (normalizeLoudness), auto-trim leading and trailing silence (trimSilence), merge multiple audio clips end-to-end (mergeAudio) or with smooth DJ crossfade transitions (crossfadeMergeAudio), trim an audio clip, adjust volume or add fade-in/fade-out, render a standalone high-res audio waveform image PNG (renderWaveformPNG), turn an audio file into a 1080p waveform poster MP4 video (createWaveformVideo), or apply podcast voice optimization."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "classifyAudioSounds", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "podcastPreset"
+            "enhanceVoice", "classifyAudioSounds", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "podcastPreset"
         ]))
         var operation: String
 
@@ -1805,6 +1817,8 @@ private nonisolated struct StudioAudioEditTool: Tool {
             action = .createRingtoneM4R(startSeconds: start, durationSeconds: dur)
         case "changeAudioSpeed":
             action = .changeAudioSpeed(speedMultiplier: arguments.speedMultiplier ?? 1.5)
+        case "enhanceVoice":
+            action = .enhanceVoiceClarity
         case "normalizeLoudness":
             action = .normalizeAudioLoudness
         case "trimSilence":
@@ -1988,13 +2002,13 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
 // 7b. Attached Text/Subtitle/Data File Reader, Searcher, Merger & JSON<->CSV Converter Tool
 private nonisolated struct StudioTextFileReadTool: Tool {
     let name = "readAttachedTextFile"
-    let description = "Reads, searches (searchQuery), or paginates (startLine/lineCount) any attached text/code/config/subtitle/CSV/JSON file (readText), computes exact deterministic statistics & group-by sums/averages/counts across entire CSV/TSV/JSON datasets (analyzeData — ideal before createDataChart), performs full-file find-and-replace (replaceText), shifts SRT/VTT subtitle timestamps by +/- seconds (shiftSubtitleTiming), compares 2 text/code files line-by-line (compareTextFiles), strips subtitle timestamps (stripSubtitleTimestamps), merges 2+ text files (mergeTextFiles), or converts between JSON and CSV."
+    let description = "Reads, searches (searchQuery), or paginates (startLine/lineCount) any attached text/code/config/subtitle/CSV/JSON file (readText), computes exact deterministic statistics & group-by sums/averages/counts across entire CSV/TSV/JSON datasets (analyzeData — ideal before createDataChart), analyzes word/sentence counts, reading time, language, named entities, and top keywords using Apple NaturalLanguage (analyzeTextMetrics), redacts emails, phone numbers, card numbers, and IDs for safe sharing (redactSensitiveData), performs full-file find-and-replace (replaceText), shifts SRT/VTT subtitle timestamps by +/- seconds (shiftSubtitleTiming), compares 2 text/code files line-by-line (compareTextFiles), strips subtitle timestamps (stripSubtitleTimestamps), merges 2+ text files (mergeTextFiles), or converts between JSON and CSV."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "analyzeData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2026,6 +2040,12 @@ private nonisolated struct StudioTextFileReadTool: Tool {
                     valueColumn: arguments.replaceOrValueColumn
                 )
             )
+        case "analyzeTextMetrics":
+            return try await context.executeAction(.analyzeDocumentTextMetrics)
+        case "analyzeSentiment":
+            return try await context.executeAction(.analyzeDocumentSentiment)
+        case "redactSensitiveData":
+            return try await context.executeAction(.redactSensitiveDocument)
         case "replaceText":
             let find = arguments.searchQuery ?? ""
             let replacement = arguments.replaceOrValueColumn ?? ""
@@ -2638,11 +2658,14 @@ private nonisolated struct StudioArchiveTool: Tool {
 // 8b. Batch Smart File Renamer Tool
 private nonisolated struct StudioBatchRenameTool: Tool {
     let name = "renameFiles"
-    let description = "Cleanly batch-rename all attached or generated files with a sequential prefix, optional suffix, starting number, or lowercase-hyphen slug (preserving file extensions)."
+    let description = "Cleanly batch-rename all attached or generated files either with a sequential prefix/suffix/slug, or automatically by EXIF capture date and on-device Vision AI visual content / PDF title (set smartContentRename: true)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
+        @Guide(description: "True to auto-name files using EXIF capture date + Vision AI visual subject (for photos), PDF title, or video resolution (e.g. 2026-08-14_sunset_01.jpg).")
+        var smartContentRename: Bool?
+
         @Guide(description: "Optional filename prefix (e.g. Project_2026, Receipt, Photo).")
         var prefix: String?
 
@@ -2657,7 +2680,10 @@ private nonisolated struct StudioBatchRenameTool: Tool {
     }
 
     func call(arguments: Arguments) async throws -> String {
-        try await context.executeAction(
+        if arguments.smartContentRename == true {
+            return try await context.executeAction(.smartAutoRenameFiles)
+        }
+        return try await context.executeAction(
             .batchRenameFiles(
                 prefix: arguments.prefix,
                 suffix: arguments.suffix,
@@ -2992,16 +3018,16 @@ private nonisolated struct StudioDataChartTool: Tool {
     }
 }
 
-// 10. Media Inspection, Comparison & SHA-256 Checksum Tool
+// 10. Media Inspection, Comparison, Photo EXIF & SHA-256 Checksum Tool
 private nonisolated struct StudioMediaInspectTool: Tool {
     let name = "inspectOrCompareMedia"
-    let description = "Inspect codecs, resolution, HDR, duration, and total file size without converting; compare 2 attached media files side-by-side; check format conversion compatibility; or compute SHA-256 cryptographic checksums and detect identical duplicates (computeChecksums)."
+    let description = "Inspect codecs, resolution, HDR, duration, and total file size without converting; inspect detailed camera EXIF, lens, exposure, capture time, and GPS coordinates of photos (inspectPhotoEXIF); compare 2 attached media files side-by-side; check format conversion compatibility; or compute SHA-256 cryptographic checksums and detect identical duplicates (computeChecksums)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Inspection operation.", .anyOf([
-            "inspectBatch", "compareFiles", "checkCompatibility", "computeChecksums"
+            "inspectBatch", "inspectPhotoEXIF", "compareFiles", "checkCompatibility", "computeChecksums"
         ]))
         var operation: String
 
@@ -3012,6 +3038,8 @@ private nonisolated struct StudioMediaInspectTool: Tool {
     func call(arguments: Arguments) async throws -> String {
         let action: StudioResolvedAction
         switch arguments.operation {
+        case "inspectPhotoEXIF":
+            action = .inspectPhotoEXIF
         case "compareFiles":
             action = .compareFiles
         case "checkCompatibility":
@@ -3365,46 +3393,122 @@ private struct GenerableStudioFollowUps {
 }
 
 extension StudioAgentRunner {
-    /// Uses on-device Apple Intelligence (`FoundationModels`) to generate 2–3 natural-language
-    /// follow-up prompts in the exact same language as the user's request, tailored to the
-    /// result just produced.
+    @Generable(description: "3 distinct, format-aware follow-up Studio commands spanning 3 different directions.")
+    fileprivate struct GenerableCategorizedFollowUps {
+        @Guide(description: "Direction 1 — Optimize, compress, or convert the generated result into another useful format.")
+        var optimizeOrConvert: String
+
+        @Guide(description: "Direction 2 — Enhance, analyze, summarize, translate, or add creative polish to the result.")
+        var enhanceOrTransform: String
+
+        @Guide(description: "Direction 3 — Prepare for sharing, privacy protection, presentation, or packaging (e.g. ZIP, PDF, watermark, scrub GPS).")
+        var shareOrPackage: String
+    }
+
+    /// Resolves the app's active UI localization (respecting per-app language settings on macOS/iOS/iPadOS)
+    /// so all AI suggestions strictly match the app's configured language regardless of input language.
+    private nonisolated static func activeAppLanguageDescriptor() -> String {
+        let code = Bundle.main.preferredLocalizations.first
+            ?? Locale.preferredLanguages.first
+            ?? "en"
+        let displayName = Locale(identifier: "en").localizedString(forIdentifier: code) ?? code
+        return "\(displayName) (\(code))"
+    }
+
+    /// Native-language output enforcement line appended directly to the prompt so small on-device
+    /// Foundation Models reliably stay in the active app language instead of copying English examples.
+    private nonisolated static func nativeOutputLanguageDirective() -> String {
+        let code = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").lowercased()
+        if code.hasPrefix("ko") { return "출력 언어: 반드시 자연스러운 한국어로만 작성하세요. 영어 문장을 절대 출력하지 마세요." }
+        if code.hasPrefix("ja") { return "出力言語: 必ず自然な日本語のみで書いてください。英語の文は絶対に出力しないでください。" }
+        if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") {
+            return "輸出語言：請務必僅使用自然的繁體中文撰寫，切勿輸出英文句子。"
+        }
+        if code.hasPrefix("zh") { return "输出语言：请务必仅使用自然的简体中文撰写，切勿输出英文句子。" }
+        if code.hasPrefix("de") { return "Ausgabesprache: Schreibe ausschließlich auf natürlichem Deutsch, niemals auf Englisch." }
+        if code.hasPrefix("es") { return "Idioma de salida: Escribe exclusivamente en español natural, nunca en inglés." }
+        if code.hasPrefix("fr") { return "Langue de sortie : Rédige uniquement en français naturel, jamais en anglais." }
+        if code.hasPrefix("it") { return "Lingua di output: Scrivi esclusivamente in italiano naturale, mai in inglese." }
+        if code.hasPrefix("pt") { return "Idioma de saída: Escreva exclusivamente em português natural, nunca em inglês." }
+        return "Output language: Write strictly in natural English."
+    }
+
+    /// Uses on-device Apple Intelligence (`FoundationModels`) with a 3-slot `@Generable` schema
+    /// to generate 3 genuinely diverse, format-aware follow-up prompts in the active app language.
     nonisolated static func suggestFollowUpPrompts(
         originalPrompt: String,
         result: StudioExecutionResult
     ) async -> [String] {
         guard case .available = SystemLanguageModel.default.availability else { return [] }
+        let appLanguage = activeAppLanguageDescriptor()
+        let nativeDirective = nativeOutputLanguageDirective()
         let hasText = (result.textOutput?.isEmpty == false)
+        let outputExts = Array(Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let instructions = """
-        You suggest 2 or 3 concise, immediately actionable natural-language follow-up commands for MyConverter Studio.
+        You suggest 3 genuinely diverse, immediately actionable natural-language follow-up commands for MyConverter Studio.
         Rules:
-        - Write every suggestion in the EXACT same language as the user's original prompt (Korean if Korean, English if English).
-        - Keep each suggestion to one short natural sentence (under 45 characters if Korean, under 9 words if English), with no icons, bullets, or numbering.
-        - NEVER include raw filenames or file extensions (e.g. never write "IMG_1234.heic" or "video_converted_1.mp4"). Refer naturally to "this video", "this PDF", "these photos", etc.
-        - Suggest only real Studio capabilities (summarize, translate, save as Markdown/PDF/SRT, compress, watermark, blur faces, reframe 9:16, extract color palette, combine into PDF, bundle as ZIP, create slideshow/collage/QR code).
+        - ALWAYS write every suggestion strictly in \(appLanguage), regardless of what language the user's original prompt was written in.
+        - Keep each suggestion to one short, natural sentence (under 45 characters for CJK/Korean, under 9 words for European languages), with no icons, bullets, or numbering.
+        - NEVER include raw filenames or file extensions.
+        - Make all 3 suggestions meaningfully DIFFERENT from each other and from the original prompt.
+        - Suggest only real Studio capabilities (summarize, translate, save as Markdown/PDF/SRT, compress, watermark, blur faces, privacy shield, pro auto-enhance, reframe 9:16, extract color palette, combine into PDF, bundle as ZIP, create slideshow/collage/slides/voiceover/chart).
         """
         let contextPrompt = """
+        \(nativeDirective)
         Original user request: "\(originalPrompt)"
         Completed action: \(result.actionLabel)
         Summary: \(result.summary)
         Output file count: \(result.outputFiles.count)
+        Output formats: \(outputExts.isEmpty ? "text only" : outputExts)
         Has text output: \(hasText)
         """
         guard let response = try? await LanguageModelSession(instructions: instructions).respond(
             to: contextPrompt,
-            generating: GenerableStudioFollowUps.self,
+            generating: GenerableCategorizedFollowUps.self,
             options: GenerationOptions(samplingMode: .greedy)
         ) else {
             return []
         }
-        return response.content.prompts
+        let raw = [
+            response.content.optimizeOrConvert,
+            response.content.enhanceOrTransform,
+            response.content.shareOrPackage
+        ]
+        var seen = Set<String>()
+        return raw
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .prefix(3)
-            .map { $0 }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
 
-    /// Uses on-device Apple Intelligence (`FoundationModels`) to dynamically recommend 4
-    /// diverse, metadata-aware natural-language Studio workflows across distinct categories.
+    @Generable(description: "4 diverse Studio workflow suggestions spanning 4 distinct categories.")
+    fileprivate struct GenerableCategorizedInitialPrompts {
+        @Guide(description: "Category 1 — Smart conversion, compression, 1080p/WebP optimization, jump-cut, or 2x upscale prompt.")
+        var optimizationOrConversion: String
+
+        @Guide(description: "Category 2 — AI Vision/Speech/OCR analysis, summary, translation, EXIF inspection, or table extraction prompt.")
+        var intelligenceOrLanguage: String
+
+        @Guide(description: "Category 3 — Creative visual/audio transformation (9:16 reframe, portrait bokeh, pro auto-enhance, slides, carousel, mockup, waveform, Dark Mode PDF).")
+        var creativeOrVisual: String
+
+        @Guide(description: "Category 4 — Practical 2-step chained workflow or privacy shield (e.g. cut silence + burn subtitles, remove bg + 1:1 white product card, mosaic faces + scrub GPS).")
+        var chainedOrPrivacyWorkflow: String
+    }
+
+    @Generable(description: "3 complementary live completions while the user is typing a Studio command.")
+    fileprivate struct GenerableLiveCompletions {
+        @Guide(description: "Direct, concise, immediately executable completion of the user's partial input.")
+        var directCompletion: String
+
+        @Guide(description: "Richer 2-step chained Studio workflow expanding on the user's intent.")
+        var chainedWorkflowExpansion: String
+
+        @Guide(description: "Practical alternative or privacy/format-optimized angle related to the user's partial input.")
+        var creativeAlternative: String
+    }
+
+    /// Uses on-device Apple Intelligence (`FoundationModels`) with a 4-category `@Generable`
+    /// schema to structurally guarantee 4 genuinely diverse, signal-aware natural-language workflows.
     nonisolated static func suggestInitialPrompts(
         filenames: [String],
         hasVideos: Bool,
@@ -3412,36 +3516,98 @@ extension StudioAgentRunner {
         hasAudio: Bool,
         hasPDFs: Bool,
         hasTextDocuments: Bool,
-        richFileContext: String? = nil
+        richFileContext: String? = nil,
+        recentPrompts: [String] = []
     ) async -> [String] {
         guard !filenames.isEmpty, case .available = SystemLanguageModel.default.availability else { return [] }
-        let preferredLang = Locale.preferredLanguages.first ?? "en"
+        let appLanguage = activeAppLanguageDescriptor()
+        let nativeDirective = nativeOutputLanguageDirective()
+        let avoidBlock = recentPrompts.isEmpty
+            ? ""
+            : "\nAvoid repeating these recent prompts: " + recentPrompts.prefix(4).joined(separator: " | ")
         let instructions = """
-        You suggest 4 diverse, high-value natural-language workflow commands for MyConverter Studio tailored to the attached file metadata.
+        You suggest 4 diverse, high-value natural-language workflow commands for MyConverter Studio tailored to the attached file metadata, Vision signals, and audio/video specs.
         Rules:
-        - Write every suggestion in the user's preferred locale language (\(preferredLang)).
-        - Keep each suggestion to one crisp, single-line natural sentence (under 45 characters if Korean, under 9 words if English), with NO icons, bullets, or numbering.
-        - NEVER include raw filenames or file extensions. Refer naturally to "this video", "these photos", "this PDF", etc.
-        - Cover 4 DIFFERENT categories across your 4 suggestions: (1) smart optimization/conversion or jump-cut/upscale, (2) AI Vision/Speech/OCR intelligence or searchable PDF, (3) creative/visual design (poster, slides, carousel, mockup, bokeh, film look, waveform), (4) practical utility/privacy/chaining (blur faces, scrub EXIF, compress, ZIP, ringtone, Dark Mode PDF).
-        - Adapt directly to the probed metadata (e.g., if a PDF is scanned suggest searchable OCR PDF; if a video is landscape & large suggest 9:16 reframe or target-size compress; if long video suggest jump-cut silence removal or AI highlight; if low-res image suggest 2x upscale).
+        - ALWAYS write every suggestion strictly in \(appLanguage). Never copy English phrases from these instructions.
+        - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters for CJK/Korean, under 10 words for European languages), with NO icons, bullets, or numbering.
+        - NEVER include raw filenames or file extensions.
+        - Respect the probed Signals strictly (e.g. if silent video, never suggest transcribing or muting; match suggestions to actual media type and metadata).\(avoidBlock)
         """
         let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let prompt = """
+        \(nativeDirective)
         Attached file count: \(filenames.count)
         Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), textDocs=\(hasTextDocuments)\(metadataBlock)
         """
         guard let response = try? await LanguageModelSession(instructions: instructions).respond(
             to: prompt,
-            generating: GenerableStudioFollowUps.self,
-            options: GenerationOptions(temperature: 0.45)
+            generating: GenerableCategorizedInitialPrompts.self,
+            options: GenerationOptions(temperature: 0.6)
         ) else {
             return []
         }
-        return response.content.prompts
+        let c = response.content
+        var seen = Set<String>()
+        return [c.intelligenceOrLanguage, c.optimizationOrConversion, c.creativeOrVisual, c.chainedOrPrivacyWorkflow]
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .prefix(4)
-            .map { $0 }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+    }
+
+    /// Uses on-device Apple Intelligence (`FoundationModels`) with a 3-slot `@Generable` schema
+    /// while the user is typing to return 1 direct completion + 1 chained expansion + 1 creative/optimized angle.
+    nonisolated static func suggestLiveCompletions(
+        partialQuery: String,
+        layoutCorrectedQuery: String? = nil,
+        fileCount: Int,
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasTextDocuments: Bool,
+        richFileContext: String? = nil,
+        latestResultContext: String? = nil,
+        recentPrompts: [String] = []
+    ) async -> [String] {
+        let trimmed = partialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2, case .available = SystemLanguageModel.default.availability else { return [] }
+        let appLanguage = activeAppLanguageDescriptor()
+        let nativeDirective = nativeOutputLanguageDirective()
+        let effectiveInput = (layoutCorrectedQuery?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? trimmed
+        let avoidBlock = recentPrompts.isEmpty
+            ? ""
+            : "\nRecent prompts (avoid exact repeats): " + recentPrompts.prefix(3).joined(separator: " | ")
+        let resultBlock = (latestResultContext?.isEmpty == false)
+            ? "\nLatest completed output (user may be chaining a follow-up): \(latestResultContext!)"
+            : ""
+        let instructions = """
+        You generate 3 complementary, immediately executable natural-language Studio commands from the user's partial input:
+        1) directCompletion: completes the user's exact intent crisply.
+        2) chainedWorkflowExpansion: elevates the user's intent into a high-value 2-step chained workflow.
+        3) creativeAlternative: offers a distinct, practical optimization, visual polish, or privacy-safe angle.
+        Rules:
+        - ALWAYS write ALL 3 suggestions strictly in \(appLanguage), EVEN IF the user typed their partial input in English, Korean, or another language.
+        - Keep each to one natural sentence (under 50 chars for CJK/Korean, under 11 words for European languages), with NO icons, bullets, numbering, or quotes.
+        - NEVER include raw filenames. Use only real MyConverter Studio capabilities matching the attached file types, latest output, and metadata signals.\(avoidBlock)
+        """
+        let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
+        let query = """
+        \(nativeDirective)
+        Partial input: "\(effectiveInput)"
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(resultBlock)\(metadataBlock)
+        """
+        guard let response = try? await LanguageModelSession(instructions: instructions).respond(
+            to: query,
+            generating: GenerableLiveCompletions.self,
+            options: GenerationOptions(temperature: 0.35)
+        ) else {
+            return []
+        }
+        let lowerInput = trimmed.lowercased()
+        let c = response.content
+        var seen = Set<String>()
+        return [c.directCompletion, c.chainedWorkflowExpansion, c.creativeAlternative]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0.lowercased() != lowerInput && seen.insert($0.lowercased()).inserted }
     }
 
     @Generable(description: "A single enhanced, concrete natural-language Studio workflow prompt.")
@@ -3465,15 +3631,18 @@ extension StudioAgentRunner {
     ) async -> String? {
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, case .available = SystemLanguageModel.default.availability else { return nil }
+        let appLanguage = activeAppLanguageDescriptor()
+        let nativeDirective = nativeOutputLanguageDirective()
         let instructions = """
         You refine a brief or vague user command into one crisp, specific, immediately executable natural-language prompt for MyConverter Studio.
         Rules:
-        - Reply in the EXACT same language as the user's draft (Korean if Korean, English if English).
-        - Keep it to 1 natural sentence (under 75 chars if Korean, under 18 words if English), with no quotes, prefixes, or explanations.
-        - Tailor it to the attached file types and metadata using real Studio capabilities (e.g. 9:16 reframe, jump-cut silence removal, burn subtitles, AI highlight clip, 2x upscale & denoise, remove/blur background, searchable OCR PDF, OCR + summarize, transcribe + meeting notes PDF, slide deck, Dark Mode PDF, sign PDF, M4R ringtone, ZIP).
+        - ALWAYS reply strictly in \(appLanguage), regardless of the language of the user's draft.
+        - Keep it to 1 natural sentence (under 75 chars for CJK/Korean, under 18 words for European languages), with no quotes, prefixes, or explanations.
+        - Tailor it to the attached file types and metadata using real Studio capabilities.
         """
         let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let query = """
+        \(nativeDirective)
         User draft: "\(trimmed)"
         Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(metadataBlock)
         """
@@ -3504,7 +3673,24 @@ extension StudioAgentRunner {
         hasAudio: Bool,
         hasPDFs: Bool,
         hasTextDocuments: Bool,
-        richFileContext: String? = nil
+        richFileContext: String? = nil,
+        recentPrompts: [String] = []
+    ) async -> [String] {
+        []
+    }
+
+    nonisolated static func suggestLiveCompletions(
+        partialQuery: String,
+        layoutCorrectedQuery: String? = nil,
+        fileCount: Int,
+        hasVideos: Bool,
+        hasImages: Bool,
+        hasAudio: Bool,
+        hasPDFs: Bool,
+        hasTextDocuments: Bool,
+        richFileContext: String? = nil,
+        latestResultContext: String? = nil,
+        recentPrompts: [String] = []
     ) async -> [String] {
         []
     }
