@@ -1,16 +1,8 @@
 import AppIntents
-import AVFoundation
 import CoreGraphics
 import Foundation
-#if canImport(ImagePlayground)
-import ImagePlayground
-#endif
 import QuickLook
-import Speech
 import SwiftUI
-#if canImport(Translation)
-import Translation
-#endif
 import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
@@ -26,11 +18,10 @@ struct StudioWorkspaceView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #if canImport(ImagePlayground)
-    @Environment(\.supportsImagePlayground) private var supportsImagePlayground
-    #endif
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
     @AppStorage("StudioSiriTipVisibleV1") private var isSiriTipVisible = true
+    #endif
     @FocusState private var isPromptFocused: Bool
     @State private var containerSize: CGSize = .zero
     @State private var isDropTargeted = false
@@ -41,13 +32,12 @@ struct StudioWorkspaceView: View {
     @State private var isExportingFile = false
     @State private var previewURL: URL?
     @State private var isBundlingZIP = false
-    @State private var isStepTraceExpanded = true
-    @State private var speechSynthesizer = AVSpeechSynthesizer()
-    @State private var isSpeakingText = false
-    @State private var isImagePlaygroundPresented = false
-    @State private var isShowingTranslation = false
-    @State private var translationSourceText = ""
-    @State private var voiceController = StudioVoiceCommandController()
+    @Namespace private var executionStageNamespace
+    @State private var isStepTraceExpanded = false
+    @State private var selectedStepIndex: Int? = nil
+    @State private var isLiveStreamExpanded = false
+    @State private var isTextOutputExpanded = false
+    @State private var prefersOutputGrid: Bool? = nil
     #if os(iOS)
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isLoadingPhotos = false
@@ -131,27 +121,41 @@ struct StudioWorkspaceView: View {
     }
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: true) {
-            Group {
-                if !showsActiveWorkspace {
-                    emptyStage
-                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
-                } else {
-                    activeWorkspace
-                        .frame(maxWidth: isCompact ? .infinity : 760)
-                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
+        ScrollViewReader { scrollProxy in
+            ScrollView(.vertical, showsIndicators: true) {
+                Group {
+                    if !showsActiveWorkspace {
+                        emptyStage
+                            .transition(.opacity.combined(with: .scale(scale: 0.985)))
+                    } else {
+                        activeWorkspace
+                            .frame(maxWidth: isCompact ? .infinity : 760)
+                            .transition(.opacity.combined(with: .scale(scale: 0.985)))
+                    }
+                }
+                .padding(.horizontal, contentHorizontalPadding)
+                .padding(.top, contentTopPadding)
+                .padding(.bottom, 28)
+                .frame(maxWidth: .infinity)
+                .animation(
+                    reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.84),
+                    value: showsActiveWorkspace
+                )
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: model.isRunning) { _, running in
+                guard running else { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) {
+                    scrollProxy.scrollTo("studioExecutionCard", anchor: .center)
                 }
             }
-            .padding(.horizontal, contentHorizontalPadding)
-            .padding(.top, contentTopPadding)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity)
-            .animation(
-                reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.84),
-                value: showsActiveWorkspace
-            )
+            .onChange(of: model.latestResult?.id) { _, newID in
+                guard newID != nil else { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.30)) {
+                    scrollProxy.scrollTo("studioResultCard", anchor: .top)
+                }
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
         .onGeometryChange(for: CGSize.self) { proxy in
             proxy.size
         } action: { newSize in
@@ -174,27 +178,6 @@ struct StudioWorkspaceView: View {
                     }
                     .help("Clear Files")
                     .accessibilityHint(Text("Removes all attached files from Studio."))
-
-                    #if canImport(ImagePlayground)
-                    if supportsImagePlayground {
-                        Button {
-                            isImagePlaygroundPresented = true
-                        } label: {
-                            Label("Image Playground", systemImage: "apple.image.playground")
-                                .labelStyle(.iconOnly)
-                        }
-                        .help("Create or restyle artwork with Apple Intelligence Image Playground")
-                    }
-                    #endif
-
-                    Button {
-                        pasteFromClipboard()
-                    } label: {
-                        Label("Paste from Clipboard", systemImage: "doc.on.clipboard")
-                            .labelStyle(.iconOnly)
-                    }
-                    .help("Paste image, file, or text from clipboard")
-                    .accessibilityHint(Text("Imports copied files, screenshots, or text into Studio."))
 
                     Button {
                         model.isImportingFiles = true
@@ -229,20 +212,6 @@ struct StudioWorkspaceView: View {
                         } label: {
                             Label("Files", systemImage: "folder")
                         }
-                        #if canImport(ImagePlayground)
-                        if supportsImagePlayground {
-                            Button {
-                                isImagePlaygroundPresented = true
-                            } label: {
-                                Label("Image Playground", systemImage: "apple.image.playground")
-                            }
-                        }
-                        #endif
-                        Button {
-                            pasteFromClipboard()
-                        } label: {
-                            Label("Paste from Clipboard", systemImage: "doc.on.clipboard")
-                        }
                     } label: {
                         Label("Add Files", systemImage: "plus")
                             .labelStyle(.iconOnly)
@@ -266,6 +235,11 @@ struct StudioWorkspaceView: View {
         .backgroundExtensionEffect()
         .navigationBarTitleDisplayMode(model.attachedURLs.isEmpty ? .large : .inline)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: hapticRunCount)
+        .sensoryFeedback(.selection, trigger: model.liveStepTrace.count)
+        .sensoryFeedback(.impact(weight: .light), trigger: selectedStepIndex)
+        .sensoryFeedback(.impact(weight: .light), trigger: isStepTraceExpanded)
+        .sensoryFeedback(.impact(weight: .light), trigger: isTextOutputExpanded)
+        .sensoryFeedback(.selection, trigger: prefersOutputGrid)
         .sensoryFeedback(.success, trigger: model.latestResult?.id)
         #endif
         .fileImporter(
@@ -310,33 +284,6 @@ struct StudioWorkspaceView: View {
             exportDocument = nil
         }
         .quickLookPreview($previewURL)
-        #if canImport(ImagePlayground)
-        .modifier(
-            StudioImagePlaygroundSheetModifier(
-                isPresented: $isImagePlaygroundPresented,
-                concepts: model.promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? []
-                    : [.text(model.promptText.trimmingCharacters(in: .whitespacesAndNewlines))],
-                sourceImageURL: model.attachedURLs.first(where: { ContentViewModelSupport.isImageInputURL($0) })
-            ) { generatedURL in
-                let dir = URL.temporaryDirectory.appending(path: "StudioPlayground", directoryHint: .isDirectory)
-                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
-                let ext = generatedURL.pathExtension.isEmpty ? "png" : generatedURL.pathExtension
-                let dest = dir.appending(path: "ImagePlayground_\(UUID().uuidString.prefix(6)).\(ext)", directoryHint: .notDirectory)
-                if (try? FileManager.default.copyItem(at: generatedURL, to: dest)) != nil {
-                    model.addFiles([dest])
-                } else {
-                    model.addFiles([generatedURL])
-                }
-            }
-        )
-        #endif
-        #if canImport(Translation)
-        .translationPresentation(
-            isPresented: $isShowingTranslation,
-            text: translationSourceText
-        )
-        #endif
         .task(id: tabActivationToken) {
             StudioAgentRunner.prewarmSession()
         }
@@ -348,12 +295,11 @@ struct StudioWorkspaceView: View {
             activity.appEntityIdentifier = EntityIdentifier(for: entity)
         }
         .onChange(of: model.latestResult?.id) { _, _ in
-            stopSpeakingText()
-            isStepTraceExpanded = true
-        }
-        .onDisappear {
-            stopSpeakingText()
-            voiceController.stopListening()
+            isStepTraceExpanded = false
+            selectedStepIndex = nil
+            isLiveStreamExpanded = false
+            isTextOutputExpanded = false
+            prefersOutputGrid = nil
         }
         #if os(macOS)
         .onPasteCommand(of: [.fileURL, .image, .plainText]) { _ in
@@ -388,9 +334,11 @@ struct StudioWorkspaceView: View {
                 handleFileDrop(providers: providers)
             }
 
+            #if os(iOS) && !targetEnvironment(macCatalyst)
             SiriTipView(intent: RunStudioAgentIntent(), isVisible: $isSiriTipVisible)
                 .siriTipViewStyle(.automatic)
                 .frame(maxWidth: emptyDropCardMaxWidth)
+            #endif
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: emptyStageMinHeight, alignment: .center)
@@ -402,8 +350,9 @@ struct StudioWorkspaceView: View {
         VStack(alignment: .leading, spacing: isCompact ? 14 : 18) {
             unifiedComposerCard
 
-            if model.isRunning || model.latestResult != nil {
+            if model.isRunning {
                 executionActivityGlassCard
+                    .id("studioExecutionCard")
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -424,6 +373,7 @@ struct StudioWorkspaceView: View {
 
             if let result = model.latestResult {
                 resultGlassCard(result)
+                    .id("studioResultCard")
                     .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
             }
         }
@@ -431,18 +381,12 @@ struct StudioWorkspaceView: View {
         .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.isRunning)
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: model.errorMessage)
         .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: model.latestResult?.id)
-        .onChange(of: model.promptText) { _, newValue in
-            if newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               !model.hasExecutedInSession,
-               !model.isRunning,
-               model.latestResult == nil,
-               model.errorMessage == nil {
-                model.showsSuggestions = true
-            }
-        }
         .onChange(of: model.isRunning) { _, running in
             if running {
                 isPromptFocused = false
+                selectedStepIndex = nil
+                isStepTraceExpanded = false
+                isLiveStreamExpanded = false
             }
         }
     }
@@ -583,293 +527,542 @@ struct StudioWorkspaceView: View {
                     .accessibilityLabel(Text("Enhance prompt with Apple Intelligence"))
                 }
 
-                if !model.isRunning && (!model.pinnedPrompts.isEmpty || !model.resultHistory.isEmpty) {
-                    Menu {
-                        if !model.pinnedPrompts.isEmpty {
-                            Section("Pinned Siri Recipes") {
-                                ForEach(model.pinnedPrompts.prefix(6), id: \.self) { recipe in
-                                    Button {
-                                        model.promptText = recipe
-                                        isPromptFocused = true
-                                    } label: {
-                                        Label(recipe, systemImage: "pin.fill")
-                                    }
-                                }
-                            }
-                        }
-                        let recentPrompts = model.resultHistory.compactMap(\.sourcePrompt).filter { !$0.isEmpty }
-                        if !recentPrompts.isEmpty {
-                            Section("Recent Prompts") {
-                                ForEach(Array(recentPrompts.prefix(6).enumerated()), id: \.offset) { _, past in
-                                    Button {
-                                        model.promptText = past
-                                        isPromptFocused = true
-                                    } label: {
-                                        Label(past, systemImage: "clock")
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "clock.arrow.circlepath")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Color.secondary)
-                            .frame(width: 32, height: 32)
-                            .glassEffect(.regular.interactive(), in: Circle())
-                    }
-                    .menuStyle(.borderlessButton)
-                    .help("Pinned recipes & recent prompts")
-                    .accessibilityLabel(Text("Pinned recipes and recent prompts"))
-                }
-
-                if !model.isRunning {
-                    Button {
-                        if voiceController.isListening {
-                            voiceController.stopListening()
-                        } else {
-                            voiceController.startListening { transcript in
-                                model.promptText = transcript
-                            }
-                        }
-                    } label: {
-                        Image(systemName: voiceController.isListening ? "waveform" : "mic.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(voiceController.isListening ? Color.white : Color.secondary)
-                            .symbolEffect(.variableColor.iterative, isActive: voiceController.isListening && !reduceMotion)
-                            .frame(width: 32, height: 32)
-                            .background(
-                                voiceController.isListening
-                                    ? AnyShapeStyle(activeTint)
-                                    : AnyShapeStyle(Color.clear),
-                                in: Circle()
-                            )
-                            .glassEffect(.regular.interactive(), in: Circle())
-                    }
-                    .buttonStyle(TactileGlassButtonStyle())
-                    .help(voiceController.isListening ? "Stop voice command" : "Speak a natural-language command on-device")
-                    .accessibilityLabel(Text(voiceController.isListening ? "Stop voice command" : "Voice command"))
-                }
-
                 runActionButton
-            }
-
-            if let voiceError = voiceController.errorMessage, !voiceError.isEmpty {
-                Text(voiceError)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
     }
 
-    // MARK: - Persistent Execution Activity Glass Card (Live Timeline -> Completed Summary)
+    // MARK: - Persistent Execution Activity Glass Card (Live Progress -> Completed Summary)
 
-    private var executionActivityGlassCard: some View {
-        let isRunning = model.isRunning
-        let displayedSteps: [StudioLiveStep] = {
-            if isRunning {
-                return model.liveStepTrace
+    private enum StudioExecutionStepState: Equatable {
+        case completed
+        case active
+        case upcoming
+    }
+
+    private struct StudioExecutionStepNode: Identifiable {
+        let id: Int
+        let state: StudioExecutionStepState
+        let title: String
+        let symbolName: String
+        let detail: String?
+        let outputCount: Int
+        let outputURLs: [URL]
+        let durationSeconds: Double?
+    }
+
+    private var currentExecutionStepNodes: [StudioExecutionStepNode] {
+        if model.isRunning {
+            var nodes: [StudioExecutionStepNode] = []
+            let completedSteps = model.liveStepTrace
+            for (index, step) in completedSteps.enumerated() {
+                nodes.append(
+                    StudioExecutionStepNode(
+                        id: index,
+                        state: .completed,
+                        title: step.label,
+                        symbolName: step.systemImage,
+                        detail: step.detail,
+                        outputCount: step.outputCount,
+                        outputURLs: step.outputURLs,
+                        durationSeconds: step.durationSeconds
+                    )
+                )
             }
-            guard let result = model.latestResult else { return [] }
-            if !result.stepTrace.isEmpty {
-                return result.stepTrace
+            let activeIndex = completedSteps.count
+            let activeTitle = activeIndex < model.livePlannedSteps.count
+                ? model.livePlannedSteps[activeIndex]
+                : (model.statusMessage ?? model.executionPhase.displayTitle)
+            nodes.append(
+                StudioExecutionStepNode(
+                    id: activeIndex,
+                    state: .active,
+                    title: activeTitle,
+                    symbolName: model.activeStepSymbol,
+                    detail: model.statusMessage ?? model.executionPhase.displayTitle,
+                    outputCount: 0,
+                    outputURLs: [],
+                    durationSeconds: nil
+                )
+            )
+            if activeIndex + 1 < model.livePlannedSteps.count {
+                for idx in (activeIndex + 1)..<model.livePlannedSteps.count {
+                    nodes.append(
+                        StudioExecutionStepNode(
+                            id: idx,
+                            state: .upcoming,
+                            title: model.livePlannedSteps[idx],
+                            symbolName: "circle",
+                            detail: nil,
+                            outputCount: 0,
+                            outputURLs: [],
+                            durationSeconds: nil
+                        )
+                    )
+                }
             }
-            return [
+            return nodes
+        }
+
+        guard let result = model.latestResult else { return [] }
+        let steps: [StudioLiveStep] = result.stepTrace.isEmpty
+            ? [
                 StudioLiveStep(
                     label: result.actionLabel,
                     detail: result.summary,
                     systemImage: result.systemImage,
                     durationSeconds: result.totalDurationSeconds,
-                    outputCount: result.outputFiles.count
+                    outputCount: result.outputFiles.count,
+                    outputURLs: result.outputFiles.map(\.url)
                 )
             ]
-        }()
+            : result.stepTrace
+        return steps.enumerated().map { index, step in
+            StudioExecutionStepNode(
+                id: index,
+                state: .completed,
+                title: step.label,
+                symbolName: step.systemImage,
+                detail: step.detail,
+                outputCount: step.outputCount,
+                outputURLs: step.outputURLs,
+                durationSeconds: step.durationSeconds
+            )
+        }
+    }
+
+    private var executionActivityGlassCard: some View {
+        let nodes = currentExecutionStepNodes
+        let percentage = model.executionProgressPercentage
+        let isCompletedBeat = model.executionPhase == .completed
+        let headlineText = model.statusMessage ?? model.executionPhase.displayTitle
+        let currentStepNumber = min(model.liveStepTrace.count + 1, max(model.estimatedTotalSteps, 1))
+        let selectedNode: StudioExecutionStepNode? = selectedStepIndex.flatMap { idx in
+            nodes.first(where: { $0.id == idx })
+        }
+        let intermediateURLs = model.liveIntermediateOutputURLs
 
         return LiquidGlassSurfaceCard(
-            tint: isRunning ? Self.studioPrimaryTint : .green,
-            secondaryTint: Self.studioSecondaryTint,
+            tint: isCompletedBeat ? .green : Self.studioPrimaryTint,
+            secondaryTint: isCompletedBeat ? .mint : Self.studioSecondaryTint,
             cornerRadius: isCompact ? 22 : 24,
-            contentPadding: isCompact ? 16 : 20,
-            tracksPointerCatchlight: false
+            contentPadding: isCompact ? 15 : 18,
+            tracksPointerCatchlight: true
         ) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    if isRunning {
-                        MorphingLensMiniBridge(
-                            primaryTint: Self.studioPrimaryTint,
-                            secondaryTint: Self.studioSecondaryTint,
-                            isConverting: true
-                        )
-                    } else {
-                        ZStack {
-                            Circle()
-                                .fill(Color.green.opacity(0.16))
-                                .frame(width: 28, height: 28)
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.green)
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                            isStepTraceExpanded.toggle()
+                            if isStepTraceExpanded {
+                                selectedStepIndex = nil
+                            }
                         }
-                    }
+                    } label: {
+                        HStack(spacing: 10) {
+                            studioLiveStatusIcon
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        if isRunning {
-                            Text(model.liveStepTrace.isEmpty ? "Working in Studio" : "Step \(model.liveStepTrace.count + 1) in progress")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(headlineText)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                    .contentTransition(.opacity)
 
-                            if let started = model.executionStartedAt {
-                                TimelineView(.periodic(from: started, by: 0.2)) { timeline in
-                                    let elapsed = max(0, timeline.date.timeIntervalSince(started))
-                                    Text(String(format: "%.1fs elapsed", elapsed))
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(.secondary)
+                                if let started = model.executionStartedAt {
+                                    TimelineView(.periodic(from: started, by: 0.2)) { timeline in
+                                        let elapsed = max(0, timeline.date.timeIntervalSince(started))
+                                        let progress = model.executionProgress
+                                        let etaSuffix: String = {
+                                            guard elapsed >= 2.0, progress >= 0.15, progress < 0.96 else { return "" }
+                                            let remaining = max(1, Int((elapsed * (1.0 - progress) / progress).rounded()))
+                                            guard remaining <= 600 else { return "" }
+                                            return String(localized: " · ~\(remaining)s left")
+                                        }()
+                                        let stepMeta = model.estimatedTotalSteps > 1
+                                            ? String(localized: "Step \(currentStepNumber) of \(model.estimatedTotalSteps) · \(String(format: "%.1fs", elapsed))") + etaSuffix
+                                            : String(format: "%.1fs", elapsed) + etaSuffix
+                                        Text(stepMeta)
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                             }
-                        } else {
-                            Text(displayedSteps.count == 1 ? "Completed 1 step" : "Completed \(displayedSteps.count) steps")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
 
-                            if let totalDuration = model.latestResult?.totalDurationSeconds {
-                                Text(String(format: "%.1fs elapsed", totalDuration))
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
+                            Spacer(minLength: 6)
+
+                            Text("\(percentage)%")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(isCompletedBeat ? Color.green : activeTint)
+                                .contentTransition(.numericText(countsDown: false))
+                                .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(isStepTraceExpanded ? "Collapse execution details" : "Expand execution details"))
+
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                            isStepTraceExpanded.toggle()
+                            if isStepTraceExpanded {
+                                selectedStepIndex = nil
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
+                            .frame(width: 26, height: 26)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help(isStepTraceExpanded ? "Hide details" : "Show details")
+                    .accessibilityLabel(Text(isStepTraceExpanded ? "Hide details" : "Show details"))
+                }
+
+                ProgressView(value: model.executionProgress, total: 1.0)
+                    .progressViewStyle(
+                        ExactLinearProgressViewStyle(
+                            tint: isCompletedBeat ? .green : Self.studioPrimaryTint,
+                            secondaryTint: isCompletedBeat ? .mint : Self.studioSecondaryTint,
+                            trackColor: Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                        )
+                    )
+                    .frame(height: 6)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: model.executionProgress)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                            isStepTraceExpanded.toggle()
+                            if isStepTraceExpanded {
+                                selectedStepIndex = nil
                             }
                         }
                     }
 
-                    Spacer(minLength: 8)
-
-                    if !isRunning {
-                        Button {
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                                isStepTraceExpanded.toggle()
+                if !isStepTraceExpanded && nodes.count >= 2 {
+                    ScrollViewReader { scrollProxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            GlassEffectContainer(spacing: 6) {
+                                HStack(spacing: 6) {
+                                    ForEach(nodes) { node in
+                                        executionStepPill(node, isSelected: selectedStepIndex == node.id)
+                                            .id(node.id)
+                                    }
+                                }
+                                .padding(.vertical, 1)
                             }
-                        } label: {
-                            Image(systemName: "chevron.down")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
-                                .frame(width: 28, height: 28)
-                                .glassEffect(.regular.interactive(), in: Circle())
+                            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82), value: model.liveStepTrace.count)
                         }
-                        .buttonStyle(TactileGlassButtonStyle())
-                        .accessibilityLabel(Text(isStepTraceExpanded ? "Collapse steps" : "Expand steps"))
+                        .onChange(of: model.liveStepTrace.count) { _, newCount in
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                                scrollProxy.scrollTo(newCount, anchor: .center)
+                            }
+                        }
+                    }
+
+                    if let selectedNode {
+                        executionStepCallout(selectedNode)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
 
-                if isRunning || isStepTraceExpanded {
-                    LiquidGlassHairlineDivider()
+                if !intermediateURLs.isEmpty {
+                    HStack(spacing: 8) {
+                        Text("Ready")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(displayedSteps) { step in
-                            liveStepRow(step)
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
-
-                        if isRunning {
-                            if let plan = model.livePlanSummary, !plan.isEmpty {
-                                HStack(alignment: .center, spacing: 8) {
-                                    Image(systemName: "sparkles")
-                                        .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(activeTint)
-                                    Text(plan)
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(activeTint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            }
-
-                            if !model.livePlannedSteps.isEmpty {
-                                let completedCount = model.liveStepTrace.count
-                                VStack(alignment: .leading, spacing: 5) {
-                                    ForEach(Array(model.livePlannedSteps.enumerated()), id: \.offset) { idx, label in
-                                        let isDone = idx < completedCount
-                                        let isActive = idx == completedCount
-                                        HStack(spacing: 7) {
-                                            Image(systemName: isDone ? "checkmark.circle.fill" : (isActive ? "circle.inset.filled" : "circle"))
-                                                .font(.caption2.weight(.semibold))
-                                                .foregroundStyle(isDone ? Color.green : (isActive ? activeTint : Color.secondary.opacity(0.55)))
-                                            Text(label)
-                                                .font(.caption.weight(isActive ? .semibold : .regular))
-                                                .foregroundStyle(isDone ? .secondary : (isActive ? .primary : .tertiary))
-                                                .strikethrough(isDone, color: .secondary.opacity(0.6))
-                                                .lineLimit(1)
-                                            Spacer(minLength: 0)
-                                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(intermediateURLs, id: \.self) { url in
+                                    Button {
+                                        previewURL = url
+                                    } label: {
+                                        StudioMediaThumbnailView(
+                                            url: url,
+                                            size: CGSize(width: 34, height: 34),
+                                            cornerRadius: 8,
+                                            accentTint: activeTint
+                                        )
                                     }
+                                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.06, pressedScale: 0.94))
+                                    .draggable(url)
+                                    .contextMenu {
+                                        Button {
+                                            previewURL = url
+                                        } label: {
+                                            Label("Quick Look", systemImage: "eye")
+                                        }
+                                        #if os(macOS)
+                                        Button {
+                                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                                        } label: {
+                                            Label("Reveal in Finder", systemImage: "folder")
+                                        }
+                                        #endif
+                                    }
+                                    .help("Quick Look: \(url.lastPathComponent)")
                                 }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            }
-
-                            HStack(alignment: .center, spacing: 10) {
-                                ZStack {
-                                    Circle()
-                                        .fill(activeTint.opacity(0.18))
-                                        .frame(width: 22, height: 22)
-                                    Circle()
-                                        .fill(activeTint)
-                                        .frame(width: 8, height: 8)
-                                        .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
-                                }
-
-                                Text(model.statusMessage ?? String(localized: "Thinking with Apple Intelligence…"))
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(2)
-                                    .contentTransition(.numericText())
-
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 2)
-
-                            if !model.streamingTextOutput.isEmpty {
-                                ScrollView {
-                                    Text(model.streamingTextOutput)
-                                        .font(.callout)
-                                        .foregroundStyle(.primary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .frame(maxHeight: 160)
-                                .padding(10)
-                                .background {
-                                    LiquidGlassControlSurface(cornerRadius: 12)
-                                }
-                                .transition(.opacity)
                             }
                         }
                     }
-                    .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.84), value: displayedSteps.count)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
+                if !model.streamingTextOutput.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(activeTint)
+                                .frame(width: 6, height: 6)
+                                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                            Text("Live")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(activeTint)
+
+                            Spacer(minLength: 6)
+
+                            Button {
+                                copyToClipboard(model.streamingTextOutput)
+                            } label: {
+                                Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.secondary)
+                                    .frame(width: 24, height: 24)
+                                    .glassEffect(.regular.interactive(), in: Circle())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .accessibilityLabel(Text("Copy live output"))
+
+                            Button {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
+                                    isLiveStreamExpanded.toggle()
+                                }
+                            } label: {
+                                Image(systemName: isLiveStreamExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 24, height: 24)
+                                    .glassEffect(.regular.interactive(), in: Circle())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .accessibilityLabel(Text(isLiveStreamExpanded ? "Shrink live preview" : "Expand live preview"))
+                        }
+
+                        ScrollViewReader { streamProxy in
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(model.streamingTextOutput)
+                                        .font(.callout)
+                                        .foregroundStyle(.primary)
+                                        .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Color.clear
+                                        .frame(height: 1)
+                                        .id("studioLiveStreamBottom")
+                                }
+                            }
+                            .frame(maxHeight: isLiveStreamExpanded ? 240 : 120)
+                            .onChange(of: model.streamingTextOutput.count) { _, _ in
+                                streamProxy.scrollTo("studioLiveStreamBottom", anchor: .bottom)
+                            }
+                        }
+                    }
+                    .padding(10)
+                    .background {
+                        LiquidGlassControlSurface(cornerRadius: 12)
+                    }
+                    .transition(.opacity)
+                }
+
+                if isStepTraceExpanded && !nodes.isEmpty {
+                    LiquidGlassHairlineDivider()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let plan = model.livePlanSummary, !plan.isEmpty {
+                            Text(plan)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+
+                        ForEach(nodes) { node in
+                            executionStepDetailRow(node)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+                    }
+                    .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.84), value: nodes.count)
                 }
             }
         }
     }
 
-    private func liveStepRow(_ step: StudioLiveStep) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.green)
-                .frame(width: 22, height: 22)
+    private var studioLiveStatusIcon: some View {
+        let isCompletedBeat = model.executionPhase == .completed
+        return Image(systemName: model.activeStepSymbol)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(isCompletedBeat ? Color.green : activeTint)
+            .contentTransition(.symbolEffect(.replace))
+            .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
+            .frame(width: 24, height: 24)
+    }
+
+    private func executionStepPill(_ node: StudioExecutionStepNode, isSelected: Bool) -> some View {
+        let iconName: String = switch node.state {
+        case .completed: "checkmark.circle.fill"
+        case .active: node.symbolName
+        case .upcoming: "circle"
+        }
+        let iconColor: Color = switch node.state {
+        case .completed: .green
+        case .active: activeTint
+        case .upcoming: .secondary.opacity(0.55)
+        }
+
+        return Button {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.82)) {
+                selectedStepIndex = (selectedStepIndex == node.id) ? nil : node.id
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: iconName)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(iconColor)
+                    .symbolEffect(.pulse, options: .repeating, isActive: node.state == .active && !reduceMotion)
+
+                Text(node.title)
+                    .font(.caption.weight(node.state == .active ? .semibold : .medium))
+                    .foregroundStyle(node.state == .upcoming ? .secondary : .primary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background {
+                if node.state == .active {
+                    Capsule(style: .continuous)
+                        .fill(activeTint.opacity(colorScheme == .dark ? (isSelected ? 0.26 : 0.19) : (isSelected ? 0.16 : 0.11)))
+                        .matchedGeometryEffect(id: "studioMultiStepHighlight", in: executionStageNamespace)
+                } else if isSelected {
+                    Capsule(style: .continuous)
+                        .fill(activeTint.opacity(colorScheme == .dark ? 0.24 : 0.14))
+                } else if node.state == .completed {
+                    Capsule(style: .continuous)
+                        .fill(Color.green.opacity(colorScheme == .dark ? 0.14 : 0.09))
+                } else {
+                    Capsule(style: .continuous)
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.04))
+                }
+            }
+            .overlay {
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        isSelected
+                            ? activeTint.opacity(0.55)
+                            : (node.state == .active ? activeTint.opacity(0.28) : Color.clear),
+                        lineWidth: 1
+                    )
+            }
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.96))
+    }
+
+    private func executionStepCallout(_ node: StudioExecutionStepNode) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: node.state == .completed ? "checkmark.circle.fill" : (node.state == .active ? node.symbolName : "clock"))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(node.state == .completed ? Color.green : (node.state == .active ? activeTint : Color.secondary))
+
+            Text(node.detail ?? (node.state == .upcoming ? String(localized: "Up next") : node.title))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+
+            Spacer(minLength: 4)
+
+            if let firstURL = node.outputURLs.first {
+                Button {
+                    previewURL = firstURL
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "eye")
+                            .font(.caption2.weight(.semibold))
+                        Text(node.outputCount == 1 ? "Preview" : "\(node.outputCount) files")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(activeTint)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .glassEffect(.regular.interactive(), in: Capsule())
+                }
+                .buttonStyle(TactileGlassButtonStyle())
+                .help("Quick Look preview")
+            } else if node.outputCount > 0 {
+                Text(node.outputCount == 1 ? "1 file" : "\(node.outputCount) files")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(activeTint)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(activeTint.opacity(0.12), in: Capsule())
+            }
+
+            if let dur = node.durationSeconds {
+                Text(String(format: "%.1fs", dur))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background {
+            LiquidGlassControlSurface(cornerRadius: 11)
+        }
+    }
+
+    @ViewBuilder
+    private func executionStepDetailRow(_ node: StudioExecutionStepNode) -> some View {
+        let rowContent = HStack(alignment: .top, spacing: 10) {
+            Group {
+                switch node.state {
+                case .completed:
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.green)
+                case .active:
+                    Image(systemName: node.symbolName)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(activeTint)
+                        .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                case .upcoming:
+                    Image(systemName: "circle")
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .frame(width: 20, height: 20)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Image(systemName: step.systemImage)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(activeTint)
-
-                    Text(step.label)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
+                    Text(node.title)
+                        .font(.caption.weight(node.state == .active ? .semibold : .medium))
+                        .foregroundStyle(node.state == .upcoming ? .tertiary : .primary)
                         .lineLimit(1)
 
-                    if step.outputCount > 0 {
-                        Text(step.outputCount == 1 ? "1 file" : "\(step.outputCount) files")
+                    if node.outputURLs.first != nil {
+                        HStack(spacing: 3) {
+                            Image(systemName: "eye")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(node.outputCount == 1 ? "1 file" : "\(node.outputCount) files")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(activeTint)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(activeTint.opacity(0.12), in: Capsule())
+                    } else if node.outputCount > 0 {
+                        Text(node.outputCount == 1 ? "1 file" : "\(node.outputCount) files")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(activeTint)
                             .padding(.horizontal, 6)
@@ -879,18 +1072,40 @@ struct StudioWorkspaceView: View {
 
                     Spacer(minLength: 4)
 
-                    if let dur = step.durationSeconds {
+                    if let dur = node.durationSeconds {
                         Text(String(format: "%.1fs", dur))
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.tertiary)
+                    } else if node.state == .active, let stepStarted = model.activeStepStartedAt {
+                        TimelineView(.periodic(from: stepStarted, by: 0.2)) { timeline in
+                            let elapsed = max(0, timeline.date.timeIntervalSince(stepStarted))
+                            Text(String(format: "%.1fs", elapsed))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(activeTint)
+                        }
                     }
                 }
 
-                Text(step.detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if let detail = node.detail, !detail.isEmpty, detail != node.title {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
+        }
+        .contentShape(Rectangle())
+
+        if let firstURL = node.outputURLs.first {
+            Button {
+                previewURL = firstURL
+            } label: {
+                rowContent
+            }
+            .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.01, pressedScale: 0.985))
+            .help("Quick Look: \(firstURL.lastPathComponent)")
+        } else {
+            rowContent
         }
     }
 
@@ -932,7 +1147,7 @@ struct StudioWorkspaceView: View {
         }
         .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.06, pressedScale: 0.92))
         .disabled(!model.canRun && !model.isRunning)
-        .keyboardShortcut(.return, modifiers: .command)
+        .keyboardShortcut(model.isRunning ? KeyEquivalent(".") : .return, modifiers: .command)
         .accessibilityLabel(Text(model.isRunning ? "Cancel" : "Run"))
     }
 
@@ -940,7 +1155,7 @@ struct StudioWorkspaceView: View {
 
     private var suggestionPromptsList: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if !model.pinnedPrompts.isEmpty {
+            if !model.pinnedPrompts.isEmpty && !model.isFilteringSuggestionsWhileTyping && model.latestResult == nil {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(model.pinnedPrompts, id: \.self) { savedPrompt in
@@ -1026,6 +1241,21 @@ struct StudioWorkspaceView: View {
 
                 Spacer(minLength: 6)
 
+                if model.canRun {
+                    Button {
+                        triggerRunIfPossible()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(activeTint)
+                            .frame(width: 26, height: 26)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help("Retry")
+                    .accessibilityLabel(Text("Retry"))
+                }
+
                 Button {
                     withAnimation(.easeOut(duration: 0.20)) {
                         model.errorMessage = nil
@@ -1037,58 +1267,134 @@ struct StudioWorkspaceView: View {
                         .frame(width: 24, height: 24)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text("Dismiss error"))
             }
         }
     }
 
-    // MARK: - Result Glass Card (With Real Output Thumbnails & Chained Workflow)
+    // MARK: - Result Glass Card (Minimal, Interactive Output Surface)
 
     private func resultGlassCard(_ result: StudioExecutionResult) -> some View {
-        LiquidGlassSurfaceCard(
+        let completedNodes = currentExecutionStepNodes
+        let hasMultiStep = completedNodes.count >= 2
+        let useGridLayout = prefersOutputGrid ?? (result.outputFiles.count >= 4)
+        let historyIndex = model.resultHistory.firstIndex(where: { $0.id == result.id })
+        let headerMetaText: String? = {
+            if hasMultiStep {
+                if let totalDur = result.totalDurationSeconds {
+                    return String(localized: "\(completedNodes.count) steps · \(String(format: "%.1fs", totalDur))")
+                }
+                return String(localized: "\(completedNodes.count) steps")
+            }
+            if let totalDur = result.totalDurationSeconds {
+                return String(format: "%.1fs", totalDur)
+            }
+            return nil
+        }()
+
+        return LiquidGlassSurfaceCard(
             tint: .green,
             secondaryTint: Self.studioSecondaryTint,
             cornerRadius: isCompact ? 22 : 24,
-            contentPadding: isCompact ? 16 : 20
+            contentPadding: isCompact ? 14 : 18
         ) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: result.systemImage)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.green)
-
-                    Text(result.actionLabel)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-
-                    Spacer(minLength: 8)
-
-                    if let activePrompt = model.lastExecutedPrompt, !activePrompt.isEmpty {
-                        let pinned = model.isPromptPinned(activePrompt)
-                        Button {
-                            model.togglePinPrompt(activePrompt)
-                        } label: {
-                            Image(systemName: pinned ? "bookmark.fill" : "bookmark")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(pinned ? activeTint : .secondary)
-                                .frame(width: 24, height: 24)
+                    Button {
+                        guard !completedNodes.isEmpty else { return }
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                            isStepTraceExpanded.toggle()
                         }
-                        .buttonStyle(.plain)
-                        .help(pinned ? "Remove saved recipe" : "Save prompt as reusable Studio & Siri recipe")
-                        .accessibilityLabel(Text(pinned ? "Remove saved recipe" : "Save recipe"))
-                    }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.green)
+                                .symbolEffect(.bounce, value: result.id)
 
-                    if let totalDur = result.totalDurationSeconds {
-                        Text(String(format: "%.1fs", totalDur))
-                            .font(.caption2.weight(.medium).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(Color.secondary.opacity(0.10), in: Capsule())
-                    }
+                            Text(result.actionLabel)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
 
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.green)
+                            if let headerMetaText {
+                                Text(headerMetaText)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.tertiary)
+                                    .lineLimit(1)
+                            }
+
+                            if hasMultiStep {
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(.tertiary)
+                                    .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        if !completedNodes.isEmpty {
+                            Button {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                    isStepTraceExpanded.toggle()
+                                }
+                            } label: {
+                                Label(isStepTraceExpanded ? "Hide Steps" : "View Steps", systemImage: "list.bullet.indent")
+                            }
+                        }
+                        if let activePrompt = model.lastExecutedPrompt, !activePrompt.isEmpty {
+                            let pinned = model.isPromptPinned(activePrompt)
+                            Button {
+                                model.togglePinPrompt(activePrompt)
+                            } label: {
+                                Label(
+                                    pinned ? "Remove Saved Recipe" : "Save as Recipe",
+                                    systemImage: pinned ? "bookmark.slash" : "bookmark"
+                                )
+                            }
+                        }
+                    }
+                    .help(hasMultiStep ? (isStepTraceExpanded ? "Hide step timeline" : "Show step timeline") : "")
+
+                    Spacer(minLength: 6)
+
+                    if model.resultHistory.count >= 2, let currentIndex = historyIndex {
+                        HStack(spacing: 2) {
+                            Button {
+                                let prev = (currentIndex - 1 + model.resultHistory.count) % model.resultHistory.count
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                    model.selectResultFromHistory(model.resultHistory[prev])
+                                }
+                            } label: {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 20, height: 22)
+                            }
+                            .buttonStyle(.plain)
+
+                            Text("\(currentIndex + 1)/\(model.resultHistory.count)")
+                                .font(.caption2.weight(.medium).monospacedDigit())
+                                .foregroundStyle(.secondary)
+
+                            Button {
+                                let next = (currentIndex + 1) % model.resultHistory.count
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                    model.selectResultFromHistory(model.resultHistory[next])
+                                }
+                            } label: {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 20, height: 22)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 4)
+                        .glassEffect(.regular.interactive(), in: Capsule())
+                    }
 
                     Button {
                         withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
@@ -1096,17 +1402,33 @@ struct StudioWorkspaceView: View {
                         }
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.tertiary)
                             .frame(width: 24, height: 24)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Dismiss result"))
                 }
 
-                Text(result.summary)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if result.outputFiles.isEmpty && (result.textOutput ?? "").isEmpty && !result.summary.isEmpty {
+                    Text(result.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                if isStepTraceExpanded && !completedNodes.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(completedNodes) { node in
+                            executionStepDetailRow(node)
+                        }
+                    }
+                    .padding(10)
+                    .background {
+                        LiquidGlassControlSurface(cornerRadius: 14)
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
 
                 if let textOutput = result.textOutput, !textOutput.isEmpty {
                     let isCodeLike = result.actionLabel.localizedCaseInsensitiveContains("SRT")
@@ -1118,286 +1440,175 @@ struct StudioWorkspaceView: View {
                                 .writingToolsBehavior(.complete)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxHeight: 220)
+                        .frame(maxHeight: isTextOutputExpanded ? 360 : 170)
                         .padding(12)
                         .background {
                             LiquidGlassControlSurface(cornerRadius: 14)
                         }
+                        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84), value: isTextOutputExpanded)
 
                         HStack(spacing: 8) {
-                            Button {
-                                toggleSpeakText(textOutput)
-                            } label: {
-                                Label(
-                                    isSpeakingText ? "Stop" : "Speak",
-                                    systemImage: isSpeakingText ? "stop.fill" : "speaker.wave.2"
-                                )
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(isSpeakingText ? activeTint : .primary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .glassEffect(.regular.interactive(), in: Capsule())
+                            if textOutput.count > 220 {
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                        isTextOutputExpanded.toggle()
+                                    }
+                                } label: {
+                                    Image(systemName: isTextOutputExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 28, height: 28)
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help(isTextOutputExpanded ? "Shrink text" : "Expand text")
+                                .accessibilityLabel(Text(isTextOutputExpanded ? "Shrink text" : "Expand text"))
                             }
-                            .buttonStyle(TactileGlassButtonStyle())
 
-                            #if canImport(Translation)
-                            Button {
-                                translationSourceText = textOutput
-                                isShowingTranslation = true
-                            } label: {
-                                Label("Translate", systemImage: "translate")
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .glassEffect(.regular.interactive(), in: Capsule())
+                            Spacer(minLength: 8)
+
+                            GlassEffectContainer(spacing: 6) {
+                                HStack(spacing: 6) {
+                                    Button {
+                                        copyToClipboard(textOutput)
+                                    } label: {
+                                        HStack(spacing: 5) {
+                                            Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(copiedFeedback ? Color.green : activeTint)
+                                                .contentTransition(.symbolEffect(.replace))
+                                            Text(copiedFeedback ? "Copied" : "Copy")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(copiedFeedback ? Color.green : .primary)
+                                        }
+                                        .padding(.horizontal, 13)
+                                        .padding(.vertical, 6)
+                                        .glassEffect(.regular.interactive(), in: Capsule())
+                                    }
+                                    .buttonStyle(TactileGlassButtonStyle())
+
+                                    ShareLink(item: textOutput) {
+                                        Image(systemName: "square.and.arrow.up")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                            .frame(width: 28, height: 28)
+                                            .glassEffect(.regular.interactive(), in: Circle())
+                                    }
+                                    .buttonStyle(TactileGlassButtonStyle())
+                                    .help("Share text")
+                                }
                             }
-                            .buttonStyle(TactileGlassButtonStyle())
-                            #endif
-
-                            Spacer()
-
-                            Button {
-                                exportTextAsPDF(title: result.actionLabel, content: textOutput)
-                            } label: {
-                                Label("Save PDF", systemImage: "doc.richtext")
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .glassEffect(.regular.interactive(), in: Capsule())
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
-
-                            Button {
-                                exportTextAsMarkdown(title: result.actionLabel, content: textOutput)
-                            } label: {
-                                Label("Save .md", systemImage: "square.and.arrow.down")
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .glassEffect(.regular.interactive(), in: Capsule())
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
-
-                            Button {
-                                copyToClipboard(textOutput)
-                            } label: {
-                                Label(
-                                    copiedFeedback ? "Copied" : "Copy Text",
-                                    systemImage: copiedFeedback ? "checkmark" : "doc.on.doc"
-                                )
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .glassEffect(.regular.interactive(), in: Capsule())
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
                         }
                     }
                 }
 
                 if !result.outputFiles.isEmpty {
+                    let sizeSavingsPercent: Int? = {
+                        guard let delta = result.sizeDeltaPercentage, delta < 0 else {
+                            return nil
+                        }
+                        return abs(delta)
+                    }()
+                    let isSingleFile = result.outputFiles.count == 1
+                    let singleFileSavings = isSingleFile ? sizeSavingsPercent : nil
+                    let singleFileInputBytes = (isSingleFile && singleFileSavings != nil)
+                        ? result.inputTotalBytes
+                        : nil
+
                     VStack(spacing: 10) {
-                        ForEach(result.outputFiles) { file in
-                            HStack(spacing: 12) {
-                                Button {
-                                    previewURL = file.url
-                                } label: {
-                                    StudioMediaThumbnailView(
-                                        url: file.url,
-                                        size: CGSize(width: 54, height: 54),
-                                        cornerRadius: 12,
-                                        accentTint: activeTint
+                        if result.outputFiles.count >= 2 && useGridLayout {
+                            LazyVGrid(
+                                columns: [GridItem(.adaptive(minimum: isCompact ? 112 : 128), spacing: 10)],
+                                spacing: 10
+                            ) {
+                                ForEach(result.outputFiles) { file in
+                                    StudioOutputGridTile(
+                                        file: file,
+                                        activeTint: activeTint,
+                                        onPreview: { previewURL = file.url },
+                                        onExport: { prepareExport(for: file) }
                                     )
                                 }
-                                .buttonStyle(.plain)
-                                .help("Quick Look preview")
-
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(file.filename)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(1)
-
-                                    HStack(spacing: 6) {
-                                        Text(file.fileExtension)
-                                            .font(.caption2.weight(.bold))
-                                            .foregroundStyle(activeTint)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(activeTint.opacity(0.14), in: Capsule())
-
-                                        if let bytes = file.sizeBytes {
-                                            Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-
-                                Spacer(minLength: 8)
-
-                                GlassEffectContainer(spacing: 6) {
-                                    HStack(spacing: 6) {
-                                        Button {
-                                            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-                                                model.useOutputAsInput([file.url])
-                                            }
-                                        } label: {
-                                            Image(systemName: "arrow.uturn.up")
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(activeTint)
-                                                .frame(width: 30, height: 30)
-                                                .glassEffect(.regular.interactive(), in: Circle())
-                                        }
-                                        .buttonStyle(TactileGlassButtonStyle())
-                                        .help("Use this output as next input")
-
-                                        ShareLink(item: file.url) {
-                                            Image(systemName: "square.and.arrow.up")
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(.primary)
-                                                .frame(width: 30, height: 30)
-                                                .glassEffect(.regular.interactive(), in: Circle())
-                                        }
-                                        .buttonStyle(TactileGlassButtonStyle())
-
-                                        Button {
-                                            prepareExport(for: file)
-                                        } label: {
-                                            Image(systemName: "square.and.arrow.down")
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(.primary)
-                                                .frame(width: 30, height: 30)
-                                                .glassEffect(.regular.interactive(), in: Circle())
-                                        }
-                                        .buttonStyle(TactileGlassButtonStyle())
-                                        .help("Save copy")
-
-                                        #if os(macOS)
-                                        Button {
-                                            NSWorkspace.shared.activateFileViewerSelecting([file.url])
-                                        } label: {
-                                            Image(systemName: "folder")
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(.primary)
-                                                .frame(width: 30, height: 30)
-                                                .glassEffect(.regular.interactive(), in: Circle())
-                                        }
-                                        .buttonStyle(TactileGlassButtonStyle())
-                                        .help("Reveal in Finder")
-                                        #endif
-                                    }
-                                }
                             }
-                            .padding(10)
-                            .background {
-                                LiquidGlassControlSurface(cornerRadius: 16)
+                            .transition(.opacity)
+                        } else {
+                            ForEach(result.outputFiles) { file in
+                                StudioOutputFileRow(
+                                    file: file,
+                                    activeTint: activeTint,
+                                    inputTotalBytes: singleFileInputBytes,
+                                    sizeSavingsPercent: singleFileSavings,
+                                    showsCardSurface: !isSingleFile,
+                                    showsLabeledSaveButton: isSingleFile,
+                                    onPreview: { previewURL = file.url },
+                                    onExport: { prepareExport(for: file) }
+                                )
                             }
-                            .draggable(file.url)
+                            .transition(.opacity)
                         }
 
                         if result.outputFiles.count >= 2 {
                             HStack(spacing: 8) {
                                 Button {
-                                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                                        model.useOutputAsInput(result.outputFiles.map(\.url))
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
+                                        prefersOutputGrid = !useGridLayout
                                     }
                                 } label: {
-                                    Label(
-                                        "Continue with All \(result.outputFiles.count)",
-                                        systemImage: "arrow.uturn.up"
-                                    )
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(activeTint)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .glassEffect(.regular.interactive(), in: Capsule())
+                                    Image(systemName: useGridLayout ? "list.bullet" : "square.grid.2x2")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .frame(width: 28, height: 28)
+                                        .glassEffect(.regular.interactive(), in: Circle())
                                 }
                                 .buttonStyle(TactileGlassButtonStyle())
+                                .help(useGridLayout ? "Switch to list view" : "Switch to grid view")
+                                .accessibilityLabel(Text(useGridLayout ? "Switch to list view" : "Switch to grid view"))
 
-                                Spacer(minLength: 8)
+                                Text("\(result.outputFiles.count) files")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
 
-                                Button {
-                                    saveAllOutputsAsZIP(result.outputFiles)
-                                } label: {
-                                    Label(
-                                        isBundlingZIP ? "Zipping…" : "Save All as ZIP",
-                                        systemImage: "doc.zipper"
-                                    )
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .glassEffect(.regular.interactive(), in: Capsule())
+                                if let saved = sizeSavingsPercent, saved > 0 {
+                                    Text("↓ \(saved)%")
+                                        .font(.caption2.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(.green)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2.5)
+                                        .background(Color.green.opacity(0.13), in: Capsule())
                                 }
-                                .buttonStyle(TactileGlassButtonStyle())
-                                .disabled(isBundlingZIP)
-                            }
-                            .padding(.top, 2)
-                        }
-                    }
-                }
 
-                let followUps = model.contextualFollowUpPrompts(for: result)
-                if !followUps.isEmpty && !model.isRunning {
-                    LiquidGlassHairlineDivider()
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "sparkles")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(activeTint)
-                            Text("Suggested Next")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(followUps, id: \.self) { nextPrompt in
-                                    Button {
-                                        #if os(iOS)
-                                        hapticRunCount += 1
-                                        #endif
-                                        isPromptFocused = false
-                                        model.runFollowUpPrompt(nextPrompt)
-                                    } label: {
-                                        Text(nextPrompt)
-                                            .font(.caption.weight(.medium))
-                                            .foregroundStyle(.primary)
-                                            .lineLimit(1)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 7)
+                                Spacer(minLength: 6)
+
+                                GlassEffectContainer(spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Button {
+                                            saveAllOutputsAsZIP(result.outputFiles)
+                                        } label: {
+                                            Label(
+                                                isBundlingZIP ? "Zipping…" : "Save ZIP",
+                                                systemImage: "doc.zipper"
+                                            )
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(activeTint)
+                                            .padding(.horizontal, 11)
+                                            .padding(.vertical, 6)
                                             .glassEffect(.regular.interactive(), in: Capsule())
-                                    }
-                                    .buttonStyle(TactileGlassButtonStyle())
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                    }
-                }
+                                        }
+                                        .buttonStyle(TactileGlassButtonStyle())
+                                        .disabled(isBundlingZIP)
 
-                if model.resultHistory.count >= 2 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(Array(model.resultHistory.enumerated()), id: \.element.id) { idx, item in
-                                let isCurrent = (item.id == result.id)
-                                Button {
-                                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                                        model.selectResultFromHistory(item)
+                                        ShareLink(items: result.outputFiles.map(\.url)) {
+                                            Image(systemName: "square.and.arrow.up")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.primary)
+                                                .frame(width: 28, height: 28)
+                                                .glassEffect(.regular.interactive(), in: Circle())
+                                        }
+                                        .buttonStyle(TactileGlassButtonStyle())
+                                        .help("Share all files")
                                     }
-                                } label: {
-                                    Text("\(idx + 1). \(item.actionLabel)")
-                                        .font(.caption2.weight(isCurrent ? .semibold : .medium))
-                                        .foregroundStyle(isCurrent ? activeTint : .secondary)
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 9)
-                                        .padding(.vertical, 4)
-                                        .background(
-                                            isCurrent ? activeTint.opacity(0.14) : Color.secondary.opacity(0.08),
-                                            in: Capsule()
-                                        )
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                     }
@@ -1417,7 +1628,6 @@ struct StudioWorkspaceView: View {
     }
 
     private func triggerRunIfPossible() {
-        voiceController.stopListening()
         guard model.canRun else { return }
         #if os(iOS)
         hapticRunCount += 1
@@ -1450,45 +1660,6 @@ struct StudioWorkspaceView: View {
         isExportingFile = true
     }
 
-    private func exportTextAsMarkdown(title: String, content: String) {
-        guard let data = content.data(using: .utf8) else { return }
-        let cleanTitle = title
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: ":", with: "-")
-        let filename = (cleanTitle.isEmpty ? "StudioNote" : cleanTitle) + ".md"
-        exportContentType = StudioExportFileDocument.preferredExportType(forExtension: "md")
-        exportDefaultFilename = filename
-        exportDocument = StudioExportFileDocument(data: data)
-        isExportingFile = true
-    }
-
-    private func exportTextAsPDF(title: String, content: String) {
-        if let pdfOutput = try? StudioAdvancedEngines.createTextPDF(title: title, content: content) {
-            prepareExport(for: pdfOutput)
-        }
-    }
-
-    private func toggleSpeakText(_ text: String) {
-        if isSpeakingText || speechSynthesizer.isSpeaking {
-            stopSpeakingText()
-            return
-        }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let lang = StudioLanguageDetector.bcp47LanguageCode(for: trimmed)
-        let utterance = AVSpeechUtterance(string: trimmed)
-        utterance.voice = AVSpeechSynthesisVoice(language: lang)
-        speechSynthesizer.speak(utterance)
-        isSpeakingText = true
-    }
-
-    private func stopSpeakingText() {
-        if speechSynthesizer.isSpeaking {
-            speechSynthesizer.stopSpeaking(at: .immediate)
-        }
-        isSpeakingText = false
-    }
 
     private func saveAllOutputsAsZIP(_ files: [StudioOutputFile]) {
         guard !isBundlingZIP, !files.isEmpty else { return }
@@ -1936,6 +2107,252 @@ private struct StudioPromptSuggestionRow: View {
     }
 }
 
+/// Interactive Liquid Glass output file row with isolated hover highlight, Quick Look tap, and Save/Share actions.
+private struct StudioOutputFileRow: View {
+    let file: StudioOutputFile
+    let activeTint: Color
+    var inputTotalBytes: Int64? = nil
+    let sizeSavingsPercent: Int?
+    var showsCardSurface: Bool = true
+    var showsLabeledSaveButton: Bool = false
+    let onPreview: () -> Void
+    let onExport: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onPreview) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        StudioMediaThumbnailView(
+                            url: file.url,
+                            size: CGSize(width: 52, height: 52),
+                            cornerRadius: 12,
+                            accentTint: activeTint
+                        )
+
+                        if isHovered {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(.black.opacity(0.32))
+                                .overlay {
+                                    Image(systemName: "eye.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                }
+                                .transition(.opacity)
+                        }
+                    }
+                    .frame(width: 52, height: 52)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(file.filename)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+
+                        HStack(spacing: 6) {
+                            Text(file.fileExtension)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(activeTint)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(activeTint.opacity(0.14), in: Capsule())
+
+                            if let bytes = file.sizeBytes {
+                                if let inputBytes = inputTotalBytes, inputBytes > bytes {
+                                    Text("\(ByteCountFormatter.string(fromByteCount: inputBytes, countStyle: .file)) → \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))")
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                } else {
+                                    Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            if let saved = sizeSavingsPercent, saved > 0 {
+                                Text("↓ \(saved)%")
+                                    .font(.caption2.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(.green)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1.5)
+                                    .background(Color.green.opacity(0.13), in: Capsule())
+                            }
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Quick Look preview")
+
+            Spacer(minLength: 8)
+
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    Button(action: onExport) {
+                        if showsLabeledSaveButton {
+                            Label("Save", systemImage: "square.and.arrow.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(activeTint)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        } else {
+                            Image(systemName: "square.and.arrow.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(activeTint)
+                                .frame(width: 30, height: 30)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help("Save")
+
+                    ShareLink(item: file.url) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 30, height: 30)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help("Share")
+                }
+            }
+        }
+        .padding(showsCardSurface ? 10 : 4)
+        .background {
+            if showsCardSurface {
+                LiquidGlassControlSurface(
+                    cornerRadius: 16,
+                    isHighlighted: isHovered,
+                    accentTint: activeTint
+                )
+            } else if isHovered {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(activeTint.opacity(0.06))
+            }
+        }
+        .draggable(file.url)
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                isHovered = hovering
+            }
+        }
+        #endif
+    }
+}
+
+/// Compact visual grid tile for multi-file Studio outputs with Quick Look tap, drag, and Save/Share actions.
+private struct StudioOutputGridTile: View {
+    let file: StudioOutputFile
+    let activeTint: Color
+    let onPreview: () -> Void
+    let onExport: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: onPreview) {
+                ZStack(alignment: .topLeading) {
+                    StudioMediaThumbnailView(
+                        url: file.url,
+                        size: CGSize(width: 112, height: 76),
+                        cornerRadius: 11,
+                        accentTint: activeTint
+                    )
+                    .frame(maxWidth: .infinity)
+
+                    Text(file.fileExtension)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.black.opacity(0.58), in: Capsule())
+                        .padding(6)
+
+                    if isHovered {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(.black.opacity(0.28))
+                            .overlay {
+                                Image(systemName: "eye.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                            }
+                            .transition(.opacity)
+                    }
+                }
+                .frame(height: 76)
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .help("Quick Look: \(file.filename)")
+
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(file.filename)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    if let bytes = file.sizeBytes {
+                        Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 2)
+                GlassEffectContainer(spacing: 4) {
+                    HStack(spacing: 4) {
+                        Button(action: onExport) {
+                            Image(systemName: "square.and.arrow.down")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(activeTint)
+                                .frame(width: 24, height: 24)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Save")
+
+                        ShareLink(item: file.url) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 24, height: 24)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Share")
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .background {
+            LiquidGlassControlSurface(
+                cornerRadius: 14,
+                isHighlighted: isHovered,
+                accentTint: activeTint
+            )
+        }
+        .draggable(file.url)
+        #if os(macOS)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                isHovered = hovering
+            }
+        }
+        #endif
+    }
+}
+
 /// Compact visual thumbnail card used in the horizontal media strip for attached files.
 private struct StudioAttachedMediaCard: View {
     let url: URL
@@ -2034,118 +2451,6 @@ private struct StudioAttachedMediaCard: View {
     }
 }
 
-// MARK: - On-Device Live Voice Command Controller (Apple Speech + AVAudioEngine)
-
-@MainActor
-@Observable
-final class StudioVoiceCommandController {
-    var isListening: Bool = false
-    var errorMessage: String?
-
-    @ObservationIgnored private var audioEngine: AVAudioEngine?
-    @ObservationIgnored private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
-    @ObservationIgnored private var recognitionTask: SFSpeechRecognitionTask?
-
-    func startListening(onTranscript: @escaping @MainActor (String) -> Void) {
-        guard !isListening else { return }
-        errorMessage = nil
-
-        SFSpeechRecognizer.requestAuthorization { [weak self] status in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                guard status == .authorized else {
-                    self.errorMessage = String(localized: "Speech recognition permission is required for voice commands.")
-                    return
-                }
-                self.beginAudioCapture(onTranscript: onTranscript)
-            }
-        }
-    }
-
-    private func beginAudioCapture(onTranscript: @escaping @MainActor (String) -> Void) {
-        stopListening()
-        let preferredLocale = Locale(identifier: Locale.preferredLanguages.first ?? Locale.current.identifier)
-        guard let recognizer = SFSpeechRecognizer(locale: preferredLocale) ?? SFSpeechRecognizer(),
-              recognizer.isAvailable else {
-            errorMessage = String(localized: "On-device speech recognition is currently unavailable.")
-            return
-        }
-
-        #if os(iOS)
-        do {
-            let audioSession = AVAudioSession.sharedInstance()
-            try audioSession.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
-        } catch {
-            errorMessage = error.localizedDescription
-            return
-        }
-        #endif
-
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        if recognizer.supportsOnDeviceRecognition {
-            request.requiresOnDeviceRecognition = true
-        }
-
-        let engine = AVAudioEngine()
-        let inputNode = engine.inputNode
-        let recordingFormat = inputNode.outputFormat(forBus: 0)
-        inputNode.removeTap(onBus: 0)
-        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { buffer, _ in
-            request.append(buffer)
-        }
-
-        do {
-            engine.prepare()
-            try engine.start()
-        } catch {
-            inputNode.removeTap(onBus: 0)
-            errorMessage = error.localizedDescription
-            return
-        }
-
-        self.audioEngine = engine
-        self.recognitionRequest = request
-        self.isListening = true
-
-        self.recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if let result {
-                    let text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !text.isEmpty {
-                        onTranscript(text)
-                    }
-                    if result.isFinal {
-                        self.stopListening()
-                    }
-                } else if error != nil {
-                    self.stopListening()
-                }
-            }
-        }
-    }
-
-    func stopListening() {
-        recognitionTask?.cancel()
-        recognitionTask = nil
-        recognitionRequest?.endAudio()
-        recognitionRequest = nil
-        if let engine = audioEngine {
-            if engine.isRunning {
-                engine.stop()
-            }
-            engine.inputNode.removeTap(onBus: 0)
-        }
-        audioEngine = nil
-        isListening = false
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
-    }
-}
-
 // MARK: - FileDocument Wrapper for Native Save/Export
 
 struct StudioExportFileDocument: FileDocument {
@@ -2210,29 +2515,3 @@ struct StudioExportFileDocument: FileDocument {
         FileWrapper(regularFileWithContents: data)
     }
 }
-
-#if canImport(ImagePlayground)
-private struct StudioImagePlaygroundSheetModifier: ViewModifier {
-    @Binding var isPresented: Bool
-    let concepts: [ImagePlaygroundConcept]
-    let sourceImageURL: URL?
-    let onCompletion: (URL) -> Void
-
-    func body(content: Content) -> some View {
-        if let sourceImageURL {
-            content.imagePlaygroundSheet(
-                isPresented: $isPresented,
-                concepts: concepts,
-                sourceImageURL: sourceImageURL,
-                onCompletion: onCompletion
-            )
-        } else {
-            content.imagePlaygroundSheet(
-                isPresented: $isPresented,
-                concepts: concepts,
-                onCompletion: onCompletion
-            )
-        }
-    }
-}
-#endif

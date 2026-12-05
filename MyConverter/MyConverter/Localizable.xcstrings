@@ -1,10 +1,25 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "" : {
+
+    },
+    " · ~%llds left" : {
+
+    },
     "\"Add PDF page numbers in Studio\"" : {
 
     },
+    "\"Add PDF watermark or page numbers in Studio\"" : {
+
+    },
     "\"Analyze data file in Studio\"" : {
+
+    },
+    "\"Apply filter to image in Studio\"" : {
+
+    },
+    "\"Batch rename files in Studio\"" : {
 
     },
     "\"Blur faces in photo with Studio\"" : {
@@ -14,6 +29,9 @@
 
     },
     "\"Burn subtitles into video with Studio\"" : {
+
+    },
+    "\"Change video speed with MyConverter\"" : {
 
     },
     "\"Clean subtitle transcript in Studio\"" : {
@@ -52,7 +70,13 @@
     "\"Convert audio to FLAC with MyConverter\"" : {
 
     },
+    "\"Convert audio with MyConverter\"" : {
+
+    },
     "\"Convert CSV or JSON in Studio\"" : {
+
+    },
+    "\"Convert images to WebP with MyConverter\"" : {
 
     },
     "\"Convert mixed media batch with MyConverter\"" : {
@@ -64,10 +88,19 @@
     "\"Convert PDF to Dark Mode in Studio\"" : {
 
     },
+    "\"Convert video to MP4 with MyConverter\"" : {
+
+    },
     "\"Create a photo slideshow video in Studio\"" : {
 
     },
+    "\"Create animated GIF with MyConverter\"" : {
+
+    },
     "\"Create before and after comparison in Studio\"" : {
+
+    },
+    "\"Create Boomerang video in Studio\"" : {
 
     },
     "\"Create data chart in Studio\"" : {
@@ -88,10 +121,16 @@
     "\"Create Picture-in-Picture video in Studio\"" : {
 
     },
+    "\"Create screenshot mockup in Studio\"" : {
+
+    },
     "\"Create slide deck with Studio\"" : {
 
     },
     "\"Create split-screen video in Studio\"" : {
+
+    },
+    "\"Create sticker PNG in Studio\"" : {
 
     },
     "\"Create waveform video in Studio\"" : {
@@ -103,6 +142,12 @@
     "\"Extract AI video highlight with Studio\"" : {
 
     },
+    "\"Extract best video thumbnail with MyConverter\"" : {
+
+    },
+    "\"Extract color palette in Studio\"" : {
+
+    },
     "\"Extract MP3 audio with MyConverter\"" : {
 
     },
@@ -112,10 +157,16 @@
     "\"Extract this ZIP archive in Studio\"" : {
 
     },
+    "\"Generate QR code in Studio\"" : {
+
+    },
     "\"Inspect media batch summary with MyConverter\"" : {
 
     },
     "\"Inspect ZIP contents in Studio\"" : {
+
+    },
+    "\"Lock PDF in Studio\"" : {
 
     },
     "\"Make a photo collage in Studio\"" : {
@@ -136,10 +187,16 @@
     "\"Mix background music into this video in Studio\"" : {
 
     },
+    "\"Mute video in Studio\"" : {
+
+    },
     "\"Normalize audio loudness in Studio\"" : {
 
     },
     "\"Overlay logo on video in Studio\"" : {
+
+    },
+    "\"Pick best photos in Studio\"" : {
 
     },
     "\"Reframe video to 9:16 in Studio\"" : {
@@ -151,6 +208,15 @@
     "\"Remove image background with MyConverter\"" : {
 
     },
+    "\"Resize images with MyConverter\"" : {
+
+    },
+    "\"Rotate image in Studio\"" : {
+
+    },
+    "\"Rotate video in Studio\"" : {
+
+    },
     "\"Scan document photo in Studio\"" : {
 
     },
@@ -158,6 +224,12 @@
 
     },
     "\"Smart convert media with MyConverter\"" : {
+
+    },
+    "\"Smart crop image with MyConverter\"" : {
+
+    },
+    "\"Split PDF in Studio\"" : {
 
     },
     "\"Stitch images vertically in Studio\"" : {
@@ -190,6 +262,9 @@
     "\"Summarize video with Studio\"" : {
 
     },
+    "\"Transcribe media with Studio\"" : {
+
+    },
     "\"Translate file with Studio\"" : {
 
     },
@@ -199,7 +274,13 @@
     "\"Translate this file in Studio\"" : {
 
     },
+    "\"Trim video clip with MyConverter\"" : {
+
+    },
     "\"Verify file checksum in Studio\"" : {
+
+    },
+    "\"Watermark image in Studio\"" : {
 
     },
     "%@" : {
@@ -216,6 +297,16 @@
     },
     "%@ · Studio Output" : {
 
+    },
+    "%@ → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ → %2$@"
+          }
+        }
+      }
     },
     "%@ → ~%@ (about %lld%% larger) for %lld file(s)." : {
       "localizations" : {
@@ -733,6 +824,19 @@
         }
       }
     },
+    "%lld steps" : {
+
+    },
+    "%lld steps · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld steps · %2$@"
+          }
+        }
+      }
+    },
     "%lld Studio files" : {
 
     },
@@ -752,10 +856,23 @@
         }
       }
     },
+    "%lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "%lld%%" : {
 
     },
     "%lld%% complete" : {
+
+    },
+    "↓ %lld%%" : {
 
     },
     "${action} in MyConverter" : {
@@ -1171,6 +1288,9 @@
     "Add ${inputFiles} to MyConverter" : {
 
     },
+    "Add a clean watermark to the image" : {
+
+    },
     "Add a CONFIDENTIAL watermark to every page" : {
 
     },
@@ -1294,6 +1414,9 @@
       }
     },
     "Add Media" : {
+
+    },
+    "Add page numbers or a watermark to every page" : {
 
     },
     "Add page numbers to all %lld PDFs" : {
@@ -1458,6 +1581,9 @@
 
     },
     "Analyzing dataset statistics…" : {
+
+    },
+    "Analyzing Files" : {
 
     },
     "Analyzing image scene with Vision…" : {
@@ -1912,6 +2038,9 @@
 
     },
     "Apply ${request} to current files in MyConverter" : {
+
+    },
+    "Apply a black & white film look filter" : {
 
     },
     "Apply Conversion Preset" : {
@@ -2856,6 +2985,9 @@
 
     },
     "Batch Rename" : {
+
+    },
+    "Batch rename files with clean sequential numbering" : {
 
     },
     "Batch Summary" : {
@@ -4496,7 +4628,7 @@
     "collage" : {
 
     },
-    "Collapse steps" : {
+    "Collapse execution details" : {
 
     },
     "Color Grade" : {
@@ -4527,6 +4659,9 @@
 
     },
     "Combine these 2 images into a single PDF" : {
+
+    },
+    "Combine these images into a single PDF" : {
 
     },
     "Combined %lld image(s) into %@.pdf." : {
@@ -4688,12 +4823,6 @@
           }
         }
       }
-    },
-    "Completed %lld steps" : {
-
-    },
-    "Completed 1 step" : {
-
     },
     "completion" : {
 
@@ -5035,9 +5164,6 @@
           }
         }
       }
-    },
-    "Continue with All %lld" : {
-
     },
     "contract" : {
 
@@ -5858,6 +5984,9 @@
     "Convert and export ${mediaKind} queue from MyConverter" : {
 
     },
+    "Convert and optimize images to WebP" : {
+
+    },
     "Convert at 4K" : {
       "localizations" : {
         "de" : {
@@ -5973,6 +6102,9 @@
           }
         }
       }
+    },
+    "Convert audio to MP3 or lossless FLAC" : {
+
     },
     "Convert both audio files to lossless FLAC" : {
 
@@ -6128,6 +6260,12 @@
           }
         }
       }
+    },
+    "Convert video to an animated GIF" : {
+
+    },
+    "Convert video to compatible MP4" : {
+
     },
     "Convert videos to MP4 and images to WebP" : {
 
@@ -6772,7 +6910,10 @@
     "Copies the video files currently queued in MyConverter's Video tab into the Audio tab so you can extract their audio tracks, optionally selecting an audio format and starting extraction immediately." : {
 
     },
-    "Copy Text" : {
+    "Copy" : {
+
+    },
+    "Copy live output" : {
 
     },
     "Could not access the selected folder location." : {
@@ -7124,6 +7265,9 @@
     "Create a 30-second iPhone ringtone (.m4r)" : {
 
     },
+    "Create a forward-and-reverse Boomerang loop" : {
+
+    },
     "Create a printable 2×2 contact sheet PDF" : {
 
     },
@@ -7131,6 +7275,9 @@
 
     },
     "Create a side-by-side split-screen comparison video" : {
+
+    },
+    "Create a white-bordered die-cut sticker PNG" : {
 
     },
     "Create Certificate PDF with Studio" : {
@@ -7974,6 +8121,9 @@
     "Discord & Messaging (Compact Video)" : {
 
     },
+    "Dismiss error" : {
+
+    },
     "Dismiss result" : {
 
     },
@@ -8457,7 +8607,13 @@
     "exif" : {
 
     },
-    "Expand steps" : {
+    "Expand execution details" : {
+
+    },
+    "Expand live preview" : {
+
+    },
+    "Expand text" : {
 
     },
     "expense" : {
@@ -8627,6 +8783,9 @@
     "Extract MP3 audio from every video" : {
 
     },
+    "Extract MP3 audio from the video" : {
+
+    },
     "Extract Multiple Video Frames" : {
 
     },
@@ -8649,6 +8808,9 @@
 
     },
     "Extract Text from Media" : {
+
+    },
+    "Extract the dominant color palette with HEX codes" : {
 
     },
     "Extract the signature and sign the last page of this PDF" : {
@@ -9997,6 +10159,9 @@
     "Files to load into the live Studio workspace." : {
 
     },
+    "Finalizing" : {
+
+    },
     "Find & Replace" : {
 
     },
@@ -10310,6 +10475,9 @@
         }
       }
     },
+    "Frame this screenshot in a clean presentation mockup" : {
+
+    },
     "Framed %lld photo(s) as Polaroid print card(s)." : {
 
     },
@@ -10336,6 +10504,9 @@
 
     },
     "gb" : {
+
+    },
+    "Generate a high-resolution QR code PNG" : {
 
     },
     "Generate Chart PNG" : {
@@ -10786,6 +10957,15 @@
 
     },
     "hevc" : {
+
+    },
+    "Hide details" : {
+
+    },
+    "Hide step timeline" : {
+
+    },
+    "Hide Steps" : {
 
     },
     "High" : {
@@ -11365,9 +11545,6 @@
         }
       }
     },
-    "Image Playground" : {
-
-    },
     "Image Quality" : {
       "localizations" : {
         "de" : {
@@ -11635,9 +11812,6 @@
         }
       }
     },
-    "Imports copied files, screenshots, or text into Studio." : {
-
-    },
     "In MyConverter Studio, run ${request}" : {
 
     },
@@ -11721,6 +11895,9 @@
 
     },
     "Inspect file details, codecs, and metadata" : {
+
+    },
+    "Inspect file details, codecs, and SHA-256 checksums" : {
 
     },
     "Inspect Media Batch Summary" : {
@@ -12146,6 +12323,9 @@
 
     },
     "Lists the video, image, or audio output formats supported by MyConverter (such as MP4, MOV, MKV, WebM, GIF, PNG, WebP, HEIC, AVIF, MP3, M4A, FLAC, WAV, Opus)." : {
+
+    },
+    "Live" : {
 
     },
     "load" : {
@@ -12610,6 +12790,9 @@
     "Merge all %lld videos into a single MP4" : {
 
     },
+    "Merge all audio clips with a smooth crossfade" : {
+
+    },
     "Merge all output audio clips into a single M4A" : {
 
     },
@@ -12617,6 +12800,12 @@
 
     },
     "Merge all output videos into a single MP4" : {
+
+    },
+    "Merge all PDFs into a single PDF" : {
+
+    },
+    "Merge all videos into a single MP4" : {
 
     },
     "Merge Audio" : {
@@ -14440,9 +14629,6 @@
     "On-Device & Siri Ready" : {
 
     },
-    "On-device speech recognition is currently unavailable." : {
-
-    },
     "On-device speech transcription is not available for the requested language on this device." : {
 
     },
@@ -15442,6 +15628,9 @@
     "Page Number" : {
 
     },
+    "Password-protect this PDF or scrub metadata" : {
+
+    },
     "Password-protected %@ with AES-256 encryption." : {
 
     },
@@ -15449,12 +15638,6 @@
 
     },
     "paste" : {
-
-    },
-    "Paste from Clipboard" : {
-
-    },
-    "Paste image, file, or text from clipboard" : {
 
     },
     "path" : {
@@ -15721,6 +15904,12 @@
     "Pick Best Video Thumbnail" : {
 
     },
+    "Pick the best photos and remove similar duplicates" : {
+
+    },
+    "Pick the best thumbnail frame with Vision AI" : {
+
+    },
     "Pick top ${topCount} best photos from ${photos}" : {
 
     },
@@ -15733,16 +15922,10 @@
     "pinned" : {
 
     },
-    "Pinned recipes & recent prompts" : {
-
-    },
-    "Pinned recipes and recent prompts" : {
-
-    },
-    "Pinned Siri Recipes" : {
-
-    },
     "Pixel Art" : {
+
+    },
+    "Planning" : {
 
     },
     "Planning Studio workflow…" : {
@@ -16053,6 +16236,9 @@
     "Preset Convert" : {
 
     },
+    "Preview" : {
+
+    },
     "prioritize" : {
 
     },
@@ -16208,7 +16394,13 @@
     "Queues Cleared" : {
 
     },
+    "Quick Look" : {
+
+    },
     "Quick Look preview" : {
+
+    },
+    "Quick Look: %@" : {
 
     },
     "Quit Anyway" : {
@@ -16421,9 +16613,6 @@
 
     },
     "Receipts or Invoices" : {
-
-    },
-    "Recent Prompts" : {
 
     },
     "recipe" : {
@@ -16688,6 +16877,9 @@
     "remove all" : {
 
     },
+    "Remove audio track (mute video)" : {
+
+    },
     "remove background" : {
 
     },
@@ -16779,7 +16971,7 @@
     "Remove Recipe" : {
 
     },
-    "Remove saved recipe" : {
+    "Remove Saved Recipe" : {
 
     },
     "Remove the background as a transparent PNG" : {
@@ -17152,6 +17344,9 @@
     "Resize ${inputFiles} to ${resolution} as ${outputFormat}" : {
 
     },
+    "Resize and optimize image to 1080p" : {
+
+    },
     "Resized and optimized %lld image(s) to %@." : {
       "localizations" : {
         "en" : {
@@ -17235,6 +17430,9 @@
     "result" : {
 
     },
+    "Retry" : {
+
+    },
     "Returns a complete overview of all tabs (Video, Image, and Audio) in the open MyConverter window, including queued file counts, active conversion progress, target formats, completed outputs, and any warnings or errors." : {
 
     },
@@ -17248,6 +17446,9 @@
 
     },
     "reveal" : {
+
+    },
+    "Reveal" : {
 
     },
     "Reveal in Finder" : {
@@ -17348,10 +17549,16 @@
     "Rotate Image" : {
 
     },
+    "Rotate image 90° clockwise" : {
+
+    },
     "Rotate PDF" : {
 
     },
     "Rotate Video" : {
+
+    },
+    "Rotate video 90° clockwise" : {
 
     },
     "Rotated %@ by %lld°." : {
@@ -17549,31 +17756,22 @@
     "save" : {
 
     },
-    "Save .md" : {
-
-    },
-    "Save All as ZIP" : {
+    "Save" : {
 
     },
     "Save as PDF" : {
 
     },
+    "Save as Recipe" : {
+
+    },
     "Save as Webpage (HTML)" : {
 
     },
-    "Save copy" : {
-
-    },
-    "Save PDF" : {
-
-    },
-    "Save prompt as reusable Studio & Siri recipe" : {
-
-    },
-    "Save recipe" : {
-
-    },
     "Save this as a clean Markdown file" : {
+
+    },
+    "Save ZIP" : {
 
     },
     "saved" : {
@@ -18493,6 +18691,15 @@
     "share" : {
 
     },
+    "Share" : {
+
+    },
+    "Share all files" : {
+
+    },
+    "Share text" : {
+
+    },
     "Sharpen" : {
 
     },
@@ -18516,6 +18723,9 @@
 
     },
     "Show ${mediaKind} output folder in MyConverter" : {
+
+    },
+    "Show details" : {
 
     },
     "Show in Files" : {
@@ -18637,6 +18847,9 @@
     "Show Output Folder" : {
 
     },
+    "Show step timeline" : {
+
+    },
     "Shows bundled open source software licenses." : {
       "localizations" : {
         "de" : {
@@ -18696,6 +18909,12 @@
       }
     },
     "shrink" : {
+
+    },
+    "Shrink live preview" : {
+
+    },
+    "Shrink text" : {
 
     },
     "Side-by-Side Compare" : {
@@ -18966,6 +19185,9 @@
 
     },
     "smart thumbnail" : {
+
+    },
+    "Smart-crop around the main subject to 1:1 square" : {
 
     },
     "Smart-cropped %lld image(s) around the main subject." : {
@@ -19332,22 +19554,16 @@
     "SoundAnalysis Report" : {
 
     },
-    "Speak" : {
-
-    },
-    "Speak a natural-language command on-device" : {
-
-    },
     "speech" : {
-
-    },
-    "Speech recognition permission is required for voice commands." : {
 
     },
     "Speech Transcript" : {
 
     },
     "speed" : {
+
+    },
+    "Speed up video playback to 2×" : {
 
     },
     "Speed-Adjusted Video File" : {
@@ -19400,6 +19616,9 @@
 
     },
     "Split PDF" : {
+
+    },
+    "Split this PDF into separate pages" : {
 
     },
     "Split Video" : {
@@ -19695,15 +19914,12 @@
     "status" : {
 
     },
-    "Step %lld in progress" : {
-
-    },
-    "Step %lld/%lld: %@" : {
+    "Step %lld of %lld · %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Step %1$lld/%2$lld: %3$@"
+            "value" : "Step %1$lld of %2$lld · %3$@"
           }
         }
       }
@@ -19808,12 +20024,6 @@
 
     },
     "stop" : {
-
-    },
-    "Stop" : {
-
-    },
-    "Stop voice command" : {
 
     },
     "Stops the current conversion." : {
@@ -19965,9 +20175,6 @@
     "Suggest Studio Workflows for Files" : {
 
     },
-    "Suggested Next" : {
-
-    },
     "sum" : {
 
     },
@@ -20011,6 +20218,12 @@
 
     },
     "Supported Video Formats" : {
+
+    },
+    "Switch to grid view" : {
+
+    },
+    "Switch to list view" : {
 
     },
     "Sync Subtitles" : {
@@ -20644,9 +20857,6 @@
     "There is no completed Studio result yet." : {
 
     },
-    "Thinking with Apple Intelligence…" : {
-
-    },
     "this" : {
 
     },
@@ -21232,9 +21442,6 @@
     "translate" : {
 
     },
-    "Translate" : {
-
-    },
     "Translate ${inputFile} to ${targetLanguage}" : {
 
     },
@@ -21278,6 +21485,9 @@
 
     },
     "Trim silence and normalize audio loudness" : {
+
+    },
+    "Trim the first 10 seconds of this video" : {
 
     },
     "Trim Video" : {
@@ -21362,6 +21572,9 @@
     "Turn these photos and audio into a slideshow video" : {
 
     },
+    "Turn these photos into a slideshow video" : {
+
+    },
     "Turn this document into a 5-slide presentation deck" : {
 
     },
@@ -21381,6 +21594,9 @@
 
     },
     "Unable to read detailed metadata." : {
+
+    },
+    "Understanding" : {
 
     },
     "Understanding your request…" : {
@@ -21462,6 +21678,9 @@
           }
         }
       }
+    },
+    "Up next" : {
+
     },
     "Updated audio settings and started converting %lld file(s)." : {
 
@@ -21553,9 +21772,6 @@
           }
         }
       }
-    },
-    "Use this output as next input" : {
-
     },
     "Uses Apple's on-device Vision framework to isolate the foreground subject and remove the background from one or more photos, returning transparent PNG files." : {
 
@@ -22151,6 +22367,9 @@
         }
       }
     },
+    "View Steps" : {
+
+    },
     "Vintage Film" : {
 
     },
@@ -22182,9 +22401,6 @@
 
     },
     "voice" : {
-
-    },
-    "Voice command" : {
 
     },
     "voice memo" : {
@@ -22423,7 +22639,7 @@
     "workflow" : {
 
     },
-    "Working in Studio" : {
+    "Working" : {
 
     },
     "workspace" : {

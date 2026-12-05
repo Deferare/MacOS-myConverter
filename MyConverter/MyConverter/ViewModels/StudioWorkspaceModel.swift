@@ -51,6 +51,37 @@ struct StudioOutputFile: Identifiable, Hashable, Sendable {
     let fileExtension: String
 }
 
+nonisolated enum StudioExecutionPhase: String, Sendable, Equatable {
+    case understanding
+    case planning
+    case inspecting
+    case executing
+    case synthesizing
+    case completed
+
+    var symbolName: String {
+        switch self {
+        case .understanding: "sparkles"
+        case .planning: "list.bullet.indent"
+        case .inspecting: "doc.text.magnifyingglass"
+        case .executing: "gearshape.2.fill"
+        case .synthesizing: "text.bubble.fill"
+        case .completed: "checkmark.circle.fill"
+        }
+    }
+
+    var displayTitle: String {
+        switch self {
+        case .understanding: String(localized: "Understanding")
+        case .planning: String(localized: "Planning")
+        case .inspecting: String(localized: "Analyzing Files")
+        case .executing: String(localized: "Working")
+        case .synthesizing: String(localized: "Finalizing")
+        case .completed: String(localized: "Completed")
+        }
+    }
+}
+
 struct StudioLiveStep: Identifiable, Hashable, Sendable {
     let id = UUID()
     let label: String
@@ -58,6 +89,7 @@ struct StudioLiveStep: Identifiable, Hashable, Sendable {
     let systemImage: String
     let durationSeconds: Double?
     let outputCount: Int
+    var outputURLs: [URL] = []
 }
 
 struct StudioExecutionResult: Identifiable, Sendable {
@@ -72,6 +104,24 @@ struct StudioExecutionResult: Identifiable, Sendable {
     var stepTrace: [StudioLiveStep] = []
     var totalDurationSeconds: Double? = nil
     var sourcePrompt: String? = nil
+    var inputTotalBytes: Int64? = nil
+
+    var totalOutputBytes: Int64? {
+        let sizes = outputFiles.compactMap(\.sizeBytes)
+        guard !sizes.isEmpty else { return nil }
+        return sizes.reduce(0, +)
+    }
+
+    /// Percentage size change compared to total input bytes (negative means smaller / saved).
+    var sizeDeltaPercentage: Int? {
+        guard let inputBytes = inputTotalBytes, inputBytes > 0,
+              let outputBytes = totalOutputBytes, outputBytes > 0 else {
+            return nil
+        }
+        let ratio = (Double(outputBytes) - Double(inputBytes)) / Double(inputBytes)
+        let percent = Int((ratio * 100).rounded())
+        return percent == 0 ? nil : percent
+    }
 }
 
 // MARK: - Studio Workspace ViewModel (Shared Across macOS, iPadOS, and iPhone)
@@ -89,6 +139,10 @@ final class StudioWorkspaceModel {
     var livePlannedSteps: [String] = []
     var streamingTextOutput: String = ""
     var executionStartedAt: Date?
+    var executionPhase: StudioExecutionPhase = .understanding
+    var executionProgress: Double = 0
+    var activeStepSymbol: String = "sparkles"
+    var activeStepStartedAt: Date?
     var liveExecutedSteps: [String] = []
     var liveStepTrace: [StudioLiveStep] = []
     var errorMessage: String?
@@ -102,6 +156,29 @@ final class StudioWorkspaceModel {
     var isImportingPhotos: Bool = false
     var isEnhancingPrompt: Bool = false
     var fileToExport: URL?
+
+    var executionProgressPercentage: Int {
+        let clamped = executionProgress.isFinite ? min(max(executionProgress, 0), 1) : 0
+        return max(0, min(Int((clamped * 100).rounded()), 100))
+    }
+
+    var estimatedTotalSteps: Int {
+        max(livePlannedSteps.count, liveStepTrace.count + (isRunning ? 1 : 0), 1)
+    }
+
+    var liveIntermediateOutputURLs: [URL] {
+        var seen = Set<String>()
+        var urls: [URL] = []
+        for step in liveStepTrace {
+            for url in step.outputURLs {
+                let key = url.standardizedFileURL.path(percentEncoded: false)
+                if seen.insert(key).inserted {
+                    urls.append(url)
+                }
+            }
+        }
+        return urls
+    }
 
     /// Primary Studio file exposed to Siri Onscreen Awareness (`NSUserActivity.appEntityIdentifier`).
     var primaryOnscreenFileEntity: StudioWorkspaceFileEntity? {
@@ -149,6 +226,10 @@ final class StudioWorkspaceModel {
     }
 
     @ObservationIgnored private var runningTask: Task<Void, Never>?
+    @ObservationIgnored private var progressPulseTask: Task<Void, Never>?
+    @ObservationIgnored private var progressCeiling: Double = 0.14
+    @ObservationIgnored private var activeStepRangeStart: Double = 0.24
+    @ObservationIgnored private var activeStepRangeEnd: Double = 0.92
     @ObservationIgnored private var activeRunID = UUID()
     @ObservationIgnored private var initialSuggestionTask: Task<Void, Never>?
     @ObservationIgnored private var followUpTask: Task<Void, Never>?
@@ -158,6 +239,7 @@ final class StudioWorkspaceModel {
 
     isolated deinit {
         runningTask?.cancel()
+        progressPulseTask?.cancel()
         for url in activeSecurityScopedURLs.values {
             url.stopAccessingSecurityScopedResource()
         }
@@ -219,13 +301,28 @@ final class StudioWorkspaceModel {
             && (!attachedURLs.isEmpty || SmartPresetAssistant.availability == .available)
     }
 
+    /// Non-empty query when the user is actively typing a prompt different from the last completed run.
+    var activePromptQuery: String {
+        let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        if latestResult != nil,
+           let lastExecuted = lastExecutedPrompt?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !lastExecuted.isEmpty,
+           trimmed.caseInsensitiveCompare(lastExecuted) == .orderedSame {
+            return ""
+        }
+        return trimmed
+    }
+
+    /// True when the user is actively typing a new query so live suggestions appear directly under the input bar.
+    var isFilteringSuggestionsWhileTyping: Bool {
+        !activePromptQuery.isEmpty
+    }
+
     var shouldDisplaySuggestions: Bool {
-        showsSuggestions
-            && !hasExecutedInSession
-            && !isRunning
-            && !attachedURLs.isEmpty
-            && latestResult == nil
+        !isRunning
             && errorMessage == nil
+            && !displayedSuggestions.isEmpty
     }
 
     // MARK: - File Management
@@ -275,6 +372,7 @@ final class StudioWorkspaceModel {
         guard !isRunning else { return }
         initialSuggestionTask?.cancel()
         followUpTask?.cancel()
+        stopProgressPulse()
         attachedURLs.removeAll()
         for url in activeSecurityScopedURLs.values {
             url.stopAccessingSecurityScopedResource()
@@ -292,6 +390,7 @@ final class StudioWorkspaceModel {
         livePlanSummary = nil
         livePlannedSteps = []
         streamingTextOutput = ""
+        resetExecutionProgressState()
         hasExecutedInSession = false
         showsSuggestions = true
         syncSpotlightStudioFiles()
@@ -378,6 +477,7 @@ final class StudioWorkspaceModel {
         livePlanSummary = nil
         livePlannedSteps = []
         streamingTextOutput = ""
+        resetExecutionProgressState()
         showsSuggestions = !hasExecutedInSession
     }
 
@@ -385,6 +485,7 @@ final class StudioWorkspaceModel {
         activeRunID = UUID()
         runningTask?.cancel()
         runningTask = nil
+        stopProgressPulse()
         isRunning = false
         statusMessage = nil
         livePlanSummary = nil
@@ -393,14 +494,148 @@ final class StudioWorkspaceModel {
         executionStartedAt = nil
         liveExecutedSteps = []
         liveStepTrace = []
+        resetExecutionProgressState()
         showsSuggestions = !hasExecutedInSession
+    }
+
+    private func startProgressPulse(for runID: UUID) {
+        progressPulseTask?.cancel()
+        progressPulseTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled, let self, self.isRunning, self.activeRunID == runID else {
+                    return
+                }
+                let ceiling = min(max(self.progressCeiling, self.executionProgress), 0.96)
+                let gap = ceiling - self.executionProgress
+                guard gap > 0.002 else { continue }
+                let delta = max(0.002, gap * 0.085)
+                self.executionProgress = min(ceiling, self.executionProgress + delta)
+            }
+        }
+    }
+
+    private func stopProgressPulse() {
+        progressPulseTask?.cancel()
+        progressPulseTask = nil
+    }
+
+    private func resetExecutionProgressState() {
+        stopProgressPulse()
+        executionPhase = .understanding
+        executionProgress = 0
+        progressCeiling = 0.14
+        activeStepRangeStart = 0.24
+        activeStepRangeEnd = 0.92
+        activeStepSymbol = "sparkles"
+        activeStepStartedAt = nil
+    }
+
+    private func advanceProgress(
+        to floorValue: Double,
+        ceiling: Double? = nil,
+        phase: StudioExecutionPhase? = nil,
+        symbol: String? = nil
+    ) {
+        let clampedFloor = min(max(floorValue, 0), 0.98)
+        if clampedFloor > executionProgress {
+            executionProgress = clampedFloor
+        }
+        if let ceiling {
+            progressCeiling = max(executionProgress, min(ceiling, 0.96))
+        }
+        if let phase {
+            executionPhase = phase
+        }
+        if let symbol {
+            activeStepSymbol = symbol
+        }
+    }
+
+    private func applyPhaseMilestone(_ phase: StudioExecutionPhase) {
+        executionPhase = phase
+        switch phase {
+        case .understanding:
+            advanceProgress(to: 0.04, ceiling: 0.12, symbol: phase.symbolName)
+        case .planning:
+            advanceProgress(to: 0.08, ceiling: 0.19, symbol: phase.symbolName)
+        case .inspecting:
+            advanceProgress(to: 0.18, ceiling: 0.25, symbol: phase.symbolName)
+        case .executing:
+            let total = Double(max(livePlannedSteps.count, liveStepTrace.count + 1, 1))
+            let completed = Double(liveStepTrace.count)
+            let start = 0.24 + (0.68 * (completed / total))
+            let end = 0.24 + (0.68 * ((completed + 1) / total))
+            activeStepRangeStart = start
+            activeStepRangeEnd = end
+            advanceProgress(to: start, ceiling: max(start + 0.04, end - 0.03), symbol: activeStepSymbol)
+        case .synthesizing:
+            activeStepRangeStart = max(executionProgress, 0.82)
+            activeStepRangeEnd = 0.96
+            advanceProgress(to: max(executionProgress, 0.82), ceiling: 0.96, symbol: "sparkles")
+        case .completed:
+            stopProgressPulse()
+            executionProgress = 1.0
+            progressCeiling = 1.0
+            activeStepSymbol = "checkmark.circle.fill"
+        }
+    }
+
+    private func beginActiveStep(label: String, systemImage: String, stepIndex: Int? = nil, totalStepsOverride: Int? = nil) {
+        let completed = stepIndex ?? liveStepTrace.count
+        let total = max(totalStepsOverride ?? max(livePlannedSteps.count, completed + 1), completed + 1, 1)
+        let baseStart: Double = totalStepsOverride != nil ? 0.08 : 0.24
+        let span: Double = 0.92 - baseStart
+        let start = baseStart + span * (Double(completed) / Double(total))
+        let end = baseStart + span * (Double(completed + 1) / Double(total))
+        activeStepRangeStart = start
+        activeStepRangeEnd = end
+        activeStepStartedAt = .now
+        activeStepSymbol = systemImage
+        executionPhase = .executing
+        statusMessage = label
+        advanceProgress(to: start, ceiling: max(start + 0.04, end - 0.025))
+    }
+
+    private func recordCompletedStepProgress(step: StudioLiveStep, totalStepsOverride: Int? = nil) {
+        liveExecutedSteps.append(step.label)
+        liveStepTrace.append(step)
+        let completed = liveStepTrace.count
+        let total = max(totalStepsOverride ?? max(livePlannedSteps.count, completed), completed, 1)
+        let baseStart: Double = totalStepsOverride != nil ? 0.08 : 0.24
+        let span: Double = 0.92 - baseStart
+        let reached = baseStart + span * (Double(completed) / Double(total))
+        let nextCeiling = completed < total
+            ? baseStart + span * (Double(completed + 1) / Double(total)) - 0.025
+            : 0.96
+        activeStepRangeStart = reached
+        activeStepRangeEnd = min(0.96, nextCeiling + 0.025)
+        activeStepStartedAt = .now
+        advanceProgress(to: reached, ceiling: max(reached + 0.02, nextCeiling))
+    }
+
+    private func updateSubProgress(_ fraction: Double) {
+        guard isRunning, fraction.isFinite else { return }
+        let clamped = min(max(fraction, 0), 1)
+        let span = max(0, activeStepRangeEnd - activeStepRangeStart)
+        let mapped = activeStepRangeStart + span * clamped * 0.94
+        advanceProgress(to: mapped, ceiling: max(progressCeiling, min(0.96, activeStepRangeEnd - 0.01)))
     }
 
     private func completeExecution(
         with result: StudioExecutionResult,
         prompt: String,
-        inputFiles: [IntentFile]
-    ) {
+        inputFiles: [IntentFile],
+        runID: UUID
+    ) async {
+        stopProgressPulse()
+        executionPhase = .completed
+        executionProgress = 1.0
+        progressCeiling = 1.0
+        activeStepSymbol = "checkmark.circle.fill"
+        activeStepStartedAt = nil
+        statusMessage = result.actionLabel
+
         var enriched = result
         enriched.sourcePrompt = prompt
         if enriched.totalDurationSeconds == nil, let started = executionStartedAt {
@@ -409,6 +644,22 @@ final class StudioWorkspaceModel {
         if enriched.stepTrace.isEmpty && !liveStepTrace.isEmpty {
             enriched.stepTrace = liveStepTrace
         }
+        if enriched.inputTotalBytes == nil, !inputFiles.isEmpty {
+            let totalIn: Int64 = inputFiles.reduce(0) { sum, file in
+                guard let url = file.fileURL,
+                      let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) else {
+                    return sum
+                }
+                return sum + Int64(bytes)
+            }
+            if totalIn > 0 {
+                enriched.inputTotalBytes = totalIn
+            }
+        }
+
+        // Brief 100% completion beat so the ring and bar visibly finish before morphing into the result card.
+        try? await Task.sleep(for: .milliseconds(200))
+        guard activeRunID == runID else { return }
         recordTurnMemory(prompt: prompt, result: enriched)
         resultHistory.append(enriched)
         if resultHistory.count > 5 {
@@ -511,8 +762,8 @@ final class StudioWorkspaceModel {
     // MARK: - Dynamic Context-Aware Natural-Language Suggestions
 
     /// Blends on-device Apple Intelligence tailored suggestions (when available) with
-    /// instant file-aware deterministic suggestions so the prompt list is both immediate and adaptive.
-    var displayedSuggestions: [StudioSuggestionItem] {
+    /// instant file-aware deterministic suggestions.
+    private var initialSuggestions: [StudioSuggestionItem] {
         let base = dynamicSuggestions
         guard !aiInitialSuggestions.isEmpty else { return base }
         var combined: [StudioSuggestionItem] = []
@@ -531,6 +782,23 @@ final class StudioWorkspaceModel {
             if combined.count >= 5 { break }
         }
         return combined
+    }
+
+    /// Adaptive prompt suggestions (shown only directly below the prompt composer):
+    /// - While typing a new query: dynamically filters matching suggestions (empty if nothing matches).
+    /// - Immediately after a task finishes with the executed prompt still in the field: shows nothing.
+    /// - Whenever the prompt field is empty: shows contextual file suggestions.
+    var displayedSuggestions: [StudioSuggestionItem] {
+        let query = activePromptQuery
+        if !query.isEmpty {
+            return matchingSuggestions(for: query)
+        }
+
+        if latestResult != nil && !promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return []
+        }
+
+        return initialSuggestions
     }
 
     var dynamicSuggestions: [StudioSuggestionItem] {
@@ -1127,10 +1395,608 @@ final class StudioWorkspaceModel {
 
     func runSuggestion(_ item: StudioSuggestionItem) {
         promptText = item.prompt
-        if !attachedURLs.isEmpty {
+        if canRun {
             runPrompt()
         }
     }
+
+    // MARK: - Live Typing-Aware Suggestion Matcher (English + Korean)
+
+    private enum StudioCatalogMediaRequirement {
+        case anyFile
+        case multipleFiles
+        case video
+        case multipleVideos
+        case image
+        case multipleImages
+        case audio
+        case audioOrVideo
+        case multipleAudio
+        case pdf
+        case multiplePDFs
+        case text
+        case multipleText
+        case zip
+        case videoAndAudio
+        case videoAndImage
+        case pdfAndImage
+        case imageAndAudio
+        case fileFreeOrAny
+    }
+
+    private struct StudioSearchableSuggestion {
+        let id: String
+        let prompt: String
+        let siriHint: String
+        let keywords: [String]
+        let requirement: StudioCatalogMediaRequirement
+    }
+
+    private func satisfies(_ requirement: StudioCatalogMediaRequirement) -> Bool {
+        let hasOutVideo = latestResult?.outputFiles.contains { ["mp4", "mov", "m4v", "mkv", "webm"].contains($0.fileExtension.lowercased()) } ?? false
+        let hasOutImage = latestResult?.outputFiles.contains { ["png", "jpg", "jpeg", "webp", "heic", "tiff", "avif"].contains($0.fileExtension.lowercased()) } ?? false
+        let hasOutAudio = latestResult?.outputFiles.contains { ["mp3", "m4a", "wav", "flac", "aac", "ogg", "opus"].contains($0.fileExtension.lowercased()) } ?? false
+        let hasOutPDF = latestResult?.outputFiles.contains { $0.fileExtension.lowercased() == "pdf" } ?? false
+        let hasOutText = !(latestResult?.textOutput ?? "").isEmpty
+
+        switch requirement {
+        case .anyFile:
+            return !attachedURLs.isEmpty || !(latestResult?.outputFiles.isEmpty ?? true)
+        case .multipleFiles:
+            return attachedURLs.count >= 2 || (latestResult?.outputFiles.count ?? 0) >= 2
+        case .video:
+            return hasVideos || hasOutVideo
+        case .multipleVideos:
+            return videoCount >= 2
+        case .image:
+            return hasImages || hasOutImage
+        case .multipleImages:
+            return imageCount >= 2
+        case .audio:
+            return hasAudio || hasOutAudio
+        case .audioOrVideo:
+            return hasAudio || hasVideos || hasOutAudio || hasOutVideo
+        case .multipleAudio:
+            return audioCount >= 2
+        case .pdf:
+            return hasPDFs || hasOutPDF
+        case .multiplePDFs:
+            return pdfCount >= 2
+        case .text:
+            return hasTextDocuments || hasOutText
+        case .multipleText:
+            return textDocumentCount >= 2
+        case .zip:
+            return hasZIPs
+        case .videoAndAudio:
+            return hasVideos && hasAudio
+        case .videoAndImage:
+            return hasVideos && hasImages
+        case .pdfAndImage:
+            return hasPDFs && hasImages
+        case .imageAndAudio:
+            return hasImages && hasAudio
+        case .fileFreeOrAny:
+            return true
+        }
+    }
+
+    private func matchingSuggestions(for rawQuery: String) -> [StudioSuggestionItem] {
+        let normalizedQuery = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalizedQuery.isEmpty else { return [] }
+
+        let separators = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
+        let tokens = normalizedQuery
+            .components(separatedBy: separators)
+            .filter { !$0.isEmpty }
+        guard !tokens.isEmpty else { return [] }
+
+        var scored: [(item: StudioSuggestionItem, score: Int)] = []
+        var seenPrompts = Set<String>()
+
+        func evaluate(item: StudioSuggestionItem, keywords: [String], contextBoost: Int) {
+            let lowerPrompt = item.prompt.lowercased()
+            guard lowerPrompt != normalizedQuery else { return }
+            guard !seenPrompts.contains(lowerPrompt) else { return }
+
+            let promptWords = lowerPrompt
+                .components(separatedBy: separators)
+                .filter { !$0.isEmpty }
+            let lowerKeywords = keywords.map { $0.lowercased() }
+
+            var totalScore = 0
+            for token in tokens {
+                let isSingleASCII = token.count == 1 && token.allSatisfy(\.isASCII)
+                var tokenScore = 0
+
+                if isSingleASCII {
+                    if lowerKeywords.contains(where: { $0.hasPrefix(token) }) {
+                        tokenScore = max(tokenScore, 6)
+                    }
+                    if promptWords.contains(where: { $0.hasPrefix(token) }) {
+                        tokenScore = max(tokenScore, 5)
+                    }
+                } else {
+                    if lowerKeywords.contains(token) {
+                        tokenScore = max(tokenScore, 12)
+                    } else if lowerKeywords.contains(where: { $0.hasPrefix(token) }) {
+                        tokenScore = max(tokenScore, 9)
+                    } else if promptWords.contains(where: { $0.hasPrefix(token) }) {
+                        tokenScore = max(tokenScore, 8)
+                    } else if lowerKeywords.contains(where: { $0.contains(token) }) {
+                        tokenScore = max(tokenScore, 5)
+                    } else if lowerPrompt.contains(token) {
+                        tokenScore = max(tokenScore, 4)
+                    }
+                }
+
+                // Strict AND matching: every typed token must match something relevant.
+                guard tokenScore > 0 else { return }
+                totalScore += tokenScore
+            }
+
+            seenPrompts.insert(lowerPrompt)
+            scored.append((item, totalScore + contextBoost))
+        }
+
+        // 1. Check current file-aware initial suggestions
+        for item in initialSuggestions {
+            evaluate(item: item, keywords: [], contextBoost: 3)
+        }
+
+        // 2. Check full bilingual capability catalog filtered to attached/output media types
+        for entry in Self.searchablePromptCatalog where satisfies(entry.requirement) {
+            let item = StudioSuggestionItem(id: entry.id, prompt: entry.prompt, siriHint: entry.siriHint)
+            evaluate(item: item, keywords: entry.keywords, contextBoost: 0)
+        }
+
+        scored.sort { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            return lhs.item.prompt.count < rhs.item.prompt.count
+        }
+        return Array(scored.prefix(5).map(\.item))
+    }
+
+    private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
+        // Video
+        StudioSearchableSuggestion(
+            id: "cat-vid-compress",
+            prompt: String(localized: "Compress under 10 MB for easy sharing"),
+            siriHint: String(localized: "\"Compress video under 10 MB with MyConverter\""),
+            keywords: ["compress", "shrink", "small", "size", "mb", "10mb", "discord", "share", "mp4", "압축", "용량", "줄여", "줄이", "작게", "공유"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-mp4",
+            prompt: String(localized: "Convert video to compatible MP4"),
+            siriHint: String(localized: "\"Convert video to MP4 with MyConverter\""),
+            keywords: ["mp4", "mov", "mkv", "webm", "convert", "format", "remux", "변환", "포맷", "인코딩", "영상", "비디오", "동영상"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-gif",
+            prompt: String(localized: "Convert video to an animated GIF"),
+            siriHint: String(localized: "\"Create animated GIF with MyConverter\""),
+            keywords: ["gif", "animated", "움짤", "지프", "애니메이션", "반복"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-reframe",
+            prompt: String(localized: "Reframe to 9:16 vertical with blurred background"),
+            siriHint: String(localized: "\"Reframe video to 9:16 in Studio\""),
+            keywords: ["reframe", "9:16", "vertical", "shorts", "reels", "tiktok", "aspect", "ratio", "세로", "쇼츠", "릴스", "틱톡", "비율", "프레임"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-highlight",
+            prompt: String(localized: "Extract a 10-second AI highlight clip"),
+            siriHint: String(localized: "\"Extract AI video highlight with Studio\""),
+            keywords: ["highlight", "clip", "best", "short", "ai", "하이라이트", "클립", "요약영상", "핵심장면"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-sub-burn",
+            prompt: String(localized: "Generate subtitles and burn them onto the video"),
+            siriHint: String(localized: "\"Burn subtitles into video with Studio\""),
+            keywords: ["subtitle", "subtitles", "caption", "captions", "srt", "burn", "자막", "캡션", "입히", "넣어", "생성"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-extract-audio",
+            prompt: String(localized: "Extract MP3 audio from the video"),
+            siriHint: String(localized: "\"Extract MP3 audio with MyConverter\""),
+            keywords: ["mp3", "m4a", "wav", "audio", "sound", "extract", "오디오", "소리", "음성", "음원", "추출", "분리"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-mute",
+            prompt: String(localized: "Remove audio track (mute video)"),
+            siriHint: String(localized: "\"Mute video in Studio\""),
+            keywords: ["mute", "silent", "silence", "no audio", "remove audio", "음소거", "무음", "소리제거", "오디오제거"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-trim",
+            prompt: String(localized: "Trim the first 10 seconds of this video"),
+            siriHint: String(localized: "\"Trim video clip with MyConverter\""),
+            keywords: ["trim", "cut", "clip", "slice", "start", "end", "자르", "컷", "구간", "편집"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-speed",
+            prompt: String(localized: "Speed up video playback to 2×"),
+            siriHint: String(localized: "\"Change video speed with MyConverter\""),
+            keywords: ["speed", "fast", "slow", "2x", "0.5x", "timelapse", "속도", "배속", "빠르게", "느리게", "슬로우"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-thumbnail",
+            prompt: String(localized: "Pick the best thumbnail frame with Vision AI"),
+            siriHint: String(localized: "\"Extract best video thumbnail with MyConverter\""),
+            keywords: ["thumbnail", "frame", "cover", "capture", "screenshot", "썸네일", "프레임", "캡처", "표지"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-boomerang",
+            prompt: String(localized: "Create a forward-and-reverse Boomerang loop"),
+            siriHint: String(localized: "\"Create Boomerang video in Studio\""),
+            keywords: ["boomerang", "loop", "reverse", "repeat", "부메랑", "역재생", "반복", "루프"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-rotate",
+            prompt: String(localized: "Rotate video 90° clockwise"),
+            siriHint: String(localized: "\"Rotate video in Studio\""),
+            keywords: ["rotate", "rotation", "flip", "mirror", "90", "회전", "돌리", "반전", "좌우"],
+            requirement: .video
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-merge",
+            prompt: String(localized: "Merge all videos into a single MP4"),
+            siriHint: String(localized: "\"Merge video clips with MyConverter\""),
+            keywords: ["merge", "combine", "join", "concat", "합치", "병합", "이어", "하나로"],
+            requirement: .multipleVideos
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vid-splitscreen",
+            prompt: String(localized: "Create a side-by-side split-screen comparison video"),
+            siriHint: String(localized: "\"Create split-screen video in Studio\""),
+            keywords: ["split", "side", "compare", "pip", "picture", "분할", "비교", "나란히", "화면"],
+            requirement: .multipleVideos
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-va-bgm",
+            prompt: String(localized: "Mix this audio softly as background music"),
+            siriHint: String(localized: "\"Mix background music into this video in Studio\""),
+            keywords: ["bgm", "music", "mix", "background", "soundtrack", "배경음악", "브금", "믹싱", "음악"],
+            requirement: .videoAndAudio
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vi-logo",
+            prompt: String(localized: "Stamp this image as a corner logo on the video"),
+            siriHint: String(localized: "\"Overlay logo on video in Studio\""),
+            keywords: ["logo", "watermark", "overlay", "stamp", "로고", "워터마크", "오버레이"],
+            requirement: .videoAndImage
+        ),
+
+        // Image
+        StudioSearchableSuggestion(
+            id: "cat-img-nobg",
+            prompt: String(localized: "Remove the background as a transparent PNG"),
+            siriHint: String(localized: "\"Remove image background with MyConverter\""),
+            keywords: ["background", "remove", "transparent", "cutout", "png", "sticker", "배경", "누끼", "제거", "투명", "지워"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-bokeh",
+            prompt: String(localized: "Blur only the background for portrait depth"),
+            siriHint: String(localized: "\"Blur photo background in Studio\""),
+            keywords: ["blur", "bokeh", "portrait", "depth", "background", "아웃포커싱", "흐리", "블러", "인물", "배경흐림"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-webp",
+            prompt: String(localized: "Convert and optimize images to WebP"),
+            siriHint: String(localized: "\"Convert images to WebP with MyConverter\""),
+            keywords: ["webp", "jpg", "jpeg", "png", "heic", "avif", "convert", "optimize", "compress", "변환", "압축", "최적화", "용량"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-resize",
+            prompt: String(localized: "Resize and optimize image to 1080p"),
+            siriHint: String(localized: "\"Resize images with MyConverter\""),
+            keywords: ["resize", "scale", "resolution", "1080p", "4k", "dimensions", "크기", "리사이즈", "해상도", "축소"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-ocr",
+            prompt: String(localized: "Extract all visible text and summarize it"),
+            siriHint: String(localized: "\"Extract text from this image with MyConverter\""),
+            keywords: ["ocr", "text", "extract", "read", "summarize", "텍스트", "글자", "문자", "추출", "요약", "읽어"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-scan",
+            prompt: String(localized: "Auto-scan and perspective-straighten this document"),
+            siriHint: String(localized: "\"Scan document photo in Studio\""),
+            keywords: ["scan", "document", "deskew", "straighten", "perspective", "스캔", "문서", "보정", "수평"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-privacy",
+            prompt: String(localized: "Blur faces and redact sensitive text for privacy"),
+            siriHint: String(localized: "\"Blur faces in photo with Studio\""),
+            keywords: ["face", "faces", "mosaic", "blur", "redact", "privacy", "exif", "gps", "metadata", "얼굴", "모자이크", "가려", "개인정보", "메타데이터"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-crop",
+            prompt: String(localized: "Smart-crop around the main subject to 1:1 square"),
+            siriHint: String(localized: "\"Smart crop image with MyConverter\""),
+            keywords: ["crop", "square", "1:1", "aspect", "ratio", "자르", "크롭", "정사각형", "비율"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-filter",
+            prompt: String(localized: "Apply a black & white film look filter"),
+            siriHint: String(localized: "\"Apply filter to image in Studio\""),
+            keywords: ["filter", "bw", "mono", "black", "white", "vintage", "film", "sepia", "vivid", "enhance", "필터", "흑백", "빈티지", "필름", "보정", "색감"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-rotate",
+            prompt: String(localized: "Rotate image 90° clockwise"),
+            siriHint: String(localized: "\"Rotate image in Studio\""),
+            keywords: ["rotate", "flip", "mirror", "90", "회전", "돌리", "반전", "좌우"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-watermark",
+            prompt: String(localized: "Add a clean watermark to the image"),
+            siriHint: String(localized: "\"Watermark image in Studio\""),
+            keywords: ["watermark", "stamp", "copyright", "워터마크", "저작권", "스탬프"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-sticker",
+            prompt: String(localized: "Create a white-bordered die-cut sticker PNG"),
+            siriHint: String(localized: "\"Create sticker PNG in Studio\""),
+            keywords: ["sticker", "die-cut", "border", "avatar", "circle", "스티커", "프로필", "아바타", "테두리"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-mockup",
+            prompt: String(localized: "Frame this screenshot in a clean presentation mockup"),
+            siriHint: String(localized: "\"Create screenshot mockup in Studio\""),
+            keywords: ["mockup", "frame", "polaroid", "screenshot", "목업", "프레임", "폴라로이드", "스크린샷"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-palette",
+            prompt: String(localized: "Extract the dominant color palette with HEX codes"),
+            siriHint: String(localized: "\"Extract color palette in Studio\""),
+            keywords: ["color", "palette", "hex", "색상", "팔레트", "컬러"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-pdf",
+            prompt: String(localized: "Combine these images into a single PDF"),
+            siriHint: String(localized: "\"Combine photos into a PDF with MyConverter\""),
+            keywords: ["pdf", "combine", "merge", "document", "합치", "병합", "문서", "피디에프"],
+            requirement: .image
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-collage",
+            prompt: String(localized: "Make a photo collage from these images"),
+            siriHint: String(localized: "\"Make a photo collage in Studio\""),
+            keywords: ["collage", "grid", "stitch", "compare", "before", "after", "콜라주", "그리드", "이어붙이", "비교"],
+            requirement: .multipleImages
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-slideshow",
+            prompt: String(localized: "Turn these photos into a slideshow video"),
+            siriHint: String(localized: "\"Create a photo slideshow video in Studio\""),
+            keywords: ["slideshow", "video", "mp4", "gif", "슬라이드쇼", "영상", "동영상", "움짤"],
+            requirement: .multipleImages
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-best",
+            prompt: String(localized: "Pick the best photos and remove similar duplicates"),
+            siriHint: String(localized: "\"Pick best photos in Studio\""),
+            keywords: ["best", "pick", "similar", "duplicate", "rank", "베스트", "중복", "유사", "고르"],
+            requirement: .multipleImages
+        ),
+
+        // Audio & Speech
+        StudioSearchableSuggestion(
+            id: "cat-aud-transcribe",
+            prompt: String(localized: "Transcribe speech and summarize key points"),
+            siriHint: String(localized: "\"Transcribe media with Studio\""),
+            keywords: ["transcribe", "transcript", "speech", "notes", "meeting", "summarize", "text", "전사", "받아쓰기", "회의록", "요약", "텍스트", "음성"],
+            requirement: .audioOrVideo
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-clean",
+            prompt: String(localized: "Trim silence and normalize audio loudness"),
+            siriHint: String(localized: "\"Normalize audio loudness in Studio\""),
+            keywords: ["normalize", "loudness", "volume", "silence", "trim", "clean", "정규화", "음량", "볼륨", "무음", "묵음", "정리"],
+            requirement: .audio
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-ringtone",
+            prompt: String(localized: "Create a 30-second iPhone ringtone (.m4r)"),
+            siriHint: String(localized: "\"Create iPhone ringtone in Studio\""),
+            keywords: ["ringtone", "m4r", "iphone", "벨소리", "아이폰"],
+            requirement: .audioOrVideo
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-waveform",
+            prompt: String(localized: "Render a waveform poster MP4 video"),
+            siriHint: String(localized: "\"Create waveform video in Studio\""),
+            keywords: ["waveform", "visualizer", "poster", "video", "파형", "웨이브", "영상"],
+            requirement: .audio
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-convert",
+            prompt: String(localized: "Convert audio to MP3 or lossless FLAC"),
+            siriHint: String(localized: "\"Convert audio with MyConverter\""),
+            keywords: ["mp3", "m4a", "wav", "flac", "aac", "convert", "audio", "변환", "오디오", "음원", "무손실"],
+            requirement: .audio
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-merge",
+            prompt: String(localized: "Merge all audio clips with a smooth crossfade"),
+            siriHint: String(localized: "\"Merge audio clips in Studio\""),
+            keywords: ["merge", "crossfade", "combine", "join", "합치", "병합", "크로스페이드", "이어"],
+            requirement: .multipleAudio
+        ),
+
+        // PDF
+        StudioSearchableSuggestion(
+            id: "cat-pdf-summarize",
+            prompt: String(localized: "Summarize the key points of this PDF"),
+            siriHint: String(localized: "\"Summarize this PDF in Studio\""),
+            keywords: ["summarize", "summary", "key", "points", "extract", "text", "요약", "핵심", "정리", "텍스트", "추출"],
+            requirement: .pdf
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-compress",
+            prompt: String(localized: "Compress this PDF to reduce file size"),
+            siriHint: String(localized: "\"Compress this PDF\""),
+            keywords: ["compress", "shrink", "small", "size", "reduce", "압축", "용량", "줄여", "작게"],
+            requirement: .pdf
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-images",
+            prompt: String(localized: "Convert every page of this PDF to PNG images"),
+            siriHint: String(localized: "\"Convert PDF pages to PNG images\""),
+            keywords: ["png", "jpg", "image", "images", "render", "pages", "이미지", "사진", "변환", "페이지"],
+            requirement: .pdf
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-darkmode",
+            prompt: String(localized: "Convert this PDF into eye-friendly Dark Mode"),
+            siriHint: String(localized: "\"Convert PDF to Dark Mode in Studio\""),
+            keywords: ["dark", "night", "invert", "mode", "다크", "어둡", "야간", "반전"],
+            requirement: .pdf
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-slides",
+            prompt: String(localized: "Turn this PDF into a 5-slide 16:9 presentation deck"),
+            siriHint: String(localized: "\"Create slide deck with Studio\""),
+            keywords: ["slide", "slides", "presentation", "deck", "ppt", "슬라이드", "발표", "프레젠테이션"],
+            requirement: .pdf
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-split",
+            prompt: String(localized: "Split this PDF into separate pages"),
+            siriHint: String(localized: "\"Split PDF in Studio\""),
+            keywords: ["split", "extract", "page", "pages", "분할", "나누", "페이지", "추출"],
+            requirement: .pdf
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-lock",
+            prompt: String(localized: "Password-protect this PDF or scrub metadata"),
+            siriHint: String(localized: "\"Lock PDF in Studio\""),
+            keywords: ["lock", "password", "encrypt", "unlock", "decrypt", "privacy", "metadata", "잠금", "암호", "비밀번호", "해제", "보안"],
+            requirement: .pdf
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-watermark",
+            prompt: String(localized: "Add page numbers or a watermark to every page"),
+            siriHint: String(localized: "\"Add PDF watermark or page numbers in Studio\""),
+            keywords: ["watermark", "number", "numbers", "header", "footer", "워터마크", "페이지번호", "쪽번호", "머리글", "바닥글"],
+            requirement: .pdf
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pdf-merge",
+            prompt: String(localized: "Merge all PDFs into a single PDF"),
+            siriHint: String(localized: "\"Merge these PDFs into one\""),
+            keywords: ["merge", "combine", "join", "합치", "병합", "하나로"],
+            requirement: .multiplePDFs
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pi-sign",
+            prompt: String(localized: "Extract the signature and sign the last page of this PDF"),
+            siriHint: String(localized: "\"Sign PDF with Studio\""),
+            keywords: ["sign", "signature", "contract", "서명", "사인", "계약서"],
+            requirement: .pdfAndImage
+        ),
+
+        // Text / Subtitle / Structured Data
+        StudioSearchableSuggestion(
+            id: "cat-txt-translate",
+            prompt: String(localized: "Translate this document naturally into Korean"),
+            siriHint: String(localized: "\"Translate this file in Studio\""),
+            keywords: ["translate", "korean", "english", "japanese", "language", "번역", "한국어", "영어", "일본어"],
+            requirement: .text
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-summarize",
+            prompt: String(localized: "Summarize key points and save as a PDF report"),
+            siriHint: String(localized: "\"Summarize this file in Studio\""),
+            keywords: ["summarize", "summary", "report", "pdf", "markdown", "요약", "정리", "리포트", "보고서"],
+            requirement: .text
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-chart",
+            prompt: String(localized: "Visualize this data as a clean bar chart PNG"),
+            siriHint: String(localized: "\"Create data chart in Studio\""),
+            keywords: ["chart", "graph", "csv", "json", "table", "visualize", "analyze", "차트", "그래프", "시각화", "분석", "표"],
+            requirement: .text
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-mindmap",
+            prompt: String(localized: "Visualize the key concepts as a mind map PNG"),
+            siriHint: String(localized: "\"Create mind map with Studio\""),
+            keywords: ["mindmap", "mind", "map", "diagram", "마인드맵", "다이어그램", "도식"],
+            requirement: .text
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-txt-compare",
+            prompt: String(localized: "Compare these documents and highlight differences"),
+            siriHint: String(localized: "\"Compare text documents in Studio\""),
+            keywords: ["compare", "diff", "difference", "merge", "비교", "차이", "병합", "합치"],
+            requirement: .multipleText
+        ),
+
+        // ZIP & General Files
+        StudioSearchableSuggestion(
+            id: "cat-zip-extract",
+            prompt: String(localized: "Extract all files from this ZIP archive"),
+            siriHint: String(localized: "\"Extract this ZIP archive in Studio\""),
+            keywords: ["zip", "unzip", "extract", "archive", "압축풀기", "해제", "풀어"],
+            requirement: .zip
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-zip",
+            prompt: String(localized: "Bundle all attached files into a single ZIP archive"),
+            siriHint: String(localized: "\"Create ZIP archive in Studio\""),
+            keywords: ["zip", "archive", "bundle", "package", "압축", "묶어", "집파일"],
+            requirement: .anyFile
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-inspect",
+            prompt: String(localized: "Inspect file details, codecs, and SHA-256 checksums"),
+            siriHint: String(localized: "\"Inspect media batch summary with MyConverter\""),
+            keywords: ["inspect", "info", "metadata", "codec", "checksum", "sha256", "hash", "정보", "검사", "코덱", "해시", "체크섬"],
+            requirement: .anyFile
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-rename",
+            prompt: String(localized: "Batch rename files with clean sequential numbering"),
+            siriHint: String(localized: "\"Batch rename files in Studio\""),
+            keywords: ["rename", "name", "numbering", "slug", "이름", "리네임", "번호"],
+            requirement: .multipleFiles
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-any-qr",
+            prompt: String(localized: "Generate a high-resolution QR code PNG"),
+            siriHint: String(localized: "\"Generate QR code in Studio\""),
+            keywords: ["qr", "qrcode", "barcode", "wifi", "큐알", "바코드", "와이파이"],
+            requirement: .fileFreeOrAny
+        )
+    ]
 
     func runFollowUpPrompt(_ prompt: String) {
         promptText = prompt
@@ -1219,8 +2085,16 @@ final class StudioWorkspaceModel {
         let runID = UUID()
         activeRunID = runID
         executionStartedAt = .now
+        activeStepStartedAt = .now
+        executionPhase = .understanding
+        executionProgress = 0.04
+        progressCeiling = 0.14
+        activeStepRangeStart = 0.24
+        activeStepRangeEnd = 0.92
+        activeStepSymbol = "sparkles"
         isRunning = true
         statusMessage = String(localized: "Understanding your request…")
+        startProgressPulse(for: runID)
 
         runningTask = Task { [weak self] in
             guard let self else { return }
@@ -1250,56 +2124,94 @@ final class StudioWorkspaceModel {
                             self.statusMessage = message
                         }
                     },
+                    onPhaseChanged: { [weak self] phase in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.activeRunID == runID else { return }
+                            self.applyPhaseMilestone(phase)
+                        }
+                    },
+                    onStepStarted: { [weak self] label, systemImage in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.activeRunID == runID else { return }
+                            self.beginActiveStep(label: label, systemImage: systemImage)
+                        }
+                    },
+                    onSubProgress: { [weak self] fraction in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.activeRunID == runID else { return }
+                            self.updateSubProgress(fraction)
+                        }
+                    },
                     onStepCompleted: { [weak self] step in
                         Task { @MainActor [weak self] in
                             guard let self, self.activeRunID == runID else { return }
-                            self.liveExecutedSteps.append(step.label)
-                            self.liveStepTrace.append(step)
+                            self.recordCompletedStepProgress(step: step)
                         }
                     },
                     onPlanReady: { [weak self] planLine in
                         Task { @MainActor [weak self] in
                             guard let self, self.activeRunID == runID else { return }
                             self.livePlanSummary = planLine
+                            self.advanceProgress(to: 0.16, ceiling: 0.23, phase: .planning)
                         }
                     },
                     onPlannedSteps: { [weak self] steps in
                         Task { @MainActor [weak self] in
                             guard let self, self.activeRunID == runID else { return }
                             self.livePlannedSteps = steps
+                            self.advanceProgress(to: 0.18, ceiling: 0.24)
                         }
                     },
                     onStreamingText: { [weak self] partial in
                         Task { @MainActor [weak self] in
                             guard let self, self.activeRunID == runID else { return }
                             self.streamingTextOutput = partial
+                            if self.executionPhase != .synthesizing {
+                                self.applyPhaseMilestone(.synthesizing)
+                            }
+                            let streamFraction = min(0.95, Double(partial.count) / 900.0)
+                            self.updateSubProgress(streamFraction)
                         }
                     }
                 ) {
                     try Task.checkCancellation()
                     guard self.activeRunID == runID else { return }
-                    self.completeExecution(with: agentResult, prompt: trimmed, inputFiles: initialFiles)
+                    await self.completeExecution(with: agentResult, prompt: trimmed, inputFiles: initialFiles, runID: runID)
                     return
                 }
 
                 if initialFiles.isEmpty {
                     if let fileFreeAction = StudioNaturalLanguageRouter.routeFileFreeFallback(prompt: trimmed) {
                         guard self.activeRunID == runID else { return }
-                        self.statusMessage = fileFreeAction.progressLabel
+                        self.livePlannedSteps = [fileFreeAction.shortLabel]
+                        self.beginActiveStep(
+                            label: fileFreeAction.progressLabel,
+                            systemImage: fileFreeAction.stepSymbol,
+                            stepIndex: 0,
+                            totalStepsOverride: 1
+                        )
                         let stepResult = try await Self.execute(
                             action: fileFreeAction,
                             files: [],
-                            originalPrompt: trimmed
+                            originalPrompt: trimmed,
+                            onSubProgress: { [weak self] fraction in
+                                Task { @MainActor [weak self] in
+                                    guard let self, self.activeRunID == runID else { return }
+                                    self.updateSubProgress(fraction)
+                                }
+                            }
                         )
                         try Task.checkCancellation()
                         guard self.activeRunID == runID else { return }
-                        self.completeExecution(with: stepResult, prompt: trimmed, inputFiles: [])
+                        await self.completeExecution(with: stepResult, prompt: trimmed, inputFiles: [], runID: runID)
                         return
                     }
                     guard self.activeRunID == runID else { return }
+                    self.stopProgressPulse()
                     self.errorMessage = String(localized: "Attach a file or try asking to generate a QR code, poster card, or Markdown/PDF document.")
                     self.statusMessage = nil
                     self.executionStartedAt = nil
+                    self.resetExecutionProgressState()
                     self.isRunning = false
                     return
                 }
@@ -1320,34 +2232,41 @@ final class StudioWorkspaceModel {
                 var currentFiles = initialFiles
                 var finalResult: StudioExecutionResult?
                 let totalSteps = actions.count
+                self.livePlannedSteps = actions.map(\.shortLabel)
 
                 for (idx, action) in actions.enumerated() {
                     try Task.checkCancellation()
                     guard self.activeRunID == runID else { return }
-                    if totalSteps > 1 {
-                        self.statusMessage = String(localized: "Step \(idx + 1)/\(totalSteps): \(action.progressLabel)")
-                    } else {
-                        self.statusMessage = action.progressLabel
-                    }
+                    self.beginActiveStep(
+                        label: action.progressLabel,
+                        systemImage: action.stepSymbol,
+                        stepIndex: idx,
+                        totalStepsOverride: totalSteps
+                    )
 
                     let stepStart = Date()
                     let stepResult = try await Self.execute(
                         action: action,
                         files: currentFiles,
-                        originalPrompt: trimmed
+                        originalPrompt: trimmed,
+                        onSubProgress: { [weak self] fraction in
+                            Task { @MainActor [weak self] in
+                                guard let self, self.activeRunID == runID else { return }
+                                self.updateSubProgress(fraction)
+                            }
+                        }
                     )
                     guard self.activeRunID == runID else { return }
                     let elapsed = max(0.05, Date().timeIntervalSince(stepStart))
-                    self.liveExecutedSteps.append(stepResult.actionLabel)
-                    self.liveStepTrace.append(
-                        StudioLiveStep(
-                            label: stepResult.actionLabel,
-                            detail: stepResult.summary,
-                            systemImage: stepResult.systemImage,
-                            durationSeconds: elapsed,
-                            outputCount: stepResult.outputFiles.count
-                        )
+                    let completedStep = StudioLiveStep(
+                        label: stepResult.actionLabel,
+                        detail: stepResult.summary,
+                        systemImage: stepResult.systemImage,
+                        durationSeconds: elapsed,
+                        outputCount: stepResult.outputFiles.count,
+                        outputURLs: stepResult.outputFiles.map(\.url)
                     )
+                    self.recordCompletedStepProgress(step: completedStep, totalStepsOverride: totalSteps)
                     finalResult = stepResult
 
                     if idx + 1 < totalSteps, !stepResult.outputFiles.isEmpty {
@@ -1362,20 +2281,26 @@ final class StudioWorkspaceModel {
                 try Task.checkCancellation()
                 guard self.activeRunID == runID else { return }
                 if let finalResult {
-                    self.completeExecution(with: finalResult, prompt: trimmed, inputFiles: initialFiles)
+                    await self.completeExecution(with: finalResult, prompt: trimmed, inputFiles: initialFiles, runID: runID)
                 } else {
+                    self.stopProgressPulse()
                     self.statusMessage = nil
+                    self.resetExecutionProgressState()
                     self.isRunning = false
                 }
             } catch is CancellationError {
                 guard self.activeRunID == runID else { return }
+                self.stopProgressPulse()
                 self.statusMessage = nil
+                self.resetExecutionProgressState()
                 self.isRunning = false
                 self.showsSuggestions = !self.hasExecutedInSession
             } catch {
                 guard self.activeRunID == runID else { return }
+                self.stopProgressPulse()
                 self.errorMessage = Self.formattedErrorMessage(for: error)
                 self.statusMessage = nil
+                self.resetExecutionProgressState()
                 self.isRunning = false
             }
         }
@@ -1404,7 +2329,8 @@ final class StudioWorkspaceModel {
     nonisolated static func execute(
         action: StudioResolvedAction,
         files: [IntentFile],
-        originalPrompt: String
+        originalPrompt: String,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> StudioExecutionResult {
         if action.requiresInputFiles && files.isEmpty {
             throw StudioAdvancedEngineError.missingRequiredFile(String(localized: "at least one file"))
@@ -1434,7 +2360,7 @@ final class StudioWorkspaceModel {
             let ocrCandidates = files.filter { isImageFile($0) || isVideoFile($0) }
             let targetFiles = Array((ocrCandidates.isEmpty ? files : ocrCandidates).prefix(6))
             var sections: [String] = []
-            for file in targetFiles {
+            for (index, file) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 let intent = ExtractTextFromMediaIntent()
                 intent.inputFile = file
@@ -1447,6 +2373,7 @@ final class StudioWorkspaceModel {
                 if !extracted.isEmpty {
                     sections.append(targetFiles.count > 1 ? "=== \(file.filename) ===\n\(extracted)" : extracted)
                 }
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             let text = sections.joined(separator: "\n\n")
             return StudioExecutionResult(
@@ -1571,7 +2498,7 @@ final class StudioWorkspaceModel {
         case .muteVideo:
             let videoFiles = files.filter { isVideoFile($0) }
             let targetFiles = videoFiles.isEmpty ? files : videoFiles
-            let saved = try await StudioNativeMediaOperations.muteVideos(targetFiles)
+            let saved = try await StudioNativeMediaOperations.muteVideos(targetFiles, onSubProgress: onSubProgress)
             return StudioExecutionResult(
                 summary: String(localized: "Removed audio track from \(saved.count) video(s) without re-encoding."),
                 actionLabel: String(localized: "Mute Video"),
@@ -1599,7 +2526,7 @@ final class StudioWorkspaceModel {
         case let .applyImageFilter(style):
             let imageFiles = files.filter { isImageFile($0) }
             let targetFiles = imageFiles.isEmpty ? files : imageFiles
-            let saved = try await StudioNativeMediaOperations.applyImageFilter(style, to: targetFiles)
+            let saved = try await StudioNativeMediaOperations.applyImageFilter(style, to: targetFiles, onSubProgress: onSubProgress)
             return StudioExecutionResult(
                 summary: String(localized: "Applied \(style.displayLabel) filter to \(saved.count) image(s)."),
                 actionLabel: style.displayLabel,
@@ -1615,7 +2542,8 @@ final class StudioWorkspaceModel {
             let saved = try await StudioNativeMediaOperations.rotateOrFlipImages(
                 targetFiles,
                 clockwiseDegrees: degrees,
-                flipHorizontal: flipHorizontal
+                flipHorizontal: flipHorizontal,
+                onSubProgress: onSubProgress
             )
             let desc = flipHorizontal
                 ? String(localized: "Flipped \(saved.count) image(s) horizontally.")
@@ -1669,7 +2597,7 @@ final class StudioWorkspaceModel {
             let mediaCandidates = files.filter { isAudioFile($0) || isVideoFile($0) }
             let targetFiles = Array((mediaCandidates.isEmpty ? [files[0]] : mediaCandidates).prefix(4))
             var sections: [String] = []
-            for mediaFile in targetFiles {
+            for (index, mediaFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 let intent = TranscribeMediaIntent()
                 intent.inputFile = mediaFile
@@ -1682,6 +2610,7 @@ final class StudioWorkspaceModel {
                 if !transcript.isEmpty {
                     sections.append(targetFiles.count > 1 ? "=== \(mediaFile.filename) ===\n\(transcript)" : transcript)
                 }
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             let text = sections.joined(separator: "\n\n")
             return StudioExecutionResult(
@@ -1941,7 +2870,7 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = Array((pdfFiles.isEmpty ? [files[0]] : pdfFiles).prefix(6))
             var sections: [String] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 let extracted = try await StudioAdvancedEngines.extractPDFText(
                     pdfFile,
@@ -1951,6 +2880,7 @@ final class StudioWorkspaceModel {
                 if !extracted.isEmpty {
                     sections.append(targetFiles.count > 1 ? "=== \(pdfFile.filename) ===\n\(extracted)" : extracted)
                 }
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             let text = sections.joined(separator: "\n\n")
             return StudioExecutionResult(
@@ -1970,9 +2900,10 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
             var saved: [StudioOutputFile] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.compressPDF(pdfFile))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2065,9 +2996,10 @@ final class StudioWorkspaceModel {
             let videoFiles = files.filter { isVideoFile($0) }
             let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
             var saved: [StudioOutputFile] = []
-            for videoFile in targetFiles {
+            for (index, videoFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.rotateVideo(videoFile, clockwiseDegrees: degrees))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2247,7 +3179,7 @@ final class StudioWorkspaceModel {
             let textFiles = files.filter { isTextDocumentFile($0) }
             let targetFiles = Array((textFiles.isEmpty ? [files[0]] : textFiles).prefix(6))
             var sections: [String] = []
-            for textFile in targetFiles {
+            for (index, textFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 let content = try StudioAdvancedEngines.readTextFileExcerpt(
                     textFile,
@@ -2258,6 +3190,7 @@ final class StudioWorkspaceModel {
                 if !content.isEmpty {
                     sections.append(targetFiles.count > 1 ? "=== \(textFile.filename) ===\n\(content)" : content)
                 }
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             let text = sections.joined(separator: "\n\n")
             return StudioExecutionResult(
@@ -2289,13 +3222,14 @@ final class StudioWorkspaceModel {
             let videoFiles = files.filter { isVideoFile($0) }
             let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
             var saved: [StudioOutputFile] = []
-            for videoFile in targetFiles {
+            for (index, videoFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.reframeVideo(
                     videoFile,
                     aspectRatio: aspectRatio,
                     backgroundStyle: backgroundStyle
                 ))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2312,9 +3246,10 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
             var saved: [StudioOutputFile] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.watermarkPDF(pdfFile, text: text))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2375,9 +3310,10 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
             var saved: [StudioOutputFile] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.rotatePDFPages(pdfFile, clockwiseDegrees: degrees))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2491,9 +3427,10 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
             var saved: [StudioOutputFile] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.encryptPDF(pdfFile, password: password))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2556,9 +3493,10 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
             var saved: [StudioOutputFile] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.decryptPDF(pdfFile, password: password))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2625,9 +3563,10 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
             var saved: [StudioOutputFile] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.addPDFPageNumbers(pdfFile))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2702,7 +3641,7 @@ final class StudioWorkspaceModel {
             let targetFiles = textFiles.isEmpty ? [files[0]] : textFiles
             var saved: [StudioOutputFile] = []
             var totalReplaced = 0
-            for textFile in targetFiles {
+            for (index, textFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 let res = try StudioAdvancedEngines.replaceTextInDocument(
                     textFile,
@@ -2712,6 +3651,7 @@ final class StudioWorkspaceModel {
                 )
                 saved.append(res.output)
                 totalReplaced += res.replacementCount
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: String(localized: "Replaced \(totalReplaced) occurrence(s) across \(saved.count) file(s)."),
@@ -2765,11 +3705,12 @@ final class StudioWorkspaceModel {
             let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
             var saved: [StudioOutputFile] = []
             var applied = speedMultiplier
-            for audioFile in targetFiles {
+            for (index, audioFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 let res = try await StudioAdvancedEngines.changeAudioSpeed(audioFile, speedMultiplier: speedMultiplier)
                 saved.append(res.output)
                 applied = res.appliedSpeed
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2802,9 +3743,10 @@ final class StudioWorkspaceModel {
             let videoFiles = files.filter { isVideoFile($0) }
             let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
             var saved: [StudioOutputFile] = []
-            for videoFile in targetFiles {
+            for (index, videoFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.applyVideoFilter(videoFile, style: style))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -2887,13 +3829,14 @@ final class StudioWorkspaceModel {
             let videoFiles = files.filter { isVideoFile($0) }
             let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
             var saved: [StudioOutputFile] = []
-            for videoFile in targetFiles {
+            for (index, videoFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.addVideoFadeInOut(
                     videoFile,
                     fadeInSeconds: fadeInSeconds,
                     fadeOutSeconds: fadeOutSeconds
                 ))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -3006,9 +3949,10 @@ final class StudioWorkspaceModel {
             let videoFiles = files.filter { isVideoFile($0) }
             let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
             var saved: [StudioOutputFile] = []
-            for videoFile in targetFiles {
+            for (index, videoFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.cropVideoToAspectRatio(videoFile, aspectRatio: aspectRatio))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -3026,11 +3970,12 @@ final class StudioWorkspaceModel {
             let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
             var saved: [StudioOutputFile] = []
             var lastGainDB: Double = 0
-            for audioFile in targetFiles {
+            for (index, audioFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 let res = try await StudioAdvancedEngines.normalizeAudioLoudness(audioFile)
                 saved.append(res.output)
                 lastGainDB = res.appliedGainDB
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             let sign = lastGainDB >= 0 ? "+" : ""
             return StudioExecutionResult(
@@ -3064,9 +4009,10 @@ final class StudioWorkspaceModel {
             let videoFiles = files.filter { isVideoFile($0) }
             let targetFiles = videoFiles.isEmpty ? [files[0]] : videoFiles
             var saved: [StudioOutputFile] = []
-            for videoFile in targetFiles {
+            for (index, videoFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.flipVideoHorizontally(videoFile))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -3084,11 +4030,12 @@ final class StudioWorkspaceModel {
             let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
             var saved: [StudioOutputFile] = []
             var lastRange: (Double, Double) = (0, 0)
-            for audioFile in targetFiles {
+            for (index, audioFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 let res = try await StudioAdvancedEngines.trimAudioSilence(audioFile)
                 saved.append(res.output)
                 lastRange = (res.trimmedStart, res.trimmedEnd)
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -3161,9 +4108,10 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
             var saved: [StudioOutputFile] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.createDarkModePDF(pdfFile))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -3312,9 +4260,10 @@ final class StudioWorkspaceModel {
             let pdfFiles = files.filter { isPDFFile($0) }
             let targetFiles = pdfFiles.isEmpty ? [files[0]] : pdfFiles
             var saved: [StudioOutputFile] = []
-            for pdfFile in targetFiles {
+            for (index, pdfFile) in targetFiles.enumerated() {
                 try Task.checkCancellation()
                 saved.append(try await StudioAdvancedEngines.stripPDFMetadata(pdfFile))
+                onSubProgress?(Double(index + 1) / Double(max(1, targetFiles.count)))
             }
             return StudioExecutionResult(
                 summary: targetFiles.count > 1
@@ -4148,12 +5097,15 @@ private enum StudioNativeError: LocalizedError {
 }
 
 private enum StudioNativeMediaOperations {
-    nonisolated static func muteVideos(_ files: [IntentFile]) async throws -> [StudioOutputFile] {
+    nonisolated static func muteVideos(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
         let outputDir = URL.temporaryDirectory.appending(path: "StudioOutputs", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true, attributes: nil)
 
         var outputs: [StudioOutputFile] = []
-        for file in files {
+        for (index, file) in files.enumerated() {
             try Task.checkCancellation()
             let src = try materialize(file, fallbackExtension: "mp4")
             defer {
@@ -4212,6 +5164,7 @@ private enum StudioNativeMediaOperations {
                     fileExtension: "MP4"
                 )
             )
+            onSubProgress?(Double(index + 1) / Double(max(1, files.count)))
         }
         return outputs
     }
@@ -4301,7 +5254,8 @@ private enum StudioNativeMediaOperations {
 
     nonisolated static func applyImageFilter(
         _ style: StudioImageFilterStyle,
-        to files: [IntentFile]
+        to files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> [StudioOutputFile] {
         let outputDir = URL.temporaryDirectory.appending(path: "StudioOutputs", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true, attributes: nil)
@@ -4309,7 +5263,7 @@ private enum StudioNativeMediaOperations {
         let ciContext = CIContext()
         var outputs: [StudioOutputFile] = []
 
-        for file in files {
+        for (index, file) in files.enumerated() {
             try Task.checkCancellation()
             let src = try materialize(file, fallbackExtension: "jpg")
             defer {
@@ -4393,6 +5347,7 @@ private enum StudioNativeMediaOperations {
                     )
                 )
             }
+            onSubProgress?(Double(index + 1) / Double(max(1, files.count)))
         }
 
         if outputs.isEmpty { throw StudioNativeError.imageProcessingFailed }
@@ -4402,7 +5357,8 @@ private enum StudioNativeMediaOperations {
     nonisolated static func rotateOrFlipImages(
         _ files: [IntentFile],
         clockwiseDegrees: Int,
-        flipHorizontal: Bool
+        flipHorizontal: Bool,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> [StudioOutputFile] {
         let outputDir = URL.temporaryDirectory.appending(path: "StudioOutputs", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true, attributes: nil)
@@ -4410,7 +5366,7 @@ private enum StudioNativeMediaOperations {
         let ciContext = CIContext()
         var outputs: [StudioOutputFile] = []
 
-        for file in files {
+        for (index, file) in files.enumerated() {
             try Task.checkCancellation()
             let src = try materialize(file, fallbackExtension: "png")
             defer {
@@ -4460,6 +5416,7 @@ private enum StudioNativeMediaOperations {
                     )
                 )
             }
+            onSubProgress?(Double(index + 1) / Double(max(1, files.count)))
         }
 
         if outputs.isEmpty { throw StudioNativeError.imageProcessingFailed }
@@ -4860,6 +5817,97 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .convertMixedBatch: String(localized: "Converting mixed media batch…")
         case .runCustomFFmpeg: String(localized: "Running custom FFmpeg pipeline…")
         case .smartConvert: String(localized: "Running smart conversion…")
+        }
+    }
+
+    nonisolated var shortLabel: String {
+        let trimmed = progressLabel.trimmingCharacters(in: CharacterSet(charactersIn: "…. "))
+        return trimmed.isEmpty ? progressLabel : trimmed
+    }
+
+    nonisolated var stepSymbol: String {
+        switch self {
+        case .removeBackground, .replaceImageBackgroundColor:
+            "person.and.background.dotted"
+        case .extractTextOCR, .extractTableToCSV:
+            "text.viewfinder"
+        case .pickBestThumbnail, .extractMultipleFrames, .captureVideoFrameAt, .createVideoStoryboard:
+            "photo.badge.checkmark"
+        case .smartCrop, .cropVideoToAspectRatio:
+            "crop"
+        case .trimVideo, .trimAudio, .trimAudioSilence, .splitVideoIntoEqualClips, .splitAudioIntoEqualClips:
+            "scissors"
+        case .changeVideoSpeed, .changeAudioSpeed:
+            "forward.fill"
+        case .mergeVideoClips, .muxVideoAndAudio, .detectVideoScenes:
+            "film.stack"
+        case .muteVideo:
+            "speaker.slash.fill"
+        case .applyImageFilter, .applyVideoFilter, .applyImageVintageFilm:
+            "camera.filters"
+        case .rotateOrFlipImages, .rotateVideo, .rotatePDFPages, .flipVideoHorizontally:
+            "rotate.right"
+        case .resizeImages, .padImagesToAspectRatio, .reframeVideo:
+            "aspectratio"
+        case .transcribeSpeech, .classifyAudioSounds:
+            "waveform.badge.mic"
+        case .generateSubtitlesSRT, .shiftSubtitleTiming, .burnSubtitlesOnVideo:
+            "captions.bubble"
+        case .combineImagesToPDF, .mergePDFs, .extractPDFText, .compressPDF, .extractPDFPages,
+             .modifyPDFPages, .watermarkPDF, .encryptPDF, .decryptPDF, .addPDFPageNumbers,
+             .createDarkModePDF, .createPDFTwoUpHandout, .stripPDFMetadata, .addPDFHeaderFooter,
+             .prependPDFCoverPage, .inspectPDFStructure, .highlightPDFKeywords:
+            "doc.richtext"
+        case .renderPDFToImages, .createImageCollage, .createImageContactSheetPDF, .splitImageIntoGrid:
+            "rectangle.grid.2x2"
+        case .createSlideshowVideo, .createGIF, .createAnimatedGIFFromImages, .createIntroTitleVideo,
+             .extractVideoHighlightClip:
+            "sparkles.tv"
+        case .mergeAudioClips, .extractAudio, .adjustAudioVolume, .createWaveformVideo,
+             .renderAudioWaveformPNG, .normalizeAudioLoudness, .crossfadeAudioClips, .synthesizeSpeechAudio:
+            "waveform"
+        case .createZIPArchive, .extractZIPArchive, .inspectZIPContents:
+            "doc.zipper"
+        case .blurFacesInImages, .redactSensitiveText, .stripMetadata:
+            "hand.raised.shield"
+        case .scanBarcodes, .generateQRCode, .createMultiQRLinkCard:
+            "qrcode"
+        case .generateBarcode:
+            "barcode"
+        case .readTextDocument, .mergeTextDocuments, .stripSubtitleTimestamps, .replaceTextInDocument, .compareTextDocuments:
+            "doc.plaintext"
+        case .extractColorPalette, .applyImageDuotone:
+            "paintpalette.fill"
+        case .mixBackgroundMusic:
+            "music.note.tv"
+        case .loopVideo, .loopAudio, .createBoomerangVideo, .reverseVideo:
+            "repeat"
+        case .classifyImages, .pickBestPhotos, .findSimilarPhotos:
+            "eye.fill"
+        case .scanDocumentPerspective:
+            "doc.viewfinder.fill"
+        case .blurImageBackground, .applyImageTiltShift:
+            "camera.aperture"
+        case .extractSignaturePNG, .signPDFWithImage:
+            "signature"
+        case .generateDataChart, .generatePieChart, .generateLineChart, .analyzeStructuredData:
+            "chart.bar.fill"
+        case .createCalendarICS, .createWeeklyPlannerPDF:
+            "calendar"
+        case .createContactVCard, .createVisualBusinessCardPNG:
+            "person.crop.rectangle.fill"
+        case .createPresentationSlidesPDF, .createFlashcardsPDF:
+            "rectangle.on.rectangle.angled"
+        case .createChecklistPDF:
+            "checklist"
+        case .createCertificateAwardPDF:
+            "rosette"
+        case .createMindMapDiagram:
+            "point.3.connected.trianglepath.dotted"
+        case .runCustomFFmpeg:
+            "terminal.fill"
+        default:
+            "sparkles"
         }
     }
 }

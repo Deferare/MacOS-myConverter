@@ -61,6 +61,9 @@ actor StudioAgentContext {
     private(set) var fullExtractedText: String = ""
     private let startedAt = Date()
     private let onProgress: @Sendable (String) -> Void
+    private let onPhaseChanged: @Sendable (StudioExecutionPhase) -> Void
+    private let onStepStarted: @Sendable (String, String) -> Void
+    private let onSubProgress: @Sendable (Double) -> Void
     private let onStepCompleted: @Sendable (StudioLiveStep) -> Void
     private let onStreamingText: @Sendable (String) -> Void
 
@@ -70,6 +73,9 @@ actor StudioAgentContext {
         usePreviousOutputsInitially: Bool = false,
         originalPrompt: String,
         onProgress: @escaping @Sendable (String) -> Void,
+        onPhaseChanged: @escaping @Sendable (StudioExecutionPhase) -> Void = { _ in },
+        onStepStarted: @escaping @Sendable (String, String) -> Void = { _, _ in },
+        onSubProgress: @escaping @Sendable (Double) -> Void = { _ in },
         onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in },
         onStreamingText: @escaping @Sendable (String) -> Void = { _ in }
     ) {
@@ -78,6 +84,9 @@ actor StudioAgentContext {
         self.currentFiles = (usePreviousOutputsInitially && !previousOutputFiles.isEmpty) ? previousOutputFiles : initialFiles
         self.originalPrompt = originalPrompt
         self.onProgress = onProgress
+        self.onPhaseChanged = onPhaseChanged
+        self.onStepStarted = onStepStarted
+        self.onSubProgress = onSubProgress
         self.onStepCompleted = onStepCompleted
         self.onStreamingText = onStreamingText
     }
@@ -88,6 +97,10 @@ actor StudioAgentContext {
 
     func reportProgress(_ message: String) {
         onProgress(message)
+    }
+
+    func reportSubProgress(_ fraction: Double) {
+        onSubProgress(fraction)
     }
 
     func reportStreamingText(_ text: String) {
@@ -191,7 +204,7 @@ actor StudioAgentContext {
         allowGeneralRecovery: Bool = true
     ) async throws -> String {
         try Task.checkCancellation()
-        onProgress(action.progressLabel)
+        onStepStarted(action.progressLabel, action.stepSymbol)
         let stepStart = Date()
 
         let result: StudioExecutionResult
@@ -199,7 +212,8 @@ actor StudioAgentContext {
             result = try await StudioWorkspaceModel.execute(
                 action: action,
                 files: currentFiles,
-                originalPrompt: originalPrompt
+                originalPrompt: originalPrompt,
+                onSubProgress: onSubProgress
             )
         } catch is CancellationError {
             throw CancellationError()
@@ -217,7 +231,8 @@ actor StudioAgentContext {
             detail: result.summary,
             systemImage: result.systemImage,
             durationSeconds: elapsed,
-            outputCount: result.outputFiles.count
+            outputCount: result.outputFiles.count,
+            outputURLs: result.outputFiles.map(\.url)
         )
         steps.append(result)
         stepTrace.append(liveStep)
@@ -310,7 +325,8 @@ actor StudioAgentContext {
         let stepStart = Date()
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let label = cleanTitle.isEmpty ? String(localized: "Apple Intelligence") : cleanTitle
-        onProgress(String(localized: "Preparing \(label)…"))
+        onPhaseChanged(.synthesizing)
+        onStepStarted(String(localized: "Preparing \(label)…"), "sparkles")
 
         var savedFiles: [StudioOutputFile] = []
         if saveAsFile {
@@ -357,7 +373,8 @@ actor StudioAgentContext {
             detail: summaryText,
             systemImage: "sparkles",
             durationSeconds: elapsed,
-            outputCount: savedFiles.count
+            outputCount: savedFiles.count,
+            outputURLs: savedFiles.map(\.url)
         )
         steps.append(result)
         stepTrace.append(liveStep)
@@ -525,6 +542,9 @@ enum StudioAgentRunner {
         recentTurns: [StudioAgentTurnMemory] = [],
         previousOutputFiles: [IntentFile] = [],
         onProgress: @escaping @Sendable (String) -> Void,
+        onPhaseChanged: @escaping @Sendable (StudioExecutionPhase) -> Void = { _ in },
+        onStepStarted: @escaping @Sendable (String, String) -> Void = { _, _ in },
+        onSubProgress: @escaping @Sendable (Double) -> Void = { _ in },
         onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in },
         onPlanReady: @escaping @Sendable (String) -> Void = { _ in },
         onPlannedSteps: @escaping @Sendable ([String]) -> Void = { _ in },
@@ -535,6 +555,7 @@ enum StudioAgentRunner {
             return nil
         }
 
+        onPhaseChanged(.planning)
         onProgress(String(localized: "Planning workflow with Apple Intelligence…"))
 
         // Stage 1: Lightweight structured domain planner + deterministic hints
@@ -576,6 +597,9 @@ enum StudioAgentRunner {
         let effZIPs = workingFiles.contains { StudioWorkspaceModel.isZIPFile($0) }
 
         // Deep parallel file metadata/schema probe (dimensions, duration, FPS, codecs, HDR, PDF pages, CSV/JSON headers)
+        if !workingFiles.isEmpty {
+            onPhaseChanged(.inspecting)
+        }
         let richFileContext = await StudioFileContextProber.buildRichContext(for: workingFiles)
         try Task.checkCancellation()
 
@@ -603,9 +627,13 @@ enum StudioAgentRunner {
             usePreviousOutputsInitially: wantsPreviousOutputs,
             originalPrompt: prompt,
             onProgress: onProgress,
+            onPhaseChanged: onPhaseChanged,
+            onStepStarted: onStepStarted,
+            onSubProgress: onSubProgress,
             onStepCompleted: onStepCompleted,
             onStreamingText: onStreamingText
         )
+        onPhaseChanged(.executing)
 
         let tools = selectTools(
             for: selectedDomains,
@@ -769,11 +797,13 @@ enum StudioAgentRunner {
                     let sourceText = fullText.count > rawExtracted.count ? fullText : rawExtracted
                     let polished: String?
                     if sourceText.count > 3_200 {
+                        onPhaseChanged(.synthesizing)
                         polished = try? await StudioMapReduceIntelligence.analyze(
                             fullText: sourceText,
                             instruction: prompt,
                             currentDateLine: currentDateLine,
                             onProgress: onProgress,
+                            onSubProgress: onSubProgress,
                             onStreamingText: onStreamingText
                         )
                     } else {
@@ -2700,6 +2730,9 @@ private nonisolated struct StudioLongDocumentAnalyzerTool: Tool {
             onProgress: { message in
                 Task { await context.reportProgress(message) }
             },
+            onSubProgress: { fraction in
+                Task { await context.reportSubProgress(fraction) }
+            },
             onStreamingText: { partial in
                 Task { await context.reportStreamingText(partial) }
             }
@@ -3163,11 +3196,13 @@ enum StudioMapReduceIntelligence {
         instruction: String,
         currentDateLine: String,
         onProgress: @escaping @Sendable (String) -> Void,
+        onSubProgress: @escaping @Sendable (Double) -> Void = { _ in },
         onStreamingText: @escaping @Sendable (String) -> Void
     ) async throws -> String {
         let chunks = semanticChunks(from: fullText, targetChunkSize: 2_200, maxChunks: 10)
         if chunks.count <= 1 {
             onProgress(String(localized: "Synthesizing with Apple Intelligence…"))
+            onSubProgress(0.35)
             return try await streamSingleSynthesis(
                 text: chunks.first ?? fullText,
                 instruction: instruction,
@@ -3201,10 +3236,12 @@ enum StudioMapReduceIntelligence {
                     sectionNotes.append("[Section \(index + 1)]\n\(note)")
                 }
             }
+            onSubProgress(Double(index + 1) / Double(chunks.count + 1))
         }
 
         try Task.checkCancellation()
         onProgress(String(localized: "Synthesizing final result across \(chunks.count) sections…"))
+        onSubProgress(0.88)
         let mergedNotes = sectionNotes.joined(separator: "\n\n")
         let boundedNotes = mergedNotes.count > 4_800 ? String(mergedNotes.prefix(4_800)) : mergedNotes
         return try await streamSingleSynthesis(
