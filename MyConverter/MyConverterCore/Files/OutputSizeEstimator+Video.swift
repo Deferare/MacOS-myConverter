@@ -15,9 +15,9 @@ nonisolated extension OutputSizeEstimator {
             guard let bytes = estimateSingleVideo(source: source, parameters: parameters), bytes > 0 else {
                 continue
             }
-            totalEstimated += bytes
+            totalEstimated = saturatingAdd(totalEstimated, bytes)
             if let sourceBytes = source.sizeBytes, sourceBytes > 0 {
-                totalSource += sourceBytes
+                totalSource = saturatingAdd(totalSource, sourceBytes)
             }
             count += 1
         }
@@ -46,8 +46,8 @@ nonisolated extension OutputSizeEstimator {
             )
         }
 
-        let srcW = source.pixelWidth ?? 1920
-        let srcH = source.pixelHeight ?? 1080
+        let srcW = max(1, source.pixelWidth ?? 1920)
+        let srcH = max(1, source.pixelHeight ?? 1080)
         let sourceFPS = (source.nominalFrameRate.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }) ?? 30.0
 
         let resolvedEncoder = isGIF
@@ -186,7 +186,7 @@ nonisolated extension OutputSizeEstimator {
             let sourceMuxer = canonicalMuxer(forExtension: source.fileExtension)
             let overheadRatio = containerOverheadMultiplier(forMuxer: muxer)
                 / containerOverheadMultiplier(forMuxer: sourceMuxer)
-            return max(1_024, Int64((Double(sourceBytes) * overheadRatio).rounded()))
+            return safeEstimatedBytes(Double(sourceBytes) * overheadRatio)
         }
 
         let videoKbps: Double
@@ -239,7 +239,7 @@ nonisolated extension OutputSizeEstimator {
 
         let overhead = containerOverheadMultiplier(forMuxer: muxer)
         let totalBytes = ((videoKbps + audioKbps) * 1000.0 / 8.0) * duration * overhead
-        return max(1_024, Int64(totalBytes.rounded()))
+        return safeEstimatedBytes(totalBytes)
     }
 
     private static func estimateVideoGIFBytes(
@@ -254,16 +254,16 @@ nonisolated extension OutputSizeEstimator {
         sourceCodec: String?,
         sourceProResProfile: String?,
         sourceVideoKbps: Double?
-    ) -> Int64 {
+    ) -> Int64? {
         let speed = (playbackSpeed.isFinite && playbackSpeed > 0) ? playbackSpeed : 1.0
         let effectiveDuration = duration / speed
         let frameCount = max(1.0, effectiveDuration * gifFPS)
-        let pixels = Double(max(1, outputWidth * outputHeight))
+        let pixels = max(1.0, Double(max(1, outputWidth)) * Double(max(1, outputHeight)))
 
         // Infer scene visual complexity relative to a standard 1080p30 H.264 stream (~7.5 Mbps)
         let complexityFactor: Double
         if let sourceVideoKbps, sourceVideoKbps.isFinite, sourceVideoKbps > 0 {
-            let srcPixels = Double(max(1, sourceWidth * sourceHeight))
+            let srcPixels = max(1.0, Double(max(1, sourceWidth)) * Double(max(1, sourceHeight)))
             let expectedRefKbps = 7_500.0
                 * sourceVideoCodecEfficiencyFactor(sourceCodec, proResProfile: sourceProResProfile)
                 * pow(srcPixels / Double(1920 * 1080), 0.88)
@@ -278,8 +278,7 @@ nonisolated extension OutputSizeEstimator {
         let interFrameFactor = min(max(pow(15.0 / max(1.0, gifFPS), 0.22), 0.72), 1.32)
         // Empirical palette-dithered GIF compression ~0.16 bytes/pixel/frame at 15fps baseline
         let bytesPerFrame = pixels * 0.16 * complexityFactor * interFrameFactor
-        let estimated = Int64((frameCount * bytesPerFrame).rounded()) + 1_024
-        return max(1_024, estimated)
+        return safeEstimatedBytes(frameCount * bytesPerFrame + 1_024.0)
     }
 
     private static func estimateProResBitRateKbps(
@@ -771,9 +770,9 @@ nonisolated extension OutputSizeEstimator {
     ) -> Int64? {
         guard let sourceBytes = source.sizeBytes, sourceBytes > 0 else { return nil }
 
-        let srcW = source.pixelWidth ?? 1920
-        let srcH = source.pixelHeight ?? 1080
-        let srcPixels = Double(max(1, srcW * srcH))
+        let srcW = max(1, source.pixelWidth ?? 1920)
+        let srcH = max(1, source.pixelHeight ?? 1080)
+        let srcPixels = max(1.0, Double(srcW) * Double(srcH))
         let pixelScale: Double
         if let maxW = parameters.targetMaxWidth, let maxH = parameters.targetMaxHeight, maxW > 0, maxH > 0 {
             let outDims = FFmpegVideoEncodingSupport.computeEvenPortraitAwareDimensions(
@@ -781,12 +780,13 @@ nonisolated extension OutputSizeEstimator {
                 sourceHeight: srcH,
                 maxDimensions: (maxW, maxH)
             )
-            pixelScale = min(1.0, Double(max(1, outDims.width * outDims.height)) / srcPixels)
+            let outPixels = max(1.0, Double(max(1, outDims.width)) * Double(max(1, outDims.height)))
+            pixelScale = min(1.0, outPixels / srcPixels)
         } else {
             pixelScale = 1.0
         }
 
-        let srcFPS = source.nominalFrameRate ?? 30.0
+        let srcFPS = (source.nominalFrameRate.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }) ?? 30.0
         let fpsScale: Double
         if let explicitFPS = parameters.targetFrameRate, explicitFPS > 0 {
             let targetFPS = isGIF ? Double(min(explicitFPS, 50)) : Double(explicitFPS)
@@ -798,9 +798,11 @@ nonisolated extension OutputSizeEstimator {
         }
 
         if isGIF {
-            let speed = max(0.25, parameters.gifPlaybackSpeed)
+            let speed = (parameters.gifPlaybackSpeed.isFinite && parameters.gifPlaybackSpeed > 0)
+                ? max(0.25, parameters.gifPlaybackSpeed)
+                : 1.0
             let scaled = Double(sourceBytes) * 0.85 * pow(pixelScale, 0.85) * fpsScale / speed
-            return max(1_024, Int64(scaled.rounded()))
+            return safeEstimatedBytes(scaled)
         }
 
         let inferredCodec = source.videoCodec ?? inferredSourceVideoCodec(forExtension: source.fileExtension)
@@ -815,7 +817,7 @@ nonisolated extension OutputSizeEstimator {
             let sourceMuxer = canonicalMuxer(forExtension: source.fileExtension)
             let overheadRatio = containerOverheadMultiplier(forMuxer: muxer)
                 / containerOverheadMultiplier(forMuxer: sourceMuxer)
-            return max(1_024, Int64((Double(sourceBytes) * overheadRatio).rounded()))
+            return safeEstimatedBytes(Double(sourceBytes) * overheadRatio)
         }
 
         let resolvedEncoder = resolveEffectiveVideoEncoder(
@@ -838,7 +840,7 @@ nonisolated extension OutputSizeEstimator {
             let audioKbps = estimateVideoAudioTrackKbps(source: source, muxer: muxer, parameters: parameters)
             let overhead = containerOverheadMultiplier(forMuxer: muxer)
             let totalBytes = ((Double(explicitKbps) + audioKbps) * 1000.0 / 8.0) * estimatedDuration * overhead
-            return max(1_024, Int64(totalBytes.rounded()))
+            return safeEstimatedBytes(totalBytes)
         }
 
         let sourceEfficiency = sourceVideoCodecEfficiencyFactor(inferredCodec, proResProfile: source.videoProResProfile)
@@ -870,6 +872,6 @@ nonisolated extension OutputSizeEstimator {
             * pow(pixelScale, 0.85)
             * fpsScale
             * overheadRatio
-        return max(1_024, Int64(estimated.rounded()))
+        return safeEstimatedBytes(estimated)
     }
 }

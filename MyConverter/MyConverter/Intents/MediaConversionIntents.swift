@@ -7,25 +7,54 @@ import UniformTypeIdentifiers
 
 struct ConvertVideoIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Convert Video"
-    static let description = IntentDescription("Converts one or more video files to another format using MyConverter.")
+    static let description = IntentDescription(
+        "Converts one or more video files (such as MOV, MP4, MKV, WebM, AVI) to another video format or animated GIF using MyConverter. Uses lossless stream copy automatically when only changing the container format.",
+        categoryName: "Video",
+        searchKeywords: ["video", "convert", "mp4", "mov", "mkv", "webm", "gif", "compress", "remux"],
+        resultValueName: "Converted Video Files"
+    )
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Video Files", supportedContentTypes: [.movie, .video, .audiovisualContent])
+    @Parameter(
+        title: "Video Files",
+        description: "One or more video files to convert.",
+        supportedContentTypes: [.movie, .video, .audiovisualContent, .data, .item]
+    )
     var inputFiles: [IntentFile]
 
-    @Parameter(title: "Format", default: .mp4)
+    @Parameter(
+        title: "Format",
+        description: "Target output container format (MP4, MOV, MKV, WebM, or GIF).",
+        default: .mp4
+    )
     var outputFormat: VideoOutputFormatChoice
 
-    @Parameter(title: "Resolution", default: .original)
+    @Parameter(
+        title: "Resolution",
+        description: "Target output resolution. Keep Original to avoid resizing.",
+        default: .original
+    )
     var resolution: MediaResolutionChoice
 
-    @Parameter(title: "Quality", default: .best)
+    @Parameter(
+        title: "Quality",
+        description: "Encoding quality preset from Best to Small File.",
+        default: .best
+    )
     var quality: VideoQualityChoice
 
-    @Parameter(title: "Frame Rate", default: .original)
+    @Parameter(
+        title: "Frame Rate",
+        description: "Target frame rate in FPS. Keep Original to preserve the source frame rate.",
+        default: .original
+    )
     var frameRate: VideoFrameRateChoice
 
-    @Parameter(title: "GIF Speed", default: .x1_5)
+    @Parameter(
+        title: "GIF Speed",
+        description: "Playback speed multiplier (0.5x to 3.0x) when converting to GIF.",
+        default: .x1_5
+    )
     var gifPlaybackSpeed: GIFSpeedChoice
 
     static var parameterSummary: some ParameterSummary {
@@ -120,22 +149,47 @@ extension ConvertVideoIntent: LongRunningIntent {}
 
 struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Convert Image"
-    static let description = IntentDescription("Converts one or more image files to another format using MyConverter.")
+    static let description = IntentDescription(
+        "Converts one or more image files to PNG, JPEG, WebP, HEIC, AVIF, or GIF using MyConverter, with optional resizing and quality control.",
+        categoryName: "Image",
+        searchKeywords: ["image", "photo", "convert", "png", "jpeg", "jpg", "webp", "heic", "avif", "gif"],
+        resultValueName: "Converted Image Files"
+    )
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Image Files", supportedContentTypes: [.image])
+    @Parameter(
+        title: "Image Files",
+        description: "One or more image files to convert.",
+        supportedContentTypes: [.image, .data, .item]
+    )
     var inputFiles: [IntentFile]
 
-    @Parameter(title: "Format", default: .png)
+    @Parameter(
+        title: "Format",
+        description: "Target output image format (PNG, JPEG, WebP, HEIC, AVIF, or GIF).",
+        default: .png
+    )
     var outputFormat: ImageOutputFormatChoice
 
-    @Parameter(title: "Resolution", default: .original)
+    @Parameter(
+        title: "Resolution",
+        description: "Target output resolution. Keep Original to preserve dimensions.",
+        default: .original
+    )
     var resolution: MediaResolutionChoice
 
-    @Parameter(title: "Quality", default: .best)
+    @Parameter(
+        title: "Quality",
+        description: "Compression quality preset for lossy image formats.",
+        default: .best
+    )
     var quality: ImageQualityChoice
 
-    @Parameter(title: "Preserve Animation", default: true)
+    @Parameter(
+        title: "Preserve Animation",
+        description: "Whether to keep all animation frames for animated images.",
+        default: true
+    )
     var preserveAnimation: Bool
 
     static var parameterSummary: some ParameterSummary {
@@ -180,21 +234,28 @@ struct ConvertImageIntent: AppIntent, ProgressReportingIntent {
         let isMacOS = false
         #endif
         let usesAnimatedFFmpeg: Bool
-        if !keepAnimation {
+        if !isMacOS && !ImageConversionEngine.canEncodeWithImageIO(formatOption) {
+            // In-process FFmpeg-iOS serializes invocations behind a global lock; run 1 worker
+            // so FFmpegExecutionBudget gives it all CPU cores instead of throttling to 1 thread.
+            usesAnimatedFFmpeg = true
+        } else if !keepAnimation {
             usesAnimatedFFmpeg = false
         } else if !ImageConversionEngine.canEncodeWithImageIO(formatOption) {
             usesAnimatedFFmpeg = true
         } else {
             // Static photos targeting GIF encode in parallel via ImageIO; only serialize when
-            // at least one input is actually multi-frame animated (or in-memory with unknown frames).
-            usesAnimatedFFmpeg = inputFiles.contains { file in
+            // every input is multi-frame animated (or unreadable/in-memory with unknown frames).
+            // Mixed batches run static ImageIO items across all cores while EmbeddedFFmpegBridge
+            // serializes animated items with full multi-core FFmpeg threading.
+            usesAnimatedFFmpeg = !inputFiles.isEmpty && inputFiles.allSatisfy { file in
                 guard let fileURL = file.fileURL else { return true }
                 return SecurityScopedResourceAccess.withAccess(to: fileURL) {
                     let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
                     guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, options) else {
-                        return false
+                        return true
                     }
-                    return CGImageSourceGetCount(source) > 1
+                    let count = CGImageSourceGetCount(source)
+                    return ImageConversionEngine.isAnimatedImageSource(source, frameCount: count)
                 }
             }
         }
@@ -245,19 +306,40 @@ extension ConvertImageIntent: LongRunningIntent {}
 
 struct ExtractAudioIntent: AppIntent, ProgressReportingIntent {
     static let title: LocalizedStringResource = "Extract Audio"
-    static let description = IntentDescription("Converts or extracts audio from one or more media files using MyConverter.")
+    static let description = IntentDescription(
+        "Extracts audio tracks from video files or converts audio files to M4A, MP3, WAV, FLAC, or Opus using MyConverter.",
+        categoryName: "Audio",
+        searchKeywords: ["audio", "extract", "convert", "mp3", "m4a", "wav", "flac", "opus", "sound"],
+        resultValueName: "Converted Audio Files"
+    )
     static let openAppWhenRun: Bool = false
 
-    @Parameter(title: "Media Files", supportedContentTypes: [.audio, .movie, .video, .audiovisualContent])
+    @Parameter(
+        title: "Media Files",
+        description: "One or more audio or video files to extract or convert audio from.",
+        supportedContentTypes: [.audio, .movie, .video, .audiovisualContent, .data, .item]
+    )
     var inputFiles: [IntentFile]
 
-    @Parameter(title: "Format", default: .m4a)
+    @Parameter(
+        title: "Format",
+        description: "Target output audio format (M4A, MP3, WAV, FLAC, or Opus).",
+        default: .m4a
+    )
     var outputFormat: AudioOutputFormatChoice
 
-    @Parameter(title: "Bit Rate", default: .auto)
+    @Parameter(
+        title: "Bit Rate",
+        description: "Target audio bit rate in Kbps (Auto, or 64 to 320 Kbps) for lossy formats.",
+        default: .auto
+    )
     var audioBitRate: AudioBitRateChoice
 
-    @Parameter(title: "Channels", default: .auto)
+    @Parameter(
+        title: "Channels",
+        description: "Audio channel mode (Auto, Stereo, or Mono).",
+        default: .auto
+    )
     var audioChannels: AudioChannelChoice
 
     static var parameterSummary: some ParameterSummary {
@@ -344,12 +426,15 @@ extension ExtractAudioIntent: LongRunningIntent {}
 // MARK: - App Shortcuts Provider
 
 nonisolated struct MyConverterShortcuts: AppShortcutsProvider {
+    static let shortcutTileColor: ShortcutTileColor = .blue
+
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: ConvertVideoIntent(),
             phrases: [
                 "Convert a video with \(.applicationName)",
-                "Convert video in \(.applicationName)"
+                "Convert video in \(.applicationName)",
+                "Convert a video to \(\.$outputFormat) with \(.applicationName)"
             ],
             shortTitle: "Convert Video",
             systemImageName: "film"
@@ -358,7 +443,8 @@ nonisolated struct MyConverterShortcuts: AppShortcutsProvider {
             intent: ConvertImageIntent(),
             phrases: [
                 "Convert an image with \(.applicationName)",
-                "Convert image in \(.applicationName)"
+                "Convert image in \(.applicationName)",
+                "Convert an image to \(\.$outputFormat) with \(.applicationName)"
             ],
             shortTitle: "Convert Image",
             systemImageName: "photo"
@@ -367,10 +453,78 @@ nonisolated struct MyConverterShortcuts: AppShortcutsProvider {
             intent: ExtractAudioIntent(),
             phrases: [
                 "Extract audio with \(.applicationName)",
-                "Convert audio in \(.applicationName)"
+                "Convert audio in \(.applicationName)",
+                "Extract \(\.$outputFormat) audio with \(.applicationName)"
             ],
             shortTitle: "Extract Audio",
             systemImageName: "waveform"
+        )
+        AppShortcut(
+            intent: SmartConvertMediaIntent(),
+            phrases: [
+                "Smart convert with \(.applicationName)",
+                "Convert media with \(.applicationName)"
+            ],
+            shortTitle: "Smart Convert",
+            systemImageName: "sparkles"
+        )
+        AppShortcut(
+            intent: ControlCurrentConversionIntent(),
+            phrases: [
+                "Configure conversion in \(.applicationName)",
+                "Convert current files in \(.applicationName)"
+            ],
+            shortTitle: "Configure Current",
+            systemImageName: "slider.horizontal.3"
+        )
+        AppShortcut(
+            intent: StartCurrentConversionIntent(),
+            phrases: [
+                "Start converting in \(.applicationName)",
+                "Start conversion in \(.applicationName)",
+                "Convert now in \(.applicationName)"
+            ],
+            shortTitle: "Start Conversion",
+            systemImageName: "play.fill"
+        )
+        AppShortcut(
+            intent: ControlActiveConversionLifecycleIntent(),
+            phrases: [
+                "Check conversion status in \(.applicationName)",
+                "Control conversion in \(.applicationName)",
+                "\(\.$action) in \(.applicationName)"
+            ],
+            shortTitle: "Conversion Status",
+            systemImageName: "gauge.with.dots.needle.33percent"
+        )
+        AppShortcut(
+            intent: CompressVideoToTargetSizeIntent(),
+            phrases: [
+                "Compress a video with \(.applicationName)",
+                "Shrink video size in \(.applicationName)"
+            ],
+            shortTitle: "Compress Video",
+            systemImageName: "arrow.down.right.and.arrow.up.left"
+        )
+        AppShortcut(
+            intent: RunStudioAgentIntent(),
+            phrases: [
+                "Run Studio in \(.applicationName)",
+                "Ask Studio in \(.applicationName)",
+                "Process with Studio in \(.applicationName)",
+                "Use Studio in \(.applicationName)"
+            ],
+            shortTitle: "Run Studio AI",
+            systemImageName: "sparkles"
+        )
+        AppShortcut(
+            intent: OpenStudioTabIntent(),
+            phrases: [
+                "Open Studio in \(.applicationName)",
+                "Open \(.applicationName) Studio"
+            ],
+            shortTitle: "Open Studio",
+            systemImageName: "wand.and.sparkles"
         )
     }
 }

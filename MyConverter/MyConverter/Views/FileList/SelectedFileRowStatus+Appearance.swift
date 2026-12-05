@@ -32,7 +32,8 @@ private struct LiquidProgressBarBody: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let fillWidth = min(proxy.size.width, max(fraction > 0 ? 6 : 0, proxy.size.width * fraction))
+            let safeFraction = fraction.isFinite ? min(max(fraction, 0), 1) : 0
+            let fillWidth = min(proxy.size.width, max(safeFraction > 0 ? 6 : 0, proxy.size.width * safeFraction))
 
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
@@ -114,7 +115,8 @@ extension ContentViewModel.SelectedFileListState.RowStatus {
     }
 
     var progressPercentageText: String {
-        "\(max(0, min(Int((progressValue * 100).rounded()), 100)))%"
+        let safeProgress = progressValue.isFinite ? min(max(progressValue, 0), 1) : 0
+        return "\(max(0, min(Int((safeProgress * 100).rounded()), 100)))%"
     }
 
     var completedOutputURL: URL? {
@@ -163,7 +165,7 @@ extension ContentViewModel.SelectedFileListState.RowStatus {
         case .pending:
             String(localized: "Pending")
         case .converting(let progress):
-            String(localized: "Converting, \(max(0, min(Int((progress * 100).rounded()), 100)))%")
+            String(localized: "Converting, \(max(0, min(Int(((progress.isFinite ? min(max(progress, 0), 1) : 0) * 100).rounded()), 100)))%")
         case .completed:
             String(localized: "Completed")
         case .skipped:

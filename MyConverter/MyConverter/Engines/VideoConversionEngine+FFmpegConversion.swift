@@ -163,8 +163,17 @@ extension VideoConversionEngine {
             let needsHDRSDRIntermediate = sourceMetadata?.isHDR == true
                 && (outputSettings.containerFormat.usesGIFPalettePipeline
                     || (needsVideoDecode && !FFmpegVideoEncodingSupport.encoderSupportsHDRPreservation(firstVideoCodec)))
-            let needsAV1Intermediate = needsVideoDecode
-                && sourceMetadata?.videoCodec?.lowercased() == "av1"
+            var sourceIsAV1 = sourceMetadata?.videoCodec?.lowercased() == "av1"
+            if !sourceIsAV1 && sourceMetadata?.videoCodec == nil {
+                let probeAsset = AVURLAsset(url: stagedInputURL)
+                if let videoTrack = try? await probeAsset.loadTracks(withMediaType: .video).first,
+                   let descs = try? await videoTrack.load(.formatDescriptions),
+                   let firstDesc = descs.first,
+                   CMFormatDescriptionGetMediaSubType(firstDesc) == kCMVideoCodecType_AV1 {
+                    sourceIsAV1 = true
+                }
+            }
+            let needsAV1Intermediate = needsVideoDecode && sourceIsAV1
 
             func mergeVideoIntermediateMetadata(
                 _ videoMeta: FFmpegSourceStreamMetadata?,
@@ -177,6 +186,7 @@ extension VideoConversionEngine {
                     audioCodec: original.audioCodec,
                     audioCodecs: original.audioCodecs,
                     audioSampleFormat: original.audioSampleFormat,
+                    audioSampleRateHz: original.audioSampleRateHz,
                     audioChannelCount: original.audioChannelCount,
                     audioBitRateKbps: original.audioBitRateKbps,
                     pixelFormat: videoMeta.pixelFormat,
@@ -188,7 +198,8 @@ extension VideoConversionEngine {
                     height: videoMeta.height ?? original.height,
                     frameRate: videoMeta.frameRate ?? original.frameRate,
                     videoBitRateKbps: original.videoBitRateKbps,
-                    rotationDegrees: videoMeta.rotationDegrees
+                    rotationDegrees: videoMeta.rotationDegrees,
+                    durationSeconds: videoMeta.durationSeconds ?? original.durationSeconds
                 )
             }
 
@@ -220,7 +231,7 @@ extension VideoConversionEngine {
                     inputURL: avFoundationInputURL,
                     outputSettings: outputSettings,
                     matchesFinalOutputSettings: canStreamCopyHDRIntermediate,
-                    inputDurationSeconds: inputDurationSeconds,
+                    inputDurationSeconds: inputDurationSeconds ?? sourceMetadata?.durationSeconds,
                     onProgress: { progress in
                         await onProgress(progress * stageWeight)
                     }
@@ -274,7 +285,7 @@ extension VideoConversionEngine {
                     outputSettings: outputSettings,
                     targetVideoCodec: resolvedAV1IntermediateTarget.codec,
                     matchesFinalOutputSettings: resolvedAV1IntermediateTarget.canStreamCopy,
-                    inputDurationSeconds: inputDurationSeconds,
+                    inputDurationSeconds: inputDurationSeconds ?? sourceMetadata?.durationSeconds,
                     onProgress: { progress in
                         await onProgress(progress * stageWeight)
                     }
@@ -355,7 +366,7 @@ extension VideoConversionEngine {
                         availableMuxers: introspection.muxers,
                         sourceMetadata: effectiveSourceMetadata,
                         secondaryAudioInputURL: secondaryAudioInputURL,
-                        inputDurationSeconds: inputDurationSeconds,
+                        inputDurationSeconds: inputDurationSeconds ?? effectiveSourceMetadata?.durationSeconds ?? sourceMetadata?.durationSeconds,
                         onProgress: { progress in
                             if intermediateWeight > 0 {
                                 await onProgress(intermediateWeight + (progress * (1.0 - intermediateWeight)))
@@ -393,13 +404,10 @@ extension VideoConversionEngine {
                     && outputSettings.audioChannels == nil
                     && outputSettings.sampleRate == nil
                     && outputSettings.audioBitRateKbps == nil)
-            let needsSourceMetadata = allowsAutoAudioStreamCopy
-                || outputSettings.audioCodecCandidates.isEmpty
-                || outputSettings.audioCodecCandidates.allSatisfy { $0.lowercased().hasPrefix("pcm_") }
-                || (outputSettings.audioBitRateKbps == nil && outputSettings.audioChannels == nil)
-            let sourceMetadata: FFmpegSourceStreamMetadata? = needsSourceMetadata
-                ? await probeSourceStreamMetadata(runtime: runtime, inputURL: stagedInputURL)
-                : nil
+            let sourceMetadata = await probeSourceStreamMetadata(
+                runtime: runtime,
+                inputURL: stagedInputURL
+            )
 
             let prefersLosslessAudio = outputSettings.audioBitRateKbps == nil
                 && FFmpegAudioEncodingSupport.isLosslessAudioCodec(sourceMetadata?.audioCodec)
@@ -453,9 +461,10 @@ extension VideoConversionEngine {
                         availableMuxers: introspection.muxers,
                         sourceChannelCount: sourceMetadata?.audioChannelCount,
                         sourceSampleFormat: sourceMetadata?.audioSampleFormat,
+                        sourceSampleRate: sourceMetadata?.audioSampleRateHz,
                         sourceAudioBitRateKbps: sourceMetadata?.audioBitRateKbps,
                         sourceAudioCodec: sourceMetadata?.audioCodec,
-                        inputDurationSeconds: inputDurationSeconds,
+                        inputDurationSeconds: inputDurationSeconds ?? sourceMetadata?.durationSeconds,
                         onProgress: onProgress
                     )
                 },

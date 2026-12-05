@@ -127,31 +127,35 @@ nonisolated enum HardwareCapabilitySupport {
         let cores = max(1, processorCount)
         switch workload {
         case .hardwareEncoded:
-            guard isAppleSilicon else { return 1 }
-            if mediaEngineCount >= 4 {
-                return min(mediaEngineCount + 1, 5)
+            guard isAppleSilicon else {
+                // On 8+ core Intel Macs, pipeline 2 sessions to overlap CPU decode/audio/I/O with hardware encode.
+                return cores >= 8 ? 2 : 1
             }
+            // Pipeline 2 concurrent sessions per Media Engine to overlap decode, encode, audio, and disk I/O.
+            let engineTarget = mediaEngineCount * 2
             let target: Int
-            if cores >= 10 {
-                target = max(mediaEngineCount, 3)
+            if cores >= 16 {
+                target = max(engineTarget, 4)
+            } else if cores >= 10 {
+                target = max(engineTarget, 3)
             } else if cores >= 8 {
-                target = max(mediaEngineCount, 2)
+                target = max(engineTarget, 2)
             } else {
                 target = mediaEngineCount
             }
-            return min(max(1, target), 5)
+            return min(max(1, target), 8)
         case .multiThreadedCPU:
             if cores < 4 {
                 return 1
             }
-            return min(max(2, cores / 3), 6)
+            return min(max(2, cores / 2), 8)
         case .lowThreadCPU:
             if cores < 4 {
                 return 1
             }
-            return min(max(2, cores / 2), 8)
+            return min(max(2, cores), 12)
         case .gifPalette:
-            return min(max(2, (cores * 2) / 3), 10)
+            return min(max(2, cores), 12)
         }
     }
 
@@ -178,11 +182,11 @@ nonisolated enum HardwareCapabilitySupport {
     ) -> Int {
         let cores = max(1, processorCount)
         if isMacOS {
-            return min(max(2, cores), 16)
+            return min(max(2, cores), 32)
         }
         if supportsParallelNativeAudio {
-            // Native CoreAudio streams use only a few MB each; saturate all iPhone cores and up to 8 iPad cores.
-            return min(max(2, cores), 8)
+            // Native CoreAudio streams use only a few MB each; saturate all iPhone/iPad cores.
+            return min(max(2, cores), 10)
         }
         return 1
     }
@@ -195,22 +199,22 @@ nonisolated enum HardwareCapabilitySupport {
     ) -> Int {
         let cores = max(1, processorCount)
         if isMacOS {
-            return min(max(2, cores), 16)
+            return min(max(2, cores), 32)
         }
         if usesAnimatedFFmpeg {
             return 1
         }
         let gigabyte: UInt64 = 1024 * 1024 * 1024
         if physicalMemoryBytes >= 12 * gigabyte {
-            // High-RAM iPad Pro (16GB, 8-10 cores): up to 8 parallel workers with comfortable Jetsam headroom.
-            return min(max(4, cores - 2), 8)
+            // High-RAM iPad Pro (16GB, 8-10 cores): saturate all cores for static ImageIO/vImage batches.
+            return min(max(4, cores), 10)
         }
         if physicalMemoryBytes >= 8 * gigabyte {
-            // 8GB iPhone Pro (6 cores -> 4) and 8GB M-series iPad Air/Pro (8-10 cores -> 5-6).
-            return min(max(4, (cores * 2) / 3), 6)
+            // 8GB iPhone Pro and M-series iPad Air/Pro: saturate up to 8 cores.
+            return min(max(4, cores), 8)
         }
         if physicalMemoryBytes >= 6 * gigabyte {
-            return min(max(2, cores / 2), 4)
+            return min(max(3, (cores * 2) / 3), 5)
         }
         return 2
     }

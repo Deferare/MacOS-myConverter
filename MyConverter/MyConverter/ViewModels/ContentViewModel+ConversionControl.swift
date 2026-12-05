@@ -40,6 +40,50 @@ extension ContentViewModel.MediaKind {
         }
     }
 
+    #if os(iOS)
+    func startIOSConversionWithPreflight(in viewModel: ContentViewModel) {
+        guard !isConversionBusy(in: viewModel), !isCheckingPreflight(in: viewModel) else { return }
+        let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
+        let selectedEncoder = viewModel.videoOptionsState.selectedVideoEncoder
+        guard self == .video,
+              !selectedFormat.usesGIFPalettePipeline,
+              viewModel.videoOptionsState.selectedResolution == .original,
+              let outputSettings = try? viewModel.buildVideoOutputSettings() else {
+            viewModel.videoBatchExceeds4KOnOriginal = false
+            startConversion(in: viewModel)
+            return
+        }
+
+        let urls = mediaStateSnapshot(in: viewModel).selectedSourceURLs
+        let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
+        runPreflightCheck(in: viewModel) {
+            let (hasOversizedVideo, requires4KDownscale) = await detachedTaskValue(priority: .userInitiated) {
+                await VideoConversionEngine.inspectIOSOversizedVideoPreflight(
+                    urls: urls,
+                    outputSettings: outputSettings
+                )
+            }
+            guard !Task.isCancelled else { return }
+            let currentSourceIDs = self.mediaStateSnapshot(in: viewModel).selectedSourceURLs
+                .map(viewModel.sourceIdentifier(for:))
+            guard currentSourceIDs == expectedSourceIDs,
+                  !currentSourceIDs.isEmpty,
+                  viewModel.videoOptionsState.selectedResolution == .original,
+                  viewModel.videoOptionsState.selectedOutputFormat == selectedFormat,
+                  viewModel.videoOptionsState.selectedVideoEncoder == selectedEncoder else {
+                return
+            }
+            if requires4KDownscale {
+                viewModel.videoBatchExceeds4KOnOriginal = false
+                viewModel.enqueueAlert(.ios4KDownscalePrompt())
+            } else {
+                viewModel.videoBatchExceeds4KOnOriginal = hasOversizedVideo
+                self.startConversion(in: viewModel)
+            }
+        }
+    }
+    #endif
+
     func cancelConversion(in viewModel: ContentViewModel) {
         cancelPreflightCheck(in: viewModel)
         cancelConversionTask(in: viewModel)
@@ -140,9 +184,10 @@ extension ContentViewModel.MediaKind {
 
         #if os(iOS)
         let percent = Int((min(max(aggregatedProgress, 0), 1) * 100).rounded())
+        let displayIndex = min(max(currentBatchIndex(in: viewModel), 1), totalCount)
         let subtitle = totalCount > 1
-            ? String(localized: "File \(min(max(index + 1, 1), totalCount))/\(totalCount) · \(percent)%")
-            : String(localized: "\(percent)%")
+            ? String(localized: "File \(displayIndex)/\(totalCount) · \(percent)%")
+            : "\(percent)%"
         if let session = viewModel.taskState.activeBackgroundSessionsByKind[self] {
             session.updateProgress(aggregatedProgress, subtitle: subtitle)
         } else {
@@ -175,6 +220,11 @@ extension ContentViewModel.MediaKind {
            viewModel.videoBatchExceeds4KOnOriginal,
            viewModel.videoOptionsState.selectedResolution == .original,
            Self.shouldOfferIOS4KDownscalePrompt(for: error) {
+            let nsError = error as NSError
+            let debugSummary = (error as? ConversionError)?.debugInfo ?? nsError.localizedDescription
+            ContentViewModel.logger.error(
+                "iOS >4K conversion failed [\(nsError.domain, privacy: .public):\(nsError.code)]: \(debugSummary, privacy: .public)"
+            )
             viewModel.videoBatchExceeds4KOnOriginal = false
             setConversionErrorMessage(nil, in: viewModel)
             viewModel.enqueueAlert(.ios4KDownscalePrompt())
@@ -200,10 +250,53 @@ extension ContentViewModel.MediaKind {
     private static func shouldOfferIOS4KDownscalePrompt(for error: Error) -> Bool {
         if error is CancellationError { return false }
         if error is CloudAndStoragePreflight.CloudDownloadError { return false }
+        if error is OutputPathUtilities.SaveOutputError { return false }
         if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error) { return false }
         if let conversionError = error as? ConversionError {
             switch conversionError {
-            case .exportFailed, .ffmpegFailed:
+            case let .exportFailed(underlying, _):
+                if let underlying {
+                    if OutputPathUtilities.isNonRetryableStorageOrPermissionError(underlying) {
+                        return false
+                    }
+                    let nsError = underlying as NSError
+                    if nsError.domain == AVFoundationErrorDomain {
+                        let nonResolutionCodes: Set<Int> = [
+                            AVError.Code.contentIsProtected.rawValue,
+                            AVError.Code.contentIsNotAuthorized.rawValue,
+                            AVError.Code.applicationIsNotAuthorized.rawValue,
+                            AVError.Code.fileFormatNotRecognized.rawValue,
+                            AVError.Code.fileFailedToParse.rawValue,
+                            AVError.Code.formatUnsupported.rawValue,
+                            AVError.Code.decoderNotFound.rawValue
+                        ]
+                        if nonResolutionCodes.contains(nsError.code) {
+                            return false
+                        }
+                    }
+                }
+                return true
+            case let .ffmpegFailed(_, detail):
+                if FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: detail) {
+                    return false
+                }
+                let lower = detail.lowercased()
+                if lower.contains("no space left")
+                    || lower.contains("out of space")
+                    || lower.contains("enospc")
+                    || lower.contains("operation not permitted")
+                    || lower.contains("permission denied")
+                    || lower.contains("input/output error")
+                    || lower.contains("device not configured")
+                    || lower.contains("no such device")
+                    || lower.contains("hardware accelerated av1 decoding")
+                    || lower.contains("unknown encoder")
+                    || lower.contains("encoder not found")
+                    || lower.contains("moov atom not found")
+                    || lower.contains("invalid data found")
+                    || lower.contains("could not find codec parameters") {
+                    return false
+                }
                 return true
             case .unsupportedSource, .drmProtected, .unreadableAsset,
                  .noTracksFound, .noVideoTrackFound, .invalidCustomVideoBitRate,

@@ -41,12 +41,18 @@ extension FFmpegArgumentBuilder {
         hardwareDecodeMode: FFmpegVideoEncodingSupport.VideoToolboxHardwareDecodeMode? = nil
     ) -> [String] {
         if settings.containerFormat.usesGIFPalettePipeline {
+            let useGIFHardwareDecode = hardwareDecodeMode != .disabled
+                && sourceMetadata?.hasAlpha != true
+                && FFmpegVideoEncodingSupport.supportsVideoToolboxHardwareDecode(
+                    sourceVideoCodec: sourceMetadata?.videoCodec
+                )
             return makeGIFArguments(
                 inputURL: inputURL,
                 outputURL: outputURL,
                 settings: settings,
                 sourceMetadata: sourceMetadata,
-                toneMapHDRToSDR: toneMapMode == .softwareZScale
+                toneMapHDRToSDR: toneMapMode != .none,
+                useHardwareDecode: useGIFHardwareDecode
             )
         }
 
@@ -111,6 +117,7 @@ extension FFmpegArgumentBuilder {
             "-progress", "pipe:1",
             "-nostats"
         ]
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         switch resolvedHardwareDecodeMode {
         case .zeroCopy:
@@ -200,6 +207,7 @@ extension FFmpegArgumentBuilder {
                 audioCodec: audioCodec,
                 sourceChannelCount: sourceMetadata?.audioChannelCount,
                 sourceSampleFormat: sourceMetadata?.audioSampleFormat,
+                sourceSampleRate: sourceMetadata?.audioSampleRateHz,
                 sourceAudioBitRateKbps: sourceMetadata?.audioBitRateKbps,
                 sourceAudioCodec: sourceMetadata?.audioCodec
             )
@@ -396,7 +404,9 @@ extension FFmpegArgumentBuilder {
             args.append(
                 contentsOf: FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                     forVideoCodec: videoCodec,
-                    preserveTenBitHDR: preservesTenBit
+                    preserveTenBitHDR: preservesTenBit,
+                    targetResolution: settings.resolution,
+                    sourceMetadata: sourceMetadata
                 )
             )
         } else {
@@ -440,6 +450,7 @@ extension FFmpegArgumentBuilder {
         audioCodec: String?,
         sourceChannelCount: Int?,
         sourceSampleFormat: String?,
+        sourceSampleRate: Int?,
         sourceAudioBitRateKbps: Double?,
         sourceAudioCodec: String?
     ) {
@@ -456,6 +467,7 @@ extension FFmpegArgumentBuilder {
             audioBitRateKbps: settings.audioBitRateKbps,
             sourceChannelCount: sourceChannelCount,
             sourceSampleFormat: sourceSampleFormat,
+            sourceSampleRate: sourceSampleRate,
             sourceAudioBitRateKbps: sourceAudioBitRateKbps,
             sourceAudioCodec: sourceAudioCodec
         )
@@ -477,7 +489,17 @@ extension FFmpegArgumentBuilder {
         let paletteFilter = baseFilter.map { "\($0),palettegen=stats_mode=diff" }
             ?? "palettegen=stats_mode=diff"
 
-        var args = makeBaseArguments(inputURL: inputURL, useHardwareDecode: useHardwareDecode)
+        var args = [
+            "-y",
+            "-progress", "pipe:1",
+            "-nostats"
+        ]
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        if useHardwareDecode {
+            args.append(contentsOf: ["-hwaccel", "videotoolbox"])
+        }
+        args.append(contentsOf: ["-i", inputURL.path(percentEncoded: false)])
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         args.append(contentsOf: [
             "-map", "0:V:0",
@@ -510,8 +532,18 @@ extension FFmpegArgumentBuilder {
             "[0:V:0]\($0)[v];[v][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
         } ?? "[0:V:0][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 
-        var args = makeBaseArguments(inputURL: inputURL, useHardwareDecode: useHardwareDecode)
+        var args = [
+            "-y",
+            "-progress", "pipe:1",
+            "-nostats"
+        ]
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        if useHardwareDecode {
+            args.append(contentsOf: ["-hwaccel", "videotoolbox"])
+        }
         args.append(contentsOf: [
+            "-i", inputURL.path(percentEncoded: false),
             "-i", paletteURL.path(percentEncoded: false)
         ])
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
@@ -575,7 +607,17 @@ extension FFmpegArgumentBuilder {
         ) ?? "null"
         let complexFilter = "[0:V:0]\(baseFilter),split[v0][v1];[v0]palettegen=stats_mode=diff[p];[v1][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 
-        var args = makeBaseArguments(inputURL: inputURL, useHardwareDecode: useHardwareDecode)
+        var args = [
+            "-y",
+            "-progress", "pipe:1",
+            "-nostats"
+        ]
+        args.append(contentsOf: FFmpegExecutionBudget.filterThreadArguments)
+        args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
+        if useHardwareDecode {
+            args.append(contentsOf: ["-hwaccel", "videotoolbox"])
+        }
+        args.append(contentsOf: ["-i", inputURL.path(percentEncoded: false)])
         args.append(contentsOf: FFmpegExecutionBudget.threadArguments)
         args.append(contentsOf: [
             "-an",

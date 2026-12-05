@@ -2,9 +2,12 @@ import Foundation
 import Synchronization
 
 extension VideoConversionEngine {
-    nonisolated private static let sourceMetadataCache = Mutex(
-        BoundedKeyedCache<FFmpegSourceStreamMetadata>(maxEntries: 256)
-    )
+    private struct SourceMetadataCacheState: Sendable {
+        var cache = BoundedKeyedCache<FFmpegSourceStreamMetadata>(maxEntries: 256)
+        var inFlight: [String: InFlightContinuation<FFmpegSourceStreamMetadata?>] = [:]
+    }
+
+    nonisolated private static let sourceMetadataCache = Mutex(SourceMetadataCacheState())
 
     nonisolated static func probeSourceStreamMetadata(
         runtime: any FFmpegRuntime,
@@ -15,22 +18,33 @@ extension VideoConversionEngine {
             OutputPathUtilities.fileFingerprint(for: inputURL)
         }
         let cacheKey = "\(runtime.cacheIdentity)\u{1F}\(fingerprint)"
-        if let cached = sourceMetadataCache.withLock({ $0[cacheKey] }) {
-            return cached
-        }
-
-        guard let result = try? await runtime.runCommand(
-            arguments: ["-hide_banner", "-i", inputURL.path(percentEncoded: false)],
-            outputLineHandler: nil
-        ) else {
-            return nil
-        }
-        let parsed = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: result.output)
-        if parsed.videoCodec == nil && parsed.audioCodec == nil {
-            return nil
-        }
-        sourceMetadataCache.withLock { $0[cacheKey] = parsed }
-        return parsed
+        return await InFlightOperationSupport.loadCachedAsyncValue(
+            using: sourceMetadataCache,
+            cachedValue: { state in
+                state.cache[cacheKey].map(Optional.some)
+            },
+            existingInFlight: { $0.inFlight[cacheKey] },
+            storeInFlight: { $0.inFlight[cacheKey] = $1 },
+            build: {
+                guard let result = try? await runtime.runCommand(
+                    arguments: ["-hide_banner", "-loglevel", "info", "-i", inputURL.path(percentEncoded: false)],
+                    outputLineHandler: nil
+                ) else {
+                    return nil
+                }
+                let parsed = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: result.output)
+                if parsed.videoCodec == nil && parsed.audioCodec == nil {
+                    return nil
+                }
+                return parsed
+            },
+            shouldCache: { $0 != nil },
+            storeCachedValue: { state, value in
+                if let value {
+                    state.cache[cacheKey] = value
+                }
+            }
+        )
     }
 
     nonisolated static func runFFmpeg(
@@ -137,7 +151,9 @@ extension VideoConversionEngine {
         var result = attempt.result
 
         // MKV rejects copying MP4/MOV `mov_text` subtitles; handle subtitle fallback first so HW decode stays active.
-        if result.terminationStatus != 0 && resolvedMuxer == "matroska" {
+        if result.terminationStatus != 0
+            && resolvedMuxer == "matroska"
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
             let loweredOutput = result.output.lowercased()
             if loweredOutput.contains("subtitle") || loweredOutput.contains("mov_text") {
                 for fallbackSubtitleMode in [FFmpegArgumentBuilder.SubtitleHandlingMode.transcodeSRT, .strip] {
@@ -149,17 +165,32 @@ extension VideoConversionEngine {
                         hardwareDecodeMode: activeHardwareDecodeMode
                     )
                     result = attempt.result
-                    if result.terminationStatus == 0 {
+                    if result.terminationStatus == 0
+                        || FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
                         break
                     }
                 }
             }
         }
 
+        let failedInVideoToolboxToneMap: Bool = {
+            guard result.terminationStatus != 0,
+                  requiresToneMapFallbackCheck,
+                  activeToneMapMode == .videoToolbox else {
+                return false
+            }
+            let lowered = result.output.lowercased()
+            return lowered.contains("scale_vt")
+                || lowered.contains("hwdownload")
+                || lowered.contains("hwupload")
+        }()
+
         // If hardware VideoToolbox decoding fails on an unsupported profile/pixel format (e.g. 4:2:2/4:4:4/12-bit/AV1 on M1-M2),
         // retry cleanly with software decoding before falling back on tone mapping or codecs.
+        // Skip this retry when `scale_vt` itself failed so `softwareZScale` keeps hardware decoding active.
         if result.terminationStatus != 0
             && attempt.usedHardwareDecode
+            && !failedInVideoToolboxToneMap
             && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
             try? OutputPathUtilities.removeFileIfExists(at: outputURL)
             activeHardwareDecodeMode = .disabled
@@ -171,7 +202,9 @@ extension VideoConversionEngine {
             result = attempt.result
         }
 
-        if result.terminationStatus != 0 && requiresToneMapFallbackCheck {
+        if result.terminationStatus != 0
+            && requiresToneMapFallbackCheck
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
             // Try software zscale + Hable tone mapping before falling back to untonemapped output.
             for fallbackMode in [FFmpegArgumentBuilder.HDRToSDRToneMapMode.softwareZScale, .none] {
                 try? OutputPathUtilities.removeFileIfExists(at: outputURL)
@@ -182,22 +215,41 @@ extension VideoConversionEngine {
                     hardwareDecodeMode: activeHardwareDecodeMode
                 )
                 result = attempt.result
-                if result.terminationStatus == 0 {
+                if result.terminationStatus == 0
+                    || FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
                     break
                 }
             }
         }
 
+        let videoCodecLabel = videoCodec ?? "auto"
+        let audioCodecLabel = audioCodec ?? "auto"
         guard result.terminationStatus == 0 else {
-            let videoCodecLabel = videoCodec ?? "auto"
-            let audioCodecLabel = audioCodec ?? "auto"
             throw ConversionError.ffmpegFailed(
                 result.terminationStatus,
                 "[v:\(videoCodecLabel) a:\(audioCodecLabel)] \(result.output)"
             )
         }
+        try verifyNonEmptyFFmpegOutput(at: outputURL, contextLabel: "v:\(videoCodecLabel) a:\(audioCodecLabel)")
 
         await onProgress(1)
+    }
+
+    nonisolated private static func verifyNonEmptyFFmpegOutput(
+        at outputURL: URL,
+        contextLabel: String
+    ) throws {
+        let path = outputURL.path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: path),
+              let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+              fileSize > 0 else {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            throw ConversionError.ffmpegFailed(
+                -1,
+                "[\(contextLabel)] FFmpeg produced an empty output file."
+            )
+        }
     }
 
     nonisolated private static func attemptSinglePassGIF(
@@ -263,6 +315,7 @@ extension VideoConversionEngine {
             }
             return false
         }
+        try verifyNonEmptyFFmpegOutput(at: outputURL, contextLabel: "gif-1pass")
         await onProgress(1)
         return true
     }
@@ -340,7 +393,9 @@ extension VideoConversionEngine {
             }
         }
 
-        if paletteResult.terminationStatus != 0 && useHDRToneMap {
+        if paletteResult.terminationStatus != 0
+            && useHDRToneMap
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: paletteResult.output) {
             try? OutputPathUtilities.removeFileIfExists(at: paletteURL)
             useHDRToneMap = false
             let fallbackPaletteArgs = FFmpegArgumentBuilder.makeGIFPaletteGenerationArguments(
@@ -377,7 +432,7 @@ extension VideoConversionEngine {
             toneMapHDRToSDR: useHDRToneMap,
             useHardwareDecode: useHardwareDecode
         )
-        let encodeResult = try await runFFmpegCommandWithProgress(
+        var encodeResult = try await runFFmpegCommandWithProgress(
             runtime: runtime,
             arguments: encodeArgs,
             inputDurationSeconds: inputDurationSeconds,
@@ -386,12 +441,36 @@ extension VideoConversionEngine {
             await onProgress(0.5 + (progress * 0.5))
         }
 
+        if encodeResult.terminationStatus != 0
+            && useHardwareDecode
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: encodeResult.output) {
+            try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+            let swDecodeEncodeArgs = FFmpegArgumentBuilder.makeGIFPaletteUseArguments(
+                inputURL: inputURL,
+                paletteURL: paletteURL,
+                outputURL: outputURL,
+                settings: outputSettings,
+                sourceMetadata: sourceMetadata,
+                toneMapHDRToSDR: useHDRToneMap,
+                useHardwareDecode: false
+            )
+            encodeResult = try await runFFmpegCommandWithProgress(
+                runtime: runtime,
+                arguments: swDecodeEncodeArgs,
+                inputDurationSeconds: inputDurationSeconds,
+                playbackSpeedMultiplier: playbackSpeed
+            ) { progress in
+                await onProgress(0.5 + (progress * 0.5))
+            }
+        }
+
         guard encodeResult.terminationStatus == 0 else {
             throw ConversionError.ffmpegFailed(
                 encodeResult.terminationStatus,
                 "[v:\(videoCodecLabel) a:\(audioCodecLabel) gif-pass2] \(encodeResult.output)"
             )
         }
+        try verifyNonEmptyFFmpegOutput(at: outputURL, contextLabel: "v:\(videoCodecLabel) a:\(audioCodecLabel) gif-pass2")
 
         await onProgress(1)
     }
@@ -405,6 +484,7 @@ extension VideoConversionEngine {
         availableMuxers: Set<String>? = nil,
         sourceChannelCount: Int? = nil,
         sourceSampleFormat: String? = nil,
+        sourceSampleRate: Int? = nil,
         sourceAudioBitRateKbps: Double? = nil,
         sourceAudioCodec: String? = nil,
         inputDurationSeconds: Double?,
@@ -423,6 +503,7 @@ extension VideoConversionEngine {
             includeAttachedPicture: attemptsAttachedPicture,
             sourceChannelCount: sourceChannelCount,
             sourceSampleFormat: sourceSampleFormat,
+            sourceSampleRate: sourceSampleRate,
             sourceAudioBitRateKbps: sourceAudioBitRateKbps,
             sourceAudioCodec: sourceAudioCodec
         )
@@ -434,7 +515,9 @@ extension VideoConversionEngine {
             onProgress: onProgress
         )
 
-        if result.terminationStatus != 0 && attemptsAttachedPicture {
+        if result.terminationStatus != 0
+            && attemptsAttachedPicture
+            && !FFmpegAttemptErrorClassifier.shouldAbortCodecFallbackRetries(errorDescription: result.output) {
             // Retry without attached picture copy if source artwork uses an incompatible image codec.
             try? OutputPathUtilities.removeFileIfExists(at: outputURL)
             let fallbackArgs = FFmpegArgumentBuilder.makeAudioArguments(
@@ -446,6 +529,7 @@ extension VideoConversionEngine {
                 includeAttachedPicture: false,
                 sourceChannelCount: sourceChannelCount,
                 sourceSampleFormat: sourceSampleFormat,
+                sourceSampleRate: sourceSampleRate,
                 sourceAudioBitRateKbps: sourceAudioBitRateKbps,
                 sourceAudioCodec: sourceAudioCodec
             )
@@ -457,13 +541,14 @@ extension VideoConversionEngine {
             )
         }
 
+        let audioCodecLabel = audioCodec ?? "auto"
         guard result.terminationStatus == 0 else {
-            let audioCodecLabel = audioCodec ?? "auto"
             throw ConversionError.ffmpegFailed(
                 result.terminationStatus,
                 "[a:\(audioCodecLabel)] \(result.output)"
             )
         }
+        try verifyNonEmptyFFmpegOutput(at: outputURL, contextLabel: "a:\(audioCodecLabel)")
 
         await onProgress(1)
     }

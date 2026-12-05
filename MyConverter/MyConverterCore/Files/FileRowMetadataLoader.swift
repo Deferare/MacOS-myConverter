@@ -95,7 +95,12 @@ nonisolated enum FileRowMetadataLoader {
         }
     }
 
-    private static let cache = Mutex(BoundedKeyedCache<SourceMetadata>(maxEntries: 512))
+    private struct CacheState: Sendable {
+        var cache = BoundedKeyedCache<SourceMetadata>(maxEntries: 512)
+        var inFlight: [String: InFlightContinuation<SourceMetadata>] = [:]
+    }
+
+    private static let cacheState = Mutex(CacheState())
 
     static func fileSizeBytes(for url: URL) -> Int64? {
         SecurityScopedResourceAccess.withAccess(to: url) {
@@ -118,20 +123,34 @@ nonisolated enum FileRowMetadataLoader {
         fileSizeBytes(for: url)
     }
 
+    @concurrent
     static func loadSourceMetadata(for url: URL) async -> SourceMetadata {
         let cacheKey = SecurityScopedResourceAccess.withAccess(to: url) {
             OutputPathUtilities.fileFingerprint(for: url)
         }
-        if let cached = cache.withLock({ $0[cacheKey] }) {
-            return cached
-        }
-
-        let metadata = await Task.detached(priority: .utility) {
-            await extractMetadata(for: url)
-        }.value
-
-        cache.withLock { $0[cacheKey] = metadata }
-        return metadata
+        return await InFlightOperationSupport.loadCachedAsyncValue(
+            using: cacheState,
+            cachedValue: { $0.cache[cacheKey] },
+            existingInFlight: { $0.inFlight[cacheKey] },
+            storeInFlight: { $0.inFlight[cacheKey] = $1 },
+            build: {
+                let task = Task.detached(priority: .userInitiated) {
+                    await extractMetadata(for: url)
+                }
+                return await withTaskCancellationHandler {
+                    await task.value
+                } onCancel: {
+                    task.cancel()
+                }
+            },
+            shouldCache: {
+                $0.pixelWidth != nil
+                    || $0.durationSeconds != nil
+                    || $0.videoCodec != nil
+                    || $0.audioCodec != nil
+            },
+            storeCachedValue: { $0.cache[cacheKey] = $1 }
+        )
     }
 
     private static func extractMetadata(for url: URL) async -> SourceMetadata {
@@ -186,15 +205,26 @@ nonisolated enum FileRowMetadataLoader {
         var audioIsFloatPCM: Bool?
         var attachedPictureBytes: Int64?
 
-        if let duration = try? await asset.load(.duration) {
+        let loadedTracks: [AVAssetTrack]?
+        if let (duration, tracks) = try? await asset.load(.duration, .tracks) {
             let seconds = CMTimeGetSeconds(duration)
             if seconds.isFinite, seconds > 0 {
                 durationSeconds = seconds
             }
             durationText = FileRowMetadataFormatter.formatDuration(seconds)
+            loadedTracks = tracks
+        } else {
+            if let duration = try? await asset.load(.duration) {
+                let seconds = CMTimeGetSeconds(duration)
+                if seconds.isFinite, seconds > 0 {
+                    durationSeconds = seconds
+                }
+                durationText = FileRowMetadataFormatter.formatDuration(seconds)
+            }
+            loadedTracks = try? await asset.load(.tracks)
         }
 
-        let loadedVideoTracks = try? await asset.loadTracks(withMediaType: .video)
+        let loadedVideoTracks = loadedTracks?.filter { $0.mediaType == .video }
         if let videoTrack = loadedVideoTracks?.first,
            let (naturalSize, transform, fps, dataRate, formatDescriptions) = try? await videoTrack.load(
                .naturalSize,
@@ -204,12 +234,16 @@ nonisolated enum FileRowMetadataLoader {
                .formatDescriptions
            ) {
             let transformed = CGRect(origin: .zero, size: naturalSize).applying(transform)
-            let width = Int(abs(transformed.width).rounded())
-            let height = Int(abs(transformed.height).rounded())
-            if width > 0, height > 0 {
-                pixelWidth = width
-                pixelHeight = height
-                dimensionsText = FileRowMetadataFormatter.formatDimensions(width: width, height: height)
+            let rawW = abs(transformed.width)
+            let rawH = abs(transformed.height)
+            if rawW.isFinite, rawH.isFinite, rawW > 0, rawH > 0, rawW <= 65_536, rawH <= 65_536 {
+                let width = Int(rawW.rounded())
+                let height = Int(rawH.rounded())
+                if width > 0, height > 0 {
+                    pixelWidth = width
+                    pixelHeight = height
+                    dimensionsText = FileRowMetadataFormatter.formatDimensions(width: width, height: height)
+                }
             }
             if fps.isFinite, fps > 0 {
                 nominalFrameRate = Double(fps)
@@ -228,7 +262,7 @@ nonisolated enum FileRowMetadataLoader {
             }
         }
 
-        if let loadedAudioTracks = try? await asset.loadTracks(withMediaType: .audio) {
+        if let loadedAudioTracks = loadedTracks?.filter({ $0.mediaType == .audio }) {
             if durationSeconds != nil || !(loadedVideoTracks?.isEmpty ?? true) || !loadedAudioTracks.isEmpty {
                 hasAudioTrack = !loadedAudioTracks.isEmpty
                 audioTrackCount = loadedAudioTracks.count
@@ -254,7 +288,7 @@ nonisolated enum FileRowMetadataLoader {
                     }
                     if index == 0 {
                         audioCodec = codecName
-                        if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0 {
+                        if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0, asbd.mSampleRate <= 1_000_000 {
                             audioSampleRateHz = Int(asbd.mSampleRate.rounded())
                         }
                         if asbd.mChannelsPerFrame > 0 {
@@ -262,6 +296,17 @@ nonisolated enum FileRowMetadataLoader {
                         }
                         if asbd.mBitsPerChannel > 0 {
                             audioBitsPerChannel = Int(asbd.mBitsPerChannel)
+                        } else if asbd.mFormatID == kAudioFormatAppleLossless || asbd.mFormatID == kAudioFormatFLAC {
+                            switch asbd.mFormatFlags {
+                            case kAppleLosslessFormatFlag_16BitSourceData:
+                                audioBitsPerChannel = 16
+                            case kAppleLosslessFormatFlag_20BitSourceData, kAppleLosslessFormatFlag_24BitSourceData:
+                                audioBitsPerChannel = 24
+                            case kAppleLosslessFormatFlag_32BitSourceData:
+                                audioBitsPerChannel = 32
+                            default:
+                                break
+                            }
                         }
                         if asbd.mFormatID == kAudioFormatLinearPCM {
                             audioIsFloatPCM = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
@@ -275,11 +320,13 @@ nonisolated enum FileRowMetadataLoader {
         }
 
         // For audio-only assets, measure embedded artwork size so muxers that preserve or drop cover art reflect it accurately.
-        if (loadedVideoTracks?.isEmpty ?? true),
+        if !Task.isCancelled,
+           (loadedVideoTracks?.isEmpty ?? true),
            hasAudioTrack == true,
            let commonMetadata = try? await asset.load(.commonMetadata) {
             var artworkTotal: Int64 = 0
             for item in commonMetadata where item.commonKey == .commonKeyArtwork {
+                if Task.isCancelled { break }
                 if let data = try? await item.load(.dataValue), !data.isEmpty {
                     artworkTotal += Int64(data.count)
                 }
@@ -290,7 +337,7 @@ nonisolated enum FileRowMetadataLoader {
         }
 
         // Lightweight binary header fallback for containers AVFoundation cannot probe (MKV, WebM, OGG, Opus, FLAC).
-        if durationSeconds == nil || (videoCodec == nil && audioCodec == nil) {
+        if !Task.isCancelled, durationSeconds == nil || (videoCodec == nil && audioCodec == nil) {
             if let probed = LightweightContainerHeaderProbe.probe(url: url, fileSizeBytes: sizeBytes) {
                 if durationSeconds == nil, let secs = probed.durationSeconds, secs.isFinite, secs > 0 {
                     durationSeconds = secs
@@ -330,6 +377,15 @@ nonisolated enum FileRowMetadataLoader {
                 }
                 if audioCodecs == nil {
                     audioCodecs = probed.audioCodecs
+                }
+                if videoIsHDR == nil {
+                    videoIsHDR = probed.videoIsHDR
+                }
+                if videoIsTenBit == nil {
+                    videoIsTenBit = probed.videoIsTenBit
+                }
+                if videoHasAlpha == nil {
+                    videoHasAlpha = probed.videoHasAlpha
                 }
             }
         }
@@ -497,8 +553,8 @@ nonisolated enum FileRowMetadataLoader {
         let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options as CFDictionary) as? [CFString: Any],
-              let pixelWidth = properties[kCGImagePropertyPixelWidth] as? Int,
-              let pixelHeight = properties[kCGImagePropertyPixelHeight] as? Int,
+              let pixelWidth = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let pixelHeight = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
               pixelWidth > 0,
               pixelHeight > 0 else {
             return nil

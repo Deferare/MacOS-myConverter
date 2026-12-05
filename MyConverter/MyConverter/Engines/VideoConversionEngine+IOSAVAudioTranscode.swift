@@ -64,7 +64,12 @@ extension VideoConversionEngine {
         }
 
         let asset = AVURLAsset(url: inputURL)
-        guard let loadedSummary = try? await loadPlayableAssetSummary(asset) else {
+        let loadedSummary: (durationSeconds: Double?, tracks: [AVAssetTrack])
+        do {
+            loadedSummary = try await loadPlayableAssetSummary(asset)
+        } catch ConversionError.drmProtected {
+            throw ConversionError.drmProtected
+        } catch {
             return nil
         }
         guard let audioTrack = loadedSummary.tracks.first(where: { $0.mediaType == .audio }) else {
@@ -75,14 +80,19 @@ extension VideoConversionEngine {
         try Task.checkCancellation()
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
 
-        let formatDescriptions = (try? await audioTrack.load(.formatDescriptions)) ?? []
+        let loadedAudioProperties = try? await audioTrack.load(.formatDescriptions, .timeRange, .estimatedDataRate)
+        let formatDescriptions = loadedAudioProperties?.0 ?? []
+        let sourceEstimatedBitRateBps: Double? = loadedAudioProperties.flatMap { props in
+            let rate = Double(props.2)
+            return (rate.isFinite && rate > 0) ? rate : nil
+        }
         let usesPassthrough = canPassthroughIOSStandaloneAudio(
             outputSettings: outputSettings,
             outputFileType: outputFileType,
             sourceFormatDescriptions: formatDescriptions
         )
 
-        var sessionStartTime = (try? await audioTrack.load(.timeRange).start) ?? .zero
+        var sessionStartTime = loadedAudioProperties?.1.start ?? .zero
         if !sessionStartTime.isValid || sessionStartTime.isIndefinite || sessionStartTime < .zero {
             sessionStartTime = .zero
         }
@@ -117,7 +127,8 @@ extension VideoConversionEngine {
             guard let config = makeIOSStandaloneAudioWriterSettings(
                 outputSettings: outputSettings,
                 outputFileType: outputFileType,
-                sourceFormatDescriptions: formatDescriptions
+                sourceFormatDescriptions: formatDescriptions,
+                sourceEstimatedBitRateBps: sourceEstimatedBitRateBps
             ) else {
                 return nil
             }
@@ -166,6 +177,14 @@ extension VideoConversionEngine {
 
             progressContinuation.finish()
             await progressConsumer.value
+            let outputPath = outputURL.path(percentEncoded: false)
+            guard FileManager.default.fileExists(atPath: outputPath),
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: outputPath),
+                  let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+                  fileSize > 0 else {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                throw ConversionError.exportFailed(underlying: nil, preset: "AVAssetWriter(\(outputFileType.rawValue))")
+            }
             PerformanceSignpost.end("AudioEncode", token: token, message: "AVAssetWriter")
             await onProgress(1)
             return outputURL
@@ -248,7 +267,8 @@ extension VideoConversionEngine {
     nonisolated private static func makeIOSStandaloneAudioWriterSettings(
         outputSettings: AudioOutputSettings,
         outputFileType: AVFileType,
-        sourceFormatDescriptions: [CMFormatDescription]
+        sourceFormatDescriptions: [CMFormatDescription],
+        sourceEstimatedBitRateBps: Double? = nil
     ) -> (writerSettings: [String: Any], readerPCMSettings: [String: Any])? {
         var sourceSampleRate: Double = 48_000
         var sourceChannels: Int = 2
@@ -257,7 +277,9 @@ extension VideoConversionEngine {
         var sourceIsLossless = false
         if let desc = sourceFormatDescriptions.first,
            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
-            if asbd.mSampleRate > 0 { sourceSampleRate = asbd.mSampleRate }
+            if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0, asbd.mSampleRate <= 1_000_000 {
+                sourceSampleRate = asbd.mSampleRate
+            }
             if asbd.mChannelsPerFrame > 0 { sourceChannels = Int(asbd.mChannelsPerFrame) }
             sourceBitDepth = resolvedLosslessSourceBitDepth(from: asbd)
             sourceIsFloat = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
@@ -304,12 +326,19 @@ extension VideoConversionEngine {
 
         if outputFileType == .wav || outputFileType == .aiff || outputFileType == .caf {
             let isBigEndian = (outputFileType == .aiff)
-            let wantsFloat32 = !isBigEndian && (
-                candidates.contains(where: { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") })
-                    || (sourceIsFloat && sourceBitDepth >= 32)
-            )
+            let prefersExplicitFloat32 = candidates.first.map { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") } ?? false
+            let prefersExplicitSixteenBit = candidates.first.map { $0.hasPrefix("pcm_s16") } ?? false
+            let prefersExplicitTwentyFourBit = candidates.first.map { $0.hasPrefix("pcm_s24") } ?? false
+            let prefersExplicitThirtyTwoBit = candidates.first.map { $0.hasPrefix("pcm_s32") } ?? false
+            let wantsFloat32 = !isBigEndian && (prefersExplicitFloat32 || (candidates.isEmpty && sourceIsFloat && sourceBitDepth >= 32))
             let pcmBitDepth: Int
             if wantsFloat32 {
+                pcmBitDepth = 32
+            } else if prefersExplicitSixteenBit {
+                pcmBitDepth = 16
+            } else if prefersExplicitTwentyFourBit {
+                pcmBitDepth = 24
+            } else if prefersExplicitThirtyTwoBit && !isBigEndian {
                 pcmBitDepth = 32
             } else if sourceIsLossless && sourceBitDepth <= 16 {
                 pcmBitDepth = 16
@@ -357,12 +386,12 @@ extension VideoConversionEngine {
         let rawBitRateBps: Int
         if let explicitKbps = outputSettings.audioBitRateKbps, explicitKbps > 0 {
             rawBitRateBps = min(explicitKbps, 2_000) * 1000
-        } else if channels <= 1 {
-            rawBitRateBps = 192_000
-        } else if channels <= 2 {
-            rawBitRateBps = 320_000
         } else {
-            rawBitRateBps = 512_000
+            rawBitRateBps = recommendedIOSAutoAACBitRateBps(
+                channels: channels,
+                sourceIsLossless: sourceIsLossless,
+                sourceEstimatedBitRateBps: sourceEstimatedBitRateBps
+            )
         }
         let bitRateBps = clampedCoreAudioAACBitRateBps(
             requestedBps: rawBitRateBps,

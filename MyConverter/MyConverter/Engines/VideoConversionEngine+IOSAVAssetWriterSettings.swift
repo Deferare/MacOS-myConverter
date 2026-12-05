@@ -4,6 +4,7 @@ import AVFoundation
 import CoreMedia
 import CoreVideo
 import Foundation
+import Synchronization
 import VideoToolbox
 
 extension VideoConversionEngine {
@@ -21,7 +22,8 @@ extension VideoConversionEngine {
         sourceHeight: Int?,
         sourceFPS: Double?,
         sourceBitRateBps: Double?,
-        sourceCodecTier: FFmpegVideoEncodingSupport.SourceVideoCodecTier
+        sourceCodecTier: FFmpegVideoEncodingSupport.SourceVideoCodecTier,
+        lowMemoryProfile: Bool = false
     ) -> [String: Any] {
         var settings: [String: Any] = [
             AVVideoCodecKey: codecType,
@@ -36,13 +38,28 @@ extension VideoConversionEngine {
             || codecType == .proRes422Proxy
             || codecType == .proRes4444
         let isHEVCFamily = codecType == .hevc || codecType == .hevcWithAlpha
+        let exceeds4K = max(width, height) > 3840 || min(width, height) > 2160
 
         if !isProRes {
+            let clampedExpectedFPS = (effectiveFPS.isFinite && effectiveFPS > 0)
+                ? min(max(effectiveFPS, 1.0), 1_000.0)
+                : 30.0
             var compression: [String: Any] = [
-                AVVideoAllowFrameReorderingKey: true,
-                AVVideoExpectedSourceFrameRateKey: max(1, Int(effectiveFPS.rounded())),
-                kVTCompressionPropertyKey_MaximizePowerEfficiency as String: false
+                AVVideoAllowFrameReorderingKey: !lowMemoryProfile,
+                AVVideoExpectedSourceFrameRateKey: max(1, Int(clampedExpectedFPS.rounded()))
             ]
+            if lowMemoryProfile {
+                // Eliminate multi-frame reorder buffering inside mediaserverd while preserving
+                // full resolution, 10-bit HDR profile, and target bitrate.
+                compression[kVTCompressionPropertyKey_MaxFrameDelayCount as String] = 0
+            } else {
+                compression[kVTCompressionPropertyKey_MaximizePowerEfficiency as String] = false
+                if exceeds4K {
+                    // Keep B-frame reordering for full quality while capping lookahead frame pool
+                    // so 8K 10-bit surfaces do not exhaust mediaserverd memory.
+                    compression[kVTCompressionPropertyKey_MaxFrameDelayCount as String] = 2
+                }
+            }
             if let explicitKbps = outputSettings.videoBitRateKbps, explicitKbps > 0 {
                 let clampedKbps = min(explicitKbps, 2_000_000)
                 compression[AVVideoAverageBitRateKey] = clampedKbps * 1000
@@ -124,7 +141,7 @@ extension VideoConversionEngine {
         return (primaries, transfer, matrix)
     }
 
-    nonisolated private static func resolvedIOSWriterColorProperties(
+    nonisolated static func resolvedIOSWriterColorProperties(
         from sourceFormatDescriptions: [CMFormatDescription],
         preservesHDR: Bool,
         needsHDRToSDRToneMap: Bool
@@ -183,7 +200,8 @@ extension VideoConversionEngine {
     nonisolated static func makeIOSAudioWriterSettings(
         outputSettings: VideoOutputSettings,
         outputFileType: AVFileType,
-        sourceFormatDescriptions: [CMFormatDescription]
+        sourceFormatDescriptions: [CMFormatDescription],
+        sourceEstimatedBitRateBps: Double? = nil
     ) -> (writerSettings: [String: Any], readerPCMSettings: [String: Any]) {
         var sourceSampleRate: Double = 48_000
         var sourceChannels: Int = 2
@@ -192,7 +210,7 @@ extension VideoConversionEngine {
         var sourceIsLossless = false
         if let desc = sourceFormatDescriptions.first,
            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee {
-            if asbd.mSampleRate > 0 {
+            if asbd.mSampleRate.isFinite, asbd.mSampleRate > 0, asbd.mSampleRate <= 1_000_000 {
                 sourceSampleRate = asbd.mSampleRate
             }
             if asbd.mChannelsPerFrame > 0 {
@@ -244,8 +262,8 @@ extension VideoConversionEngine {
         }
 
         if outputFileType == .mov, candidates.contains(where: { $0.hasPrefix("pcm_") }) {
-            let wantsFloat32 = candidates.contains(where: { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") })
-                || (sourceIsFloat && sourceBitDepth >= 32)
+            let prefersExplicitFloat32 = candidates.first.map { $0.hasPrefix("pcm_f32") || $0.hasPrefix("pcm_f64") } ?? false
+            let wantsFloat32 = prefersExplicitFloat32 || (sourceIsFloat && sourceBitDepth >= 32)
             let pcmBitDepth = wantsFloat32 ? 32 : (sourceBitDepth > 16 ? 24 : 16)
             let channelLayoutData = makeAudioChannelLayoutData(
                 channelCount: channels,
@@ -282,12 +300,12 @@ extension VideoConversionEngine {
         let rawBitRateBps: Int
         if let explicitKbps = outputSettings.audioBitRateKbps, explicitKbps > 0 {
             rawBitRateBps = min(explicitKbps, 2_000) * 1000
-        } else if channels <= 1 {
-            rawBitRateBps = 192_000
-        } else if channels <= 2 {
-            rawBitRateBps = 320_000
         } else {
-            rawBitRateBps = 512_000
+            rawBitRateBps = recommendedIOSAutoAACBitRateBps(
+                channels: channels,
+                sourceIsLossless: sourceIsLossless,
+                sourceEstimatedBitRateBps: sourceEstimatedBitRateBps
+            )
         }
         let bitRateBps = clampedCoreAudioAACBitRateBps(
             requestedBps: rawBitRateBps,
@@ -322,6 +340,44 @@ extension VideoConversionEngine {
             readerPCMSettings[AVChannelLayoutKey] = channelLayoutData
         }
         return (writerSettings, readerPCMSettings)
+    }
+
+    nonisolated static func recommendedIOSAutoAACBitRateBps(
+        channels: Int,
+        sourceIsLossless: Bool,
+        sourceEstimatedBitRateBps: Double?
+    ) -> Int {
+        let defaultBps: Int
+        if channels <= 1 {
+            defaultBps = 192_000
+        } else if channels <= 2 {
+            defaultBps = 320_000
+        } else {
+            defaultBps = 512_000
+        }
+        guard !sourceIsLossless,
+              let sourceEstimatedBitRateBps,
+              sourceEstimatedBitRateBps.isFinite,
+              sourceEstimatedBitRateBps > 0 else {
+            return defaultBps
+        }
+        let lowThresholdBps: Double
+        let floorBps: Double
+        if channels <= 1 {
+            lowThresholdBps = 96_000
+            floorBps = 64_000
+        } else if channels <= 2 {
+            lowThresholdBps = 128_000
+            floorBps = 96_000
+        } else {
+            lowThresholdBps = 64_000 * Double(channels)
+            floorBps = 48_000 * Double(channels)
+        }
+        guard sourceEstimatedBitRateBps <= lowThresholdBps else {
+            return defaultBps
+        }
+        let capped = Int(max(floorBps, (sourceEstimatedBitRateBps * 1.25).rounded()))
+        return min(capped, defaultBps)
     }
 
     nonisolated static func resolvedLosslessSourceBitDepth(
@@ -361,11 +417,27 @@ extension VideoConversionEngine {
         }) ?? 48_000
     }
 
-    nonisolated static func clampedCoreAudioAACBitRateBps(
-        requestedBps: Int,
+    nonisolated private struct CoreAudioAACRange: Sendable {
+        let minimum: Double
+        let maximum: Double
+    }
+
+    nonisolated private struct CoreAudioEncoderCapabilityCacheState: Sendable {
+        var aacBitRateRanges: [String: [CoreAudioAACRange]] = [:]
+        var channelLayoutTags: [String: Set<AudioChannelLayoutTag>] = [:]
+    }
+
+    nonisolated private static let coreAudioCapabilityCache = Mutex(CoreAudioEncoderCapabilityCacheState())
+
+    nonisolated private static func applicableCoreAudioAACBitRateRanges(
         sampleRate: Double,
         channelCount: Int
-    ) -> Int {
+    ) -> [CoreAudioAACRange] {
+        let cacheKey = "\(Int(sampleRate.rounded()))|\(channelCount)"
+        if let cached = coreAudioCapabilityCache.withLock({ $0.aacBitRateRanges[cacheKey] }) {
+            return cached
+        }
+
         var inDesc = AudioStreamBasicDescription(
             mSampleRate: sampleRate,
             mFormatID: kAudioFormatLinearPCM,
@@ -389,6 +461,7 @@ extension VideoConversionEngine {
             mReserved: 0
         )
 
+        var validRanges: [CoreAudioAACRange] = []
         var converter: AudioConverterRef?
         if AudioConverterNew(&inDesc, &outDesc, &converter) == noErr, let converter {
             defer { AudioConverterDispose(converter) }
@@ -407,39 +480,67 @@ extension VideoConversionEngine {
                     &size,
                     &ranges
                 ) == noErr {
-                    let validRanges = ranges.filter { $0.mMaximum > 0 }
-                    if !validRanges.isEmpty {
-                        let target = Double(requestedBps)
-                        if validRanges.contains(where: { target >= $0.mMinimum && target <= $0.mMaximum }) {
-                            return requestedBps
+                    validRanges = ranges.compactMap {
+                        guard $0.mMinimum.isFinite, $0.mMaximum.isFinite, $0.mMaximum > 0, $0.mMaximum <= 100_000_000 else {
+                            return nil
                         }
-                        var bestValue = validRanges[0].mMaximum
-                        var bestDistance = Double.greatestFiniteMagnitude
-                        for range in validRanges {
-                            let clamped = min(max(target, max(range.mMinimum, 8_000)), range.mMaximum)
-                            let distance = abs(clamped - target)
-                            if distance < bestDistance {
-                                bestDistance = distance
-                                bestValue = clamped
-                            }
-                        }
-                        return max(8_000, Int(bestValue.rounded()))
+                        return CoreAudioAACRange(minimum: $0.mMinimum, maximum: $0.mMaximum)
                     }
                 }
             }
         }
 
+        coreAudioCapabilityCache.withLock { state in
+            if state.aacBitRateRanges.count >= 64 {
+                state.aacBitRateRanges.removeAll(keepingCapacity: true)
+            }
+            state.aacBitRateRanges[cacheKey] = validRanges
+        }
+        return validRanges
+    }
+
+    nonisolated static func clampedCoreAudioAACBitRateBps(
+        requestedBps: Int,
+        sampleRate: Double,
+        channelCount: Int
+    ) -> Int {
+        let safeSampleRate = (sampleRate.isFinite && sampleRate > 0) ? min(sampleRate, 1_000_000) : 48_000
+        let safeChannels = max(1, min(channelCount, 8))
+        let validRanges = applicableCoreAudioAACBitRateRanges(
+            sampleRate: safeSampleRate,
+            channelCount: safeChannels
+        )
+        if !validRanges.isEmpty {
+            let target = Double(requestedBps)
+            if validRanges.contains(where: { target >= $0.minimum && target <= $0.maximum }) {
+                return requestedBps
+            }
+            var bestValue = validRanges[0].maximum
+            var bestDistance = Double.greatestFiniteMagnitude
+            for range in validRanges {
+                let clamped = min(max(target, max(range.minimum, 8_000)), range.maximum)
+                let distance = abs(clamped - target)
+                if distance < bestDistance {
+                    bestDistance = distance
+                    bestValue = clamped
+                }
+            }
+            if bestValue.isFinite {
+                return max(8_000, Int(min(bestValue, 100_000_000).rounded()))
+            }
+        }
+
         // Conservative CoreAudio fallback ceilings per (sampleRate, channels).
         let maxPerChannelBps: Int
-        switch Int(sampleRate.rounded()) {
+        switch Int(safeSampleRate.rounded()) {
         case ...8_000: maxPerChannelBps = 24_000
         case ...12_000: maxPerChannelBps = 32_000
         case ...16_000: maxPerChannelBps = 48_000
         case ...24_000: maxPerChannelBps = 64_000
         case ...32_000: maxPerChannelBps = 96_000
-        default: maxPerChannelBps = channelCount <= 1 ? 256_000 : 160_000
+        default: maxPerChannelBps = safeChannels <= 1 ? 256_000 : 160_000
         }
-        let maxTotalBps = max(24_000, maxPerChannelBps * channelCount)
+        let maxTotalBps = max(24_000, maxPerChannelBps * safeChannels)
         return min(max(requestedBps, 8_000), maxTotalBps)
     }
 
@@ -447,6 +548,12 @@ extension VideoConversionEngine {
         for formatID: AudioFormatID,
         channelCount: Int
     ) -> Set<AudioChannelLayoutTag> {
+        let safeChannels = max(1, min(channelCount, 8))
+        let cacheKey = "\(formatID)|\(safeChannels)"
+        if let cached = coreAudioCapabilityCache.withLock({ $0.channelLayoutTags[cacheKey] }) {
+            return cached
+        }
+
         var asbd = AudioStreamBasicDescription(
             mSampleRate: 48_000,
             mFormatID: formatID,
@@ -454,7 +561,7 @@ extension VideoConversionEngine {
             mBytesPerPacket: 0,
             mFramesPerPacket: 0,
             mBytesPerFrame: 0,
-            mChannelsPerFrame: UInt32(channelCount),
+            mChannelsPerFrame: UInt32(safeChannels),
             mBitsPerChannel: 0,
             mReserved: 0
         )
@@ -465,18 +572,29 @@ extension VideoConversionEngine {
             &asbd,
             &propertySize
         )
-        guard infoStatus == noErr, propertySize > 0 else { return [] }
-        let count = Int(propertySize) / MemoryLayout<AudioChannelLayoutTag>.size
-        var tags = [AudioChannelLayoutTag](repeating: 0, count: count)
-        let getStatus = AudioFormatGetProperty(
-            kAudioFormatProperty_AvailableEncodeChannelLayoutTags,
-            UInt32(MemoryLayout<AudioStreamBasicDescription>.size),
-            &asbd,
-            &propertySize,
-            &tags
-        )
-        guard getStatus == noErr else { return [] }
-        return Set(tags.filter { Int($0 & 0xFFFF) == channelCount })
+        var result: Set<AudioChannelLayoutTag> = []
+        if infoStatus == noErr, propertySize > 0 {
+            let count = Int(propertySize) / MemoryLayout<AudioChannelLayoutTag>.size
+            var tags = [AudioChannelLayoutTag](repeating: 0, count: count)
+            let getStatus = AudioFormatGetProperty(
+                kAudioFormatProperty_AvailableEncodeChannelLayoutTags,
+                UInt32(MemoryLayout<AudioStreamBasicDescription>.size),
+                &asbd,
+                &propertySize,
+                &tags
+            )
+            if getStatus == noErr {
+                result = Set(tags.filter { Int($0 & 0xFFFF) == channelCount })
+            }
+        }
+
+        coreAudioCapabilityCache.withLock { state in
+            if state.channelLayoutTags.count >= 64 {
+                state.channelLayoutTags.removeAll(keepingCapacity: true)
+            }
+            state.channelLayoutTags[cacheKey] = result
+        }
+        return result
     }
 
     nonisolated static func makeAudioChannelLayoutData(

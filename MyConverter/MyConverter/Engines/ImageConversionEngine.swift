@@ -165,6 +165,24 @@ enum ImageConversionError: LocalizedError {
             guard case let .ffmpegFailed(status, detail) = error else {
                 return String(localized: "FFmpeg image conversion failed.")
             }
+            if detail.localizedCaseInsensitiveContains("no space left")
+                || detail.localizedCaseInsensitiveContains("out of space")
+                || detail.localizedCaseInsensitiveContains("enospc") {
+                return String(localized: "Not enough storage space to save the converted file.")
+            }
+            if detail.localizedCaseInsensitiveContains("read-only file system")
+                || detail.localizedCaseInsensitiveContains("erofs") {
+                return String(localized: "The selected volume or drive is read-only.")
+            }
+            if detail.localizedCaseInsensitiveContains("input/output error")
+                || detail.localizedCaseInsensitiveContains("device not configured")
+                || detail.localizedCaseInsensitiveContains("no such device") {
+                return String(localized: "The output folder or external drive is no longer available.")
+            }
+            if detail.localizedCaseInsensitiveContains("operation not permitted")
+                || detail.localizedCaseInsensitiveContains("permission denied") {
+                return String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
+            }
             let summaryLine = detail
                 .split(separator: "\n")
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }

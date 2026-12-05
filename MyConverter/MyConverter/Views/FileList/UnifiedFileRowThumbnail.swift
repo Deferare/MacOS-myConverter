@@ -13,6 +13,7 @@ struct UnifiedFileRowThumbnailView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
     @State private var thumbnailImage: NSImage?
 
     init(
@@ -70,7 +71,7 @@ struct UnifiedFileRowThumbnailView: View {
             )
             .strokeBorder(strokeColor, lineWidth: 1)
         )
-        .task(id: sourceURL.path(percentEncoded: false)) {
+        .task(id: "\(sourceURL.path(percentEncoded: false))|\(Int(size.width))x\(Int(size.height))|\(Int((displayScale * 100).rounded()))") {
             await loadThumbnail()
         }
     }
@@ -96,18 +97,15 @@ struct UnifiedFileRowThumbnailView: View {
     }
 
     private func loadThumbnail() async {
-        if let cachedThumbnail = UnifiedFileThumbnailFallback.cachedThumbnail(for: sourceURL, size: size) {
-            thumbnailImage = cachedThumbnail
-            return
-        }
-
-        if let icon = UnifiedFileThumbnailFallback.cachedFallbackIcon(for: sourceURL, size: size) {
+        if thumbnailImage == nil,
+           let icon = UnifiedFileThumbnailFallback.cachedFallbackIcon(for: sourceURL, size: size) {
             thumbnailImage = icon
         }
 
         if let cgImage = await QuickLookThumbnailProviderService.shared.makeThumbnail(
             for: sourceURL,
-            size: size
+            size: size,
+            scale: displayScale
         ) {
             guard !Task.isCancelled else { return }
             thumbnailImage = NSImage(cgImage: cgImage, size: NSSize(width: size.width, height: size.height))

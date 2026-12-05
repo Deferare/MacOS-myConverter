@@ -288,11 +288,15 @@ extension ContentViewModel.MediaKind {
         } else {
             estimatedMultiplier = 1.2
         }
-        let diskCheck = CloudAndStoragePreflight.checkDiskSpaceSufficiency(
-            sourceURLs: sourceSelection.sourceURLs,
-            outputDirectory: resolvedOutputDirectory.outputDirectoryAccessURL,
-            estimatedOutputMultiplier: estimatedMultiplier
-        )
+        let sourceURLsForDiskCheck = sourceSelection.sourceURLs
+        let outputDirectoryForDiskCheck = resolvedOutputDirectory.outputDirectoryAccessURL
+        let diskCheck = await detachedTaskValue(priority: .userInitiated) {
+            CloudAndStoragePreflight.checkDiskSpaceSufficiency(
+                sourceURLs: sourceURLsForDiskCheck,
+                outputDirectory: outputDirectoryForDiskCheck,
+                estimatedOutputMultiplier: estimatedMultiplier
+            )
+        }
         if !diskCheck.isSufficient {
             let requiredText = FileRowMetadataFormatter.formatByteCount(diskCheck.requiredBytes)
             let availableText = diskCheck.availableBytes.map(FileRowMetadataFormatter.formatByteCount) ?? "0 B"
@@ -311,6 +315,14 @@ extension ContentViewModel.MediaKind {
             outputDirectory: resolvedOutputDirectory
         )
         guard let batchContext else {
+            let message = String(
+                localized: "The selected output folder is no longer available or cannot be written to. Please choose another folder and try again."
+            )
+            setConversionErrorMessage(message, in: viewModel)
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Cannot Access Output Folder"),
+                message: message
+            )
             return
         }
 

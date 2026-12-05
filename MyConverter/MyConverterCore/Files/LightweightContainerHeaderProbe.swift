@@ -17,6 +17,9 @@ nonisolated enum LightweightContainerHeaderProbe {
         var hasAudioTrack: Bool?
         var audioTrackCount: Int?
         var audioCodecs: [String]?
+        var videoIsHDR: Bool?
+        var videoIsTenBit: Bool?
+        var videoHasAlpha: Bool?
     }
 
     static func probe(url: URL, fileSizeBytes: Int64?) -> ProbedMetadata? {
@@ -27,9 +30,22 @@ nonisolated enum LightweightContainerHeaderProbe {
             return nil
         }
 
-        // 1. FLAC ("fLaC")
+        // 1. FLAC ("fLaC", including ID3v2-tagged FLAC files)
         if head[0] == 0x66 && head[1] == 0x4C && head[2] == 0x61 && head[3] == 0x43 {
-            return parseFLAC(head: head)
+            return parseFLAC(head: head, at: 0)
+        }
+        if let flacOffset = id3v2PayloadOffset(in: head) {
+            if flacOffset + 42 <= head.count,
+               head[flacOffset] == 0x66, head[flacOffset + 1] == 0x4C,
+               head[flacOffset + 2] == 0x61, head[flacOffset + 3] == 0x43 {
+                return parseFLAC(head: head, at: flacOffset)
+            } else if (try? handle.seek(toOffset: UInt64(flacOffset))) != nil,
+                      let flacHead = try? handle.read(upToCount: 64),
+                      flacHead.count >= 42,
+                      flacHead[0] == 0x66, flacHead[1] == 0x4C,
+                      flacHead[2] == 0x61, flacHead[3] == 0x43 {
+                return parseFLAC(head: flacHead, at: 0)
+            }
         }
 
         // 2. OGG ("OggS") - Opus, Vorbis, Ogg FLAC, Theora
@@ -60,24 +76,38 @@ nonisolated enum LightweightContainerHeaderProbe {
 
     // MARK: FLAC
 
-    private static func parseFLAC(head: Data) -> ProbedMetadata? {
-        // STREAMINFO block must be the first metadata block at offset 4 (4-byte header + 34-byte body)
-        guard head.count >= 42 else { return nil }
-        let blockType = head[4] & 0x7F
+    private static func id3v2PayloadOffset(in head: Data) -> Int? {
+        guard head.count >= 10,
+              head[0] == 0x49, head[1] == 0x44, head[2] == 0x33,
+              head[3] != 0xFF, head[4] != 0xFF,
+              (head[6] & 0x80) == 0, (head[7] & 0x80) == 0,
+              (head[8] & 0x80) == 0, (head[9] & 0x80) == 0 else {
+            return nil
+        }
+        let tagSize = (Int(head[6]) << 21) | (Int(head[7]) << 14) | (Int(head[8]) << 7) | Int(head[9])
+        let hasFooter = (head[5] & 0x10) != 0
+        let offset = 10 + tagSize + (hasFooter ? 10 : 0)
+        return offset > 10 ? offset : nil
+    }
+
+    private static func parseFLAC(head: Data, at baseOffset: Int) -> ProbedMetadata? {
+        // STREAMINFO block must be the first metadata block at baseOffset + 4 (4-byte header + 34-byte body)
+        guard baseOffset >= 0, baseOffset + 42 <= head.count else { return nil }
+        let blockType = head[baseOffset + 4] & 0x7F
         guard blockType == 0 else { return nil }
-        let blockLength = (Int(head[5]) << 16) | (Int(head[6]) << 8) | Int(head[7])
+        let blockLength = (Int(head[baseOffset + 5]) << 16) | (Int(head[baseOffset + 6]) << 8) | Int(head[baseOffset + 7])
         guard blockLength >= 34 else { return nil }
 
         // Bytes 18..25 of STREAMINFO (offset 8 + 10 = 18):
         // 20 bits sampleRate, 3 bits (channels-1), 5 bits (bitsPerSample-1), 36 bits totalSamples
-        let b0 = UInt64(head[18])
-        let b1 = UInt64(head[19])
-        let b2 = UInt64(head[20])
-        let b3 = UInt64(head[21])
-        let b4 = UInt64(head[22])
-        let b5 = UInt64(head[23])
-        let b6 = UInt64(head[24])
-        let b7 = UInt64(head[25])
+        let b0 = UInt64(head[baseOffset + 18])
+        let b1 = UInt64(head[baseOffset + 19])
+        let b2 = UInt64(head[baseOffset + 20])
+        let b3 = UInt64(head[baseOffset + 21])
+        let b4 = UInt64(head[baseOffset + 22])
+        let b5 = UInt64(head[baseOffset + 23])
+        let b6 = UInt64(head[baseOffset + 24])
+        let b7 = UInt64(head[baseOffset + 25])
 
         let sampleRate = Int((b0 << 12) | (b1 << 4) | (b2 >> 4))
         let channels = Int(((b2 >> 1) & 0x07) + 1)
@@ -127,7 +157,7 @@ nonisolated enum LightweightContainerHeaderProbe {
                   String(data: payload.subdata(in: 1..<7), encoding: .ascii) == "vorbis" {
             let channels = Int(payload[11])
             let sampleRate = Int(readUInt32LE(payload, at: 12))
-            let nominalBitrate = Int(bitPattern: UInt(readUInt32LE(payload, at: 20)))
+            let nominalBitrate = Int(Int32(bitPattern: readUInt32LE(payload, at: 20)))
             result.audioCodec = "vorbis"
             result.audioCodecs = ["vorbis"]
             if sampleRate > 0 {
@@ -145,15 +175,31 @@ nonisolated enum LightweightContainerHeaderProbe {
         } else if payload.count >= 5,
                   payload[0] == 0x7F,
                   String(data: payload.subdata(in: 1..<5), encoding: .ascii) == "FLAC" {
-            result.audioCodec = "flac"
-            result.audioCodecs = ["flac"]
-            result.hasAudioTrack = true
-            result.audioTrackCount = 1
+            // Ogg FLAC mapping header is 9 bytes followed immediately by the native "fLaC" STREAMINFO block.
+            let embeddedFLACOffset = payloadOffset + 9
+            if embeddedFLACOffset + 42 <= head.count,
+               head[embeddedFLACOffset] == 0x66,
+               head[embeddedFLACOffset + 1] == 0x4C,
+               head[embeddedFLACOffset + 2] == 0x61,
+               head[embeddedFLACOffset + 3] == 0x43,
+               let parsedFLAC = parseFLAC(head: head, at: embeddedFLACOffset) {
+                result = parsedFLAC
+                if let sr = parsedFLAC.audioSampleRateHz, sr > 0 {
+                    granuleRate = Double(sr)
+                }
+            } else {
+                result.audioCodec = "flac"
+                result.audioCodecs = ["flac"]
+                result.hasAudioTrack = true
+                result.audioTrackCount = 1
+            }
         } else {
             return nil
         }
 
-        if let granuleRate, granuleRate > 0, let lastGranule = findLastOggGranulePosition(in: tail) {
+        let targetSerial = readUInt32LE(head, at: 14)
+        if let granuleRate, granuleRate > 0,
+           let lastGranule = findLastOggGranulePosition(in: tail, matchingSerial: targetSerial) {
             if lastGranule > preSkipSamples {
                 result.durationSeconds = Double(lastGranule - preSkipSamples) / granuleRate
             }
@@ -161,19 +207,26 @@ nonisolated enum LightweightContainerHeaderProbe {
         return result
     }
 
-    private static func findLastOggGranulePosition(in data: Data) -> UInt64? {
+    private static func findLastOggGranulePosition(in data: Data, matchingSerial: UInt32) -> UInt64? {
         guard data.count >= 27 else { return nil }
+        var fallbackGranule: UInt64?
         var idx = data.count - 27
         while idx >= 0 {
             if data[idx] == 0x4F && data[idx + 1] == 0x67 && data[idx + 2] == 0x67 && data[idx + 3] == 0x53 {
                 let granule = readUInt64LE(data, at: idx + 6)
                 if granule != UInt64.max && granule > 0 {
-                    return granule
+                    let pageSerial = readUInt32LE(data, at: idx + 14)
+                    if pageSerial == matchingSerial {
+                        return granule
+                    }
+                    if fallbackGranule == nil {
+                        fallbackGranule = granule
+                    }
                 }
             }
             idx -= 1
         }
-        return nil
+        return fallbackGranule
     }
 
     // MARK: Matroska / WebM (EBML)
@@ -277,6 +330,9 @@ nonisolated enum LightweightContainerHeaderProbe {
         var defaultDurationNs: UInt64 = 0
         var videoW: Int?
         var videoH: Int?
+        var videoIsHDR = false
+        var videoIsTenBit = false
+        var videoHasAlpha = false
         var audioRate: Int?
         var audioCh: Int?
         var audioBits: Int?
@@ -300,6 +356,28 @@ nonisolated enum LightweightContainerHeaderProbe {
                         videoW = Int(exactly: readEBMLUInt(data, from: vstart, to: vend))
                     } else if vid == 0xBA {
                         videoH = Int(exactly: readEBMLUInt(data, from: vstart, to: vend))
+                    } else if vid == 0x53C0 { // AlphaMode
+                        if readEBMLUInt(data, from: vstart, to: vend) == 1 {
+                            videoHasAlpha = true
+                        }
+                    } else if vid == 0x55B0 { // Colour
+                        var cc = vstart
+                        while cc < vend {
+                            guard let (cid, cstart, cend) = readEBMLElement(data, at: cc, limit: vend) else { break }
+                            if cid == 0x55B2 { // BitsPerChannel
+                                if readEBMLUInt(data, from: cstart, to: cend) >= 10 {
+                                    videoIsTenBit = true
+                                }
+                            } else if cid == 0x55BA { // TransferCharacteristics (16 = PQ, 18 = HLG)
+                                let trc = readEBMLUInt(data, from: cstart, to: cend)
+                                if trc == 16 || trc == 18 {
+                                    videoIsHDR = true
+                                    videoIsTenBit = true
+                                }
+                            }
+                            if cend <= cc { break }
+                            cc = cend
+                        }
                     }
                     if vend <= vc { break }
                     vc = vend
@@ -332,6 +410,15 @@ nonisolated enum LightweightContainerHeaderProbe {
             if let videoW, let videoH, videoW > 0, videoH > 0 {
                 result.pixelWidth = videoW
                 result.pixelHeight = videoH
+            }
+            if videoIsHDR {
+                result.videoIsHDR = true
+            }
+            if videoIsTenBit {
+                result.videoIsTenBit = true
+            }
+            if videoHasAlpha {
+                result.videoHasAlpha = true
             }
             if defaultDurationNs > 0 {
                 let fps = 1_000_000_000.0 / Double(defaultDurationNs)
@@ -383,8 +470,10 @@ nonisolated enum LightweightContainerHeaderProbe {
         case "A_AC3": "ac3"
         case "A_EAC3": "eac3"
         case "A_PCM/FLOAT/IEEE": "pcm_f32le"
-        case "A_PCM/INT/LIT": (bits ?? 16) >= 24 ? "pcm_s24le" : "pcm_s16le"
-        case "A_PCM/INT/BIG": (bits ?? 16) >= 24 ? "pcm_s24be" : "pcm_s16be"
+        case "A_PCM/INT/LIT":
+            (bits ?? 16) >= 32 ? "pcm_s32le" : ((bits ?? 16) >= 24 ? "pcm_s24le" : "pcm_s16le")
+        case "A_PCM/INT/BIG":
+            (bits ?? 16) >= 32 ? "pcm_s32be" : ((bits ?? 16) >= 24 ? "pcm_s24be" : "pcm_s16be")
         default: nil
         }
     }

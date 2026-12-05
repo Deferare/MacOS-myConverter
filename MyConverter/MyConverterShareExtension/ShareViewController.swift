@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 
@@ -63,6 +64,10 @@ final class ShareViewController: UIViewController {
             return
         }
 
+        Task.detached(priority: .utility) {
+            SharedImportBridge.cleanupOrphanedSharedBatches(in: sharedImportsRoot)
+        }
+
         let batchID = UUID().uuidString
         let batchDirectory = sharedImportsRoot
             .appending(path: batchID, directoryHint: .isDirectory)
@@ -78,11 +83,39 @@ final class ShareViewController: UIViewController {
             return
         }
 
-        var copiedCount = 0
-        for (index, provider) in providers.enumerated() {
-            if await copyAttachment(provider, index: index, into: batchDirectory) {
-                copiedCount += 1
+        struct SendableProviderBox: @unchecked Sendable {
+            let provider: NSItemProvider
+        }
+        let providerBoxes = providers.map(SendableProviderBox.init)
+        let maxConcurrentCopies = min(4, providerBoxes.count)
+        let copiedCount = await withTaskGroup(of: Bool.self, returning: Int.self) { group in
+            var nextIndex = 0
+            var succeeded = 0
+
+            while nextIndex < maxConcurrentCopies {
+                let itemIndex = nextIndex
+                let providerBox = providerBoxes[itemIndex]
+                nextIndex += 1
+                group.addTask {
+                    await self.copyAttachment(providerBox.provider, index: itemIndex, into: batchDirectory)
+                }
             }
+
+            for await didCopy in group {
+                if didCopy {
+                    succeeded += 1
+                }
+                if nextIndex < providerBoxes.count {
+                    let itemIndex = nextIndex
+                    let providerBox = providerBoxes[itemIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        await self.copyAttachment(providerBox.provider, index: itemIndex, into: batchDirectory)
+                    }
+                }
+            }
+
+            return succeeded
         }
 
         guard copiedCount > 0, let openURL = SharedImportBridge.makeImportTriggerURL(batchID: batchID) else {
@@ -169,10 +202,21 @@ final class ShareViewController: UIViewController {
         into batchDirectory: URL
     ) async -> Bool {
         let suggestedName = provider.suggestedName
+        let didResume = Mutex(false)
         return await withCheckedContinuation { continuation in
+            let resumeOnce: @Sendable (Bool) -> Void = { value in
+                let shouldResume = didResume.withLock { current -> Bool in
+                    guard !current else { return false }
+                    current = true
+                    return true
+                }
+                if shouldResume {
+                    continuation.resume(returning: value)
+                }
+            }
             let copyHandler: @Sendable (URL?) -> Void = { sourceURL in
                 guard let sourceURL, sourceURL.isFileURL else {
-                    continuation.resume(returning: false)
+                    resumeOnce(false)
                     return
                 }
                 let copied = Self.copySourceURL(
@@ -183,7 +227,7 @@ final class ShareViewController: UIViewController {
                     index: index,
                     batchDirectory: batchDirectory
                 )
-                continuation.resume(returning: copied)
+                resumeOnce(copied)
             }
 
             if inPlace {
@@ -204,7 +248,18 @@ final class ShareViewController: UIViewController {
         into batchDirectory: URL
     ) async -> Bool {
         let suggestedName = provider.suggestedName
+        let didResume = Mutex(false)
         return await withCheckedContinuation { continuation in
+            let resumeOnce: @Sendable (Bool) -> Void = { value in
+                let shouldResume = didResume.withLock { current -> Bool in
+                    guard !current else { return false }
+                    current = true
+                    return true
+                }
+                if shouldResume {
+                    continuation.resume(returning: value)
+                }
+            }
             provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
                 let resolvedURL: URL?
                 if let url = item as? URL {
@@ -220,7 +275,7 @@ final class ShareViewController: UIViewController {
                 }
 
                 guard let sourceURL = resolvedURL, sourceURL.isFileURL else {
-                    continuation.resume(returning: false)
+                    resumeOnce(false)
                     return
                 }
 
@@ -232,7 +287,7 @@ final class ShareViewController: UIViewController {
                     index: index,
                     batchDirectory: batchDirectory
                 )
-                continuation.resume(returning: copied)
+                resumeOnce(copied)
             }
         }
     }
@@ -282,7 +337,7 @@ final class ShareViewController: UIViewController {
         let resourceValues = try? sourceURL.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         let isPackage = resourceValues?.isPackage == true
         let isDirectory = (resourceValues?.isDirectory ?? sourceURL.hasDirectoryPath) && !isPackage
-        let prefix = String(format: "%03d_", index)
+        let prefix = String(format: "%06d_", index)
 
         if isDirectory {
             let folderSource: String
@@ -304,10 +359,12 @@ final class ShareViewController: UIViewController {
             return batchDirectory.appending(path: "\(prefix)\(boundedFolder)", directoryHint: .isDirectory)
         }
 
-        let rawExt = sourceURL.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ext = rawExt.isEmpty
-            ? (UTType(typeIdentifier)?.preferredFilenameExtension ?? "bin")
-            : rawExt
+        let rawExt = sourceURL.pathExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing("/", with: "_")
+            .replacing(":", with: "_")
+        let fallbackExt = UTType(typeIdentifier)?.preferredFilenameExtension ?? "bin"
+        let ext = (rawExt.isEmpty || rawExt.utf8.count > 32) ? fallbackExt : rawExt
         let stemSource: String
         if let rawSuggested = suggestedName?.trimmingCharacters(in: .whitespacesAndNewlines),
            !rawSuggested.isEmpty {

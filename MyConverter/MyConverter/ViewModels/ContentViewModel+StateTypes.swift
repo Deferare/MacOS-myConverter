@@ -26,12 +26,14 @@ extension ContentViewModel {
 
     struct CapabilityWarmState {
         var warmedKinds: Set<MediaKind> = []
+        var inFlightKinds: Set<MediaKind> = []
         var ffmpegRuntimeIdentity: String?
 
         mutating func invalidateIfNeeded(for resolvedFFmpegRuntimeIdentity: String?) {
             guard ffmpegRuntimeIdentity != resolvedFFmpegRuntimeIdentity else { return }
             ffmpegRuntimeIdentity = resolvedFFmpegRuntimeIdentity
             warmedKinds.removeAll()
+            inFlightKinds.removeAll()
         }
 
         mutating func markNeedsWarm(for kinds: [MediaKind]) {
@@ -42,9 +44,20 @@ extension ContentViewModel {
             requestedKinds.filter { !warmedKinds.contains($0) }
         }
 
+        mutating func mergeInFlightKinds(_ kinds: [MediaKind]) -> [MediaKind] {
+            inFlightKinds.formUnion(kinds)
+            inFlightKinds.subtract(warmedKinds)
+            var merged = kinds.filter { !warmedKinds.contains($0) }
+            for kind in MediaKind.allCases where inFlightKinds.contains(kind) && !merged.contains(kind) {
+                merged.append(kind)
+            }
+            return merged
+        }
+
         mutating func markWarmed(_ kinds: [MediaKind], ffmpegRuntimeIdentity: String?) {
             self.ffmpegRuntimeIdentity = ffmpegRuntimeIdentity
             warmedKinds.formUnion(kinds)
+            inFlightKinds.subtract(kinds)
         }
     }
 

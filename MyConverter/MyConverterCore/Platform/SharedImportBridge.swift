@@ -34,7 +34,7 @@ nonisolated enum SharedImportBridge {
     }
 
     static func stripOrderingPrefix(from filename: String) -> String {
-        let orderingPrefixPattern = /^\d{3}_(?=.+)/
+        let orderingPrefixPattern = /^\d{3,6}_(?=.+)/
         guard let match = filename.firstMatch(of: orderingPrefixPattern) else {
             return filename
         }
@@ -108,7 +108,12 @@ nonisolated enum SharedImportBridge {
                     withIntermediateDirectories: true,
                     attributes: nil
                 )
-                try fileManager.moveItem(at: sourceURL, to: destinationURL)
+                do {
+                    try fileManager.moveItem(at: sourceURL, to: destinationURL)
+                } catch {
+                    try fileManager.copyItem(at: sourceURL, to: destinationURL)
+                    try? fileManager.removeItem(at: sourceURL)
+                }
                 importedURLs.append(destinationURL)
             } catch {
                 try? fileManager.removeItem(at: itemDirectory)

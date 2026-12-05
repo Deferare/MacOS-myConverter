@@ -14,6 +14,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let audioCodec: String?
     let audioCodecs: [String]
     let audioSampleFormat: String?
+    let audioSampleRateHz: Int?
     let audioChannelCount: Int?
     let audioBitRateKbps: Double?
     let pixelFormat: String?
@@ -26,12 +27,14 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     let frameRate: Double?
     let videoBitRateKbps: Double?
     let rotationDegrees: Int?
+    let durationSeconds: Double?
 
     nonisolated init(
         videoCodec: String? = nil,
         audioCodec: String? = nil,
         audioCodecs: [String]? = nil,
         audioSampleFormat: String? = nil,
+        audioSampleRateHz: Int? = nil,
         audioChannelCount: Int? = nil,
         audioBitRateKbps: Double? = nil,
         pixelFormat: String? = nil,
@@ -43,12 +46,14 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         height: Int? = nil,
         frameRate: Double? = nil,
         videoBitRateKbps: Double? = nil,
-        rotationDegrees: Int? = nil
+        rotationDegrees: Int? = nil,
+        durationSeconds: Double? = nil
     ) {
         self.videoCodec = videoCodec
         self.audioCodec = audioCodec ?? audioCodecs?.first
         self.audioCodecs = audioCodecs ?? (audioCodec.map { [$0] } ?? [])
         self.audioSampleFormat = audioSampleFormat
+        self.audioSampleRateHz = audioSampleRateHz
         self.audioChannelCount = audioChannelCount
         self.audioBitRateKbps = audioBitRateKbps
         self.pixelFormat = pixelFormat
@@ -61,6 +66,7 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
         self.frameRate = frameRate
         self.videoBitRateKbps = videoBitRateKbps
         self.rotationDegrees = rotationDegrees
+        self.durationSeconds = durationSeconds
     }
 
     nonisolated var hasNonZeroRotation: Bool {
@@ -87,8 +93,22 @@ struct FFmpegSourceStreamMetadata: Equatable, Sendable {
     nonisolated var isTenBit: Bool {
         guard let pix = pixelFormat?.lowercased() else { return false }
         return pix.contains("10le") || pix.contains("10be") || pix.contains("p010")
+            || pix.contains("p210") || pix.contains("p410")
             || pix.contains("12le") || pix.contains("12be") || pix.contains("p012")
             || pix.contains("16le") || pix.contains("16be")
+            || pix.contains("64le") || pix.contains("64be")
+    }
+
+    nonisolated var isChroma420: Bool {
+        guard let pix = pixelFormat?.lowercased(), !pix.isEmpty else { return true }
+        return pix.hasPrefix("yuv420")
+            || pix.hasPrefix("yuvj420")
+            || pix.hasPrefix("nv12")
+            || pix.hasPrefix("nv21")
+            || pix.hasPrefix("p010")
+            || pix.hasPrefix("p012")
+            || pix.hasPrefix("p016")
+            || pix == "videotoolbox_vld"
     }
 
     nonisolated var hasAlpha: Bool {
@@ -114,6 +134,7 @@ extension FFmpegVideoEncodingSupport {
         var audioCodec: String?
         var audioCodecs: [String] = []
         var audioSampleFormat: String?
+        var audioSampleRateHz: Int?
         var audioChannelCount: Int?
         var audioBitRateKbps: Double?
         var pixelFormat: String?
@@ -127,16 +148,22 @@ extension FFmpegVideoEncodingSupport {
         var videoBitRateKbps: Double?
         var containerBitRateKbps: Double?
         var rotationDegrees: Int?
+        var durationSeconds: Double?
         var inPrimaryVideoStream = false
 
         let lines = probeOutput.split(whereSeparator: \.isNewline)
         for rawLine in lines {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
-            if containerBitRateKbps == nil, line.hasPrefix("Duration:"),
-               let bitrateRange = line.range(of: "bitrate:") {
-                let detail = String(line[bitrateRange.upperBound...]).trimmingCharacters(in: .whitespaces)
-                if let kbps = parseBitRateKbpsToken(in: detail) {
-                    containerBitRateKbps = kbps
+            if line.hasPrefix("Duration:") {
+                if durationSeconds == nil {
+                    durationSeconds = parseDurationSeconds(in: line)
+                }
+                if containerBitRateKbps == nil,
+                   let bitrateRange = line.range(of: "bitrate:") {
+                    let detail = String(line[bitrateRange.upperBound...]).trimmingCharacters(in: .whitespaces)
+                    if let kbps = parseBitRateKbpsToken(in: detail) {
+                        containerBitRateKbps = kbps
+                    }
                 }
             }
             if !line.contains("Stream #") {
@@ -162,7 +189,7 @@ extension FFmpegVideoEncodingSupport {
                     let pixSegment = segments[1].trimmingCharacters(in: .whitespaces)
                     pixelFormat = firstTokenLowercased(pixSegment)
                     if let openParen = pixSegment.firstIndex(of: "("),
-                       let closeParen = pixSegment[openParen...].firstIndex(of: ")") {
+                       let closeParen = pixSegment[openParen...].lastIndex(of: ")") {
                         let colorSpec = pixSegment[pixSegment.index(after: openParen)..<closeParen]
                         let colorParts = colorSpec
                             .split(separator: ",")
@@ -216,6 +243,9 @@ extension FFmpegVideoEncodingSupport {
                 }
                 if audioCodec == nil {
                     audioCodec = parsedTrackCodec
+                    if segments.count >= 2 {
+                        audioSampleRateHz = parseSampleRateHzToken(in: segments[1])
+                    }
                     if segments.count >= 3 {
                         audioChannelCount = parseAudioChannelCount(from: segments[2])
                     }
@@ -227,12 +257,17 @@ extension FFmpegVideoEncodingSupport {
                             audioSampleFormat = parsedSample
                         }
                     }
-                    for segment in segments.dropFirst(2) {
+                    for segment in segments.dropFirst(1) {
+                        if audioSampleRateHz == nil, let hz = parseSampleRateHzToken(in: segment) {
+                            audioSampleRateHz = hz
+                        }
                         if audioBitRateKbps == nil, let kbps = parseBitRateKbpsToken(in: segment) {
                             audioBitRateKbps = kbps
                         }
                     }
                 }
+            } else {
+                inPrimaryVideoStream = false
             }
         }
 
@@ -247,6 +282,7 @@ extension FFmpegVideoEncodingSupport {
             audioCodec: audioCodec,
             audioCodecs: audioCodecs,
             audioSampleFormat: audioSampleFormat,
+            audioSampleRateHz: audioSampleRateHz,
             audioChannelCount: audioChannelCount,
             audioBitRateKbps: audioBitRateKbps,
             pixelFormat: pixelFormat,
@@ -258,8 +294,29 @@ extension FFmpegVideoEncodingSupport {
             height: height,
             frameRate: frameRate,
             videoBitRateKbps: videoBitRateKbps,
-            rotationDegrees: rotationDegrees
+            rotationDegrees: rotationDegrees,
+            durationSeconds: durationSeconds
         )
+    }
+
+    nonisolated private static func parseDurationSeconds(in line: String) -> Double? {
+        guard let markerRange = line.range(of: "Duration:") else { return nil }
+        let remaining = line[markerRange.upperBound...]
+        let rawTimestamp = (remaining.firstIndex(of: ",").map { remaining[..<$0] } ?? remaining)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing(",", with: ".")
+        guard !rawTimestamp.isEmpty, !rawTimestamp.hasPrefix("-") else { return nil }
+        let parts = rawTimestamp.split(separator: ":")
+        guard parts.count == 3,
+              let hours = Double(parts[0]),
+              let minutes = Double(parts[1]),
+              let seconds = Double(parts[2]),
+              hours.isFinite, minutes.isFinite, seconds.isFinite,
+              hours >= 0, minutes >= 0, seconds >= 0 else {
+            return nil
+        }
+        let total = (hours * 3600) + (minutes * 60) + seconds
+        return (total.isFinite && total > 0) ? total : nil
     }
 
     nonisolated private static func splitTopLevelCommaSegments(_ text: String) -> [String] {
@@ -333,6 +390,17 @@ extension FFmpegVideoEncodingSupport {
         return fps
     }
 
+    nonisolated private static func parseSampleRateHzToken(in segment: String) -> Int? {
+        let tokens = segment.split(whereSeparator: \.isWhitespace)
+        guard tokens.count >= 2,
+              tokens[1].lowercased() == "hz",
+              let hz = Int(tokens[0]),
+              hz > 0 else {
+            return nil
+        }
+        return hz
+    }
+
     nonisolated private static func parseBitRateKbpsToken(in segment: String) -> Double? {
         let tokens = segment.split(whereSeparator: \.isWhitespace)
         guard tokens.count >= 2,
@@ -352,7 +420,8 @@ extension FFmpegVideoEncodingSupport {
             if let token = tail.split(whereSeparator: \.isWhitespace).first,
                let degrees = Double(token),
                degrees.isFinite {
-                return Int(degrees.rounded())
+                let normalized = degrees.truncatingRemainder(dividingBy: 360.0)
+                return Int(normalized.rounded())
             }
         }
         if lower.hasPrefix("rotate") {
@@ -361,7 +430,8 @@ extension FFmpegVideoEncodingSupport {
                parts[0].trimmingCharacters(in: .whitespaces) == "rotate",
                let degrees = Double(parts[1].trimmingCharacters(in: .whitespaces)),
                degrees.isFinite {
-                return Int(degrees.rounded())
+                let normalized = degrees.truncatingRemainder(dividingBy: 360.0)
+                return Int(normalized.rounded())
             }
         }
         return nil

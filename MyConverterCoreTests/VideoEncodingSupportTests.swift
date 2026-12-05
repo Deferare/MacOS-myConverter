@@ -17,6 +17,7 @@ struct VideoEncodingSupportTests {
         #expect(metadata.videoCodec == "hevc")
         #expect(metadata.audioCodec == "eac3")
         #expect(metadata.audioSampleFormat == "fltp")
+        #expect(metadata.audioSampleRateHz == 48_000)
         #expect(metadata.audioChannelCount == 6)
         #expect(metadata.pixelFormat == "yuv420p10le")
         #expect(metadata.isTenBit)
@@ -97,13 +98,33 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "libvpx-vp9",
                 preset: .high
-            ) == ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-cpu-used", "2"]
+            ) == ["-b:v", "0", "-crf", "22", "-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "libvpx-vp9",
+                preset: .best,
+                sourceMetadata: FFmpegSourceStreamMetadata(videoCodec: "hevc", width: 3840, height: 2160)
+            ) == ["-b:v", "0", "-crf", "18", "-row-mt", "1", "-tile-columns", "3", "-tile-rows", "1", "-cpu-used", "1"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "libvpx",
+                preset: .high
+            ) == ["-crf", "8", "-b:v", "8M", "-slices", "4"]
         )
         #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "libvpx-vp9",
                 preserveTenBitHDR: false
-            ) == ["-row-mt", "1", "-cpu-used", "2"]
+            ) == ["-row-mt", "1", "-tile-columns", "2", "-cpu-used", "2"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libvpx-vp9",
+                preserveTenBitHDR: false,
+                targetResolution: (width: 3840, height: 2160)
+            ) == ["-row-mt", "1", "-tile-columns", "3", "-tile-rows", "1", "-cpu-used", "2"]
         )
         #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
@@ -169,6 +190,7 @@ struct VideoEncodingSupportTests {
           Stream #0:1: Audio: opus, 48000 Hz, stereo, fltp, 160 kb/s
         """
         let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: mkvProbe)
+        #expect(metadata.durationSeconds == 300.0)
         #expect(metadata.videoBitRateKbps == 10_040)
         #expect(metadata.audioBitRateKbps == 160)
         #expect(metadata.hasAlpha)
@@ -183,6 +205,20 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.qualityArguments(
                 forVideoCodec: "prores_ks",
                 preset: .high,
+                sourceMetadata: metadata
+            ) == ["-profile:v", "4"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "prores_videotoolbox",
+                preserveTenBitHDR: false,
+                sourceMetadata: metadata
+            ) == ["-allow_sw", "1", "-power_efficient", "0", "-profile:v", "4444"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "prores_ks",
+                preserveTenBitHDR: false,
                 sourceMetadata: metadata
             ) == ["-profile:v", "4"]
         )
@@ -268,6 +304,20 @@ struct VideoEncodingSupportTests {
             targetResolution: (width: 1920, height: 1080)
         )
         #expect(swFilter.hasPrefix("scale=w=1080:h=1920:flags=lanczos,"))
+
+        let multiVideoTrackProbe = """
+        Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/tmp/dual_video.mov':
+          Stream #0:0[0x1](und): Video: hevc (Main 10), yuv420p10le(tv, bt709), 3840x2160, 48000 kb/s, 60 fps
+          Stream #0:1[0x2](und): Video: h264 (Main), yuv420p(tv, bt709), 1920x1080, 4000 kb/s, 30 fps
+            Side data:
+              displaymatrix: rotation of -90.00 degrees
+        """
+        let multiMeta = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: multiVideoTrackProbe)
+        #expect(multiMeta.videoCodec == "hevc")
+        #expect(multiMeta.rotationDegrees == nil)
+        #expect(!multiMeta.hasNonZeroRotation)
+        #expect(multiMeta.orientedDimensions?.width == 3840)
+        #expect(multiMeta.orientedDimensions?.height == 2160)
     }
 
     @Test
@@ -550,7 +600,31 @@ struct VideoEncodingSupportTests {
                     preserveTenBitHDR: false
                 ) == ["-preset", "6", "-svtav1-params", "tune=0:lp=4"]
             )
+            #expect(
+                FFmpegVideoEncodingSupport.qualityArguments(
+                    forVideoCodec: "libx265",
+                    preset: .high
+                ) == ["-crf", "22", "-x265-params", "pools=4"]
+            )
+            #expect(
+                FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                    forVideoCodec: "libx265",
+                    preserveTenBitHDR: false
+                ) == ["-x265-params", "pools=4"]
+            )
         }
+        #expect(
+            FFmpegVideoEncodingSupport.qualityArguments(
+                forVideoCodec: "libx265",
+                preset: .high
+            ) == ["-crf", "22"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libx265",
+                preserveTenBitHDR: false
+            ) == []
+        )
         #expect(
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "libsvtav1",
@@ -561,7 +635,14 @@ struct VideoEncodingSupportTests {
             FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
                 forVideoCodec: "libaom-av1",
                 preserveTenBitHDR: false
-            ) == ["-cpu-used", "4", "-row-mt", "1"]
+            ) == ["-cpu-used", "4", "-row-mt", "1", "-tiles", "2x2"]
+        )
+        #expect(
+            FFmpegVideoEncodingSupport.explicitBitRateEncoderFlags(
+                forVideoCodec: "libaom-av1",
+                preserveTenBitHDR: false,
+                targetResolution: (width: 3840, height: 2160)
+            ) == ["-cpu-used", "4", "-row-mt", "1", "-tiles", "4x2"]
         )
 
         #expect(HardwareCapabilitySupport.estimatedVideoMediaEngineCount(cpuBrandString: "Apple M4", isAppleSilicon: true) == 1)
@@ -594,7 +675,25 @@ struct VideoEncodingSupportTests {
                 processorCount: 24,
                 mediaEngineCount: 4,
                 isAppleSilicon: true
-            ) == 5
+            ) == 8
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: true,
+                processorCount: 8,
+                mediaEngineCount: 1,
+                isAppleSilicon: false
+            ) == 2
+        )
+        #expect(
+            HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
+                isMacOS: true,
+                isHardwareVideoEncoder: true,
+                processorCount: 4,
+                mediaEngineCount: 1,
+                isAppleSilicon: false
+            ) == 1
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
@@ -603,21 +702,21 @@ struct VideoEncodingSupportTests {
                 processorCount: 12,
                 mediaEngineCount: 1,
                 isAppleSilicon: true
-            ) == 4
+            ) == 6
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
                 isMacOS: true,
                 workload: .lowThreadCPU,
                 processorCount: 12
-            ) == 6
+            ) == 12
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
                 isMacOS: true,
                 workload: .gifPalette,
                 processorCount: 12
-            ) == 8
+            ) == 12
         )
         #expect(
             HardwareCapabilitySupport.recommendedVideoBatchConcurrency(
@@ -637,7 +736,7 @@ struct VideoEncodingSupportTests {
         )
         #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: true, processorCount: 12) == 12)
         #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: true) == 6)
-        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 10, supportsParallelNativeAudio: true) == 8)
+        #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 10, supportsParallelNativeAudio: true) == 10)
         #expect(HardwareCapabilitySupport.recommendedAudioBatchConcurrency(isMacOS: false, processorCount: 6, supportsParallelNativeAudio: false) == 1)
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -661,7 +760,7 @@ struct VideoEncodingSupportTests {
                 processorCount: 10,
                 physicalMemoryBytes: 16 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
-            ) == 8
+            ) == 10
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -669,7 +768,7 @@ struct VideoEncodingSupportTests {
                 processorCount: 8,
                 physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
-            ) == 5
+            ) == 8
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -677,7 +776,7 @@ struct VideoEncodingSupportTests {
                 processorCount: 6,
                 physicalMemoryBytes: 8 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
-            ) == 4
+            ) == 6
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -685,7 +784,7 @@ struct VideoEncodingSupportTests {
                 processorCount: 6,
                 physicalMemoryBytes: 6 * 1024 * 1024 * 1024,
                 usesAnimatedFFmpeg: false
-            ) == 3
+            ) == 4
         )
         #expect(
             HardwareCapabilitySupport.recommendedImageBatchConcurrency(
@@ -907,5 +1006,98 @@ struct VideoEncodingSupportTests {
                 ) == .hardwareToSystemMemory
             )
         }
+    }
+
+    @Test
+    func non420ChromaAndNestedColorSpecsAvoidZeroCopyFailures() {
+        let proRes422HQHDR = FFmpegSourceStreamMetadata(
+            videoCodec: "prores",
+            pixelFormat: "yuv422p10le",
+            colorSpace: "bt2020nc",
+            colorPrimaries: "bt2020",
+            colorTransfer: "arib-std-b67",
+            width: 3840,
+            height: 2160
+        )
+        let eightBitHDRTagged = FFmpegSourceStreamMetadata(
+            videoCodec: "h264",
+            pixelFormat: "yuv420p",
+            colorSpace: "bt2020nc",
+            colorPrimaries: "bt2020",
+            colorTransfer: "smpte2084",
+            width: 1920,
+            height: 1080
+        )
+
+        #expect(proRes422HQHDR.isTenBit)
+        #expect(!proRes422HQHDR.isChroma420)
+        #expect(FFmpegSourceStreamMetadata(pixelFormat: "ayuv64le").isTenBit)
+        #expect(FFmpegSourceStreamMetadata(pixelFormat: "p210le").isTenBit)
+        #expect(!FFmpegSourceStreamMetadata(pixelFormat: "p210le").isChroma420)
+        #expect(FFmpegSourceStreamMetadata(pixelFormat: "yuv420p10le").isChroma420)
+
+        // ProRes 422 HQ 10-bit 4:2:2 -> HEVC VT (4:2:0 only) must decode to system memory for clean 4:2:0 conversion.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: proRes422HQHDR,
+                videoCodec: "hevc_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: true,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+        // ProRes 422 HQ HDR -> SDR scale_vt must decode to system memory so format=p010le,hwupload succeeds first try.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: proRes422HQHDR,
+                videoCodec: "h264_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: true,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+        // 8-bit HDR-tagged source -> scale_vt must decode to system memory so hwdownload,format=p010le does not fail.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: eightBitHDRTagged,
+                videoCodec: "h264_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: true,
+                usesSoftwareToneMap: false,
+                preservesTenBit: false,
+                resolvedMuxer: "mp4",
+                isMacOS: true
+            ) == .hardwareToSystemMemory
+        )
+        // ProRes 422 HQ -> ProRes VT still allows zero-copy because ProRes natively accepts 4:2:2 10-bit surfaces.
+        #expect(
+            FFmpegVideoEncodingSupport.recommendedVideoToolboxHardwareDecodeMode(
+                sourceMetadata: proRes422HQHDR,
+                videoCodec: "prores_videotoolbox",
+                usesCPUScaleFilter: false,
+                usesVideoToolboxToneMap: false,
+                usesSoftwareToneMap: false,
+                preservesTenBit: true,
+                resolvedMuxer: "mov",
+                isMacOS: true
+            ) == .zeroCopy
+        )
+
+        let nestedParenProbe = """
+        Input #0, mpegts, from '/tmp/interlaced_hdr.ts':
+          Stream #0:0[0x100]: Video: hevc (Main 10), yuv420p10le(tv, top coded first (swapped), bt2020nc/bt2020/arib-std-b67), 3840x2160, 50 fps
+        """
+        let parsed = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: nestedParenProbe)
+        #expect(parsed.colorRange == "tv")
+        #expect(parsed.colorSpace == "bt2020nc")
+        #expect(parsed.colorPrimaries == "bt2020")
+        #expect(parsed.colorTransfer == "arib-std-b67")
+        #expect(parsed.isHDR)
     }
 }

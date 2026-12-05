@@ -25,6 +25,18 @@
         }
       }
     },
+    "Flash Video" : {
+
+    },
+    "Material Exchange Format" : {
+
+    },
+    "Matroska Audio" : {
+
+    },
+    "Matroska Video" : {
+
+    },
     "NSCameraUsageDescription" : {
       "comment" : "Privacy - Camera Usage Description",
       "localizations" : {
@@ -89,6 +101,48 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Privacy - Microphone Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "MyConverter Studio uses the microphone for on-device voice commands."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "comment" : "Privacy - Speech Recognition Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "MyConverter Studio uses on-device speech recognition to convert your voice commands into Studio prompts."
+          }
+        }
+      }
+    },
+    "Ogg Audio" : {
+
+    },
+    "Ogg Video" : {
+
+    },
+    "Opus Audio" : {
+
+    },
+    "WebM Video" : {
+
+    },
+    "Windows Media Audio" : {
+
+    },
+    "Windows Media Video" : {
+
     }
   },
   "version" : "1.0"

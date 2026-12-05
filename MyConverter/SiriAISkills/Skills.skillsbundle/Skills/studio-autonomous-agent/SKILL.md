@@ -1,0 +1,88 @@
+---
+name: studio-autonomous-agent
+description: Universal on-device Apple Intelligence Studio agent for multi-step or open-ended media, PDF, image, video, audio, QR, ZIP, and text/subtitle workflows.
+---
+
+# Studio Autonomous Agent Skill
+
+Use `RunStudioAgentIntent` when the user gives an open-ended, creative, or multi-step request on files (videos, images, audio, PDFs, or `.txt`/`.md`/`.srt`/`.json`/`.csv` files) OR file-free creation tasks (QR codes, gradient typography poster cards, AI Markdown/PDF reports) that combine multiple operations or require on-device language reasoning.
+
+Use `RunStudioOnActiveWorkspaceIntent` when the user already has files loaded in MyConverter's open Studio tab and asks Siri to process or analyze them in place.
+
+Use `AttachFilesToStudioIntent` when the user wants to open files directly in MyConverter Studio on screen (optionally running a natural-language instruction immediately).
+
+Use `GetLatestStudioResultIntent` when the user asks Siri or Shortcuts to fetch, speak, or share the files or AI text summary from the latest completed Studio run without re-running it.
+
+Use `SuggestStudioWorkflowsIntent` when the user asks Siri what they can do with one or more files using Apple Intelligence.
+
+Use `ClearStudioWorkspaceIntent` when the user asks Siri to clear or reset the open Studio workspace.
+
+Use `SpeakStudioSummaryIntent` when the user asks Siri to quickly read and summarize a PDF, screenshot, audio/video recording, or text file aloud.
+
+Use `RunSavedStudioRecipeIntent` when the user asks Siri to run one of their pinned/bookmarked Studio prompt recipes by name (`StudioRecipeEntity`).
+
+Use `AskStudioAssistantIntent` when the user asks Siri a file-free question (codec/bitrate advice, scriptwriting, brainstorming) or runs a file-free creation task (QR/barcodes, poster cards, bar charts, voiceovers, Markdown/PDF docs).
+
+Use `RunStudioOnClipboardIntent` when the user asks Siri or Shortcuts to process whatever file, screenshot/image, URL, or text is currently on their clipboard.
+
+Use `TranslateFileWithStudioIntent` when the user asks Siri to translate any PDF, screenshot/image, audio/video recording, or text file into another language (optionally saving the translation as a PDF).
+
+Use `CreateMeetingNotesWithStudioIntent` when the user asks Siri to turn a voice memo, audio/video recording, or transcript into structured meeting notes (summary, key decisions, action items) saved as PDF or Markdown.
+
+Use `CreateStudyGuideWithStudioIntent` when the user asks Siri to turn a PDF, lecture recording, whiteboard photo, or note into a structured study guide with key concepts and 5 Q&A review flashcards saved as responsive HTML or PDF.
+
+Use `ExtractCalendarEventWithStudioIntent` when the user asks Siri to extract an event from a poster photo, ticket PDF, invitation screenshot, or voice clip and generate an import-ready Apple Calendar `.ics` file.
+
+Use `ScanBusinessCardToContactIntent` when the user asks Siri to scan a business card photo or email signature screenshot via Vision OCR + Apple Intelligence into an import-ready Apple Contacts `.vcf` vCard file.
+
+Use `ScanReceiptToExpenseCSVIntent` when the user asks Siri to scan receipt photos or invoice PDFs via Vision OCR + Apple Intelligence into a structured expense `.csv` spreadsheet.
+
+Use `CreatePresentationDeckWithStudioIntent` when the user asks Siri to turn any topic or attached PDF/recording/note into a styled 16:9 widescreen presentation slide deck PDF.
+
+Use `CreateSignatureFromPhotoIntent` when the user asks Siri to convert a handwritten signature photo on paper into a crisp transparent PNG ready for PDF contracts and forms.
+
+Use `SignPDFWithStudioIntent` when the user asks Siri to sign a PDF contract or form using a handwritten signature photo or transparent signature PNG (auto-removing paper background if needed).
+
+Use `BurnSubtitlesToVideoIntent` when the user asks Siri to burn synchronized SRT/VTT subtitles directly into a video on GPU (auto-generating on-device speech subtitles first if no subtitle file is attached).
+
+Use `CreateChecklistWithStudioIntent` when the user asks Siri to generate a printable A4 vector checklist PDF from any topic or by extracting action items from an attached recording, PDF, or note.
+
+Use `CreateFlashcardsWithStudioIntent` when the user asks Siri to generate printable A4 cut-out Q&A study flashcards PDF from any topic or attached PDF, lecture recording, or note.
+
+Use `ExtractVideoHighlightWithStudioIntent` when the user asks Siri to automatically locate the best visual moment in a video using Vision Image Aesthetics and export a trimmed highlight clip.
+
+Use `CreateSocialCarouselWithStudioIntent` when the user asks Siri to turn any topic or attached PDF/article/recording into a set of 4:5 (1080×1350) Instagram/LinkedIn carousel slide PNGs.
+
+Use `CreateCertificateWithStudioIntent` when the user asks Siri to generate a printable A4 landscape vector certificate or appreciation award PDF.
+
+Use `CreateTimelineWithStudioIntent` when the user asks Siri to turn any topic or attached project PDF/recording/note into a crisp 1600×1000 visual roadmap/timeline infographic PNG.
+
+Use `CreateComparisonMatrixWithStudioIntent` when the user asks Siri to compare 2–4 products, plans, or attached documents visually as a crisp 1600×1000 side-by-side comparison matrix PNG.
+
+Use `CreateQuoteCardWithStudioIntent` when the user asks Siri to design a styled editorial quote card PNG (1:1, 4:5, or 9:16) from a quote or by extracting the standout sentence from an attached PDF, interview recording, or note.
+
+Use `CreateMindMapWithStudioIntent` when the user asks Siri to visualize any topic or attached PDF/recording/note as a crisp 1600×1000 radial mind map diagram PNG.
+
+Use `AnalyzeDataWithStudioIntent` when the user asks Siri to compute exact deterministic statistics (sum, mean, median, min, max, group-by aggregations) on a CSV, TSV, or JSON dataset and summarize insights (optionally rendering a chart PNG).
+
+Use `RunStudioOnFileEntityIntent` when Siri Onscreen Awareness or Spotlight identifies an open or generated `StudioWorkspaceFileEntity` inside MyConverter Studio and the user asks to act on "this file".
+
+Use `PickBestPhotosWithStudioIntent` when the user asks Siri to rank a batch of photos on-device using Apple Vision Image Aesthetics and Face Capture Quality and return the top N best shots.
+
+Use `HighlightPDFKeywordsWithStudioIntent` when the user asks Siri to search a PDF document for specific keywords and add yellow highlight annotations across every matching page.
+
+Use `FindSimilarPhotosWithStudioIntent` when the user asks Siri to cluster near-duplicate or burst photos using Vision FeaturePrint visual similarity and return the best keeper shot from each group.
+
+Use `ClassifyAudioSoundsWithStudioIntent` when the user asks Siri to detect and timestamp sound events (speech, music, applause, laughter, instruments, nature, etc.) inside an audio or video file using Apple SoundAnalysis.
+
+Use `DetectVideoScenesWithStudioIntent` when the user asks Siri to detect visual scene cuts or lecture slide transitions in a video using Vision FeaturePrint and export timestamped chapter keyframes.
+
+Use `ExtractTableToCSVWithStudioIntent` when the user asks Siri to extract a table from a photo, screenshot, or scanned PDF using Vision spatial OCR directly into a downloadable `.csv` spreadsheet.
+
+## Capabilities Routed Automatically by Studio
+- **Two-Stage Autonomous Planning, Deep File Probing, Streaming & Map-Reduce**: Before executing, Studio probes attached media/PDF/text metadata (dimensions, duration, FPS, codecs, HDR/alpha, PDF page count & lock status, CSV/JSON/SRT headers), runs a lightweight on-device `@Generable` capability planner that surfaces its live execution plan, and caps active tools to stay within Apple's 4,096-token on-device context window. For long PDFs, lecture recordings, or large documents exceeding a single window, `analyzeFullDocument` automatically runs on-device `NaturalLanguage` + `FoundationModels` Map-Reduce chunking and streams the synthesized answer token-by-token. For dates, names, organizations, places, emails, phone numbers, and URLs, `extractStructuredEntities` uses Apple's `NaturalLanguage.NLTagger` and `NSDataDetector` deterministically before generating Calendar `.ics` invites or Contact `.vcf` cards. Follow-up prompts can also automatically chain onto the previous turn's generated output files without manual re-attachment.
+- **Siri Onscreen Awareness, Interactive Snippets, Spotlight Indexing, Voice Commands & Image Playground**: Studio exposes open and generated files as `StudioWorkspaceFileEntity` (`IndexedEntity`, `Transferable`, `NSUserActivity.appEntityIdentifier`), returns interactive `StudioResultSnippetIntent` cards with one-tap Open Studio and Reveal in Finder actions, indexes pinned `StudioRecipeEntity` workflows in CoreSpotlight, and integrates live on-device Speech voice commands, Apple Intelligence prompt enhancement, Image Playground, and Writing Tools directly in the Studio workspace.
+- **Universal Sandboxed FFmpeg Pipeline (`runCustomFFmpeg`)**: For advanced or custom media tasks outside dedicated native presets (exact FPS, target bitrate, custom resolution/scaling, sample rate, mono/stereo channels, custom `-vf`/`-af` filtergraphs, VP9/ProRes/Opus/FLAC transcoding), Studio executes an LGPL-compliant sandboxed FFmpeg pipeline with up to 2 automatic Codex-style self-healing error-recovery retries.
+- **Multi-Step Chaining**: Automatically chains 2–3+ operations (e.g., extract AI highlight clip → reframe 9:16 vertical → burn synchronized subtitles; transcribe video → generate or translate SRT → burn synchronized subtitles onto video on GPU; distill PDF/recording → 4:5 social carousel PNG slides, editorial quote card PNG, 1600×1000 radial mind map PNG, visual timeline roadmap PNG, or side-by-side comparison matrix PNG; transcribe meeting recording → extract action items → printable checklist PDF; lecture PDF/audio → printable cut-out study flashcards PDF; career notes/voice memo → styled vector resume/profile PDF; remove background → solid ID-blue → 4×6 6-up ID photo sheet; extract handwritten signature PNG → stamp signature onto PDF contract; auto-scan & perspective-deskew receipt → Vision OCR → export expense CSV or invoice PDF; OCR poster/ticket → create Apple Calendar `.ics` invite; OCR business card → create Apple Contacts `.vcf` or printable QR business card PNG; redact sensitive PII text → combine into PDF; transcribe speech → meeting notes / study guide / 16:9 slide deck / translate → export paginated PDF or HTML report; read CSV → visualize as bar, donut/pie, or trend line chart PNG; summarize PDF → synthesize spoken M4A voiceover; batch rename files → bundle as ZIP).
+- **Document & Language Intelligence**: Inspect PDF structure & table of contents (`inspectStructure`), extract PDF text (with Vision OCR fallback), OCR screenshots, classify image scenes with Vision, transcribe speech, synthesize offline M4A voiceover narration (`generateVoiceoverAudio`), design 16:9 widescreen presentation slide deck PDFs (`createSlideDeck`), 4:5 social carousel PNG sets (`createSocialCarousel`), editorial social quote card PNGs (`createQuoteCard`), 1600×1000 radial visual mind maps (`createMindMap`), 1600×1000 visual roadmap/timeline infographics (`createTimelineInfographic`), and 1600×1000 side-by-side comparison matrices (`createComparisonMatrix`), generate clean vector A4 Invoice/Quote/Estimate PDFs (`createInvoicePDF`), styled vector Resume/Profile One-Pager PDFs (`createResumeProfilePDF`), printable A4 landscape vector Certificates/Awards (`createCertificatePDF`), printable vector Checklist, Weekly Planner & blank note paper template PDFs (`createChecklistPDF`: checklists, weeklyPlanner, or lined/grid/dotGrid/cornell note sheets), and printable cut-out Q&A Study Flashcards PDFs (`createFlashcardsPDF`), generate RFC 5545 Apple Calendar `.ics` event files (`createCalendarInvite`), Apple Contacts `.vcf` vCards and printable 300-DPI QR visual business card PNGs (`createContactCard`), read, line-by-line diff compare 2 text/code/config files (`compareTextFiles`), strip SRT/VTT subtitle timestamps into clean scripts, and merge multiple `.srt`/`.vtt`/`.md`/`.txt`/`.json`/`.csv` files, convert JSON ↔ CSV / pretty JSON deterministically, render vertical/horizontal bar, donut/pie, and trend line/area charts (`createDataChart`), encode images as Base64 Data URIs, then summarize, translate, format meeting notes or study guides, or save downloadable `.md`/`.txt`/`.pdf`/`.html`/`.srt`/`.json`/`.csv` files.
+- **Creative & Privacy Media Tools**: Vision document perspective scanner & auto-deskew (`scanDocument`), Vision sensitive text/PII redaction (`redactText`: emails, phone numbers, IDs, or custom keywords), Vision portrait bokeh background blur (`blurBackground`), Vision AI video highlight clip extraction (`extractHighlightClip`), handwritten paper signature/sketch transparent PNG extraction (`extractSignature`), photo-to-sketch / coloring-book line-art PNG conversion (`coloringPage`), editorial duotone artwork grading (`duotone`: sunset/ocean/emerald/midnight/rose), retro 8-bit pixel art conversion (`pixelArt`), 35mm vintage analog film look (`vintageFilm`: warm transfer + vignette + film grain), pop-art comic-book illustration filter (`comicArt`), tilt-shift miniature depth-of-field blur (`tiltShift`), die-cut white-bordered messaging stickers (`createSticker`), printable 4×6 6-up ID/passport photo sheets (`idPhotoSheet`), YouTube/Reels bold-titled cover thumbnails (`createTitleThumbnail`), uniform gallery mat border frames (`addBorderFrame`), photo & video PNG brand logo corner watermarking (`overlayLogo`), full-canvas diagonal tiled proof watermarks (`tiledWatermark`), fine-grained image color grading (`adjustColor`: brightness/contrast/saturation), face mosaic/blur, solid-color background replacement (white/ID-blue/custom HEX), circular transparent profile avatars, rounded-corner transparent PNGs, Polaroid gallery print frames with captions, app icon / favicon multi-size ZIP generator, Instagram carousel & 3×3 grid image slicing (`splitGrid`), presentation screenshot mockup framing, before/after side-by-side image & 2-video split-screen/PiP comparison, vertical & horizontal panorama image stitching, image-sequence animated GIFs, multi-up 2×2/3×3 photo contact-sheet PDFs, gradient typography poster/cover cards & faded 1080p MP4 intro title videos, dominant HEX color palette extraction, GPU video color filters (mono/vivid/warm/sepia/autoEnhance/blur/sharpen), GPU video horizontal flip/mirror (`flipHorizontal`), GPU synchronized SRT/VTT hardcoded subtitle burning (`burnSubtitles`), reverse video playback (`reverseVideo`) & forward-and-reverse Boomerang loop videos (`createBoomerang`), cinematic GPU video+audio fade-in/fade-out, 9:16/1:1/4:5 GPU video reframing & borderless aspect-fill center cropping (`cropAspectRatio`), GPU video text overlay/watermark, lossless equal-part video & audio splitting (2–6 clips), seamless video & audio looping (2x–10x), background music mixing (keeping original video audio), true peak audio loudness normalization (`normalizeLoudness`), smart audio leading/trailing silence trimming (`trimSilence`), DJ-style crossfade audio merging (`crossfadeMergeAudio`), audio playback speed adjustment (0.5x–2.0x), iPhone `.m4r` ringtone creation, video storyboards, photo collages, 1080p slideshows, audio waveform PNGs & videos, audio volume/fade mixing, PDF cover page prepending (`prependCoverPage`), PDF signature stamping (`signPDF`), PDF custom header & footer stamping (`addHeaderFooter`), PDF 2-up landscape handout printing (`twoUpHandout`), PDF Dark Mode conversion (`darkModePDF`), PDF privacy metadata scrubbing (`stripPDFMetadata`), PDF AES-256 password encryption & decryption, PDF page-range image rendering/numbering/extraction/splitting/reversing/rotating/watermarking, SHA-256 checksum verification, batch smart file renaming, QR, printable Wi-Fi guest QR cards (`wifiCard`), printable multi-QR link-in-bio cards (`multiQRCard`) & barcode (Code 128 / PDF417 / Aztec) scanning & generation, and ZIP archiving, zero-extraction inspection (`inspectZIP`) & extraction.

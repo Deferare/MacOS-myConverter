@@ -48,6 +48,24 @@ final class OutputPathUtilitiesTests {
     }
 
     @Test
+    func reservedOutputAllocatorJumpsPastPreexistingConvertedSuffixes() {
+        let existingPaths: Set<String> = [
+            tempDirectory.appending(path: "clip.mp4", directoryHint: .notDirectory).path(percentEncoded: false),
+            tempDirectory.appending(path: "clip_converted_1.mp4", directoryHint: .notDirectory).path(percentEncoded: false),
+            tempDirectory.appending(path: "clip_converted_42.mp4", directoryHint: .notDirectory).path(percentEncoded: false)
+        ]
+        var allocator = OutputPathUtilities.ReservedOutputAllocator(
+            outputDirectory: tempDirectory,
+            reservedPaths: existingPaths,
+            checksDirectoryContents: false,
+            isCaseSensitive: false
+        )
+
+        let next = allocator.reserveUniqueOutputURL(forBaseName: "clip", fileExtension: "mp4")
+        #expect(next.lastPathComponent == "clip_converted_43.mp4")
+    }
+
+    @Test
     func nonDestructiveMoveOrCopyPreservesExistingFile() throws {
         let existing = tempDirectory.appending(path: "clip.mp4", directoryHint: .notDirectory)
         let source = tempDirectory.appending(path: ".working-clip.mp4", directoryHint: .notDirectory)

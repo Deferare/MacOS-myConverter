@@ -1,9 +1,11 @@
 #if os(iOS)
+import AppIntents
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct IOSRootView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = ContentViewModel()
     @State private var selectedTab: ConverterTab = .video
     @State private var selectedPhotoLibraryItems: [PhotosPickerItem] = []
@@ -18,6 +20,7 @@ struct IOSRootView: View {
             set: { isPresented in
                 guard !isPresented else { return }
                 if !isLoadingPhotoLibraryItems {
+                    pendingPhotoLibraryImportRequest = nil
                     viewModel.finishActiveImportRequest()
                 }
             }
@@ -46,14 +49,126 @@ struct IOSRootView: View {
         }
     }
 
+    private var commandActions: ConverterCommandActions {
+        if selectedTab == .studio {
+            let studio = viewModel.studioModel
+            return ConverterCommandActions(
+                selectedTab: $selectedTab,
+                canAddFiles: !studio.isRunning,
+                canImportFromPhotoLibrary: !studio.isRunning,
+                canClearFiles: !studio.attachedURLs.isEmpty && !studio.isRunning,
+                canStartConversion: studio.canRun,
+                isConverting: studio.isRunning,
+                addFiles: {
+                    studio.isImportingFiles = true
+                },
+                importFromPhotoLibrary: {
+                    studio.isImportingPhotos = true
+                },
+                clearFiles: {
+                    studio.clearFiles()
+                },
+                startConversion: {
+                    studio.runPrompt()
+                },
+                cancelConversion: {
+                    studio.cancelExecution()
+                }
+            )
+        }
+
+        let activeKind = selectedTab.mediaKind
+        let screenState = activeKind?.converterRenderState(in: viewModel).screenState
+        let isBusy = activeKind?.isConversionBusy(in: viewModel) ?? false
+        let isConverting = activeKind?.isConverting(in: viewModel) ?? false
+        let hasFiles = (screenState?.selectedFileCount ?? 0) > 0
+        let supportsPhotoLibrary = activeKind?.availableImportSources.contains(.photoLibrary) ?? false
+        let canStart = activeKind != nil
+            && !isBusy
+            && !(activeKind?.isCheckingPreflight(in: viewModel) ?? false)
+            && (screenState?.canConvert ?? false)
+
+        return ConverterCommandActions(
+            selectedTab: $selectedTab,
+            canAddFiles: activeKind != nil && !isBusy,
+            canImportFromPhotoLibrary: supportsPhotoLibrary && !isBusy,
+            canClearFiles: activeKind != nil && hasFiles && !isBusy,
+            canStartConversion: canStart,
+            isConverting: isConverting,
+            addFiles: {
+                guard let kind = selectedTab.mediaKind, !kind.isConversionBusy(in: viewModel) else { return }
+                kind.startImport(from: .files, in: viewModel)
+            },
+            importFromPhotoLibrary: {
+                guard let kind = selectedTab.mediaKind,
+                      kind.availableImportSources.contains(.photoLibrary),
+                      !kind.isConversionBusy(in: viewModel) else { return }
+                kind.startImport(from: .photoLibrary, in: viewModel)
+            },
+            clearFiles: {
+                guard let kind = selectedTab.mediaKind, !kind.isConversionBusy(in: viewModel) else { return }
+                kind.clearSelectedSource(in: viewModel)
+            },
+            startConversion: {
+                guard let kind = selectedTab.mediaKind else { return }
+                kind.startIOSConversionWithPreflight(in: viewModel)
+            },
+            cancelConversion: {
+                guard let kind = selectedTab.mediaKind, kind.isConverting(in: viewModel) else { return }
+                kind.cancelConversion(in: viewModel)
+            }
+        )
+    }
+
     var body: some View {
         IOSRegularRootContent(
             viewModel: viewModel,
             selectedTab: $selectedTab
         )
+        .focusedSceneValue(\.converterCommandActions, commandActions)
+        .onAppear {
+            ActiveConverterSessionRegistry.shared.register(
+                viewModel: viewModel,
+                selectedTab: selectedTab,
+                selectTab: { newTab in
+                    selectedTab = newTab
+                },
+                importURLs: { urls in
+                    routeIncomingMediaURLs(urls, cleanupUnretainedManagedImports: false)
+                },
+                startConversion: { kind in
+                    kind.startIOSConversionWithPreflight(in: viewModel)
+                },
+                cancelConversion: { kind in
+                    kind.cancelConversion(in: viewModel)
+                }
+            )
+            SmartPresetAssistant.prewarmIfAvailable()
+        }
+        .onDisappear {
+            ActiveConverterSessionRegistry.shared.unregister(viewModel: viewModel)
+        }
+        .onChange(of: selectedTab) { _, newTab in
+            ActiveConverterSessionRegistry.shared.updateSelectedTab(newTab, for: viewModel)
+        }
+        .userActivity(
+            SiriSpotlightEntityIndexer.onscreenActivityType,
+            element: QueuedMediaFileQuery.primaryVisibleEntity(in: viewModel, selectedTab: selectedTab)
+        ) { entity, activity in
+            activity.title = entity.fileName
+            activity.appEntityIdentifier = EntityIdentifier(for: entity)
+        }
+        .onChange(of: QueuedMediaFileQuery.collectQueuedEntities(in: viewModel, filterKind: nil)) { _, _ in
+            SiriSpotlightEntityIndexer.syncActiveQueue(in: viewModel)
+        }
         .task(id: selectedTab) {
             if let kind = selectedTab.mediaKind {
                 kind.scheduleCapabilityBootstrap(in: viewModel)
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background {
+                viewModel.flushPendingSettingsSaves()
             }
         }
         .onChange(of: viewModel.activePhotoLibraryImportRequest) { _, newRequest in
@@ -111,9 +226,48 @@ struct IOSRootView: View {
                     return
                 }
 
+                var didApplyImportedSources = false
                 if !urls.isEmpty {
-                    request.kind.applyImportedSources(urls, in: viewModel)
+                    if request.kind.isConversionBusy(in: viewModel) {
+                        for url in urls {
+                            ContentViewModel.cleanupManagedTemporaryImportIfNeeded(for: url)
+                        }
+                        viewModel.enqueueMessageAlert(
+                            title: String(localized: "Cannot Import While Converting"),
+                            message: String(
+                                localized: "Finish or cancel the active conversion before importing shared files."
+                            )
+                        )
+                        return
+                    }
+                    didApplyImportedSources = request.kind.applyImportedSources(urls, in: viewModel)
                     cleanupUnretainedManagedImports(from: urls, kinds: [request.kind])
+                }
+
+                let failedCount = itemsToImport.count - urls.count
+                if failedCount > 0 {
+                    if urls.isEmpty {
+                        viewModel.enqueueMessageAlert(
+                            title: String(localized: "Import Failed"),
+                            message: String(
+                                localized: "Could not load the selected items from Photos. If they are stored in iCloud, check your internet connection and available storage."
+                            )
+                        )
+                    } else {
+                        viewModel.enqueueMessageAlert(
+                            title: String(localized: "Some Items Could Not Be Imported"),
+                            message: String(
+                                localized: "\(failedCount) of \(itemsToImport.count) items could not be loaded from Photos. Check your iCloud connection and available storage."
+                            )
+                        )
+                    }
+                } else if !urls.isEmpty && !didApplyImportedSources {
+                    viewModel.enqueueMessageAlert(
+                        title: String(localized: "Unsupported Files"),
+                        message: String(
+                            localized: "None of the selected files are supported for conversion."
+                        )
+                    )
                 }
             }
         }
@@ -165,6 +319,15 @@ struct IOSRootView: View {
                     batchID: batchID,
                     into: importRootURL
                 )
+                if sharedURLs.isEmpty {
+                    viewModel.enqueueMessageAlert(
+                        title: String(localized: "Import Failed"),
+                        message: String(
+                            localized: "Could not import the shared files. Please check available storage and try again."
+                        )
+                    )
+                    return
+                }
                 routeIncomingMediaURLs(sharedURLs, cleanupUnretainedManagedImports: true)
             }
             return
@@ -209,7 +372,7 @@ struct IOSRootView: View {
         var primaryTab: ConverterTab?
         var blockedByActiveConversionCount = 0
         for group in routedGroups where !group.urls.isEmpty {
-            if group.kind.isConverting(in: viewModel) {
+            if group.kind.isConversionBusy(in: viewModel) {
                 blockedByActiveConversionCount += group.urls.count
                 continue
             }
@@ -226,7 +389,7 @@ struct IOSRootView: View {
         }
 
         if let primaryTab {
-            let currentTabIsConverting = selectedTab.mediaKind?.isConverting(in: viewModel) ?? false
+            let currentTabIsConverting = selectedTab.mediaKind?.isConversionBusy(in: viewModel) ?? false
             if !currentTabIsConverting {
                 selectedTab = primaryTab
             }

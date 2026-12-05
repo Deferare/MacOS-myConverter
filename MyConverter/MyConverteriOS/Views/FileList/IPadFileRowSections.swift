@@ -2,7 +2,7 @@
 import SwiftUI
 import UIKit
 
-struct IPadFileRowSourceSection: View {
+struct IPadFileRowSourceSection: View, Equatable {
     let kind: ContentViewModel.MediaKind
     let url: URL
     let completedOutputURL: URL?
@@ -12,6 +12,15 @@ struct IPadFileRowSourceSection: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var sourceMetadata: FileRowMetadataLoader.SourceMetadata?
     @State private var loadedOutputSizeBytes: Int64?
+
+    static func == (lhs: IPadFileRowSourceSection, rhs: IPadFileRowSourceSection) -> Bool {
+        lhs.kind == rhs.kind &&
+            lhs.url == rhs.url &&
+            lhs.completedOutputURL == rhs.completedOutputURL &&
+            lhs.completedOutputSizeBytes == rhs.completedOutputSizeBytes &&
+            lhs.estimateConfig == rhs.estimateConfig &&
+            lhs.thumbnailProvider === rhs.thumbnailProvider
+    }
 
     private var resolvedOutputSizeBytes: Int64? {
         completedOutputSizeBytes ?? loadedOutputSizeBytes
@@ -64,7 +73,9 @@ struct IPadFileRowSourceSection: View {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .task(id: url) {
-            sourceMetadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            let loaded = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            guard !Task.isCancelled else { return }
+            sourceMetadata = loaded
         }
         .task(id: completedOutputURL) {
             guard let completedOutputURL else {
@@ -75,7 +86,9 @@ struct IPadFileRowSourceSection: View {
                 loadedOutputSizeBytes = completedOutputSizeBytes
                 return
             }
-            loadedOutputSizeBytes = await FileRowMetadataLoader.loadFileSizeBytes(for: completedOutputURL)
+            let loaded = await FileRowMetadataLoader.loadFileSizeBytes(for: completedOutputURL)
+            guard !Task.isCancelled else { return }
+            loadedOutputSizeBytes = loaded
         }
     }
 }
@@ -84,6 +97,7 @@ struct IPadFileRowOutputSection: View {
     let kind: ContentViewModel.MediaKind
     let rowStatus: ContentViewModel.SelectedFileListState.RowStatus
     @Environment(\.colorScheme) private var colorScheme
+    @State private var missingFileAlertPresented = false
 
     var body: some View {
         Group {
@@ -117,6 +131,18 @@ struct IPadFileRowOutputSection: View {
                 EmptyView()
             }
         }
+        .alert(
+            String(localized: "File Not Found"),
+            isPresented: $missingFileAlertPresented
+        ) {
+            Button(String(localized: "OK"), role: .cancel) {}
+        } message: {
+            Text(
+                String(
+                    localized: "The converted file could not be found. It may have been moved, deleted, or the drive may be disconnected."
+                )
+            )
+        }
     }
 
     private func statusPill(title: LocalizedStringKey, color: Color) -> some View {
@@ -130,13 +156,25 @@ struct IPadFileRowOutputSection: View {
 
     private func openContainingFolderInFiles(for outputURL: URL) {
         let folderURL = outputURL.deletingLastPathComponent().standardizedFileURL
-        let fallbackURL = URL(string: "shareddocuments://")
-
-        var components = URLComponents(url: folderURL, resolvingAgainstBaseURL: false)
-        components?.scheme = "shareddocuments"
-        guard let targetURL = components?.url ?? fallbackURL else { return }
-
         Task {
+            let fileExists = await Task.detached(priority: .userInitiated) {
+                SecurityScopedResourceAccess.withAccess(to: folderURL) {
+                    SecurityScopedResourceAccess.withAccess(to: outputURL) {
+                        FileManager.default.fileExists(atPath: outputURL.path(percentEncoded: false))
+                    }
+                }
+            }.value
+            guard fileExists else {
+                missingFileAlertPresented = true
+                return
+            }
+
+            let fallbackURL = URL(string: "shareddocuments://")
+
+            var components = URLComponents(url: folderURL, resolvingAgainstBaseURL: false)
+            components?.scheme = "shareddocuments"
+            guard let targetURL = components?.url ?? fallbackURL else { return }
+
             let opened = await UIApplication.shared.open(targetURL)
             if !opened, let fallbackURL, targetURL != fallbackURL {
                 _ = await UIApplication.shared.open(fallbackURL)
@@ -188,7 +226,32 @@ struct IPadThumbnailView: View {
     let size: CGSize
     let cornerRadius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
     @State private var cgImage: CGImage?
+
+    init(
+        kind: ContentViewModel.MediaKind,
+        url: URL,
+        provider: any ThumbnailProvider,
+        fallbackSystemImage: String,
+        size: CGSize,
+        cornerRadius: CGFloat
+    ) {
+        self.kind = kind
+        self.url = url
+        self.provider = provider
+        self.fallbackSystemImage = fallbackSystemImage
+        self.size = size
+        self.cornerRadius = cornerRadius
+        let cached: CGImage?
+        if let service = provider as? QuickLookThumbnailProviderService {
+            let screenScale = service.resolvedDefaultDisplayScale()
+            cached = service.cachedThumbnail(for: url, size: size, scale: screenScale)
+        } else {
+            cached = nil
+        }
+        _cgImage = State(initialValue: cached)
+    }
 
     private var strokeColor: Color {
         colorScheme == .dark
@@ -226,11 +289,24 @@ struct IPadThumbnailView: View {
             )
             .strokeBorder(strokeColor, lineWidth: 1)
         )
-        .task(id: "\(url.path(percentEncoded: false))|\(Int(size.width))x\(Int(size.height))") {
-            cgImage = await provider.makeThumbnail(
-                for: url,
-                size: size
-            )
+        .task(id: "\(url.path(percentEncoded: false))|\(Int(size.width))x\(Int(size.height))|\(Int((displayScale * 100).rounded()))") {
+            let loaded: CGImage?
+            if let service = provider as? QuickLookThumbnailProviderService {
+                loaded = await service.makeThumbnail(
+                    for: url,
+                    size: size,
+                    scale: displayScale
+                )
+            } else {
+                loaded = await provider.makeThumbnail(
+                    for: url,
+                    size: size
+                )
+            }
+            guard !Task.isCancelled else { return }
+            if let loaded {
+                cgImage = loaded
+            }
         }
     }
 

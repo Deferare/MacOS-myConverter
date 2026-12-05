@@ -90,9 +90,18 @@ extension EmbeddedFFmpegBridge {
             throw CancellationError()
         }
 
-        let commandArguments = arguments.first == "ffmpeg"
-            ? arguments
-            : ["ffmpeg"] + arguments
+        let baseArguments = arguments.first == "ffmpeg"
+            ? Array(arguments.dropFirst())
+            : arguments
+        let specifiesLogLevel = baseArguments.contains { arg in
+            arg == "-loglevel" || arg == "-v"
+        }
+        // In-process FFmpeg-iOS shares a global `av_log_level` across invocations.
+        // Without resetting to `info`, any earlier `-loglevel error` call (e.g. MKV probing)
+        // permanently suppresses `Input #0` / `Stream #` / `Duration:` output for all later calls.
+        let commandArguments = specifiesLogLevel
+            ? ["ffmpeg"] + baseArguments
+            : ["ffmpeg", "-loglevel", "info"] + baseArguments
 
         resetFFmpegCancellationGlobals()
         let stdinInteractionPointer = resolveMutableInt32Symbol("stdin_interaction")
@@ -275,7 +284,7 @@ extension EmbeddedFFmpegBridge {
         }
 
         return FFmpegCommandResult(
-            terminationStatus: Int32(status),
+            terminationStatus: Int32(clamping: status),
             output: String(decoding: outputState.snapshotAccumulated(), as: UTF8.self)
         )
     }

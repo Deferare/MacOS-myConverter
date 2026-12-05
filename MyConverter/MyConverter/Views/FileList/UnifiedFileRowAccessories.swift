@@ -14,7 +14,7 @@ struct UnifiedFileRowCompletedActionsView: View {
         GlassEffectContainer(spacing: spacing) {
             HStack(spacing: spacing) {
                 Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                    revealConvertedFileInFinder()
                 } label: {
                     Label("Show in Finder", systemImage: "folder")
                         .labelStyle(.iconOnly)
@@ -28,7 +28,7 @@ struct UnifiedFileRowCompletedActionsView: View {
                 .accessibilityHint(Text("Reveals the converted file in Finder."))
 
                 Button {
-                    NSWorkspace.shared.open(url)
+                    openConvertedFile()
                 } label: {
                     Text("Open")
                         .font(.caption.weight(.semibold))
@@ -45,6 +45,64 @@ struct UnifiedFileRowCompletedActionsView: View {
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func revealConvertedFileInFinder() {
+        let targetURL = url
+        let folderURL = targetURL.deletingLastPathComponent().standardizedFileURL
+        Task {
+            let exists = await Task.detached(priority: .userInitiated) {
+                SecurityScopedResourceAccess.withAccess(to: folderURL) {
+                    SecurityScopedResourceAccess.withAccess(to: targetURL) {
+                        FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false))
+                    }
+                }
+            }.value
+            guard exists else {
+                presentMissingFileAlert()
+                return
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([targetURL])
+        }
+    }
+
+    private func openConvertedFile() {
+        let targetURL = url
+        let folderURL = targetURL.deletingLastPathComponent().standardizedFileURL
+        Task {
+            let exists = await Task.detached(priority: .userInitiated) {
+                SecurityScopedResourceAccess.withAccess(to: folderURL) {
+                    SecurityScopedResourceAccess.withAccess(to: targetURL) {
+                        FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false))
+                    }
+                }
+            }.value
+            guard exists else {
+                presentMissingFileAlert()
+                return
+            }
+            if !NSWorkspace.shared.open(targetURL) {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = String(localized: "Cannot Open File")
+                alert.informativeText = String(
+                    localized: "No application is available to open this file."
+                )
+                alert.addButton(withTitle: String(localized: "OK"))
+                alert.runModal()
+            }
+        }
+    }
+
+    private func presentMissingFileAlert() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "File Not Found")
+        alert.informativeText = String(
+            localized: "The converted file could not be found. It may have been moved, deleted, or the drive may be disconnected."
+        )
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.runModal()
     }
 }
 

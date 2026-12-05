@@ -8,11 +8,15 @@ struct SidebarTabStatus: Equatable {
 struct SidebarView: View {
     @Binding var selectedTab: ConverterTab
     let statusByKind: [ContentViewModel.MediaKind: SidebarTabStatus]
+    var studioStatus: SidebarTabStatus = SidebarTabStatus(fileCount: 0, isConverting: false)
 
     @Environment(\.colorScheme) private var colorScheme
 
     private var sidebarSelectionTint: Color {
-        selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
+        if selectedTab == .studio {
+            return StudioWorkspaceView.studioPrimaryTint
+        }
+        return selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
     }
 
     var body: some View {
@@ -34,8 +38,11 @@ struct SidebarView: View {
     @ViewBuilder
     private func sidebarTabItems(for tabs: [ConverterTab]) -> some View {
         ForEach(tabs) { tab in
-            let kind = tab.mediaKind
-            let status = kind.flatMap { statusByKind[$0] }
+            let status: SidebarTabStatus? = if tab == .studio {
+                studioStatus
+            } else {
+                tab.mediaKind.flatMap { statusByKind[$0] }
+            }
             let isSelected = selectedTab == tab
             let badgeCount = (status?.isConverting == false) ? (status?.fileCount ?? 0) : 0
 
@@ -63,6 +70,9 @@ struct SidebarView: View {
     private func iconColor(for tab: ConverterTab, isSelected: Bool) -> Color {
         if isSelected {
             return .primary
+        }
+        if tab == .studio {
+            return StudioWorkspaceView.accessibleTint(for: colorScheme)
         }
         if let kind = tab.mediaKind {
             return kind.accessibleTint(for: colorScheme)

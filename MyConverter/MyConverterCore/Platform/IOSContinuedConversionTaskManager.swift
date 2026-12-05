@@ -172,10 +172,8 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
                     UIApplication.shared.endBackgroundTask(fallbackTaskID)
                 }
             } else {
-                DispatchQueue.main.sync {
-                    MainActor.assumeIsolated {
-                        UIApplication.shared.endBackgroundTask(fallbackTaskID)
-                    }
+                DispatchQueue.main.async {
+                    UIApplication.shared.endBackgroundTask(fallbackTaskID)
                 }
             }
         }
@@ -197,7 +195,7 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
 
         Self.logger.info("Attached active BGContinuedProcessingTask for \(Self.taskIdentifier, privacy: .public)")
         taskBox.task.progress.totalUnitCount = 1_000
-        taskBox.task.progress.completedUnitCount = Int64((min(max(initialSnapshot.progress, 0), 1) * 1_000).rounded())
+        taskBox.task.progress.completedUnitCount = Self.completedProgressUnits(for: initialSnapshot.progress)
         taskBox.task.updateTitle(initialSnapshot.title, subtitle: initialSnapshot.subtitle)
         let expiredBeforePublish = Mutex(false)
         taskBox.task.expirationHandler = { [weak self] in
@@ -234,7 +232,7 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
             taskBox.task.setTaskCompleted(success: true)
             return
         }
-        taskBox.task.progress.completedUnitCount = Int64((min(max(published.progress, 0), 1) * 1_000).rounded())
+        taskBox.task.progress.completedUnitCount = Self.completedProgressUnits(for: published.progress)
         if published.title != initialSnapshot.title || published.subtitle != initialSnapshot.subtitle {
             taskBox.task.updateTitle(published.title, subtitle: published.subtitle)
         }
@@ -262,11 +260,17 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
         updateProgress(for: activeID, fraction: fraction, subtitle: subtitle)
     }
 
+    private static func completedProgressUnits(for fraction: Double) -> Int64 {
+        guard fraction.isFinite else { return 0 }
+        return Int64((min(max(fraction, 0), 1) * 1_000).rounded())
+    }
+
     fileprivate func updateProgress(
         for sessionID: UUID,
         fraction: Double,
         subtitle: String?
     ) {
+        guard fraction.isFinite else { return }
         let clamped = min(max(fraction, 0), 1)
         let updateTarget = state.withLock { current -> (UncheckedSendableContinuedTask, String, String, Double, Bool)? in
             guard var session = current.activeSessions[sessionID] else { return nil }
@@ -287,7 +291,7 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
 
         guard let (taskBox, title, resolvedSubtitle, progress, textChanged) = updateTarget else { return }
         taskBox.task.progress.totalUnitCount = 1_000
-        taskBox.task.progress.completedUnitCount = Int64((min(max(progress, 0), 1) * 1_000).rounded())
+        taskBox.task.progress.completedUnitCount = Self.completedProgressUnits(for: progress)
         if textChanged {
             taskBox.task.updateTitle(title, subtitle: resolvedSubtitle)
         }
@@ -304,7 +308,7 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
 
         guard let (taskBox, title, subtitle, progress) = target else { return }
         taskBox.task.progress.totalUnitCount = 1_000
-        taskBox.task.progress.completedUnitCount = Int64((min(max(progress, 0), 1) * 1_000).rounded())
+        taskBox.task.progress.completedUnitCount = Self.completedProgressUnits(for: progress)
         taskBox.task.updateTitle(title, subtitle: subtitle)
     }
 
@@ -343,7 +347,7 @@ nonisolated final class IOSContinuedConversionTaskManager: Sendable {
         guard let cleanup else { return }
         if let (taskBox, title, subtitle, progress) = cleanup.updatedDisplay {
             taskBox.task.progress.totalUnitCount = 1_000
-            taskBox.task.progress.completedUnitCount = Int64((min(max(progress, 0), 1) * 1_000).rounded())
+            taskBox.task.progress.completedUnitCount = Self.completedProgressUnits(for: progress)
             taskBox.task.updateTitle(title, subtitle: subtitle)
             return
         }

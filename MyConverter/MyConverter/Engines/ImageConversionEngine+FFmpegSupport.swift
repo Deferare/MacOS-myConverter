@@ -18,10 +18,13 @@ extension ImageConversionEngine {
         _ args: inout [String],
         outputSettings: ImageOutputSettings,
         selectedCodec: String? = nil,
-        shouldPreserveAnimation: Bool = false
+        shouldPreserveAnimation: Bool = false,
+        targetDimensions: (width: Int, height: Int)? = nil
     ) {
         let formatID = outputSettings.containerFormat.normalizedID
-        let qualityPercent = Int(((outputSettings.compressionQuality ?? 1.0) * 100).rounded())
+        let rawQuality = outputSettings.compressionQuality ?? 1.0
+        let safeQuality = rawQuality.isFinite ? min(max(rawQuality, 0), 1) : 1.0
+        let qualityPercent = Int((safeQuality * 100).rounded())
 
         if formatID == "public.png" {
             if let compressionLevel = outputSettings.pngCompressionLevel {
@@ -55,14 +58,27 @@ extension ImageConversionEngine {
         if ["public.jpeg", "public.jpeg-2000"].contains(formatID) {
             if outputSettings.compressionQuality != nil {
                 args.append(contentsOf: ["-q:v", "\(ImageQualityOption.ffmpegQScale(fromPercent: qualityPercent))"])
-                if formatID == "public.jpeg" && qualityPercent >= 90 {
-                    args.append(contentsOf: ["-pix_fmt", "yuvj444p"])
-                }
+            }
+            if formatID == "public.jpeg" {
+                let jpegPixFmt = (outputSettings.compressionQuality == nil || qualityPercent >= 90)
+                    ? "yuvj444p"
+                    : "yuvj420p"
+                args.append(contentsOf: ["-pix_fmt", jpegPixFmt])
             }
             return
         }
 
-        if ["public.heic", "public.avif"].contains(formatID) {
+        if ["public.heic", "public.heif", "public.avif"].contains(formatID) {
+            let aomTileArgs: [String]
+            if selectedCodec == "libaom-av1" {
+                let dims = targetDimensions ?? outputSettings.resolution ?? (width: 1920, height: 1080)
+                aomTileArgs = FFmpegVideoEncodingSupport.aomAV1TileArguments(
+                    width: dims.width,
+                    height: dims.height
+                )
+            } else {
+                aomTileArgs = []
+            }
             if outputSettings.compressionQuality != nil {
                 if selectedCodec == "hevc_videotoolbox" {
                     #if os(iOS)
@@ -79,7 +95,7 @@ extension ImageConversionEngine {
                 } else {
                     args.append(contentsOf: ["-crf", "\(ImageQualityOption.ffmpegCRF(fromPercent: qualityPercent))"])
                     if selectedCodec == "libaom-av1" {
-                        args.append(contentsOf: ["-b:v", "0", "-cpu-used", "4"])
+                        args.append(contentsOf: ["-b:v", "0", "-cpu-used", "4", "-row-mt", "1"] + aomTileArgs)
                         if !shouldPreserveAnimation {
                             args.append(contentsOf: ["-still-picture", "1"])
                         }
@@ -87,8 +103,14 @@ extension ImageConversionEngine {
                         args.append(contentsOf: ["-preset", "6", "-svtav1-params", FFmpegExecutionBudget.svtAV1Params()])
                     }
                 }
+            } else if selectedCodec == "hevc_videotoolbox" {
+                #if os(iOS)
+                args.append(contentsOf: ["-b:v", "25M"])
+                #else
+                args.append(contentsOf: ["-allow_sw", "1", "-power_efficient", "0", "-q:v", "82"])
+                #endif
             } else if selectedCodec == "libaom-av1" {
-                args.append(contentsOf: ["-cpu-used", "4"])
+                args.append(contentsOf: ["-cpu-used", "4", "-row-mt", "1"] + aomTileArgs)
                 if !shouldPreserveAnimation {
                     args.append(contentsOf: ["-still-picture", "1"])
                 }
@@ -105,7 +127,7 @@ extension ImageConversionEngine {
                 "-pix_fmt", pixelFormat,
                 "-color_range", "pc"
             ])
-            if formatID == "public.heic" {
+            if ["public.heic", "public.heif"].contains(formatID) {
                 args.append(contentsOf: ["-tag:v", "hvc1"])
             }
             return
@@ -122,7 +144,7 @@ extension ImageConversionEngine {
     }
 
     nonisolated static func reportProgress(_ progress: Double, onProgress: @escaping ProgressHandler) async {
-        let clamped = min(max(progress, 0), 1)
+        let clamped = progress.isFinite ? min(max(progress, 0), 1) : 0
         await onProgress(clamped)
     }
 }
@@ -154,16 +176,49 @@ extension ImageConversionEngine {
     }
 
     nonisolated private static func buildFFmpegIntrospection(using runtime: any FFmpegRuntime) throws -> FFmpegIntrospection {
-        let encodersOutput = try FFmpegParsingSupport.runCommandOutput(
+        let encodersOutput: String
+        let muxersOutput: String
+        #if os(macOS)
+        let group = DispatchGroup()
+        nonisolated(unsafe) var encodersResult: Result<String, Error> = .failure(ImageConversionError.ffmpegFailed(-1, "Missing encoders output"))
+        nonisolated(unsafe) var muxersResult: Result<String, Error> = .failure(ImageConversionError.ffmpegFailed(-1, "Missing muxers output"))
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { group.leave() }
+            encodersResult = Result {
+                try FFmpegParsingSupport.runCommandOutput(
+                    runtime: runtime,
+                    arguments: ["-hide_banner", "-encoders"],
+                    makeError: ImageConversionError.ffmpegFailed
+                )
+            }
+        }
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { group.leave() }
+            muxersResult = Result {
+                try FFmpegParsingSupport.runCommandOutput(
+                    runtime: runtime,
+                    arguments: ["-hide_banner", "-muxers"],
+                    makeError: ImageConversionError.ffmpegFailed
+                )
+            }
+        }
+        group.wait()
+        encodersOutput = try encodersResult.get()
+        muxersOutput = try muxersResult.get()
+        #else
+        encodersOutput = try FFmpegParsingSupport.runCommandOutput(
             runtime: runtime,
             arguments: ["-hide_banner", "-encoders"],
             makeError: ImageConversionError.ffmpegFailed
         )
-        let muxersOutput = try FFmpegParsingSupport.runCommandOutput(
+        muxersOutput = try FFmpegParsingSupport.runCommandOutput(
             runtime: runtime,
             arguments: ["-hide_banner", "-muxers"],
             makeError: ImageConversionError.ffmpegFailed
         )
+        #endif
 
         let encoders = FFmpegParsingSupport.parseEncoders(from: encodersOutput, mediaFlag: "V")
         let muxerDescriptors = FFmpegParsingSupport.parseMuxerDescriptors(
@@ -250,29 +305,42 @@ extension ImageConversionEngine {
 // MARK: - FFmpegDecode
 
 extension ImageConversionEngine {
-    nonisolated static func ffmpegCanDecodeSource(
+    nonisolated static func ffmpegProbeDecodedImage(
         runtime: any FFmpegRuntime,
         inputURL: URL
-    ) -> Bool {
-        (try? FFmpegStagingSupport.withStagedInputSync(
+    ) async -> (canDecode: Bool, hasAlpha: Bool) {
+        guard !Task.isCancelled else { return (false, false) }
+        return (try? await FFmpegStagingSupport.withStagedInput(
             for: inputURL,
             makeError: { code, message in
                 ImageConversionError.ffmpegFailed(code, message)
             },
             operation: { stagedInputURL in
-                let result = runtime.runCommandSync(
+                let result = try await runtime.runCommand(
                     arguments: [
                         "-hide_banner",
-                        "-loglevel", "error",
+                        "-loglevel", "info",
                         "-i", stagedInputURL.path(percentEncoded: false),
                         "-map", "0:v:0",
                         "-frames:v", "1",
                         "-f", "null",
                         "-"
-                    ]
+                    ],
+                    outputLineHandler: nil
                 )
-                return result.terminationStatus == 0
+                guard result.terminationStatus == 0 else {
+                    return (false, false)
+                }
+                let metadata = FFmpegVideoEncodingSupport.parseSourceStreamMetadata(from: result.output)
+                return (true, metadata.hasAlpha)
             }
-        )) ?? false
+        )) ?? (false, false)
+    }
+
+    nonisolated static func ffmpegCanDecodeSource(
+        runtime: any FFmpegRuntime,
+        inputURL: URL
+    ) async -> Bool {
+        await ffmpegProbeDecodedImage(runtime: runtime, inputURL: inputURL).canDecode
     }
 }

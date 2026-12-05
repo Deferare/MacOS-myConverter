@@ -5,6 +5,7 @@
 //  Created by JiHoon K on 2/14/26.
 //
 
+import AppIntents
 import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -12,6 +13,8 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @State private var viewModel = ContentViewModel()
     @State private var selectedTab: ConverterTab = .video
+    @State private var tabActivationToken = 0
+    @State private var hasTriggeredInitialTabReaction = false
     @State private var dropTargetedKinds: Set<ContentViewModel.MediaKind> = []
     @State private var draggedSelectedFileURL: URL?
 
@@ -42,12 +45,120 @@ struct ContentView: View {
         return result
     }
 
+    private var commandActions: ConverterCommandActions {
+        if selectedTab == .studio {
+            let studio = viewModel.studioModel
+            return ConverterCommandActions(
+                selectedTab: $selectedTab,
+                canAddFiles: !studio.isRunning,
+                canImportFromPhotoLibrary: false,
+                canClearFiles: !studio.attachedURLs.isEmpty && !studio.isRunning,
+                canStartConversion: studio.canRun,
+                isConverting: studio.isRunning,
+                addFiles: {
+                    studio.isImportingFiles = true
+                },
+                importFromPhotoLibrary: nil,
+                clearFiles: {
+                    studio.clearFiles()
+                },
+                startConversion: {
+                    studio.runPrompt()
+                },
+                cancelConversion: {
+                    studio.cancelExecution()
+                }
+            )
+        }
+
+        let activeKind = selectedTab.mediaKind
+        let screenState = activeKind?.converterRenderState(in: viewModel).screenState
+        let isBusy = activeKind?.isConversionBusy(in: viewModel) ?? false
+        let isConverting = activeKind?.isConverting(in: viewModel) ?? false
+        let hasFiles = (screenState?.selectedFileCount ?? 0) > 0
+        let canStart = activeKind != nil
+            && !isBusy
+            && !(activeKind?.isCheckingPreflight(in: viewModel) ?? false)
+            && (screenState?.canConvert ?? false)
+
+        return ConverterCommandActions(
+            selectedTab: $selectedTab,
+            canAddFiles: activeKind != nil && !isBusy,
+            canImportFromPhotoLibrary: false,
+            canClearFiles: activeKind != nil && hasFiles && !isBusy,
+            canStartConversion: canStart,
+            isConverting: isConverting,
+            addFiles: {
+                guard let kind = selectedTab.mediaKind, !kind.isConversionBusy(in: viewModel) else { return }
+                kind.requestFileImport(in: viewModel)
+            },
+            importFromPhotoLibrary: nil,
+            clearFiles: {
+                guard let kind = selectedTab.mediaKind, !kind.isConversionBusy(in: viewModel) else { return }
+                kind.clearSelectedSource(in: viewModel)
+            },
+            startConversion: {
+                guard let kind = selectedTab.mediaKind else { return }
+                handleStartConversionClick(for: kind)
+            },
+            cancelConversion: {
+                guard let kind = selectedTab.mediaKind, kind.isConverting(in: viewModel) else { return }
+                kind.cancelConversion(in: viewModel)
+            }
+        )
+    }
+
     var body: some View {
         rootNavigationView
+            .focusedSceneValue(\.converterCommandActions, commandActions)
             .onAppear {
-                MyConverterAppDelegate.isConversionActiveProvider = { [weak viewModel] in
-                    viewModel?.isAnyConversionActive ?? false
+                MyConverterAppDelegate.registerWindow(viewModel: viewModel) { urls in
+                    routeIncomingMediaURLs(urls)
                 }
+                ActiveConverterSessionRegistry.shared.register(
+                    viewModel: viewModel,
+                    selectedTab: selectedTab,
+                    selectTab: { newTab in
+                        selectedTab = newTab
+                    },
+                    importURLs: { urls in
+                        routeIncomingMediaURLs(urls)
+                    },
+                    startConversion: { kind in
+                        handleStartConversionClick(for: kind)
+                    },
+                    cancelConversion: { kind in
+                        kind.cancelConversion(in: viewModel)
+                    }
+                )
+                SmartPresetAssistant.prewarmIfAvailable()
+            }
+            .onDisappear {
+                MyConverterAppDelegate.unregisterWindow(viewModel: viewModel)
+                ActiveConverterSessionRegistry.shared.unregister(viewModel: viewModel)
+            }
+            .task {
+                guard !hasTriggeredInitialTabReaction else { return }
+                hasTriggeredInitialTabReaction = true
+                try? await Task.sleep(for: .milliseconds(160))
+                guard !Task.isCancelled, tabActivationToken == 0, selectedTab.mediaKind != nil || selectedTab == .studio else { return }
+                tabActivationToken += 1
+            }
+            .onChange(of: selectedTab) { _, newTab in
+                ActiveConverterSessionRegistry.shared.updateSelectedTab(newTab, for: viewModel)
+                if newTab.mediaKind != nil || newTab == .studio {
+                    tabActivationToken += 1
+                }
+            }
+            .userActivity(
+                SiriSpotlightEntityIndexer.onscreenActivityType,
+                element: QueuedMediaFileQuery.primaryVisibleEntity(in: viewModel, selectedTab: selectedTab)
+            ) { entity, activity in
+                activity.title = entity.fileName
+                activity.appEntityIdentifier = EntityIdentifier(for: entity)
+            }
+            .onChange(of: QueuedMediaFileQuery.collectQueuedEntities(in: viewModel, filterKind: nil)) { _, _ in
+                SiriSpotlightEntityIndexer.syncActiveQueue(in: viewModel)
             }
             .task(id: selectedTab) {
                 if let kind = selectedTab.mediaKind {
@@ -107,11 +218,17 @@ struct ContentView: View {
     }
 
     private var activeBackdropPrimaryTint: Color {
-        selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
+        if selectedTab == .studio {
+            return StudioWorkspaceView.studioPrimaryTint
+        }
+        return selectedTab.mediaKind?.liquidGlassTint ?? LiquidGlassBrandPalette.cobaltTop
     }
 
     private var activeBackdropSecondaryTint: Color {
-        selectedTab.mediaKind?.secondaryGlassTint ?? LiquidGlassBrandPalette.tealTop
+        if selectedTab == .studio {
+            return StudioWorkspaceView.studioSecondaryTint
+        }
+        return selectedTab.mediaKind?.secondaryGlassTint ?? LiquidGlassBrandPalette.tealTop
     }
 
     @ViewBuilder
@@ -119,7 +236,11 @@ struct ContentView: View {
         NavigationSplitView {
             SidebarView(
                 selectedTab: $selectedTab,
-                statusByKind: sidebarStatusByKind
+                statusByKind: sidebarStatusByKind,
+                studioStatus: SidebarTabStatus(
+                    fileCount: viewModel.studioModel.attachedURLs.count,
+                    isConverting: viewModel.studioModel.isRunning
+                )
             )
         } detail: {
             ZStack {
@@ -141,6 +262,11 @@ struct ContentView: View {
     private func detailView(for tab: ConverterTab) -> some View {
         if let kind = tab.mediaKind {
             mediaDetailView(for: kind)
+        } else if tab == .studio {
+            StudioWorkspaceView(
+                model: viewModel.studioModel,
+                tabActivationToken: tabActivationToken
+            )
         } else {
             AboutDetailView()
         }
@@ -167,6 +293,7 @@ struct ContentView: View {
         return MediaConverterDetailView(
             kind: kind,
             renderState: renderState,
+            tabActivationToken: tabActivationToken,
             isDropTargeted: dropTargetBinding(for: kind),
             draggedSelectedFileURL: $draggedSelectedFileURL,
             fileDropAreaHeight: fileDropAreaHeight,
@@ -197,6 +324,91 @@ struct ContentView: View {
         }
     }
 
+    private func routeIncomingMediaURLs(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+
+        let expanded = OutputPathUtilities.expandImportedURLs(urls)
+        let candidateURLs = expanded.files
+        var videoURLs: [URL] = []
+        var imageURLs: [URL] = []
+        var audioURLs: [URL] = []
+        var studioOnlyURLs: [URL] = []
+        var unsupportedCount = 0
+
+        for url in candidateURLs {
+            if ContentViewModelSupport.isImageInputURL(url) {
+                imageURLs.append(url)
+            } else if ContentViewModelSupport.isVideoInputURL(url) {
+                videoURLs.append(url)
+            } else if ContentViewModelSupport.isAudioInputURL(url) {
+                audioURLs.append(url)
+            } else if url.pathExtension.lowercased() == "pdf"
+                || StudioWorkspaceModel.isTextDocumentURL(url)
+                || StudioWorkspaceModel.isZIPURL(url) {
+                studioOnlyURLs.append(url)
+            } else {
+                unsupportedCount += 1
+            }
+        }
+
+        // Route PDFs, text/subtitle/CSV/JSON documents, and ZIP archives directly to Studio!
+        if !studioOnlyURLs.isEmpty && !viewModel.studioModel.isRunning {
+            viewModel.studioModel.addFiles(studioOnlyURLs)
+            if videoURLs.isEmpty && imageURLs.isEmpty && audioURLs.isEmpty {
+                selectedTab = .studio
+                return
+            }
+        }
+
+        let routedGroups: [(tab: ConverterTab, kind: ContentViewModel.MediaKind, urls: [URL])] = [
+            (.video, .video, videoURLs),
+            (.image, .image, imageURLs),
+            (.audio, .audio, audioURLs)
+        ]
+
+        var primaryTab: ConverterTab?
+        var blockedByActiveConversionCount = 0
+        for group in routedGroups where !group.urls.isEmpty {
+            if group.kind.isConversionBusy(in: viewModel) {
+                blockedByActiveConversionCount += group.urls.count
+                continue
+            }
+            if primaryTab == nil {
+                primaryTab = group.tab
+            }
+            if !expanded.expandedDirectories.isEmpty {
+                viewModel.securityScopeManager.retainParentDirectoryScopes(
+                    expanded.expandedDirectories,
+                    for: group.kind
+                )
+            }
+            group.kind.applyImportedSources(group.urls, in: viewModel)
+        }
+
+        if let primaryTab {
+            let currentTabIsConverting = selectedTab.mediaKind?.isConversionBusy(in: viewModel) ?? false
+            if !currentTabIsConverting {
+                selectedTab = primaryTab
+            }
+        }
+
+        if blockedByActiveConversionCount > 0 {
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Cannot Import While Converting"),
+                message: String(
+                    localized: "Finish or cancel the active conversion before importing shared files."
+                )
+            )
+        } else if primaryTab == nil, unsupportedCount > 0 || !expanded.expandedDirectories.isEmpty {
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Unsupported Files"),
+                message: String(
+                    localized: "None of the selected files are supported for conversion."
+                )
+            )
+        }
+    }
+
     private func handleStartConversionClick(for kind: ContentViewModel.MediaKind) {
         guard !kind.isConversionBusy(in: viewModel), !kind.isCheckingPreflight(in: viewModel) else { return }
         let selectedFormat = viewModel.videoOptionsState.selectedOutputFormat
@@ -212,11 +424,22 @@ struct ContentView: View {
             return
         }
 
+        let outputSettings = try? viewModel.buildVideoOutputSettings()
+        let allowsAutoVideoStreamCopy = outputSettings?.allowsAutoVideoStreamCopy ?? false
+        let resolvedMuxer = FFmpegArgumentBuilder.resolveMuxer(
+            preferred: selectedFormat.preferredFFmpegMuxer,
+            required: selectedFormat.ffmpegRequiredMuxers,
+            availableMuxers: nil
+        )
         let urls = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
         let expectedSourceIDs = urls.map(viewModel.sourceIdentifier(for:))
         kind.runPreflightCheck(in: viewModel) {
             let needsPrompt = await detachedTaskValue(priority: .userInitiated) {
-                await Self.anyVideoExceedsMacH264HardwareCeiling(urls: urls)
+                await Self.anyVideoExceedsMacH264HardwareCeiling(
+                    urls: urls,
+                    allowsAutoVideoStreamCopy: allowsAutoVideoStreamCopy,
+                    resolvedMuxer: resolvedMuxer
+                )
             }
             guard !Task.isCancelled else { return }
             let currentSourceIDs = kind.mediaStateSnapshot(in: viewModel).selectedSourceURLs
@@ -236,51 +459,126 @@ struct ContentView: View {
         }
     }
 
-    private nonisolated static func anyVideoExceedsMacH264HardwareCeiling(urls: [URL]) async -> Bool {
-        for url in urls {
-            if Task.isCancelled { return false }
-            guard let (width, height, fps) = await probeVideoDimensionsAndFPS(for: url) else {
-                continue
-            }
-            let maxDimension = max(width, height)
-            let minDimension = min(width, height)
-            let exceeds4KDimensions = maxDimension > 3840 || minDimension > 2160
-            let exceeds4K60FPS = maxDimension >= 3840 && fps > 60.5
-            guard exceeds4KDimensions || exceeds4K60FPS else { continue }
-            if !CloudAndStoragePreflight.supportsHardwareVideoEncoding(
-                width: width,
-                height: height,
-                fps: fps,
-                isHEVC: false,
-                tenBit: false
-            ) {
-                return true
-            }
-        }
-        return false
-    }
-
-    private nonisolated static func probeVideoDimensionsAndFPS(for url: URL) async -> (Int, Int, Double)? {
-        await SecurityScopedResourceAccess.withAccess(to: url) {
-            let asset = AVURLAsset(url: url)
-            if let track = try? await asset.loadTracks(withMediaType: .video).first,
-               let naturalSize = try? await track.load(.naturalSize),
-               let preferredTransform = try? await track.load(.preferredTransform) {
-                let transformed = naturalSize.applying(preferredTransform)
-                let width = Int(abs(transformed.width).rounded())
-                let height = Int(abs(transformed.height).rounded())
-                let nominalFPS = (try? await track.load(.nominalFrameRate)).map(Double.init) ?? 0
-                let fps = nominalFPS > 1 ? nominalFPS : 30.0
-                if width > 0, height > 0 {
-                    return (width, height, fps)
+    private nonisolated static func anyVideoExceedsMacH264HardwareCeiling(
+        urls: [URL],
+        allowsAutoVideoStreamCopy: Bool,
+        resolvedMuxer: String?
+    ) async -> Bool {
+        guard !urls.isEmpty else { return false }
+        let maxConcurrency = min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
+        let limit = min(maxConcurrency, urls.count)
+        return await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
+            var nextIndex = 0
+            while nextIndex < limit {
+                let url = urls[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    await videoExceedsMacH264HardwareCeiling(
+                        for: url,
+                        allowsAutoVideoStreamCopy: allowsAutoVideoStreamCopy,
+                        resolvedMuxer: resolvedMuxer
+                    )
                 }
             }
 
+            while let exceeded = await group.next() {
+                if exceeded {
+                    group.cancelAll()
+                    return true
+                }
+                if Task.isCancelled {
+                    group.cancelAll()
+                    return false
+                }
+                if nextIndex < urls.count {
+                    let url = urls[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        await videoExceedsMacH264HardwareCeiling(
+                            for: url,
+                            allowsAutoVideoStreamCopy: allowsAutoVideoStreamCopy,
+                            resolvedMuxer: resolvedMuxer
+                        )
+                    }
+                }
+            }
+            return false
+        }
+    }
+
+    private nonisolated static func videoExceedsMacH264HardwareCeiling(
+        for url: URL,
+        allowsAutoVideoStreamCopy: Bool,
+        resolvedMuxer: String?
+    ) async -> Bool {
+        if Task.isCancelled { return false }
+        guard let (width, height, fps, sourceVideoCodec) = await probeVideoDimensionsFPSAndCodec(for: url) else {
+            return false
+        }
+        if allowsAutoVideoStreamCopy,
+           FFmpegVideoEncodingSupport.canStreamCopyVideo(
+               sourceCodec: sourceVideoCodec,
+               toMuxer: resolvedMuxer
+           ) {
+            return false
+        }
+        let maxDimension = max(width, height)
+        let minDimension = min(width, height)
+        let exceeds4KDimensions = maxDimension > 3840 || minDimension > 2160
+        let exceeds4K60FPS = maxDimension >= 3840 && fps > 60.5
+        guard exceeds4KDimensions || exceeds4K60FPS else { return false }
+        let evenWidth = max(2, (width / 2) * 2)
+        let evenHeight = max(2, (height / 2) * 2)
+        return !CloudAndStoragePreflight.supportsHardwareVideoEncoding(
+            width: evenWidth,
+            height: evenHeight,
+            fps: fps,
+            isHEVC: false,
+            tenBit: false
+        )
+    }
+
+    private nonisolated static func probeVideoDimensionsFPSAndCodec(
+        for url: URL
+    ) async -> (Int, Int, Double, String?)? {
+        await SecurityScopedResourceAccess.withAccess(to: url) {
             let metadata = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+            let fallbackFPS: Double
+            if let nominalFPS = metadata.nominalFrameRate, nominalFPS.isFinite, nominalFPS > 1 {
+                fallbackFPS = min(nominalFPS, 1_000.0)
+            } else {
+                fallbackFPS = 30.0
+            }
+            if let width = metadata.pixelWidth, let height = metadata.pixelHeight, width > 0, height > 0 {
+                return (width, height, fallbackFPS, metadata.videoCodec)
+            }
+
+            let asset = AVURLAsset(url: url)
+            if let track = try? await asset.loadTracks(withMediaType: .video).first,
+               let (naturalSize, preferredTransform, nominalFrameRate) = try? await track.load(
+                   .naturalSize,
+                   .preferredTransform,
+                   .nominalFrameRate
+               ) {
+                let transformed = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform)
+                let rawW = abs(transformed.width)
+                let rawH = abs(transformed.height)
+                guard rawW.isFinite, rawH.isFinite, rawW > 0, rawH > 0, rawW <= 65_536, rawH <= 65_536 else {
+                    return nil
+                }
+                let width = Int(rawW.rounded())
+                let height = Int(rawH.rounded())
+                let nominalFPS = Double(nominalFrameRate)
+                let fps = (nominalFPS.isFinite && nominalFPS > 1) ? min(nominalFPS, 1_000.0) : 30.0
+                if width > 0, height > 0 {
+                    return (width, height, fps, metadata.videoCodec)
+                }
+            }
+
             guard let dimsText = metadata.dimensionsText else { return nil }
             let parts = dimsText.split(separator: "×").compactMap { Int($0) }
             guard parts.count == 2, parts[0] > 0, parts[1] > 0 else { return nil }
-            return (parts[0], parts[1], 30.0)
+            return (parts[0], parts[1], fallbackFPS, metadata.videoCodec)
         }
     }
 

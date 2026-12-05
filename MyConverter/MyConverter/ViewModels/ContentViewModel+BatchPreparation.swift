@@ -4,9 +4,9 @@ import Foundation
 extension ContentViewModel {
     nonisolated private static var maxConcurrentPreparationTasks: Int {
         #if os(macOS)
-        min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
+        min(max(4, ProcessInfo.processInfo.activeProcessorCount), 16)
         #else
-        4
+        min(max(4, ProcessInfo.processInfo.activeProcessorCount), 8)
         #endif
     }
 
@@ -171,26 +171,24 @@ extension ContentViewModel {
         outputSettings: VideoOutputSettings,
         runtimeProvider: any FFmpegRuntimeProviding = DefaultFFmpegRuntimeProvider()
     ) async -> BatchExecutionEnvironment {
-        let outputFileType = outputSettings.containerFormat.avFileType
-        return await prepareBatchExecutionEnvironment(
-            preparedSources: preparedSources,
-            runtimeProvider: runtimeProvider,
-            makeFFmpegContext: { provider in
-                VideoConversionEngine.makeFFmpegExecutionContext(using: provider)
-            },
+        let ffmpegContext = VideoConversionEngine.makeFFmpegExecutionContext(using: runtimeProvider)
+        // Skip AVAssetExportSession preset pre-probing (4 probes/file) when FFmpeg is available;
+        // macOS encodes via FFmpeg and iOS uses AVAssetReader/AVAssetWriter + FFmpeg, while the
+        // rare AVAssetExportSession fallback computes compatible presets lazily if ever reached.
+        let outputFileType = (ffmpegContext == nil) ? outputSettings.containerFormat.avFileType : nil
+        let preparedVideoSources = await collectPreparedSourceValues(
+            from: preparedSources,
             buildValue: { preparedSource in
                 await prepareVideoSourceContext(
                     for: preparedSource.sourceURL,
                     outputFileType: outputFileType,
                     runtimeProvider: runtimeProvider
                 )
-            },
-            makeEnvironment: { ffmpegContext, preparedVideoSources in
-                makeBatchExecutionEnvironment(
-                    videoFFmpegContext: ffmpegContext,
-                    preparedVideoSources: preparedVideoSources
-                )
             }
+        )
+        return makeBatchExecutionEnvironment(
+            videoFFmpegContext: ffmpegContext,
+            preparedVideoSources: preparedVideoSources
         )
     }
 
@@ -246,7 +244,7 @@ extension ContentViewModel {
 
             var stagedInputLease: FFmpegStagingSupport.StagedInputLease?
             if !assetTrackProbe.isReadable, VideoConversionEngine.ffmpegRuntime(using: runtimeProvider) != nil {
-                stagedInputLease = try? FFmpegStagingSupport.acquireLease(
+                stagedInputLease = try? await FFmpegStagingSupport.acquireLeaseAsync(
                     for: sourceURL,
                     makeError: { code, message in
                         ConversionError.ffmpegFailed(code, message)

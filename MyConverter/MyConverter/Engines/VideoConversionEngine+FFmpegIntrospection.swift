@@ -25,16 +25,49 @@ extension VideoConversionEngine {
     }
 
     nonisolated static func buildFFmpegIntrospection(using runtime: any FFmpegRuntime) throws -> FFmpegIntrospection {
-        let encodersOutput = try FFmpegParsingSupport.runCommandOutput(
+        let encodersOutput: String
+        let muxersOutput: String
+        #if os(macOS)
+        let group = DispatchGroup()
+        nonisolated(unsafe) var encodersResult: Result<String, Error> = .failure(ConversionError.ffmpegFailed(-1, "Missing encoders output"))
+        nonisolated(unsafe) var muxersResult: Result<String, Error> = .failure(ConversionError.ffmpegFailed(-1, "Missing muxers output"))
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { group.leave() }
+            encodersResult = Result {
+                try FFmpegParsingSupport.runCommandOutput(
+                    runtime: runtime,
+                    arguments: ["-hide_banner", "-encoders"],
+                    makeError: ConversionError.ffmpegFailed
+                )
+            }
+        }
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { group.leave() }
+            muxersResult = Result {
+                try FFmpegParsingSupport.runCommandOutput(
+                    runtime: runtime,
+                    arguments: ["-hide_banner", "-muxers"],
+                    makeError: ConversionError.ffmpegFailed
+                )
+            }
+        }
+        group.wait()
+        encodersOutput = try encodersResult.get()
+        muxersOutput = try muxersResult.get()
+        #else
+        encodersOutput = try FFmpegParsingSupport.runCommandOutput(
             runtime: runtime,
             arguments: ["-hide_banner", "-encoders"],
             makeError: ConversionError.ffmpegFailed
         )
-        let muxersOutput = try FFmpegParsingSupport.runCommandOutput(
+        muxersOutput = try FFmpegParsingSupport.runCommandOutput(
             runtime: runtime,
             arguments: ["-hide_banner", "-muxers"],
             makeError: ConversionError.ffmpegFailed
         )
+        #endif
 
         let videoEncoders = FFmpegParsingSupport.parseEncoders(from: encodersOutput, mediaFlag: "V")
         let audioEncoders = FFmpegParsingSupport.parseEncoders(from: encodersOutput, mediaFlag: "A")

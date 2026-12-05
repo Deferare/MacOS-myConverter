@@ -351,9 +351,13 @@ struct AudioEncodingSupportTests {
 
     @Test
     func ffmpegExecutionBudgetComputesPerWorkerThreadsOnlyWhenParallel() {
-        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 1, processorCount: 10) == nil)
-        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 4, processorCount: 10) == 2)
-        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 6, processorCount: 4) == 1)
+        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 1, processorCount: 10, isMacOS: true) == nil)
+        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 2, processorCount: 10, isMacOS: true) == 5)
+        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 4, processorCount: 10, isMacOS: true) == 3)
+        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 6, processorCount: 4, isMacOS: true) == 1)
+        // On iOS/iPadOS, in-process FFmpeg-iOS is globally serialized so it must never be throttled to 1 core.
+        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 8, processorCount: 10, isMacOS: false) == nil)
+        #expect(FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: 6, processorCount: 6, isMacOS: false) == nil)
         #expect(FFmpegExecutionBudget.svtAV1Params(base: "tune=0", threadCount: nil) == "tune=0")
         #expect(FFmpegExecutionBudget.svtAV1Params(base: "tune=0", threadCount: 3) == "tune=0:lp=3")
 
@@ -371,6 +375,39 @@ struct AudioEncodingSupportTests {
         let outputThreadsIndices = parallelAudioArgs.indices.filter { parallelAudioArgs[$0] == "-threads" }
         #expect(outputThreadsIndices.count == 2)
         #expect(outputThreadsIndices.last ?? -1 > inputIndex)
+    }
+
+    @Test
+    func lowSampleRateSourceClampsCoreAudioAACAndVorbisBitRates() {
+        // Explicit 256k requested on an 8 kHz stereo source with Original sample rate must clamp to 48k for aac_at.
+        let explicitLowRateArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/voice8k.wav"],
+            outputURL: URL(filePath: "/tmp/out.m4a", directoryHint: .notDirectory),
+            audioCodec: "aac_at",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: 256,
+            resolvedMuxer: "ipod",
+            sourceChannelCount: 2,
+            sourceSampleRate: 8_000
+        )
+        #expect(value(after: "-b:a", in: explicitLowRateArgs) == "48k")
+
+        // Auto bitrate on a low-bitrate 8 kHz stereo lossy source must also clamp to 48k (not 96k floor).
+        let autoLowRateArgs = FFmpegAudioEncodingSupport.buildAudioConversionArguments(
+            baseArguments: ["-y", "-i", "/tmp/voice8k.mp3"],
+            outputURL: URL(filePath: "/tmp/out.m4a", directoryHint: .notDirectory),
+            audioCodec: "aac_at",
+            sampleRate: nil,
+            channels: nil,
+            audioBitRateKbps: nil,
+            resolvedMuxer: "ipod",
+            sourceChannelCount: 2,
+            sourceSampleRate: 8_000,
+            sourceAudioBitRateKbps: 48,
+            sourceAudioCodec: "mp3"
+        )
+        #expect(value(after: "-b:a", in: autoLowRateArgs) == "48k")
     }
 
     private func value(after flag: String, in arguments: [String]) -> String? {

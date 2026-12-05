@@ -50,7 +50,8 @@ extension OutputPathUtilities {
             switch nsError.code {
             case CocoaError.fileWriteOutOfSpace.rawValue,
                  CocoaError.fileWriteNoPermission.rawValue,
-                 CocoaError.fileReadNoPermission.rawValue:
+                 CocoaError.fileReadNoPermission.rawValue,
+                 CocoaError.fileWriteVolumeReadOnly.rawValue:
                 return true
             default:
                 break
@@ -58,7 +59,7 @@ extension OutputPathUtilities {
         }
         if nsError.domain == NSPOSIXErrorDomain {
             switch nsError.code {
-            case Int(ENOSPC), Int(EACCES), Int(EPERM):
+            case Int(ENOSPC), Int(EACCES), Int(EPERM), Int(EROFS), Int(EIO), Int(ENXIO), Int(ENODEV):
                 return true
             default:
                 break
@@ -75,7 +76,22 @@ extension OutputPathUtilities {
         to destinationURL: URL,
         using fileManager: FileManager = .default
     ) throws -> URL {
+        let directoryURL = destinationURL.deletingLastPathComponent()
+        let baseName = sourceBaseName(for: destinationURL, fallback: "output")
+        let fileExtension = destinationURL.pathExtension
+        var allocator: ReservedOutputAllocator?
         var candidateURL = uniqueNonCollidingDestinationURL(for: destinationURL)
+
+        func nextCandidateAfterCollision(_ collidingURL: URL) -> URL {
+            if allocator == nil {
+                allocator = ReservedOutputAllocator.preloaded(for: directoryURL)
+            }
+            allocator?.markOccupied(collidingURL)
+            return allocator!.reserveUniqueOutputURL(
+                forBaseName: baseName,
+                fileExtension: fileExtension
+            )
+        }
 
         for attempt in 0..<maxUniqueCommitAttempts {
             do {
@@ -85,11 +101,10 @@ extension OutputPathUtilities {
                 guard attempt + 1 < maxUniqueCommitAttempts else {
                     throw CocoaError(.fileWriteFileExists)
                 }
-                candidateURL = uniqueNonCollidingDestinationURL(for: destinationURL)
+                candidateURL = nextCandidateAfterCollision(candidateURL)
                 continue
             } catch where isCrossVolumeError(error) {
                 // Cross-volume move: stage via sibling temp copy first so destination is never damaged.
-                let directoryURL = candidateURL.deletingLastPathComponent()
                 let stagedTempURL = directoryURL.appending(
                     path: hiddenWorkingFilename(for: candidateURL),
                     directoryHint: .notDirectory
@@ -102,7 +117,7 @@ extension OutputPathUtilities {
                 }
 
                 do {
-                    var finalTargetURL = uniqueNonCollidingDestinationURL(for: candidateURL)
+                    var finalTargetURL = candidateURL
                     for renameAttempt in 0..<maxUniqueCommitAttempts {
                         do {
                             try fileManager.moveItem(at: stagedTempURL, to: finalTargetURL)
@@ -112,7 +127,7 @@ extension OutputPathUtilities {
                             guard renameAttempt + 1 < maxUniqueCommitAttempts else {
                                 throw CocoaError(.fileWriteFileExists)
                             }
-                            finalTargetURL = uniqueNonCollidingDestinationURL(for: destinationURL)
+                            finalTargetURL = nextCandidateAfterCollision(finalTargetURL)
                             continue
                         }
                     }
@@ -152,6 +167,10 @@ extension OutputPathUtilities {
                 // External iOS File Providers (iCloud Drive, SMB, USB, third-party storage) may reject
                 // cross-container `moveItem` or hidden dotfile staging with non-EXDEV errors; fall back
                 // to a direct coordinated copy and remove the temporary working file afterward.
+                let fallbackDirectory = coordinatedDestinationURL.deletingLastPathComponent()
+                let fallbackBaseName = sourceBaseName(for: coordinatedDestinationURL, fallback: "output")
+                let fallbackExt = coordinatedDestinationURL.pathExtension
+                var fallbackAllocator: ReservedOutputAllocator?
                 var fallbackURL = uniqueNonCollidingDestinationURL(for: coordinatedDestinationURL)
                 var didCopy = false
                 for attempt in 0..<maxUniqueCommitAttempts {
@@ -166,7 +185,14 @@ extension OutputPathUtilities {
                             fileOperationError = CocoaError(.fileWriteFileExists)
                             break
                         }
-                        fallbackURL = uniqueNonCollidingDestinationURL(for: coordinatedDestinationURL)
+                        if fallbackAllocator == nil {
+                            fallbackAllocator = ReservedOutputAllocator.preloaded(for: fallbackDirectory)
+                        }
+                        fallbackAllocator?.markOccupied(fallbackURL)
+                        fallbackURL = fallbackAllocator!.reserveUniqueOutputURL(
+                            forBaseName: fallbackBaseName,
+                            fileExtension: fallbackExt
+                        )
                     } catch {
                         try? FileManager.default.removeItem(at: fallbackURL)
                         fileOperationError = error

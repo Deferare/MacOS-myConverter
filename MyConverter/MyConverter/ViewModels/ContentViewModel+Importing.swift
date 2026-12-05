@@ -14,9 +14,35 @@ extension ContentViewModel.MediaKind {
     ) {
         switch result {
         case .success(let urls):
-            applyImportedSources(urls, in: viewModel)
+            guard !urls.isEmpty else { return }
+            if isConversionBusy(in: viewModel) {
+                viewModel.enqueueMessageAlert(
+                    title: String(localized: "Cannot Import While Converting"),
+                    message: String(
+                        localized: "Finish or cancel the active conversion before importing shared files."
+                    )
+                )
+                return
+            }
+            let applied = applyImportedSources(urls, in: viewModel)
+            if !applied {
+                viewModel.enqueueMessageAlert(
+                    title: String(localized: "Unsupported Files"),
+                    message: String(
+                        localized: "None of the selected files are supported for conversion."
+                    )
+                )
+            }
         case .failure(let error):
+            let nsError = error as NSError
+            if nsError.domain == NSCocoaErrorDomain && nsError.code == CocoaError.userCancelled.rawValue {
+                return
+            }
             ContentViewModel.logger.error("Failed to select file: \(error.localizedDescription, privacy: .public)")
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Import Failed"),
+                message: error.localizedDescription
+            )
         }
     }
 
@@ -133,7 +159,14 @@ extension ContentViewModel.MediaKind {
     }
 
     var skippedSummaryPrefix: String {
-        importMetadata.skippedSummaryPrefix
+        switch self {
+        case .video:
+            String(localized: "Some video files were skipped:")
+        case .image:
+            String(localized: "Some image files were skipped:")
+        case .audio:
+            String(localized: "Some audio files were skipped:")
+        }
     }
 
     var treatExportCancellationAsCancelled: Bool {
@@ -193,6 +226,10 @@ extension ContentViewModel {
 
     static let extraAudioImportTypes: [UTType] = extraImportTypes(forExtensions: [
         "ogg", "oga", "opus", "flac", "mka", "wma", "ac3", "caf", "aiff", "aif"
+    ])
+
+    static let extraImageImportTypes: [UTType] = extraImportTypes(forExtensions: [
+        "avif", "heic", "heif", "webp", "jxl", "jp2", "tga", "exr", "apng", "ico", "icns"
     ])
 
     private static func extraImportTypes(forExtensions extensions: [String]) -> [UTType] {
@@ -282,7 +319,13 @@ extension ContentViewModel.MediaKind {
         errorLogPrefix: "Image conversion failed",
         includeDebugInfo: false,
         acceptsInput: { ContentViewModelSupport.isImageInputURL($0) },
-        preferredImportTypes: { _ in [.image] },
+        preferredImportTypes: { _ in
+            var types: [UTType] = [.image]
+            for extra in ContentViewModel.extraImageImportTypes where !types.contains(extra) {
+                types.append(extra)
+            }
+            return types
+        },
         availableImportSources: [.photoLibrary, .files],
         photoLibraryFilter: .images,
         preferredPhotoLibraryItemTypeIdentifiers: [UTType.image.identifier],
@@ -342,6 +385,25 @@ extension ContentViewModel.MediaKind {
         _ urls: [URL],
         in viewModel: ContentViewModel
     ) -> Bool {
-        applyImportedSources(urls, in: viewModel)
+        guard !urls.isEmpty else { return false }
+        if isConversionBusy(in: viewModel) {
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Cannot Import While Converting"),
+                message: String(
+                    localized: "Finish or cancel the active conversion before importing shared files."
+                )
+            )
+            return false
+        }
+        let applied = applyImportedSources(urls, in: viewModel)
+        if !applied {
+            viewModel.enqueueMessageAlert(
+                title: String(localized: "Unsupported Files"),
+                message: String(
+                    localized: "None of the selected files are supported for conversion."
+                )
+            )
+        }
+        return applied
     }
 }

@@ -39,7 +39,7 @@ nonisolated enum FileRowMetadataFormatter {
     }
 
     static func formatDuration(_ seconds: Double) -> String? {
-        guard seconds.isFinite, seconds >= 0.5 else { return nil }
+        guard seconds.isFinite, seconds >= 0.5, seconds <= 3_153_600_000 else { return nil }
         let totalSeconds = Int(seconds.rounded())
         return Duration.seconds(totalSeconds).formatted(
             .time(pattern: totalSeconds >= 3600 ? .hourMinuteSecond : .minuteSecond)

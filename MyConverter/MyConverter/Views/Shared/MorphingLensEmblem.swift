@@ -72,10 +72,28 @@ nonisolated struct MorphingLensOutputShape: InsettableShape {
 
 /// Pure, interactive Morphing Lens emblem for the empty drop zone.
 /// Supports two-layer optical depth parallax when tracking the pointer so the central Liquid Glass
-/// capsule floats noticeably above the Cobalt Input Square and Teal Output Semicircle.
+/// capsule floats noticeably above the Cobalt Input Square and Teal Output Semicircle, as well as
+/// bespoke tactile optical reactions whenever switching between Video, Audio, and Image tabs.
 struct MorphingLensHeroEmblem: View {
+    private enum TabReactionPhase: Equatable {
+        case idle
+        case impulse
+        case bloom
+    }
+
+    private enum ReactionStyle: Equatable {
+        case video
+        case audio
+        case image
+        case studio
+    }
+
     let primaryTint: Color
     let secondaryTint: Color
+    var mediaKind: ContentViewModel.MediaKind? = nil
+    var customReactionSymbol: String? = nil
+    var customReactionTint: Color? = nil
+    var activationTrigger: Int = 0
     var isDropTargeted: Bool = false
     var isHovered: Bool = false
     var pointerParallax: CGSize = .zero
@@ -83,9 +101,26 @@ struct MorphingLensHeroEmblem: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var reactionPhase: TabReactionPhase = .idle
+    @State private var showsKindGlyph = false
+
+    private var reactionStyle: ReactionStyle {
+        if let mediaKind {
+            switch mediaKind {
+            case .video: return .video
+            case .audio: return .audio
+            case .image: return .image
+            }
+        }
+        return customReactionSymbol != nil ? .studio : .video
+    }
+
+    private var isReacting: Bool {
+        reactionPhase != .idle
+    }
 
     private var isEngaged: Bool {
-        isDropTargeted || isHovered
+        isDropTargeted || isHovered || isReacting
     }
 
     private var plateOffset: CGSize {
@@ -96,6 +131,297 @@ struct MorphingLensHeroEmblem: View {
         reduceMotion ? .zero : CGSize(width: pointerParallax.width * 1.15, height: pointerParallax.height * 1.15)
     }
 
+    private var reactionSpreadDelta: CGFloat {
+        guard !reduceMotion else { return 0 }
+        switch (reactionStyle, reactionPhase) {
+        case (_, .idle):
+            return 0
+        case (.video, .impulse):
+            return -7.0 * scale
+        case (.video, .bloom):
+            return 4.0 * scale
+        case (.audio, .impulse):
+            return 5.5 * scale
+        case (.audio, .bloom):
+            return -3.5 * scale
+        case (.image, .impulse):
+            return -8.5 * scale
+        case (.image, .bloom):
+            return 4.5 * scale
+        case (.studio, .impulse):
+            return -4.5 * scale
+        case (.studio, .bloom):
+            return 7.5 * scale
+        }
+    }
+
+    private var leftPlateVerticalOffset: CGFloat {
+        guard !reduceMotion else { return 0 }
+        switch (reactionStyle, reactionPhase) {
+        case (.audio, .impulse):
+            return -4.0 * scale
+        case (.audio, .bloom):
+            return 2.5 * scale
+        case (.image, .bloom):
+            return -2.0 * scale
+        case (.studio, .impulse):
+            return 3.0 * scale
+        case (.studio, .bloom):
+            return -3.5 * scale
+        default:
+            return 0
+        }
+    }
+
+    private var rightPlateVerticalOffset: CGFloat {
+        guard !reduceMotion else { return 0 }
+        switch (reactionStyle, reactionPhase) {
+        case (.audio, .impulse):
+            return 4.0 * scale
+        case (.audio, .bloom):
+            return -2.5 * scale
+        case (.image, .bloom):
+            return -2.0 * scale
+        case (.studio, .impulse):
+            return -3.0 * scale
+        case (.studio, .bloom):
+            return -3.5 * scale
+        default:
+            return 0
+        }
+    }
+
+    private var leftPlateRotation: Double {
+        if !reduceMotion {
+            switch (reactionStyle, reactionPhase) {
+            case (.video, .impulse):
+                return -6.5
+            case (.video, .bloom):
+                return 2.5
+            case (.audio, .impulse):
+                return -3.0
+            case (.audio, .bloom):
+                return 2.0
+            case (.image, .impulse):
+                return 7.5
+            case (.image, .bloom):
+                return -2.5
+            case (.studio, .impulse):
+                return -9.5
+            case (.studio, .bloom):
+                return 4.5
+            case (_, .idle):
+                break
+            }
+        }
+        return (isHovered && !isDropTargeted) ? -1.5 : 0
+    }
+
+    private var rightPlateRotation: Double {
+        if !reduceMotion {
+            switch (reactionStyle, reactionPhase) {
+            case (.video, .impulse):
+                return 6.5
+            case (.video, .bloom):
+                return -2.5
+            case (.audio, .impulse):
+                return 3.0
+            case (.audio, .bloom):
+                return -2.0
+            case (.image, .impulse):
+                return -7.5
+            case (.image, .bloom):
+                return 2.5
+            case (.studio, .impulse):
+                return 9.5
+            case (.studio, .bloom):
+                return -4.5
+            case (_, .idle):
+                break
+            }
+        }
+        return (isHovered && !isDropTargeted) ? 1.5 : 0
+    }
+
+    private var plateScaleX: CGFloat {
+        guard !reduceMotion else { return 1.0 }
+        switch (reactionStyle, reactionPhase) {
+        case (_, .idle):
+            return 1.0
+        case (.video, .impulse):
+            return 0.94
+        case (.video, .bloom):
+            return 1.04
+        case (.audio, .impulse):
+            return 0.96
+        case (.audio, .bloom):
+            return 1.03
+        case (.image, .impulse):
+            return 0.91
+        case (.image, .bloom):
+            return 1.05
+        case (.studio, .impulse):
+            return 0.92
+        case (.studio, .bloom):
+            return 1.07
+        }
+    }
+
+    private var plateScaleY: CGFloat {
+        guard !reduceMotion else { return 1.0 }
+        switch (reactionStyle, reactionPhase) {
+        case (_, .idle):
+            return 1.0
+        case (.video, .impulse):
+            return 0.95
+        case (.video, .bloom):
+            return 1.04
+        case (.audio, .impulse):
+            return 1.09
+        case (.audio, .bloom):
+            return 0.96
+        case (.image, .impulse):
+            return 0.92
+        case (.image, .bloom):
+            return 1.05
+        case (.studio, .impulse):
+            return 1.06
+        case (.studio, .bloom):
+            return 1.06
+        }
+    }
+
+    private var lensReactionScale: CGFloat {
+        guard !reduceMotion else { return 1.0 }
+        switch (reactionStyle, reactionPhase) {
+        case (_, .idle):
+            return 1.0
+        case (.studio, .impulse):
+            return 0.91
+        case (.studio, .bloom):
+            return 1.12
+        case (_, .impulse):
+            return 0.93
+        case (_, .bloom):
+            return 1.09
+        }
+    }
+
+    private var lensReactionLift: CGFloat {
+        guard !reduceMotion else { return 0 }
+        switch (reactionStyle, reactionPhase) {
+        case (_, .idle):
+            return 0
+        case (.studio, .impulse):
+            return 2.0 * scale
+        case (.studio, .bloom):
+            return -4.5 * scale
+        case (_, .impulse):
+            return 1.5 * scale
+        case (_, .bloom):
+            return -2.5 * scale
+        }
+    }
+
+    private var lensReactionTilt: Double {
+        guard !reduceMotion else { return 0 }
+        switch (reactionStyle, reactionPhase) {
+        case (.video, .impulse):
+            return -4.5
+        case (.audio, .impulse):
+            return 4.0
+        case (.image, .impulse):
+            return -5.5
+        case (.studio, .impulse):
+            return 7.0
+        case (.studio, .bloom):
+            return -3.0
+        case (_, .bloom):
+            return 1.5
+        default:
+            return 0
+        }
+    }
+
+    private var apertureHaloScale: CGFloat {
+        if !reduceMotion {
+            switch (reactionStyle, reactionPhase) {
+            case (.studio, .impulse):
+                return 0.90
+            case (.studio, .bloom):
+                return 1.34
+            case (_, .impulse):
+                return 0.96
+            case (_, .bloom):
+                return 1.26
+            case (_, .idle):
+                break
+            }
+        }
+        return isDropTargeted ? 1.22 : (isHovered ? 1.14 : 0.88)
+    }
+
+    private var apertureHaloOpacity: Double {
+        if !reduceMotion {
+            switch (reactionStyle, reactionPhase) {
+            case (.studio, .impulse):
+                return 0.78
+            case (.studio, .bloom):
+                return 0.70
+            case (_, .impulse):
+                return 0.72
+            case (_, .bloom):
+                return 0.56
+            case (_, .idle):
+                break
+            }
+        }
+        return isDropTargeted ? 0.72 : (isHovered ? 0.45 : 0)
+    }
+
+    private var auraScale: CGFloat {
+        guard !reduceMotion else { return 1.0 }
+        switch (reactionStyle, reactionPhase) {
+        case (.studio, .impulse):
+            return 0.88
+        case (.studio, .bloom):
+            return 1.24
+        case (_, .impulse):
+            return 0.92
+        case (_, .bloom):
+            return 1.18
+        case (_, .idle):
+            return isEngaged ? 1.10 : 0.96
+        }
+    }
+
+    private var centerSymbolName: String {
+        if isDropTargeted {
+            return "arrow.down"
+        }
+        if showsKindGlyph {
+            if let customReactionSymbol {
+                return customReactionSymbol
+            }
+            if let mediaKind {
+                return mediaKind.sidebarSystemImage
+            }
+        }
+        return "plus"
+    }
+
+    private var centerSymbolColor: Color {
+        if !isDropTargeted, showsKindGlyph {
+            if let customReactionTint {
+                return colorScheme == .dark ? Color.white : customReactionTint
+            }
+            if let mediaKind {
+                return colorScheme == .dark ? Color.white : mediaKind.accessibleTint(for: colorScheme)
+            }
+        }
+        return colorScheme == .dark ? Color.white : Color.primary
+    }
+
     var body: some View {
         let width: CGFloat = 140 * scale
         let height: CGFloat = 100 * scale
@@ -103,7 +429,9 @@ struct MorphingLensHeroEmblem: View {
         let formHeight: CGFloat = 74 * scale
         let lensWidth: CGFloat = (isEngaged ? 44 : 40) * scale
         let lensHeight: CGFloat = (isEngaged ? 98 : 92) * scale
-        let spreadOffset: CGFloat = (isDropTargeted ? 21 : (isHovered ? 23 : 27)) * scale
+        let baseSpreadOffset: CGFloat = (isDropTargeted ? 21 : (isHovered ? 23 : 27)) * scale
+        let spreadOffset: CGFloat = baseSpreadOffset + reactionSpreadDelta
+        let baseLensScale: CGFloat = isDropTargeted ? 1.08 : (isHovered ? 1.05 : 1.0)
 
         ZStack {
             // Subtle dual-tone refractive aura
@@ -119,7 +447,7 @@ struct MorphingLensHeroEmblem: View {
                     .frame(width: 74 * scale, height: 74 * scale)
                     .blur(radius: 24 * scale)
             }
-            .scaleEffect(isEngaged ? 1.10 : 0.96)
+            .scaleEffect(auraScale)
             .offset(plateOffset)
             #else
             ZStack {
@@ -149,6 +477,7 @@ struct MorphingLensHeroEmblem: View {
                 .frame(width: 96 * scale, height: 96 * scale)
                 .offset(x: 22 * scale)
             }
+            .scaleEffect(auraScale)
             .offset(plateOffset)
             #endif
 
@@ -182,8 +511,9 @@ struct MorphingLensHeroEmblem: View {
                     #else
                     .shadow(color: primaryTint.opacity(colorScheme == .dark ? 0.32 : 0.20), radius: 7 * scale, y: 3 * scale)
                     #endif
-                    .offset(x: -spreadOffset)
-                    .rotationEffect(.degrees(isHovered && !isDropTargeted ? -1.5 : 0))
+                    .scaleEffect(x: plateScaleX, y: plateScaleY)
+                    .offset(x: -spreadOffset, y: leftPlateVerticalOffset)
+                    .rotationEffect(.degrees(leftPlateRotation))
 
                 MorphingLensOutputShape()
                     .fill(
@@ -213,12 +543,13 @@ struct MorphingLensHeroEmblem: View {
                     #else
                     .shadow(color: secondaryTint.opacity(colorScheme == .dark ? 0.32 : 0.20), radius: 7 * scale, y: 3 * scale)
                     #endif
-                    .offset(x: spreadOffset)
-                    .rotationEffect(.degrees(isHovered && !isDropTargeted ? 1.5 : 0))
+                    .scaleEffect(x: plateScaleX, y: plateScaleY)
+                    .offset(x: spreadOffset, y: rightPlateVerticalOffset)
+                    .rotationEffect(.degrees(rightPlateRotation))
             }
             .offset(plateOffset)
 
-            // Subtle concentric optical aperture halo blooming on hover / drag-over
+            // Subtle concentric optical aperture halo blooming on hover / drag-over / tab switch
             Capsule(style: .continuous)
                 .strokeBorder(
                     LinearGradient(
@@ -232,15 +563,15 @@ struct MorphingLensHeroEmblem: View {
                     lineWidth: 1.25
                 )
                 .frame(width: 48 * scale, height: 102 * scale)
-                .scaleEffect(isDropTargeted ? 1.22 : (isHovered ? 1.14 : 0.88))
-                .opacity(isDropTargeted ? 0.72 : (isHovered ? 0.45 : 0))
+                .scaleEffect(apertureHaloScale)
+                .opacity(apertureHaloOpacity)
                 .offset(lensOffset)
 
             // Front layer: Floating Central Refractive Liquid Glass Lens Capsule
             ZStack {
-                Image(systemName: isDropTargeted ? "arrow.down" : "plus")
-                    .font(.system(size: 19 * scale, weight: .semibold))
-                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.primary)
+                Image(systemName: centerSymbolName)
+                    .font(.system(size: (showsKindGlyph && !isDropTargeted ? 18 : 19) * scale, weight: .semibold))
+                    .foregroundStyle(centerSymbolColor)
                     .scaleEffect(isEngaged ? 1.08 : 1.0)
                     .contentTransition(.symbolEffect(.replace))
             }
@@ -248,7 +579,7 @@ struct MorphingLensHeroEmblem: View {
             #if os(macOS)
             .glassEffect(
                 isEngaged
-                    ? .regular.tint(primaryTint.opacity(isDropTargeted ? 0.22 : 0.08)).interactive()
+                    ? .regular.tint(primaryTint.opacity(isDropTargeted ? 0.22 : (isReacting ? 0.16 : 0.08))).interactive()
                     : .regular.interactive(),
                 in: Capsule()
             )
@@ -260,11 +591,11 @@ struct MorphingLensHeroEmblem: View {
                             colors: colorScheme == .dark
                                 ? [
                                     Color.white.opacity(isEngaged ? 0.26 : 0.18),
-                                    (isDropTargeted ? primaryTint : Color.white).opacity(isDropTargeted ? 0.22 : 0.07)
+                                    (isDropTargeted || isReacting ? primaryTint : Color.white).opacity(isDropTargeted ? 0.22 : (isReacting ? 0.18 : 0.07))
                                 ]
                                 : [
                                     Color.white.opacity(isEngaged ? 0.88 : 0.78),
-                                    Color.white.opacity(isEngaged ? 0.64 : 0.50)
+                                    (isReacting ? primaryTint.opacity(0.16) : Color.white.opacity(isEngaged ? 0.64 : 0.50))
                                 ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -296,16 +627,54 @@ struct MorphingLensHeroEmblem: View {
             #else
             .shadow(
                 color: Color.black.opacity(colorScheme == .dark ? 0.26 : 0.11),
-                radius: 4 * scale,
-                y: 2 * scale
+                radius: (isReacting ? 8 : 4) * scale,
+                y: (isReacting ? 4 : 2) * scale
             )
             #endif
-            .scaleEffect(isDropTargeted ? 1.08 : (isHovered ? 1.05 : 1.0))
-            .offset(lensOffset)
+            .scaleEffect(baseLensScale * lensReactionScale)
+            .rotationEffect(.degrees(lensReactionTilt))
+            .offset(x: lensOffset.width, y: lensOffset.height + lensReactionLift)
         }
         .frame(width: width, height: height)
+        .task(id: activationTrigger) {
+            guard activationTrigger > 0 else { return }
+            if reduceMotion {
+                withAnimation(.easeInOut(duration: 0.20)) {
+                    showsKindGlyph = true
+                }
+                try? await Task.sleep(for: .milliseconds(380))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    showsKindGlyph = false
+                }
+                return
+            }
+
+            withAnimation(.spring(response: 0.20, dampingFraction: 0.72)) {
+                reactionPhase = .impulse
+                showsKindGlyph = true
+            }
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.58)) {
+                reactionPhase = .bloom
+            }
+            try? await Task.sleep(for: .milliseconds(280))
+            guard !Task.isCancelled else { return }
+
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+                reactionPhase = .idle
+                showsKindGlyph = false
+            }
+        }
+        .onDisappear {
+            reactionPhase = .idle
+            showsKindGlyph = false
+        }
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.74), value: isHovered)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.74), value: isDropTargeted)
+        .animation(.easeInOut(duration: 0.28), value: mediaKind)
         .accessibilityHidden(true)
     }
 }

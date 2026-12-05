@@ -22,7 +22,8 @@ enum CachedValueSupport {
 struct BoundedKeyedCache<Value: Sendable>: Sendable {
     nonisolated let maxEntries: Int
     nonisolated private var storage: [String: Value] = [:]
-    nonisolated private var accessOrder: [String] = []
+    nonisolated private var accessGeneration: [String: UInt64] = [:]
+    nonisolated private var nextGeneration: UInt64 = 1
 
     nonisolated init(maxEntries: Int) {
         self.maxEntries = max(1, maxEntries)
@@ -60,49 +61,59 @@ struct BoundedKeyedCache<Value: Sendable>: Sendable {
 
         if storage.count >= maxEntries {
             let evictCount = max(1, maxEntries / 4)
-            let keysToRemove = accessOrder.prefix(evictCount)
-            for evictedKey in keysToRemove {
+            let oldestKeys = accessGeneration
+                .sorted { $0.value < $1.value }
+                .prefix(evictCount)
+                .map(\.key)
+            for evictedKey in oldestKeys {
                 storage.removeValue(forKey: evictedKey)
+                accessGeneration.removeValue(forKey: evictedKey)
             }
-            accessOrder.removeFirst(min(evictCount, accessOrder.count))
         }
 
         storage[key] = value
-        accessOrder.append(key)
+        touchKey(key)
     }
 
     nonisolated mutating func removeValue(forKey key: String) {
         storage.removeValue(forKey: key)
-        if let idx = accessOrder.firstIndex(of: key) {
-            accessOrder.remove(at: idx)
-        }
+        accessGeneration.removeValue(forKey: key)
     }
 
     nonisolated private mutating func touchKey(_ key: String) {
-        if accessOrder.last == key {
-            return
-        }
-        if let idx = accessOrder.firstIndex(of: key) {
-            accessOrder.remove(at: idx)
-        }
-        accessOrder.append(key)
+        accessGeneration[key] = nextGeneration
+        nextGeneration &+= 1
     }
 }
 
 enum FFmpegAttemptErrorClassifier {
-    nonisolated private static let fatalNonCodecErrorMarkers: [String] = [
+    nonisolated private static let fatalEnvironmentErrorMarkers: [String] = [
         "no space left on device",
         "disk quota exceeded",
         "read-only file system",
         "permission denied",
+        "operation not permitted",
         "input/output error",
+        "device not configured",
+        "no such device"
+    ]
+
+    nonisolated private static let nonRetryableInputErrorMarkers: [String] = [
         "error opening input",
+        "moov atom not found",
+        "invalid data found when processing input",
         "hardware accelerated av1 decoding"
     ]
 
+    nonisolated static func isFatalEnvironmentError(errorDescription: String) -> Bool {
+        let normalized = errorDescription.lowercased()
+        return fatalEnvironmentErrorMarkers.contains { normalized.contains($0) }
+    }
+
     nonisolated static func shouldAbortCodecFallbackRetries(errorDescription: String) -> Bool {
         let normalized = errorDescription.lowercased()
-        return fatalNonCodecErrorMarkers.contains { normalized.contains($0) }
+        return fatalEnvironmentErrorMarkers.contains { normalized.contains($0) }
+            || nonRetryableInputErrorMarkers.contains { normalized.contains($0) }
     }
 }
 

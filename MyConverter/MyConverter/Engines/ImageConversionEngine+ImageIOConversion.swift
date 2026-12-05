@@ -100,6 +100,8 @@ extension ImageConversionEngine {
             let sourceColorModel = decoded.image.colorSpace?.model
             let needsRGBConversion = (!cmykCapableImageFormatIDs.contains(formatID) && sourceColorModel == .cmyk)
                 || (!indexedCapableImageFormatIDs.contains(formatID) && sourceColorModel == .indexed)
+                || sourceColorModel == .lab
+                || sourceColorModel == .deviceN
             let transformed = try transformImageIfNeeded(
                 decoded.image,
                 orientation: effectiveOrientation,
@@ -134,6 +136,7 @@ extension ImageConversionEngine {
                 didReRender: didReRender
             )
             if let quality = outputSettings.compressionQuality,
+               quality.isFinite,
                outputSettings.containerFormat.supportsCompressionQuality {
                 destinationProperties[kCGImageDestinationLossyCompressionQuality] = max(0, min(quality, 1))
             }
@@ -157,6 +160,15 @@ extension ImageConversionEngine {
                 didResize: didResize
             )
             guard CGImageDestinationFinalize(destination) else {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
+                throw ImageConversionError.encodingFailed
+            }
+            let outputPath = outputURL.path(percentEncoded: false)
+            guard FileManager.default.fileExists(atPath: outputPath),
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: outputPath),
+                  let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+                  fileSize > 0 else {
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
                 throw ImageConversionError.encodingFailed
             }
 
@@ -176,6 +188,7 @@ extension ImageConversionEngine {
         if let resolution,
            let rawWidth = (metadata?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
            let rawHeight = (metadata?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+           rawWidth > 0, rawHeight > 0,
            max(rawWidth, rawHeight) > directFullDecodeMaxPixelDimension {
             let geometry = ImageConversionCoreSupport.resolveResizeGeometry(
                 rawWidth: rawWidth,
@@ -297,14 +310,38 @@ extension ImageConversionEngine {
             return (scaledRaw, false, true)
         }
 
+        // When resizing and baking EXIF orientation without alpha flattening (e.g. portrait iPhone photo -> PNG),
+        // run multithreaded 16-bit linear-light vImage Lanczos 5x5 in raw sensor orientation first, then apply
+        // a 1:1 pixel orientation bake on the smaller target image for higher sharpness, lower RAM, and faster CPU execution.
+        if forceBakeOrientation && !flattenAlphaToWhite && geometry.needsResize,
+           let scaledRaw = ImageConversionCoreSupport.scaleCGImageWithLanczos(
+               image,
+               width: geometry.rawTargetWidth,
+               height: geometry.rawTargetHeight,
+               keepAlpha: keepAlpha,
+               capToEightBit: effectiveCapToEightBit,
+               allowSixteenBitLinearIntermediate: allowSixteenBitLinearIntermediate
+           ) {
+            let baked = try renderOrientedImage(
+                scaledRaw,
+                orientation: orientation,
+                outputWidth: geometry.orientedTargetWidth,
+                outputHeight: geometry.orientedTargetHeight,
+                keepAlpha: keepAlpha,
+                fillWhiteBackground: false,
+                capToEightBit: effectiveCapToEightBit
+            )
+            return (baked, true, true)
+        }
+
         // When resizing alongside orientation baking or white-matte flattening, cap the intermediate
         // render to 2x target dimensions so large images avoid allocating a full-resolution bitmap
         // while still preserving Lanczos 5x5 downscaling sharpness.
         let intermediateWidth: Int
         let intermediateHeight: Int
         if geometry.needsResize {
-            let maxIntermediateW = max(geometry.orientedTargetWidth * 2, geometry.orientedTargetWidth)
-            let maxIntermediateH = max(geometry.orientedTargetHeight * 2, geometry.orientedTargetHeight)
+            let maxIntermediateW = min(geometry.orientedTargetWidth, 32_768) * 2
+            let maxIntermediateH = min(geometry.orientedTargetHeight, 32_768) * 2
             if geometry.orientedSourceWidth > maxIntermediateW || geometry.orientedSourceHeight > maxIntermediateH {
                 let scale = min(
                     Double(maxIntermediateW) / Double(geometry.orientedSourceWidth),

@@ -89,39 +89,117 @@ nonisolated enum CloudAndStoragePreflight {
         var totalSourceBytes: Int64 = 0
         for url in sourceURLs {
             if let size = FileRowMetadataLoader.fileSizeBytes(for: url), size > 0 {
-                totalSourceBytes += size
+                let (sum, overflow) = totalSourceBytes.addingReportingOverflow(size)
+                totalSourceBytes = overflow ? Int64.max : sum
             }
         }
 
-        let estimatedOutputBytes = Int64((Double(totalSourceBytes) * max(0.5, estimatedOutputMultiplier)).rounded())
-        let requiredBytes = estimatedOutputBytes + minimumHeadroomBytes
+        let safeMultiplier = (estimatedOutputMultiplier.isFinite && estimatedOutputMultiplier > 0)
+            ? max(0.5, estimatedOutputMultiplier)
+            : 1.5
+        let rawEstimated = (Double(totalSourceBytes) * safeMultiplier).rounded()
+        let maxSafeDoubleBytes = Double(Int64.max / 2)
+        let estimatedOutputBytes: Int64 = if !rawEstimated.isFinite || rawEstimated >= maxSafeDoubleBytes {
+            Int64.max
+        } else {
+            Int64(max(0, rawEstimated))
+        }
+        let safeHeadroom = max(0, minimumHeadroomBytes)
+        let (requiredSum, requiredOverflow) = estimatedOutputBytes.addingReportingOverflow(safeHeadroom)
+        let requiredBytes = requiredOverflow ? Int64.max : requiredSum
 
-        let availableBytes: Int64? = SecurityScopedResourceAccess.withAccess(to: outputDirectory) {
-            let values = try? outputDirectory.resourceValues(
-                forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
-            )
-            if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 {
-                return important
+        func availableCapacityBytes(for url: URL) -> Int64? {
+            SecurityScopedResourceAccess.withAccess(to: url) {
+                let values = try? url.resourceValues(
+                    forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
+                )
+                if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 {
+                    return important
+                }
+                if let standard = values?.volumeAvailableCapacity, standard >= 0 {
+                    return Int64(standard)
+                }
+                if let important = values?.volumeAvailableCapacityForImportantUsage, important >= 0 {
+                    return important
+                }
+                return nil
             }
-            if let standard = values?.volumeAvailableCapacity, standard >= 0 {
-                return Int64(standard)
-            }
-            if let important = values?.volumeAvailableCapacityForImportantUsage, important >= 0 {
-                return important
-            }
-            return nil
         }
 
-        guard let availableBytes else {
+        let outputAvailableBytes = availableCapacityBytes(for: outputDirectory)
+        let tempAvailableBytes = availableCapacityBytes(for: URL.temporaryDirectory)
+        let effectiveAvailableBytes: Int64?
+        #if os(macOS)
+        let usesSeparateDestinationAdjacentVolume: Bool = {
+            let outVolumeID = SecurityScopedResourceAccess.withAccess(to: outputDirectory) {
+                try? outputDirectory.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject
+            }
+            let tmpVolumeID = try? URL.temporaryDirectory.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject
+            guard let outVolumeID, let tmpVolumeID, !outVolumeID.isEqual(tmpVolumeID) else {
+                return false
+            }
+            return SecurityScopedResourceAccess.withAccess(to: outputDirectory) {
+                OutputPathUtilities.canWriteDestinationAdjacentFiles(in: outputDirectory)
+            }
+        }()
+        if usesSeparateDestinationAdjacentVolume {
+            // On macOS, destination-adjacent working outputs write directly to the output volume
+            // rather than URL.temporaryDirectory, so a full boot drive should not block external SSD output.
+            effectiveAvailableBytes = outputAvailableBytes
+        } else {
+            switch (outputAvailableBytes, tempAvailableBytes) {
+            case let (out?, tmp?):
+                effectiveAvailableBytes = min(out, tmp)
+            case let (out?, nil):
+                effectiveAvailableBytes = out
+            case let (nil, tmp?):
+                effectiveAvailableBytes = tmp
+            case (nil, nil):
+                effectiveAvailableBytes = nil
+            }
+        }
+        #else
+        switch (outputAvailableBytes, tempAvailableBytes) {
+        case let (out?, tmp?):
+            effectiveAvailableBytes = min(out, tmp)
+        case let (out?, nil):
+            effectiveAvailableBytes = out
+        case let (nil, tmp?):
+            effectiveAvailableBytes = tmp
+        case (nil, nil):
+            effectiveAvailableBytes = nil
+        }
+        #endif
+
+        guard let effectiveAvailableBytes else {
             return DiskSpaceCheckResult(isSufficient: true, requiredBytes: requiredBytes, availableBytes: nil)
         }
 
         return DiskSpaceCheckResult(
-            isSufficient: availableBytes >= requiredBytes,
+            isSufficient: effectiveAvailableBytes >= requiredBytes,
             requiredBytes: requiredBytes,
-            availableBytes: availableBytes
+            availableBytes: effectiveAvailableBytes
         )
     }
+
+    private struct HardwareEncodeProbeCacheKey: Hashable, Sendable {
+        let width: Int
+        let height: Int
+        let roundedFPS: Int
+        let isHEVC: Bool
+        let tenBit: Bool
+    }
+
+    private struct HardwareEncodeProbeCacheState: Sendable {
+        var cache: [HardwareEncodeProbeCacheKey: Bool] = [:]
+        var inFlight: [HardwareEncodeProbeCacheKey: InFlightGroupedResult<Bool>] = [:]
+    }
+
+    private enum HardwareEncodeProbeError: Error {
+        case missingResult
+    }
+
+    private static let hardwareEncodeProbeCache = Mutex(HardwareEncodeProbeCacheState())
 
     static func supportsHardwareVideoEncoding(
         width: Int,
@@ -132,6 +210,59 @@ nonisolated enum CloudAndStoragePreflight {
     ) -> Bool {
         guard width > 0, height > 0 else { return false }
         let safeFPS = (fps.isFinite && fps > 0) ? min(fps, 1_000.0) : 30.0
+        let roundedFPS = max(1, Int(safeFPS.rounded()))
+        let cacheKey = HardwareEncodeProbeCacheKey(
+            width: width,
+            height: height,
+            roundedFPS: roundedFPS,
+            isHEVC: isHEVC,
+            tenBit: tenBit
+        )
+
+        if let cached = try? InFlightOperationSupport.loadCachedGroupedValue(
+            using: hardwareEncodeProbeCache,
+            cachedValue: { $0.cache[cacheKey] },
+            existingInFlight: { $0.inFlight[cacheKey] },
+            storeInFlight: { $0.inFlight[cacheKey] = $1 },
+            missingResultError: HardwareEncodeProbeError.missingResult,
+            build: {
+                probeHardwareVideoEncoding(
+                    width: width,
+                    height: height,
+                    safeFPS: safeFPS,
+                    roundedFPS: roundedFPS,
+                    isHEVC: isHEVC,
+                    tenBit: tenBit
+                )
+            },
+            storeCachedValue: { state, supported in
+                if state.cache.count >= 64 {
+                    state.cache.removeAll(keepingCapacity: true)
+                }
+                state.cache[cacheKey] = supported
+            }
+        ) {
+            return cached
+        }
+
+        return probeHardwareVideoEncoding(
+            width: width,
+            height: height,
+            safeFPS: safeFPS,
+            roundedFPS: roundedFPS,
+            isHEVC: isHEVC,
+            tenBit: tenBit
+        )
+    }
+
+    private static func probeHardwareVideoEncoding(
+        width: Int,
+        height: Int,
+        safeFPS: Double,
+        roundedFPS: Int,
+        isHEVC: Bool,
+        tenBit: Bool
+    ) -> Bool {
         let cmCodecType: CMVideoCodecType = isHEVC ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
         let profileLevel: CFString
         if isHEVC {
@@ -176,7 +307,7 @@ nonisolated enum CloudAndStoragePreflight {
             return false
         }
 
-        let expectedFPS = NSNumber(value: max(1, Int(safeFPS.rounded())))
+        let expectedFPS = NSNumber(value: roundedFPS)
         _ = VTSessionSetProperty(
             session,
             key: kVTCompressionPropertyKey_ExpectedFrameRate,
@@ -192,40 +323,42 @@ nonisolated enum CloudAndStoragePreflight {
             return false
         }
 
-        let pixelFormat: OSType = tenBit
-            ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        var pixelBuffer: CVPixelBuffer?
-        let bufferStatus = CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            width,
-            height,
-            pixelFormat,
-            [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary,
-            &pixelBuffer
-        )
-        guard bufferStatus == kCVReturnSuccess, let pixelBuffer else {
-            return false
-        }
-
-        let callbackStatus = Mutex<OSStatus>(noErr)
-        let encodeStatus = VTCompressionSessionEncodeFrame(
-            session,
-            imageBuffer: pixelBuffer,
-            presentationTimeStamp: .zero,
-            duration: CMTime(value: 1, timescale: CMTimeScale(max(1, Int32(safeFPS.rounded())))),
-            frameProperties: nil,
-            infoFlagsOut: nil
-        ) { status, _, _ in
-            if status != noErr {
-                callbackStatus.withLock { $0 = status }
+        return autoreleasepool {
+            let pixelFormat: OSType = tenBit
+                ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+                : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+            var pixelBuffer: CVPixelBuffer?
+            let bufferStatus = CVPixelBufferCreate(
+                kCFAllocatorDefault,
+                width,
+                height,
+                pixelFormat,
+                [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary,
+                &pixelBuffer
+            )
+            guard bufferStatus == kCVReturnSuccess, let pixelBuffer else {
+                return false
             }
-        }
-        guard encodeStatus == noErr else {
-            return false
-        }
 
-        let completeStatus = VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
-        return completeStatus == noErr && callbackStatus.withLock { $0 == noErr }
+            let callbackStatus = Mutex<OSStatus>(noErr)
+            let encodeStatus = VTCompressionSessionEncodeFrame(
+                session,
+                imageBuffer: pixelBuffer,
+                presentationTimeStamp: .zero,
+                duration: CMTime(value: 1, timescale: CMTimeScale(roundedFPS)),
+                frameProperties: nil,
+                infoFlagsOut: nil
+            ) { status, _, _ in
+                if status != noErr {
+                    callbackStatus.withLock { $0 = status }
+                }
+            }
+            guard encodeStatus == noErr else {
+                return false
+            }
+
+            let completeStatus = VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
+            return completeStatus == noErr && callbackStatus.withLock { $0 == noErr }
+        }
     }
 }

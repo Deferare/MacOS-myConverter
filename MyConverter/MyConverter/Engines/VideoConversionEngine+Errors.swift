@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 enum ConversionError: LocalizedError {
@@ -224,6 +225,9 @@ nonisolated enum ConversionErrorMetadataProvider {
                 || output.localizedCaseInsensitiveContains("out of space")
                 || output.localizedCaseInsensitiveContains("enospc") {
                 errorDescription = String(localized: "Not enough storage space to save the converted file.")
+            } else if output.localizedCaseInsensitiveContains("read-only file system")
+                || output.localizedCaseInsensitiveContains("erofs") {
+                errorDescription = String(localized: "The selected volume or drive is read-only.")
             } else if output.localizedCaseInsensitiveContains("input/output error")
                 || output.localizedCaseInsensitiveContains("device not configured")
                 || output.localizedCaseInsensitiveContains("no such device") {
@@ -233,6 +237,13 @@ nonisolated enum ConversionErrorMetadataProvider {
                 errorDescription = String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
             } else if output.localizedCaseInsensitiveContains("hardware accelerated av1 decoding") {
                 errorDescription = String(localized: "This device cannot decode this AV1 video (unsupported hardware decoder or resolution).")
+            } else if output.localizedCaseInsensitiveContains("moov atom not found")
+                || output.localizedCaseInsensitiveContains("invalid data found")
+                || output.localizedCaseInsensitiveContains("could not find codec parameters") {
+                errorDescription = String(localized: "This file format or codec is corrupted or not supported on this device.")
+            } else if output.localizedCaseInsensitiveContains("matches no streams")
+                || output.localizedCaseInsensitiveContains("does not contain any stream") {
+                errorDescription = String(localized: "This file does not contain an audio track to extract.")
             } else if output.localizedCaseInsensitiveContains("unknown encoder") ||
                 output.localizedCaseInsensitiveContains("encoder not found") {
                 errorDescription = String(localized: "Selected output format is not supported by the bundled ffmpeg encoders.")
@@ -256,8 +267,13 @@ nonisolated enum ConversionErrorMetadataProvider {
                 || reason.localizedCaseInsensitiveContains("out of space")
                 || reason.localizedCaseInsensitiveContains("ENOSPC") {
                 description = String(localized: "Not enough storage space to save the converted file.")
+            } else if reason.localizedCaseInsensitiveContains("read-only")
+                || reason.localizedCaseInsensitiveContains("EROFS") {
+                description = String(localized: "The selected volume or drive is read-only.")
             } else if reason.localizedCaseInsensitiveContains("no such file")
                 || reason.localizedCaseInsensitiveContains("not configured")
+                || reason.localizedCaseInsensitiveContains("no such device")
+                || reason.localizedCaseInsensitiveContains("input/output error")
                 || reason.localizedCaseInsensitiveContains("volume") {
                 description = String(localized: "The output folder or external drive is no longer available.")
             } else {
@@ -285,6 +301,12 @@ nonisolated enum ConversionErrorMetadataProvider {
                 return String(localized: "Not enough storage space to save the converted file.")
             }
 
+            if (nsError.domain == NSCocoaErrorDomain && nsError.code == CocoaError.fileWriteVolumeReadOnly.rawValue)
+                || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(POSIXErrorCode.EROFS.rawValue))
+                || message.localizedCaseInsensitiveContains("read-only file system") {
+                return String(localized: "The selected volume or drive is read-only.")
+            }
+
             if (nsError.domain == NSCocoaErrorDomain && (
                 nsError.code == CocoaError.fileWriteNoPermission.rawValue
                 || nsError.code == CocoaError.fileReadNoPermission.rawValue
@@ -296,6 +318,46 @@ nonisolated enum ConversionErrorMetadataProvider {
                 || message.localizedCaseInsensitiveContains("operation not permitted")
                 || message.localizedCaseInsensitiveContains("permission denied") {
                 return String(localized: "Conversion failed due to file permission issues. Please check input file permissions.")
+            }
+
+            if (nsError.domain == NSCocoaErrorDomain && (
+                nsError.code == CocoaError.fileNoSuchFile.rawValue
+                || nsError.code == CocoaError.fileReadNoSuchFile.rawValue
+            ))
+                || (nsError.domain == NSPOSIXErrorDomain && (
+                    nsError.code == Int(POSIXErrorCode.ENOENT.rawValue)
+                    || nsError.code == Int(POSIXErrorCode.EIO.rawValue)
+                    || nsError.code == Int(POSIXErrorCode.ENXIO.rawValue)
+                    || nsError.code == Int(POSIXErrorCode.ENODEV.rawValue)
+                )) {
+                return String(localized: "The output folder or external drive is no longer available.")
+            }
+
+            if nsError.domain == AVFoundationErrorDomain {
+                switch nsError.code {
+                case AVError.Code.contentIsProtected.rawValue,
+                     AVError.Code.contentIsNotAuthorized.rawValue,
+                     AVError.Code.applicationIsNotAuthorized.rawValue:
+                    return String(localized: "This file is DRM-protected and cannot be converted.")
+                case AVError.Code.fileFormatNotRecognized.rawValue,
+                     AVError.Code.fileFailedToParse.rawValue,
+                     AVError.Code.formatUnsupported.rawValue,
+                     AVError.Code.decoderNotFound.rawValue:
+                    return String(localized: "This file format or codec is corrupted or not supported on this device.")
+                case -11819: // AVError.Code.mediaServicesWereReset (iOS/iPadOS)
+                    return String(localized: "Media services were interrupted due to high system load. Please try again or lower the output resolution.")
+                default:
+                    break
+                }
+            }
+
+            if nsError.domain == NSOSStatusErrorDomain {
+                switch nsError.code {
+                case -12900, -12902, -12908, -12911:
+                    return String(localized: "Hardware video encoding is not supported for these settings on this device. Try a different codec or lower resolution.")
+                default:
+                    break
+                }
             }
 
             current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError

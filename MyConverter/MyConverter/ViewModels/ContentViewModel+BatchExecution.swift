@@ -33,7 +33,11 @@ extension ContentViewModel.MediaKind {
         }
     }
 
-    func recommendedBatchConcurrency(in viewModel: ContentViewModel) -> Int {
+    func recommendedBatchConcurrency(
+        in viewModel: ContentViewModel,
+        preparedSources: [PreparedSourceConversion] = [],
+        batchEnvironment: ContentViewModel.BatchExecutionEnvironment? = nil
+    ) -> Int {
         let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
         #if os(macOS)
         let isMacOS = true
@@ -43,13 +47,30 @@ extension ContentViewModel.MediaKind {
 
         switch self {
         case .image:
-            let usesAnimatedFFmpeg = viewModel.imageSourceIsAnimated
-                && viewModel.imageOptionsState.preserveAnimation
-                && viewModel.imageOptionsState.selectedOutputFormat.supportsAnimation
+            let selectedFormat = viewModel.imageOptionsState.selectedOutputFormat
+            let canPreserveAnimation = viewModel.imageOptionsState.preserveAnimation
+                && selectedFormat.supportsAnimation
+            let allItemsUseAnimatedFFmpeg: Bool
+            if !canPreserveAnimation {
+                allItemsUseAnimatedFFmpeg = false
+            } else if !preparedSources.isEmpty,
+                      let capabilitiesByID = batchEnvironment?.preparedImageCapabilities,
+                      !capabilitiesByID.isEmpty {
+                // Only serialize the batch when every item requires animated FFmpeg; mixed batches
+                // keep parallel ImageIO/vImage workers across all cores while EmbeddedFFmpegBridge
+                // safely serializes individual animated items with full multi-core threading.
+                allItemsUseAnimatedFFmpeg = preparedSources.allSatisfy {
+                    (capabilitiesByID[$0.sourceID]?.frameCount ?? 1) > 1
+                }
+            } else {
+                allItemsUseAnimatedFFmpeg = viewModel.imageSourceIsAnimated
+            }
+            let usesSerializedFFmpeg = allItemsUseAnimatedFFmpeg
+                || (!isMacOS && !ImageConversionEngine.canEncodeWithImageIO(selectedFormat))
             return HardwareCapabilitySupport.recommendedImageBatchConcurrency(
                 isMacOS: isMacOS,
                 processorCount: cores,
-                usesAnimatedFFmpeg: usesAnimatedFFmpeg
+                usesAnimatedFFmpeg: usesSerializedFFmpeg
             )
         case .audio:
             #if os(iOS)
@@ -111,7 +132,11 @@ extension ContentViewModel.MediaKind {
         onSourceProcessed: @escaping (URL) -> Void,
         onError: (Error) -> Void
     ) async {
-        let concurrency = recommendedBatchConcurrency(in: viewModel)
+        let concurrency = recommendedBatchConcurrency(
+            in: viewModel,
+            preparedSources: preparedSources,
+            batchEnvironment: batchEnvironment
+        )
         let effectiveConcurrency = max(1, min(concurrency, preparedSources.count))
         let threadsPerWorker = FFmpegExecutionBudget.recommendedThreadsPerWorker(activeWorkers: effectiveConcurrency)
         setTotalBatchCount(preparedSources.count, in: viewModel)
@@ -148,6 +173,9 @@ extension ContentViewModel.MediaKind {
             }
 
             self.setProgress(1, in: viewModel)
+            if skippedEntries.count < preparedSources.count {
+                SiriIntentDonationHelper.donateCompletedConversion(for: self, in: viewModel)
+            }
             if let summary = BatchConversionSupport.skippedFilesSummary(
                 prefix: skippedSummaryPrefix,
                 entries: skippedEntries
@@ -188,6 +216,22 @@ extension ContentViewModel {
                 at: preparedSource.sourceURL
             )
 
+            let sourceURL = preparedSource.sourceURL
+            let sourceIsReadableNonEmpty = await detachedTaskValue(priority: .userInitiated) {
+                let sourcePath = sourceURL.path(percentEncoded: false)
+                guard FileManager.default.fileExists(atPath: sourcePath) else {
+                    return false
+                }
+                if let sizeBytes = FileRowMetadataLoader.fileSizeBytes(for: sourceURL),
+                   sizeBytes <= 0 {
+                    return false
+                }
+                return true
+            }
+            guard sourceIsReadableNonEmpty else {
+                throw ConversionError.unreadableAsset
+            }
+
             if let validationMessage = await validate(preparedSource, batchEnvironment) {
                 return .skipped(
                     "\(preparedSource.sourceURL.lastPathComponent): \(validationMessage)"
@@ -196,9 +240,14 @@ extension ContentViewModel {
 
             let workingOutputURL = preparedSource.workingOutputURL
             let directoryAccessURL = preparedSource.destinationDirectoryAccessURL
+            var didCommitWorkingOutput = false
             defer {
-                SecurityScopedResourceAccess.withAccess(to: directoryAccessURL) {
-                    BatchConversionSupport.cleanupWorkingOutputIfNeeded(workingOutputURL)
+                if !didCommitWorkingOutput {
+                    Task.detached(priority: .utility) {
+                        SecurityScopedResourceAccess.withAccess(to: directoryAccessURL) {
+                            BatchConversionSupport.cleanupWorkingOutputIfNeeded(workingOutputURL)
+                        }
+                    }
                 }
             }
 
@@ -215,6 +264,7 @@ extension ContentViewModel {
                 }
                 return (savedURL, sizeBytes)
             }
+            didCommitWorkingOutput = true
             return .saved(savedURL, outputSizeBytes: savedSizeBytes)
         }
     }
@@ -364,11 +414,66 @@ extension ContentViewModel {
         } catch ConversionError.exportCancelled {
             throw ConversionError.exportCancelled
         } catch {
-            guard allowSkipOnFailure else {
+            if Self.isFatalBatchEnvironmentError(error) || !allowSkipOnFailure {
                 throw error
             }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             return .skipped("\(preparedSource.sourceURL.lastPathComponent): \(message)")
         }
+    }
+
+    private static func isFatalBatchEnvironmentError(_ error: Error) -> Bool {
+        if OutputPathUtilities.isNonRetryableStorageOrPermissionError(error) {
+            return true
+        }
+        if case let OutputPathUtilities.SaveOutputError.outputSaveFailed(_, reason) = error {
+            return isFatalOutputSaveReason(reason)
+        }
+        if let conversionError = error as? ConversionError {
+            switch conversionError {
+            case .ffmpegUnavailable:
+                return true
+            case let .exportFailed(underlying, _):
+                if let underlying {
+                    return OutputPathUtilities.isNonRetryableStorageOrPermissionError(underlying)
+                }
+                return false
+            case let .outputSaveFailed(_, reason):
+                return isFatalOutputSaveReason(reason)
+            case let .ffmpegFailed(_, detail):
+                return FFmpegAttemptErrorClassifier.isFatalEnvironmentError(errorDescription: detail)
+            default:
+                return false
+            }
+        }
+        if let imageError = error as? ImageConversionError {
+            switch imageError {
+            case .ffmpegUnavailableForAnimatedOutput:
+                return true
+            case let .ffmpegFailed(_, detail):
+                return FFmpegAttemptErrorClassifier.isFatalEnvironmentError(errorDescription: detail)
+            default:
+                return false
+            }
+        }
+        return false
+    }
+
+    private static func isFatalOutputSaveReason(_ reason: String) -> Bool {
+        if FFmpegAttemptErrorClassifier.isFatalEnvironmentError(errorDescription: reason) {
+            return true
+        }
+        let lower = reason.lowercased()
+        return lower.contains("no space left")
+            || lower.contains("out of space")
+            || lower.contains("enospc")
+            || lower.contains("read-only")
+            || lower.contains("erofs")
+            || lower.contains("not configured")
+            || lower.contains("no such device")
+            || lower.contains("input/output error")
+            || lower.contains("volume")
+            || lower.contains("permission denied")
+            || lower.contains("operation not permitted")
     }
 }

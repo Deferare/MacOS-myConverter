@@ -71,6 +71,7 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
             forOpeningContentTypes: [.folder]
         )
         picker.delegate = self
+        picker.presentationController?.delegate = self
         picker.allowsMultipleSelection = false
         if let directoryURL = sanitizedSuggestedDirectory(suggestedDirectory) {
             picker.directoryURL = directoryURL
@@ -252,6 +253,14 @@ final class IOSOutputDestinationCoordinator: NSObject, OutputDestinationCoordina
         return targetWindow?
             .rootViewController?
             .topMostPresentedViewController
+    }
+}
+
+extension IOSOutputDestinationCoordinator: UIAdaptivePresentationControllerDelegate {
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        if activePicker === presentationController.presentedViewController {
+            finish(with: nil)
+        }
     }
 }
 

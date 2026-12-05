@@ -7,6 +7,7 @@ struct UnifiedFileListView: View {
     let screenState: ContentViewModel.ConverterScreenState
     let inputHeaderState: ContentViewModel.ConverterInputHeaderState
     let state: ContentViewModel.SelectedFileListState
+    var tabActivationToken: Int = 0
     let dropPlaceholder: LocalizedStringKey
     let fileDropAreaHeight: CGFloat
     let usesExpandedListHeight: Bool
@@ -21,6 +22,7 @@ struct UnifiedFileListView: View {
             if state.selectedURLs.isEmpty {
                 DropFileView(
                     kind: kind,
+                    tabActivationToken: tabActivationToken,
                     isDropTargeted: isDropTargeted,
                     placeholder: dropPlaceholder,
                     fileDropAreaHeight: fileDropAreaHeight,
@@ -39,6 +41,7 @@ struct UnifiedFileListView: View {
     private var populatedListView: some View {
         let rowDescriptors = makeRowDescriptors()
         let availableURLPaths = Set(rowDescriptors.map { $0.url.path(percentEncoded: false) })
+        let canReorder = !state.isConverting && rowDescriptors.count > 1
         let maxListHeight: CGFloat = usesExpandedListHeight ? 660 : fileDropAreaHeight
         let layout = UnifiedFileListLayout(
             fileDropAreaHeight: maxListHeight,
@@ -77,6 +80,7 @@ struct UnifiedFileListView: View {
                                 showsDivider: index < rowDescriptors.count - 1,
                                 isBeingDragged: draggedSelectedFileURL == row.url,
                                 onRemove: {
+                                    draggedSelectedFileURL = nil
                                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                         onRemove(row.url)
                                     }
@@ -86,6 +90,7 @@ struct UnifiedFileListView: View {
                             .contextMenu {
                                 if !state.isConverting {
                                     Button(role: .destructive) {
+                                        draggedSelectedFileURL = nil
                                         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                             onRemove(row.url)
                                         }
@@ -96,11 +101,16 @@ struct UnifiedFileListView: View {
                             }
                             .transition(.identity)
                             .onDrag {
-                                guard !state.isConverting else {
+                                guard canReorder else {
                                     return NSItemProvider()
                                 }
-                                draggedSelectedFileURL = row.url
-                                return NSItemProvider(object: NSString(string: row.url.path(percentEncoded: false)))
+                                let rowURL = row.url
+                                draggedSelectedFileURL = rowURL
+                                return MacDragLifecycleItemProvider(path: rowURL.path(percentEncoded: false)) {
+                                    if draggedSelectedFileURL == rowURL {
+                                        draggedSelectedFileURL = nil
+                                    }
+                                }
                             }
                             .onDrop(
                                 of: [UTType.text],
@@ -108,7 +118,7 @@ struct UnifiedFileListView: View {
                                     targetURL: row.url,
                                     availableURLPaths: availableURLPaths,
                                     draggedURL: $draggedSelectedFileURL,
-                                    isEnabled: !state.isConverting,
+                                    isEnabled: canReorder,
                                     onMove: { draggedURL, targetURL in
                                         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                                             onReorder(draggedURL, targetURL)
@@ -130,6 +140,11 @@ struct UnifiedFileListView: View {
                 draggedSelectedFileURL = nil
             }
         }
+        .onChange(of: state.selectedURLs) { _, urls in
+            if let dragged = draggedSelectedFileURL, !urls.contains(dragged) {
+                draggedSelectedFileURL = nil
+            }
+        }
         .onDisappear {
             draggedSelectedFileURL = nil
         }
@@ -141,6 +156,23 @@ struct UnifiedFileListView: View {
                 url: url,
                 rowStatus: state.rowStatus(for: url)
             )
+        }
+    }
+}
+
+private nonisolated final class MacDragLifecycleItemProvider: NSItemProvider, @unchecked Sendable {
+    private let onEnd: @MainActor () -> Void
+
+    init(path: String, onEnd: @escaping @MainActor () -> Void) {
+        self.onEnd = onEnd
+        super.init()
+        registerObject(NSString(string: path), visibility: .all)
+    }
+
+    deinit {
+        let onEnd = self.onEnd
+        Task { @MainActor in
+            onEnd()
         }
     }
 }

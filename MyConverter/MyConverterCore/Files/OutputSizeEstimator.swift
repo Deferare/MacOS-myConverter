@@ -265,5 +265,21 @@ nonisolated enum OutputSizeEstimator {
         }
     }
 
+    // MARK: - Safe Arithmetic Helpers
+
+    /// Safely converts a floating-point byte estimate to `Int64`, preventing traps on `NaN`,
+    /// `Infinity`, negative values, or `Int64` overflow from corrupt container metadata.
+    static func safeEstimatedBytes(_ value: Double, minimum: Int64 = 1_024) -> Int64? {
+        guard value.isFinite, value >= 0 else { return nil }
+        let maxSafeBytes = Double(Int64.max / 4)
+        let clamped = min(value.rounded(), maxSafeBytes)
+        return max(minimum, Int64(clamped))
+    }
+
+    static func saturatingAdd(_ lhs: Int64, _ rhs: Int64) -> Int64 {
+        let (result, overflow) = lhs.addingReportingOverflow(rhs)
+        return overflow ? Int64.max : result
+    }
+
     // MARK: - Size-Only Fallbacks (MKV/WebM/OGG/Exotic Sources)
 }

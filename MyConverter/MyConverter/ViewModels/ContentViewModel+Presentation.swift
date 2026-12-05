@@ -223,10 +223,7 @@ extension ContentViewModel.MediaKind {
             let explicitVideoKbps: Int?
             if options.selectedVideoEncoder.supportsVideoBitRate {
                 if options.selectedVideoBitRate == .custom {
-                    let sanitized = options.customVideoBitRate
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                        .replacing(",", with: "")
-                    explicitVideoKbps = Int(sanitized).flatMap { $0 > 1 ? $0 : nil }
+                    explicitVideoKbps = viewModel.videoEncodingSelectionState.normalizedCustomVideoBitRateKbps
                 } else {
                     explicitVideoKbps = options.selectedVideoBitRate.kbps
                 }

@@ -2,6 +2,11 @@ import Foundation
 import os
 
 struct SourceSettingsStore {
+    nonisolated private static let persistenceQueue = DispatchQueue(
+        label: "myconverter.settings.persistence",
+        qos: .utility
+    )
+
     let maxEntries: Int
 
     init(maxEntries: Int = 200) {
@@ -23,7 +28,7 @@ struct SourceSettingsStore {
             return
         }
 
-        Task.detached(priority: .utility) {
+        Self.persistenceQueue.async {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
     }
@@ -76,7 +81,9 @@ struct SourceSettingsStore {
         guard !settingsBySourceID.isEmpty else { return }
         let persisted = settingsBySourceID.mapValues(mapToPersisted)
         if let data = try? JSONEncoder().encode(persisted) {
-            UserDefaults.standard.set(data, forKey: storageKey)
+            persistenceQueue.sync {
+                UserDefaults.standard.set(data, forKey: storageKey)
+            }
         }
     }
 }

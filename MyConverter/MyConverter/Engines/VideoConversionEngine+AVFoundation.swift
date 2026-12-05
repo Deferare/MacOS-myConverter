@@ -146,7 +146,8 @@ extension VideoConversionEngine {
                 case .pending, .waiting:
                     break
                 case .exporting(let progress):
-                    let fractionCompleted = min(max(progress.fractionCompleted, 0), 1)
+                    let rawFraction = progress.fractionCompleted
+                    let fractionCompleted = rawFraction.isFinite ? min(max(rawFraction, 0), 1) : 0
                     await onProgress(fractionCompleted)
                 @unknown default:
                     break
@@ -302,6 +303,9 @@ extension VideoConversionEngine {
         onProgress: @escaping ProgressHandler
     ) async throws -> URL {
         try ensureDistinctInputAndOutput(inputURL: inputURL, outputURL: outputURL)
+        if preparedSourceContext?.assetTrackProbe.isDRMProtected == true {
+            throw ConversionError.drmProtected
+        }
         try OutputPathUtilities.removeFileIfExists(at: outputURL)
         let effectiveDurationSeconds = inputDurationSeconds ?? preparedSourceContext?.assetTrackProbe.durationSeconds
         let outputFileType = outputSettings.containerFormat.avFileType
@@ -364,6 +368,9 @@ extension VideoConversionEngine {
         let ffmpegMissing = ffmpegContext == nil && !isFFmpegAvailable()
         let asset = AVURLAsset(url: inputURL)
         if let preparedSourceContext {
+            if preparedSourceContext.assetTrackProbe.isDRMProtected {
+                throw ConversionError.drmProtected
+            }
             guard preparedSourceContext.assetTrackProbe.isReadable else {
                 throw ffmpegMissing
                     ? ConversionError.ffmpegUnavailable
@@ -428,9 +435,14 @@ extension VideoConversionEngine {
                     preset: preset,
                     onProgress: onProgress
                 )
-                if FileManager.default.fileExists(atPath: outputURL.path(percentEncoded: false)) {
+                let outputPath = outputURL.path(percentEncoded: false)
+                if FileManager.default.fileExists(atPath: outputPath),
+                   let attributes = try? FileManager.default.attributesOfItem(atPath: outputPath),
+                   let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+                   fileSize > 0 {
                     return outputURL
                 }
+                try? OutputPathUtilities.removeFileIfExists(at: outputURL)
                 lastError = ConversionError.exportFailed(
                     underlying: nil,
                     preset: preset

@@ -73,7 +73,7 @@ nonisolated enum IPadPhotoLibraryImporter {
     ) async -> [URL] {
         guard !items.isEmpty else { return [] }
 
-        let maxConcurrentImports = 3
+        let maxConcurrentImports = min(max(4, ProcessInfo.processInfo.activeProcessorCount), 6)
         return await withTaskGroup(
             of: (Int, URL?).self,
             returning: [URL].self

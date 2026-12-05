@@ -15,9 +15,9 @@ nonisolated extension OutputSizeEstimator {
             guard let bytes = estimateSingleAudio(source: source, parameters: parameters), bytes > 0 else {
                 continue
             }
-            totalEstimated += bytes
+            totalEstimated = saturatingAdd(totalEstimated, bytes)
             if let sourceBytes = source.sizeBytes, sourceBytes > 0 {
-                totalSource += sourceBytes
+                totalSource = saturatingAdd(totalSource, sourceBytes)
             }
             count += 1
         }
@@ -71,7 +71,7 @@ nonisolated extension OutputSizeEstimator {
            ) {
             if let bps = source.audioBitRateBps, bps.isFinite, bps > 0 {
                 let bytes = (bps / 8.0) * duration * containerOverheadMultiplier(forMuxer: muxer) + artworkBytes
-                return max(1_024, Int64(bytes.rounded()))
+                return safeEstimatedBytes(bytes)
             }
             if let sourceBytes = source.sizeBytes, sourceBytes > 0,
                source.videoCodec == nil,
@@ -79,7 +79,7 @@ nonisolated extension OutputSizeEstimator {
                 let sourceMuxer = canonicalMuxer(forExtension: source.fileExtension)
                 let adjustedBytes = Double(sourceBytes)
                     * (containerOverheadMultiplier(forMuxer: muxer) / containerOverheadMultiplier(forMuxer: sourceMuxer))
-                return max(1_024, Int64(adjustedBytes.rounded()))
+                return safeEstimatedBytes(adjustedBytes)
             }
         }
 
@@ -95,7 +95,7 @@ nonisolated extension OutputSizeEstimator {
         )
         let overhead = containerOverheadMultiplier(forMuxer: muxer)
         let bytes = ((kbps * 1000.0 / 8.0) * duration) * overhead + artworkBytes
-        return max(1_024, Int64(bytes.rounded()))
+        return safeEstimatedBytes(bytes)
     }
 
     /// Mirrors `VideoConversionEngine.defaultAutoAudioCodecCandidates` (including `preferLossless`).
@@ -169,7 +169,7 @@ nonisolated extension OutputSizeEstimator {
             channels = Double(rawChannels)
         }
 
-        let rawSampleRate = sampleRateHz ?? 44_100
+        let rawSampleRate = (sampleRateHz.flatMap { $0 > 0 ? min(max($0, 1_000), 768_000) : nil }) ?? 44_100
         let effectiveSampleRate: Double
         switch encoder {
         case .opus:
@@ -268,6 +268,15 @@ nonisolated extension OutputSizeEstimator {
                 )
                 // libopus VBR mode slightly exceeds low explicit targets (~1.03x)
                 kbps = Double(clamped) * 1.03
+            } else if encoder == .aac {
+                kbps = Double(
+                    FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(
+                        explicitBitRateKbps,
+                        forAudioCodec: "aac_at",
+                        channelCount: Int(channels),
+                        sampleRate: Int(effectiveSampleRate)
+                    )
+                )
             } else if encoder == .vorbis {
                 kbps = Double(
                     FFmpegAudioEncodingSupport.clampedAudioBitRateKbps(
@@ -367,6 +376,6 @@ nonisolated extension OutputSizeEstimator {
         }
         let overhead = containerOverheadMultiplier(forMuxer: muxer)
         let ratio = min(max((targetKbps / assumedSourceKbps) * overhead, 0.02), 12.0)
-        return max(1_024, Int64((Double(sourceBytes) * ratio).rounded()))
+        return safeEstimatedBytes(Double(sourceBytes) * ratio)
     }
 }
