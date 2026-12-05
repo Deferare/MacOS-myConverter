@@ -1291,6 +1291,16 @@
         }
       }
     },
+    "%lld finding(s)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "항목 %lld건 발견"
+          }
+        }
+      }
+    },
     "%lld formats" : {
 
     },
@@ -1428,6 +1438,66 @@
     },
     "%lld%% complete" : {
 
+    },
+    "• Camera EXIF Metadata: Device model, lens, and capture timestamp present." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 카메라 EXIF 메타데이터: 기기 모델, 렌즈 및 촬영 시각 포함됨"
+          }
+        }
+      }
+    },
+    "• Encrypted PDF: Password protection is active." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 암호화된 PDF: 비밀번호 보호가 적용되어 있음"
+          }
+        }
+      }
+    },
+    "• GPS Location Coordinates: Embedded in photo EXIF metadata (recommend scrubbing GPS & EXIF)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• GPS 위치 좌표: 사진 EXIF 메타데이터에 포함됨 (GPS 및 EXIF 제거 권장)"
+          }
+        }
+      }
+    },
+    "• Human Faces Detected: Vision identified visible face(s) (recommend Privacy Shield mosaic)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 사람 얼굴 감지: Vision이 얼굴을 식별함 (프라이버시 쉴드 모자이크 권장)"
+          }
+        }
+      }
+    },
+    "• Personal Contact Info: Emails or phone numbers detected in document text (recommend Redact Personal Info)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 개인 연락처 정보: 문서에서 이메일 또는 전화번호 감지됨 (개인정보 마스킹 권장)"
+          }
+        }
+      }
+    },
+    "• Readable Text in Image: Visible text may include names, addresses, or license plates." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 이미지 내 텍스트: 이름, 주소, 번호판 등이 포함되었을 수 있음"
+          }
+        }
+      }
     },
     "↓ %lld%%" : {
 
@@ -2368,6 +2438,16 @@
         }
       }
     },
+    "Analyzing content and auto-renaming files…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "콘텐츠를 분석하고 파일명을 자동으로 정리하는 중…"
+          }
+        }
+      }
+    },
     "Analyzing dataset statistics…" : {
 
     },
@@ -2986,6 +3066,12 @@
     "Applying watermark to images…" : {
 
     },
+    "archive" : {
+
+    },
+    "Archive Name" : {
+
+    },
     "Arrange into a 4-up compact print handout PDF" : {
       "localizations" : {
         "ko" : {
@@ -3511,6 +3597,32 @@
     "Audio Speed" : {
 
     },
+    "audit" : {
+
+    },
+    "Audit ${inputFiles} for privacy & metadata risks" : {
+
+    },
+    "Audit Files for Privacy & Metadata Risks in Studio" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio에서 파일 개인정보 및 메타데이터 점검"
+          }
+        }
+      }
+    },
+    "Auditing files on-device for privacy risks…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온디바이스에서 개인정보 노출 위험을 점검하는 중…"
+          }
+        }
+      }
+    },
     "Auto" : {
       "localizations" : {
         "de" : {
@@ -3653,6 +3765,16 @@
         }
       }
     },
+    "Auto-renamed %lld file(s) and bundled them into %@." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 %lld개의 이름을 자동 정리하고 %@로 묶었습니다."
+          }
+        }
+      }
+    },
     "Auto-scan and perspective-straighten this document" : {
 
     },
@@ -3686,6 +3808,9 @@
 
     },
     "Automatically levels tilted horizons with Vision and enhances exposure, white balance, vibrance, and clarity on GPU with CoreImage." : {
+
+    },
+    "Automatically renames files using EXIF capture dates, Vision AI subjects, and PDF titles, then bundles all organized files into a single clean ZIP archive." : {
 
     },
     "Automatically renames photos, videos, and PDFs on-device using EXIF capture dates, Vision AI visual subjects, and document titles." : {
@@ -4431,6 +4556,9 @@
           }
         }
       }
+    },
+    "bundle" : {
+
     },
     "Bundle all %lld documents into a ZIP archive" : {
 
@@ -5576,6 +5704,16 @@
     },
     "clean" : {
 
+    },
+    "Clean" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안전함"
+          }
+        }
+      }
     },
     "Clean & Normalize" : {
       "localizations" : {
@@ -8415,6 +8553,16 @@
     "Copy current frame as image" : {
 
     },
+    "Copy details" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세부 정보 복사"
+          }
+        }
+      }
+    },
     "Copy Event Details" : {
 
     },
@@ -8921,6 +9069,16 @@
     "Create Checklist PDF with Studio" : {
 
     },
+    "Create Collage" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "콜라주 만들기"
+          }
+        }
+      }
+    },
     "Create comparison matrix for ${topic}" : {
 
     },
@@ -9203,7 +9361,14 @@
 
     },
     "Creating ZIP archive…" : {
-
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP 압축 파일을 생성하는 중…"
+          }
+        }
+      }
     },
     "crop" : {
 
@@ -9873,6 +10038,16 @@
     },
     "directory" : {
 
+    },
+    "Disable loop" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "반복 재생 끄기"
+          }
+        }
+      }
     },
     "discord" : {
 
@@ -11151,6 +11326,9 @@
     "Face Mosaic" : {
 
     },
+    "faces" : {
+
+    },
     "Failed to encode image with selected settings." : {
       "localizations" : {
         "de" : {
@@ -12272,6 +12450,9 @@
     "Files to load into the live Studio workspace." : {
 
     },
+    "Files to smart-rename and archive." : {
+
+    },
     "film" : {
 
     },
@@ -13072,6 +13253,16 @@
     },
     "gps" : {
 
+    },
+    "Grab Frame" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프레임 캡처"
+          }
+        }
+      }
     },
     "Grid Split" : {
 
@@ -14752,6 +14943,16 @@
     "loop" : {
 
     },
+    "Loop audio" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 반복 재생"
+          }
+        }
+      }
+    },
     "Loop Audio" : {
 
     },
@@ -14930,6 +15131,16 @@
     },
     "Make Scanned PDF Searchable with Studio" : {
 
+    },
+    "Make scanned PDF searchable with Vision OCR" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision OCR로 스캔 PDF를 검색 가능하게 변환"
+          }
+        }
+      }
     },
     "Make Searchable (OCR)" : {
 
@@ -15509,6 +15720,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "더 보기"
+          }
+        }
+      }
+    },
+    "More ideas" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 추천"
           }
         }
       }
@@ -16503,6 +16724,16 @@
     "No media files were provided." : {
 
     },
+    "No obvious GPS coordinates, visible faces, or personal contact details were detected in the attached file(s)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첨부된 파일에서 눈에 띄는 GPS 좌표, 얼굴 또는 개인 연락처 정보가 감지되지 않았습니다."
+          }
+        }
+      }
+    },
     "No occurrences of %@ were found." : {
 
     },
@@ -17115,6 +17346,16 @@
     "ocr" : {
 
     },
+    "OCR" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OCR 검색화"
+          }
+        }
+      }
+    },
     "ocr pdf" : {
 
     },
@@ -17202,6 +17443,16 @@
     "On-Device & Siri Ready" : {
 
     },
+    "On-Device Privacy Audit (%lld finding(s)):" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온디바이스 개인정보 점검 (%lld건 발견):"
+          }
+        }
+      }
+    },
     "On-device speech transcription is not available for the requested language on this device." : {
 
     },
@@ -17242,6 +17493,9 @@
 
     },
     "One or more photos to strip GPS and EXIF metadata from." : {
+
+    },
+    "One or more photos, PDFs, or text documents to audit." : {
 
     },
     "One or more photos, videos, or PDFs to rename intelligently." : {
@@ -17904,6 +18158,9 @@
     "Optional video quality preset (Best, High, Balanced, or Small File)." : {
 
     },
+    "Optional ZIP archive filename." : {
+
+    },
     "options" : {
 
     },
@@ -17911,6 +18168,9 @@
 
     },
     "Opus" : {
+
+    },
+    "organize" : {
 
     },
     "organize files" : {
@@ -17922,6 +18182,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "메모를 구조화된 회의록과 액션 아이템으로 정리해줘"
+          }
+        }
+      }
+    },
+    "Organized ZIP" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동 정리 ZIP"
           }
         }
       }
@@ -18967,9 +19237,6 @@
     "Preview PDF in Quick Look" : {
 
     },
-    "Print" : {
-
-    },
     "Print PDF" : {
       "localizations" : {
         "ko" : {
@@ -18985,6 +19252,36 @@
     },
     "privacy" : {
 
+    },
+    "Privacy Audit" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 점검"
+          }
+        }
+      }
+    },
+    "Privacy audit complete: no obvious GPS, face, or personal contact risks found." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 점검 완료: 눈에 띄는 GPS, 얼굴 또는 연락처 노출이 발견되지 않았습니다."
+          }
+        }
+      }
+    },
+    "Privacy audit found %lld potential exposure item(s)." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 점검 결과 잠재적 노출 항목 %lld건을 발견했습니다."
+          }
+        }
+      }
     },
     "Privacy Scrub" : {
 
@@ -19301,6 +19598,16 @@
     },
     "Ranking best photos with Vision Aesthetics…" : {
 
+    },
+    "Raw" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원문"
+          }
+        }
+      }
     },
     "read" : {
 
@@ -20181,6 +20488,9 @@
     "Remuxing video container…" : {
 
     },
+    "rename" : {
+
+    },
     "Renamed %lld file(s) cleanly." : {
 
     },
@@ -20209,6 +20519,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "마크다운 문서를 깔끔한 독립 HTML 웹페이지로 변환해줘"
+          }
+        }
+      }
+    },
+    "Rendered" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "렌더링"
           }
         }
       }
@@ -21207,6 +21527,9 @@
     "Scans a business card photo or contact screenshot on-device using Vision OCR and on-device AI, returning an import-ready Contacts (.vcf) card." : {
 
     },
+    "Scans photos, PDFs, and text documents completely on-device using Apple Vision, ImageIO, and NSDataDetector to detect embedded GPS coordinates, visible faces, camera EXIF, or personal contact info." : {
+
+    },
     "scene detection" : {
 
     },
@@ -21278,6 +21601,9 @@
 
     },
     "Second File (Converted)" : {
+
+    },
+    "security" : {
 
     },
     "segment" : {
@@ -22175,6 +22501,16 @@
     "Show details" : {
 
     },
+    "Show different suggestions" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 추천 프롬프트 보기"
+          }
+        }
+      }
+    },
     "Show in Files" : {
       "localizations" : {
         "de" : {
@@ -22634,6 +22970,16 @@
         }
       }
     },
+    "Smart Auto-Rename & Bundle Files as ZIP in Studio" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio에서 스마트 자동 이름 변경 후 ZIP으로 묶기"
+          }
+        }
+      }
+    },
     "Smart Auto-Rename Files with Studio" : {
 
     },
@@ -22696,6 +23042,9 @@
 
     },
     "Smart-cropping around subject…" : {
+
+    },
+    "Smart-rename ${inputFiles} and bundle as ZIP" : {
 
     },
     "Smart-rename ${inputFiles} by date & content" : {
@@ -23201,6 +23550,16 @@
     "Split Video" : {
 
     },
+    "Split-Screen Compare" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 분할 비교"
+          }
+        }
+      }
+    },
     "Split-Screen Video" : {
 
     },
@@ -23663,6 +24022,7 @@
 
     },
     "Stop" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ko" : {
           "stringUnit" : {
@@ -23671,9 +24031,6 @@
           }
         }
       }
-    },
-    "Stop inline playback" : {
-
     },
     "Stop reading aloud" : {
       "localizations" : {
@@ -26910,6 +27267,9 @@
     "Zipping…" : {
 
     },
+    "감사" : {
+
+    },
     "감성" : {
 
     },
@@ -26961,6 +27321,9 @@
     "무음 제거" : {
 
     },
+    "묶기" : {
+
+    },
     "문서분석" : {
 
     },
@@ -26980,6 +27343,9 @@
 
     },
     "병합" : {
+
+    },
+    "보안" : {
 
     },
     "비슷한 사진" : {
@@ -27027,6 +27393,9 @@
     "안전공유" : {
 
     },
+    "압축" : {
+
+    },
     "어조" : {
 
     },
@@ -27043,6 +27412,9 @@
 
     },
     "움짤" : {
+
+    },
+    "위치" : {
 
     },
     "위치 정보 제거" : {
@@ -27075,6 +27447,9 @@
     "자동보정" : {
 
     },
+    "자동이름" : {
+
+    },
     "자르기" : {
 
     },
@@ -27090,7 +27465,13 @@
     "장면 전환" : {
 
     },
+    "점검" : {
+
+    },
     "점프컷" : {
+
+    },
+    "정리" : {
 
     },
     "중복 사진" : {

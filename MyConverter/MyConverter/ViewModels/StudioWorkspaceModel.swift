@@ -313,8 +313,10 @@ final class StudioWorkspaceModel {
             try? await Task.sleep(for: .milliseconds(320))
             guard !Task.isCancelled, let self else { return }
             guard self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
+            let corrected = Self.layoutCorrectedQueryIfNeeded(query)
             let generated = await StudioAgentRunner.suggestLiveCompletions(
                 partialQuery: query,
+                layoutCorrectedQuery: corrected,
                 fileCount: count,
                 hasVideos: hasVid,
                 hasImages: hasImg,
@@ -1281,9 +1283,15 @@ final class StudioWorkspaceModel {
         if vCount > 0 {
             if vCount == 1 {
                 let hasAudTrack = signals.videoHasAudioTrack
-                // Signal-driven prioritization (4K, large size, silent screen recording vs spoken video)
+                // Signal-driven prioritization (4K, 60fps+, HDR, large size, silent screen recording vs spoken video)
                 if signals.isHighRes4KVideo {
                     add("v1-4k-opt", String(localized: "Optimize 4K video to crisp 1080p MP4"), String(localized: "\"Resize video to 1080p with MyConverter\""), .conversion, priority: 99)
+                }
+                if signals.isHighFrameRateVideo {
+                    add("v1-hfr-slowmo", String(localized: "Slow down this video to smooth 0.5× slow-motion"), String(localized: "\"Slow down video in Studio\""), .creative, priority: 97)
+                }
+                if signals.isHDRVideo {
+                    add("v1-hdr-mp4", String(localized: "Convert video to compatible MP4"), String(localized: "\"Convert video to MP4 with MyConverter\""), .conversion, priority: 96)
                 }
                 if signals.hasLargeVideo {
                     add("v1-compress", String(localized: "Compress under 10 MB for easy sharing"), String(localized: "\"Compress video under 10 MB with MyConverter\""), .conversion, priority: 98)
@@ -1410,7 +1418,7 @@ final class StudioWorkspaceModel {
                 if signals.hasLowResImage {
                     add("i1-upscale", String(localized: "Upscale 2× and denoise for sharper detail"), String(localized: "\"Upscale and denoise image in Studio\""), .conversion, priority: 97)
                 } else {
-                    add("i1-webp", String(localized: "Convert and optimize image to lightweight WebP"), String(localized: "\"Convert images to WebP with MyConverter\""), .conversion, priority: 88)
+                    add("i1-webp", String(localized: "Convert and optimize image to lightweight WebP"), String(localized: "\"Convert images to WebP with MyConverter\""), .conversion, priority: signals.isUltraHighResImage ? 96 : 88)
                     add("i1-upscale", String(localized: "Upscale 2× and denoise for sharper detail"), String(localized: "\"Upscale and denoise image in Studio\""), .conversion, priority: 78)
                 }
                 if signals.isTiltedHorizon {
@@ -1496,6 +1504,9 @@ final class StudioWorkspaceModel {
                 if signals.hasLockedPDF {
                     add("p1-unlock", String(localized: "Unlock this password-protected PDF"), String(localized: "\"Unlock PDF in Studio\""), .privacy, priority: 99)
                 }
+                if signals.hasSensitivePIIInDocument {
+                    add("p1-pii-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: 98)
+                }
                 if signals.hasScannedPDF {
                     add("p1-searchable", String(localized: "Make this scanned PDF text-searchable with Vision OCR"), String(localized: "\"Make scanned PDF searchable with Studio\""), .intelligence, priority: 99)
                     add("p1-scan-sum", String(localized: "OCR this scanned PDF and summarize key points"), String(localized: "\"OCR and summarize PDF in Studio\""), .workflow, priority: 94)
@@ -1572,7 +1583,7 @@ final class StudioWorkspaceModel {
             add("txt-translate", targetDocTranslate, String(localized: "\"Translate this file in Studio\""), .conversion, priority: 91)
             add("txt-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .creative, priority: 88)
             add("txt-slides", String(localized: "Turn this document into a 5-slide presentation deck"), String(localized: "\"Create slide deck with Studio\""), .workflow, priority: 84)
-            add("txt-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: 85)
+            add("txt-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: signals.hasSensitivePIIInDocument ? 98 : 85)
             add("txt-voiceover", String(localized: "Synthesize spoken voiceover audio (.m4a) from this text"), String(localized: "\"Generate voiceover audio in Studio\""), .privacy, priority: 74)
             return selectDiverseSuggestions(from: pool)
         }
@@ -1869,6 +1880,15 @@ final class StudioWorkspaceModel {
         if s.isHighRes4KVideo && (id.contains("4k") || id.contains("compress") || id.contains("1080")) {
             boost += 5
         }
+        if s.isHighFrameRateVideo && (id.contains("slow") || id.contains("speed")) {
+            boost += 6
+        }
+        if s.isHDRVideo && (id.contains("mp4") || id.contains("compress")) {
+            boost += 4
+        }
+        if s.isUltraHighResImage && (id.contains("webp") || id.contains("resize") || id.contains("avif")) {
+            boost += 5
+        }
         if s.hasLargeVideo && id.contains("compress") {
             boost += 4
         }
@@ -1881,6 +1901,9 @@ final class StudioWorkspaceModel {
         if s.hasLockedPDF && (id.contains("lock") || id.contains("unlock")) {
             boost += 6
         }
+        if s.hasSensitivePIIInDocument && (id.contains("redact") || id.contains("privacy")) {
+            boost += 7
+        }
         if s.maxPDFPages >= 4 && (id.contains("slides") || id.contains("handout") || id.contains("flashcards")) {
             boost += 4
         }
@@ -1890,7 +1913,7 @@ final class StudioWorkspaceModel {
         if s.subtitleCueCount > 0 && (id.contains("sub") || id.contains("sync")) {
             boost += 5
         }
-        let affinity = Self.savedCategoryAffinity()[category.rawValue] ?? 0
+        let affinity = StudioWorkspaceModel.savedCategoryAffinity()[category.rawValue] ?? 0
         if affinity >= 3 {
             boost += min(3, affinity / 3)
         }
@@ -2490,10 +2513,51 @@ final class StudioWorkspaceModel {
         return hasChainCue ? results : Array(results.prefix(2))
     }
 
-    private func matchingSuggestions(for rawQuery: String) -> [StudioSuggestionItem] {
-        let normalizedQuery = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !normalizedQuery.isEmpty else { return [] }
+    /// Converts accidental QWERTY <-> Korean Dubeolsik keyboard layout mistypes (e.g. "qorhswp" -> "배경제", "ㅔㅇㄹ" -> "pdf")
+    /// so bilingual users get instant, accurate suggestions even when they forget to switch input source.
+    private static func layoutCorrectedQueryIfNeeded(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { return nil }
+        let isPureASCII = trimmed.unicodeScalars.allSatisfy { $0.value < 128 }
+        if isPureASCII {
+            let lower = trimmed.lowercased()
+            // Skip known short English/format tokens so valid English queries are untouched
+            let commonEnglishPrefixes = ["pdf", "mp3", "mp4", "m4a", "m4r", "mov", "mkv", "gif", "png", "jpg", "jpeg", "webp", "avif", "heic", "wav", "flac", "srt", "vtt", "csv", "json", "zip", "ocr", "qr", "exif", "gps", "4k", "1080", "720", "9:16", "16:9", "1:1", "4:5", "bg", "wm", "hq", "ig", "yt", "sub", "bw", "pip"]
+            if commonEnglishPrefixes.contains(where: { lower == $0 || lower.hasPrefix($0 + " ") }) {
+                return nil
+            }
+            let converted = StudioKeyboardLayoutConverter.asciiToHangul(trimmed)
+            let hasComposedHangul = converted.unicodeScalars.contains { $0.value >= 0xAC00 && $0.value <= 0xD7A3 }
+            return hasComposedHangul ? converted : nil
+        } else {
+            let hasHangul = trimmed.unicodeScalars.contains { ($0.value >= 0x3131 && $0.value <= 0x3163) || ($0.value >= 0xAC00 && $0.value <= 0xD7A3) }
+            guard hasHangul else { return nil }
+            // Only convert Hangul -> ASCII when it contains standalone compatibility jamo (e.g. "ㅔㅇㄹ", "ㅡㅔ4", "ㅎㅑㄹ")
+            let hasLooseJamo = trimmed.unicodeScalars.contains { $0.value >= 0x3131 && $0.value <= 0x3163 }
+            guard hasLooseJamo else { return nil }
+            let converted = StudioKeyboardLayoutConverter.hangulToASCII(trimmed)
+            return converted.isEmpty ? nil : converted
+        }
+    }
 
+    private func matchingSuggestions(for rawQuery: String) -> [StudioSuggestionItem] {
+        let baseQuery = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !baseQuery.isEmpty else { return [] }
+        let results = matchingSuggestionsCore(for: baseQuery)
+        if !results.isEmpty {
+            return results
+        }
+        // Automatic Korean <-> English keyboard layout fallback (e.g. "dkqcnr" -> "압축", "ㅔㅇㄹ" -> "pdf")
+        if let corrected = Self.layoutCorrectedQueryIfNeeded(rawQuery) {
+            let correctedLower = corrected.lowercased()
+            if correctedLower != baseQuery {
+                return matchingSuggestionsCore(for: correctedLower)
+            }
+        }
+        return []
+    }
+
+    private func matchingSuggestionsCore(for normalizedQuery: String) -> [StudioSuggestionItem] {
         let separators = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
         let rawTokens = normalizedQuery
             .components(separatedBy: separators)
@@ -4657,9 +4721,20 @@ final class StudioWorkspaceModel {
     /// Action-aware & format-aware natural-language follow-up prompts shown after a task completes
     /// so users can chain Apple Intelligence reasoning or next edits with a single tap.
     func contextualFollowUpPrompts(for result: StudioExecutionResult) -> [String] {
-        if !aiFollowUpPrompts.isEmpty {
-            return aiFollowUpPrompts
+        let executedLower = (result.sourcePrompt ?? lastExecutedPrompt ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        func dedupAgainstExecuted(_ list: [String]) -> [String] {
+            guard !executedLower.isEmpty else { return list }
+            return list.filter { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != executedLower }
         }
+        if !aiFollowUpPrompts.isEmpty {
+            return dedupAgainstExecuted(aiFollowUpPrompts)
+        }
+        return dedupAgainstExecuted(fallbackFollowUpPrompts(for: result))
+    }
+
+    private func fallbackFollowUpPrompts(for result: StudioExecutionResult) -> [String] {
         let actionLower = result.actionLabel.lowercased()
         if let text = result.textOutput, !text.isEmpty, result.outputFiles.isEmpty {
             if actionLower.contains("exif") {
@@ -9304,5 +9379,180 @@ enum StudioNaturalLanguageRouter {
             }
         }
         return nil
+    }
+}
+
+// MARK: - Bilingual Dubeolsik <-> QWERTY Keyboard Layout Converter
+
+/// Lightweight on-device converter for Korean Dubeolsik <-> English QWERTY input-source mistypes
+/// (e.g. "dkqcnr" -> "압축", "qorhswp" -> "배경제", "wkakr" -> "자막", "ㅔㅇㄹ" -> "pdf", "ㅡㅔ4" -> "mp4").
+private nonisolated enum StudioKeyboardLayoutConverter {
+    private static let asciiToJamo: [Character: Character] = [
+        "r": "ㄱ", "R": "ㄲ", "s": "ㄴ", "e": "ㄷ", "E": "ㄸ", "f": "ㄹ", "a": "ㅁ",
+        "q": "ㅂ", "Q": "ㅃ", "t": "ㅅ", "T": "ㅆ", "d": "ㅇ", "w": "ㅈ", "W": "ㅉ",
+        "c": "ㅊ", "z": "ㅋ", "x": "ㅌ", "v": "ㅍ", "g": "ㅎ",
+        "k": "ㅏ", "o": "ㅐ", "i": "ㅑ", "O": "ㅒ", "j": "ㅓ", "p": "ㅔ", "u": "ㅕ",
+        "P": "ㅖ", "h": "ㅗ", "y": "ㅛ", "n": "ㅜ", "b": "ㅠ", "m": "ㅡ", "l": "ㅣ"
+    ]
+
+    private static let choseong: [Character] = [
+        "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ",
+        "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
+    ]
+    private static let jungseong: [Character] = [
+        "ㅏ", "ㅐ", "ㅑ", "ㅒ", "ㅓ", "ㅔ", "ㅕ", "ㅖ", "ㅗ", "ㅘ",
+        "ㅙ", "ㅚ", "ㅛ", "ㅜ", "ㅝ", "ㅞ", "ㅟ", "ㅠ", "ㅡ", "ㅢ", "ㅣ"
+    ]
+    private static let jongseong: [Character] = [
+        "\0", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ",
+        "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ",
+        "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
+    ]
+
+    private static let compoundVowel: [String: Character] = [
+        "ㅗㅏ": "ㅘ", "ㅗㅐ": "ㅙ", "ㅗㅣ": "ㅚ",
+        "ㅜㅓ": "ㅝ", "ㅜㅔ": "ㅞ", "ㅜㅣ": "ㅟ",
+        "ㅡㅣ": "ㅢ"
+    ]
+    private static let compoundJong: [String: Character] = [
+        "ㄱㅅ": "ㄳ", "ㄴㅈ": "ㄵ", "ㄴㅎ": "ㄶ",
+        "ㄹㄱ": "ㄺ", "ㄹㅁ": "ㄻ", "ㄹㅂ": "ㄼ", "ㄹㅅ": "ㄽ", "ㄹㅌ": "ㄾ", "ㄹㅍ": "ㄿ", "ㄹㅎ": "ㅀ",
+        "ㅂㅅ": "ㅄ"
+    ]
+    private static let splitCompoundJong: [Character: (Character, Character)] = [
+        "ㄳ": ("ㄱ", "ㅅ"), "ㄵ": ("ㄴ", "ㅈ"), "ㄶ": ("ㄴ", "ㅎ"),
+        "ㄺ": ("ㄹ", "ㄱ"), "ㄻ": ("ㄹ", "ㅁ"), "ㄼ": ("ㄹ", "ㅂ"), "ㄽ": ("ㄹ", "ㅅ"),
+        "ㄾ": ("ㄹ", "ㅌ"), "ㄿ": ("ㄹ", "ㅍ"), "ㅀ": ("ㄹ", "ㅎ"), "ㅄ": ("ㅂ", "ㅅ")
+    ]
+
+    private static let jamoToASCII: [Character: String] = [
+        "ㄱ": "r", "ㄲ": "R", "ㄳ": "rt", "ㄴ": "s", "ㄵ": "sw", "ㄶ": "sg",
+        "ㄷ": "e", "ㄸ": "E", "ㄹ": "f", "ㄺ": "fr", "ㄻ": "fa", "ㄼ": "fq",
+        "ㄽ": "ft", "ㄾ": "fx", "ㄿ": "fv", "ㅀ": "fg", "ㅁ": "a", "ㅂ": "q",
+        "ㅃ": "Q", "ㅄ": "qt", "ㅅ": "t", "ㅆ": "T", "ㅇ": "d", "ㅈ": "w",
+        "ㅉ": "W", "ㅊ": "c", "ㅋ": "z", "ㅌ": "x", "ㅍ": "v", "ㅎ": "g",
+        "ㅏ": "k", "ㅐ": "o", "ㅑ": "i", "ㅒ": "O", "ㅓ": "j", "ㅔ": "p",
+        "ㅕ": "u", "ㅖ": "P", "ㅗ": "h", "ㅘ": "hk", "ㅙ": "ho", "ㅚ": "hl",
+        "ㅛ": "y", "ㅜ": "n", "ㅝ": "nj", "ㅞ": "np", "ㅟ": "nl", "ㅠ": "b",
+        "ㅡ": "m", "ㅢ": "ml", "ㅣ": "l"
+    ]
+
+    static func asciiToHangul(_ input: String) -> String {
+        var output = ""
+        var cho: Int? = nil
+        var jung: Int? = nil
+        var jong: Int = 0
+
+        func flush() {
+            if let c = cho, let j = jung {
+                let code = 0xAC00 + (c * 21 + j) * 28 + jong
+                if let scalar = UnicodeScalar(code) {
+                    output.append(Character(scalar))
+                }
+            } else if let c = cho {
+                output.append(choseong[c])
+            } else if let j = jung {
+                output.append(jungseong[j])
+            }
+            cho = nil
+            jung = nil
+            jong = 0
+        }
+
+        for ch in input {
+            let mapped = asciiToJamo[ch] ?? asciiToJamo[Character(ch.lowercased())]
+            guard let jamo = mapped else {
+                flush()
+                output.append(ch)
+                continue
+            }
+
+            if let vIdx = jungseong.firstIndex(of: jamo) {
+                if cho != nil && jung == nil {
+                    jung = vIdx
+                } else if let currentJung = jung, jong == 0 {
+                    let key = "\(jungseong[currentJung])\(jamo)"
+                    if let combined = compoundVowel[key], let combinedIdx = jungseong.firstIndex(of: combined) {
+                        jung = combinedIdx
+                    } else {
+                        flush()
+                        jung = vIdx
+                    }
+                } else if cho != nil && jung != nil && jong > 0 {
+                    let currentJongChar = jongseong[jong]
+                    if let (first, second) = splitCompoundJong[currentJongChar],
+                       let firstJongIdx = jongseong.firstIndex(of: first),
+                       let nextChoIdx = choseong.firstIndex(of: second) {
+                        jong = firstJongIdx
+                        flush()
+                        cho = nextChoIdx
+                        jung = vIdx
+                    } else if let nextChoIdx = choseong.firstIndex(of: currentJongChar) {
+                        jong = 0
+                        flush()
+                        cho = nextChoIdx
+                        jung = vIdx
+                    } else {
+                        flush()
+                        jung = vIdx
+                    }
+                } else {
+                    flush()
+                    jung = vIdx
+                }
+            } else if let cIdx = choseong.firstIndex(of: jamo) {
+                if cho == nil && jung == nil {
+                    cho = cIdx
+                } else if cho != nil && jung == nil {
+                    flush()
+                    cho = cIdx
+                } else if cho != nil && jung != nil && jong == 0 {
+                    if let jIdx = jongseong.firstIndex(of: jamo) {
+                        jong = jIdx
+                    } else {
+                        flush()
+                        cho = cIdx
+                    }
+                } else if cho != nil && jung != nil && jong > 0 {
+                    let key = "\(jongseong[jong])\(jamo)"
+                    if let combined = compoundJong[key], let combinedIdx = jongseong.firstIndex(of: combined) {
+                        jong = combinedIdx
+                    } else {
+                        flush()
+                        cho = cIdx
+                    }
+                } else {
+                    flush()
+                    cho = cIdx
+                }
+            } else {
+                flush()
+                output.append(ch)
+            }
+        }
+        flush()
+        return output
+    }
+
+    static func hangulToASCII(_ input: String) -> String {
+        var result = ""
+        for ch in input {
+            if let ascii = jamoToASCII[ch] {
+                result.append(ascii)
+                continue
+            }
+            if let scalar = ch.unicodeScalars.first, scalar.value >= 0xAC00 && scalar.value <= 0xD7A3 {
+                let base = Int(scalar.value - 0xAC00)
+                let c = base / 588
+                let j = (base % 588) / 28
+                let k = base % 28
+                if let s = jamoToASCII[choseong[c]] { result.append(s) }
+                if let s = jamoToASCII[jungseong[j]] { result.append(s) }
+                if k > 0, let s = jamoToASCII[jongseong[k]] { result.append(s) }
+                continue
+            }
+            result.append(ch)
+        }
+        return result.lowercased()
     }
 }

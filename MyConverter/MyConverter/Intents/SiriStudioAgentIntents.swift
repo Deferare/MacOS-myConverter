@@ -3576,6 +3576,132 @@ extension AnalyzeDocumentSentimentWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension AnalyzeDocumentSentimentWithStudioIntent: LongRunningIntent {}
 
+// MARK: - On-Device Privacy & Metadata Exposure Audit Intent (Vision + ImageIO + NSDataDetector)
+
+struct AuditPrivacyWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Audit Files for Privacy & Metadata Risks in Studio"
+    static let description = IntentDescription(
+        "Scans photos, PDFs, and text documents completely on-device using Apple Vision, ImageIO, and NSDataDetector to detect embedded GPS coordinates, visible faces, camera EXIF, or personal contact info.",
+        categoryName: "Studio",
+        searchKeywords: ["privacy", "audit", "gps", "exif", "faces", "pii", "security", "개인정보", "보안", "위치", "점검", "감사"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Files", description: "One or more photos, PDFs, or text documents to audit.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Audit \(\.$inputFiles) for privacy & metadata risks")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Auditing files on-device for privacy risks…")
+
+        let urls = inputFiles.compactMap(\.fileURL)
+        guard !urls.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one local file")
+        }
+
+        let (report, riskCount) = await StudioAttachmentSignalProber.auditPrivacyExposure(for: urls)
+        progress.completedUnitCount = 100
+
+        let detail = riskCount == 0
+            ? String(localized: "Privacy audit complete: no obvious GPS, face, or personal contact risks found.")
+            : String(localized: "Privacy audit found \(riskCount) potential exposure item(s).")
+        let badges = [
+            riskCount == 0 ? String(localized: "Clean") : String(localized: "\(riskCount) finding(s)"),
+            "\(urls.count) file(s)"
+        ]
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Privacy Audit"),
+                detail: report,
+                badges: badges,
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AuditPrivacyWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AuditPrivacyWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Smart Content Auto-Rename & ZIP Archive Intent (Vision + ImageIO + PDFKit + Compression)
+
+struct SmartOrganizeAndBundleWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Smart Auto-Rename & Bundle Files as ZIP in Studio"
+    static let description = IntentDescription(
+        "Automatically renames files using EXIF capture dates, Vision AI subjects, and PDF titles, then bundles all organized files into a single clean ZIP archive.",
+        categoryName: "Studio",
+        searchKeywords: ["organize", "rename", "zip", "bundle", "archive", "vision", "정리", "자동이름", "압축", "묶기"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Files", description: "Files to smart-rename and archive.")
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Archive Name", description: "Optional ZIP archive filename.", default: "OrganizedBundle")
+    var archiveName: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Smart-rename \(\.$inputFiles) and bundle as ZIP") {
+            \.$archiveName
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Analyzing content and auto-renaming files…")
+
+        let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(inputFiles)
+        progress.completedUnitCount = 65
+        progress.localizedDescription = String(localized: "Creating ZIP archive…")
+
+        let renamedIntents = renamed.map { file in
+            let type = UTType(filenameExtension: file.url.pathExtension) ?? .item
+            return IntentFile(fileURL: file.url, filename: file.filename, type: type)
+        }
+        let zipOut = try await StudioAdvancedEngines.createZIPArchive(
+            renamedIntents,
+            archiveName: archiveName ?? "OrganizedBundle"
+        )
+        let zipIntentFile = IntentFile(fileURL: zipOut.url, filename: zipOut.filename, type: .zip)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Auto-renamed \(renamed.count) file(s) and bundled them into \(zipOut.filename).")
+        let badges = StudioResultSnippetIntent.makeBadges(files: [zipIntentFile], stepCount: 2)
+        return .result(
+            value: zipIntentFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Organized ZIP"),
+                detail: detail,
+                badges: badges,
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension SmartOrganizeAndBundleWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension SmartOrganizeAndBundleWithStudioIntent: LongRunningIntent {}
+
+
 
 
 

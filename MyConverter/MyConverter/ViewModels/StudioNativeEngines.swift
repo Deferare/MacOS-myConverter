@@ -14217,6 +14217,8 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var hasPortraitVideo: Bool = false
     var videoHasAudioTrack: Bool = true
     var isHighRes4KVideo: Bool = false
+    var isHighFrameRateVideo: Bool = false
+    var isHDRVideo: Bool = false
     var maxVideoDurationSeconds: Double = 0
     var minVideoDurationSeconds: Double = 0
     var hasImageWithGPSOrEXIF: Bool = false
@@ -14226,6 +14228,7 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var hasTransparentPNG: Bool = false
     var hasScreenshotLikeImage: Bool = false
     var hasLowResImage: Bool = false
+    var isUltraHighResImage: Bool = false
     var hasFacesInImage: Bool = false
     var hasBarcodeInImage: Bool = false
     var hasDocumentInImage: Bool = false
@@ -14239,6 +14242,7 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var maxPDFPages: Int = 0
     var hasLockedPDF: Bool = false
     var hasScannedPDF: Bool = false
+    var hasSensitivePIIInDocument: Bool = false
     var maxAudioDurationSeconds: Double = 0
     var detectedDocumentLanguage: String? = nil
     var csvRowCount: Int = 0
@@ -14305,8 +14309,13 @@ nonisolated enum StudioAttachmentSignalProber {
                         let firstText = (doc.page(at: 0)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                         if firstText.count < 16 {
                             signals.hasScannedPDF = true
-                        } else if signals.detectedDocumentLanguage == nil {
-                            signals.detectedDocumentLanguage = detectDominantLanguageCode(from: firstText)
+                        } else {
+                            if signals.detectedDocumentLanguage == nil {
+                                signals.detectedDocumentLanguage = detectDominantLanguageCode(from: firstText)
+                            }
+                            if !signals.hasSensitivePIIInDocument && containsSensitivePII(in: firstText) {
+                                signals.hasSensitivePIIInDocument = true
+                            }
                         }
                     }
                 }
@@ -14326,6 +14335,9 @@ nonisolated enum StudioAttachmentSignalProber {
                     if w > 0 && h > 0 {
                         if max(w, h) <= 1080 {
                             signals.hasLowResImage = true
+                        }
+                        if Int64(w) * Int64(h) >= 12_000_000 {
+                            signals.isUltraHighResImage = true
                         }
                         let ratio = Double(w) / Double(h)
                         if ratio >= 0.92 && ratio <= 1.08 {
@@ -14425,25 +14437,34 @@ nonisolated enum StudioAttachmentSignalProber {
                 if bytes >= 12 * 1024 * 1024 {
                     signals.hasLargeVideo = true
                 }
-                let videoMeta: (Double, CGFloat, CGFloat, Bool)? = await SecurityScopedResourceAccess.withAccess(to: url) {
+                let videoMeta: (Double, CGFloat, CGFloat, Bool, Float, Bool)? = await SecurityScopedResourceAccess.withAccess(to: url) {
                     let asset = AVURLAsset(url: url)
                     guard let dur = try? await asset.load(.duration) else { return nil }
                     let sec = CMTimeGetSeconds(dur)
                     var w: CGFloat = 0
                     var h: CGFloat = 0
-                    if let track = try? await asset.loadTracks(withMediaType: .video).first,
-                       let nat = try? await track.load(.naturalSize),
-                       let pref = try? await track.load(.preferredTransform) {
-                        let oriented = nat.applying(pref)
-                        w = abs(oriented.width)
-                        h = abs(oriented.height)
+                    var fps: Float = 0
+                    var isHDR = false
+                    if let track = try? await asset.loadTracks(withMediaType: .video).first {
+                        if let nat = try? await track.load(.naturalSize),
+                           let pref = try? await track.load(.preferredTransform) {
+                            let oriented = nat.applying(pref)
+                            w = abs(oriented.width)
+                            h = abs(oriented.height)
+                        }
+                        fps = (try? await track.load(.nominalFrameRate)) ?? 0
+                        if let chars = try? await track.load(.mediaCharacteristics) {
+                            isHDR = chars.contains(.containsHDRVideo)
+                        }
                     }
                     let hasAud = ((try? await asset.loadTracks(withMediaType: .audio)) ?? []).isEmpty == false
-                    return (sec.isFinite ? sec : 0, w, h, hasAud)
+                    return (sec.isFinite ? sec : 0, w, h, hasAud, fps, isHDR)
                 }
-                if let (sec, w, h, hasAud) = videoMeta {
+                if let (sec, w, h, hasAud, fps, isHDR) = videoMeta {
                     if hasAud { anyVideoHasAudio = true }
                     if max(w, h) >= 3840 { signals.isHighRes4KVideo = true }
+                    if fps >= 55 { signals.isHighFrameRateVideo = true }
+                    if isHDR { signals.isHDRVideo = true }
                     signals.maxVideoDurationSeconds = max(signals.maxVideoDurationSeconds, sec)
                     signals.minVideoDurationSeconds = signals.minVideoDurationSeconds == 0 ? sec : min(signals.minVideoDurationSeconds, sec)
                     if w > h * 1.1 {
@@ -14474,6 +14495,9 @@ nonisolated enum StudioAttachmentSignalProber {
                         let text = StudioAdvancedEngines.decodeTextData(Data(sampleData))
                         if signals.detectedDocumentLanguage == nil {
                             signals.detectedDocumentLanguage = detectDominantLanguageCode(from: text)
+                        }
+                        if !signals.hasSensitivePIIInDocument && containsSensitivePII(in: text) {
+                            signals.hasSensitivePIIInDocument = true
                         }
                         if ext == "csv" || ext == "tsv" {
                             let sep: Character = ext == "tsv" ? "\t" : ","
@@ -14521,9 +14545,13 @@ nonisolated enum StudioAttachmentSignalProber {
             detectedHints.append("camera EXIF metadata present")
         }
         if signals.isHighRes4KVideo { detectedHints.append("4K high-resolution video") }
+        if signals.isHighFrameRateVideo { detectedHints.append("high frame rate (60fps+) video ideal for slow-motion") }
+        if signals.isHDRVideo { detectedHints.append("HDR video") }
+        if signals.isUltraHighResImage { detectedHints.append("ultra-high-resolution (12MP+) photo") }
         if probedAnyVideo && !signals.videoHasAudioTrack { detectedHints.append("silent video with no audio track") }
         if signals.hasScannedPDF { detectedHints.append("scanned PDF needing OCR") }
         if signals.hasLockedPDF { detectedHints.append("password-locked PDF") }
+        if signals.hasSensitivePIIInDocument { detectedHints.append("sensitive personal info (email/phone) detected in document") }
         if let intentHint = signals.detectedFilenameIntent { detectedHints.append("likely file purpose: \(intentHint)") }
         if signals.csvRowCount > 0 && signals.csvColumnCount > 0 { detectedHints.append("CSV table (\(signals.csvColumnCount) columns, \(signals.csvRowCount)+ rows)") }
         if signals.subtitleCueCount > 0 { detectedHints.append("subtitles (\(signals.subtitleCueCount)+ cues)") }
@@ -14536,6 +14564,19 @@ nonisolated enum StudioAttachmentSignalProber {
         return signals
     }
 
+    private static func containsSensitivePII(in text: String) -> Bool {
+        let sample = String(text.prefix(4_000))
+        guard sample.count >= 8 else { return false }
+        let types: NSTextCheckingResult.CheckingType = [.phoneNumber, .link]
+        guard let detector = try? NSDataDetector(types: types.rawValue) else { return false }
+        let range = NSRange(sample.startIndex..<sample.endIndex, in: sample)
+        for match in detector.matches(in: sample, options: [], range: range) {
+            if match.resultType == .phoneNumber { return true }
+            if match.resultType == .link, match.url?.scheme?.lowercased() == "mailto" { return true }
+        }
+        return false
+    }
+
     private static func detectDominantLanguageCode(from text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 20 else { return nil }
@@ -14543,6 +14584,35 @@ nonisolated enum StudioAttachmentSignalProber {
         recognizer.processString(String(trimmed.prefix(800)))
         guard let lang = recognizer.dominantLanguage, lang != .undetermined else { return nil }
         return lang.rawValue
+    }
+
+    /// Runs a fast 100% on-device privacy & metadata exposure audit across photos, PDFs, and text documents
+    /// using Vision, ImageIO, PDFKit, and NSDataDetector.
+    static func auditPrivacyExposure(for urls: [URL]) async -> (report: String, riskCount: Int) {
+        let signals = await probe(urls: urls)
+        var findings: [String] = []
+        if signals.hasActualGPS {
+            findings.append(String(localized: "• GPS Location Coordinates: Embedded in photo EXIF metadata (recommend scrubbing GPS & EXIF)."))
+        } else if signals.hasImageWithGPSOrEXIF {
+            findings.append(String(localized: "• Camera EXIF Metadata: Device model, lens, and capture timestamp present."))
+        }
+        if signals.hasFacesInImage {
+            findings.append(String(localized: "• Human Faces Detected: Vision identified visible face(s) (recommend Privacy Shield mosaic)."))
+        }
+        if signals.hasSensitivePIIInDocument {
+            findings.append(String(localized: "• Personal Contact Info: Emails or phone numbers detected in document text (recommend Redact Personal Info)."))
+        }
+        if signals.hasTextInImage {
+            findings.append(String(localized: "• Readable Text in Image: Visible text may include names, addresses, or license plates."))
+        }
+        if signals.hasLockedPDF {
+            findings.append(String(localized: "• Encrypted PDF: Password protection is active."))
+        }
+        if findings.isEmpty {
+            return (String(localized: "No obvious GPS coordinates, visible faces, or personal contact details were detected in the attached file(s)."), 0)
+        }
+        let header = String(localized: "On-Device Privacy Audit (\(findings.count) finding(s)):")
+        return (header + "\n" + findings.joined(separator: "\n"), findings.count)
     }
 }
 

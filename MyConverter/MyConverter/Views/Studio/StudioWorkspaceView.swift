@@ -1249,6 +1249,36 @@ struct StudioWorkspaceView: View {
                         .opacity(0.65)
                 }
             }
+
+            if !model.isFilteringSuggestionsWhileTyping && model.latestResult == nil && model.displayedSuggestions.count >= 3 {
+                HStack {
+                    Spacer(minLength: 4)
+                    Button {
+                        #if os(iOS)
+                        hapticRunCount += 1
+                        #endif
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.84)) {
+                            model.cycleSuggestions()
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.trianglehead.2.clockwise")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text("More ideas")
+                                .font(.caption2.weight(.medium))
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .frame(height: 24)
+                        .glassEffect(.regular.interactive(), in: Capsule())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help("Show different suggestions")
+                    .accessibilityLabel(Text("Show different suggestions"))
+                }
+                .padding(.top, 4)
+                .padding(.horizontal, 8)
+            }
         }
         .padding(.horizontal, isCompact ? 4 : 8)
         .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84), value: model.displayedSuggestions)
@@ -1898,6 +1928,28 @@ struct StudioWorkspaceView: View {
                                                     }
                                                 } label: {
                                                     Label(quickBatchAction.title, systemImage: quickBatchAction.symbol)
+                                                }
+                                            }
+                                            if allOutputsAreImages && result.outputFiles.count >= 2 {
+                                                Button {
+                                                    let urls = result.outputFiles.map(\.url)
+                                                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                        model.useOutputAsInput(urls)
+                                                        model.runFollowUpPrompt(String(localized: "Make a photo collage from these images"))
+                                                    }
+                                                } label: {
+                                                    Label("Create Collage", systemImage: "rectangle.grid.2x2")
+                                                }
+                                            }
+                                            if result.outputFiles.count == 2 && result.outputFiles.allSatisfy({ ["mp4", "mov", "m4v", "mkv", "webm"].contains($0.fileExtension.lowercased()) }) {
+                                                Button {
+                                                    let urls = result.outputFiles.map(\.url)
+                                                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                        model.useOutputAsInput(urls)
+                                                        model.runFollowUpPrompt(String(localized: "Create a side-by-side split-screen comparison video"))
+                                                    }
+                                                } label: {
+                                                    Label("Split-Screen Compare", systemImage: "rectangle.split.2x1")
                                                 }
                                             }
                                             Button {
@@ -2762,6 +2814,7 @@ private struct StudioTransparencyCheckerboard: View {
 @Observable
 private final class StudioInlineAudioPlayerController: NSObject, AVAudioPlayerDelegate {
     var isPlaying = false
+    var isLooping = false
     var currentTime: Double = 0
     var duration: Double = 0
     var playbackRate: Float = 1.0
@@ -2789,12 +2842,14 @@ private final class StudioInlineAudioPlayerController: NSObject, AVAudioPlayerDe
         stop()
         loadedURL = url
         playbackRate = 1.0
+        isLooping = url.pathExtension.lowercased() == "m4r"
         waveformBars = Self.placeholderBars
         do {
             let newPlayer = try AVAudioPlayer(contentsOf: url)
             newPlayer.delegate = self
             newPlayer.enableRate = true
             newPlayer.rate = playbackRate
+            newPlayer.numberOfLoops = isLooping ? -1 : 0
             newPlayer.prepareToPlay()
             player = newPlayer
             duration = max(newPlayer.duration, 0)
@@ -2845,6 +2900,11 @@ private final class StudioInlineAudioPlayerController: NSObject, AVAudioPlayerDe
                 startProgressLoop()
             }
         }
+    }
+
+    func toggleLoop() {
+        isLooping.toggle()
+        player?.numberOfLoops = isLooping ? -1 : 0
     }
 
     func cyclePlaybackRate() {
@@ -3355,6 +3415,7 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var pdfRenderedPage: CGImage?
     @State private var pdfHasSelectableText = false
     @State private var isTextFileExpanded = false
+    @State private var prefersRenderedMarkdown = true
     @State private var isZIPContentsExpanded = false
     @State private var structuredPreview = StudioStructuredFilePreview()
     @State private var isPreviewHovered = false
@@ -3667,63 +3728,68 @@ private struct StudioSingleOutputHeroCard: View {
                 }()
                 Text(badgeText)
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3.5)
-                    .background(.black.opacity(0.55), in: Capsule())
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .glassEffect(.regular, in: Capsule())
                     .padding(10)
             }
         }
         .overlay(alignment: .topTrailing) {
-            HStack(spacing: 6) {
-                if !isComparingBeforeAfter && imageHasAlpha && hasAlphaPotential {
-                    Button {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
-                            alphaBackdropMode = (alphaBackdropMode + 1) % 3
-                        }
-                    } label: {
-                        Image(systemName: alphaBackdropMode == 0 ? "checkerboard.rectangle" : (alphaBackdropMode == 1 ? "sun.max.fill" : "moon.fill"))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 26, height: 26)
-                            .background(.black.opacity(isPreviewHovered ? 0.64 : 0.44), in: Circle())
-                    }
-                    .buttonStyle(TactileGlassButtonStyle())
-                    .help("Toggle preview backdrop (Checkerboard / Light / Dark)")
-                }
-                if canCompare {
-                    Button {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
-                            isComparingBeforeAfter.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "slider.horizontal.below.rectangle")
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    if !isComparingBeforeAfter && imageHasAlpha && hasAlphaPotential {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                                alphaBackdropMode = (alphaBackdropMode + 1) % 3
+                            }
+                        } label: {
+                            Image(systemName: alphaBackdropMode == 0 ? "checkerboard.rectangle" : (alphaBackdropMode == 1 ? "sun.max.fill" : "moon.fill"))
                                 .font(.system(size: 10, weight: .semibold))
-                            Text(isComparingBeforeAfter ? "Done" : "Compare")
-                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 28, height: 28)
+                                .glassEffect(.regular.interactive(), in: Circle())
                         }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 9)
-                        .frame(height: 26)
-                        .background(
-                            (isComparingBeforeAfter ? category.accentColor : Color.black.opacity(isPreviewHovered ? 0.64 : 0.46)),
-                            in: Capsule()
-                        )
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Toggle preview backdrop (Checkerboard / Light / Dark)")
                     }
-                    .buttonStyle(TactileGlassButtonStyle())
-                    .help("Compare before and after")
-                }
+                    if canCompare {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
+                                isComparingBeforeAfter.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "slider.horizontal.below.rectangle")
+                                    .font(.system(size: 10, weight: .semibold))
+                                Text(isComparingBeforeAfter ? "Done" : "Compare")
+                                    .font(.system(size: 10, weight: .semibold))
+                            }
+                            .foregroundStyle(isComparingBeforeAfter ? Color.white : Color.primary)
+                            .padding(.horizontal, 10)
+                            .frame(height: 28)
+                            .background {
+                                if isComparingBeforeAfter {
+                                    Capsule().fill(category.accentColor)
+                                }
+                            }
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Compare before and after")
+                    }
 
-                Button(action: onPreview) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(.black.opacity(isPreviewHovered ? 0.64 : 0.42), in: Circle())
+                    Button(action: onPreview) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 28, height: 28)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help("Quick Look preview")
                 }
-                .buttonStyle(TactileGlassButtonStyle())
-                .help("Quick Look preview")
             }
             .padding(10)
         }
@@ -3751,79 +3817,85 @@ private struct StudioSingleOutputHeroCard: View {
                 VideoPlayer(player: player)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .topTrailing) {
-                        HStack(spacing: 6) {
-                            Button {
-                                captureCurrentVideoFrame(from: player)
-                            } label: {
-                                Image(systemName: capturedFrameFeedback ? "checkmark" : "camera")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .contentTransition(.symbolEffect(.replace))
-                                    .frame(width: 26, height: 26)
-                                    .background(
-                                        capturedFrameFeedback ? Color.green : Color.black.opacity(0.55),
-                                        in: Circle()
-                                    )
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
-                            .help("Copy current frame as image")
-
-                            Button {
-                                cycleInlineVideoRate()
-                            } label: {
-                                Text(inlineVideoRateLabel)
-                                    .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 8)
-                                    .frame(height: 26)
-                                    .background(
-                                        inlineVideoRate == 1.0 ? Color.black.opacity(0.55) : category.accentColor,
-                                        in: Capsule()
-                                    )
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
-                            .help("Change playback speed")
-
-                            Button {
-                                isInlineVideoMuted.toggle()
-                                player.isMuted = isInlineVideoMuted
-                            } label: {
-                                Image(systemName: isInlineVideoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .contentTransition(.symbolEffect(.replace))
-                                    .frame(width: 26, height: 26)
-                                    .background(.black.opacity(0.55), in: Circle())
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
-                            .help(isInlineVideoMuted ? "Unmute video" : "Mute video")
-
-                            Button {
-                                stopInlineVideo()
-                                onPreview()
-                            } label: {
-                                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 26, height: 26)
-                                    .background(.black.opacity(0.55), in: Circle())
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
-                            .help("Quick Look preview")
-
-                            Button {
-                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
-                                    stopInlineVideo()
+                        GlassEffectContainer(spacing: 6) {
+                            HStack(spacing: 6) {
+                                Button {
+                                    captureCurrentVideoFrame(from: player)
+                                } label: {
+                                    Image(systemName: capturedFrameFeedback ? "checkmark" : "camera")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(capturedFrameFeedback ? Color.white : Color.primary)
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .frame(width: 28, height: 28)
+                                        .background {
+                                            if capturedFrameFeedback {
+                                                Circle().fill(Color.green)
+                                            }
+                                        }
+                                        .glassEffect(.regular.interactive(), in: Circle())
                                 }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 26, height: 26)
-                                    .background(.black.opacity(0.55), in: Circle())
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help("Copy current frame as image")
+
+                                Button {
+                                    cycleInlineVideoRate()
+                                } label: {
+                                    Text(inlineVideoRateLabel)
+                                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                                        .foregroundStyle(inlineVideoRate == 1.0 ? Color.primary : Color.white)
+                                        .padding(.horizontal, 9)
+                                        .frame(height: 28)
+                                        .background {
+                                            if inlineVideoRate != 1.0 {
+                                                Capsule().fill(category.accentColor)
+                                            }
+                                        }
+                                        .glassEffect(.regular.interactive(), in: Capsule())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help("Change playback speed")
+
+                                Button {
+                                    isInlineVideoMuted.toggle()
+                                    player.isMuted = isInlineVideoMuted
+                                } label: {
+                                    Image(systemName: isInlineVideoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(isInlineVideoMuted ? category.accentColor : Color.primary)
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .frame(width: 28, height: 28)
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help(isInlineVideoMuted ? "Unmute video" : "Mute video")
+
+                                Button {
+                                    stopInlineVideo()
+                                    onPreview()
+                                } label: {
+                                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(.primary)
+                                        .frame(width: 28, height: 28)
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help("Quick Look preview")
+
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                                        stopInlineVideo()
+                                    }
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.primary)
+                                        .frame(width: 28, height: 28)
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help("Close inline player")
                             }
-                            .buttonStyle(TactileGlassButtonStyle())
-                            .help("Close inline player")
                         }
                         .padding(10)
                     }
@@ -3851,22 +3923,14 @@ private struct StudioSingleOutputHeroCard: View {
                             endPoint: .bottom
                         )
 
-                        ZStack {
-                            Circle()
-                                .fill(.ultraThinMaterial)
-                                .frame(width: 52, height: 52)
-                                .overlay {
-                                    Circle()
-                                        .strokeBorder(.white.opacity(0.45), lineWidth: 1)
-                                }
-                                .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
-
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 19, weight: .bold))
-                                .foregroundStyle(.white)
-                                .offset(x: 1.5)
-                        }
-                        .scaleEffect(isPreviewHovered ? 1.07 : 1.0)
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(.white)
+                            .offset(x: 1.5)
+                            .frame(width: 54, height: 54)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                            .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
+                            .scaleEffect(isPreviewHovered ? 1.07 : 1.0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -3985,6 +4049,18 @@ private struct StudioSingleOutputHeroCard: View {
                     .accessibilityLabel(Text("Skip forward 5 seconds"))
 
                     Button {
+                        audioController.toggleLoop()
+                    } label: {
+                        Image(systemName: "repeat")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(audioController.isLooping ? category.accentColor : .secondary)
+                            .frame(width: 22, height: 20)
+                    }
+                    .buttonStyle(.plain)
+                    .help(audioController.isLooping ? "Disable loop" : "Loop audio")
+                    .accessibilityLabel(Text(audioController.isLooping ? "Disable loop" : "Loop audio"))
+
+                    Button {
                         audioController.cyclePlaybackRate()
                     } label: {
                         Text(audioController.playbackRateLabel)
@@ -3992,10 +4068,7 @@ private struct StudioSingleOutputHeroCard: View {
                             .foregroundStyle(audioController.playbackRate == 1.0 ? Color.secondary : category.accentColor)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(
-                                Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06),
-                                in: Capsule()
-                            )
+                            .glassEffect(.regular.interactive(), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .help("Change playback speed")
@@ -4193,10 +4266,7 @@ private struct StudioSingleOutputHeroCard: View {
                         .disabled(pdfPageIndex + 1 >= totalPages)
                     }
                     .padding(.horizontal, 4)
-                    .background(
-                        Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05),
-                        in: Capsule()
-                    )
+                    .glassEffect(.regular.interactive(), in: Capsule())
                 }
             }
         }
@@ -4331,6 +4401,7 @@ private struct StudioSingleOutputHeroCard: View {
     // MARK: Inline Text / Code / SRT / CSV / JSON Preview
 
     private var textDataHeroStage: some View {
+        let isMarkdownDoc = ["md", "markdown"].contains(file.fileExtension.lowercased())
         let canExpandText = (structuredPreview.fullTextPreview?.count ?? 0) > 220
             && (structuredPreview.tableHeaders.isEmpty || structuredPreview.tableRows.isEmpty)
 
@@ -4354,6 +4425,22 @@ private struct StudioSingleOutputHeroCard: View {
                 }
 
                 Spacer(minLength: 4)
+
+                if isMarkdownDoc && isTextFileExpanded {
+                    Button {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                            prefersRenderedMarkdown.toggle()
+                        }
+                    } label: {
+                        Text(prefersRenderedMarkdown ? "Raw" : "Rendered")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
 
                 if canExpandText {
                     Button {
@@ -4421,13 +4508,25 @@ private struct StudioSingleOutputHeroCard: View {
                 .buttonStyle(.plain)
             } else if isTextFileExpanded, let fullText = structuredPreview.fullTextPreview {
                 ScrollView {
-                    Text(fullText)
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.primary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Group {
+                        if isMarkdownDoc && prefersRenderedMarkdown,
+                           let md = try? AttributedString(
+                               markdown: fullText,
+                               options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+                           ) {
+                            Text(md)
+                                .font(.callout)
+                                .lineSpacing(3)
+                        } else {
+                            Text(fullText)
+                                .font(.system(.caption, design: .monospaced))
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxHeight: 220)
+                .frame(maxHeight: 240)
             } else if let snippet = structuredPreview.snippet {
                 Button(action: onPreview) {
                     Text(snippet)
@@ -4536,10 +4635,12 @@ private struct StudioSingleOutputHeroCard: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(structuredPreview.zipEntries.prefix(10).enumerated()), id: \.offset) { _, entry in
+                        let entryCat = StudioOutputFileCategory.classify(url: URL(filePath: entry.name))
                         HStack(spacing: 8) {
-                            Image(systemName: "doc")
+                            Image(systemName: entryCat.symbolName)
                                 .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(entryCat.accentColor.opacity(0.85))
+                                .frame(width: 14)
                             Text(entry.name)
                                 .font(.caption)
                                 .foregroundStyle(.primary)
@@ -4678,27 +4779,37 @@ private struct StudioSingleOutputHeroCard: View {
                         }
 
                     case .video:
-                        Button {
-                            if isPlayingVideoInline {
-                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
-                                    stopInlineVideo()
+                        if isPlayingVideoInline, let player = inlineVideoPlayer {
+                            Button {
+                                captureCurrentVideoFrame(from: player)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: capturedFrameFeedback ? "checkmark" : "camera")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(capturedFrameFeedback ? Color.green : Color.primary)
+                                        .contentTransition(.symbolEffect(.replace))
+                                    Text(capturedFrameFeedback ? "Copied" : "Grab Frame")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(capturedFrameFeedback ? Color.green : Color.primary)
                                 }
-                            } else {
-                                startInlineVideo()
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
                             }
-                        } label: {
-                            Label(
-                                isPlayingVideoInline ? "Stop" : "Play",
-                                systemImage: isPlayingVideoInline ? "stop.fill" : "play.fill"
-                            )
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 12)
-                            .frame(height: 32)
-                            .glassEffect(.regular.interactive(), in: Capsule())
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help("Copy current frame as image")
+                        } else {
+                            Button(action: startInlineVideo) {
+                                Label("Play", systemImage: "play.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 32)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help("Play video inline")
                         }
-                        .buttonStyle(TactileGlassButtonStyle())
-                        .help(isPlayingVideoInline ? "Stop inline playback" : "Play video inline")
 
                     case .pdf:
                         if pdfHasSelectableText {
@@ -4725,8 +4836,10 @@ private struct StudioSingleOutputHeroCard: View {
                             .buttonStyle(TactileGlassButtonStyle())
                             .help("Copy all text from PDF")
                         } else {
-                            Button(action: printPDFFile) {
-                                Label("Print", systemImage: "printer")
+                            Button {
+                                onRunFollowUp(String(localized: "Make this scanned PDF text-searchable with Vision OCR"))
+                            } label: {
+                                Label("OCR", systemImage: "text.viewfinder")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(.primary)
                                     .padding(.horizontal, 12)
@@ -4734,7 +4847,7 @@ private struct StudioSingleOutputHeroCard: View {
                                     .glassEffect(.regular.interactive(), in: Capsule())
                             }
                             .buttonStyle(TactileGlassButtonStyle())
-                            .help("Print PDF")
+                            .help("Make scanned PDF searchable with Vision OCR")
                         }
 
                     case .archive:
@@ -4805,6 +4918,59 @@ private struct StudioSingleOutputHeroCard: View {
 
             GlassEffectContainer(spacing: 6) {
                 HStack(spacing: 6) {
+                    if category == .pdf {
+                        Button(action: printPDFFile) {
+                            Image(systemName: "printer")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Print PDF")
+                        .accessibilityLabel(Text("Print PDF"))
+                    }
+
+                    if category == .video && !isCompact {
+                        Button {
+                            onRunFollowUp(String(localized: "Extract MP3 audio from the video"))
+                        } label: {
+                            Image(systemName: "waveform")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Extract Audio (MP3)")
+                        .accessibilityLabel(Text("Extract Audio (MP3)"))
+                    }
+
+                    if category == .calendar || category == .contact || category == .webpage {
+                        Button {
+                            if category == .webpage {
+                                onCopyFileText()
+                            } else {
+                                let parts = [structuredPreview.title, structuredPreview.subtitle, structuredPreview.detail]
+                                    .compactMap { $0 }
+                                    .filter { !$0.isEmpty }
+                                if !parts.isEmpty {
+                                    onCopyRawText(parts.joined(separator: "\n"))
+                                }
+                            }
+                        } label: {
+                            Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(category == .webpage ? "Copy HTML" : "Copy details")
+                        .accessibilityLabel(Text(category == .webpage ? "Copy HTML" : "Copy details"))
+                    }
+
                     if category == .textData && isReadableTextDoc,
                        let readableText = structuredPreview.fullTextPreview, !readableText.isEmpty {
                         Button {
