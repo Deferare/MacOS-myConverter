@@ -17,10 +17,13 @@ struct StudioChameleonAuraOverlay: View {
     let primaryTint: Color
     let secondaryTint: Color
     let cornerRadius: CGFloat
+    var shimmerTrigger: UUID? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shimmerPhase: CGFloat = -0.35
+    @State private var shimmerOpacity: Double = 0
 
     var body: some View {
         if !reduceTransparency {
@@ -48,14 +51,31 @@ struct StudioChameleonAuraOverlay: View {
                     endRadius: 280
                 )
 
+                // One-shot prismatic Liquid Glass reveal sheen when a new result materializes
+                if !reduceMotion && shimmerOpacity > 0.005 {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: max(0, shimmerPhase - 0.18)),
+                            .init(color: primaryTint.opacity(isDark ? 0.16 : 0.10), location: max(0, min(1, shimmerPhase - 0.06))),
+                            .init(color: Color.white.opacity(isDark ? 0.20 : 0.42), location: max(0, min(1, shimmerPhase))),
+                            .init(color: secondaryTint.opacity(isDark ? 0.14 : 0.08), location: max(0, min(1, shimmerPhase + 0.06))),
+                            .init(color: .clear, location: min(1, shimmerPhase + 0.18))
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .opacity(shimmerOpacity)
+                    .blendMode(.plusLighter)
+                }
+
                 // Crisp chromatic top specular rim catching light like real optical glass
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(
                         LinearGradient(
                             colors: [
-                                primaryTint.opacity(isDark ? 0.42 : 0.30),
-                                Color.white.opacity(isDark ? 0.14 : 0.65),
-                                secondaryTint.opacity(isDark ? 0.34 : 0.22)
+                                primaryTint.opacity(isDark ? 0.44 : 0.32),
+                                Color.white.opacity(isDark ? 0.16 : 0.68),
+                                secondaryTint.opacity(isDark ? 0.36 : 0.24)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -67,6 +87,18 @@ struct StudioChameleonAuraOverlay: View {
             .allowsHitTesting(false)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.48), value: primaryTint)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.48), value: secondaryTint)
+            .task(id: shimmerTrigger) {
+                guard !reduceMotion, shimmerTrigger != nil else { return }
+                shimmerPhase = -0.25
+                shimmerOpacity = 1.0
+                withAnimation(.easeOut(duration: 0.85)) {
+                    shimmerPhase = 1.25
+                }
+                try? await Task.sleep(for: .milliseconds(550))
+                withAnimation(.easeOut(duration: 0.35)) {
+                    shimmerOpacity = 0
+                }
+            }
         }
     }
 }

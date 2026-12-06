@@ -300,4 +300,34 @@ extension DetectVideoScenesWithStudioIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension ExtractTableToCSVWithStudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension Create3DSpatialUSDZIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateTwoHostPodcastIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateGeoRouteGPXIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateCodeArchitectureMapIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension VectorizeImageToSVGIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension PublishEBookEPUBIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractCinematicLUTIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ApplyColorLUTIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateBeatVisualizerVideoIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateKanbanActionBoardIntent: ToolIntent {}
 #endif

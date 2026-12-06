@@ -1802,9 +1802,16 @@ struct StudioWorkspaceView: View {
                     }()
 
                     if result.outputFiles.count == 1, let singleFile = result.outputFiles.first {
-                        let singleOriginalImageURL: URL? = (model.attachedURLs.count == 1 && ContentViewModelSupport.isImageInputURL(model.attachedURLs[0]))
-                            ? model.attachedURLs[0]
-                            : nil
+                        let singleOriginalImageURL: URL? = {
+                            if model.attachedURLs.count == 1 && ContentViewModelSupport.isImageInputURL(model.attachedURLs[0]) {
+                                return model.attachedURLs[0]
+                            }
+                            let outCat = StudioOutputFileCategory.classify(url: singleFile.url)
+                            if outCat == .colorLUT || result.actionLabel == String(localized: "3D LUT Color Grade") {
+                                return model.attachedURLs.first(where: { ContentViewModelSupport.isImageInputURL($0) })
+                            }
+                            return nil
+                        }()
                         StudioSingleOutputHeroCard(
                             file: singleFile,
                             originalInputImageURL: singleOriginalImageURL,
@@ -2220,7 +2227,8 @@ struct StudioWorkspaceView: View {
             StudioChameleonAuraOverlay(
                 primaryTint: cardAccent,
                 secondaryTint: cardSecondaryAccent,
-                cornerRadius: cardCornerRadius
+                cornerRadius: cardCornerRadius,
+                shimmerTrigger: result.id
             )
         }
     }
@@ -2786,6 +2794,7 @@ private struct StudioPromptSuggestionRow: View {
         guard !highlightTokens.isEmpty else { return attributed }
 
         for token in highlightTokens {
+            var didMatch = false
             var searchStart = attributed.startIndex
             while searchStart < attributed.endIndex,
                   let range = attributed[searchStart..<attributed.endIndex].range(
@@ -2795,9 +2804,51 @@ private struct StudioPromptSuggestionRow: View {
                 attributed[range].foregroundColor = .primary
                 attributed[range].font = .subheadline.weight(.semibold)
                 searchStart = range.upperBound
+                didMatch = true
+            }
+            // Organic Korean Chosung prefix highlight (e.g. typing "ㅂㄱ" highlights "배경")
+            if !didMatch, Self.isPureHangulChosung(token) {
+                let targetChosung = Self.chosungSequence(of: prompt)
+                if let chRange = targetChosung.range(of: token) {
+                    let startOffset = targetChosung.distance(from: targetChosung.startIndex, to: chRange.lowerBound)
+                    let length = targetChosung.distance(from: chRange.lowerBound, to: chRange.upperBound)
+                    if startOffset + length <= prompt.count {
+                        let sIdx = prompt.index(prompt.startIndex, offsetBy: startOffset)
+                        let eIdx = prompt.index(sIdx, offsetBy: length)
+                        if let attrStart = AttributedString.Index(sIdx, within: attributed),
+                           let attrEnd = AttributedString.Index(eIdx, within: attributed) {
+                            attributed[attrStart..<attrEnd].foregroundColor = .primary
+                            attributed[attrStart..<attrEnd].font = .subheadline.weight(.semibold)
+                        }
+                    }
+                }
             }
         }
         return attributed
+    }
+
+    private static let hangulChosungList: [Character] = [
+        "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ",
+        "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
+    ]
+
+    private static func isPureHangulChosung(_ token: String) -> Bool {
+        !token.isEmpty && token.unicodeScalars.allSatisfy { (0x3131...0x314E).contains($0.value) }
+    }
+
+    private static func chosungSequence(of text: String) -> String {
+        var result = ""
+        result.reserveCapacity(text.count)
+        for ch in text {
+            if let scalar = ch.unicodeScalars.first, ch.unicodeScalars.count == 1,
+               scalar.value >= 0xAC00 && scalar.value <= 0xD7A3 {
+                let idx = Int((scalar.value - 0xAC00) / 588)
+                result.append(hangulChosungList[idx])
+            } else {
+                result.append(ch)
+            }
+        }
+        return result
     }
 
     var body: some View {
@@ -2874,6 +2925,9 @@ private enum StudioOutputFileCategory: Equatable {
     case pdf
     case model3D
     case mapRoute
+    case vectorSVG
+    case ebookEPUB
+    case colorLUT
     case calendar
     case contact
     case webpage
@@ -2900,6 +2954,12 @@ private enum StudioOutputFileCategory: Equatable {
             return .model3D
         case "gpx", "geojson", "kml":
             return .mapRoute
+        case "svg":
+            return .vectorSVG
+        case "epub":
+            return .ebookEPUB
+        case "cube":
+            return .colorLUT
         case "ics":
             return .calendar
         case "vcf":
@@ -2924,6 +2984,9 @@ private enum StudioOutputFileCategory: Equatable {
         case .pdf: return Color(red: 0.88, green: 0.26, blue: 0.26)
         case .model3D: return Color(red: 0.38, green: 0.44, blue: 0.96)
         case .mapRoute: return Color(red: 0.12, green: 0.72, blue: 0.56)
+        case .vectorSVG: return Color(red: 0.52, green: 0.34, blue: 0.96)
+        case .ebookEPUB: return Color(red: 0.95, green: 0.48, blue: 0.16)
+        case .colorLUT: return Color(red: 0.14, green: 0.68, blue: 0.82)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -2941,6 +3004,9 @@ private enum StudioOutputFileCategory: Equatable {
         case .pdf: return .orange
         case .model3D: return .cyan
         case .mapRoute: return .teal
+        case .vectorSVG: return .pink
+        case .ebookEPUB: return .yellow
+        case .colorLUT: return .orange
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -2958,6 +3024,9 @@ private enum StudioOutputFileCategory: Equatable {
         case .pdf: return "doc.richtext.fill"
         case .model3D: return "arkit"
         case .mapRoute: return "map.fill"
+        case .vectorSVG: return "scribble.variable"
+        case .ebookEPUB: return "book.closed.fill"
+        case .colorLUT: return "cube.fill"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3010,6 +3079,12 @@ private enum StudioOutputFileCategory: Equatable {
             return ext == "usdz" ? String(localized: "Save USDZ") : String(localized: "Save 3D")
         case .mapRoute:
             return ext == "gpx" ? String(localized: "Save GPX") : String(localized: "Save Route")
+        case .vectorSVG:
+            return String(localized: "Save SVG")
+        case .ebookEPUB:
+            return String(localized: "Save EPUB")
+        case .colorLUT:
+            return String(localized: "Save LUT")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -3031,6 +3106,7 @@ private enum StudioOutputFileCategory: Equatable {
         case .contact: return String(localized: "Add to Contacts")
         case .webpage: return String(localized: "Open in Browser")
         case .mapRoute: return String(localized: "Open in Maps")
+        case .ebookEPUB: return String(localized: "Open in Books")
         default: return nil
         }
     }
@@ -3041,6 +3117,7 @@ private enum StudioOutputFileCategory: Equatable {
         case .contact: return "person.crop.circle.badge.plus"
         case .webpage: return "safari"
         case .mapRoute: return "map.fill"
+        case .ebookEPUB: return "book.fill"
         default: return nil
         }
     }
@@ -4318,7 +4395,7 @@ private struct StudioSingleOutputHeroCard: View {
 
     private var showsStandaloneFileMeta: Bool {
         switch category {
-        case .pdf, .calendar, .contact, .webpage, .archive, .generic:
+        case .pdf, .ebookEPUB, .calendar, .contact, .webpage, .archive, .generic:
             return false
         default:
             return true
@@ -4481,6 +4558,40 @@ private struct StudioSingleOutputHeroCard: View {
                     applyChameleonAccent(primary, secondary: secondary)
                 }
             )
+        case .vectorSVG:
+            StudioInteractiveVectorSVGStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onPreview: onPreview,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .ebookEPUB:
+            StudioInteractiveEPUBBookStage(
+                url: file.url,
+                filename: file.filename,
+                sizeText: compactSizeSummary,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onOpenInBooks: onOpenWithSystemApp,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .colorLUT:
+            StudioInteractiveColorLUTStage(
+                url: file.url,
+                sampleSourceImageURL: originalInputImageURL,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
         case .calendar:
             calendarHeroStage
         case .contact:
@@ -4609,7 +4720,7 @@ private struct StudioSingleOutputHeroCard: View {
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4.5)
-                    .glassEffect(.regular.tint(category.accentColor.opacity(0.22)), in: Capsule())
+                    .glassEffect(.regular.tint(activeAccentColor.opacity(0.22)), in: Capsule())
                     .padding(10)
                     .transition(.opacity.combined(with: .scale(scale: 0.88)))
             } else if !isComparingBeforeAfter && isImageZoomed {
@@ -4643,7 +4754,7 @@ private struct StudioSingleOutputHeroCard: View {
                 if imageFrameCount > 1 && animatedImageController.frames.count > 1 {
                     StudioAnimatedImageOverlayControls(
                         controller: animatedImageController,
-                        accentColor: category.accentColor,
+                        accentColor: activeAccentColor,
                         onCopyFrame: onCopyCGImage
                     )
                     .padding(10)
@@ -4741,7 +4852,7 @@ private struct StudioSingleOutputHeroCard: View {
                                 .frame(width: 28, height: 28)
                                 .background {
                                     if isImageZoomed {
-                                        Circle().fill(category.accentColor)
+                                        Circle().fill(activeAccentColor)
                                     }
                                 }
                                 .glassEffect(.regular.interactive(), in: Circle())
@@ -4773,7 +4884,7 @@ private struct StudioSingleOutputHeroCard: View {
                                 .frame(width: 28, height: 28)
                                 .background {
                                     if isPeekingOriginal {
-                                        Circle().fill(category.accentColor)
+                                        Circle().fill(activeAccentColor)
                                     }
                                 }
                                 .glassEffect(.regular.interactive(), in: Circle())
@@ -4814,7 +4925,7 @@ private struct StudioSingleOutputHeroCard: View {
                             .frame(height: 28)
                             .background {
                                 if isComparingBeforeAfter {
-                                    Capsule().fill(category.accentColor)
+                                    Capsule().fill(activeAccentColor)
                                 }
                             }
                             .glassEffect(.regular.interactive(), in: Capsule())
@@ -4938,7 +5049,7 @@ private struct StudioSingleOutputHeroCard: View {
                                         .frame(height: 28)
                                         .background {
                                             if inlineVideoRate != 1.0 {
-                                                Capsule().fill(category.accentColor)
+                                                Capsule().fill(activeAccentColor)
                                             }
                                         }
                                         .glassEffect(.regular.interactive(), in: Capsule())
@@ -4955,7 +5066,7 @@ private struct StudioSingleOutputHeroCard: View {
                                         .frame(width: 28, height: 28)
                                         .background {
                                             if isInlineVideoLooping {
-                                                Circle().fill(category.accentColor)
+                                                Circle().fill(activeAccentColor)
                                             }
                                         }
                                         .glassEffect(.regular.interactive(), in: Circle())
@@ -5511,10 +5622,10 @@ private struct StudioSingleOutputHeroCard: View {
                             HStack(spacing: 6) {
                                 Text("PDF")
                                     .font(.caption2.weight(.bold))
-                                    .foregroundStyle(category.accentColor)
+                                    .foregroundStyle(activeAccentColor)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(category.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
+                                    .background(activeAccentColor.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
 
                                 if pdfHasSelectableText {
                                     Text("Searchable")
@@ -5675,7 +5786,7 @@ private struct StudioSingleOutputHeroCard: View {
                     pdfURL: file.url,
                     pageCount: totalPages,
                     selectedIndex: $pdfPageIndex,
-                    accentColor: category.accentColor,
+                    accentColor: activeAccentColor,
                     onDismissGrid: {
                         withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.84)) {
                             isShowingPDFGrid = false
@@ -5688,7 +5799,7 @@ private struct StudioSingleOutputHeroCard: View {
                     pageCount: totalPages,
                     selectedIndex: $pdfPageIndex,
                     matchedIndices: pdfMatchedPageIndices,
-                    accentColor: category.accentColor
+                    accentColor: activeAccentColor
                 )
             }
 
@@ -5741,7 +5852,13 @@ private struct StudioSingleOutputHeroCard: View {
                         Capsule(style: .continuous)
                             .fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
                         Capsule(style: .continuous)
-                            .fill(category.accentColor.opacity(0.85))
+                            .fill(
+                                LinearGradient(
+                                    colors: [activeAccentColor, activeSecondaryAccentColor],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
                             .frame(width: max(18, barGeo.size.width * fraction))
                     }
                 }
@@ -5754,7 +5871,7 @@ private struct StudioSingleOutputHeroCard: View {
             LiquidGlassControlSurface(
                 cornerRadius: 16,
                 isHighlighted: isPreviewHovered,
-                accentTint: category.accentColor
+                accentTint: activeAccentColor
             )
         }
         #if os(iOS)
@@ -6835,6 +6952,42 @@ private struct StudioSingleOutputHeroCard: View {
                         .buttonStyle(TactileGlassButtonStyle())
                         .help("Open 3D model in Quick Look / AR")
 
+                    case .vectorSVG:
+                        Button(action: onCopyFileText) {
+                            HStack(spacing: 4) {
+                                Image(systemName: copiedFeedback ? "checkmark" : "chevron.left.forwardslash.chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                    .contentTransition(.symbolEffect(.replace))
+                                Text(copiedFeedback ? "Copied" : "Copy SVG")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Copy SVG source code"))
+
+                    case .colorLUT:
+                        Button(action: onCopyFileText) {
+                            HStack(spacing: 4) {
+                                Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                    .contentTransition(.symbolEffect(.replace))
+                                Text(copiedFeedback ? "Copied" : "Copy .cube")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Copy 3D LUT file contents"))
+
                     case .archive:
                         Button {
                             onRunFollowUp(String(localized: "Extract all files from this ZIP archive"))
@@ -7801,7 +7954,7 @@ struct StudioExportFileDocument: FileDocument {
             .plainText, .utf8PlainText,
             .data, .item
         ]
-        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "md", "m4r", "json", "csv", "html", "ics", "vcf"] {
+        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "md", "m4r", "json", "csv", "html", "ics", "vcf", "svg", "epub", "cube", "usdz", "gpx"] {
             if let ut = UTType(filenameExtension: ext), !types.contains(ut) {
                 types.append(ut)
             }

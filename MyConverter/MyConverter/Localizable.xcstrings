@@ -116,6 +116,71 @@
     "\"Anonymize and optimize photo in Studio\"" : {
 
     },
+    "\"Apply 3D color LUT in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"3D-Farb-LUT in Studio anwenden\""
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Apply 3D color LUT in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Aplicar LUT de color 3D en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Appliquer une LUT couleur 3D dans Studio\""
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Applica LUT colore 3D in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studioで3DカラーLUTを適用\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 3D 컬러 LUT 적용\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Aplicar LUT de cor 3D no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中应用 3D 色彩 LUT\""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中套用 3D 色彩 LUT\""
+          }
+        }
+      }
+    },
     "\"Apply artistic effect to image in Studio\"" : {
 
     },
@@ -657,6 +722,71 @@
     },
     "\"Create audiogram quote video in Studio\"" : {
 
+    },
+    "\"Create beat-synced visualizer video in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Takt-synchrones Visualizer-Video in Studio erstellen\""
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create beat-synced visualizer video in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crear video visualizador sincronizado al ritmo en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Créer une vidéo de visualisation rythmique dans Studio\""
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crea video visualizzatore sincronizzato al ritmo in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studioでビート同期ビジュアライザー動画を作成\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 비트 싱크 비주얼라이저 영상 만들기\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Criar vídeo visualizador sincronizado ao ritmo no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中制作节拍同步可视化视频\""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中製作節拍同步視覺化影片\""
+          }
+        }
+      }
     },
     "\"Create before and after comparison in Studio\"" : {
 
@@ -1207,6 +1337,71 @@
     "\"Create iPhone ringtone in Studio\"" : {
 
     },
+    "\"Create Kanban action board in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Kanban-Aktionsboard in Studio erstellen\""
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create Kanban action board in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crear tablero Kanban en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Créer un tableau Kanban dans Studio\""
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crea bacheca Kanban in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studioでカンバンアクションボードを作成\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 칸반 액션 보드 만들기\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Criar quadro Kanban no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中创建看板任务板\""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中建立看板任務板\""
+          }
+        }
+      }
+    },
     "\"Create line chart in Studio\"" : {
 
     },
@@ -1755,6 +1950,71 @@
     "\"Enhance voice clarity in Studio\"" : {
 
     },
+    "\"Extract 3D color LUT in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"3D-Farb-LUT in Studio extrahieren\""
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Extract 3D color LUT in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Extraer LUT de color 3D en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Extraire une LUT couleur 3D dans Studio\""
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Estrai LUT colore 3D in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studioで3DカラーLUTを抽出\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 3D 컬러 LUT 추출\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Extrair LUT de cor 3D no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中提取 3D 色彩 LUT\""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中擷取 3D 色彩 LUT\""
+          }
+        }
+      }
+    },
     "\"Extract AI video highlight with Studio\"" : {
 
     },
@@ -2001,6 +2261,71 @@
     },
     "\"Profile dataset in Studio\"" : {
 
+    },
+    "\"Publish Apple Books eBook in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Apple Books-E-Book in Studio veröffentlichen\""
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Publish Apple Books eBook in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Publicar eBook de Apple Books en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Publier un livre numérique Apple Books dans Studio\""
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Pubblica eBook Apple Books in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"StudioでApple Books電子書籍を発行\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 Apple Books 전자책 출판\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Publicar eBook do Apple Books no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中发布 Apple Books 电子书\""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中發佈 Apple Books 電子書\""
+          }
+        }
+      }
     },
     "\"Redact sensitive info in Studio\"" : {
 
@@ -2249,6 +2574,71 @@
     "\"Transcribe and translate audio in Studio\"" : {
 
     },
+    "\"Transfer photo color grade with 3D LUT in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Fotofarblook per 3D-LUT in Studio übertragen\""
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Transfer photo color grade with 3D LUT in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Transferir gradación de color con LUT 3D en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Transférer l’étalonnage couleur via LUT 3D dans Studio\""
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Trasferisci gradazione colore con LUT 3D in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studioで3D LUTを使って写真の色味を転写\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 3D LUT로 사진 색감 이식\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Transferir gradação de cores com LUT 3D no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中用 3D LUT 迁移照片色调\""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中用 3D LUT 轉移照片色調\""
+          }
+        }
+      }
+    },
     "\"Translate document into English in Studio\"" : {
 
     },
@@ -2299,6 +2689,71 @@
     },
     "\"Upscale and optimize image in Studio\"" : {
 
+    },
+    "\"Vectorize image to SVG in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Bild in Studio zu SVG vektorisieren\""
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Vectorize image to SVG in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Vectorizar imagen a SVG en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Vectoriser l’image en SVG dans Studio\""
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Vettorializza immagine in SVG in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studioで画像をSVGベクター化\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 이미지를 SVG 벡터로 변환\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Vetorizar imagem para SVG no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中将图像矢量化为 SVG\""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"在 Studio 中將影像向量化為 SVG\""
+          }
+        }
+      }
     },
     "\"Verify file checksum in Studio\"" : {
 
@@ -2703,6 +3158,71 @@
     "%lld actions" : {
 
     },
+    "%lld chapters · ~%lldm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Kapitel · ca. %lld Min."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld chapters · ~%lldm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld capítulos · ~%lld min"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld chapitres · ~%lld min"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld capitoli · ~%lld min"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld章 · 約%lld分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 챕터 · 약 %lld분"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld capítulos · ~%lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 章 · 约 %lld 分钟"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 章 · 約 %lld 分鐘"
+          }
+        }
+      }
+    },
     "%lld converted file(s) ready." : {
 
     },
@@ -3085,6 +3605,71 @@
         }
       }
     },
+    "%lld layers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Ebenen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld layers"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld capas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld calques"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld livelli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldレイヤー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 레이어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld camadas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个图层"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個圖層"
+          }
+        }
+      }
+    },
     "%lld lines" : {
       "localizations" : {
         "de" : {
@@ -3268,6 +3853,71 @@
     },
     "%lld pages" : {
 
+    },
+    "%lld paths" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Pfade"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld paths"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld trazados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld tracés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld tracciati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldパス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 패스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld caminhos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 条路径"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 條路徑"
+          }
+        }
+      }
     },
     "%lld queued media files" : {
 
@@ -3563,6 +4213,12 @@
 
     },
     "%lld%% complete" : {
+
+    },
+    "%lld×" : {
+
+    },
+    "%lld³" : {
 
     },
     "%lldp" : {
@@ -4063,6 +4719,9 @@
     "0.75x (Slightly Slower)" : {
 
     },
+    "0%" : {
+
+    },
     "1 file" : {
       "localizations" : {
         "de" : {
@@ -4390,6 +5049,9 @@
     "1.25x (Slightly Faster)" : {
 
     },
+    "1×" : {
+
+    },
     "2-Up Handout PDF" : {
       "localizations" : {
         "de" : {
@@ -4586,6 +5248,142 @@
         }
       }
     },
+    "3D Film Color LUT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Film-Farb-LUT"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D Film Color LUT"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT de color de cine 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT couleur cinéma 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT colore cinematografica 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3DフィルムカラーLUT"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 필름 컬러 LUT"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT de cor cinematográfica 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 电影色彩 LUT"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 電影色彩 LUT"
+          }
+        }
+      }
+    },
+    "3d lut" : {
+
+    },
+    "3D LUT (.cube) or Reference Photo" : {
+
+    },
+    "3D LUT Color Grade" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-LUT-Farbgrading"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUT Color Grade"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradación de color LUT 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étalonnage couleur LUT 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradazione colore LUT 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUTカラーグレーディング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUT 컬러 그레이딩"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gradação de cor LUT 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUT 调色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUT 調色"
+          }
+        }
+      }
+    },
     "3d model" : {
 
     },
@@ -4738,6 +5536,9 @@
     "96 Kbps" : {
 
     },
+    "100%" : {
+
+    },
     "128 Kbps" : {
 
     },
@@ -4760,6 +5561,9 @@
 
     },
     "1440p (2560x1440)" : {
+
+    },
+    "A .cube 3D LUT file or a second photo whose color look will be transferred." : {
 
     },
     "A conversion is already running in %@." : {
@@ -4964,6 +5768,9 @@
     "Action" : {
 
     },
+    "action board" : {
+
+    },
     "action items" : {
 
     },
@@ -5028,6 +5835,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "待辦事項"
+          }
+        }
+      }
+    },
+    "Action items, decisions, and risks extracted on-device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Gerät extrahierte Aufgaben, Entscheidungen und Risiken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action items, decisions, and risks extracted on-device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tareas, decisiones y riesgos extraídos en el dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions, décisions et risques extraits sur l’appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attività, decisioni e rischi estratti sul dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンデバイスで抽出したアクション項目、決定事項、リスクです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온디바이스에서 추출한 액션 아이템, 결정 사항 및 리스크입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ações, decisões e riscos extraídos no dispositivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在设备端提取的行动项、决策与风险。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "於裝置端擷取的行動項目、決策與風險。"
           }
         }
       }
@@ -8202,11 +9074,79 @@
     "Analyzes audio or video on-device with Apple SoundAnalysis to detect peak acoustic events (applause, laughter, music, speech) and automatically exports the highlight clip." : {
 
     },
+    "Analyzes shadows, midtones, highlights, and dynamic contrast on-device to synthesize a 17×17×17 3D .cube LUT compatible with Final Cut Pro, DaVinci Resolve, and Lightroom." : {
+
+    },
     "Analyzing audio loudness & frequency spectrum with Accelerate…" : {
 
     },
     "Analyzing audio loudness & spectrum with Accelerate…" : {
 
+    },
+    "Analyzing color zones & synthesizing 17×17×17 3D LUT (.cube)…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbbereiche werden analysiert und 17×17×17-3D-LUT (.cube) synthetisiert …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing color zones & synthesizing 17×17×17 3D LUT (.cube)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizando zonas de color y sintetizando LUT 3D 17×17×17 (.cube)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse des zones de couleur et synthèse de la LUT 3D 17×17×17 (.cube)…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi delle zone colore e sintesi della LUT 3D 17×17×17 (.cube)…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色域を分析して17×17×17の3D LUT（.cube）を合成しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "색상 영역을 분석하고 17×17×17 3D LUT(.cube)를 합성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisando zonas de cor e sintetizando LUT 3D 17×17×17 (.cube)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析色彩区域并合成 17×17×17 3D LUT（.cube）…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析色彩區域並合成 17×17×17 3D LUT（.cube）…"
+          }
+        }
+      }
     },
     "Analyzing content & dates for smart file rename…" : {
       "localizations" : {
@@ -9376,6 +10316,139 @@
     "applause" : {
 
     },
+    "apple books" : {
+
+    },
+    "Apple Books eBook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books-E-Book"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books eBook"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eBook de Apple Books"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livre numérique Apple Books"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eBook Apple Books"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books電子書籍"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books 전자책"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eBook Apple Books"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books 电子书"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books 電子書"
+          }
+        }
+      }
+    },
+    "Apple Books Studio Edition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books Studio-Ausgabe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books Studio Edition"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edición Studio para Apple Books"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Édition Studio Apple Books"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edizione Studio per Apple Books"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books Studioエディション"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books Studio 에디션"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edição Studio do Apple Books"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books Studio 精装版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books Studio 精裝版"
+          }
+        }
+      }
+    },
     "Apple Devices (HEVC GPU)" : {
 
     },
@@ -9759,6 +10832,9 @@
     "Applied tilt-shift miniature depth-of-field effect to %lld photo(s)." : {
 
     },
+    "Applies a 3D .cube color LUT (or transfers the color look from a second reference photo) onto a photo on Metal GPU." : {
+
+    },
     "Applies a curated one-tap conversion preset (such as Discord Compact, YouTube 1080p, HEVC (H.265), Animated GIF, Web WebP, Transparent PNG, Podcast Voice, or Lossless Audio) to the open MyConverter window and optionally starts converting." : {
 
     },
@@ -9779,6 +10855,136 @@
     },
     "Apply ${style} studio backdrop to ${inputFiles}" : {
 
+    },
+    "Apply 3D Color LUT to Photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Farb-LUT auf Foto anwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply 3D Color LUT to Photo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar LUT de color 3D a la foto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appliquer une LUT couleur 3D à la photo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applica LUT colore 3D alla foto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真に3DカラーLUTを適用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진에 3D 컬러 LUT 적용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar LUT de cor 3D à foto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为照片应用 3D 色彩 LUT"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為照片套用 3D 色彩 LUT"
+          }
+        }
+      }
+    },
+    "apply 3D LUT color grading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-LUT-Farbgrading anwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "apply 3D LUT color grading"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aplicar gradación de color LUT 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "appliquer un étalonnage LUT 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "applicare gradazione colore LUT 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUTカラーグレーディングを適用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUT 컬러 그레이딩 적용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aplicar gradação de cor LUT 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用 3D LUT 调色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用 3D LUT 調色"
+          }
+        }
+      }
     },
     "Apply a 35mm vintage film look with grain" : {
       "localizations" : {
@@ -10301,6 +11507,9 @@
     "Apply Conversion Preset" : {
 
     },
+    "apply lut" : {
+
+    },
     "Apply selective color pop to ${inputFiles}" : {
 
     },
@@ -10310,11 +11519,141 @@
     "Apply Studio Lighting Backdrop" : {
 
     },
+    "Apply this 3D LUT color grade onto the photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses 3D-LUT-Farbgrading auf das Foto anwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply this 3D LUT color grade onto the photo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar esta gradación de color LUT 3D a la foto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appliquer cet étalonnage LUT 3D à la photo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applica questa gradazione colore LUT 3D alla foto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この3D LUTの色味を写真に適用する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 3D LUT 색감을 사진에 적용하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar esta gradação de cor LUT 3D à foto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此 3D LUT 色调应用到照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此 3D LUT 色調套用到照片"
+          }
+        }
+      }
+    },
     "Applying %@ filter to video on GPU…" : {
 
     },
     "Applying %@ filter…" : {
 
+    },
+    "Applying 3D color LUT via Metal CoreImage…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Farb-LUT wird über Metal CoreImage angewendet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applying 3D color LUT via Metal CoreImage…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando LUT de color 3D con Metal CoreImage…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application de la LUT couleur 3D via Metal CoreImage…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione della LUT colore 3D tramite Metal CoreImage…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal CoreImageで3DカラーLUTを適用しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal CoreImage로 3D 컬러 LUT를 적용하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando LUT de cor 3D via Metal CoreImage…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Metal CoreImage 应用 3D 色彩 LUT…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 Metal CoreImage 套用 3D 色彩 LUT…"
+          }
+        }
+      }
     },
     "Applying 35mm vintage film color grade & grain…" : {
       "localizations" : {
@@ -15125,6 +16464,74 @@
         }
       }
     },
+    "Beat Spectrum Visualizer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beat-Spektrum-Visualizer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beat Spectrum Visualizer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizador de espectro rítmico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualiseur de spectre rythmique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizzatore spettro ritmico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビートスペクトラムビジュアライザー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비트 스펙트럼 비주얼라이저"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizador de espectro rítmico"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节拍频谱可视化器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "節拍頻譜視覺化器"
+          }
+        }
+      }
+    },
+    "beat visualizer" : {
+
+    },
     "before" : {
 
     },
@@ -15428,6 +16835,9 @@
 
     },
     "Best Thumbnail Image" : {
+
+    },
+    "bezier" : {
 
     },
     "bilingual" : {
@@ -16108,6 +17518,9 @@
         }
       }
     },
+    "bpm" : {
+
+    },
     "brainstorm" : {
 
     },
@@ -16554,6 +17967,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "產生互動式品牌配色系統與 WCAG 設計規範 (.html)"
+          }
+        }
+      }
+    },
+    "build an interactive Kanban action board (.html)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein interaktives Kanban-Aktionsboard (.html) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "build an interactive Kanban action board (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "crear un tablero Kanban interactivo (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "créer un tableau Kanban interactif (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "creare una bacheca Kanban interattiva (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブなカンバンボード（.html）を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 칸반 액션 보드(.html) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "criar um quadro Kanban interativo (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "制作交互式看板行动板（.html）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "製作互動式看板行動板（.html）"
           }
         }
       }
@@ -20384,6 +21862,71 @@
         }
       }
     },
+    "Chapter %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapitel %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapter %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capítulo %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapitre %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capitolo %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%lld章"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "챕터 %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capítulo %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 章"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 章"
+          }
+        }
+      }
+    },
     "chapters" : {
 
     },
@@ -22450,6 +23993,9 @@
         }
       }
     },
+    "Color Layers" : {
+
+    },
     "color palette" : {
 
     },
@@ -22512,6 +24058,9 @@
       }
     },
     "color pop" : {
+
+    },
+    "color transfer" : {
 
     },
     "combine" : {
@@ -25883,11 +27432,79 @@
     "Computed SHA-256 checksums for %lld file(s)." : {
 
     },
+    "Computes a 32-band Accelerate vDSP FFT spectrum and BPM beat pulse from audio to render a Liquid Glass kinetic visualizer video (.mp4)." : {
+
+    },
     "Computes exact statistics (sum, mean, median, min, max, duplicates, and group-by aggregations) on a CSV, TSV, or JSON file and summarizes key insights with on-device AI." : {
 
     },
     "Computes word count, reading time, language, named entities, and top keywords on-device using NaturalLanguage." : {
 
+    },
+    "Computing 32-band Accelerate FFT spectrum & rendering beat visualizer…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "32-Band-Accelerate-FFT-Spektrum wird berechnet und Beat-Visualizer gerendert …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computing 32-band Accelerate FFT spectrum & rendering beat visualizer…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculando espectro FFT Accelerate de 32 bandas y renderizando visualizador…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcul du spectre FFT Accelerate 32 bandes et rendu du visualiseur…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcolo spettro FFT Accelerate a 32 bande e rendering del visualizzatore…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "32バンドのAccelerate FFTスペクトラムを解析しビートビジュアライザーを描画しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "32밴드 Accelerate FFT 스펙트럼을 분석하고 비트 비주얼라이저를 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculando espectro FFT Accelerate de 32 bandas e renderizando visualizador…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在计算 32 频段 Accelerate FFT 频谱并渲染节拍可视化视频…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在計算 32 頻段 Accelerate FFT 頻譜並算繪節拍視覺化影片…"
+          }
+        }
+      }
     },
     "Computing SHA-256 checksums…" : {
       "localizations" : {
@@ -31771,8 +33388,138 @@
         }
       }
     },
+    "Copy .cube" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".cube kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy .cube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar .cube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier .cube"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia .cube"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".cubeをコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".cube 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar .cube"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制 .cube"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製 .cube"
+          }
+        }
+      }
+    },
     "Copy %@" : {
 
+    },
+    "Copy 3D LUT file contents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhalt der 3D-LUT-Datei kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy 3D LUT file contents"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar contenido del archivo LUT 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le contenu du fichier LUT 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia il contenuto del file LUT 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUTファイルの内容をコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D LUT 파일 내용 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar conteúdo do arquivo LUT 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制 3D LUT 文件内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製 3D LUT 檔案內容"
+          }
+        }
+      }
     },
     "Copy all text from PDF" : {
       "localizations" : {
@@ -32741,6 +34488,136 @@
         }
       }
     },
+    "Copy SVG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVG kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy SVG"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar SVG"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier SVG"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia SVG"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVGをコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVG 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar SVG"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制 SVG"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製 SVG"
+          }
+        }
+      }
+    },
+    "Copy SVG source code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVG-Quellcode kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy SVG source code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar código fuente SVG"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le code source SVG"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia codice sorgente SVG"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVGソースコードをコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVG 소스 코드 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar código-fonte SVG"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制 SVG 源代码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製 SVG 原始碼"
+          }
+        }
+      }
+    },
     "Copy Tasks" : {
       "localizations" : {
         "de" : {
@@ -33042,6 +34919,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法存取所選資料夾位置。"
+          }
+        }
+      }
+    },
+    "Could not analyze color zones to synthesize a 3D LUT." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbbereiche konnten für die 3D-LUT-Synthese nicht analysiert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not analyze color zones to synthesize a 3D LUT."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron analizar las zonas de color para sintetizar una LUT 3D."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’analyser les zones de couleur pour synthétiser une LUT 3D."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile analizzare le zone colore per sintetizzare una LUT 3D."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色域を分析して3D LUTを合成できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "색상 영역을 분석해 3D LUT를 합성할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível analisar as zonas de cor para sintetizar uma LUT 3D."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法分析色彩区域以合成 3D LUT。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法分析色彩區域以合成 3D LUT。"
           }
         }
       }
@@ -33708,6 +35650,71 @@
         }
       }
     },
+    "Could not package the Apple Books eBook (.epub) archive." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Apple Books-E-Book-Archiv (.epub) konnte nicht erstellt werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not package the Apple Books eBook (.epub) archive."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo empaquetar el archivo de eBook de Apple Books (.epub)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’empaqueter l’archive eBook Apple Books (.epub)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile creare il pacchetto eBook Apple Books (.epub)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books電子書籍（.epub）アーカイブを作成できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books 전자책(.epub) 패키지를 생성할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível empacotar o arquivo de eBook do Apple Books (.epub)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打包 Apple Books 电子书（.epub）归档。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法封裝 Apple Books 電子書（.epub）封存檔。"
+          }
+        }
+      }
+    },
     "Could not parse input image file." : {
       "localizations" : {
         "de" : {
@@ -33885,8 +35892,138 @@
         }
       }
     },
+    "Could not read a valid 3D .cube LUT file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es konnte keine gültige 3D-.cube-LUT-Datei gelesen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read a valid 3D .cube LUT file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer un archivo LUT 3D .cube válido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire un fichier LUT 3D .cube valide."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere un file LUT 3D .cube valido."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有効な3D .cube LUTファイルを読み込めませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유효한 3D .cube LUT 파일을 읽을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler um arquivo LUT 3D .cube válido."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取有效的 3D .cube LUT 文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取有效的 3D .cube LUT 檔案。"
+          }
+        }
+      }
+    },
     "Could not read detailed metadata for %@." : {
 
+    },
+    "Could not render the beat-synced audio visualizer video." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das takt-synchrone Audio-Visualizer-Video konnte nicht gerendert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not render the beat-synced audio visualizer video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo renderizar el video visualizador sincronizado al ritmo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de générer la vidéo de visualisation audio rythmique."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile renderizzare il video visualizzatore audio sincronizzato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビート同期オーディオビジュアライザー動画を描画できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비트 싱크 오디오 비주얼라이저 영상을 렌더링할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível renderizar o vídeo visualizador de áudio sincronizado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法渲染节拍同步音频可视化视频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法算繪節拍同步音訊視覺化影片。"
+          }
+        }
+      }
     },
     "Could not synthesize the two-host AI podcast audio." : {
       "extractionState" : "manual",
@@ -34007,6 +36144,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法在裝置端翻譯此檔案。請在設定中下載語言包或啟用 Apple Intelligence。"
+          }
+        }
+      }
+    },
+    "Could not vectorize the attached image into SVG paths." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das angehängte Bild konnte nicht in SVG-Pfade vektorisiert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not vectorize the attached image into SVG paths."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo vectorizar la imagen adjunta en trazados SVG."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de vectoriser l’image jointe en tracés SVG."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile vettorializzare l’immagine allegata in tracciati SVG."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添付された画像をSVGパスにベクター化できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첨부한 이미지를 SVG 벡터 패스로 변환할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível vetorizar a imagem anexada em caminhos SVG."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法将附加的图像矢量化为 SVG 路径。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法將附加的影像向量化為 SVG 路徑。"
           }
         }
       }
@@ -34217,6 +36419,71 @@
     "Create 3D Spatial Photo Card" : {
 
     },
+    "Create a %lld BPM beat-synced spectrum visualizer video (.mp4)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein %lld-BPM-Spektrum-Visualizer-Video (.mp4) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a %lld BPM beat-synced spectrum visualizer video (.mp4)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un video visualizador de espectro a %lld BPM (.mp4)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une vidéo de visualisation spectrale à %lld BPM (.mp4)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un video visualizzatore di spettro a %lld BPM (.mp4)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld BPMビート同期スペクトラム動画（.mp4）を作成する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld BPM 비트 싱크 스펙트럼 비주얼라이저 영상(.mp4) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar um vídeo visualizador de espectro a %lld BPM (.mp4)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "制作 %lld BPM 节拍同步频谱可视化视频（.mp4）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "製作 %lld BPM 節拍同步頻譜視覺化影片（.mp4）"
+          }
+        }
+      }
+    },
     "Create a %lld-second iPhone ringtone (.m4r)" : {
       "localizations" : {
         "de" : {
@@ -34405,6 +36672,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "製作 30 秒 iPhone 鈴聲 (.m4r)"
+          }
+        }
+      }
+    },
+    "Create a beat-synced 32-band FFT music visualizer video (.mp4)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein takt-synchrones 32-Band-FFT-Musik-Visualizer-Video (.mp4) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a beat-synced 32-band FFT music visualizer video (.mp4)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un video visualizador musical FFT de 32 bandas (.mp4)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une vidéo de visualisation musicale FFT 32 bandes (.mp4)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un video visualizzatore musicale FFT a 32 bande (.mp4)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビート同期32バンドFFT音楽ビジュアライザー動画（.mp4）を作成する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비트 싱크 32밴드 FFT 음악 비주얼라이저 영상(.mp4) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar um vídeo visualizador musical FFT de 32 bandas (.mp4)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "制作节拍同步 32 频段 FFT 音乐可视化视频（.mp4）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "製作節拍同步 32 頻段 FFT 音樂視覺化影片（.mp4）"
           }
         }
       }
@@ -35439,6 +37771,74 @@
     "Create audiogram quote video from ${inputFile}" : {
 
     },
+    "Create beat-synced FFT visualizer from ${inputFile}" : {
+
+    },
+    "Create Beat-Synced FFT Visualizer Video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takt-synchrones FFT-Visualizer-Video erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Beat-Synced FFT Visualizer Video"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear video visualizador FFT sincronizado al ritmo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une vidéo de visualisation FFT rythmique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea video visualizzatore FFT sincronizzato al ritmo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビート同期FFTビジュアライザー動画を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비트 싱크 FFT 비주얼라이저 영상 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar vídeo visualizador FFT sincronizado ao ritmo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建节拍同步 FFT 可视化视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立節拍同步 FFT 視覺化影片"
+          }
+        }
+      }
+    },
     "Create bilingual dual-language SRT subtitles with Apple Translation" : {
       "localizations" : {
         "de" : {
@@ -35903,6 +38303,74 @@
           }
         }
       }
+    },
+    "Create Interactive Kanban Action Board" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Kanban-Aktionsboard erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Interactive Kanban Action Board"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear tablero Kanban interactivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un tableau Kanban interactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea bacheca Kanban interattiva"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブなカンバンアクションボードを作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 칸반 액션 보드 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar quadro Kanban interativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建交互式看板行动板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立互動式看板行動板"
+          }
+        }
+      }
+    },
+    "Create interactive Kanban board from ${inputFile}" : {
+
     },
     "Create Interactive Knowledge Graph" : {
 
@@ -36925,6 +39393,71 @@
         }
       }
     },
+    "Created interactive Kanban board '%@' (%lld actionable cards)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Kanban-Board „%@“ (%lld Aktionskarten) erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created interactive Kanban board '%@' (%lld actionable cards)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se creó el tablero Kanban interactivo '%@' (%lld tarjetas accionables)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tableau Kanban interactif « %@ » créé (%lld cartes d’action)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bacheca Kanban interattiva '%@' creata (%lld schede operative)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブなカンバンボード「%@」（アクションカード%lld枚）を作成しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 칸반 보드 '%@'(%lld개 실행 카드)을 생성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quadro Kanban interativo '%@' criado (%lld cartões acionáveis)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已创建交互式看板「%@」（%lld 张行动卡片）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已建立互動式看板「%@」（%lld 張行動卡片）。"
+          }
+        }
+      }
+    },
     "Created playable AI audio briefing '%@'." : {
 
     },
@@ -37891,6 +40424,9 @@
     "CSV, TSV, JSON, or table image file to transform into an interactive data dashboard." : {
 
     },
+    "cube" : {
+
+    },
     "current" : {
 
     },
@@ -37902,6 +40438,71 @@
     },
     "Current Settings Summary" : {
 
+    },
+    "Curves" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurven"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curves"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curvas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courbes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curve"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カーブ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "커브"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curvas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "曲線"
+          }
+        }
+      }
     },
     "Custom" : {
       "localizations" : {
@@ -38332,6 +40933,71 @@
     },
     "Cuts out a product from a casual photo via Vision Instance Mask and places it onto a clean studio sweep backdrop with a grounded elliptical contact shadow." : {
 
+    },
+    "Cycle infinite vector zoom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unendlichen Vektorzoom umschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cycle infinite vector zoom"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar zoom vectorial infinito"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer le zoom vectoriel infini"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia zoom vettoriale infinito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無限ベクターズームを切り替え"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무한 벡터 확대 배율 전환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar zoom vetorial infinito"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换无限矢量缩放倍率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換無限向量縮放倍率"
+          }
+        }
+      }
     },
     "Dark Mode PDF" : {
       "localizations" : {
@@ -39316,6 +41982,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在設計封面縮圖…"
+          }
+        }
+      }
+    },
+    "Designing editorial cover & packaging Apple Books eBook (.epub)…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buchcover wird gestaltet und Apple Books-E-Book (.epub) gepackt …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Designing editorial cover & packaging Apple Books eBook (.epub)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diseñando portada editorial y empaquetando eBook de Apple Books (.epub)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conception de la couverture et empaquetage de l’eBook Apple Books (.epub)…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creazione copertina editoriale e pacchettizzazione eBook Apple Books (.epub)…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表紙をデザインしてApple Books電子書籍（.epub）を作成しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에디토리얼 표지를 디자인하고 Apple Books 전자책(.epub)을 패키징하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criando capa editorial e empacotando eBook do Apple Books (.epub)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在设计书封并打包 Apple Books 电子书（.epub）…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在設計書封並封裝 Apple Books 電子書（.epub）…"
           }
         }
       }
@@ -40790,7 +43521,13 @@
         }
       }
     },
+    "Distills meeting transcripts, PDFs, notes, or recordings into an interactive Liquid Glass Kanban action & decision board (.html) with Apple Intelligence." : {
+
+    },
     "document" : {
+
+    },
+    "Document" : {
 
     },
     "Document → Markdown" : {
@@ -40919,6 +43656,9 @@
 
     },
     "Document or Photo" : {
+
+    },
+    "Document or Recording" : {
 
     },
     "Document Photos" : {
@@ -42160,6 +44900,9 @@
     "Duration" : {
 
     },
+    "ebook" : {
+
+    },
     "ecommerce photo" : {
 
     },
@@ -43054,6 +45797,12 @@
     "entities" : {
 
     },
+    "epub" : {
+
+    },
+    "EPUB 3" : {
+
+    },
     "error" : {
 
     },
@@ -43747,6 +46496,74 @@
     "Extract ${outputFormat} frame from ${inputFile}" : {
 
     },
+    "Extract 3D Film Color LUT (.cube)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Film-Farb-LUT (.cube) extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract 3D Film Color LUT (.cube)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer LUT de color de cine 3D (.cube)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire une LUT couleur cinéma 3D (.cube)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai LUT colore cinematografica 3D (.cube)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3DフィルムカラーLUT（.cube）を抽出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 필름 컬러 LUT(.cube) 추출"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair LUT de cor cinematográfica 3D (.cube)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提取 3D 电影色彩 LUT（.cube）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擷取 3D 電影色彩 LUT（.cube）"
+          }
+        }
+      }
+    },
+    "Extract 3D film color LUT (.cube) from ${inputFile}" : {
+
+    },
     "Extract 6 evenly spaced key frames as PNGs" : {
       "localizations" : {
         "de" : {
@@ -43871,6 +46688,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 AI 擷取 %lld 秒精華片段"
+          }
+        }
+      }
+    },
+    "extract a 3D film color LUT (.cube)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eine 3D-Film-Farb-LUT (.cube) extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "extract a 3D film color LUT (.cube)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "extraer una LUT de color de cine 3D (.cube)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "extraire une LUT couleur cinéma 3D (.cube)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estrarre una LUT colore cinematografica 3D (.cube)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3DフィルムカラーLUT（.cube）を抽出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 필름 컬러 LUT(.cube) 추출"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "extrair uma LUT de cor cinematográfica 3D (.cube)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提取 3D 电影色彩 LUT（.cube）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擷取 3D 電影色彩 LUT（.cube）"
           }
         }
       }
@@ -46647,6 +49529,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擷取簽名並簽署此 PDF 的最後一頁"
+          }
+        }
+      }
+    },
+    "Extract this photo's film color DNA as a 3D LUT (.cube)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Film-Farb-DNA dieses Fotos als 3D-LUT (.cube) extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract this photo's film color DNA as a 3D LUT (.cube)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer el ADN de color de esta foto como LUT 3D (.cube)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire l’ADN couleur cinéma de cette photo en LUT 3D (.cube)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai il DNA cromatico di questa foto come LUT 3D (.cube)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真のフィルム色彩DNAを3D LUT（.cube）として抽出する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사진의 필름 색감 DNA를 3D LUT(.cube)로 추출하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair o DNA de cores desta foto como LUT 3D (.cube)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将这张照片的电影色彩基因提取为 3D LUT（.cube）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將這張照片的電影色彩基因擷取為 3D LUT（.cube）"
+          }
+        }
+      }
+    },
+    "Extract this video's cinematic color DNA as a 3D LUT (.cube)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die filmische Farb-DNA dieses Videos als 3D-LUT (.cube) extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract this video's cinematic color DNA as a 3D LUT (.cube)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer el ADN de color cinematográfico de este video como LUT 3D (.cube)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire l’ADN couleur cinématographique de cette vidéo en LUT 3D (.cube)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai il DNA cromatico cinematografico di questo video come LUT 3D (.cube)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この動画のシネマティック色彩DNAを3D LUT（.cube）として抽出する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 영상의 시네마틱 색감 DNA를 3D LUT(.cube)로 추출하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair o DNA de cor cinematográfica deste vídeo como LUT 3D (.cube)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此视频的电影感色彩基因提取为 3D LUT（.cube）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此影片的電影感色彩基因擷取為 3D LUT（.cube）"
           }
         }
       }
@@ -49852,6 +52864,9 @@
           }
         }
       }
+    },
+    "film look" : {
+
     },
     "Filter archive files…" : {
       "localizations" : {
@@ -54414,6 +57429,74 @@
         }
       }
     },
+    "Grade ${targetPhoto} using ${lutOrReference}" : {
+
+    },
+    "Graded photo with 3D color LUT '%@' on Metal GPU." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto mit 3D-Farb-LUT „%@“ auf der Metal-GPU gegradet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graded photo with 3D color LUT '%@' on Metal GPU."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto gradada con la LUT de color 3D '%@' en la GPU Metal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo étalonnée avec la LUT couleur 3D « %@ » sur GPU Metal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto gradata con la LUT colore 3D '%@' su GPU Metal."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPUで3DカラーLUT「%@」を適用して写真をグレーディングしました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal GPU에서 3D 컬러 LUT '%@'로 사진 색보정을 완료했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto graduada com a LUT de cor 3D '%@' na GPU Metal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Metal GPU 上使用 3D 色彩 LUT「%@」完成照片调色。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Metal GPU 上使用 3D 色彩 LUT「%@」完成照片調色。"
+          }
+        }
+      }
+    },
     "Grid" : {
       "localizations" : {
         "de" : {
@@ -55141,6 +58224,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在螢光標示 PDF 中的關鍵字…"
+          }
+        }
+      }
+    },
+    "Highlights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lichter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlights"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luces altas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hautes lumières"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alte luci"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイライト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하이라이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realces"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "亮部"
           }
         }
       }
@@ -57530,6 +60678,71 @@
         }
       }
     },
+    "Interactive Kanban Board" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Kanban-Board"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interactive Kanban Board"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tablero Kanban interactivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tableau Kanban interactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bacheca Kanban interattiva"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブカンバンボード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 칸반 보드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quadro Kanban interativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交互式看板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "互動式看板"
+          }
+        }
+      }
+    },
     "Interactive Knowledge Graph" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -58195,6 +61408,9 @@
           }
         }
       }
+    },
+    "kanban" : {
+
     },
     "Keep both original and translated lines together in SRT subtitles." : {
 
@@ -59452,6 +62668,9 @@
     "lock screen depth" : {
 
     },
+    "logo" : {
+
+    },
     "Logo Overlay" : {
       "localizations" : {
         "de" : {
@@ -59567,6 +62786,9 @@
           }
         }
       }
+    },
+    "Logo, icon, sketch, or photo to vectorize into scalable SVG." : {
+
     },
     "loop" : {
 
@@ -60448,6 +63670,74 @@
     },
     "lufs" : {
 
+    },
+    "lut" : {
+
+    },
+    "LUT %lld%%" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld %%"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld %%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld %%"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld%%"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld%%"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld%%"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld%%"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT %lld%%"
+          }
+        }
+      }
     },
     "m4a" : {
 
@@ -62035,6 +65325,12 @@
       }
     },
     "meeting notes" : {
+
+    },
+    "Meeting notes, PDF, transcript, screenshot, or audio recording." : {
+
+    },
+    "meeting tasks" : {
 
     },
     "meme" : {
@@ -63747,6 +67043,71 @@
     "Midnight Editorial" : {
 
     },
+    "Midtones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteltöne"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midtones"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medios tonos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tons moyens"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mezzitoni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中間調"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미드톤"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meios-tons"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中间调"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中間調"
+          }
+        }
+      }
+    },
     "milestones" : {
 
     },
@@ -64744,6 +68105,9 @@
 
     },
     "music detection" : {
+
+    },
+    "Music track or audio recording to visualize." : {
 
     },
     "mute audio" : {
@@ -67320,6 +70684,71 @@
         }
       }
     },
+    "No readable text or visual content was found in the attached file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der angehängten Datei wurden keine lesbaren Texte oder visuellen Inhalte gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No readable text or visual content was found in the attached file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró texto ni contenido visual legible en el archivo adjunto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun texte ou contenu visuel lisible n’a été trouvé dans le fichier joint."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun testo o contenuto visivo leggibile trovato nel file allegato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添付ファイルから読み取り可能なテキストや視覚コンテンツが見つかりませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첨부한 파일에서 읽을 수 있는 텍스트나 시각 콘텐츠를 찾지 못했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum texto ou conteúdo visual legível foi encontrado no arquivo anexado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在附加文件中未找到可读的文本或视觉内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在附加檔案中找不到可讀的文字或視覺內容。"
+          }
+        }
+      }
+    },
     "No readable text was found in %@." : {
 
     },
@@ -68494,6 +71923,9 @@
     "Number of evenly spaced frames to capture (between 2 and 12)." : {
 
     },
+    "Number of quantized color layers (3 to 7, default 5)." : {
+
+    },
     "Ocean Mist" : {
 
     },
@@ -69276,6 +72708,136 @@
     },
     "Open Files in MyConverter Studio" : {
 
+    },
+    "Open in Apple Books" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Apple Books öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Apple Books"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en Apple Books"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans Apple Books"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri in Apple Books"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Booksで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books에서 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir no Apple Books"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple Books 中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple Books 中打開"
+          }
+        }
+      }
+    },
+    "Open in Books" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Bücher öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Books"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en Libros"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans Livres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri in Libri"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブックで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도서에서 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir em Livros"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在图书中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在書籍中打開"
+          }
+        }
+      }
     },
     "Open in Browser" : {
       "localizations" : {
@@ -71758,6 +75320,9 @@
     "PDF, text file, document photo, or recording to turn into a spoken audio briefing." : {
 
     },
+    "PDF, text, Markdown, or document image to publish as an EPUB 3.3 eBook." : {
+
+    },
     "peak" : {
 
     },
@@ -72330,6 +75895,9 @@
     "Photo of a handwritten signature or drawing on paper." : {
 
     },
+    "Photo or video whose cinematic color DNA should be extracted as a 3D .cube LUT." : {
+
+    },
     "Photo Quality Report" : {
       "localizations" : {
         "de" : {
@@ -72448,6 +76016,9 @@
           }
         }
       }
+    },
+    "Photo to color grade." : {
+
     },
     "Photo to sculpt into a 3D AR spatial diorama (.usdz)." : {
 
@@ -75443,6 +79014,272 @@
         }
       }
     },
+    "publish" : {
+
+    },
+    "Publish ${inputFile} as an Apple Books eBook (.epub)" : {
+
+    },
+    "Publish Apple Books eBook (.epub)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books-E-Book (.epub) veröffentlichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publish Apple Books eBook (.epub)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publicar eBook de Apple Books (.epub)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publier un livre numérique Apple Books (.epub)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pubblica eBook Apple Books (.epub)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books電子書籍（.epub）を発行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books 전자책(.epub) 출판"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publicar eBook do Apple Books (.epub)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发布 Apple Books 电子书（.epub）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發佈 Apple Books 電子書（.epub）"
+          }
+        }
+      }
+    },
+    "publish as an Apple Books eBook (.epub)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "als Apple Books-E-Book (.epub) veröffentlichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "publish as an Apple Books eBook (.epub)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "publicar como eBook de Apple Books (.epub)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "publier en livre numérique Apple Books (.epub)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pubblicare come eBook Apple Books (.epub)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books電子書籍（.epub）として発行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books 전자책(.epub)으로 출판"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "publicar como eBook do Apple Books (.epub)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发布为 Apple Books 电子书（.epub）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發佈為 Apple Books 電子書（.epub）"
+          }
+        }
+      }
+    },
+    "Publish this document as an Apple Books eBook (.epub)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Dokument als Apple Books-E-Book (.epub) veröffentlichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publish this document as an Apple Books eBook (.epub)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publicar este documento como eBook de Apple Books (.epub)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publier ce document en livre numérique Apple Books (.epub)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pubblica questo documento come eBook Apple Books (.epub)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この書類をApple Books電子書籍（.epub）として発行する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 문서를 Apple Books 전자책(.epub)으로 출판하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publicar este documento como um eBook do Apple Books (.epub)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此文档发布为 Apple Books 电子书（.epub）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此文件發佈為 Apple Books 電子書（.epub）"
+          }
+        }
+      }
+    },
+    "Published Apple Books eBook '%@' (%lld chapters · %lld words)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books-E-Book „%@“ veröffentlicht (%lld Kapitel · %lld Wörter)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Published Apple Books eBook '%@' (%lld chapters · %lld words)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eBook de Apple Books '%@' publicado (%lld capítulos · %lld palabras)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livre numérique Apple Books « %@ » publié (%lld chapitres · %lld mots)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eBook Apple Books '%@' pubblicato (%lld capitoli · %lld parole)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books電子書籍「%@」（%lld章 · %lld語）を発行しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Books 전자책 '%@'(%lld개 챕터 · %lld단어)을 출판했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eBook do Apple Books '%@' publicado (%lld capítulos · %lld palavras)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发布 Apple Books 电子书「%@」（%lld 章 · %lld 字）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已發佈 Apple Books 電子書「%@」（%lld 章 · %lld 字）。"
+          }
+        }
+      }
+    },
     "qr" : {
 
     },
@@ -76584,6 +80421,71 @@
     "read" : {
 
     },
+    "Read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leggi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読む"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阅读"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閱讀"
+          }
+        }
+      }
+    },
     "Read %@ (%lld characters)." : {
       "localizations" : {
         "en" : {
@@ -77619,6 +81521,9 @@
           }
         }
       }
+    },
+    "Reference Photo or Video" : {
+
     },
     "reframe" : {
 
@@ -80443,6 +84348,71 @@
         }
       }
     },
+    "render a beat-synced FFT visualizer video (.mp4)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein takt-synchrones FFT-Visualizer-Video (.mp4) rendern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "render a beat-synced FFT visualizer video (.mp4)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "renderizar un video visualizador FFT sincronizado al ritmo (.mp4)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "générer une vidéo de visualisation FFT rythmique (.mp4)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "renderizzare un video visualizzatore FFT sincronizzato al ritmo (.mp4)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビート同期FFTビジュアライザー動画（.mp4）を描画"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비트 싱크 FFT 비주얼라이저 영상(.mp4) 렌더링"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "renderizar um vídeo visualizador FFT sincronizado ao ritmo (.mp4)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "渲染节拍同步 FFT 可视化视频（.mp4）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "算繪節拍同步 FFT 視覺化影片（.mp4）"
+          }
+        }
+      }
+    },
     "Render a donut/pie chart PNG of the top categories" : {
       "localizations" : {
         "de" : {
@@ -80879,6 +84849,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已算繪 %lld 張帶自然陰影的產品棚拍圖。"
+          }
+        }
+      }
+    },
+    "Rendered 32-band Accelerate FFT visualizer '%@'%@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "32-Band-Accelerate-FFT-Visualizer „%@“%@ gerendert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendered 32-band Accelerate FFT visualizer '%@'%@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizador FFT Accelerate de 32 bandas '%@'%@ renderizado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualiseur FFT Accelerate 32 bandes « %@ »%@ généré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizzatore FFT Accelerate a 32 bande '%@'%@ renderizzato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "32バンドのAccelerate FFTビジュアライザー「%@」%@を描画しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "32밴드 Accelerate FFT 비주얼라이저 '%@'%@를 렌더링했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizador FFT Accelerate de 32 bandas '%@'%@ renderizado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已渲染 32 频段 Accelerate FFT 可视化视频「%@」%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已算繪 32 頻段 Accelerate FFT 視覺化影片「%@」%@。"
           }
         }
       }
@@ -85496,6 +89531,71 @@
         }
       }
     },
+    "Save EPUB" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EPUB sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save EPUB"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar EPUB"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer EPUB"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva EPUB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EPUBを保存"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EPUB 저장"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar EPUB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存 EPUB"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存 EPUB"
+          }
+        }
+      }
+    },
     "Save FLAC" : {
       "localizations" : {
         "de" : {
@@ -85905,6 +90005,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 JSON"
+          }
+        }
+      }
+    },
+    "Save LUT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save LUT"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar LUT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer LUT"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva LUT"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUTを保存"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT 저장"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar LUT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存 LUT"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存 LUT"
           }
         }
       }
@@ -86553,6 +90718,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 SRT"
+          }
+        }
+      }
+    },
+    "Save SVG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVG sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save SVG"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar SVG"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer SVG"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva SVG"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVGを保存"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SVG 저장"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar SVG"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存 SVG"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存 SVG"
           }
         }
       }
@@ -87229,6 +91459,71 @@
     },
     "savings" : {
 
+    },
+    "Scalable SVG Vector" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skalierbare SVG-Vektorgrafik"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scalable SVG Vector"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vector SVG escalable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vecteur SVG évolutif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vettoriale SVG scalabile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケーラブルSVGベクター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스케일러블 SVG 벡터"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetor SVG escalável"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可缩放 SVG 矢量图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可縮放 SVG 向量圖"
+          }
+        }
+      }
     },
     "Scale Factor" : {
 
@@ -90163,6 +94458,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SHA-256 總和檢查碼"
+          }
+        }
+      }
+    },
+    "Shadows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shadows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ombre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャドウ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "섀도우"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombras"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阴影"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陰影"
           }
         }
       }
@@ -94027,6 +98387,9 @@
     "spectrum" : {
 
     },
+    "spectrum video" : {
+
+    },
     "speech" : {
 
     },
@@ -95370,6 +99733,9 @@
 
     },
     "spreadsheet from photo" : {
+
+    },
+    "sprint board" : {
 
     },
     "square" : {
@@ -97215,6 +101581,71 @@
         }
       }
     },
+    "Structuring action items & decisions into an interactive Kanban board…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgaben und Entscheidungen werden in ein interaktives Kanban-Board strukturiert …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structuring action items & decisions into an interactive Kanban board…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estructurando tareas y decisiones en un tablero Kanban interactivo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structuration des actions et décisions dans un tableau Kanban interactif…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strutturazione di attività e decisioni in una bacheca Kanban interattiva…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクション項目と決定事項をインタラクティブなカンバンボードに整理しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "액션 아이템과 결정 사항을 인터랙티브 칸반 보드로 구성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estruturando ações e decisões em um quadro Kanban interativo…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在将行动项和决策整理为交互式看板…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在將行動項目與決策整理為互動式看板…"
+          }
+        }
+      }
+    },
     "studio" : {
 
     },
@@ -98611,6 +103042,9 @@
         }
       }
     },
+    "svg" : {
+
+    },
     "Switch map style" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -98982,6 +103416,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將此文字合成為旁白音訊 (.m4a)"
+          }
+        }
+      }
+    },
+    "Synthesized 17×17×17 3D film LUT '%@' (.cube)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "17×17×17-3D-Film-LUT „%@“ (.cube) synthetisiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthesized 17×17×17 3D film LUT '%@' (.cube)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT de cine 3D 17×17×17 '%@' (.cube) sintetizada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT cinéma 3D 17×17×17 « %@ » (.cube) synthétisée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT cinematografica 3D 17×17×17 '%@' (.cube) sintetizzata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "17×17×17の3DフィルムLUT「%@」（.cube）を合成しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "17×17×17 3D 필름 LUT '%@'(.cube)을 합성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LUT cinematográfica 3D 17×17×17 '%@' (.cube) sintetizada."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已合成 17×17×17 3D 电影 LUT「%@」（.cube）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已合成 17×17×17 3D 電影 LUT「%@」（.cube）。"
           }
         }
       }
@@ -99581,6 +104080,9 @@
 
     },
     "Target output resolution. Keep Original to preserve dimensions." : {
+
+    },
+    "Target Photo" : {
 
     },
     "Target playback speed multiplier (0.25x slow motion to 4.0x timelapse)." : {
@@ -101733,6 +106235,71 @@
     "todo" : {
 
     },
+    "Toggle preview backdrop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschauhintergrund umschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle preview backdrop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar fondo de vista previa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer l’arrière-plan d’aperçu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia sfondo anteprima"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレビュー背景を切り替え"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미리보기 배경 전환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar fundo da pré-visualização"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换预览背景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換預覽背景"
+          }
+        }
+      }
+    },
     "Toggle preview backdrop (Checkerboard / Light / Dark)" : {
       "localizations" : {
         "de" : {
@@ -101936,6 +106503,74 @@
     },
     "Total" : {
 
+    },
+    "Traces multi-tone color layers on-device with Apple Vision Contours and fits smooth Bézier curves into an infinitely scalable .svg vector file." : {
+
+    },
+    "Tracing Vision contours & fitting smooth SVG Bézier curves…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision-Konturen werden verfolgt und glatte SVG-Bézierkurven angepasst …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracing Vision contours & fitting smooth SVG Bézier curves…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trazando contornos con Vision y ajustando curvas Bézier SVG suaves…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traçage des contours Vision et lissage des courbes de Bézier SVG…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracciamento contorni Vision e adattamento curve di Bézier SVG…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visionで輪郭を抽出し滑らかなSVGベジェ曲線に変換しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 윤곽선을 추적하고 매끄러운 SVG 베지어 곡선을 피팅하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traçando contornos com Vision e ajustando curvas Bézier SVG suaves…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 追踪轮廓并拟合平滑的 SVG 贝塞尔曲线…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 追蹤輪廓並擬合平滑的 SVG 貝茲曲線…"
+          }
+        }
+      }
     },
     "transcribe" : {
 
@@ -103096,6 +107731,74 @@
 
     },
     "Transcription complete" : {
+
+    },
+    "Transfer the film color grade from the second photo onto the first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Film-Farblook des zweiten Fotos auf das erste übertragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer the film color grade from the second photo onto the first"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferir la gradación de color de la segunda foto a la primera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transférer l’étalonnage cinéma de la deuxième photo sur la première"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasferisci la gradazione colore della seconda foto sulla prima"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2枚目の写真のフィルム色味を1枚目の写真に転写する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "두 번째 사진의 필름 색감을 첫 번째 사진에 이식하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferir a gradação de cores da segunda foto para a primeira"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将第二张照片的电影色调迁移到第一张照片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將第二張照片的電影色調轉移到第一張照片"
+          }
+        }
+      }
+    },
+    "Transforms any PDF, Markdown note, or scanned document on-device into a reflowable EPUB 3.3 eBook with an AI-designed cover and chapters ready for Apple Books." : {
 
     },
     "Transforms any PDF, meeting recording, video, or document into a self-contained offline Liquid Glass interactive briefing webpage (.html) with KPI cards, collapsible findings, and a live action checklist." : {
@@ -107001,6 +111704,71 @@
         }
       }
     },
+    "Turn this into an interactive Kanban action board (.html)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies in ein interaktives Kanban-Aktionsboard (.html) verwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this into an interactive Kanban action board (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir esto en un tablero Kanban interactivo (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer ceci en tableau Kanban interactif (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma questo in una bacheca Kanban interattiva (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この内容をインタラクティブなカンバンアクションボード（.html）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 내용을 인터랙티브 칸반 액션 보드(.html)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar isto em um quadro Kanban interativo (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此内容转化为交互式看板行动板（.html）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此內容轉化為互動式看板行動板（.html）"
+          }
+        }
+      }
+    },
     "Turn this PDF into a %lld-slide 16:9 presentation deck" : {
       "localizations" : {
         "de" : {
@@ -108987,6 +113755,340 @@
     },
     "vdsp" : {
 
+    },
+    "vector" : {
+
+    },
+    "Vector" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vektor"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vector"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vector"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vecteur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vettore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベクター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "벡터"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "矢量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向量"
+          }
+        }
+      }
+    },
+    "vectorize" : {
+
+    },
+    "Vectorize ${inputFile} to scalable SVG (.svg)" : {
+
+    },
+    "Vectorize Image to Scalable SVG (.svg)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild in skalierbare SVG-Grafik (.svg) vektorisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vectorize Image to Scalable SVG (.svg)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vectorizar imagen a SVG escalable (.svg)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vectoriser l’image en SVG évolutif (.svg)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vettorializza immagine in SVG scalabile (.svg)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像をスケーラブルSVG（.svg）にベクター化"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지를 스케일러블 SVG(.svg)로 벡터화"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetorizar imagem para SVG escalável (.svg)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将图像矢量化为可缩放 SVG（.svg）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將影像向量化為可縮放 SVG（.svg）"
+          }
+        }
+      }
+    },
+    "vectorize into a scalable SVG (.svg)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in skalierbare SVG (.svg) vektorisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vectorize into a scalable SVG (.svg)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vectorizar a un SVG escalable (.svg)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vectoriser en SVG évolutif (.svg)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vettorializzare in SVG scalabile (.svg)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケーラブルSVG（.svg）にベクター化"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스케일러블 SVG(.svg)로 벡터화"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vetorizar para SVG escalável (.svg)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "矢量化为可缩放 SVG（.svg）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向量化為可縮放 SVG（.svg）"
+          }
+        }
+      }
+    },
+    "Vectorize this graphic into a crisp scalable SVG (.svg)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Grafik in eine gestochen scharfe skalierbare SVG (.svg) vektorisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vectorize this graphic into a crisp scalable SVG (.svg)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vectorizar este gráfico en un SVG escalable y nítido (.svg)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vectoriser ce graphisme en un SVG net et évolutif (.svg)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vettorializza questa grafica in un SVG nitido e scalabile (.svg)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このグラフィックを鮮明なスケーラブルSVG（.svg）にベクター化する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 그래픽을 선명한 무한 확대 SVG 벡터(.svg)로 변환하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetorizar este gráfico em um SVG nítido e escalável (.svg)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此图形矢量化为清晰的可缩放 SVG（.svg）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此圖形向量化為清晰的可縮放 SVG（.svg）"
+          }
+        }
+      }
+    },
+    "Vectorized '%@' into crisp scalable SVG (%lld Bézier paths across %lld color layers)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ in gestochen scharfe SVG vektorisiert (%lld Bézierpfade auf %lld Farbebenen)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vectorized '%@' into crisp scalable SVG (%lld Bézier paths across %lld color layers)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se vectorizó '%@' en un SVG escalable y nítido (%lld trazados Bézier en %lld capas de color)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » vectorisé en SVG évolutif net (%lld courbes de Bézier sur %lld calques de couleur)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' vettorializzato in SVG scalabile nitido (%lld tracciati di Bézier su %lld livelli di colore)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を鮮明なスケーラブルSVG（ベジェパス%lld個 · %lldカラーレイヤー）にベクター化しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' 이미지를 선명한 SVG 벡터(%lld개 베지어 패스 · %lld개 색상 레이어)로 변환했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' vetorizado em SVG escalável nítido (%lld curvas Bézier em %lld camadas de cor)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已将「%@」矢量化为清晰的可缩放 SVG（%lld 条贝塞尔路径，%lld 个色彩图层）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已將「%@」向量化為清晰的可縮放 SVG（%lld 條貝茲路徑，%lld 個色彩圖層）。"
+          }
+        }
+      }
     },
     "Verify body copy maintains at least 4.5:1 contrast against the primary surface." : {
 
@@ -112144,6 +117246,71 @@
         }
       }
     },
+    "Wireframe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drahtgitter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wireframe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estructura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wireframe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワイヤーフレーム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "와이어프레임"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wireframe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线框"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線框"
+          }
+        }
+      }
+    },
     "word count" : {
 
     },
@@ -112654,6 +117821,12 @@
     "베스트 샷" : {
 
     },
+    "벡터" : {
+
+    },
+    "벡터화" : {
+
+    },
     "병합" : {
 
     },
@@ -112684,6 +117857,9 @@
     "비율별 크롭" : {
 
     },
+    "비트 비주얼라이저" : {
+
+    },
     "사운드 하이라이트" : {
 
     },
@@ -112700,6 +117876,15 @@
 
     },
     "상품 촬영" : {
+
+    },
+    "색감" : {
+
+    },
+    "색감 이식" : {
+
+    },
+    "색감 적용" : {
 
     },
     "색감보정" : {
@@ -112753,6 +117938,9 @@
     "스펙트럼" : {
 
     },
+    "스펙트럼 영상" : {
+
+    },
     "슬라이드 캡처" : {
 
     },
@@ -112772,6 +117960,9 @@
 
     },
     "압축" : {
+
+    },
+    "액션 보드" : {
 
     },
     "어조" : {
@@ -112861,6 +118052,9 @@
     "이미지생성" : {
 
     },
+    "이북" : {
+
+    },
     "이어서" : {
 
     },
@@ -112924,6 +118118,9 @@
     "장면 전환" : {
 
     },
+    "전자책" : {
+
+    },
     "점검" : {
 
     },
@@ -112973,6 +118170,12 @@
 
     },
     "카메라" : {
+
+    },
+    "칸반" : {
+
+    },
+    "컬러 그레이딩" : {
 
     },
     "컬러 시스템" : {
@@ -113071,16 +118274,49 @@
     "アーキテクチャ図" : {
 
     },
+    "カラーグレーディング" : {
+
+    },
+    "カンバン" : {
+
+    },
+    "ビートビジュアライザー" : {
+
+    },
+    "ベクター" : {
+
+    },
     "ルートマップ" : {
 
     },
     "代码架构" : {
 
     },
+    "仿色" : {
+
+    },
     "双人播客" : {
 
     },
+    "向量" : {
+
+    },
     "対談ポッドキャスト" : {
+
+    },
+    "电子书" : {
+
+    },
+    "看板" : {
+
+    },
+    "矢量" : {
+
+    },
+    "调色" : {
+
+    },
+    "電子書籍" : {
 
     }
   },

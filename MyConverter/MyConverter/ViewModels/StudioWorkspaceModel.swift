@@ -163,6 +163,7 @@ final class StudioWorkspaceModel {
     var aiFollowUpPrompts: [String] = []
     var attachedFileSignals: StudioAttachmentSignals = StudioAttachmentSignals()
     var suggestionRotationSeed: Int = 0
+    var sentenceEmbeddingRevision: Int = 0
     var isImportingFiles: Bool = false
     var isImportingPhotos: Bool = false
     var isEnhancingPrompt: Bool = false
@@ -290,6 +291,12 @@ final class StudioWorkspaceModel {
     private nonisolated static func inferredIntentKey(from prompt: String) -> String {
         let lower = prompt.lowercased()
         if lower.contains("usdz") || lower.contains("ar model") || lower.contains("ar 모델") || lower.contains("3d 모델") || lower.contains("3dモデル") || lower.contains("3d模型") || lower.contains("modèle 3d") || lower.contains("modelo 3d") || lower.contains("3d-modell") { return "spatial3DUSDZ" }
+        if lower.contains(".svg") || lower.contains("vectorize") || lower.contains("scalable svg") || lower.contains("벡터화") || lower.contains("svg 변환") || lower.contains("ベクター") || lower.contains("矢量") || lower.contains("向量") || lower.contains("vektorisier") || lower.contains("vectoriz") || lower.contains("vectoris") || lower.contains("vettorial") { return "vectorizeSVG" }
+        if lower.contains(".epub") || lower.contains("epub") || lower.contains("apple books") || lower.contains("ebook") || lower.contains("전자책") || lower.contains("이북") || lower.contains("電子書籍") || lower.contains("电子书") || lower.contains("電子書") || lower.contains("libro electrónico") || lower.contains("livre numérique") { return "publishEPUB" }
+        if lower.contains("apply") && (lower.contains("lut") || lower.contains(".cube")) || lower.contains("transfer") && lower.contains("color grade") || lower.contains("lut 적용") || lower.contains("색감 이식") || lower.contains("색감 적용") { return "applyColorLUT" }
+        if lower.contains(".cube") || lower.contains("3d lut") || lower.contains("color dna") || lower.contains("film lut") || lower.contains("컬러 lut") || lower.contains("색감 lut") || lower.contains("색감 추출") || lower.contains("3d-lut") || lower.contains("ルック") { return "extractColorLUT" }
+        if lower.contains("beat-synced") || lower.contains("bpm") || lower.contains("fft") || lower.contains("spectrum visualizer") || lower.contains("비트 싱크") || lower.contains("비트 비주얼라이저") || lower.contains("스펙트럼 영상") || lower.contains("ビートビジュアライザー") || lower.contains("节拍可视化") || lower.contains("節拍視覺化") { return "beatVisualizer" }
+        if lower.contains("kanban") || lower.contains("action board") || lower.contains("sprint board") || lower.contains("칸반") || lower.contains("액션 보드") || lower.contains("스프린트 보드") || lower.contains("カンバン") || lower.contains("看板") { return "kanbanBoard" }
         if lower.contains("two-host") || lower.contains("2-host") || lower.contains("podcast discussion") || lower.contains("두 명") || lower.contains("대화형 팟캐스트") || lower.contains("対談ポッドキャスト") || lower.contains("双人播客") || lower.contains("雙人播客") || lower.contains("zwei moderatoren") || lower.contains("dos presentadores") || lower.contains("deux animateurs") || lower.contains("due conduttori") || lower.contains("dois apresentadores") { return "twoHostPodcast" }
         if lower.contains("gpx") || lower.contains("gps route") || lower.contains("geo route") || lower.contains("경로 지도") || lower.contains("gps 경로") || lower.contains("ルートマップ") || lower.contains("gps路线") || lower.contains("gps路線") || lower.contains("gps-route") || lower.contains("ruta gps") || lower.contains("itinéraire gps") || lower.contains("percorso gps") || lower.contains("rota gps") { return "geoRouteGPX" }
         if lower.contains("architecture blueprint") || lower.contains("code architecture") || lower.contains("코드 아키텍처") || lower.contains("아키텍처 청사진") || lower.contains("アーキテクチャ図") || lower.contains("代码架构") || lower.contains("程式碼架構") || lower.contains("code-architektur") || lower.contains("arquitectura de código") || lower.contains("architecture du code") || lower.contains("architettura del codice") || lower.contains("arquitetura de código") { return "codeArchitecture" }
@@ -673,6 +680,14 @@ final class StudioWorkspaceModel {
             hints.append("target platform: Messenger / Discord (under 10 MB compact share)")
         } else if lower.contains("slack") || lower.contains("notion") || lower.contains("슬랙") || lower.contains("노션") || lower.contains("email") || lower.contains("메일") {
             hints.append("target platform: Work share (Markdown / PDF / compact WebP / briefing)")
+        } else if lower.contains("figma") || lower.contains("illustrator") || lower.contains("svg") || lower.contains("벡터") || lower.contains("피그마") || lower.contains("일러스트레이터") {
+            hints.append("target platform: Vector Design (scalable .svg vectorization)")
+        } else if lower.contains("books") || lower.contains("kindle") || lower.contains("epub") || lower.contains("전자책") || lower.contains("이북") || lower.contains("電子書籍") {
+            hints.append("target platform: Apple Books / eReader (.epub reflowable eBook)")
+        } else if lower.contains("final cut") || lower.contains("davinci") || lower.contains("premiere") || lower.contains("lightroom") || lower.contains("lut") || lower.contains("파이널컷") || lower.contains("다빈치") || lower.contains("색감") {
+            hints.append("target platform: Pro Color Grading (17x17x17 3D .cube LUT)")
+        } else if lower.contains("jira") || lower.contains("linear") || lower.contains("trello") || lower.contains("kanban") || lower.contains("칸반") || lower.contains("스프린트") {
+            hints.append("target platform: Project Tracking (interactive Kanban action board .html)")
         }
         return hints.isEmpty ? nil : hints.joined(separator: "; ")
     }
@@ -1684,6 +1699,14 @@ final class StudioWorkspaceModel {
             return selectDiverseSuggestions(from: pool)
         }
 
+        // 1b. Image + 3D .cube LUT mixed (pro color grading synergy!)
+        if iCount > 0 && signals.hasColorLUTFile && vCount == 0 && aCount == 0 && pCount == 0 {
+            add("ilut-apply", String(localized: "Apply this 3D LUT color grade onto the photo"), String(localized: "\"Apply 3D color LUT in Studio\""), .creative, priority: 100)
+            add("ilut-webp", String(localized: "Convert and optimize image to lightweight WebP"), String(localized: "\"Convert images to WebP with MyConverter\""), .conversion, priority: 82)
+            add("ilut-zip", String(localized: "Bundle all attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 70)
+            return selectDiverseSuggestions(from: pool)
+        }
+
         // 2. Video + Image mixed (logo / cover)
         if vCount > 0 && iCount > 0 && aCount == 0 && pCount == 0 {
             add("vi-logo", String(localized: "Stamp this image as a corner logo on the video"), String(localized: "\"Overlay logo on video in Studio\""), .creative, priority: 95)
@@ -1799,7 +1822,10 @@ final class StudioWorkspaceModel {
                     add("v1-thumb-pack", String(localized: "Pick top 3 sharpest hero thumbnails with Vision AI"), String(localized: "\"Generate smart video thumbnail pack in Studio\""), .creative, priority: 89)
                     add("v1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxVideoDurationSeconds >= 20 ? 91 : 80)
                 }
-                add("v1-vision-storyboard", String(localized: "Build an interactive Vision scene storyboard webpage (.html)"), String(localized: "\"Create interactive video storyboard in Studio\""), .creative, priority: (signals.videoHasOnScreenText || signals.maxVideoDurationSeconds >= 12) ? 97 : 84)
+                add("v1-vision-storyboard", String(localized: "Build an interactive Vision scene storyboard webpage (.html)"), String(localized: "\"Create interactive video storyboard in Studio\""), .creative, priority: (signals.videoHasOnScreenText || signals.isStaticScreenOrSlideVideo || signals.maxVideoDurationSeconds >= 12) ? 98 : 84)
+                if !signals.isStaticScreenOrSlideVideo {
+                    add("v1-film-lut", String(localized: "Extract this video's cinematic color DNA as a 3D LUT (.cube)"), String(localized: "\"Extract 3D color LUT in Studio\""), .creative, priority: signals.isHDRVideo ? 96 : 91)
+                }
                 add("v1-storyboard", String(localized: "Build a 6-frame storyboard contact sheet"), String(localized: "\"Create video storyboard in Studio\""), .creative, priority: hasAudTrack ? 70 : 86)
                 return selectDiverseSuggestions(from: pool)
             } else if vCount == 2 {
@@ -1868,8 +1894,16 @@ final class StudioWorkspaceModel {
                     add("i1-pro-enhance", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: 98)
                 }
                 if signals.hasTransparentPNG {
+                    add("i1-vector-svg", String(localized: "Vectorize this graphic into a crisp scalable SVG (.svg)"), String(localized: "\"Vectorize image to SVG in Studio\""), .creative, priority: 100)
                     add("i1-iconset", String(localized: "Generate a multi-size App Icon & Favicon ZIP"), String(localized: "\"Create app icon set in Studio\""), .conversion, priority: 96)
                     add("i1-sticker", String(localized: "Add a white die-cut sticker border to this PNG"), String(localized: "\"Create sticker PNG in Studio\""), .creative, priority: 94)
+                } else if signals.hasHighContrastFlatGraphic || signals.hasDesignOrBrandImage {
+                    add("i1-vector-svg", String(localized: "Vectorize this graphic into a crisp scalable SVG (.svg)"), String(localized: "\"Vectorize image to SVG in Studio\""), .creative, priority: 99)
+                } else {
+                    add("i1-vector-svg", String(localized: "Vectorize this graphic into a crisp scalable SVG (.svg)"), String(localized: "\"Vectorize image to SVG in Studio\""), .creative, priority: 84)
+                }
+                if signals.hasCameraEXIFTelemetry || (!signals.hasScreenshotLikeImage && !signals.hasDocumentInImage) {
+                    add("i1-film-lut", String(localized: "Extract this photo's film color DNA as a 3D LUT (.cube)"), String(localized: "\"Extract 3D color LUT in Studio\""), .creative, priority: signals.hasCameraEXIFTelemetry ? 98 : 88)
                 }
                 if signals.isPanoramaImage {
                     add("i1-carousel-split", String(localized: "Split this wide image into a 3-slide Instagram carousel"), String(localized: "\"Split image into carousel tiles in Studio\""), .creative, priority: 97)
@@ -1935,6 +1969,7 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             } else if iCount == 2 {
                 add("i2-beforeafter", String(localized: "Create a side-by-side before & after comparison"), String(localized: "\"Create before and after comparison in Studio\""), .creative, priority: 96)
+                add("i2-lut-transfer", String(localized: "Transfer the film color grade from the second photo onto the first"), String(localized: "\"Transfer photo color grade with 3D LUT in Studio\""), .creative, priority: 95)
                 if signals.hasActualGPS || signals.hasTravelGeoPhotoBatch {
                     add("i2-geo-gpx", String(localized: "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)"), String(localized: "\"Create GPS route map in Studio\""), .workflow, priority: 99)
                 }
@@ -1970,20 +2005,30 @@ final class StudioWorkspaceModel {
         if aCount > 0 {
             if aCount == 1 {
                 if signals.isLikelyMusicOrInstrumental {
+                    if signals.estimatedAudioBPM > 0 {
+                        add("a1-beat-visualizer", String(localized: "Create a \(signals.estimatedAudioBPM) BPM beat-synced spectrum visualizer video (.mp4)"), String(localized: "\"Create beat-synced visualizer video in Studio\""), .creative, priority: 100)
+                    } else {
+                        add("a1-beat-visualizer", String(localized: "Create a beat-synced 32-band FFT music visualizer video (.mp4)"), String(localized: "\"Create beat-synced visualizer video in Studio\""), .creative, priority: 98)
+                    }
                     add("a1-ringtone-music", String(localized: "Create a 30-second iPhone ringtone (.m4r)"), String(localized: "\"Create iPhone ringtone in Studio\""), .workflow, priority: 99)
-                    add("a1-waveform-music", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 98)
+                    add("a1-waveform-music", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 95)
                     add("a1-loudness-music", String(localized: "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum"), String(localized: "\"Analyze audio loudness and spectrum in Studio\""), .intelligence, priority: 97)
                     add("a1-sound-highlight-music", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: 94)
                     add("a1-clean-music", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 92)
                 } else if signals.detectedFilenameIntent == "meeting" {
                     add("a1-meeting-intent", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 100)
+                    add("a1-kanban-board", String(localized: "Turn this into an interactive Kanban action board (.html)"), String(localized: "\"Create Kanban action board in Studio\""), .workflow, priority: 97)
                     add("a1-twohost-podcast", String(localized: "Turn this recording into a two-host AI podcast discussion (.m4a)"), String(localized: "\"Create two-host AI podcast in Studio\""), .creative, priority: 96)
                     add("a1-study-intent", String(localized: "Transcribe recording and build a study guide with quiz"), String(localized: "\"Create study guide from audio in Studio\""), .workflow, priority: 92)
                 } else if signals.maxAudioDurationSeconds >= 45 {
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 98)
+                    add("a1-kanban-board", String(localized: "Turn this into an interactive Kanban action board (.html)"), String(localized: "\"Create Kanban action board in Studio\""), .workflow, priority: 94)
                     add("a1-twohost-podcast", String(localized: "Turn this recording into a two-host AI podcast discussion (.m4a)"), String(localized: "\"Create two-host AI podcast in Studio\""), .creative, priority: 95)
                     add("a1-split", String(localized: "Split this long audio into 3 equal-length parts"), String(localized: "\"Split audio in Studio\""), .workflow, priority: 86)
                 } else {
+                    if signals.estimatedAudioBPM > 0 {
+                        add("a1-beat-visualizer", String(localized: "Create a \(signals.estimatedAudioBPM) BPM beat-synced spectrum visualizer video (.mp4)"), String(localized: "\"Create beat-synced visualizer video in Studio\""), .creative, priority: 97)
+                    }
                     add("a1-ringtone", String(localized: "Create a 30-second iPhone ringtone (.m4r)"), String(localized: "\"Create iPhone ringtone in Studio\""), .workflow, priority: 96)
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 90)
                 }
@@ -2081,6 +2126,8 @@ final class StudioWorkspaceModel {
                 add("p1-briefing-html", String(localized: "Turn this into an interactive executive briefing webpage (.html)"), String(localized: "\"Create interactive executive briefing in Studio\""), .creative, priority: signals.maxPDFPages >= 3 ? 96 : 91)
                 add("p1-knowledge-graph", String(localized: "Map key concepts into an interactive knowledge graph (.html)"), String(localized: "\"Create interactive knowledge graph in Studio\""), .intelligence, priority: signals.maxPDFPages >= 3 ? 95 : 89)
                 add("p1-twohost-podcast", String(localized: "Turn this document into a two-host AI podcast discussion (.m4a)"), String(localized: "\"Create two-host AI podcast in Studio\""), .workflow, priority: signals.isLongFormDocument ? 99 : 94)
+                add("p1-publish-epub", String(localized: "Publish this document as an Apple Books eBook (.epub)"), String(localized: "\"Publish Apple Books eBook in Studio\""), .conversion, priority: (signals.isLongFormDocument || signals.maxPDFPages >= 3) ? 99 : 91)
+                add("p1-kanban-board", String(localized: "Turn this into an interactive Kanban action board (.html)"), String(localized: "\"Create Kanban action board in Studio\""), .workflow, priority: signals.hasMeetingTranscriptSignals ? 100 : 88)
                 add("p1-audio-briefing", String(localized: "Turn this document into a playable AI audio briefing (.m4a)"), String(localized: "\"Create AI audio briefing in Studio\""), .workflow, priority: signals.isLongFormDocument ? 95 : 89)
                 add("p1-share-draft", String(localized: "Draft a ready-to-send email summary for sharing this file"), String(localized: "\"Draft share email from file in Studio\""), .intelligence, priority: 93)
                 add("p1-sentiment", String(localized: "Analyze overall tone and sentiment with Apple NaturalLanguage"), String(localized: "\"Analyze document sentiment in Studio\""), .intelligence, priority: 78)
@@ -2133,6 +2180,12 @@ final class StudioWorkspaceModel {
             if signals.hasDatesOrScheduleInDocument {
                 add("txt-date-ics", String(localized: "Extract event details into an Apple Calendar (.ics) invite"), String(localized: "\"Extract calendar event with Studio\""), .workflow, priority: 98)
             }
+            if signals.hasMeetingTranscriptSignals {
+                add("txt-kanban-board", String(localized: "Turn this into an interactive Kanban action board (.html)"), String(localized: "\"Create Kanban action board in Studio\""), .workflow, priority: 100)
+            } else {
+                add("txt-kanban-board", String(localized: "Turn this into an interactive Kanban action board (.html)"), String(localized: "\"Create Kanban action board in Studio\""), .workflow, priority: 89)
+            }
+            add("txt-publish-epub", String(localized: "Publish this document as an Apple Books eBook (.epub)"), String(localized: "\"Publish Apple Books eBook in Studio\""), .conversion, priority: signals.isLongFormDocument ? 99 : 90)
             add("txt-pdf", String(localized: "Summarize key points and save as a PDF report"), String(localized: "\"Summarize this file in Studio\""), .intelligence, priority: 95)
             add("txt-share-draft", String(localized: "Draft a ready-to-send email summary for sharing this file"), String(localized: "\"Draft share email from file in Studio\""), .intelligence, priority: 92)
             add("txt-knowledge-graph", String(localized: "Map key concepts into an interactive knowledge graph (.html)"), String(localized: "\"Create interactive knowledge graph in Studio\""), .creative, priority: signals.isLongFormDocument ? 95 : 88)
@@ -2633,6 +2686,27 @@ final class StudioWorkspaceModel {
         }
         if s.hasFacesInImage && id.contains("spatial-usdz") {
             boost += 8
+        }
+        if (s.hasHighContrastFlatGraphic || s.hasTransparentPNG || s.hasDesignOrBrandImage) && id.contains("vector-svg") {
+            boost += 11
+        }
+        if (s.isLongFormDocument || s.maxPDFPages >= 3) && id.contains("epub") {
+            boost += 10
+        }
+        if s.hasCameraEXIFTelemetry && id.contains("lut") {
+            boost += 9
+        }
+        if s.hasColorLUTFile && id.contains("apply-lut") {
+            boost += 12
+        }
+        if (s.estimatedAudioBPM > 0 || s.isLikelyMusicOrInstrumental) && id.contains("beat-visualizer") {
+            boost += 11
+        }
+        if s.hasMeetingTranscriptSignals && id.contains("kanban") {
+            boost += 11
+        }
+        if s.isStaticScreenOrSlideVideo && (id.contains("storyboard") || id.contains("chapters") || id.contains("speed")) {
+            boost += 7
         }
         let affinity = StudioWorkspaceModel.savedCategoryAffinity()[category.rawValue] ?? 0
         if affinity >= 3 {
@@ -3276,9 +3350,13 @@ final class StudioWorkspaceModel {
         }
         Task.detached(priority: .utility) {
             var loadedWordMap: [NLLanguage: NLEmbedding] = [:]
+            var loadedSentenceMap: [NLLanguage: NLEmbedding] = [:]
             for lang in langs {
                 if let emb = NLEmbedding.wordEmbedding(for: lang) {
                     loadedWordMap[lang] = emb
+                }
+                if let sentEmb = NLEmbedding.sentenceEmbedding(for: lang) {
+                    loadedSentenceMap[lang] = sentEmb
                 }
             }
             await MainActor.run {
@@ -3287,9 +3365,80 @@ final class StudioWorkspaceModel {
                     if let emb = loadedWordMap[lang] {
                         cachedWordEmbeddings[lang] = emb
                     }
+                    if let sentEmb = loadedSentenceMap[lang] {
+                        cachedSentenceEmbeddings[lang] = sentEmb
+                    }
                 }
             }
         }
+    }
+
+    /// Non-blocking cache lookup for phrase-level `NLEmbedding.sentenceEmbedding`.
+    private static func preloadedSentenceEmbedding(for language: NLLanguage) -> NLEmbedding? {
+        if !didStartEmbeddingPrewarm {
+            prewarmWordEmbeddingsIfNeeded()
+        }
+        return cachedSentenceEmbeddings[language]
+    }
+
+    private static var pendingSentenceQueryKeys = Set<String>()
+
+    /// Computes or retrieves cached phrase-level cosine distances between the user's descriptive typing
+    /// and eligible catalog prompts off the MainActor so conversational thoughts with zero keyword overlap
+    /// ("확대해도 안 깨지게", "make this read like a book") surface the right Studio workflows organically.
+    private func scheduleSentenceEmbeddingLookupIfNeeded(
+        for normalizedQuery: String,
+        candidates: [IndexedSearchableSuggestion]
+    ) {
+        let typingLang = Self.resolvedTypingNLLanguage(for: normalizedQuery)
+        let targetLang = Self.preloadedSentenceEmbedding(for: typingLang) != nil ? typingLang : .english
+        guard Self.preloadedSentenceEmbedding(for: targetLang) != nil else { return }
+        let queryKey = "\(targetLang.rawValue)|\(normalizedQuery)"
+        guard !Self.pendingSentenceQueryKeys.contains(queryKey) else { return }
+
+        // Check if we already cached distances for the top candidate sample
+        let sample = Array(candidates.prefix(40))
+        let missing = sample.filter { Self.cachedSentenceDistances["\(queryKey)|\($0.item.id)"] == nil }
+        guard !missing.isEmpty else { return }
+
+        Self.pendingSentenceQueryKeys.insert(queryKey)
+        let pairs = missing.map { (id: $0.item.id, prompt: $0.lowerPrompt) }
+        Task.detached(priority: .utility) { [weak self] in
+            var computed: [String: Double] = [:]
+            if let emb = NLEmbedding.sentenceEmbedding(for: targetLang) {
+                for pair in pairs {
+                    let dist = emb.distance(between: normalizedQuery, and: pair.prompt, distanceType: .cosine)
+                    if dist.isFinite && dist > 0 && dist < 2.0 {
+                        computed["\(queryKey)|\(pair.id)"] = dist
+                    }
+                }
+            }
+            let finalComputed = computed
+            await MainActor.run { [weak self] in
+                Self.pendingSentenceQueryKeys.remove(queryKey)
+                guard !finalComputed.isEmpty else { return }
+                if Self.cachedSentenceDistances.count > 1_200 {
+                    Self.cachedSentenceDistances.removeAll()
+                }
+                for (k, v) in finalComputed {
+                    Self.cachedSentenceDistances[k] = v
+                }
+                self?.cachedMatchingKey = ""
+                self?.sentenceEmbeddingRevision &+= 1
+            }
+        }
+    }
+
+    private static func cachedSentenceSimilarityBoost(for normalizedQuery: String, entryID: String) -> Int {
+        let typingLang = resolvedTypingNLLanguage(for: normalizedQuery)
+        let targetLang = cachedSentenceEmbeddings[typingLang] != nil ? typingLang : .english
+        let key = "\(targetLang.rawValue)|\(normalizedQuery)|\(entryID)"
+        guard let dist = cachedSentenceDistances[key] else { return 0 }
+        // Cosine distance in [0, 2]: <= 0.42 is very close conceptual intent, <= 0.62 is meaningfully related
+        if dist <= 0.36 { return 16 }
+        if dist <= 0.48 { return 11 }
+        if dist <= 0.62 { return 6 }
+        return 0
     }
 
     /// Non-blocking cache lookup: returns preloaded embedding immediately, or nil without stalling MainActor.
@@ -3554,6 +3703,12 @@ final class StudioWorkspaceModel {
         case "spatial3DUSDZ": return String(localized: "build a 3D AR model (.usdz)")
         case "geoRouteGPX": return String(localized: "export a GPS route map (.gpx)")
         case "codeArchitecture": return String(localized: "map into a code architecture blueprint (.html)")
+        case "vectorizeSVG": return String(localized: "vectorize into a scalable SVG (.svg)")
+        case "publishEPUB": return String(localized: "publish as an Apple Books eBook (.epub)")
+        case "extractColorLUT": return String(localized: "extract a 3D film color LUT (.cube)")
+        case "applyColorLUT": return String(localized: "apply 3D LUT color grading")
+        case "beatVisualizer": return String(localized: "render a beat-synced FFT visualizer video (.mp4)")
+        case "kanbanBoard": return String(localized: "build an interactive Kanban action board (.html)")
         case "pdf": return String(localized: "combine into a PDF")
         default: return nil
         }
@@ -3570,7 +3725,8 @@ final class StudioWorkspaceModel {
             "wav", "flac", "srt", "vtt", "csv", "json", "zip", "ocr", "qr", "exif", "gps", "4k", "1080", "1080p",
             "720", "720p", "9:16", "16:9", "1:1", "4:5", "4:3", "bg", "wm", "hq", "ig", "yt", "sub", "bw", "pip",
             "lufs", "md", "html", "ai", "hdr", "fps", "mb", "kb",
-            "usdz", "gpx", "ar", "3d", "swift", "py", "ts", "js", "sql", "go", "rs", "css"
+            "usdz", "gpx", "ar", "3d", "swift", "py", "ts", "js", "sql", "go", "rs", "css",
+            "svg", "epub", "cube", "lut", "bpm", "fft", "kanban"
         ]
         let parts = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
         var didChange = false
@@ -3869,7 +4025,53 @@ final class StudioWorkspaceModel {
         "modèle": ["usdz", "3d", "ar", "spatial"],
         "modello": ["usdz", "3d", "ar", "spatial"],
         "riassumere": ["summarize", "briefing", "podcast"],
-        "tradurre": ["translate", "bilingual"]
+        "tradurre": ["translate", "bilingual"],
+        "svg": ["svg", "vector", "vectorize", "scalable", "bezier", "logo", "illustration"],
+        "벡터": ["svg", "vector", "vectorize", "scalable", "bezier", "logo"],
+        "벡터화": ["svg", "vector", "vectorize", "scalable", "bezier"],
+        "베지어": ["svg", "vector", "vectorize", "scalable"],
+        "ベクター": ["svg", "vector", "vectorize", "scalable"],
+        "矢量": ["svg", "vector", "vectorize", "scalable"],
+        "向量": ["svg", "vector", "vectorize", "scalable"],
+        "vektor": ["svg", "vector", "vectorize", "scalable"],
+        "vector": ["svg", "vector", "vectorize", "scalable", "bezier"],
+        "vectorizar": ["svg", "vector", "vectorize", "scalable"],
+        "vectoriser": ["svg", "vector", "vectorize", "scalable"],
+        "vettoriale": ["svg", "vector", "vectorize", "scalable"],
+        "epub": ["epub", "ebook", "books", "apple books", "publish", "book"],
+        "전자책": ["epub", "ebook", "books", "apple books", "publish", "book"],
+        "이북": ["epub", "ebook", "books", "apple books", "publish"],
+        "출판": ["epub", "ebook", "books", "apple books", "publish"],
+        "電子書籍": ["epub", "ebook", "books", "apple books", "publish"],
+        "电子书": ["epub", "ebook", "books", "apple books", "publish"],
+        "電子書": ["epub", "ebook", "books", "apple books", "publish"],
+        "ebook": ["epub", "ebook", "books", "apple books", "publish"],
+        "lut": ["lut", "cube", "color", "grade", "film", "cinema", "davinci", "final cut"],
+        "cube": ["lut", "cube", "color", "grade", "film", "cinema"],
+        "색감": ["lut", "cube", "color", "grade", "film", "cinema", "palette"],
+        "색보정": ["lut", "cube", "color", "grade", "film", "enhance"],
+        "컬러그레이딩": ["lut", "cube", "color", "grade", "film", "cinema"],
+        "필름색감": ["lut", "cube", "color", "grade", "film", "vintage"],
+        "カラーグレーディング": ["lut", "cube", "color", "grade", "film"],
+        "调色": ["lut", "cube", "color", "grade", "film"],
+        "調色": ["lut", "cube", "color", "grade", "film"],
+        "farblook": ["lut", "cube", "color", "grade", "film"],
+        "etalonnage": ["lut", "cube", "color", "grade", "film"],
+        "gradazione": ["lut", "cube", "color", "grade", "film"],
+        "bpm": ["bpm", "beat", "visualizer", "spectrum", "fft", "music", "mp4"],
+        "비트": ["bpm", "beat", "visualizer", "spectrum", "fft", "music"],
+        "비주얼라이저": ["bpm", "beat", "visualizer", "spectrum", "fft", "waveform"],
+        "스펙트럼영상": ["bpm", "beat", "visualizer", "spectrum", "fft", "mp4"],
+        "ビジュアライザー": ["bpm", "beat", "visualizer", "spectrum", "fft"],
+        "可视化": ["bpm", "beat", "visualizer", "spectrum", "fft"],
+        "視覺化": ["bpm", "beat", "visualizer", "spectrum", "fft"],
+        "칸반": ["kanban", "sprint", "board", "action", "tasks", "todo", "html"],
+        "액션보드": ["kanban", "sprint", "board", "action", "tasks", "todo"],
+        "스프린트": ["kanban", "sprint", "board", "action", "tasks"],
+        "업무보드": ["kanban", "sprint", "board", "action", "tasks"],
+        "カンバン": ["kanban", "sprint", "board", "action", "tasks"],
+        "看板": ["kanban", "sprint", "board", "action", "tasks"],
+        "kanban": ["kanban", "sprint", "board", "action", "tasks", "todo", "html"]
     ]
 
     private struct IndexedSearchableSuggestion {
@@ -3950,7 +4152,7 @@ final class StudioWorkspaceModel {
         guard !baseQuery.isEmpty else { return [] }
 
         // Memoize per-frame & per-query so repeated SwiftUI reads in the same render pass are O(1)
-        let cacheKey = "\(baseQuery)|\(attachedURLs.count)|\(latestResult?.id.uuidString ?? "")|\(liveTypingQueryKey)|\(aiLiveTypingSuggestions.count)|\(pinnedPrompts.count)|\(suggestionRotationSeed)"
+        let cacheKey = "\(baseQuery)|\(attachedURLs.count)|\(latestResult?.id.uuidString ?? "")|\(liveTypingQueryKey)|\(aiLiveTypingSuggestions.count)|\(pinnedPrompts.count)|\(suggestionRotationSeed)|\(sentenceEmbeddingRevision)"
         if cacheKey == cachedMatchingKey {
             return cachedMatchingResults
         }
@@ -4282,11 +4484,20 @@ final class StudioWorkspaceModel {
         let decayedHabits = StudioWorkspaceModel.decayedIntentAffinityWeights()
         let mediaScope = currentMediaAffinityScope
 
-        for entry in Self.indexedPromptCatalog where satisfies(entry.requirement) {
+        let eligibleCatalog = Self.indexedPromptCatalog.filter { satisfies($0.requirement) }
+        if normalizedQuery.count >= 5 {
+            scheduleSentenceEmbeddingLookupIfNeeded(for: normalizedQuery, candidates: eligibleCatalog)
+        }
+
+        for entry in eligibleCatalog {
             let entryIntent = entry.intentKey
             let exactMarkovBoost = markovNextLower.contains(entry.lowerPrompt) ? 8 : 0
             let intentMarkovBoost = min(7, Int(((markovIntentWeights[entryIntent] ?? 0) * 1.6).rounded()))
             let habitBoost = min(5, Int(((decayedHabits["\(mediaScope):\(entryIntent)"] ?? 0) * 0.6).rounded()))
+            let sentenceBoost = normalizedQuery.count >= 5
+                ? Self.cachedSentenceSimilarityBoost(for: normalizedQuery, entryID: entry.item.id)
+                : 0
+            let beforeCount = scored.count
             evaluateIndexed(
                 item: entry.item,
                 lowerPrompt: entry.lowerPrompt,
@@ -4299,8 +4510,14 @@ final class StudioWorkspaceModel {
                 keywordChosungs: entry.keywordChosungs,
                 foldedAccentTokens: entry.foldedAccentTokens,
                 category: entry.category,
-                contextBoost: exactMarkovBoost + intentMarkovBoost + habitBoost
+                contextBoost: exactMarkovBoost + intentMarkovBoost + habitBoost + sentenceBoost
             )
+            // Pure conceptual phrase match via NLEmbedding.sentenceEmbedding when zero literal keywords overlapped
+            if scored.count == beforeCount && sentenceBoost >= 11 && !seenPrompts.contains(entry.lowerPrompt) {
+                let signalBoost = signalRelevanceBoost(for: entry.item.id, keywords: entry.lowerKeywords, category: entry.category)
+                seenPrompts.insert(entry.lowerPrompt)
+                scored.append((entry.item, entry.category, sentenceBoost + exactMarkovBoost + intentMarkovBoost + habitBoost + signalBoost))
+            }
         }
 
         scored.sort { lhs, rhs in
@@ -4377,6 +4594,13 @@ final class StudioWorkspaceModel {
                 let stem = Self.normalizedKoreanStem(lower)
                 if stem.count >= 2, stem != lower, seen.insert(stem).inserted {
                     tokens.append(stem)
+                }
+                // Also include high-precision conversational synonyms so typing "누끼", "전자책", or "벡터"
+                // organically illuminates matching target concepts in localized suggestions.
+                if let syns = Self.conversationalSynonyms[lower] ?? Self.conversationalSynonyms[stem] {
+                    for syn in syns.prefix(3) where syn.count >= 2 && seen.insert(syn).inserted {
+                        tokens.append(syn)
+                    }
                 }
             }
         }
@@ -4515,6 +4739,54 @@ final class StudioWorkspaceModel {
     }
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
+        StudioSearchableSuggestion(
+            id: "cat-vector-svg",
+            prompt: String(localized: "Vectorize this graphic into a crisp scalable SVG (.svg)"),
+            siriHint: String(localized: "\"Vectorize image to SVG in Studio\""),
+            keywords: ["svg", "vector", "vectorize", "scalable", "bezier", "logo", "sketch", "icon", "figma", "illustrator", "벡터", "벡터화", "로고", "아이콘", "스케치", "ベクター", "矢量", "向量", "vektor", "vectorizar", "vectoriser", "vettoriale"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-publish-epub",
+            prompt: String(localized: "Publish this document as an Apple Books eBook (.epub)"),
+            siriHint: String(localized: "\"Publish Apple Books eBook in Studio\""),
+            keywords: ["epub", "ebook", "apple books", "books", "publish", "book", "kindle", "reader", "전자책", "이북", "출판", "애플북스", "도서", "電子書籍", "电子书", "電子書", "libro electrónico", "livre numérique"],
+            requirement: .anyFile,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-extract-lut-cube",
+            prompt: String(localized: "Extract this photo's film color DNA as a 3D LUT (.cube)"),
+            siriHint: String(localized: "\"Extract 3D color LUT in Studio\""),
+            keywords: ["lut", "cube", "3d lut", "color dna", "film", "cinema", "color grade", "davinci", "final cut", "lightroom", "색감", "색감추출", "컬러그레이딩", "필름색감", "파이널컷", "다빈치", "カラーグレーディング", "调色", "調色", "farblook", "etalonnage", "gradazione"],
+            requirement: .anyFile,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-apply-lut-grade",
+            prompt: String(localized: "Transfer the film color grade from the second photo onto the first"),
+            siriHint: String(localized: "\"Transfer photo color grade with 3D LUT in Studio\""),
+            keywords: ["lut", "cube", "apply lut", "transfer color", "color match", "grade", "film", "색감적용", "색감이식", "색감복사", "컬러매치", "색보정", "色合わせ", "仿色", "色彩迁移"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-beat-visualizer-mp4",
+            prompt: String(localized: "Create a beat-synced 32-band FFT music visualizer video (.mp4)"),
+            siriHint: String(localized: "\"Create beat-synced visualizer video in Studio\""),
+            keywords: ["bpm", "beat", "visualizer", "spectrum", "fft", "music video", "audio visualizer", "mp4", "비트", "비트싱크", "비주얼라이저", "스펙트럼", "음악영상", "ビートビジュアライザー", "节拍可视化", "節拍視覺化", "visualizador", "visualiseur"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-kanban-action-board",
+            prompt: String(localized: "Turn this into an interactive Kanban action board (.html)"),
+            siriHint: String(localized: "\"Create Kanban action board in Studio\""),
+            keywords: ["kanban", "sprint", "board", "action items", "tasks", "todo", "meeting", "jira", "trello", "html", "칸반", "칸반보드", "액션보드", "할일보드", "스프린트", "업무정리", "カンバン", "看板", "tablero kanban", "tableau kanban"],
+            requirement: .anyFile,
+            category: .workflow
+        ),
         StudioSearchableSuggestion(
             id: "cat-spatial-usdz-3d",
             prompt: String(localized: "Turn this photo into an interactive 3D AR model (.usdz)"),
@@ -6813,6 +7085,24 @@ final class StudioWorkspaceModel {
                     String(localized: "Compute SHA-256 checksum for this file")
                 ]
             }
+            if ext == "svg" {
+                return [
+                    String(localized: "Bundle all generated files into a single ZIP archive"),
+                    String(localized: "Compute SHA-256 checksum for this file")
+                ]
+            }
+            if ext == "epub" {
+                return [
+                    String(localized: "Draft a ready-to-send email summary for sharing this file"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "cube" {
+                return [
+                    String(localized: "Compute SHA-256 checksum for this file"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
             if ["gpx", "geojson"].contains(ext) {
                 return [
                     String(localized: "Draft a ready-to-send email summary of this file"),
@@ -8873,6 +9163,73 @@ final class StudioWorkspaceModel {
                 summary: String(localized: "Mapped '\(res.title)' (\(res.symbolCount) symbols, \(res.importCount) imports)."),
                 actionLabel: String(localized: "Code Architecture Blueprint"),
                 systemImage: "cpu.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .vectorizeImageToSVG(colorLayers):
+            let res = try await StudioUltraAppleEngines.vectorizeImageToSVG(files, colorLayers: colorLayers, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Vectorized '\(res.title)' into crisp scalable SVG (\(res.pathCount) Bézier paths across \(res.layerCount) color layers)."),
+                actionLabel: String(localized: "Scalable SVG Vector"),
+                systemImage: "scribble.variable",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .publishEBookEPUB:
+            let res = try await StudioUltraAppleEngines.publishEBookEPUB(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Published Apple Books eBook '\(res.title)' (\(res.chapterCount) chapters · \(res.wordCount) words)."),
+                actionLabel: String(localized: "Apple Books eBook"),
+                systemImage: "book.closed.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .extractCinematicLUT:
+            let res = try await StudioUltraAppleEngines.extractCinematicLUT(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Synthesized 17×17×17 3D film LUT '\(res.lookName)' (.cube)."),
+                actionLabel: String(localized: "3D Film Color LUT"),
+                systemImage: "cube.fill",
+                textOutput: res.summaryMarkdown,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyColorLUT(intensity):
+            let res = try await StudioUltraAppleEngines.applyColorLUT(files, intensity: intensity, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Graded photo with 3D color LUT '\(res.lookName)' on Metal GPU."),
+                actionLabel: String(localized: "3D LUT Color Grade"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .createBeatSyncedVisualizerVideo:
+            let res = try await StudioUltraAppleEngines.createBeatSyncedVisualizerVideo(files, onSubProgress: onSubProgress)
+            let bpmBadge = res.bpm > 0 ? " (\(res.bpm) BPM)" : ""
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered 32-band Accelerate FFT visualizer '\(res.headline)'\(bpmBadge)."),
+                actionLabel: String(localized: "Beat Spectrum Visualizer"),
+                systemImage: "waveform.circle.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateInteractiveKanbanHTML:
+            let res = try await StudioUltraAppleEngines.generateInteractiveKanbanHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Created interactive Kanban board '\(res.title)' (\(res.cardCount) actionable cards)."),
+                actionLabel: String(localized: "Interactive Kanban Board"),
+                systemImage: "rectangle.split.3x1.fill",
                 textOutput: nil,
                 outputFiles: [res.output],
                 completedAt: .now
@@ -11002,6 +11359,12 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateTwoHostAIPodcast
     case generateGeospatialRouteGPX
     case generateCodeArchitectureBlueprintHTML
+    case vectorizeImageToSVG(colorLayers: Int)
+    case publishEBookEPUB
+    case extractCinematicLUT
+    case applyColorLUT(intensity: Double)
+    case createBeatSyncedVisualizerVideo
+    case generateInteractiveKanbanHTML
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -11258,6 +11621,12 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateTwoHostAIPodcast: String(localized: "Scripting & recording two-host AI podcast dialogue (.m4a)…")
         case .generateGeospatialRouteGPX: String(localized: "Extracting GPS coordinates & plotting Apple Maps route (.gpx)…")
         case .generateCodeArchitectureBlueprintHTML: String(localized: "Mapping code symbols & building interactive architecture blueprint…")
+        case .vectorizeImageToSVG: String(localized: "Tracing Vision contours & fitting smooth SVG Bézier curves…")
+        case .publishEBookEPUB: String(localized: "Designing editorial cover & packaging Apple Books eBook (.epub)…")
+        case .extractCinematicLUT: String(localized: "Analyzing color zones & synthesizing 17×17×17 3D LUT (.cube)…")
+        case .applyColorLUT: String(localized: "Applying 3D color LUT via Metal CoreImage…")
+        case .createBeatSyncedVisualizerVideo: String(localized: "Computing 32-band Accelerate FFT spectrum & rendering beat visualizer…")
+        case .generateInteractiveKanbanHTML: String(localized: "Structuring action items & decisions into an interactive Kanban board…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -11506,6 +11875,18 @@ nonisolated enum StudioResolvedAction: Sendable {
             "map.fill"
         case .generateCodeArchitectureBlueprintHTML:
             "cpu.fill"
+        case .vectorizeImageToSVG:
+            "scribble.variable"
+        case .publishEBookEPUB:
+            "book.closed.fill"
+        case .extractCinematicLUT:
+            "cube.fill"
+        case .applyColorLUT:
+            "camera.filters"
+        case .createBeatSyncedVisualizerVideo:
+            "waveform.circle.fill"
+        case .generateInteractiveKanbanHTML:
+            "rectangle.split.3x1.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -12006,6 +12387,36 @@ enum StudioNaturalLanguageRouter {
         // AST-Lite Parser + FoundationModels -> Interactive Code Architecture Blueprint (.html)
         if fileCount > 0 && (lower.contains("architecture blueprint") || lower.contains("code architecture") || lower.contains("코드 아키텍처") || lower.contains("아키텍처 청사진") || lower.contains("코드 구조도") || lower.contains("アーキテクチャ図") || lower.contains("代码架构") || lower.contains("程式碼架構") || lower.contains("code-architektur") || lower.contains("arquitectura de código") || lower.contains("architecture du code") || lower.contains("architettura del codice") || lower.contains("arquitetura de código")) {
             return .generateCodeArchitectureBlueprintHTML
+        }
+
+        // Vision Contour + Multi-Tone Color-Layer Vectorizer -> Crisp Scalable SVG (.svg)
+        if hasImages && (lower.contains(".svg") || lower.contains("svg") || lower.contains("vectorize") || lower.contains("벡터화") || lower.contains("벡터로") || lower.contains("ベクター") || lower.contains("矢量") || lower.contains("向量") || lower.contains("vektorisier") || lower.contains("vectorizar") || lower.contains("vectoriser") || lower.contains("vettorial")) {
+            return .vectorizeImageToSVG(colorLayers: 5)
+        }
+
+        // Apple Books Native EPUB 3.3 Publisher (.epub)
+        if fileCount > 0 && (lower.contains(".epub") || lower.contains("epub") || lower.contains("apple books") || lower.contains("ebook") || lower.contains("전자책") || lower.contains("이북") || lower.contains("電子書籍") || lower.contains("电子书") || lower.contains("電子書") || lower.contains("libro electrónico") || lower.contains("livre numérique")) {
+            return .publishEBookEPUB
+        }
+
+        // Apply 3D .cube Color LUT or Transfer Reference Photo Color Look (Metal CIColorCube)
+        if hasImages && ((lower.contains("apply") && (lower.contains("lut") || lower.contains(".cube"))) || (lower.contains("transfer") && lower.contains("color")) || lower.contains("lut 적용") || lower.contains("색감 이식") || lower.contains("색감 적용") || lower.contains("색감 복사") || lower.contains("色合わせ") || lower.contains("仿色")) {
+            return .applyColorLUT(intensity: 0.90)
+        }
+
+        // Cinematic Film Color DNA -> 17x17x17 3D LUT (.cube)
+        if (hasImages || hasVideos) && (lower.contains(".cube") || lower.contains("3d lut") || lower.contains("color dna") || lower.contains("film lut") || lower.contains("lut") || lower.contains("색감 추출") || lower.contains("필름 색감") || lower.contains("컬러 그레이딩") || lower.contains("カラーグレーディング") || lower.contains("调色") || lower.contains("調色")) {
+            return .extractCinematicLUT
+        }
+
+        // Accelerate vDSP 32-Band FFT Beat-Synced Kinetic Visualizer Video (.mp4)
+        if (hasAudio || hasVideos) && (lower.contains("beat-synced") || lower.contains("beat visualizer") || lower.contains("bpm") || lower.contains("fft") || lower.contains("spectrum visualizer") || lower.contains("music visualizer") || lower.contains("비트 싱크") || lower.contains("비트 비주얼라이저") || lower.contains("스펙트럼 영상") || lower.contains("ビートビジュアライザー") || lower.contains("节拍可视化") || lower.contains("節拍視覺化")) {
+            return .createBeatSyncedVisualizerVideo
+        }
+
+        // Interactive Kanban Action & Decision Sprint Board (.html)
+        if fileCount > 0 && (lower.contains("kanban") || lower.contains("action board") || lower.contains("sprint board") || lower.contains("칸반") || lower.contains("액션 보드") || lower.contains("스프린트 보드") || lower.contains("업무 보드") || lower.contains("カンバン") || lower.contains("看板") || lower.contains("tablero kanban") || lower.contains("tableau kanban")) {
+            return .generateInteractiveKanbanHTML
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

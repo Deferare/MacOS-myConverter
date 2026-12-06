@@ -14900,6 +14900,15 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var isSourceCodeDocument: Bool = false
     var has3DModelFile: Bool = false
     var hasGeoRouteFile: Bool = false
+    var hasSVGFile: Bool = false
+    var hasColorLUTFile: Bool = false
+    var hasEPUBFile: Bool = false
+    var hasHighContrastFlatGraphic: Bool = false
+    var isGrayscaleOrMonochromePhoto: Bool = false
+    var hasCameraEXIFTelemetry: Bool = false
+    var estimatedAudioBPM: Int = 0
+    var isStaticScreenOrSlideVideo: Bool = false
+    var hasMeetingTranscriptSignals: Bool = false
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
@@ -14947,6 +14956,9 @@ nonisolated enum StudioAttachmentSignalProber {
             if codeExtensions.contains(ext) { signals.isSourceCodeDocument = true }
             if model3DExtensions.contains(ext) { signals.has3DModelFile = true }
             if geoRouteExtensions.contains(ext) { signals.hasGeoRouteFile = true }
+            if ext == "svg" { signals.hasSVGFile = true }
+            if ext == "cube" { signals.hasColorLUTFile = true }
+            if ext == "epub" { signals.hasEPUBFile = true }
             if ext == "pdf" || StudioWorkspaceModel.isTextDocumentURL(url) {
                 documentBaseStems.append(url.deletingPathExtension().lastPathComponent.lowercased())
             }
@@ -14994,6 +15006,9 @@ nonisolated enum StudioAttachmentSignalProber {
                             }
                             if !signals.hasContactDetailsInDocument && containsContactDetails(in: firstText) {
                                 signals.hasContactDetailsInDocument = true
+                            }
+                            if !signals.hasMeetingTranscriptSignals && containsMeetingTranscriptPattern(in: firstText) {
+                                signals.hasMeetingTranscriptSignals = true
                             }
                         }
                     }
@@ -15059,7 +15074,14 @@ nonisolated enum StudioAttachmentSignalProber {
                         kCGImageSourceThumbnailMaxPixelSize: 512,
                         kCGImageSourceCreateThumbnailWithTransform: true
                     ]
-                    return CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOpts as CFDictionary)
+                    let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOpts as CFDictionary)
+                    if let thumb {
+                        let visualProfile = StudioUltraAppleEngines.probeImageVisualProfile(cgImage: thumb, props: props)
+                        if visualProfile.hasHighContrastFlatGraphic { signals.hasHighContrastFlatGraphic = true }
+                        if visualProfile.isGrayscaleOrMonochromePhoto { signals.isGrayscaleOrMonochromePhoto = true }
+                        if visualProfile.hasCameraEXIFTelemetry { signals.hasCameraEXIFTelemetry = true }
+                    }
+                    return thumb
                 }
                 if let cgImage = thumbnailForVision {
                     visionProbedImageCount += 1
@@ -15183,7 +15205,9 @@ nonisolated enum StudioAttachmentSignalProber {
                 }
                 if visualProbedVideoCount < 1 && !Task.isCancelled {
                     visualProbedVideoCount += 1
-                    let vVisual = await StudioNextGenAppleEngines.probeVideoVisualAndGPSSignals(url: url)
+                    async let vVisualProbe = StudioNextGenAppleEngines.probeVideoVisualAndGPSSignals(url: url)
+                    async let staticScreenProbe = StudioUltraAppleEngines.probeIsStaticScreenOrSlideVideo(url: url)
+                    let (vVisual, isStaticScreen) = await (vVisualProbe, staticScreenProbe)
                     if vVisual.hasTalkingFace { signals.videoHasTalkingFace = true }
                     if vVisual.hasOnScreenText { signals.videoHasOnScreenText = true }
                     if let vScene = vVisual.sceneLabel, signals.detectedVideoSceneLabel == nil {
@@ -15193,6 +15217,7 @@ nonisolated enum StudioAttachmentSignalProber {
                         signals.videoHasGPSLocation = true
                         signals.hasActualGPS = true
                     }
+                    if isStaticScreen { signals.isStaticScreenOrSlideVideo = true }
                 }
             } else if StudioWorkspaceModel.isPureAudioURL(url) {
                 let audioDur: Double = await SecurityScopedResourceAccess.withAccess(to: url) {
@@ -15210,9 +15235,12 @@ nonisolated enum StudioAttachmentSignalProber {
                 if acoustics.isLossless { signals.isLosslessAudio = true }
                 if spectralProbedAudioCount < 1 && !Task.isCancelled {
                     spectralProbedAudioCount += 1
-                    let spectral = await StudioNextGenAppleEngines.probeAudioSpectralProfile(url: url)
+                    async let spectralProbe = StudioNextGenAppleEngines.probeAudioSpectralProfile(url: url)
+                    async let beatProbe = StudioUltraAppleEngines.probeAudioBeatProfile(url: url)
+                    let (spectral, beat) = await (spectralProbe, beatProbe)
                     if spectral.isLikelyMusicOrInstrumental { signals.isLikelyMusicOrInstrumental = true }
                     if spectral.hasMultiSpeakerDynamics { signals.hasMultiSpeakerOrInterviewAudio = true }
+                    if beat.estimatedBPM > 0 { signals.estimatedAudioBPM = beat.estimatedBPM }
                 }
             } else if ext == "zip" {
                 SecurityScopedResourceAccess.withAccess(to: url) {
@@ -15243,6 +15271,9 @@ nonisolated enum StudioAttachmentSignalProber {
                         }
                         if !signals.hasContactDetailsInDocument && containsContactDetails(in: text) {
                             signals.hasContactDetailsInDocument = true
+                        }
+                        if !signals.hasMeetingTranscriptSignals && containsMeetingTranscriptPattern(in: text) {
+                            signals.hasMeetingTranscriptSignals = true
                         }
                         if ext == "csv" || ext == "tsv" {
                             let sep: Character = ext == "tsv" ? "\t" : ","
@@ -15382,6 +15413,15 @@ nonisolated enum StudioAttachmentSignalProber {
         if signals.isSourceCodeDocument { detectedHints.append("source code module attached (ideal for interactive Code Architecture Blueprint .html)") }
         if signals.has3DModelFile { detectedHints.append("3D model file attached") }
         if signals.hasGeoRouteFile { detectedHints.append("GPS/GeoJSON route file attached") }
+        if signals.hasSVGFile { detectedHints.append("scalable vector SVG file attached") }
+        if signals.hasColorLUTFile { detectedHints.append("3D .cube color LUT file attached (ideal for applying cinematic color grade to photos)") }
+        if signals.hasEPUBFile { detectedHints.append("EPUB eBook file attached") }
+        if signals.hasHighContrastFlatGraphic { detectedHints.append("high-contrast flat graphic/logo/sketch ideal for true scalable SVG vectorization (.svg)") }
+        if signals.isGrayscaleOrMonochromePhoto { detectedHints.append("monochrome/grayscale artwork or archival scan") }
+        if signals.hasCameraEXIFTelemetry { detectedHints.append("camera exposure/lens EXIF telemetry present (ideal for 3D cinema LUT .cube extraction or editorial film frame)") }
+        if signals.estimatedAudioBPM > 0 { detectedHints.append("detected rhythmic tempo ~\(signals.estimatedAudioBPM) BPM (ideal for Accelerate FFT beat-synced kinetic visualizer .mp4)") }
+        if signals.isStaticScreenOrSlideVideo { detectedHints.append("static presentation/screen-recording motion profile (ideal for chapters, storyboard, and 2x speed-up)") }
+        if signals.hasMeetingTranscriptSignals { detectedHints.append("structured meeting/action-item transcript detected (ideal for interactive Kanban action board .html or two-host podcast)") }
         if !signals.attachedExtensions.isEmpty { detectedHints.append("current formats: \(signals.attachedExtensions.joined(separator: ", "))") }
         if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }
         if !detectedHints.isEmpty {
@@ -15451,6 +15491,28 @@ nonisolated enum StudioAttachmentSignalProber {
             if match.resultType == .phoneNumber { hasPhone = true }
             if match.resultType == .link, match.url?.scheme?.lowercased() == "mailto" { hasEmail = true }
             if hasPhone && hasEmail { return true }
+        }
+        return false
+    }
+
+    private static func containsMeetingTranscriptPattern(in text: String) -> Bool {
+        let sample = String(text.prefix(3_500)).lowercased()
+        guard sample.count >= 40 else { return false }
+        let markers = [
+            "action item", "next step", "todo", "to-do", "follow up", "follow-up", "sprint", "blocker", "milestone", "owner:", "decision:",
+            "할 일", "액션 아이템", "회의록", "결정 사항", "담당자", "일정", "이슈", "블로커",
+            "アクション", "議事録", "決定事項", "待办", "行动项", "會議記錄", "待辦"
+        ]
+        var hits = 0
+        for m in markers where sample.contains(m) {
+            hits += 1
+            if hits >= 2 { return true }
+        }
+        // Detect speaker turn patterns like "[00:12]" or "- [ ]" checklists
+        if sample.contains("- [ ]") || sample.contains("- [x]") { return true }
+        if let rx = try? NSRegularExpression(pattern: #"(\[\d{1,2}:\d{2}\]|^[a-z가-힣]{1,12}\s*:)"#, options: [.anchorsMatchLines]),
+           rx.matches(in: sample, range: NSRange(location: 0, length: (sample as NSString).length)).count >= 3 {
+            return true
         }
         return false
     }

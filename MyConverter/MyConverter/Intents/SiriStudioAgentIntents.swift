@@ -5943,6 +5943,339 @@ extension CreateCodeArchitectureMapIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreateCodeArchitectureMapIntent: LongRunningIntent {}
 
+// MARK: - Vectorize Image to Scalable SVG Intent (.svg) (Vision Contours + Multi-Tone Color Layers + FoundationModels)
+
+struct VectorizeImageToSVGIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Vectorize Image to Scalable SVG (.svg)"
+    static let description = IntentDescription(
+        "Traces multi-tone color layers on-device with Apple Vision Contours and fits smooth Bézier curves into an infinitely scalable .svg vector file.",
+        categoryName: "Studio AI",
+        searchKeywords: ["svg", "vectorize", "vector", "logo", "bezier", "벡터", "벡터화", "ベクター", "矢量", "向量"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Image",
+        description: "Logo, icon, sketch, or photo to vectorize into scalable SVG.",
+        supportedContentTypes: [.image]
+    )
+    var inputFile: IntentFile
+
+    @Parameter(
+        title: "Color Layers",
+        description: "Number of quantized color layers (3 to 7, default 5).",
+        default: 5,
+        controlStyle: .stepper,
+        inclusiveRange: (3, 7)
+    )
+    var colorLayers: Int
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Vectorize \(\.$inputFile) to scalable SVG (.svg)") {
+            \.$colorLayers
+        }
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 16
+        progress.localizedDescription = String(localized: "Tracing Vision contours & fitting smooth SVG Bézier curves…")
+
+        let res = try await StudioUltraAppleEngines.vectorizeImageToSVG([inputFile], colorLayers: colorLayers)
+        let svgFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .svg)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Vectorized '\(res.title)' into crisp scalable SVG (\(res.pathCount) Bézier paths across \(res.layerCount) color layers).")
+        return .result(
+            value: svgFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Scalable SVG Vector"),
+                detail: detail,
+                badges: ["Vision Contours", "\(res.pathCount) paths", "SVG"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension VectorizeImageToSVGIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension VectorizeImageToSVGIntent: LongRunningIntent {}
+
+// MARK: - Publish Apple Books eBook Intent (.epub) (Vision / PDFKit + FoundationModels + EPUB 3.3 Packager)
+
+struct PublishEBookEPUBIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Publish Apple Books eBook (.epub)"
+    static let description = IntentDescription(
+        "Transforms any PDF, Markdown note, or scanned document on-device into a reflowable EPUB 3.3 eBook with an AI-designed cover and chapters ready for Apple Books.",
+        categoryName: "Studio AI",
+        searchKeywords: ["epub", "ebook", "apple books", "publish", "전자책", "이북", "電子書籍", "电子书"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Document",
+        description: "PDF, text, Markdown, or document image to publish as an EPUB 3.3 eBook.",
+        supportedContentTypes: [.pdf, .plainText, .image, .item]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Publish \(\.$inputFile) as an Apple Books eBook (.epub)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Designing editorial cover & packaging Apple Books eBook (.epub)…")
+
+        let res = try await StudioUltraAppleEngines.publishEBookEPUB([inputFile])
+        let epubType = UTType(filenameExtension: "epub") ?? .epub
+        let epubFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: epubType)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Published Apple Books eBook '\(res.title)' (\(res.chapterCount) chapters · \(res.wordCount) words).")
+        return .result(
+            value: epubFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Apple Books eBook"),
+                detail: detail,
+                badges: ["Apple Books", "\(res.chapterCount) chapters", "EPUB 3.3"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension PublishEBookEPUBIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension PublishEBookEPUBIntent: LongRunningIntent {}
+
+// MARK: - Extract Cinematic 3D Film Color LUT Intent (.cube) (Accelerate + CoreImage + FoundationModels)
+
+struct ExtractCinematicLUTIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract 3D Film Color LUT (.cube)"
+    static let description = IntentDescription(
+        "Analyzes shadows, midtones, highlights, and dynamic contrast on-device to synthesize a 17×17×17 3D .cube LUT compatible with Final Cut Pro, DaVinci Resolve, and Lightroom.",
+        categoryName: "Studio AI",
+        searchKeywords: ["lut", "cube", "3d lut", "color grade", "film look", "색감", "컬러 그레이딩", "カラーグレーディング", "调色"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Reference Photo or Video",
+        description: "Photo or video whose cinematic color DNA should be extracted as a 3D .cube LUT.",
+        supportedContentTypes: [.image, .movie, .video, .audiovisualContent]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract 3D film color LUT (.cube) from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Analyzing color zones & synthesizing 17×17×17 3D LUT (.cube)…")
+
+        let res = try await StudioUltraAppleEngines.extractCinematicLUT([inputFile])
+        let cubeType = UTType(filenameExtension: "cube") ?? .plainText
+        let lutFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: cubeType)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Synthesized 17×17×17 3D film LUT '\(res.lookName)' (.cube).")
+        return .result(
+            value: lutFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "3D Film Color LUT"),
+                detail: detail,
+                badges: ["17³ Lattice", "CoreImage", "CUBE"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractCinematicLUTIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractCinematicLUTIntent: LongRunningIntent {}
+
+// MARK: - Apply 3D Color LUT Intent (Metal CIColorCubeWithColorSpace)
+
+struct ApplyColorLUTIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Apply 3D Color LUT to Photo"
+    static let description = IntentDescription(
+        "Applies a 3D .cube color LUT (or transfers the color look from a second reference photo) onto a photo on Metal GPU.",
+        categoryName: "Studio AI",
+        searchKeywords: ["apply lut", "color transfer", "color grade", "색감 적용", "색감 이식", "仿色"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Target Photo",
+        description: "Photo to color grade.",
+        supportedContentTypes: [.image]
+    )
+    var targetPhoto: IntentFile
+
+    @Parameter(
+        title: "3D LUT (.cube) or Reference Photo",
+        description: "A .cube 3D LUT file or a second photo whose color look will be transferred.",
+        supportedContentTypes: [.image, .plainText, .item]
+    )
+    var lutOrReference: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Grade \(\.$targetPhoto) using \(\.$lutOrReference)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 24
+        progress.localizedDescription = String(localized: "Applying 3D color LUT via Metal CoreImage…")
+
+        let res = try await StudioUltraAppleEngines.applyColorLUT([targetPhoto, lutOrReference], intensity: 0.90)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .jpeg)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Graded photo with 3D color LUT '\(res.lookName)' on Metal GPU.")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "3D LUT Color Grade"),
+                detail: detail,
+                badges: ["Metal CIColorCube", "JPEG"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ApplyColorLUTIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ApplyColorLUTIntent: LongRunningIntent {}
+
+// MARK: - Create Accelerate FFT Beat-Synced Visualizer Video Intent (.mp4)
+
+struct CreateBeatVisualizerVideoIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Beat-Synced FFT Visualizer Video"
+    static let description = IntentDescription(
+        "Computes a 32-band Accelerate vDSP FFT spectrum and BPM beat pulse from audio to render a Liquid Glass kinetic visualizer video (.mp4).",
+        categoryName: "Studio AI",
+        searchKeywords: ["beat visualizer", "spectrum video", "bpm", "fft", "비트 비주얼라이저", "스펙트럼 영상", "ビートビジュアライザー"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio or Video",
+        description: "Music track or audio recording to visualize.",
+        supportedContentTypes: [.audio, .movie, .video, .audiovisualContent]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create beat-synced FFT visualizer from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 16
+        progress.localizedDescription = String(localized: "Computing 32-band Accelerate FFT spectrum & rendering beat visualizer…")
+
+        let res = try await StudioUltraAppleEngines.createBeatSyncedVisualizerVideo([inputFile])
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Movie)
+        progress.completedUnitCount = 100
+
+        let bpmBadge = res.bpm > 0 ? " (\(res.bpm) BPM)" : ""
+        let detail = String(localized: "Rendered 32-band Accelerate FFT visualizer '\(res.headline)'\(bpmBadge).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Beat Spectrum Visualizer"),
+                detail: detail,
+                badges: ["Accelerate FFT", res.bpm > 0 ? "\(res.bpm) BPM" : "32-Band", "MP4"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateBeatVisualizerVideoIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateBeatVisualizerVideoIntent: LongRunningIntent {}
+
+// MARK: - Create Interactive Kanban Action Board Intent (.html)
+
+struct CreateKanbanActionBoardIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Interactive Kanban Action Board"
+    static let description = IntentDescription(
+        "Distills meeting transcripts, PDFs, notes, or recordings into an interactive Liquid Glass Kanban action & decision board (.html) with Apple Intelligence.",
+        categoryName: "Studio AI",
+        searchKeywords: ["kanban", "action board", "sprint board", "meeting tasks", "칸반", "액션 보드", "カンバン", "看板"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Document or Recording",
+        description: "Meeting notes, PDF, transcript, screenshot, or audio recording.",
+        supportedContentTypes: [.pdf, .plainText, .image, .audio, .movie, .item]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create interactive Kanban board from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Structuring action items & decisions into an interactive Kanban board…")
+
+        let res = try await StudioUltraAppleEngines.generateInteractiveKanbanHTML([inputFile])
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Created interactive Kanban board '\(res.title)' (\(res.cardCount) actionable cards).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Interactive Kanban Board"),
+                detail: detail,
+                badges: ["FoundationModels", "\(res.cardCount) cards", "HTML"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateKanbanActionBoardIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateKanbanActionBoardIntent: LongRunningIntent {}
+
 
 
 
