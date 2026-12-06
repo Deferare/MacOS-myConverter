@@ -312,6 +312,14 @@ final class StudioWorkspaceModel {
         if lower.contains("lo-fi") || lower.contains("lofi") || lower.contains("slowed") || lower.contains("nightcore") || lower.contains("mastering") || lower.contains("studio master") || lower.contains("broadcast radio") || lower.contains("로파이") || lower.contains("슬로우") || lower.contains("나이트코어") || lower.contains("마스터링") || lower.contains("マスタリング") || lower.contains("母带") { return "audioMastering" }
         if lower.contains("sqlite") || lower.contains(".db") && (lower.contains("table") || lower.contains("explor") || lower.contains("schema") || lower.contains("csv") || lower.contains("json")) || lower.contains("데이터베이스 탐색") || lower.contains("스키마") || lower.contains("データベース") || lower.contains("数据库") { return "sqliteExplorer" }
         if lower.contains(".ase") || lower.contains("adobe swatch") || lower.contains("swatch palette") || lower.contains("스와치") || lower.contains("ase 팔레트") || lower.contains("スウォッチ") || lower.contains("色板") { return "colorSwatchASE" }
+        if lower.contains("camera raw") || lower.contains("develop raw") || lower.contains("raw 현상") || lower.contains("로우 현상") || lower.contains("현상") && (lower.contains("raw") || lower.contains("dng") || lower.contains("p3")) || lower.contains("raw現像") || lower.contains("raw冲洗") || lower.contains("ciraw") { return "developRAW" }
+        if lower.contains("pkpass") || lower.contains("wallet pass") || lower.contains("boarding pass") || lower.contains("애플 월렛") || lower.contains("월렛 패스") || lower.contains("탑승권") || lower.contains("보딩패스") || lower.contains("ウォレット") || lower.contains("搭乗券") || lower.contains("钱包通行证") || lower.contains("登机牌") { return "walletPass" }
+        if lower.contains("musicxml") || lower.contains(".mxl") || lower.contains("sheet music") || lower.contains("engraved score") || lower.contains("악보") || lower.contains("오선지") || lower.contains("楽譜") || lower.contains("五線譜") || lower.contains("乐谱") || lower.contains("partitura") || lower.contains("partition") { return "musicXML" }
+        if lower.contains("anki") || lower.contains(".apkg") || lower.contains("spaced repetition") || lower.contains("spaced-repetition") || lower.contains("안키") || lower.contains("암기 덱") || lower.contains("암기카드") || lower.contains("暗記デッキ") || lower.contains("闪卡") || lower.contains("閃卡") { return "ankiDeck" }
+        if lower.contains("long exposure") || lower.contains("long-exposure") || lower.contains("light trail") || lower.contains("star trail") || lower.contains("chrono") || lower.contains("stroboscopic") || lower.contains("장노출") || lower.contains("빛 궤적") || lower.contains("빛궤적") || lower.contains("잔상") || lower.contains("연속 동작") || lower.contains("長時間露光") || lower.contains("长曝光") || lower.contains("光轨") { return "longExposure" }
+        if lower.contains(".diff") || lower.contains(".patch") || lower.contains("unified diff") || lower.contains("git diff") || lower.contains("패치 파일") || lower.contains("디프") || lower.contains("差分パッチ") { return "unifiedDiff" }
+        if lower.contains("xcstrings") || lower.contains("string catalog") || lower.contains("localization audit") || lower.contains("번역 누락") || lower.contains("로컬라이징 감사") || lower.contains("未翻訳") || lower.contains("未翻译") { return "stringCatalogAudit" }
+        if lower.contains(".plist") || lower.contains("property list") || lower.contains("bplist") || lower.contains("프로퍼티 리스트") { return "plistStudio" }
         if lower.contains(".svg") || lower.contains("vectorize") || lower.contains("scalable svg") || lower.contains("벡터화") || lower.contains("svg 변환") || lower.contains("ベクター") || lower.contains("矢量") || lower.contains("向量") || lower.contains("vektorisier") || lower.contains("vectoriz") || lower.contains("vectoris") || lower.contains("vettorial") { return "vectorizeSVG" }
         if lower.contains(".epub") || lower.contains("epub") || lower.contains("apple books") || lower.contains("ebook") || lower.contains("전자책") || lower.contains("이북") || lower.contains("電子書籍") || lower.contains("电子书") || lower.contains("電子書") || lower.contains("libro electrónico") || lower.contains("livre numérique") { return "publishEPUB" }
         if lower.contains("apply") && (lower.contains("lut") || lower.contains(".cube")) || lower.contains("transfer") && lower.contains("color grade") || lower.contains("lut 적용") || lower.contains("색감 이식") || lower.contains("색감 적용") { return "applyColorLUT" }
@@ -731,6 +739,20 @@ final class StudioWorkspaceModel {
             hints.append("target goal: On-device SQLite3 Explorer (.html) or CSV/JSON table export")
         } else if lower.contains("swatch") || lower.contains(".ase") || lower.contains("photoshop") || lower.contains("procreate") || lower.contains("스와치") {
             hints.append("target platform: Adobe Swatch Exchange (.ase) color palette")
+        } else if lower.contains("raw") || lower.contains("dng") || lower.contains("현상") || lower.contains("現像") {
+            hints.append("target goal: Camera RAW Film Lab development via CIRAWFilter (Display P3 .heic/.png/.tiff)")
+        } else if lower.contains("wallet") || lower.contains("pkpass") || lower.contains("ticket") || lower.contains("boarding") || lower.contains("월렛") || lower.contains("티켓") || lower.contains("탑승권") {
+            hints.append("target platform: Apple Wallet pass bundle (.pkpass)")
+        } else if lower.contains("musicxml") || lower.contains("sheet music") || lower.contains("악보") || lower.contains("楽譜") || lower.contains("乐谱") {
+            hints.append("target goal: MusicXML 4.0 engraved digital sheet music (.musicxml)")
+        } else if lower.contains("anki") || lower.contains("apkg") || lower.contains("안키") || lower.contains("암기") || lower.contains("闪卡") {
+            hints.append("target platform: Anki spaced-repetition flashcard deck (.apkg)")
+        } else if lower.contains("long exposure") || lower.contains("light trail") || lower.contains("chrono") || lower.contains("장노출") || lower.contains("궤적") || lower.contains("잔상") {
+            hints.append("target goal: Vision-stabilized computational long-exposure or stroboscopic action chrono-sequence (.png)")
+        } else if lower.contains("diff") || lower.contains("patch") || lower.contains("패치") || lower.contains("差分") {
+            hints.append("target goal: POSIX unified diff patch (.diff)")
+        } else if lower.contains("xcstrings") || lower.contains("plist") || lower.contains("번역 누락") || lower.contains("localization") {
+            hints.append("target goal: Apple Property List (.plist) conversion or Xcode String Catalog (.xcstrings) coverage audit")
         }
         // Negation & constraint awareness across languages
         if lower.contains("without crop") || lower.contains("no crop") || lower.contains("자르지 말고") || lower.contains("안 자르고") || lower.contains("切らずに") || lower.contains("不裁剪") || lower.contains("ohne zuschnitt") || lower.contains("sin recortar") || lower.contains("sans recadrer") {
@@ -753,6 +775,14 @@ final class StudioWorkspaceModel {
             hints.append("symptom fix: boost vocal clarity and normalize audio loudness")
         } else if lower.contains("flat sound") || lower.contains("muddy") || lower.contains("답답한 소리") || lower.contains("먹먹") || lower.contains("こもっ") || lower.contains("发闷") {
             hints.append("symptom fix: run Studio Audio Mastering (-14 LUFS EQ + limiter)")
+        } else if lower.contains("overexposed") || lower.contains("blown") || lower.contains("backlit") || lower.contains("하이라이트 날아") || lower.contains("역광") || lower.contains("白飛び") || lower.contains("过曝") {
+            hints.append("symptom fix: recover blown highlights and lift shadows via HDR / RAW development")
+        } else if lower.contains("memorize") || lower.contains("exam") || lower.contains("시험") || lower.contains("외워") || lower.contains("암기") || lower.contains("暗記") || lower.contains("背诵") {
+            hints.append("symptom fix: synthesize active-recall Anki spaced-repetition deck (.apkg)")
+        } else if lower.contains("crowd") || lower.contains("silky") || lower.contains("사람 지워") || lower.contains("유동인구") || lower.contains("人混み") {
+            hints.append("symptom fix: stack aligned frames with ND long-exposure smoothing")
+        } else if lower.contains("untranslated") || lower.contains("missing key") || lower.contains("번역 빠진") || lower.contains("번역 누락") || lower.contains("未翻訳") || lower.contains("未翻译") {
+            hints.append("symptom fix: audit .xcstrings localization coverage and missing keys")
         }
         return hints.isEmpty ? nil : hints.joined(separator: "; ")
     }
@@ -1883,6 +1913,10 @@ final class StudioWorkspaceModel {
                 if signals.hasFullBodyPoseInVideo {
                     add("v1-body-pose", String(localized: "Analyze full-body pose & joint angles with Vision AI HUD (.mp4)"), String(localized: "\"Analyze video body pose in Studio\""), .intelligence, priority: 99)
                 }
+                if signals.isLongExposureCandidateVideo {
+                    add("v1-long-exposure", String(localized: "Blend frames into a silky ND long-exposure photo (.png)"), String(localized: "\"Create long-exposure photo in Studio\""), .creative, priority: 96)
+                    add("v1-chrono-sequence", String(localized: "Create a stroboscopic action chrono-sequence photo (.png)"), String(localized: "\"Create action chrono-sequence in Studio\""), .creative, priority: signals.hasFullBodyPoseInVideo ? 98 : 89)
+                }
                 if hasAudTrack {
                     add("v1-audio-haptics", String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap) from video audio"), String(localized: "\"Generate haptic pattern in Studio\""), .creative, priority: 84)
                 }
@@ -1982,6 +2016,18 @@ final class StudioWorkspaceModel {
                     add("i1-vector-svg", String(localized: "Vectorize this graphic into a crisp scalable SVG (.svg)"), String(localized: "\"Vectorize image to SVG in Studio\""), .creative, priority: 99)
                 } else {
                     add("i1-vector-svg", String(localized: "Vectorize this graphic into a crisp scalable SVG (.svg)"), String(localized: "\"Vectorize image to SVG in Studio\""), .creative, priority: 84)
+                }
+                if signals.hasCameraRAWFile {
+                    if let cam = signals.detectedRAWCameraModel, !cam.isEmpty {
+                        add("i1-raw-natural", String(localized: "Develop this \(cam) RAW photo in Natural Display P3 (.heic)"), String(localized: "\"Develop Camera RAW photo in Studio\""), .conversion, priority: 100)
+                    } else {
+                        add("i1-raw-natural", String(localized: "Develop this Camera RAW photo in Natural Display P3 (.heic)"), String(localized: "\"Develop Camera RAW photo in Studio\""), .conversion, priority: 100)
+                    }
+                    add("i1-raw-hdr", String(localized: "Develop Camera RAW with HDR highlight & shadow recovery (.heic)"), String(localized: "\"Recover RAW highlights in Studio\""), .creative, priority: 99)
+                    add("i1-raw-warm", String(localized: "Develop Camera RAW with Filmic Warm color grade (.heic)"), String(localized: "\"Develop warm filmic RAW in Studio\""), .creative, priority: 96)
+                }
+                if signals.hasTicketOrBoardingPassSignal {
+                    add("i1-wallet-pass", String(localized: "Turn this ticket into an interactive Apple Wallet pass (.pkpass)"), String(localized: "\"Create Apple Wallet pass in Studio\""), .workflow, priority: 100)
                 }
                 if signals.hasCameraEXIFTelemetry || (!signals.hasScreenshotLikeImage && !signals.hasDocumentInImage) {
                     add("i1-film-lut", String(localized: "Extract this photo's film color DNA as a 3D LUT (.cube)"), String(localized: "\"Extract 3D color LUT in Studio\""), .creative, priority: signals.hasCameraEXIFTelemetry ? 98 : 88)
@@ -2089,6 +2135,11 @@ final class StudioWorkspaceModel {
                 if signals.hasMixedImageOrientations {
                     add("in-unify-ratio", String(localized: "Unify all \(iCount) photos to a consistent 4:5 aspect ratio"), String(localized: "\"Smart crop images to 4:5 in Studio\""), .workflow, priority: 96)
                 }
+                if signals.hasMotionBurstImages || signals.hasBurstPhotoBatch {
+                    add("in-long-exposure", String(localized: "Stack all \(iCount) aligned photos into a silky ND long-exposure (.png)"), String(localized: "\"Create long-exposure photo in Studio\""), .creative, priority: 100)
+                    add("in-light-trails", String(localized: "Blend all \(iCount) photos into glowing neon light trails (.png)"), String(localized: "\"Create light-trails photo in Studio\""), .creative, priority: 96)
+                    add("in-chrono", String(localized: "Composite a stroboscopic action chrono-sequence photo (.png)"), String(localized: "\"Create action chrono-sequence in Studio\""), .creative, priority: 95)
+                }
                 add("in-pdf", String(localized: "Combine all \(iCount) images into a single PDF"), String(localized: "\"Combine these photos into a PDF with MyConverter\""), .conversion, priority: 95)
                 add("in-best", String(localized: "Pick the best photos and remove similar duplicates"), String(localized: "\"Pick best photos in Studio\""), .intelligence, priority: signals.hasBurstPhotoBatch ? 99 : 94)
                 add("in-collage", String(localized: "Make a photo collage from all \(iCount) images"), String(localized: "\"Make a photo collage in Studio\""), .creative, priority: signals.hasMixedImageOrientations ? 95 : 90)
@@ -2112,6 +2163,7 @@ final class StudioWorkspaceModel {
                     } else {
                         add("a1-audio-midi", String(localized: "Transcribe melody & chords into an editable MIDI score (.mid)"), String(localized: "\"Transcribe audio to MIDI in Studio\""), .creative, priority: 97)
                     }
+                    add("a1-musicxml", String(localized: "Transcribe melody into engraved MusicXML sheet music (.musicxml)"), String(localized: "\"Transcribe audio to MusicXML in Studio\""), .creative, priority: signals.isMelodicMusic ? 99 : 92)
                     add("a1-spatial-8d", String(localized: "Transform into immersive 3D Spatial 8D binaural audio (.m4a)"), String(localized: "\"Render 3D spatial 8D audio in Studio\""), .creative, priority: 98)
                     add("a1-haptics-ahap", String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap) from this beat"), String(localized: "\"Generate haptic pattern in Studio\""), .creative, priority: signals.isHapticFriendlyAudio ? 100 : 94)
                     add("a1-master-lufs", String(localized: "Master this track to -14 LUFS with studio EQ & true-peak limiter (.m4a)"), String(localized: "\"Master audio track in Studio\""), .conversion, priority: 98)
@@ -2244,6 +2296,10 @@ final class StudioWorkspaceModel {
                 } else {
                     add("p1-slides", String(localized: "Turn this PDF into a \(adaptiveSlideCount)-slide 16:9 presentation deck"), String(localized: "\"Create slide deck with Studio\""), .creative, priority: 88)
                 }
+                if signals.hasTicketOrBoardingPassSignal {
+                    add("p1-wallet-pass", String(localized: "Turn this ticket into an interactive Apple Wallet pass (.pkpass)"), String(localized: "\"Create Apple Wallet pass in Studio\""), .workflow, priority: 100)
+                }
+                add("p1-anki-deck", String(localized: "Build an Anki spaced-repetition flashcard deck (.apkg) from this PDF"), String(localized: "\"Create Anki flashcard deck in Studio\""), .workflow, priority: signals.maxPDFPages >= 3 ? 97 : 91)
                 add("p1-compress", String(localized: "Compress this PDF to reduce file size"), String(localized: "\"Compress this PDF\""), .conversion, priority: 92)
                 add("p1-darkmode", String(localized: "Convert this PDF into eye-friendly Dark Mode"), String(localized: "\"Convert PDF to Dark Mode in Studio\""), .creative, priority: 86)
                 add("p1-images", String(localized: "Convert every page of this PDF to PNG images"), String(localized: "\"Convert PDF pages to PNG images\""), .conversion, priority: 82)
@@ -2282,8 +2338,31 @@ final class StudioWorkspaceModel {
                 add("sub-summary", String(localized: "Summarize the key points of this transcript"), String(localized: "\"Summarize transcript in Studio\""), .creative, priority: 84)
                 return selectDiverseSuggestions(from: pool)
             }
+            if signals.hasStringCatalogFile {
+                if signals.detectedCatalogMissingCount > 0 {
+                    add("xc-audit-missing", String(localized: "Audit .xcstrings localization (\(signals.detectedCatalogMissingCount) missing across \(signals.detectedCatalogLanguageCount) languages)"), String(localized: "\"Audit String Catalog in Studio\""), .intelligence, priority: 100)
+                } else {
+                    add("xc-audit-clean", String(localized: "Inspect \(signals.detectedCatalogKeyCount) keys across \(signals.detectedCatalogLanguageCount) locales in this String Catalog"), String(localized: "\"Audit String Catalog in Studio\""), .intelligence, priority: 100)
+                }
+                add("xc-export-csv", String(localized: "Export .xcstrings localization coverage audit to CSV"), String(localized: "\"Export String Catalog audit CSV in Studio\""), .conversion, priority: 96)
+                return selectDiverseSuggestions(from: pool)
+            }
+            if signals.hasPlistFile {
+                add("plist-json", String(localized: "Convert this Apple .plist property list to formatted JSON"), String(localized: "\"Convert plist to JSON in Studio\""), .conversion, priority: 100)
+                if signals.detectedPlistIsBinary {
+                    add("plist-xml", String(localized: "Decode this Binary .plist into readable XML & inspect keys"), String(localized: "\"Decode binary plist in Studio\""), .intelligence, priority: 99)
+                } else {
+                    add("plist-bin", String(localized: "Encode this XML .plist into compact Apple Binary format"), String(localized: "\"Encode binary plist in Studio\""), .workflow, priority: 94)
+                }
+                return selectDiverseSuggestions(from: pool)
+            }
+            if signals.hasDiffPatchFile {
+                add("diff-summary", String(localized: "Summarize the changes in this diff (+\(signals.detectedDiffAdditions) / -\(signals.detectedDiffDeletions))"), String(localized: "\"Summarize file diff in Studio\""), .intelligence, priority: 100)
+                return selectDiverseSuggestions(from: pool)
+            }
             if hasStructuredDocs {
                 add("data-dashboard", String(localized: "Build an interactive Liquid Glass data dashboard webpage (.html)"), String(localized: "\"Create interactive data dashboard in Studio\""), .creative, priority: signals.hasTabularDataset ? 99 : 95)
+                add("data-anki", String(localized: "Compile this table into an Anki spaced-repetition deck (.apkg)"), String(localized: "\"Create Anki flashcard deck in Studio\""), .workflow, priority: 93)
                 add("data-chart", String(localized: "Analyze this data and visualize top values as a bar chart PNG"), String(localized: "\"Create data chart in Studio\""), .creative, priority: 96)
                 add("data-convert", String(localized: "Convert cleanly between CSV and formatted JSON"), String(localized: "\"Convert CSV or JSON in Studio\""), .conversion, priority: 92)
                 add("data-summary", String(localized: "Analyze and summarize key insights from this data"), String(localized: "\"Analyze data file in Studio\""), .intelligence, priority: 94)
@@ -2292,6 +2371,7 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             }
             if tCount >= 2 {
+                add("txtn-diff-patch", String(localized: "Generate a POSIX unified diff patch (.diff) comparing these files"), String(localized: "\"Generate unified diff patch in Studio\""), .workflow, priority: (signals.hasVersionedDocumentPair || signals.isSourceCodeDocument) ? 100 : 96)
                 add("txtn-research-matrix", String(localized: "Cross-check all \(tCount) documents into a cited Research Matrix & conflict brief (.html)"), String(localized: "\"Synthesize multi-document research matrix in Studio\""), .intelligence, priority: 100)
                 add("txtn-compare", String(localized: "Compare these documents and highlight key differences with AI"), String(localized: "\"Compare documents with Studio AI\""), .intelligence, priority: 97)
                 add("txtn-merge", String(localized: "Merge all \(tCount) documents into one Markdown file"), String(localized: "\"Merge text files in Studio\""), .workflow, priority: 92)
@@ -2313,6 +2393,7 @@ final class StudioWorkspaceModel {
                 add("txt-kanban-board", String(localized: "Turn this into an interactive Kanban action board (.html)"), String(localized: "\"Create Kanban action board in Studio\""), .workflow, priority: 89)
             }
             add("txt-publish-epub", String(localized: "Publish this document as an Apple Books eBook (.epub)"), String(localized: "\"Publish Apple Books eBook in Studio\""), .conversion, priority: signals.isLongFormDocument ? 99 : 90)
+            add("txt-anki-deck", String(localized: "Turn these notes into an Anki spaced-repetition deck (.apkg)"), String(localized: "\"Create Anki flashcard deck in Studio\""), .workflow, priority: signals.isLongFormDocument ? 97 : 92)
             add("txt-pdf", String(localized: "Summarize key points and save as a PDF report"), String(localized: "\"Summarize this file in Studio\""), .intelligence, priority: 95)
             add("txt-share-draft", String(localized: "Draft a ready-to-send email summary for sharing this file"), String(localized: "\"Draft share email from file in Studio\""), .intelligence, priority: 92)
             add("txt-knowledge-graph", String(localized: "Map key concepts into an interactive knowledge graph (.html)"), String(localized: "\"Create interactive knowledge graph in Studio\""), .creative, priority: signals.isLongFormDocument ? 95 : 88)
@@ -2340,6 +2421,7 @@ final class StudioWorkspaceModel {
         // 12b. Standard MIDI score (.mid / .midi)
         if signals.hasMIDIFile {
             add("midi-render-piano", String(localized: "Render this MIDI score into warm studio piano audio (.m4a)"), String(localized: "\"Render MIDI score to audio in Studio\""), .conversion, priority: 100)
+            add("midi-musicxml", String(localized: "Engrave this MIDI score into MusicXML sheet music (.musicxml)"), String(localized: "\"Convert MIDI to MusicXML in Studio\""), .creative, priority: 99)
             add("midi-render-electric", String(localized: "Render this MIDI score with warm electric Rhodes piano (.m4a)"), String(localized: "\"Render MIDI electric piano in Studio\""), .creative, priority: 95)
             add("midi-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 74)
             return selectDiverseSuggestions(from: pool)
@@ -2388,6 +2470,31 @@ final class StudioWorkspaceModel {
             return selectDiverseSuggestions(from: pool)
         }
 
+        // 12g. Apple Wallet Pass (.pkpass), MusicXML (.musicxml/.mxl), Anki Deck (.apkg)
+        if signals.hasWalletPassFile {
+            if let org = signals.detectedWalletPassOrg, !org.isEmpty {
+                add("pkpass-inspect-named", String(localized: "Inspect '\(org)' Apple Wallet pass, fields & barcode (.pkpass)"), String(localized: "\"Inspect Apple Wallet pass in Studio\""), .intelligence, priority: 100)
+            } else {
+                add("pkpass-inspect", String(localized: "Inspect this Apple Wallet pass, fields & barcode (.pkpass)"), String(localized: "\"Inspect Apple Wallet pass in Studio\""), .intelligence, priority: 100)
+            }
+            add("pkpass-checksum", String(localized: "Compute SHA-256 checksum for this file"), String(localized: "\"Verify file checksum in Studio\""), .privacy, priority: 84)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasMusicXMLFile {
+            add("mxml-transpose-up", String(localized: "Transpose this MusicXML sheet score up +2 semitones (.musicxml)"), String(localized: "\"Transpose MusicXML score in Studio\""), .creative, priority: 100)
+            add("mxml-transpose-down", String(localized: "Transpose this MusicXML sheet score down -2 semitones (.musicxml)"), String(localized: "\"Transpose MusicXML score in Studio\""), .conversion, priority: 95)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasAnkiDeckFile {
+            if let deckName = signals.detectedAnkiDeckName, signals.detectedAnkiCardCount > 0 {
+                add("apkg-study-named", String(localized: "Open & study '\(deckName)' (\(signals.detectedAnkiCardCount) Anki flashcards)"), String(localized: "\"Inspect Anki deck in Studio\""), .intelligence, priority: 100)
+            } else {
+                add("apkg-study", String(localized: "Open & study this Anki flashcard deck (.apkg)"), String(localized: "\"Inspect Anki deck in Studio\""), .intelligence, priority: 100)
+            }
+            add("apkg-checksum", String(localized: "Compute SHA-256 checksum for this file"), String(localized: "\"Verify file checksum in Studio\""), .privacy, priority: 82)
+            return selectDiverseSuggestions(from: pool)
+        }
+
         // 13. Fallback for other file types
         add("other-inspect", String(localized: "Inspect file details, codecs, and metadata"), String(localized: "\"Inspect media batch summary with MyConverter\""), .intelligence, priority: 90)
         add("other-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 85)
@@ -2430,6 +2537,14 @@ final class StudioWorkspaceModel {
         case midiFile
         case fontFile
         case sqliteFile
+        case cameraRAWFile
+        case walletPassFile
+        case musicXMLFile
+        case ankiDeckFile
+        case plistOrCatalogFile
+        case diffPatchFile
+        case audioOrMIDI
+        case videoOrBurstImages
         case imageOrVideo
         case fileFreeOrAny
     }
@@ -2500,6 +2615,28 @@ final class StudioWorkspaceModel {
         case .sqliteFile:
             let hasOutDB = latestResult?.outputFiles.contains { ["sqlite", "sqlite3", "db"].contains($0.fileExtension.lowercased()) } ?? false
             return attachedFileSignals.hasSQLiteFile || hasOutDB
+        case .cameraRAWFile:
+            return attachedFileSignals.hasCameraRAWFile
+        case .walletPassFile:
+            let hasOutPK = latestResult?.outputFiles.contains { $0.fileExtension.lowercased() == "pkpass" } ?? false
+            return attachedFileSignals.hasWalletPassFile || hasOutPK
+        case .musicXMLFile:
+            let hasOutMXML = latestResult?.outputFiles.contains { ["musicxml", "mxl"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasMusicXMLFile || hasOutMXML
+        case .ankiDeckFile:
+            let hasOutAPKG = latestResult?.outputFiles.contains { $0.fileExtension.lowercased() == "apkg" } ?? false
+            return attachedFileSignals.hasAnkiDeckFile || hasOutAPKG
+        case .plistOrCatalogFile:
+            let hasOutPlist = latestResult?.outputFiles.contains { ["plist", "xcstrings"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasPlistFile || attachedFileSignals.hasStringCatalogFile || hasOutPlist
+        case .diffPatchFile:
+            let hasOutDiff = latestResult?.outputFiles.contains { ["diff", "patch"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasDiffPatchFile || hasOutDiff
+        case .audioOrMIDI:
+            let hasOutMIDI = latestResult?.outputFiles.contains { ["mid", "midi", "musicxml", "mxl"].contains($0.fileExtension.lowercased()) } ?? false
+            return hasAudio || hasOutAudio || attachedFileSignals.hasMIDIFile || attachedFileSignals.hasMusicXMLFile || hasOutMIDI
+        case .videoOrBurstImages:
+            return hasVideos || hasOutVideo || imageCount >= 2
         case .imageOrVideo:
             return hasImages || hasVideos || hasOutImage || hasOutVideo
         case .fileFreeOrAny:
@@ -2948,6 +3085,27 @@ final class StudioWorkspaceModel {
         }
         if (s.hasDesignOrBrandImage || s.isHighAestheticPhoto) && id.contains("swatch-ase") {
             boost += 11
+        }
+        if s.hasCameraRAWFile && id.contains("raw-") {
+            boost += 18
+        }
+        if (s.hasWalletPassFile || s.hasTicketOrBoardingPassSignal) && id.contains("wallet-pass") {
+            boost += s.hasWalletPassFile ? 18 : 14
+        }
+        if (s.hasMusicXMLFile || s.hasMIDIFile || s.isMelodicMusic) && id.contains("musicxml") {
+            boost += (s.hasMusicXMLFile || s.hasMIDIFile) ? 16 : 10
+        }
+        if (s.hasAnkiDeckFile || s.isLongFormDocument || s.hasTabularDataset) && id.contains("anki") {
+            boost += s.hasAnkiDeckFile ? 18 : 9
+        }
+        if (s.isLongExposureCandidateVideo || s.hasMotionBurstImages || s.hasBurstPhotoBatch) && (id.contains("long-exposure") || id.contains("light-trails") || id.contains("chrono")) {
+            boost += 14
+        }
+        if (s.hasVersionedDocumentPair || s.isSourceCodeDocument) && id.contains("unified-diff") {
+            boost += 15
+        }
+        if (s.hasPlistFile || s.hasStringCatalogFile) && (id.contains("plist") || id.contains("xcstrings")) {
+            boost += 18
         }
         let affinity = StudioWorkspaceModel.savedCategoryAffinity()[category.rawValue] ?? 0
         if affinity >= 3 {
@@ -3620,6 +3778,104 @@ final class StudioWorkspaceModel {
             }
         }
 
+        // Camera RAW Exposure EV Resolver (e.g. "+1.5 EV", "-0.7ev", "raw +1")
+        if satisfies(.image) && (attachedFileSignals.hasCameraRAWFile || normalizedQuery.contains("raw") || normalizedQuery.contains("ev") || normalizedQuery.contains("현상") || normalizedQuery.contains("dng")) {
+            if let regex = try? NSRegularExpression(pattern: #"([+-]?\d(?:\.\d)?)\s*ev\b|\bev\s*([+-]?\d(?:\.\d)?)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)) {
+                let rawStr: String? = {
+                    if let r1 = Range(m.range(at: 1), in: normalizedQuery) { return String(normalizedQuery[r1]) }
+                    if let r2 = Range(m.range(at: 2), in: normalizedQuery) { return String(normalizedQuery[r2]) }
+                    return nil
+                }()
+                if let rawStr, let evVal = Double(rawStr), evVal >= -3.0 && evVal <= 3.0 {
+                    let sign = evVal > 0 ? "+" : ""
+                    let evFormatted = "\(sign)\(String(format: "%.1f", evVal)) EV"
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-raw-ev-\(evFormatted)",
+                            prompt: String(localized: "Develop Camera RAW photo at \(evFormatted) in Display P3 (.heic)"),
+                            siriHint: String(localized: "\"Develop Camera RAW photo in Studio\"")
+                        )
+                    )
+                }
+            }
+        }
+
+        // Anki Flashcard Deck Count Resolver (e.g. "20 cards", "15장", "25枚", "30张")
+        if normalizedQuery.contains("anki") || normalizedQuery.contains("apkg") || normalizedQuery.contains("안키") || normalizedQuery.contains("암기") || normalizedQuery.contains("闪卡") || normalizedQuery.contains("暗記") {
+            if let regex = try? NSRegularExpression(pattern: #"\b(\d{1,2})\s*(?:cards?|flashcards?|장|개|枚|张|張|karten|tarjetas|cartes)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let r = Range(m.range(at: 1), in: normalizedQuery),
+               let cnt = Int(normalizedQuery[r]), cnt >= 3 && cnt <= 40 {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-anki-count-\(cnt)",
+                        prompt: String(localized: "Build a \(cnt)-card Anki spaced-repetition deck (.apkg)"),
+                        siriHint: String(localized: "\"Create Anki flashcard deck in Studio\"")
+                    )
+                )
+            }
+        }
+
+        // MusicXML Transpose Semitones Resolver (e.g. "+3 semitones", "-2키", "transpose +4")
+        if satisfies(.audioOrMIDI) && (normalizedQuery.contains("musicxml") || normalizedQuery.contains("sheet") || normalizedQuery.contains("transpose") || normalizedQuery.contains("악보") || normalizedQuery.contains("이조") || normalizedQuery.contains("키") || normalizedQuery.contains("楽譜") || normalizedQuery.contains("移調")) {
+            if let regex = try? NSRegularExpression(pattern: #"([+-]?\d{1,2})\s*(?:semitones?|steps?|keys?|반음|키|半音)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let r = Range(m.range(at: 1), in: normalizedQuery),
+               let semi = Int(normalizedQuery[r]), semi >= -12 && semi <= 12 && semi != 0 {
+                let sign = semi > 0 ? "+" : ""
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-mxml-transpose-\(semi)",
+                        prompt: String(localized: "Transcribe & transpose MusicXML sheet music by \(sign)\(semi) semitones (.musicxml)"),
+                        siriHint: String(localized: "\"Transpose MusicXML score in Studio\"")
+                    )
+                )
+            }
+        }
+
+        // Long-Exposure / Chrono-Sequence Frame Count Resolver
+        if satisfies(.videoOrBurstImages) && (normalizedQuery.contains("long exposure") || normalizedQuery.contains("light trail") || normalizedQuery.contains("chrono") || normalizedQuery.contains("장노출") || normalizedQuery.contains("궤적") || normalizedQuery.contains("잔상") || normalizedQuery.contains("長時間露光") || normalizedQuery.contains("长曝光")) {
+            if let regex = try? NSRegularExpression(pattern: #"\b(\d{1,2})\s*(?:frames?|shots?|프레임|장|枚|帧)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let r = Range(m.range(at: 1), in: normalizedQuery),
+               let cnt = Int(normalizedQuery[r]), cnt >= 4 && cnt <= 28 {
+                let isChrono = normalizedQuery.contains("chrono") || normalizedQuery.contains("잔상") || normalizedQuery.contains("연속")
+                let isTrails = normalizedQuery.contains("trail") || normalizedQuery.contains("궤적")
+                let promptText = isChrono
+                    ? String(localized: "Composite a \(min(cnt, 10))-frame stroboscopic action chrono-sequence (.png)")
+                    : (isTrails
+                        ? String(localized: "Blend \(cnt) aligned frames into neon light trails (.png)")
+                        : String(localized: "Blend \(cnt) aligned frames into a silky ND long-exposure (.png)"))
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-longexp-\(cnt)-\(isChrono ? "c" : (isTrails ? "t" : "s"))",
+                        prompt: promptText,
+                        siriHint: String(localized: "\"Create long-exposure photo in Studio\"")
+                    )
+                )
+            }
+        }
+
+        // Apple Wallet Pass Style Resolver
+        if normalizedQuery.contains("boarding") || normalizedQuery.contains("탑승권") || normalizedQuery.contains("보딩") || normalizedQuery.contains("搭乗券") || normalizedQuery.contains("登机牌") {
+            dynamicItems.append(
+                StudioSuggestionItem(
+                    id: "dyn-wallet-boarding",
+                    prompt: String(localized: "Build an Apple Wallet boarding pass (.pkpass) with barcode"),
+                    siriHint: String(localized: "\"Create Apple Wallet pass in Studio\"")
+                )
+            )
+        } else if normalizedQuery.contains("coupon") || normalizedQuery.contains("voucher") || normalizedQuery.contains("쿠폰") || normalizedQuery.contains("クーポン") {
+            dynamicItems.append(
+                StudioSuggestionItem(
+                    id: "dyn-wallet-coupon",
+                    prompt: String(localized: "Build an Apple Wallet coupon pass (.pkpass) with barcode"),
+                    siriHint: String(localized: "\"Create Apple Wallet pass in Studio\"")
+                )
+            )
+        }
+
         return dynamicItems
     }
 
@@ -4014,6 +4270,67 @@ final class StudioWorkspaceModel {
             }
         }
 
+        // Live 10-language trailing-clause completion splitter: when user types "<clause A> <connector> <partial clause B>"
+        // (e.g. "배경 제거하고 스와", "raw develop -> lut", "summarize and then anki", "文字起こししてから楽譜"),
+        // match the partial trailing clause directly against eligible catalog intents and stitch a fluent sentence.
+        let clauseConnectors = [
+            " and then ", " -> ", " → ", "->", "→", " then ", " and ",
+            "한 다음 ", "한 다음", "하고 ", "하고", "해서 ", " 다음에 ", " 후 ",
+            "してから", "して", "然后", "然後", " und dann ", " und ",
+            " y luego ", " y ", " puis ", " et ", " e poi ", " e depois "
+        ]
+        if let hit = clauseConnectors.compactMap({ conn -> (Range<String.Index>, String)? in
+            guard let r = normalizedQuery.range(of: conn, options: .backwards) else { return nil }
+            return (r, conn)
+        }).max(by: { $0.0.lowerBound < $1.0.lowerBound }) {
+            let headPart = String(normalizedQuery[..<hit.0.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let tailPart = String(normalizedQuery[hit.0.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if headPart.count >= 2 && !tailPart.isEmpty {
+                let headIntent = Self.inferredIntentKey(from: headPart)
+                if headIntent != "workflow",
+                   let headLabel = Self.localizedClauseLabel(forIntentKey: headIntent) {
+                    let tailCompact = Self.foldJapaneseKana(tailPart.replacingOccurrences(of: " ", with: ""))
+                    let isTailChosung = Self.isPureHangulChosung(tailCompact)
+                    var matchedSecondIntents = Set<String>([headIntent])
+                    let eligible = Self.indexedPromptCatalog.filter { satisfies($0.requirement) }
+                    for entry in eligible {
+                        let candIntent = entry.intentKey
+                        guard !matchedSecondIntents.contains(candIntent),
+                              let secondLabel = Self.localizedClauseLabel(forIntentKey: candIntent) else { continue }
+                        let hitTail: Bool = {
+                            if isTailChosung {
+                                return entry.keywordChosungs.contains { $0.hasPrefix(tailCompact) }
+                                    || entry.promptChosung.contains(tailCompact)
+                            }
+                            return entry.lowerKeywords.contains { kw in
+                                let foldedKW = Self.foldJapaneseKana(kw)
+                                return foldedKW.hasPrefix(tailCompact) || Self.matchesHangulPrefix(tailCompact, target: kw)
+                            } || entry.promptWords.contains { w in
+                                let foldedW = Self.foldJapaneseKana(w)
+                                return foldedW.hasPrefix(tailCompact) || Self.matchesHangulPrefix(tailCompact, target: w)
+                            }
+                        }()
+                        if hitTail {
+                            matchedSecondIntents.insert(candIntent)
+                            let joined = ListFormatter.localizedString(byJoining: [headLabel, secondLabel])
+                            let sentence = joined.prefix(1).uppercased() + joined.dropFirst()
+                            if !results.contains(where: { $0.prompt.caseInsensitiveCompare(sentence) == .orderedSame }) {
+                                results.insert(
+                                    StudioSuggestionItem(
+                                        id: "chain-tail-\(headIntent)-\(candIntent)",
+                                        prompt: sentence,
+                                        siriHint: sentence
+                                    ),
+                                    at: 0
+                                )
+                                if matchedSecondIntents.count >= 3 { break }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Predictive Markov + multilingual clause-continuation synthesis when user types a chaining connector
         // (e.g. "배경 제거하고", "summarize and ", "文字起こしして", "komprimieren und ")
         if hasChainCue {
@@ -4083,6 +4400,14 @@ final class StudioWorkspaceModel {
         case "audioMastering": return String(localized: "master audio to -14 LUFS or apply Lo-Fi mood (.m4a)")
         case "sqliteExplorer": return String(localized: "explore SQLite database as an interactive dashboard (.html)")
         case "colorSwatchASE": return String(localized: "extract an Adobe Swatch color palette (.ase)")
+        case "developRAW": return String(localized: "develop Camera RAW in Display P3 (.heic)")
+        case "walletPass": return String(localized: "build an interactive Apple Wallet pass (.pkpass)")
+        case "musicXML": return String(localized: "transcribe into engraved MusicXML sheet music (.musicxml)")
+        case "ankiDeck": return String(localized: "compile an Anki spaced-repetition deck (.apkg)")
+        case "longExposure": return String(localized: "blend into a silky ND long-exposure photo (.png)")
+        case "unifiedDiff": return String(localized: "generate a POSIX unified diff patch (.diff)")
+        case "stringCatalogAudit": return String(localized: "audit .xcstrings localization coverage")
+        case "plistStudio": return String(localized: "convert Apple .plist to formatted JSON")
         case "pdf": return String(localized: "combine into a PDF")
         default: return nil
         }
@@ -4102,7 +4427,9 @@ final class StudioWorkspaceModel {
             "usdz", "gpx", "ar", "3d", "swift", "py", "ts", "js", "sql", "go", "rs", "css",
             "svg", "epub", "cube", "lut", "bpm", "fft", "kanban",
             "midi", "mid", "ttf", "otf", "ttc", "8d", "hrtf", "mr", "stems", "karaoke", "parallax", "font",
-            "ahap", "haptic", "lrc", "ase", "gpl", "sqlite", "sqlite3", "db", "lofi", "nightcore", "pose", "heics"
+            "ahap", "haptic", "lrc", "ase", "gpl", "sqlite", "sqlite3", "db", "lofi", "nightcore", "pose", "heics",
+            "raw", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "ev", "pkpass", "wallet",
+            "musicxml", "mxl", "anki", "apkg", "diff", "patch", "plist", "bplist", "xcstrings", "chrono"
         ]
         let parts = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
         var didChange = false
@@ -4451,10 +4778,10 @@ final class StudioWorkspaceModel {
         // Quantum 10-language synonyms + Japanese Romaji & Chinese Pinyin phonetics
         "midi": ["midi", "mid", "melody", "chords", "piano", "score", "garageband", "logic"],
         "미디": ["midi", "mid", "melody", "chords", "piano", "score"],
-        "악보": ["midi", "mid", "melody", "chords", "piano", "score"],
+        "악보": ["midi", "mid", "musicxml", "sheet", "melody", "chords", "piano", "score", "staff", "notes", "transpose"],
         "멜로디": ["midi", "mid", "melody", "chords", "piano"],
         "코드진행": ["midi", "mid", "chords", "melody", "harmony"],
-        "楽譜": ["midi", "mid", "melody", "chords", "piano", "score"],
+        "楽譜": ["midi", "mid", "musicxml", "sheet", "melody", "chords", "piano", "score", "staff", "notes"],
         "扒谱": ["midi", "mid", "melody", "chords", "piano", "score"],
         "樂譜": ["midi", "mid", "melody", "chords", "piano", "score"],
         "partitura": ["midi", "mid", "melody", "chords", "score"],
@@ -4498,7 +4825,7 @@ final class StudioWorkspaceModel {
         "交叉验证": ["research", "matrix", "citation", "conflict", "compare"],
         "交叉驗證": ["research", "matrix", "citation", "conflict", "compare"],
         // Japanese Romaji & Chinese Pinyin natural typing bridges
-        "gakufu": ["midi", "mid", "melody", "chords", "score"],
+        "gakufu": ["midi", "mid", "musicxml", "sheet", "melody", "chords", "score", "notes"],
         "kukan": ["8d", "spatial", "binaural", "3d", "audio"],
         "fonto": ["font", "typeface", "specimen", "glyph"],
         "hikaku": ["compare", "research", "matrix", "diff"],
@@ -4553,8 +4880,64 @@ final class StudioWorkspaceModel {
         "shisei": ["pose", "biomechanics", "skeleton", "joint"],
         "geci": ["lyric", "lrc", "video", "synced"],
         "bizhi": ["wallpaper", "dynamic", "heic", "light", "dark"],
-        "shujuku": ["sqlite", "db", "database", "schema", "table"]
+        "shujuku": ["sqlite", "db", "database", "schema", "table"],
+        "현상": ["raw", "dng", "develop", "ciraw", "p3", "hdr", "exposure", "filmic"],
+        "로우": ["raw", "dng", "cr3", "nef", "arw", "develop", "camera"],
+        "dng": ["raw", "dng", "develop", "ciraw", "heic", "hdr"],
+        "現像": ["raw", "dng", "develop", "ciraw", "p3", "hdr"],
+        "ウォレット": ["wallet", "pkpass", "ticket", "pass", "boarding"],
+        "うぉれっと": ["wallet", "pkpass", "ticket", "pass", "boarding"],
+        "월렛": ["wallet", "pkpass", "ticket", "boarding", "pass", "coupon"],
+        "탑승권": ["boarding", "wallet", "pkpass", "flight", "ticket", "pass"],
+        "보딩패스": ["boarding", "wallet", "pkpass", "flight", "ticket", "pass"],
+        "티켓": ["ticket", "wallet", "pkpass", "event", "barcode", "pass"],
+        "쿠폰": ["coupon", "wallet", "pkpass", "voucher", "discount"],
+        "pkpass": ["pkpass", "wallet", "ticket", "boarding", "coupon", "pass"],
+        "搭乗券": ["boarding", "wallet", "pkpass", "flight", "ticket"],
+        "登机牌": ["boarding", "wallet", "pkpass", "flight", "ticket"],
+        "오선지": ["musicxml", "sheet", "score", "staff", "notes"],
+        "이조": ["transpose", "musicxml", "key", "semitone", "sheet"],
+        "乐谱": ["musicxml", "sheet", "score", "staff", "midi", "notes"],
+        "안키": ["anki", "apkg", "flashcard", "deck", "study", "memorize", "srs"],
+        "암기": ["anki", "apkg", "flashcard", "deck", "study", "quiz"],
+        "단어장": ["anki", "apkg", "flashcard", "vocab", "csv", "study"],
+        "apkg": ["anki", "apkg", "flashcard", "deck", "study"],
+        "暗記": ["anki", "apkg", "flashcard", "deck", "study"],
+        "闪卡": ["anki", "apkg", "flashcard", "deck", "study"],
+        "장노출": ["long", "exposure", "nd", "silky", "trails", "stack", "motion"],
+        "궤적": ["trail", "trails", "light", "neon", "star", "long", "exposure"],
+        "잔상": ["chrono", "stroboscopic", "action", "ghost", "sequence", "motion"],
+        "연속동작": ["chrono", "stroboscopic", "action", "sequence", "motion"],
+        "長時間露光": ["long", "exposure", "silky", "nd", "trails"],
+        "长曝光": ["long", "exposure", "silky", "nd", "trails"],
+        "패치": ["diff", "patch", "unified", "git", "compare"],
+        "디프": ["diff", "patch", "unified", "git", "compare"],
+        "plist": ["plist", "property", "bplist", "xml", "json", "apple", "config"],
+        "xcstrings": ["xcstrings", "localization", "catalog", "missing", "translate", "l10n", "xcode"],
+        "로컬라이징": ["xcstrings", "localization", "catalog", "missing", "translate", "l10n"],
+        "genzou": ["raw", "dng", "develop", "camera"],
+        "anki": ["anki", "apkg", "flashcard", "deck", "study"],
+        "yuepu": ["musicxml", "sheet", "score", "notes"],
+        "shanka": ["anki", "apkg", "flashcard", "deck", "study"],
+        "changbaoguang": ["long", "exposure", "silky", "trails"]
     ]
+
+    /// Folds Japanese Katakana into Hiragana so typing either script matches both seamlessly
+    /// (zero allocation fast-path when input has no Katakana scalars U+30A1...U+30F6).
+    private static func foldJapaneseKana(_ text: String) -> String {
+        let hasKatakana = text.unicodeScalars.contains { $0.value >= 0x30A1 && $0.value <= 0x30F6 }
+        guard hasKatakana else { return text }
+        var out = String.UnicodeScalarView()
+        out.reserveCapacity(text.unicodeScalars.count)
+        for s in text.unicodeScalars {
+            if s.value >= 0x30A1 && s.value <= 0x30F6, let mapped = UnicodeScalar(s.value - 0x60) {
+                out.append(mapped)
+            } else {
+                out.append(s)
+            }
+        }
+        return String(out)
+    }
 
     private struct IndexedSearchableSuggestion {
         let item: StudioSuggestionItem
@@ -4799,7 +5182,13 @@ final class StudioWorkspaceModel {
                     } else if lowerKeywords.contains(where: { $0.hasPrefix(cand) }) || promptWords.contains(where: { $0.hasPrefix(cand) }) {
                         best = max(best, 10)
                     } else if !cand.allSatisfy(\.isASCII), cand.count >= 2,
-                              lowerKeywords.contains(where: { $0.count >= 2 && !$0.allSatisfy(\.isASCII) && (cand.hasPrefix($0) || Self.matchesHangulPrefix(cand, target: $0)) }) {
+                              lowerKeywords.contains(where: { kw in
+                                  guard kw.count >= 2 && !kw.allSatisfy(\.isASCII) else { return false }
+                                  if cand.hasPrefix(kw) || Self.matchesHangulPrefix(cand, target: kw) { return true }
+                                  let fCand = Self.foldJapaneseKana(cand)
+                                  let fKW = Self.foldJapaneseKana(kw)
+                                  return fKW == fCand || fKW.hasPrefix(fCand)
+                              }) {
                         best = max(best, 10)
                     } else if !cand.allSatisfy(\.isASCII), promptWords.contains(where: { Self.matchesHangulPrefix(cand, target: $0) }) {
                         best = max(best, 9)
@@ -4997,6 +5386,10 @@ final class StudioWorkspaceModel {
         let symptomTooBig = normalizedQuery.contains("too big") || normalizedQuery.contains("too large") || normalizedQuery.contains("용량 커") || normalizedQuery.contains("용량이 커") || normalizedQuery.contains("안 보내") || normalizedQuery.contains("重すぎ") || normalizedQuery.contains("太大") || normalizedQuery.contains("zu groß") || normalizedQuery.contains("trop lourd")
         let symptomCrooked = normalizedQuery.contains("crooked") || normalizedQuery.contains("tilted") || normalizedQuery.contains("삐뚤") || normalizedQuery.contains("기울") || normalizedQuery.contains("傾") || normalizedQuery.contains("歪") || normalizedQuery.contains("schief")
         let symptomCantCopy = normalizedQuery.contains("can't copy") || normalizedQuery.contains("unsearchable") || normalizedQuery.contains("안 긁") || normalizedQuery.contains("복사 안") || normalizedQuery.contains("コピーでき") || normalizedQuery.contains("无法复制")
+        let symptomOverexposed = normalizedQuery.contains("overexposed") || normalizedQuery.contains("blown") || normalizedQuery.contains("backlit") || normalizedQuery.contains("하이라이트 날아") || normalizedQuery.contains("역광") || normalizedQuery.contains("하얗게") || normalizedQuery.contains("白飛び") || normalizedQuery.contains("过曝") || normalizedQuery.contains("überbelichtet") || normalizedQuery.contains("sobreexpuest")
+        let symptomMemorize = normalizedQuery.contains("memorize") || normalizedQuery.contains("exam") || normalizedQuery.contains("spaced") || normalizedQuery.contains("시험") || normalizedQuery.contains("외워") || normalizedQuery.contains("암기") || normalizedQuery.contains("暗記") || normalizedQuery.contains("背诵") || normalizedQuery.contains("auswendig") || normalizedQuery.contains("memoriz")
+        let symptomCrowdOrWater = normalizedQuery.contains("remove crowd") || normalizedQuery.contains("silky") || normalizedQuery.contains("waterfall") || normalizedQuery.contains("사람 지워") || normalizedQuery.contains("유동인구") || normalizedQuery.contains("폭포") || normalizedQuery.contains("人混み") || normalizedQuery.contains("丝滑")
+        let symptomMissingL10n = normalizedQuery.contains("untranslated") || normalizedQuery.contains("missing key") || normalizedQuery.contains("missing translation") || normalizedQuery.contains("번역 빠진") || normalizedQuery.contains("번역 누락") || normalizedQuery.contains("未翻訳") || normalizedQuery.contains("未翻译")
 
         for entry in eligibleCatalog {
             let entryIntent = entry.intentKey
@@ -5034,6 +5427,10 @@ final class StudioWorkspaceModel {
             if symptomTooBig && (entry.item.id.contains("compress") || entry.item.id.contains("webp") || entry.item.id.contains("10mb")) { symptomConstraintBoost += 16 }
             if symptomCrooked && (entry.item.id.contains("horizon") || entry.item.id.contains("enhance") || entry.item.id.contains("scan")) { symptomConstraintBoost += 16 }
             if symptomCantCopy && (entry.item.id.contains("searchable") || entry.item.id.contains("ocr") || entry.item.id.contains("markdown")) { symptomConstraintBoost += 16 }
+            if symptomOverexposed && (entry.item.id.contains("raw-hdr") || entry.item.id.contains("enhance")) { symptomConstraintBoost += 17 }
+            if symptomMemorize && (entry.item.id.contains("anki") || entry.item.id.contains("flashcard") || entry.item.id.contains("study")) { symptomConstraintBoost += 17 }
+            if symptomCrowdOrWater && entry.item.id.contains("long-exposure") { symptomConstraintBoost += 17 }
+            if symptomMissingL10n && entry.item.id.contains("xcstrings") { symptomConstraintBoost += 18 }
 
             let beforeCount = scored.count
             evaluateIndexed(
@@ -7660,6 +8057,126 @@ final class StudioWorkspaceModel {
             keywords: ["ase", "swatch", "palette", "adobe", "photoshop", "illustrator", "procreate", "figma", "color", "hex", "스와치", "팔레트", "색상표", "スウォッチ", "色板"],
             requirement: .image,
             category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-raw-develop-natural",
+            prompt: String(localized: "Develop this Camera RAW photo in Natural Display P3 (.heic)"),
+            siriHint: String(localized: "\"Develop Camera RAW photo in Studio\""),
+            keywords: ["raw", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "develop", "ciraw", "p3", "heic", "camera", "현상", "로우", "카메라", "現像", "冲洗", "entwickeln", "revelar", "développer"],
+            requirement: .image,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-raw-hdr-recover",
+            prompt: String(localized: "Develop Camera RAW with HDR highlight & shadow recovery (.heic)"),
+            siriHint: String(localized: "\"Recover RAW highlights in Studio\""),
+            keywords: ["raw", "dng", "hdr", "highlight", "shadow", "recover", "dynamic", "range", "exposure", "ev", "overexposed", "backlit", "하이라이트", "암부", "역광", "복원", "현상", "白飛び", "过曝"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-raw-filmic-warm",
+            prompt: String(localized: "Develop Camera RAW with Filmic Warm color grade (.heic)"),
+            siriHint: String(localized: "\"Develop warm filmic RAW in Studio\""),
+            keywords: ["raw", "dng", "filmic", "warm", "portra", "gold", "film", "develop", "analog", "필름", "따뜻한", "현상", "フィルム", "胶片"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-raw-editorial-mono",
+            prompt: String(localized: "Develop Camera RAW into crisp Editorial Monochrome (.png)"),
+            siriHint: String(localized: "\"Develop monochrome RAW in Studio\""),
+            keywords: ["raw", "dng", "mono", "monochrome", "bw", "noir", "black", "white", "editorial", "흑백", "모노", "현상", "モノクロ", "黑白"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-wallet-pass-create",
+            prompt: String(localized: "Turn this ticket into an interactive Apple Wallet pass (.pkpass)"),
+            siriHint: String(localized: "\"Create Apple Wallet pass in Studio\""),
+            keywords: ["pkpass", "wallet", "pass", "passkit", "ticket", "boarding", "flight", "coupon", "voucher", "barcode", "qr", "월렛", "패스", "티켓", "탑승권", "보딩패스", "쿠폰", "ウォレット", "チケット", "搭乗券", "登机牌", "bordkarte", "billet"],
+            requirement: .anyFile,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-wallet-pass-inspect",
+            prompt: String(localized: "Inspect this Apple Wallet pass, fields & barcode (.pkpass)"),
+            siriHint: String(localized: "\"Inspect Apple Wallet pass in Studio\""),
+            keywords: ["pkpass", "wallet", "pass", "inspect", "barcode", "signature", "json", "월렛", "패스", "검사", "바코드", "ウォレット"],
+            requirement: .walletPassFile,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-musicxml-transcribe",
+            prompt: String(localized: "Transcribe melody into engraved MusicXML sheet music (.musicxml)"),
+            siriHint: String(localized: "\"Transcribe audio to MusicXML in Studio\""),
+            keywords: ["musicxml", "mxl", "sheet", "music", "score", "staff", "notation", "notes", "treble", "clef", "musescore", "midi", "악보", "오선지", "계이름", "채보", "楽譜", "五線譜", "乐谱", "noten", "partitura", "partition"],
+            requirement: .audioOrMIDI,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-musicxml-transpose",
+            prompt: String(localized: "Transpose this MusicXML sheet score up +2 semitones (.musicxml)"),
+            siriHint: String(localized: "\"Transpose MusicXML score in Studio\""),
+            keywords: ["musicxml", "mxl", "transpose", "key", "semitone", "pitch", "shift", "sheet", "score", "악보", "이조", "키", "반음", "移調", "移调"],
+            requirement: .musicXMLFile,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-anki-deck-build",
+            prompt: String(localized: "Build an Anki spaced-repetition flashcard deck (.apkg)"),
+            siriHint: String(localized: "\"Create Anki flashcard deck in Studio\""),
+            keywords: ["anki", "apkg", "flashcard", "flashcards", "deck", "study", "srs", "memorize", "exam", "vocab", "quiz", "안키", "암기", "암기카드", "플래시카드", "단어장", "시험", "暗記", "アンキ", "闪卡", "閃卡", "karteikarten"],
+            requirement: .fileFreeOrAny,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-long-exposure-silky",
+            prompt: String(localized: "Blend frames into a silky ND long-exposure photo (.png)"),
+            siriHint: String(localized: "\"Create long-exposure photo in Studio\""),
+            keywords: ["long", "exposure", "nd", "silky", "water", "waterfall", "clouds", "crowd", "stack", "stabilize", "average", "장노출", "물결", "폭포", "사람지우기", "長時間露光", "长曝光", "langzeitbelichtung", "pose"],
+            requirement: .videoOrBurstImages,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-light-trails-neon",
+            prompt: String(localized: "Blend frames into glowing neon light trails (.png)"),
+            siriHint: String(localized: "\"Create light-trails photo in Studio\""),
+            keywords: ["light", "trail", "trails", "neon", "star", "traffic", "fireworks", "streak", "night", "long", "exposure", "빛궤적", "궤적", "별궤적", "야경", "불꽃", "光跡", "光轨"],
+            requirement: .videoOrBurstImages,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-chrono-sequence",
+            prompt: String(localized: "Create a stroboscopic action chrono-sequence photo (.png)"),
+            siriHint: String(localized: "\"Create action chrono-sequence in Studio\""),
+            keywords: ["chrono", "stroboscopic", "action", "sequence", "ghost", "motion", "trail", "sports", "jump", "dance", "잔상", "연속동작", "크로노", "스포츠", "残像", "连拍残影"],
+            requirement: .videoOrBurstImages,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-unified-diff-patch",
+            prompt: String(localized: "Generate a POSIX unified diff patch (.diff) comparing these files"),
+            siriHint: String(localized: "\"Generate unified diff patch in Studio\""),
+            keywords: ["diff", "patch", "unified", "git", "compare", "delta", "hunk", "changes", "code", "version", "디프", "패치", "비교", "변경점", "差分", "差异"],
+            requirement: .multipleText,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-plist-to-json",
+            prompt: String(localized: "Convert this Apple .plist property list to formatted JSON"),
+            siriHint: String(localized: "\"Convert plist to JSON in Studio\""),
+            keywords: ["plist", "bplist", "property", "list", "info", "json", "xml", "binary", "decode", "apple", "xcode", "프로퍼티", "변환", "バイナリ"],
+            requirement: .plistOrCatalogFile,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-xcstrings-audit",
+            prompt: String(localized: "Audit .xcstrings localization coverage & missing translations"),
+            siriHint: String(localized: "\"Audit String Catalog in Studio\""),
+            keywords: ["xcstrings", "localization", "l10n", "i18n", "catalog", "missing", "untranslated", "coverage", "audit", "xcode", "csv", "로컬라이징", "번역누락", "다국어", "감사", "未翻訳", "未翻译"],
+            requirement: .plistOrCatalogFile,
+            category: .intelligence
         )
     ]
 
@@ -7812,9 +8329,9 @@ final class StudioWorkspaceModel {
             }
             if ext == "mid" || ext == "midi" {
                 return [
+                    String(localized: "Engrave this MIDI score into MusicXML sheet music (.musicxml)"),
                     String(localized: "Render this MIDI score into warm studio piano audio (.m4a)"),
-                    String(localized: "Render this MIDI score with warm electric Rhodes piano (.m4a)"),
-                    String(localized: "Bundle all generated files into a single ZIP archive")
+                    String(localized: "Render this MIDI score with warm electric Rhodes piano (.m4a)")
                 ]
             }
             if ext == "ttf" || ext == "otf" || ext == "ttc" {
@@ -7845,6 +8362,43 @@ final class StudioWorkspaceModel {
             if ext == "ase" || ext == "gpl" {
                 return [
                     String(localized: "Bundle all generated files into a single ZIP archive"),
+                    String(localized: "Compute SHA-256 checksum for this file")
+                ]
+            }
+            if ext == "pkpass" {
+                return [
+                    String(localized: "Compute SHA-256 checksum for this file"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "musicxml" || ext == "mxl" {
+                return [
+                    String(localized: "Transpose this MusicXML sheet score up +2 semitones (.musicxml)"),
+                    String(localized: "Transpose this MusicXML sheet score down -2 semitones (.musicxml)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "apkg" {
+                return [
+                    String(localized: "Bundle all generated files into a single ZIP archive"),
+                    String(localized: "Compute SHA-256 checksum for this file")
+                ]
+            }
+            if ext == "diff" || ext == "patch" {
+                return [
+                    String(localized: "Summarize the key changes and impact of this patch"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "plist" {
+                return [
+                    String(localized: "Convert this Apple .plist property list to formatted JSON"),
+                    String(localized: "Encode this XML .plist into compact Apple Binary format")
+                ]
+            }
+            if ext == "xcstrings" {
+                return [
+                    String(localized: "Export .xcstrings localization coverage audit to CSV"),
                     String(localized: "Compute SHA-256 checksum for this file")
                 ]
             }
@@ -10180,6 +10734,134 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .developCameraRAW(preset, exposureEV, outputFormat):
+            guard let target = files.first(where: { isImageFile($0) }) ?? files.first else {
+                throw StudioAuroraEngineError.unsupportedInput
+            }
+            let res = try await StudioAuroraAppleEngines.developCameraRAW(
+                target,
+                preset: preset,
+                exposureEV: exposureEV,
+                outputFormat: outputFormat,
+                onSubProgress: onSubProgress
+            )
+            let evNote = abs(res.appliedEV) > 0.01
+                ? String(format: " (%@%.1f EV)", res.appliedEV > 0 ? "+" : "", res.appliedEV)
+                : ""
+            return StudioExecutionResult(
+                summary: String(localized: "Developed \(res.cameraModel) RAW with \(res.presetLabel)\(evNote) · \(res.dimensions) Display P3."),
+                actionLabel: String(localized: "Camera RAW Lab"),
+                systemImage: "camera.filters",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createWalletPassPKPass(styleHint, titleHint, promptContext):
+            let res = try await StudioAuroraAppleEngines.createWalletPassPKPass(
+                files,
+                styleHint: styleHint,
+                titleHint: titleHint,
+                promptContext: promptContext,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Apple Wallet Pass"),
+                systemImage: "wallet.pass.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateMusicXMLScore(titleHint, transposeSemitones):
+            let res = try await StudioAuroraAppleEngines.generateMusicXMLScore(
+                files,
+                titleHint: titleHint,
+                transposeSemitones: transposeSemitones,
+                onSubProgress: onSubProgress
+            )
+            let noteCount = res.score.notes.filter { !$0.isRest }.count
+            return StudioExecutionResult(
+                summary: String(localized: "Engraved '\(res.score.title)' (\(res.score.measureCount) measures, \(noteCount) notes, \(res.score.keyName), \(res.score.tempoBPM) BPM) as MusicXML 4.0."),
+                actionLabel: String(localized: "MusicXML Sheet Score"),
+                systemImage: "music.quarternote.3",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateAnkiFlashcardDeck(deckTitle, cardCount, promptTopic):
+            let res = try await StudioAuroraAppleEngines.generateAnkiFlashcardDeck(
+                files,
+                deckTitle: deckTitle,
+                cardCount: cardCount,
+                promptTopic: promptTopic,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Compiled '\(res.deck.deckName)' with \(res.deck.cards.count) spaced-repetition flashcards (.apkg)."),
+                actionLabel: String(localized: "Anki Flashcard Deck"),
+                systemImage: "rectangle.stack.fill.badge.plus",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createComputationalLongExposure(mode, frameCount, stabilize):
+            let res = try await StudioAuroraAppleEngines.createComputationalLongExposure(
+                files,
+                mode: mode,
+                frameCount: frameCount,
+                stabilize: stabilize,
+                onSubProgress: onSubProgress
+            )
+            let spanStr = String(format: "%.1fs", res.simulatedSpanSeconds)
+            return StudioExecutionResult(
+                summary: String(localized: "Blended \(res.usedFrames) Vision-aligned frames (\(spanStr)) into \(res.modeLabel)."),
+                actionLabel: res.modeLabel,
+                systemImage: "camera.shutter.button.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateUnifiedDiffPatch(contextLines):
+            let textFiles = files.filter { isTextDocumentFile($0) }
+            let pair = textFiles.count >= 2 ? textFiles : files
+            guard pair.count >= 2 else { throw StudioAuroraEngineError.diffRequiresTwoFiles }
+            let res = try StudioAuroraAppleEngines.generateUnifiedDiffPatch(pair[0], pair[1], contextLines: contextLines)
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Unified Diff Patch"),
+                systemImage: "arrow.left.arrow.right.square.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .convertOrAuditPlistOrCatalog(targetFormat):
+            guard let target = files.first(where: {
+                let e = URL(filePath: $0.filename).pathExtension.lowercased()
+                return e == "plist" || e == "xcstrings" || e == "json"
+            }) ?? files.first else {
+                throw StudioAuroraEngineError.unsupportedInput
+            }
+            let res = try await StudioAuroraAppleEngines.convertOrAuditPlistOrCatalog(
+                target,
+                targetFormat: targetFormat,
+                onSubProgress: onSubProgress
+            )
+            let isCat = URL(filePath: target.filename).pathExtension.lowercased() == "xcstrings"
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: isCat ? String(localized: "Localization Audit") : String(localized: "Property List Studio"),
+                systemImage: isCat ? "globe.badge.chevron.backward" : "list.bullet.rectangle.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -11111,13 +11793,14 @@ final class StudioWorkspaceModel {
             guard pair.count >= 2 else {
                 throw StudioAdvancedEngineError.exportFailed
             }
+            let diffRes = try? StudioAuroraAppleEngines.generateUnifiedDiffPatch(pair[0], pair[1], contextLines: 3)
             let report = try StudioAdvancedEngines.compareTextDocuments(pair[0], pair[1])
             return StudioExecutionResult(
-                summary: String(localized: "Compared \(pair[0].filename) and \(pair[1].filename) line-by-line."),
+                summary: diffRes?.summaryText ?? String(localized: "Compared \(pair[0].filename) and \(pair[1].filename) line-by-line."),
                 actionLabel: String(localized: "Text Diff"),
                 systemImage: "arrow.left.arrow.right.square",
-                textOutput: report,
-                outputFiles: [],
+                textOutput: diffRes == nil ? report : nil,
+                outputFiles: diffRes.map { [$0.output] } ?? [],
                 completedAt: .now
             )
 
@@ -11738,7 +12421,8 @@ final class StudioWorkspaceModel {
     private nonisolated static let supportedTextExtensions: Set<String> = [
         "txt", "md", "markdown", "srt", "vtt", "json", "csv", "tsv", "xml", "log",
         "yaml", "yml", "html", "htm", "css", "js", "jsx", "ts", "tsx", "swift", "py", "sh", "sql", "ini", "toml",
-        "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "gpx", "geojson", "kml", "lrc"
+        "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "gpx", "geojson", "kml", "lrc",
+        "diff", "patch", "plist", "xcstrings"
     ]
 
     nonisolated static func isTextDocumentURL(_ url: URL) -> Bool {
@@ -12325,6 +13009,13 @@ nonisolated enum StudioResolvedAction: Sendable {
     case masterOrStyleAudio(preset: String, targetLUFS: Double)
     case exportSQLiteStudioReport(format: String, tableFilter: String?)
     case extractColorSwatchASE(swatchCount: Int)
+    case developCameraRAW(preset: String, exposureEV: Double, outputFormat: String)
+    case createWalletPassPKPass(styleHint: String?, titleHint: String?, promptContext: String?)
+    case generateMusicXMLScore(titleHint: String?, transposeSemitones: Int)
+    case generateAnkiFlashcardDeck(deckTitle: String?, cardCount: Int, promptTopic: String?)
+    case createComputationalLongExposure(mode: String, frameCount: Int, stabilize: Bool)
+    case generateUnifiedDiffPatch(contextLines: Int)
+    case convertOrAuditPlistOrCatalog(targetFormat: String)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -12464,7 +13155,9 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createWeeklyPlannerPDF,
              .createQuoteCardPNG,
              .createMindMapDiagram,
-             .generateImagePlaygroundArt:
+             .generateImagePlaygroundArt,
+             .generateAnkiFlashcardDeck,
+             .createWalletPassPKPass:
             return false
         default:
             return true
@@ -12602,6 +13295,13 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .masterOrStyleAudio: String(localized: "Running offline AVAudioEngine EQ, reverb & true-peak limiter…")
         case .exportSQLiteStudioReport: String(localized: "Inspecting SQLite3 schema & exporting structured rows…")
         case .extractColorSwatchASE: String(localized: "Clustering colors & encoding binary Adobe Swatch (.ase)…")
+        case .developCameraRAW: String(localized: "Developing Camera RAW sensor data through CIRAWFilter Metal pipeline…")
+        case .createWalletPassPKPass: String(localized: "Assembling Apple Wallet pass (.pkpass) & SHA-1 manifest…")
+        case .generateMusicXMLScore: String(localized: "Engraving quantized MusicXML 4.0 digital sheet score…")
+        case .generateAnkiFlashcardDeck: String(localized: "Synthesizing spaced-repetition cards & compiling Anki (.apkg)…")
+        case .createComputationalLongExposure: String(localized: "Aligning frames via Vision & stacking through Accelerate vDSP…")
+        case .generateUnifiedDiffPatch: String(localized: "Computing POSIX unified diff hunks (.diff)…")
+        case .convertOrAuditPlistOrCatalog: String(localized: "Inspecting Apple Property List / String Catalog structure…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -12892,6 +13592,20 @@ nonisolated enum StudioResolvedAction: Sendable {
             "cylinder.split.1x2.fill"
         case .extractColorSwatchASE:
             "swatchpalette.fill"
+        case .developCameraRAW:
+            "camera.filters"
+        case .createWalletPassPKPass:
+            "wallet.pass.fill"
+        case .generateMusicXMLScore:
+            "music.quarternote.3"
+        case .generateAnkiFlashcardDeck:
+            "rectangle.stack.fill.badge.plus"
+        case .createComputationalLongExposure:
+            "camera.shutter.button.fill"
+        case .generateUnifiedDiffPatch:
+            "arrow.left.arrow.right.square.fill"
+        case .convertOrAuditPlistOrCatalog:
+            "list.bullet.rectangle.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -12969,6 +13683,12 @@ enum StudioNaturalLanguageRouter {
                 return .generateBarcode(content: payload, symbology: "code128")
             }
         }
+        if lower.contains("anki") || lower.contains("apkg") || lower.contains("안키") || lower.contains("암기 덱") {
+            return .generateAnkiFlashcardDeck(deckTitle: nil, cardCount: 12, promptTopic: prompt)
+        }
+        if lower.contains("pkpass") || lower.contains("wallet pass") || lower.contains("월렛 패스") {
+            return .createWalletPassPKPass(styleHint: nil, titleHint: nil, promptContext: prompt)
+        }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")
             || lower.contains("generate illustration") || lower.contains("generate artwork") {
@@ -13039,6 +13759,12 @@ enum StudioNaturalLanguageRouter {
 
         // PDF document operations
         if hasPDFs {
+            if lower.contains("pkpass") || lower.contains("wallet pass") || lower.contains("apple wallet") || lower.contains("월렛 패스") || lower.contains("탑승권") {
+                return .createWalletPassPKPass(styleHint: nil, titleHint: nil, promptContext: prompt)
+            }
+            if lower.contains("anki") || lower.contains("apkg") || lower.contains("spaced repetition") || lower.contains("spaced-repetition") || lower.contains("안키") || lower.contains("암기 덱") {
+                return .generateAnkiFlashcardDeck(deckTitle: nil, cardCount: 12, promptTopic: nil)
+            }
             if fileCount >= 2 && (lower.contains("merge") || lower.contains("combine") || lower.contains("합쳐") || lower.contains("합치") || lower.contains("병합")) {
                 return .mergePDFs
             }
@@ -13553,6 +14279,98 @@ enum StudioNaturalLanguageRouter {
                 count = v
             }
             return .extractColorSwatchASE(swatchCount: count)
+        }
+
+        // Camera RAW Film Lab (CIRAWFilter)
+        if hasImages && (lower.contains("camera raw") || lower.contains("develop raw") || lower.contains("ciraw") || lower.contains("raw 현상") || lower.contains("로우 현상") || lower.contains("raw現像") || lower.contains("raw冲洗") || (lower.contains("raw") && (lower.contains("develop") || lower.contains("p3") || lower.contains("hdr") || lower.contains("filmic") || lower.contains("mono") || lower.contains("ev") || lower.contains("현상")))) {
+            let preset: String = {
+                if lower.contains("hdr") || lower.contains("highlight") || lower.contains("recover") || lower.contains("하이라이트") || lower.contains("역광") { return "hdrRecover" }
+                if lower.contains("warm") || lower.contains("filmic") || lower.contains("portra") || lower.contains("필름") || lower.contains("따뜻") { return "filmicWarm" }
+                if lower.contains("mono") || lower.contains("noir") || lower.contains("흑백") || lower.contains("모노") { return "editorialMono" }
+                if lower.contains("vivid") || lower.contains("chrome") || lower.contains("선명") { return "vivid" }
+                if lower.contains("high-key") || lower.contains("highkey") || lower.contains("airy") { return "highKey" }
+                return "natural"
+            }()
+            var ev = 0.0
+            if let regex = try? NSRegularExpression(pattern: #"([+-]?\d(?:\.\d)?)\s*ev\b|\bev\s*([+-]?\d(?:\.\d)?)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)) {
+                let rawStr: String? = Range(m.range(at: 1), in: lower).map { String(lower[$0]) }
+                    ?? Range(m.range(at: 2), in: lower).map { String(lower[$0]) }
+                if let rawStr, let v = Double(rawStr) { ev = min(max(v, -3.0), 3.0) }
+            }
+            let outFmt = lower.contains(".png") || lower.contains(" png") ? "png" : (lower.contains("tiff") ? "tiff" : (lower.contains("jpg") || lower.contains("jpeg") ? "jpg" : "heic"))
+            return .developCameraRAW(preset: preset, exposureEV: ev, outputFormat: outFmt)
+        }
+
+        // Apple Wallet Pass Studio (.pkpass)
+        if lower.contains("pkpass") || lower.contains("wallet pass") || lower.contains("apple wallet") || lower.contains("boarding pass") || lower.contains("애플 월렛") || lower.contains("월렛 패스") || lower.contains("탑승권") || lower.contains("보딩패스") || lower.contains("ウォレット") || lower.contains("搭乗券") || lower.contains("登机牌") {
+            let style: String? = {
+                if lower.contains("boarding") || lower.contains("flight") || lower.contains("탑승권") || lower.contains("보딩") { return "boardingPass" }
+                if lower.contains("coupon") || lower.contains("voucher") || lower.contains("쿠폰") { return "coupon" }
+                if lower.contains("store") || lower.contains("member") || lower.contains("loyalty") || lower.contains("멤버십") { return "storeCard" }
+                if lower.contains("event") || lower.contains("ticket") || lower.contains("concert") || lower.contains("티켓") { return "eventTicket" }
+                return nil
+            }()
+            return .createWalletPassPKPass(styleHint: style, titleHint: nil, promptContext: prompt)
+        }
+
+        // MusicXML 4.0 Sheet Music Transcriber & Transposer (.musicxml / .mxl)
+        if fileCount > 0 && (lower.contains("musicxml") || lower.contains(".mxl") || lower.contains("sheet music") || lower.contains("engraved score") || lower.contains("악보") || lower.contains("오선지") || lower.contains("楽譜") || lower.contains("五線譜") || lower.contains("乐谱") || lower.contains("partitura")) {
+            var semi = 0
+            if let regex = try? NSRegularExpression(pattern: #"([+-]?\d{1,2})\s*(?:semitones?|steps?|keys?|반음|키|半音)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)),
+               let r = Range(m.range(at: 1), in: lower),
+               let v = Int(lower[r]) {
+                semi = max(-12, min(12, v))
+                if semi > 0 && (lower.contains("down") || lower.contains("내려") || lower.contains("낮춰") || lower.contains("下げ")) {
+                    semi = -semi
+                }
+            }
+            return .generateMusicXMLScore(titleHint: nil, transposeSemitones: semi)
+        }
+
+        // Anki Spaced-Repetition Flashcard Deck Studio (.apkg)
+        if lower.contains("anki") || lower.contains(".apkg") || lower.contains("apkg") || lower.contains("spaced repetition") || lower.contains("spaced-repetition") || lower.contains("안키") || lower.contains("암기 덱") || lower.contains("暗記デッキ") || lower.contains("闪卡") {
+            var count = 12
+            if let regex = try? NSRegularExpression(pattern: #"\b(\d{1,2})\s*(?:-?\s*cards?|flashcards?|장|개|枚|张|張)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)),
+               let r = Range(m.range(at: 1), in: lower),
+               let v = Int(lower[r]), v >= 3 && v <= 40 {
+                count = v
+            }
+            return .generateAnkiFlashcardDeck(deckTitle: nil, cardCount: count, promptTopic: fileCount == 0 ? prompt : nil)
+        }
+
+        // Computational Long-Exposure, Light Trails & Action Chrono-Sequence (.png)
+        if (hasVideos || (hasImages && fileCount >= 2)) && (lower.contains("long exposure") || lower.contains("long-exposure") || lower.contains("light trail") || lower.contains("star trail") || lower.contains("chrono") || lower.contains("stroboscopic") || lower.contains("장노출") || lower.contains("빛 궤적") || lower.contains("빛궤적") || lower.contains("잔상") || lower.contains("연속 동작") || lower.contains("長時間露光") || lower.contains("长曝光") || lower.contains("光轨")) {
+            let mode = (lower.contains("chrono") || lower.contains("stroboscopic") || lower.contains("잔상") || lower.contains("연속"))
+                ? "chrono"
+                : ((lower.contains("trail") || lower.contains("star") || lower.contains("neon") || lower.contains("궤적") || lower.contains("光轨")) ? "lightTrails" : "silky")
+            var frames = mode == "chrono" ? 8 : 18
+            if let regex = try? NSRegularExpression(pattern: #"\b(\d{1,2})\s*(?:-?\s*frames?|shots?|프레임|장|枚|帧)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)),
+               let r = Range(m.range(at: 1), in: lower),
+               let v = Int(lower[r]), v >= 4 && v <= 28 {
+                frames = v
+            }
+            return .createComputationalLongExposure(mode: mode, frameCount: frames, stabilize: !lower.contains("no stabilize"))
+        }
+
+        // POSIX Unified Diff Patch Generator (.diff)
+        if fileCount >= 2 && (lower.contains(".diff") || lower.contains(".patch") || lower.contains("unified diff") || lower.contains("git diff") || lower.contains("패치") || lower.contains("디프") || lower.contains("差分パッチ")) {
+            return .generateUnifiedDiffPatch(contextLines: 3)
+        }
+
+        // Apple Property List (.plist) & Xcode String Catalog (.xcstrings) Studio
+        if fileCount > 0 && (lower.contains("xcstrings") || lower.contains("string catalog") || lower.contains("localization audit") || lower.contains("localization coverage") || lower.contains("번역 누락") || lower.contains(".plist") || lower.contains("plist") || lower.contains("property list") || lower.contains("bplist")) {
+            let targetFmt: String = {
+                if lower.contains("csv") { return "csv" }
+                if lower.contains("json") && !lower.contains("json to plist") { return "json" }
+                if lower.contains("binary") || lower.contains("bplist") || lower.contains("바이너리") { return "binary" }
+                if lower.contains("xml") { return "xml" }
+                return "inspect"
+            }()
+            return .convertOrAuditPlistOrCatalog(targetFormat: targetFmt)
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

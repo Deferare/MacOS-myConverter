@@ -14942,6 +14942,32 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var detectedLRCLineCount: Int = 0
     var hasColorPaletteFile: Bool = false
     var detectedPaletteSwatchCount: Int = 0
+    var hasCameraRAWFile: Bool = false
+    var detectedRAWCameraModel: String? = nil
+    var detectedRAWBitDepth: Int = 0
+    var hasHDRGainMapPhoto: Bool = false
+    var hasWalletPassFile: Bool = false
+    var detectedWalletPassStyle: String? = nil
+    var detectedWalletPassOrg: String? = nil
+    var isWalletPassSigned: Bool = false
+    var hasTicketOrBoardingPassSignal: Bool = false
+    var hasMusicXMLFile: Bool = false
+    var detectedMusicXMLMeasures: Int = 0
+    var detectedMusicXMLTitle: String? = nil
+    var hasAnkiDeckFile: Bool = false
+    var detectedAnkiCardCount: Int = 0
+    var detectedAnkiDeckName: String? = nil
+    var hasDiffPatchFile: Bool = false
+    var detectedDiffAdditions: Int = 0
+    var detectedDiffDeletions: Int = 0
+    var hasPlistFile: Bool = false
+    var detectedPlistIsBinary: Bool = false
+    var hasStringCatalogFile: Bool = false
+    var detectedCatalogLanguageCount: Int = 0
+    var detectedCatalogMissingCount: Int = 0
+    var detectedCatalogKeyCount: Int = 0
+    var isLongExposureCandidateVideo: Bool = false
+    var hasMotionBurstImages: Bool = false
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
@@ -15040,6 +15066,75 @@ nonisolated enum StudioAttachmentSignalProber {
             if (ext == "heic" || ext == "heics" || ext == "heif") && !signals.hasDynamicHEICWallpaper {
                 if StudioPrismAppleEngines.inspectDynamicHEIC(url: url, maxPixelSize: 64) != nil {
                     signals.hasDynamicHEICWallpaper = true
+                }
+            }
+            if StudioImageOpticalInfo.isCameraRAWExtension(ext) {
+                signals.hasCameraRAWFile = true
+                let rawInfo = StudioImageOpticalInfo.probeOpticalSignals(url: url)
+                if signals.detectedRAWCameraModel == nil, let model = rawInfo.cameraModel {
+                    signals.detectedRAWCameraModel = model
+                }
+                signals.detectedRAWBitDepth = max(signals.detectedRAWBitDepth, rawInfo.bitDepth)
+            } else if ["heic", "heif", "jpg", "jpeg", "avif"].contains(ext) && !signals.hasHDRGainMapPhoto {
+                let optInfo = StudioImageOpticalInfo.probeOpticalSignals(url: url)
+                if optInfo.hasHDRGainMap {
+                    signals.hasHDRGainMapPhoto = true
+                }
+            }
+            if ext == "pkpass" {
+                signals.hasWalletPassFile = true
+                if let pass = StudioParsedWalletPass.parse(url: url) {
+                    signals.detectedWalletPassStyle = pass.style.rawValue
+                    if signals.detectedWalletPassOrg == nil { signals.detectedWalletPassOrg = pass.organizationName }
+                    if pass.isSigned { signals.isWalletPassSigned = true }
+                }
+            }
+            if ext == "musicxml" || ext == "mxl" {
+                signals.hasMusicXMLFile = true
+                if let score = StudioParsedMusicXMLScore.parse(url: url) {
+                    signals.detectedMusicXMLMeasures = max(signals.detectedMusicXMLMeasures, score.measureCount)
+                    if signals.detectedMusicXMLTitle == nil { signals.detectedMusicXMLTitle = score.title }
+                }
+            }
+            if ext == "apkg" {
+                signals.hasAnkiDeckFile = true
+                if let deck = StudioParsedAnkiDeck.parse(url: url, maxCards: 200) {
+                    signals.detectedAnkiCardCount = max(signals.detectedAnkiCardCount, deck.cards.count)
+                    if signals.detectedAnkiDeckName == nil { signals.detectedAnkiDeckName = deck.deckName }
+                }
+            }
+            if ext == "diff" || ext == "patch" {
+                signals.hasDiffPatchFile = true
+                if let parsedDiff = StudioParsedUnifiedDiff.parse(url: url) {
+                    signals.detectedDiffAdditions += parsedDiff.totalAdditions
+                    signals.detectedDiffDeletions += parsedDiff.totalDeletions
+                }
+            }
+            if ext == "plist" {
+                signals.hasPlistFile = true
+                if let parsedPlist = StudioParsedPlistOrCatalog.parse(url: url),
+                   case .plist(let isBin, _, _, _) = parsedPlist.kind {
+                    if isBin { signals.detectedPlistIsBinary = true }
+                }
+            }
+            if ext == "xcstrings" {
+                signals.hasStringCatalogFile = true
+                if let parsedCat = StudioParsedPlistOrCatalog.parse(url: url),
+                   case .stringCatalog(_, let totalKeys, let missingTotal, _, let stats, _) = parsedCat.kind {
+                    signals.detectedCatalogLanguageCount = max(signals.detectedCatalogLanguageCount, stats.count)
+                    signals.detectedCatalogMissingCount += missingTotal
+                    signals.detectedCatalogKeyCount = max(signals.detectedCatalogKeyCount, totalKeys)
+                }
+            }
+            if !signals.hasTicketOrBoardingPassSignal {
+                let lowerName = url.lastPathComponent.lowercased()
+                let ticketMarkers = [
+                    "ticket", "boarding", "flight", "pass", "voucher", "coupon", "reservation", "itinerary", "concert",
+                    "티켓", "탑승권", "항공권", "보딩", "예매", "쿠폰", "입장권",
+                    "チケット", "搭乗券", "クーポン", "登机牌", "门票", "优惠券", "bordkarte", "billet", "entrada"
+                ]
+                if ticketMarkers.contains(where: { lowerName.contains($0) }) || ext == "ics" {
+                    signals.hasTicketOrBoardingPassSignal = true
                 }
             }
             if ext == "pdf" || StudioWorkspaceModel.isTextDocumentURL(url) {
@@ -15454,6 +15549,18 @@ nonisolated enum StudioAttachmentSignalProber {
                 signals.hasBurstPhotoBatch = true
             }
         }
+        if imageAspectRatios.count >= 3 {
+            let ref = imageAspectRatios[0]
+            if imageAspectRatios.allSatisfy({ abs($0 - ref) <= 0.08 }) {
+                signals.hasMotionBurstImages = true
+            }
+        }
+        if probedAnyVideo && !signals.isStaticScreenOrSlideVideo && signals.maxVideoDurationSeconds >= 1.2 && signals.maxVideoDurationSeconds <= 45.0 {
+            signals.isLongExposureCandidateVideo = true
+        }
+        if signals.hasBarcodeInImage && (signals.hasTextInImage || signals.hasDocumentInImage || signals.detectedFilenameIntent == "eventPoster") {
+            signals.hasTicketOrBoardingPassSignal = true
+        }
 
         if let sampleText = documentSampleForTagging, !Task.isCancelled {
             let inferredTags = await StudioModernAppleEngines.inferLightweightTopicTags(from: sampleText)
@@ -15577,6 +15684,37 @@ nonisolated enum StudioAttachmentSignalProber {
         }
         if signals.hasLRCFile { detectedHints.append("synced LRC lyrics attached (\(signals.detectedLRCLineCount) timed lines; ideal for Apple Music-style Liquid Glass lyric video .mp4)") }
         if signals.hasColorPaletteFile { detectedHints.append("color swatch palette attached (\(signals.detectedPaletteSwatchCount) swatches)") }
+        if signals.hasCameraRAWFile {
+            let cam = signals.detectedRAWCameraModel ?? "Camera RAW"
+            detectedHints.append("\(cam) \(signals.detectedRAWBitDepth)-bit RAW sensor photo attached (ideal for CIRAWFilter Display P3 development, highlight recovery, or filmic warm grade)")
+        }
+        if signals.hasHDRGainMapPhoto { detectedHints.append("photo contains embedded Apple HDR Gain Map") }
+        if signals.hasWalletPassFile {
+            let org = signals.detectedWalletPassOrg ?? "Wallet pass"
+            let sigState = signals.isWalletPassSigned ? "signed" : "draft"
+            detectedHints.append("Apple Wallet .pkpass attached ('\(org)', \(sigState))")
+        } else if signals.hasTicketOrBoardingPassSignal {
+            detectedHints.append("ticket/boarding-pass/event cues detected (ideal for interactive Apple Wallet .pkpass bundle)")
+        }
+        if signals.hasMusicXMLFile {
+            detectedHints.append("MusicXML sheet music attached (\(signals.detectedMusicXMLMeasures) measures; ideal for engraving inspection or key transposition)")
+        }
+        if signals.hasAnkiDeckFile {
+            let name = signals.detectedAnkiDeckName ?? "Anki deck"
+            detectedHints.append("Anki flashcard deck .apkg attached ('\(name)', \(signals.detectedAnkiCardCount) cards)")
+        }
+        if signals.hasDiffPatchFile {
+            detectedHints.append("unified diff patch attached (+\(signals.detectedDiffAdditions) / -\(signals.detectedDiffDeletions) lines)")
+        }
+        if signals.hasPlistFile {
+            detectedHints.append("Apple \(signals.detectedPlistIsBinary ? "Binary" : "XML") Property List (.plist) attached (ideal for JSON/XML conversion & tree inspection)")
+        }
+        if signals.hasStringCatalogFile {
+            detectedHints.append("Xcode String Catalog .xcstrings attached (\(signals.detectedCatalogKeyCount) keys across \(signals.detectedCatalogLanguageCount) languages, \(signals.detectedCatalogMissingCount) missing translations)")
+        }
+        if signals.isLongExposureCandidateVideo || signals.hasMotionBurstImages {
+            detectedHints.append("dynamic clip/burst ideal for Vision-stabilized Silky ND Long-Exposure, Neon Light Trails, or Stroboscopic Action Chrono-Sequence photo (.png)")
+        }
         if !signals.attachedExtensions.isEmpty { detectedHints.append("current formats: \(signals.attachedExtensions.joined(separator: ", "))") }
         if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }
         if !detectedHints.isEmpty {

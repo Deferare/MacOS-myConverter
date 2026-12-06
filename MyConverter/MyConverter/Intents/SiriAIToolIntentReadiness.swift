@@ -372,4 +372,25 @@ extension ExploreSQLiteDatabaseIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension ExtractColorSwatchASEIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension DevelopCameraRAWIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateWalletPassIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension TranscribeMusicXMLScoreIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension BuildAnkiFlashcardDeckIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateLongExposurePhotoIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension GenerateUnifiedDiffPatchIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension AuditPlistOrStringCatalogIntent: ToolIntent {}
 #endif

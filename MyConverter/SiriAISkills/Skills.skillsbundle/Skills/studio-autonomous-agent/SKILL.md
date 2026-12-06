@@ -107,6 +107,20 @@ Use `ExploreSQLiteDatabaseIntent` when the user asks Siri to inspect a `.sqlite`
 
 Use `ExtractColorSwatchASEIntent` when the user asks Siri to extract an AI-named binary Adobe Swatch Exchange (`.ase`) color palette from an image.
 
+Use `DevelopCameraRAWIntent` when the user asks Siri to develop a Camera RAW sensor photo (`.dng`, `.cr3`, `.nef`, `.arw`, `.raf`) via Apple Core Image `CIRAWFilter` into Display P3 with filmic presets or EV adjustment.
+
+Use `CreateWalletPassIntent` when the user asks Siri to extract ticket, boarding pass, coupon, or calendar event details & barcodes with Vision + `FoundationModels` into an Apple Wallet `.pkpass` bundle (or inspect an existing `.pkpass`).
+
+Use `TranscribeMusicXMLScoreIntent` when the user asks Siri to transcribe an audio melody or Standard MIDI `.mid` score into W3C MusicXML 4.0 digital sheet music (`.musicxml`) with automatic key signature estimation and optional transposition.
+
+Use `BuildAnkiFlashcardDeckIntent` when the user asks Siri to synthesize active-recall Q&A flashcards from documents, PDFs, photos, CSV tables, or a study topic into a ready-to-import Anki `.apkg` SQLite deck.
+
+Use `CreateLongExposurePhotoIntent` when the user asks Siri to align video frames or photo bursts with Vision image registration and blend them via Accelerate `vDSP` into a silky ND long exposure, glowing neon light trails, or a stroboscopic action chrono-sequence (`.png`).
+
+Use `GenerateUnifiedDiffPatchIntent` when the user asks Siri to compare two text, code, or config files into a POSIX/Git unified diff patch (`.diff`).
+
+Use `AuditPlistOrStringCatalogIntent` when the user asks Siri to decode/convert Apple Binary/XML `.plist` files (to JSON/XML/Binary) or audit Xcode `.xcstrings` localization catalogs for coverage, missing keys, and format-specifier mismatches.
+
 ## Capabilities Routed Automatically by Studio
 - **Two-Stage Autonomous Planning, Deep File Probing, Streaming & Map-Reduce**: Before executing, Studio probes attached media/PDF/text metadata (dimensions, duration, FPS, codecs, HDR/alpha, PDF page count & lock status, CSV/JSON/SRT headers), runs a lightweight on-device `@Generable` capability planner that surfaces its live execution plan, and caps active tools to stay within Apple's 4,096-token on-device context window. For long PDFs, lecture recordings, or large documents exceeding a single window, `analyzeFullDocument` automatically runs on-device `NaturalLanguage` + `FoundationModels` Map-Reduce chunking and streams the synthesized answer token-by-token. For dates, names, organizations, places, emails, phone numbers, and URLs, `extractStructuredEntities` uses Apple's `NaturalLanguage.NLTagger` and `NSDataDetector` deterministically before generating Calendar `.ics` invites or Contact `.vcf` cards. Follow-up prompts can also automatically chain onto the previous turn's generated output files without manual re-attachment.
 - **Siri Onscreen Awareness, Interactive Snippets, Spotlight Indexing, Voice Commands & Image Playground**: Studio exposes open and generated files as `StudioWorkspaceFileEntity` (`IndexedEntity`, `Transferable`, `NSUserActivity.appEntityIdentifier`), returns interactive `StudioResultSnippetIntent` cards with one-tap Open Studio and Reveal in Finder actions, indexes pinned `StudioRecipeEntity` workflows in CoreSpotlight, and integrates live on-device Speech voice commands, Apple Intelligence prompt enhancement, Image Playground, and Writing Tools directly in the Studio workspace.

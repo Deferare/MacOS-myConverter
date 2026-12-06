@@ -2992,6 +2992,11 @@ private enum StudioOutputFileCategory: Equatable {
     case database
     case lyrics
     case colorPalette
+    case walletPass
+    case sheetMusic
+    case flashcardDeck
+    case diffPatch
+    case plistCatalog
     case calendar
     case contact
     case webpage
@@ -3004,7 +3009,7 @@ private enum StudioOutputFileCategory: Equatable {
         switch ext {
         case "png", "webp", "tiff", "tif", "heic", "heif", "heics", "avif":
             return .image(hasAlphaPotential: ext == "png" || ext == "webp" || ext == "tiff" || ext == "tif")
-        case "jpg", "jpeg", "bmp", "gif":
+        case "jpg", "jpeg", "bmp", "gif", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw":
             return .image(hasAlphaPotential: ext == "gif")
         case "mp4", "mov", "m4v", "mkv", "webm", "avi", "ts":
             return .video
@@ -3036,6 +3041,16 @@ private enum StudioOutputFileCategory: Equatable {
             return .lyrics
         case "ase", "gpl":
             return .colorPalette
+        case "pkpass":
+            return .walletPass
+        case "musicxml", "mxl":
+            return .sheetMusic
+        case "apkg":
+            return .flashcardDeck
+        case "diff", "patch":
+            return .diffPatch
+        case "plist", "xcstrings":
+            return .plistCatalog
         case "ics":
             return .calendar
         case "vcf":
@@ -3069,6 +3084,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .database: return Color(red: 0.14, green: 0.64, blue: 0.96)
         case .lyrics: return Color(red: 0.92, green: 0.28, blue: 0.56)
         case .colorPalette: return Color(red: 0.94, green: 0.44, blue: 0.32)
+        case .walletPass: return Color(red: 0.16, green: 0.44, blue: 0.88)
+        case .sheetMusic: return Color(red: 0.42, green: 0.36, blue: 0.96)
+        case .flashcardDeck: return Color(red: 0.10, green: 0.66, blue: 0.88)
+        case .diffPatch: return Color(red: 0.14, green: 0.72, blue: 0.50)
+        case .plistCatalog: return Color(red: 0.24, green: 0.56, blue: 0.96)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3095,6 +3115,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .database: return .indigo
         case .lyrics: return .purple
         case .colorPalette: return .yellow
+        case .walletPass: return .cyan
+        case .sheetMusic: return .teal
+        case .flashcardDeck: return .green
+        case .diffPatch: return .pink
+        case .plistCatalog: return .indigo
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3121,6 +3146,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .database: return "cylinder.split.1x2.fill"
         case .lyrics: return "music.note.list"
         case .colorPalette: return "swatchpalette.fill"
+        case .walletPass: return "wallet.pass.fill"
+        case .sheetMusic: return "music.quarternote.3"
+        case .flashcardDeck: return "rectangle.stack.fill"
+        case .diffPatch: return "arrow.left.arrow.right.square.fill"
+        case .plistCatalog: return "list.bullet.rectangle.fill"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3191,6 +3221,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save LRC")
         case .colorPalette:
             return ext == "gpl" ? String(localized: "Save GPL") : String(localized: "Save ASE")
+        case .walletPass:
+            return String(localized: "Save Pass")
+        case .sheetMusic:
+            return String(localized: "Save Score")
+        case .flashcardDeck:
+            return String(localized: "Save Deck")
+        case .diffPatch:
+            return String(localized: "Save Diff")
+        case .plistCatalog:
+            return ext == "xcstrings" ? String(localized: "Save Catalog") : String(localized: "Save Plist")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -4085,6 +4125,8 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var originalImageThumbnail: CGImage?
     @State private var imageFrameCount: Int = 1
     @State private var dynamicHEICInfo: StudioParsedDynamicHEICInfo?
+    @State private var imageOpticalInfo: StudioImageOpticalInfo?
+    @State private var showImageHistogram = false
     @State private var animatedImageController = StudioAnimatedImageController()
     @State private var imageHasAlpha: Bool = false
     @State private var alphaBackdropMode: Int = 0 // 0: checkerboard, 1: light, 2: dark
@@ -4261,6 +4303,8 @@ private struct StudioSingleOutputHeroCard: View {
             originalImageThumbnail = nil
             imageFrameCount = 1
             dynamicHEICInfo = nil
+            imageOpticalInfo = nil
+            showImageHistogram = false
             imageHasAlpha = false
             alphaBackdropMode = 0
             imageZoomLevel = 1.0
@@ -4362,9 +4406,13 @@ private struct StudioSingleOutputHeroCard: View {
                 }
                 await loadHeroThumbnail(targetSize: CGSize(width: 640, height: 400))
                 if let thumb = heroThumbnail {
-                    let swatches = await Task.detached(priority: .utility) {
-                        Self.extractCompactSwatches(from: thumb, limit: 4)
+                    let (swatches, optical) = await Task.detached(priority: .utility) {
+                        (
+                            Self.extractCompactSwatches(from: thumb, limit: 4),
+                            StudioImageOpticalInfo.inspect(url: targetURL, cgImage: thumb)
+                        )
                     }.value
+                    imageOpticalInfo = optical
                     let mappedSwatches = swatches.map { (hex: $0.hex, color: Color(red: $0.r, green: $0.g, blue: $0.b)) }
                     imageDominantSwatches = mappedSwatches
                     if let primarySwatch = mappedSwatches.first?.color {
@@ -4798,6 +4846,56 @@ private struct StudioSingleOutputHeroCard: View {
                     applyChameleonAccent(primary, secondary: secondary)
                 }
             )
+        case .walletPass:
+            StudioInteractiveWalletPassStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .sheetMusic:
+            StudioInteractiveSheetMusicStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .flashcardDeck:
+            StudioInteractiveFlashcardDeckStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .diffPatch:
+            StudioInteractiveDiffStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .plistCatalog:
+            StudioInteractivePlistCatalogStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
         case .calendar:
             calendarHeroStage
         case .contact:
@@ -4976,18 +5074,28 @@ private struct StudioSingleOutputHeroCard: View {
                         } else if imageHasAlpha && hasAlphaPotential {
                             parts.append("Transparent")
                         }
+                        if let opt = imageOpticalInfo {
+                            if opt.isCameraRAW { parts.append("RAW") }
+                            else if opt.hasHDRGainMap { parts.append("HDR") }
+                        }
                         if isImageZoomed {
                             parts.append("\(Int(imageZoomLevel.rounded()))×")
                         }
                         return parts.joined(separator: " · ")
                     }()
-                    Text(badgeText)
-                        .font(.system(size: 10, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .glassEffect(.regular, in: Capsule())
-                        .padding(10)
+                    VStack(alignment: .leading, spacing: 6) {
+                        if showImageHistogram, let opt = imageOpticalInfo, !opt.redBins.isEmpty {
+                            StudioImageRGBHistogramStrip(info: opt)
+                                .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomLeading)))
+                        }
+                        Text(badgeText)
+                            .font(.system(size: 10, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .glassEffect(.regular, in: Capsule())
+                    }
+                    .padding(10)
                 }
             }
         }
@@ -5040,6 +5148,27 @@ private struct StudioSingleOutputHeroCard: View {
         .overlay(alignment: .topTrailing) {
             GlassEffectContainer(spacing: 6) {
                 HStack(spacing: 6) {
+                    if !isComparingBeforeAfter, let opt = imageOpticalInfo, !opt.redBins.isEmpty {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80)) {
+                                showImageHistogram.toggle()
+                            }
+                        } label: {
+                            Image(systemName: "chart.xyaxis.line")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(showImageHistogram ? Color.white : Color.primary)
+                                .frame(width: 28, height: 28)
+                                .background {
+                                    if showImageHistogram {
+                                        Circle().fill(activeAccentColor)
+                                    }
+                                }
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Toggle RGB histogram"))
+                        .accessibilityLabel(Text("Toggle RGB histogram"))
+                    }
                     if !isComparingBeforeAfter && heroThumbnail != nil {
                         Button {
                             withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
@@ -7286,6 +7415,85 @@ private struct StudioSingleOutputHeroCard: View {
                         }
                         .buttonStyle(TactileGlassButtonStyle())
                         .help(String(localized: "Bundle palette file into a ZIP archive"))
+
+                    case .walletPass:
+                        Button {
+                            onRunFollowUp(String(localized: "Compute SHA-256 checksum for this file"))
+                        } label: {
+                            Label(String(localized: "Verify SHA-256"), systemImage: "checkmark.shield")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .sheetMusic:
+                        Button {
+                            onRunFollowUp(String(localized: "Transpose this MusicXML sheet score up +2 semitones (.musicxml)"))
+                        } label: {
+                            Label(String(localized: "Transpose +2"), systemImage: "arrow.up.circle")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .flashcardDeck:
+                        Button {
+                            onRunFollowUp(String(localized: "Bundle all generated files into a single ZIP archive"))
+                        } label: {
+                            Label(String(localized: "Package ZIP"), systemImage: "archivebox")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .diffPatch:
+                        Button {
+                            onRunFollowUp(String(localized: "Summarize the key changes and impact of this patch"))
+                        } label: {
+                            Label(String(localized: "AI Summary"), systemImage: "sparkles")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .plistCatalog:
+                        if file.fileExtension.lowercased() == "xcstrings" {
+                            Button {
+                                onRunFollowUp(String(localized: "Export .xcstrings localization coverage audit to CSV"))
+                            } label: {
+                                Label(String(localized: "Export CSV"), systemImage: "tablecells")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 32)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                        } else {
+                            Button {
+                                onRunFollowUp(String(localized: "Convert this Apple .plist property list to formatted JSON"))
+                            } label: {
+                                Label(String(localized: "To JSON"), systemImage: "curlybraces")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 32)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                        }
 
                     case .archive:
                         Button {

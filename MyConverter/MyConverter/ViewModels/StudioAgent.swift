@@ -1109,6 +1109,19 @@ enum StudioAgentRunner {
         if lower.contains("sqlite") || lower.contains(".db") || lower.contains("schema") || lower.contains("데이터베이스") || lower.contains("스키마") {
             domains.insert(.textData)
         }
+        if lower.contains("raw") || lower.contains("dng") || lower.contains("현상") || lower.contains("現像") || lower.contains("long exposure") || lower.contains("light trail") || lower.contains("chrono") || lower.contains("장노출") || lower.contains("궤적") || lower.contains("잔상") {
+            if hasImages { domains.insert(.imageEdit) }
+            if hasVideos { domains.insert(.videoEdit) }
+        }
+        if lower.contains("pkpass") || lower.contains("wallet") || lower.contains("boarding") || lower.contains("월렛") || lower.contains("탑승권") || lower.contains("anki") || lower.contains("apkg") || lower.contains("안키") || lower.contains("암기") || lower.contains("plist") || lower.contains("xcstrings") || lower.contains(".diff") || lower.contains(".patch") || lower.contains("패치") || lower.contains("로컬라이징") {
+            domains.insert(.textData)
+            if hasImages { domains.insert(.imageEdit) }
+            if hasPDFs { domains.insert(.pdf) }
+        }
+        if lower.contains("musicxml") || lower.contains(".mxl") || lower.contains("sheet music") || lower.contains("악보") || lower.contains("楽譜") || lower.contains("乐谱") || lower.contains("transpose") || lower.contains("이조") {
+            domains.insert(.audioEdit)
+            domains.insert(.textData)
+        }
         if lower.contains("배경") || lower.contains("누끼") || lower.contains("모자이크") || lower.contains("얼굴") || lower.contains("blur") || lower.contains("워터마크") || lower.contains("watermark") {
             if hasImages { domains.insert(.imageEdit) }
             if hasPDFs { domains.insert(.pdf) }
@@ -1421,7 +1434,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "dynamicWallpaper", "bodyPoseHUD", "colorSwatchASE", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "dynamicWallpaper", "bodyPoseHUD", "colorSwatchASE", "developCameraRAW", "createWalletPass", "longExposureStack", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1565,6 +1578,15 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .analyzeBodyPoseBiomechanics(style: arguments.mockupTheme ?? "neon")
         case "colorSwatchASE":
             action = .extractColorSwatchASE(swatchCount: max(4, min(arguments.topCount ?? 8, 16)))
+        case "developCameraRAW":
+            let preset = arguments.filterStyle ?? arguments.mockupTheme ?? "natural"
+            let ev = min(max((arguments.brightness ?? 0) * 4.0, -3.0), 3.0)
+            action = .developCameraRAW(preset: preset, exposureEV: ev, outputFormat: "heic")
+        case "createWalletPass":
+            action = .createWalletPassPKPass(styleHint: arguments.mockupTheme, titleHint: arguments.polaroidCaption, promptContext: arguments.polaroidCaption)
+        case "longExposureStack":
+            let mode = arguments.mockupTheme ?? arguments.filterStyle ?? "silky"
+            action = .createComputationalLongExposure(mode: mode, frameCount: max(4, min(arguments.topCount ?? 16, 28)), stabilize: true)
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1760,7 +1782,7 @@ private nonisolated struct StudioVideoEditTool: Tool {
     struct Arguments {
         @Guide(description: "Video editing operation.", .anyOf([
             "removeSilence", "compressToTargetMB", "trim", "splitEqualClips", "changeSpeed", "loopVideo", "reverseVideo", "createBoomerang", "applyFilter", "fadeInOut", "addTextOverlay", "burnSubtitles", "overlayLogo", "mute",
-            "rotate", "flipHorizontal", "reframeAspectRatio", "cropAspectRatio", "remux", "createGIF", "mergeClips", "splitScreenCompare", "pictureInPicture", "muxWithAudio", "mixBackgroundMusic", "geoRouteGPX", "extractColorLUT", "beatVisualizer", "bodyPoseHUD", "generateHapticsAHAP"
+            "rotate", "flipHorizontal", "reframeAspectRatio", "cropAspectRatio", "remux", "createGIF", "mergeClips", "splitScreenCompare", "pictureInPicture", "muxWithAudio", "mixBackgroundMusic", "geoRouteGPX", "extractColorLUT", "beatVisualizer", "bodyPoseHUD", "generateHapticsAHAP", "longExposureSilky", "lightTrailsNeon", "chronoActionSequence"
         ]))
         var operation: String
 
@@ -1902,6 +1924,12 @@ private nonisolated struct StudioVideoEditTool: Tool {
             action = .analyzeBodyPoseBiomechanics(style: arguments.filterStyle ?? "neon")
         case "generateHapticsAHAP":
             action = .generateHapticPatternAHAP(preset: "balanced")
+        case "longExposureSilky":
+            action = .createComputationalLongExposure(mode: "silky", frameCount: 18, stabilize: true)
+        case "lightTrailsNeon":
+            action = .createComputationalLongExposure(mode: "lightTrails", frameCount: 18, stabilize: true)
+        case "chronoActionSequence":
+            action = .createComputationalLongExposure(mode: "chrono", frameCount: 8, stabilize: true)
         default:
             action = .smartConvert
         }
@@ -1977,7 +2005,7 @@ private nonisolated struct StudioAudioEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "generateHapticsAHAP", "createSyncedLyricVideo", "convertToLRC", "masterOrStyleAudio", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
+            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "generateHapticsAHAP", "createSyncedLyricVideo", "convertToLRC", "masterOrStyleAudio", "generateMusicXML", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
         ]))
         var operation: String
 
@@ -2073,6 +2101,9 @@ private nonisolated struct StudioAudioEditTool: Tool {
             action = .convertToLRCLyrics
         case "masterOrStyleAudio":
             action = .masterOrStyleAudio(preset: arguments.videoTitle ?? "master", targetLUFS: -14.0)
+        case "generateMusicXML":
+            let semi = max(-12, min(12, arguments.loopCount ?? 0))
+            action = .generateMusicXMLScore(titleHint: arguments.videoTitle, transposeSemitones: semi)
         case "podcastShowNotes":
             action = .generateInteractivePodcastShowNotesHTML
         case "twoHostPodcast":
@@ -2294,7 +2325,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2370,6 +2401,18 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.convertToLRCLyrics)
         case "createSyncedLyricVideo":
             return try await context.executeAction(.createSyncedLyricVideo(aspect: arguments.searchQuery ?? "portrait"))
+        case "createWalletPass":
+            return try await context.executeAction(.createWalletPassPKPass(styleHint: arguments.replaceOrValueColumn, titleHint: arguments.searchQuery, promptContext: arguments.purpose))
+        case "generateMusicXML":
+            let semi = max(-12, min(12, Int((arguments.offsetSeconds ?? 0).rounded())))
+            return try await context.executeAction(.generateMusicXMLScore(titleHint: arguments.searchQuery, transposeSemitones: semi))
+        case "generateAnkiDeck":
+            let count = max(3, min(40, arguments.lineCount ?? 12))
+            return try await context.executeAction(.generateAnkiFlashcardDeck(deckTitle: arguments.searchQuery, cardCount: count, promptTopic: arguments.purpose))
+        case "generateUnifiedDiff":
+            return try await context.executeAction(.generateUnifiedDiffPatch(contextLines: 3))
+        case "plistOrCatalogStudio":
+            return try await context.executeAction(.convertOrAuditPlistOrCatalog(targetFormat: arguments.replaceOrValueColumn ?? "inspect"))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":

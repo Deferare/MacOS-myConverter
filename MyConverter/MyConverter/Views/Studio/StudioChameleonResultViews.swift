@@ -99,6 +99,22 @@ struct StudioChameleonAuraOverlay: View {
                         ),
                         lineWidth: 1.0
                     )
+
+                // Whisper-thin recessed top optical bevel sheen (gives tactile crystal thickness on macOS & iOS/iPadOS)
+                RoundedRectangle(cornerRadius: max(4, cornerRadius - 1), style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(isDark ? 0.20 : 0.56),
+                                .clear,
+                                secondaryTint.opacity(isDark ? 0.10 : 0.06)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+                    .padding(1)
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .allowsHitTesting(false)

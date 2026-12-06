@@ -7030,6 +7030,388 @@ extension ExtractColorSwatchASEIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension ExtractColorSwatchASEIntent: LongRunningIntent {}
 
+struct DevelopCameraRAWIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Develop Camera RAW Photo"
+    static let description = IntentDescription(
+        "Develops a Camera RAW sensor photo (.dng, .cr3, .nef, .arw, .raf) through Apple Core Image CIRAWFilter into Display P3 with optional EV exposure adjustment and film presets.",
+        categoryName: "Studio AI",
+        searchKeywords: ["raw", "dng", "cr3", "nef", "arw", "develop", "ciraw", "p3", "hdr", "현상", "로우", "現像"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "RAW Image", supportedContentTypes: [.image])
+    var inputFile: IntentFile
+
+    @Parameter(title: "Preset", default: "natural")
+    var preset: String
+
+    @Parameter(title: "Exposure (EV)", default: 0.0)
+    var exposureEV: Double
+
+    @Parameter(title: "Output Format", default: "heic")
+    var outputFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Develop \(\.$inputFile) RAW with \(\.$preset) preset at \(\.$exposureEV) EV")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Developing Camera RAW photo through CIRAWFilter…")
+
+        let res = try await StudioAuroraAppleEngines.developCameraRAW(
+            inputFile,
+            preset: preset,
+            exposureEV: exposureEV,
+            outputFormat: outputFormat
+        )
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .heic
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Developed \(res.cameraModel) RAW with \(res.presetLabel) (\(res.dimensions) Display P3).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Camera RAW Lab"),
+                detail: detail,
+                badges: [res.presetLabel, res.output.fileExtension.uppercased(), "P3"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension DevelopCameraRAWIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension DevelopCameraRAWIntent: LongRunningIntent {}
+
+struct CreateWalletPassIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Apple Wallet Pass (.pkpass)"
+    static let description = IntentDescription(
+        "Extracts ticket, boarding pass, coupon, or calendar event details and barcodes on-device using Vision and FoundationModels into a PassKit (.pkpass) bundle with SHA-1 manifest.",
+        categoryName: "Studio AI",
+        searchKeywords: ["pkpass", "wallet", "pass", "ticket", "boarding", "coupon", "월렛", "티켓", "탑승권", "ウォレット"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Ticket or Event Files", supportedContentTypes: [.item])
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Pass Style", default: "")
+    var styleHint: String
+
+    @Parameter(title: "Title", default: "")
+    var titleHint: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create Apple Wallet pass (.pkpass) from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Assembling Apple Wallet pass (.pkpass)…")
+
+        let res = try await StudioAuroraAppleEngines.createWalletPassPKPass(
+            inputFiles,
+            styleHint: styleHint.isEmpty ? nil : styleHint,
+            titleHint: titleHint.isEmpty ? nil : titleHint
+        )
+        let ut = UTType(filenameExtension: "pkpass") ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Apple Wallet Pass"),
+                detail: res.summaryText,
+                badges: [res.parsed.style.displayLabel, "PKPASS"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateWalletPassIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateWalletPassIntent: LongRunningIntent {}
+
+struct TranscribeMusicXMLScoreIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Transcribe MusicXML Sheet Music (.musicxml)"
+    static let description = IntentDescription(
+        "Transcribes an audio melody or converts a Standard MIDI (.mid) file on-device into an engraved W3C MusicXML 4.0 digital sheet score (.musicxml) with automatic key signature estimation and optional transposition.",
+        categoryName: "Studio AI",
+        searchKeywords: ["musicxml", "mxl", "sheet music", "score", "midi", "transpose", "악보", "오선지", "楽譜", "乐谱"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio, MIDI, or MusicXML", supportedContentTypes: [.item])
+    var inputFile: IntentFile
+
+    @Parameter(title: "Transpose (Semitones)", default: 0)
+    var transposeSemitones: Int
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Engrave MusicXML score from \(\.$inputFile) (transpose \(\.$transposeSemitones))")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Engraving MusicXML 4.0 digital sheet score…")
+
+        let res = try await StudioAuroraAppleEngines.generateMusicXMLScore(
+            [inputFile],
+            transposeSemitones: transposeSemitones
+        )
+        let ut = UTType(filenameExtension: "musicxml") ?? .xml
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Engraved '\(res.score.title)' (\(res.score.measureCount) measures, \(res.score.keyName), \(res.score.tempoBPM) BPM).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "MusicXML Sheet Score"),
+                detail: detail,
+                badges: [res.score.keyName, "\(res.score.measureCount) bars", "MusicXML"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension TranscribeMusicXMLScoreIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension TranscribeMusicXMLScoreIntent: LongRunningIntent {}
+
+struct BuildAnkiFlashcardDeckIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Build Anki Flashcard Deck (.apkg)"
+    static let description = IntentDescription(
+        "Synthesizes active-recall Q&A flashcards from PDFs, photos, notes, CSV tables, or a study topic on-device using FoundationModels and compiles a ready-to-import Anki (.apkg) SQLite deck.",
+        categoryName: "Studio AI",
+        searchKeywords: ["anki", "apkg", "flashcard", "deck", "study", "srs", "안키", "암기카드", "暗記", "闪卡"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Study Files", supportedContentTypes: [.item])
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Deck Title", default: "")
+    var deckTitle: String
+
+    @Parameter(title: "Card Count", default: 12)
+    var cardCount: Int
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Build \(\.$cardCount)-card Anki deck (.apkg) from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Compiling Anki spaced-repetition deck (.apkg)…")
+
+        let res = try await StudioAuroraAppleEngines.generateAnkiFlashcardDeck(
+            inputFiles,
+            deckTitle: deckTitle.isEmpty ? nil : deckTitle,
+            cardCount: cardCount
+        )
+        let ut = UTType(filenameExtension: "apkg") ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Compiled '\(res.deck.deckName)' with \(res.deck.cards.count) Anki flashcards (.apkg).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Anki Flashcard Deck"),
+                detail: detail,
+                badges: ["\(res.deck.cards.count) cards", "APKG"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BuildAnkiFlashcardDeckIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BuildAnkiFlashcardDeckIntent: LongRunningIntent {}
+
+struct CreateLongExposurePhotoIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Long-Exposure or Chrono Photo"
+    static let description = IntentDescription(
+        "Aligns video frames or burst photos using Apple Vision image registration and blends them via Accelerate vDSP into a silky ND long exposure, glowing neon light trails, or a stroboscopic action chrono-sequence (.png).",
+        categoryName: "Studio AI",
+        searchKeywords: ["long exposure", "light trails", "chrono", "stroboscopic", "nd filter", "장노출", "빛궤적", "잔상", "長時間露光"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Video or Photo Burst", supportedContentTypes: [.movie, .image])
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Blend Mode", default: "silky")
+    var mode: String
+
+    @Parameter(title: "Frame Count", default: 18)
+    var frameCount: Int
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Blend \(\.$frameCount) \(\.$mode) frames from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 10
+        progress.localizedDescription = String(localized: "Aligning frames & blending via Accelerate vDSP…")
+
+        let res = try await StudioAuroraAppleEngines.createComputationalLongExposure(
+            inputFiles,
+            mode: mode,
+            frameCount: frameCount,
+            stabilize: true
+        )
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .png)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Blended \(res.usedFrames) aligned frames into \(res.modeLabel).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: res.modeLabel,
+                detail: detail,
+                badges: ["\(res.usedFrames) frames", "PNG"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateLongExposurePhotoIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateLongExposurePhotoIntent: LongRunningIntent {}
+
+struct GenerateUnifiedDiffPatchIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Generate Unified Diff Patch (.diff)"
+    static let description = IntentDescription(
+        "Compares two text, source code, or configuration files on-device and exports a standard POSIX/Git unified diff patch (.diff).",
+        categoryName: "Studio AI",
+        searchKeywords: ["diff", "patch", "unified", "git", "compare", "디프", "패치", "差分"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Original File", supportedContentTypes: [.item])
+    var firstFile: IntentFile
+
+    @Parameter(title: "Updated File", supportedContentTypes: [.item])
+    var secondFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Generate unified diff between \(\.$firstFile) and \(\.$secondFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 30
+        progress.localizedDescription = String(localized: "Computing POSIX unified diff patch…")
+
+        let res = try StudioAuroraAppleEngines.generateUnifiedDiffPatch(firstFile, secondFile, contextLines: 3)
+        let ut = UTType(filenameExtension: "diff") ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Unified Diff Patch"),
+                detail: res.summaryText,
+                badges: ["+\(res.additions)", "-\(res.deletions)", "DIFF"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateUnifiedDiffPatchIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateUnifiedDiffPatchIntent: LongRunningIntent {}
+
+struct AuditPlistOrStringCatalogIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Convert Plist or Audit String Catalog"
+    static let description = IntentDescription(
+        "Decodes Apple Binary/XML .plist property lists to XML, Binary, or JSON, or audits Xcode .xcstrings localization catalogs for coverage, missing translations, and format-specifier mismatches.",
+        categoryName: "Studio AI",
+        searchKeywords: ["plist", "bplist", "xcstrings", "localization", "audit", "json", "xml", "로컬라이징", "번역누락"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Plist or String Catalog", supportedContentTypes: [.item])
+    var inputFile: IntentFile
+
+    @Parameter(title: "Output Format", default: "inspect")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Process \(\.$inputFile) as \(\.$targetFormat)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Inspecting property list / localization catalog…")
+
+        let res = try await StudioAuroraAppleEngines.convertOrAuditPlistOrCatalog(inputFile, targetFormat: targetFormat)
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Plist & Catalog Studio"),
+                detail: res.summaryText,
+                badges: [res.badge, res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AuditPlistOrStringCatalogIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AuditPlistOrStringCatalogIntent: LongRunningIntent {}
+
 
 
 
