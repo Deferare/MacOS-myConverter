@@ -1352,7 +1352,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1452,6 +1452,10 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .generateInteractiveStudySheetHTML
         case "interactiveBriefing":
             action = .generateInteractiveBriefingHTML
+        case "expenseLedgerCSV":
+            action = .extractExpenseLedgerCSV
+        case "interactiveDataDashboard":
+            action = .generateInteractiveDataDashboardHTML
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1852,7 +1856,7 @@ private nonisolated struct StudioAudioEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "podcastPreset"
+            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "podcastPreset"
         ]))
         var operation: String
 
@@ -1928,6 +1932,8 @@ private nonisolated struct StudioAudioEditTool: Tool {
             action = .renderAudioWaveformPNG(title: arguments.videoTitle)
         case "createWaveformVideo":
             action = .createWaveformVideo(title: arguments.videoTitle)
+        case "createAudiogramQuoteVideo":
+            action = .createAudiogramQuoteVideo
         case "classifyAudioSounds":
             action = .classifyAudioSounds
         case "podcastPreset":
@@ -1998,7 +2004,7 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "convertToMarkdown", "extractStructuredJSON", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "convertToMarkdown", "extractStructuredJSON", "expenseLedgerCSV", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "interactiveDataDashboard", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -2093,6 +2099,10 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .generateInteractiveStudySheetHTML
         case "interactiveBriefing":
             action = .generateInteractiveBriefingHTML
+        case "expenseLedgerCSV":
+            action = .extractExpenseLedgerCSV
+        case "interactiveDataDashboard":
+            action = .generateInteractiveDataDashboardHTML
         case "translateDocument":
             action = .translateFileWithAppleTranslation(
                 targetLanguage: arguments.watermarkText ?? "ko",
@@ -2123,7 +2133,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2176,6 +2186,10 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.generateInteractiveStudySheetHTML)
         case "interactiveBriefing":
             return try await context.executeAction(.generateInteractiveBriefingHTML)
+        case "interactiveDataDashboard":
+            return try await context.executeAction(.generateInteractiveDataDashboardHTML)
+        case "expenseLedgerCSV":
+            return try await context.executeAction(.extractExpenseLedgerCSV)
         case "analyzeData":
             return try await context.executeAction(
                 .analyzeStructuredData(

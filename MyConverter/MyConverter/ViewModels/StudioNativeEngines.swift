@@ -14882,6 +14882,10 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var hasMixedImageFormats: Bool = false
     var hasVersionedDocumentPair: Bool = false
     var isLowLightOrFlatPhoto: Bool = false
+    var isLongPodcastOrLectureAudio: Bool = false
+    var hasTabularDataset: Bool = false
+    var isLongFormDocument: Bool = false
+    var hasReceiptOrExpenseBatch: Bool = false
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
@@ -15151,6 +15155,7 @@ nonisolated enum StudioAttachmentSignalProber {
                     return sec.isFinite ? sec : 0
                 }
                 signals.maxAudioDurationSeconds = max(signals.maxAudioDurationSeconds, audioDur)
+                if audioDur >= 120 { signals.isLongPodcastOrLectureAudio = true }
                 let acoustics = await StudioModernAppleEngines.probeAudioAcoustics(url: url)
                 if acoustics.isQuiet { signals.isQuietAudio = true }
                 if acoustics.hasLongLeadingSilence { signals.hasLongLeadingSilence = true }
@@ -15168,6 +15173,9 @@ nonisolated enum StudioAttachmentSignalProber {
                     if let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
                         let sampleData = data.prefix(16_384)
                         let text = StudioAdvancedEngines.decodeTextData(Data(sampleData))
+                        if text.count >= 5_500 && ext != "csv" && ext != "tsv" && ext != "json" {
+                            signals.isLongFormDocument = true
+                        }
                         if documentSampleForTagging == nil && text.count >= 40 && ext != "csv" && ext != "tsv" && ext != "json" {
                             documentSampleForTagging = String(text.prefix(900))
                         }
@@ -15183,6 +15191,11 @@ nonisolated enum StudioAttachmentSignalProber {
                             if let header = nonEmptyLines.first {
                                 signals.csvColumnCount = max(signals.csvColumnCount, header.split(separator: sep, omittingEmptySubsequences: false).count)
                                 signals.csvRowCount = max(signals.csvRowCount, max(0, nonEmptyLines.count - 1))
+                                if nonEmptyLines.count >= 3 { signals.hasTabularDataset = true }
+                            }
+                        } else if ext == "json" {
+                            if text.contains("[") && text.contains("{") && text.count >= 80 {
+                                signals.hasTabularDataset = true
                             }
                         } else if ext == "srt" || ext == "vtt" {
                             let cueCount = text.components(separatedBy: .newlines).filter { $0.contains("-->") }.count
@@ -15269,8 +15282,17 @@ nonisolated enum StudioAttachmentSignalProber {
         if signals.zipEntryCount > 0 { detectedHints.append("ZIP archive (\(signals.zipEntryCount) items)") }
         if signals.hasMixedImageFormats { detectedHints.append("mixed image formats (\(seenImageExts.sorted().joined(separator: "/")))") }
         if signals.hasMixedImageOrientations { detectedHints.append("mixed portrait & landscape photo orientations") }
+        if signals.maxPDFPages >= 6 { signals.isLongFormDocument = true }
+        let topicSetForSignals = Set(signals.semanticTopicTags)
+        if signals.detectedFilenameIntent == "receipt" || topicSetForSignals.contains("receipt") || topicSetForSignals.contains("invoice") || topicSetForSignals.contains("finance") {
+            signals.hasReceiptOrExpenseBatch = true
+        }
         if signals.hasVersionedDocumentPair { detectedHints.append("versioned/revised document pair ideal for AI diff comparison") }
         if signals.isLowLightOrFlatPhoto { detectedHints.append("low-light or underexposed photo needing exposure & clarity boost") }
+        if signals.isLongPodcastOrLectureAudio { detectedHints.append("long spoken recording (2m+) ideal for chapters, study sheet, or audiogram quote video") }
+        if signals.hasTabularDataset { detectedHints.append("structured tabular dataset ideal for interactive HTML data dashboard or charts") }
+        if signals.isLongFormDocument { detectedHints.append("long-form document ideal for executive briefing webpage or slide deck") }
+        if signals.hasReceiptOrExpenseBatch { detectedHints.append("receipt/invoice financial document ideal for expense ledger CSV extraction") }
         if !signals.attachedExtensions.isEmpty { detectedHints.append("current formats: \(signals.attachedExtensions.joined(separator: ", "))") }
         if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }
         if !detectedHints.isEmpty {

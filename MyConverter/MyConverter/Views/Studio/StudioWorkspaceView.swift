@@ -3696,8 +3696,11 @@ private struct StudioBeforeAfterImageStage: View {
                     .opacity(clamped < 0.84 ? 1 : 0)
             }
             .contentShape(Rectangle())
+            #if os(iOS)
+            .sensoryFeedback(.impact(weight: .light), trigger: abs(splitFraction - 0.5) < 0.015)
+            #endif
             .onTapGesture(count: 2) {
-                withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
                     splitFraction = 0.5
                 }
             }
@@ -3705,10 +3708,12 @@ private struct StudioBeforeAfterImageStage: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         if !isDragging { isDragging = true }
-                        splitFraction = min(max(value.location.x / width, 0.06), 0.94)
+                        let raw = min(max(value.location.x / width, 0.06), 0.94)
+                        // Subtle magnetic center detent at 50% for crisp symmetry
+                        splitFraction = abs(raw - 0.5) < 0.018 ? 0.5 : raw
                     }
                     .onEnded { _ in
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.78)) {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.76)) {
                             isDragging = false
                         }
                     }
@@ -3885,6 +3890,21 @@ private struct StudioSingleOutputHeroCard: View {
                 if pdfRenderedPage == nil {
                     await loadHeroThumbnail(targetSize: CGSize(width: 240, height: 320))
                 }
+                if let pageImg = pdfRenderedPage ?? heroThumbnail {
+                    let swatches = await Task.detached(priority: .utility) {
+                        Self.extractCompactSwatches(from: pageImg, limit: 6)
+                    }.value
+                    let vibrant = swatches.filter { s in
+                        let maxC = max(s.r, max(s.g, s.b))
+                        let minC = min(s.r, min(s.g, s.b))
+                        return (maxC - minC) >= 0.14 && maxC >= 0.18 && minC <= 0.86
+                    }
+                    if let first = vibrant.first {
+                        let primary = Color(red: first.r, green: first.g, blue: first.b)
+                        let secondary = vibrant.dropFirst().first.map { Color(red: $0.r, green: $0.g, blue: $0.b) }
+                        onChameleonAccentChanged?(primary, secondary)
+                    }
+                }
             case .image:
                 let imgInfo: (Int, Bool) = await Task.detached(priority: .utility) {
                     guard let src = CGImageSourceCreateWithURL(targetURL as CFURL, nil) else { return (1, false) }
@@ -3916,6 +3936,22 @@ private struct StudioSingleOutputHeroCard: View {
                 }
             case .video:
                 await loadHeroThumbnail(targetSize: CGSize(width: 640, height: 400))
+                if let thumb = heroThumbnail {
+                    let swatches = await Task.detached(priority: .utility) {
+                        Self.extractCompactSwatches(from: thumb, limit: 5)
+                    }.value
+                    let vibrant = swatches.filter { s in
+                        let maxC = max(s.r, max(s.g, s.b))
+                        let minC = min(s.r, min(s.g, s.b))
+                        return (maxC - minC) >= 0.10 && maxC >= 0.16
+                    }
+                    let picked = vibrant.isEmpty ? swatches : vibrant
+                    if let first = picked.first {
+                        let primary = Color(red: first.r, green: first.g, blue: first.b)
+                        let secondary = picked.dropFirst().first.map { Color(red: $0.r, green: $0.g, blue: $0.b) }
+                        onChameleonAccentChanged?(primary, secondary)
+                    }
+                }
                 let strip = await StudioVideoFilmstripLoader.extractStrip(from: targetURL, count: 6)
                 if file.url == targetURL {
                     videoFilmstrip = strip
@@ -4773,6 +4809,11 @@ private struct StudioSingleOutputHeroCard: View {
         let progress = audioController.duration > 0
             ? (audioController.currentTime / audioController.duration)
             : 0
+        let activeBarEnergy: Double = {
+            guard audioController.isPlaying, !audioController.waveformBars.isEmpty else { return 0 }
+            let idx = min(audioController.waveformBars.count - 1, max(0, Int((progress * Double(audioController.waveformBars.count)).rounded(.down))))
+            return Double(audioController.waveformBars[idx])
+        }()
 
         return VStack(alignment: .leading, spacing: 10) {
             // Top row: format + audio spec on left, monospaced time clock on right
@@ -4912,7 +4953,24 @@ private struct StudioSingleOutputHeroCard: View {
         }
         .padding(14)
         .background {
-            LiquidGlassControlSurface(cornerRadius: 16, accentTint: category.accentColor)
+            ZStack {
+                LiquidGlassControlSurface(cornerRadius: 16, accentTint: category.accentColor)
+                if audioController.isPlaying && !reduceMotion {
+                    RadialGradient(
+                        colors: [
+                            category.accentColor.opacity(colorScheme == .dark ? (0.14 + activeBarEnergy * 0.16) : (0.08 + activeBarEnergy * 0.10)),
+                            category.secondaryAccentColor.opacity(0.04),
+                            .clear
+                        ],
+                        center: UnitPoint(x: min(max(progress, 0.12), 0.88), y: 0.5),
+                        startRadius: 8,
+                        endRadius: 210
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .allowsHitTesting(false)
+                    .animation(.easeOut(duration: 0.14), value: activeBarEnergy)
+                }
+            }
         }
     }
 

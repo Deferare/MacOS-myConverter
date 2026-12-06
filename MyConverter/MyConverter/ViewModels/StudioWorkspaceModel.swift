@@ -289,6 +289,9 @@ final class StudioWorkspaceModel {
     /// Classifies a prompt into a fine-grained semantic intent bucket for per-media personalization.
     private nonisolated static func inferredIntentKey(from prompt: String) -> String {
         let lower = prompt.lowercased()
+        if lower.contains("expense ledger") || lower.contains("지출 장부") || lower.contains("경비 장부") || lower.contains("가계부") { return "expenseLedger" }
+        if lower.contains("audiogram") || lower.contains("오디오그램") || lower.contains("명언 영상") { return "audiogramVideo" }
+        if lower.contains("data dashboard") || lower.contains("데이터 대시보드") || lower.contains("인터랙티브 대시보드") { return "dataDashboard" }
         if lower.contains("bilingual") || lower.contains("이중 자막") || lower.contains("이중자막") || lower.contains("dual subtitle") { return "bilingualSubtitles" }
         if lower.contains("structured json") || lower.contains("clean json") || lower.contains("구조화 json") { return "extractStructuredJSON" }
         if lower.contains("chapter") || lower.contains("챕터") || lower.contains("チャプター") { return "mediaChapters" }
@@ -1834,7 +1837,8 @@ final class StudioWorkspaceModel {
                 add("i1-studio-backdrop", String(localized: "Place subject onto a studio-lit gradient backdrop"), String(localized: "\"Apply studio lighting backdrop in Studio\""), .creative, priority: signals.hasFacesInImage ? 96 : 87)
                 add("i1-color-pop", String(localized: "Keep subject in vivid color with a monochrome background"), String(localized: "\"Apply selective color pop in Studio\""), .creative, priority: signals.hasFacesInImage ? 93 : 85)
                 add("i1-social-pack", String(localized: "Generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9)"), String(localized: "\"Create social media crop pack in Studio\""), .creative, priority: signals.hasFacesInImage ? 94 : 88)
-                if signals.hasDocumentInImage || signals.hasTableInImage || signals.detectedFilenameIntent == "receipt" {
+                if signals.hasDocumentInImage || signals.hasTableInImage || signals.detectedFilenameIntent == "receipt" || signals.hasReceiptOrExpenseBatch {
+                    add("i1-expense-csv", String(localized: "Extract receipts and invoices into an expense ledger CSV"), String(localized: "\"Extract expense ledger CSV with Studio\""), .workflow, priority: signals.hasReceiptOrExpenseBatch ? 100 : 94)
                     add("i1-doc-json", String(localized: "Extract structured fields and items into clean JSON"), String(localized: "\"Extract structured JSON data with Studio\""), .intelligence, priority: 99)
                     add("i1-clean-scan", String(localized: "Remove shadows and enhance into a crisp clean scan"), String(localized: "\"Enhance clean document scan in Studio\""), .workflow, priority: 98)
                     add("i1-study-html", String(localized: "Turn this into an interactive flashcard & quiz study guide"), String(localized: "\"Create interactive study sheet in Studio\""), .creative, priority: 90)
@@ -1895,6 +1899,7 @@ final class StudioWorkspaceModel {
                 if signals.isLosslessAudio {
                     add("a1-lossless-opt", String(localized: "Convert audio to MP3 or lossless FLAC"), String(localized: "\"Convert audio with MyConverter\""), .conversion, priority: 96)
                 }
+                add("a1-audiogram", String(localized: "Turn the standout quote into an animated audiogram video"), String(localized: "\"Create audiogram quote video in Studio\""), .creative, priority: signals.isLongPodcastOrLectureAudio ? 98 : 92)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
                 add("a1-srt", String(localized: "Generate timestamped SRT subtitles from this audio"), String(localized: "\"Generate SRT from audio in Studio\""), .intelligence, priority: 84)
                 add("a1-speed15", String(localized: "Speed up this audio to 1.5× for faster listening"), String(localized: "\"Change audio speed in Studio\""), .workflow, priority: 82)
@@ -1999,6 +2004,7 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             }
             if hasStructuredDocs {
+                add("data-dashboard", String(localized: "Build an interactive Liquid Glass data dashboard webpage (.html)"), String(localized: "\"Create interactive data dashboard in Studio\""), .creative, priority: signals.hasTabularDataset ? 99 : 95)
                 add("data-chart", String(localized: "Analyze this data and visualize top values as a bar chart PNG"), String(localized: "\"Create data chart in Studio\""), .creative, priority: 96)
                 add("data-convert", String(localized: "Convert cleanly between CSV and formatted JSON"), String(localized: "\"Convert CSV or JSON in Studio\""), .conversion, priority: 92)
                 add("data-summary", String(localized: "Analyze and summarize key insights from this data"), String(localized: "\"Analyze data file in Studio\""), .intelligence, priority: 94)
@@ -2455,8 +2461,20 @@ final class StudioWorkspaceModel {
         if (topicSet.contains("study") || topicSet.contains("lecture") || topicSet.contains("research")) && id.contains("study") {
             boost += 7
         }
-        if s.csvRowCount > 0 && (id.contains("chart") || id.contains("pie") || id.contains("line")) {
-            boost += 5
+        if s.csvRowCount > 0 && (id.contains("chart") || id.contains("pie") || id.contains("line") || id.contains("dashboard")) {
+            boost += 6
+        }
+        if s.hasTabularDataset && id.contains("dashboard") {
+            boost += 8
+        }
+        if s.hasReceiptOrExpenseBatch && id.contains("expense") {
+            boost += 9
+        }
+        if s.isLongPodcastOrLectureAudio && (id.contains("audiogram") || id.contains("chapters") || id.contains("notes")) {
+            boost += 7
+        }
+        if s.isLongFormDocument && (id.contains("briefing") || id.contains("slides") || id.contains("summarize")) {
+            boost += 6
         }
         if s.subtitleCueCount > 0 && (id.contains("sub") || id.contains("sync")) {
             boost += 5
@@ -3548,7 +3566,27 @@ final class StudioWorkspaceModel {
         "calend": ["calendar", "ics", "event"],
         "kalender": ["calendar", "ics", "event"],
         "bokeh": ["bokeh", "depth", "portrait", "blur"],
-        "quiz": ["quiz", "study", "flashcard", "html"]
+        "quiz": ["quiz", "study", "flashcard", "html"],
+        "지출": ["expense", "ledger", "receipt", "csv", "invoice"],
+        "경비": ["expense", "ledger", "receipt", "csv", "invoice"],
+        "가계부": ["expense", "ledger", "receipt", "csv"],
+        "오디오그램": ["audiogram", "quote", "waveform", "video", "mp4"],
+        "대시보드": ["dashboard", "data", "chart", "html", "interactive"],
+        "経費": ["expense", "ledger", "receipt", "csv"],
+        "支出": ["expense", "ledger", "receipt", "csv"],
+        "报销": ["expense", "ledger", "receipt", "csv"],
+        "報銷": ["expense", "ledger", "receipt", "csv"],
+        "オーディオグラム": ["audiogram", "quote", "waveform", "video"],
+        "ダッシュボード": ["dashboard", "data", "chart", "html"],
+        "仪表盘": ["dashboard", "data", "chart", "html"],
+        "儀表板": ["dashboard", "data", "chart", "html"],
+        "ausgaben": ["expense", "ledger", "receipt", "csv"],
+        "gastos": ["expense", "ledger", "receipt", "csv"],
+        "dépenses": ["expense", "ledger", "receipt", "csv"],
+        "spese": ["expense", "ledger", "receipt", "csv"],
+        "despesas": ["expense", "ledger", "receipt", "csv"],
+        "audiogram": ["audiogram", "quote", "waveform", "video", "mp4"],
+        "dashboard": ["dashboard", "data", "chart", "html", "interactive"]
     ]
 
     private struct IndexedSearchableSuggestion {
@@ -4194,6 +4232,30 @@ final class StudioWorkspaceModel {
     }
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
+        StudioSearchableSuggestion(
+            id: "cat-expense-ledger-csv",
+            prompt: String(localized: "Extract receipts and invoices into an expense ledger CSV"),
+            siriHint: String(localized: "\"Extract expense ledger CSV with Studio\""),
+            keywords: ["expense", "ledger", "receipt", "receipts", "invoice", "csv", "accounting", "spend", "budget", "영수증", "청구서", "지출", "경비", "장부", "가계부", "정산", "レシート", "領収書", "経費", "支出", "收据", "发票", "报销", "收據", "發票", "報銷", "quittung", "ausgaben", "recibo", "gastos", "reçu", "dépenses", "ricevuta", "spese", "despesas"],
+            requirement: .imageOrPDF,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-audiogram-quote-video",
+            prompt: String(localized: "Turn the standout quote into an animated audiogram video"),
+            siriHint: String(localized: "\"Create audiogram quote video in Studio\""),
+            keywords: ["audiogram", "quote", "podcast", "voice", "waveform", "video", "mp4", "clip", "social", "오디오그램", "명언영상", "팟캐스트", "파형영상", "음성영상", "オーディオグラム", "音声動画", "音频视频", "音訊影片", "audiogramm", "audiograma", "audiogramme"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-interactive-data-dashboard",
+            prompt: String(localized: "Build an interactive Liquid Glass data dashboard webpage (.html)"),
+            siriHint: String(localized: "\"Create interactive data dashboard in Studio\""),
+            keywords: ["dashboard", "data", "csv", "json", "analytics", "chart", "kpi", "interactive", "html", "webpage", "대시보드", "데이터분석", "시각화", "차트", "인터랙티브", "ダッシュボード", "データ分析", "仪表盘", "数据分析", "儀表板", "數據分析", "datenanalyse", "panel", "tableau de bord", "cruscotto", "painel"],
+            requirement: .anyFile,
+            category: .creative
+        ),
         // Newly added Apple-framework Studio capabilities (Depth-Layered Cover Poster, Interactive Executive Briefing HTML, Product Studio Packshot, Calendar ICS Extractor, Smart Video Thumbnail Pack, Interactive Study Sheet HTML, Cinematic Depth Bokeh, Vision 26 Documents, Structured JSON, Media Chapters, Studio Backdrop, Color Pop, AI Doc Comparison, Document Risk Audit, Apple Translation, ImagePlayground, Content Tagging)
         StudioSearchableSuggestion(
             id: "cat-depth-cover-poster",
@@ -8259,6 +8321,39 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .extractExpenseLedgerCSV:
+            let res = try await StudioModernAppleEngines.extractExpenseLedgerCSV(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted \(res.entryCount) receipt/invoice entry(s) into an expense ledger CSV."),
+                actionLabel: String(localized: "Expense Ledger CSV"),
+                systemImage: "tablecells.fill",
+                textOutput: res.markdown,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .createAudiogramQuoteVideo:
+            let res = try await StudioModernAppleEngines.createAudiogramQuoteVideo(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered animated audiogram quote video '\(res.headline)'."),
+                actionLabel: String(localized: "Audiogram Quote Video"),
+                systemImage: "waveform.and.magnifyingglass",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateInteractiveDataDashboardHTML:
+            let res = try await StudioModernAppleEngines.generateInteractiveDataDashboardHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Built interactive data dashboard '\(res.title)' (\(res.rowCount) rows · \(res.colCount) cols)."),
+                actionLabel: String(localized: "Interactive Data Dashboard"),
+                systemImage: "chart.bar.xaxis",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -10366,6 +10461,9 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateDepthCoverPoster(headline: String?, subtitle: String?)
     case generateInteractiveBriefingHTML
     case generateProductStudioPackshot(style: String)
+    case extractExpenseLedgerCSV
+    case createAudiogramQuoteVideo
+    case generateInteractiveDataDashboardHTML
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -10606,6 +10704,9 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateDepthCoverPoster: String(localized: "Composing depth-layered magazine cover with Vision AI…")
         case .generateInteractiveBriefingHTML: String(localized: "Building interactive executive briefing webpage with Apple Intelligence…")
         case .generateProductStudioPackshot: String(localized: "Rendering product studio packshot with Vision AI…")
+        case .extractExpenseLedgerCSV: String(localized: "Extracting receipts & invoices into expense ledger CSV…")
+        case .createAudiogramQuoteVideo: String(localized: "Rendering animated audiogram quote video with Apple Intelligence…")
+        case .generateInteractiveDataDashboardHTML: String(localized: "Building interactive Liquid Glass data dashboard…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -10822,6 +10923,12 @@ nonisolated enum StudioResolvedAction: Sendable {
             "safari.fill"
         case .generateProductStudioPackshot:
             "shippingbox.fill"
+        case .extractExpenseLedgerCSV:
+            "tablecells.fill"
+        case .createAudiogramQuoteVideo:
+            "waveform.and.magnifyingglass"
+        case .generateInteractiveDataDashboardHTML:
+            "chart.bar.xaxis"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -11249,6 +11356,21 @@ enum StudioNaturalLanguageRouter {
         if hasImages && (lower.contains("packshot") || lower.contains("product studio") || lower.contains("grounded shadow") || lower.contains("제품 스튜디오") || lower.contains("상품 스튜디오") || lower.contains("제품 팩샷") || lower.contains("스튜디오 컷") || lower.contains("商品写真") || lower.contains("产品图") || lower.contains("商品圖")) {
             let style = (lower.contains("dark") || lower.contains("midnight") || lower.contains("다크") || lower.contains("어두")) ? "dark" : ((lower.contains("warm") || lower.contains("웜") || lower.contains("따뜻")) ? "warm" : "clean")
             return .generateProductStudioPackshot(style: style)
+        }
+
+        // Vision 26 + FoundationModels Batch Receipt & Invoice Expense Ledger (.csv)
+        if !hasVideos && !hasAudio && (lower.contains("expense ledger") || lower.contains("expense csv") || lower.contains("지출 장부") || lower.contains("경비 장부") || lower.contains("가계부") || lower.contains("영수증 정산") || lower.contains("経費精算") || lower.contains("报销单") || lower.contains("報銷單")) {
+            return .extractExpenseLedgerCSV
+        }
+
+        // Speech + AVFoundation + CoreGraphics + FoundationModels Audiogram Quote Video (.mp4)
+        if (hasAudio || hasVideos) && (lower.contains("audiogram") || lower.contains("오디오그램") || lower.contains("명언 영상") || lower.contains("オーディオグラム") || lower.contains("音频视频") || lower.contains("音訊影片") || lower.contains("audiogramm") || lower.contains("audiograma")) {
+            return .createAudiogramQuoteVideo
+        }
+
+        // Deterministic Data Profiler + FoundationModels Interactive Data Dashboard (.html)
+        if !hasVideos && !hasAudio && (lower.contains("data dashboard") || lower.contains("interactive dashboard") || lower.contains("데이터 대시보드") || lower.contains("인터랙티브 대시보드") || lower.contains("ダッシュボード") || lower.contains("仪表盘") || lower.contains("儀表板")) {
+            return .generateInteractiveDataDashboardHTML
         }
 
         // Image Playground Style Remix

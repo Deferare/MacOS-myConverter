@@ -223,6 +223,51 @@ fileprivate struct GenerableExecutiveBriefing {
     @Guide(description: "3 to 5 concrete next-step action items.")
     var actions: [String]
 }
+
+@Generable(description: "Structured expense entry parsed from a receipt, invoice, or billing document.")
+fileprivate struct GenerableExpenseEntry {
+    @Guide(description: "Transaction date in YYYY-MM-DD format if found, otherwise empty string.")
+    var date: String
+
+    @Guide(description: "Merchant, vendor, or store name.")
+    var merchant: String
+
+    @Guide(description: "Broad expense category (e.g., Dining, Transport, Office, Software, Lodging, Retail, Utilities, Other).")
+    var category: String
+
+    @Guide(description: "Numeric total amount without currency symbols or commas (e.g., 24.50 or 35000).")
+    var totalAmount: String
+
+    @Guide(description: "3-letter ISO currency code such as KRW, USD, JPY, EUR, GBP.")
+    var currency: String
+
+    @Guide(description: "Concise 3-6 word summary of purchased items.")
+    var memo: String
+}
+
+@Generable(description: "Standout shareable quote highlight selected from a spoken transcript for an audiogram video.")
+fileprivate struct GenerableAudiogramHighlight {
+    @Guide(description: "Short punchy headline (3 to 7 words) displayed at the top of the audiogram card.")
+    var headline: String
+
+    @Guide(description: "The single most memorable, insightful spoken quote (1 to 2 sentences, max 140 chars) from the transcript.")
+    var quote: String
+
+    @Guide(description: "1 to 3 word topic badge (e.g., KEY INSIGHT, PODCAST CLIP, VOICE NOTE).")
+    var badge: String
+}
+
+@Generable(description: "Executive insights and narrative takeaways synthesized from a CSV or JSON dataset for an interactive dashboard.")
+fileprivate struct GenerableDataDashboardInsights {
+    @Guide(description: "Concise, clear dashboard title.")
+    var title: String
+
+    @Guide(description: "1 to 2 sentence executive summary of the dataset's main pattern or takeaway.")
+    var overview: String
+
+    @Guide(description: "3 to 4 crisp bullet insights highlighting top performers, trends, or anomalies.")
+    var insights: [String]
+}
 #endif
 
 nonisolated enum StudioModernAppleEngines {
@@ -1713,7 +1758,7 @@ nonisolated enum StudioModernAppleEngines {
     static func generateSocialCropPack(
         _ files: [IntentFile]
     ) async throws -> [StudioOutputFile] {
-        guard let firstFile = files.first else {
+        guard !files.isEmpty else {
             throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
         }
         let outputDir = try studioOutputDirectory()
@@ -3277,6 +3322,826 @@ nonisolated enum StudioModernAppleEngines {
             y: max(0, floor(CGFloat(minY) * sy)),
             width: min(CGFloat(cgImage.width), ceil(CGFloat(maxX - minX + 1) * sx)),
             height: min(CGFloat(cgImage.height), ceil(CGFloat(maxY - minY + 1) * sy))
+        )
+    }
+
+    // MARK: - 165. Vision 26 + FoundationModels Batch Receipt & Invoice Expense Ledger (.csv)
+
+    /// Reads 1 or multiple receipt/invoice photos or PDFs using Vision `RecognizeDocumentsRequest`
+    /// and on-device `FoundationModels` `@Generable` to build a clean, import-ready `.csv` expense ledger
+    /// (which opens directly in Studio's interactive Liquid Glass CSV Table + Swift Charts view).
+    static func extractExpenseLedgerCSV(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, markdown: String, entryCount: Int) {
+        guard !files.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+
+        struct ExpenseRow {
+            var date: String
+            var merchant: String
+            var category: String
+            var amount: Double
+            var currency: String
+            var memo: String
+            var sourceFile: String
+        }
+
+        var rows: [ExpenseRow] = []
+        let targetFiles = Array(files.prefix(12))
+
+        for (idx, file) in targetFiles.enumerated() {
+            try Task.checkCancellation()
+            onSubProgress?(0.10 + 0.78 * (Double(idx) / Double(max(targetFiles.count, 1))))
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let extractedText: String
+            if ext == "pdf" {
+                let raw = (try? await StudioAdvancedEngines.extractPDFText(file, startPage: 1, endPage: 3)) ?? ""
+                extractedText = raw.trimmingCharacters(in: .whitespacesAndNewlines).count >= 20
+                    ? raw
+                    : ((try? await convertDocumentToMarkdown([file]).markdown) ?? "")
+            } else if StudioWorkspaceModel.isImageFile(file) {
+                extractedText = (try? await convertDocumentToMarkdown([file]).markdown) ?? ""
+            } else {
+                extractedText = (try? StudioAdvancedEngines.readTextFile(file)) ?? ""
+            }
+            let trimmed = extractedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+
+            var parsed: ExpenseRow?
+            #if canImport(FoundationModels)
+            if case .available = SystemLanguageModel.default.availability {
+                let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+                let instructions = """
+                Extract structured expense fields from this receipt or invoice text.
+                Preserve exact numbers and dates. Write category and memo in '\(appLang)'.
+                Return totalAmount as a plain number with digits and optional decimal point only.
+                """
+                if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+                    to: String(trimmed.prefix(2_400)),
+                    generating: GenerableExpenseEntry.self,
+                    options: GenerationOptions(samplingMode: .greedy)
+                ) {
+                    let c = resp.content
+                    let cleanedAmt = c.totalAmount.filter { $0.isNumber || $0 == "." }
+                    let numericAmt = Double(cleanedAmt) ?? 0
+                    parsed = ExpenseRow(
+                        date: c.date.trimmingCharacters(in: .whitespacesAndNewlines),
+                        merchant: c.merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? safeStem(from: file.filename, fallback: "Receipt")
+                            : c.merchant.trimmingCharacters(in: .whitespacesAndNewlines),
+                        category: c.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? "General"
+                            : c.category.trimmingCharacters(in: .whitespacesAndNewlines),
+                        amount: numericAmt,
+                        currency: c.currency.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? (trimmed.contains("₩") || trimmed.contains("원") ? "KRW" : "USD")
+                            : c.currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+                        memo: c.memo.trimmingCharacters(in: .whitespacesAndNewlines),
+                        sourceFile: file.filename
+                    )
+                }
+            }
+            #endif
+
+            if parsed == nil {
+                var fallbackDate = ""
+                if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue),
+                   let match = detector.firstMatch(in: trimmed, range: NSRange(location: 0, length: min((trimmed as NSString).length, 4_000))),
+                   let d = match.date {
+                    let df = DateFormatter()
+                    df.locale = Locale(identifier: "en_US_POSIX")
+                    df.dateFormat = "yyyy-MM-dd"
+                    fallbackDate = df.string(from: d)
+                }
+                var bestAmount: Double = 0
+                if let rx = try? NSRegularExpression(pattern: #"(?:[$₩€¥]\s*)?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]{2}))"#) {
+                    let ns = trimmed as NSString
+                    for m in rx.matches(in: trimmed, range: NSRange(location: 0, length: min(ns.length, 4_000))) {
+                        if let r = Range(m.range(at: 1), in: trimmed),
+                           let val = Double(trimmed[r].replacingOccurrences(of: ",", with: "")),
+                           val > bestAmount, val < 100_000_000 {
+                            bestAmount = val
+                        }
+                    }
+                }
+                let firstNonEmpty = trimmed.components(separatedBy: .newlines)
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { $0.count >= 2 && !$0.hasPrefix("#") } ?? safeStem(from: file.filename, fallback: "Receipt")
+                let currency = (trimmed.contains("₩") || trimmed.contains("원")) ? "KRW" : (trimmed.contains("¥") ? "JPY" : (trimmed.contains("€") ? "EUR" : "USD"))
+                parsed = ExpenseRow(
+                    date: fallbackDate,
+                    merchant: String(firstNonEmpty.prefix(36)),
+                    category: "General",
+                    amount: bestAmount,
+                    currency: currency,
+                    memo: "",
+                    sourceFile: file.filename
+                )
+            }
+            if let row = parsed {
+                rows.append(row)
+            }
+        }
+
+        guard !rows.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+
+        func csvEsc(_ s: String) -> String {
+            let clean = s.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\"", with: "\"\"")
+            return (clean.contains(",") || clean.contains("\"")) ? "\"\(clean)\"" : clean
+        }
+
+        var csvLines = ["Date,Merchant,Category,Amount,Currency,Memo,Source"]
+        var categoryTotals: [String: Double] = [:]
+        var grandTotal: Double = 0
+        let primaryCurrency = rows.first?.currency ?? "USD"
+
+        for r in rows {
+            let amtStr = r.amount.truncatingRemainder(dividingBy: 1) == 0
+                ? String(format: "%.0f", r.amount)
+                : String(format: "%.2f", r.amount)
+            csvLines.append([
+                csvEsc(r.date),
+                csvEsc(r.merchant),
+                csvEsc(r.category),
+                amtStr,
+                csvEsc(r.currency),
+                csvEsc(r.memo),
+                csvEsc(r.sourceFile)
+            ].joined(separator: ","))
+            categoryTotals[r.category, default: 0] += r.amount
+            grandTotal += r.amount
+        }
+
+        let totalFormatted = grandTotal.truncatingRemainder(dividingBy: 1) == 0
+            ? String(format: "%.0f", grandTotal)
+            : String(format: "%.2f", grandTotal)
+        var mdLines: [String] = [
+            "# \(String(localized: "Expense Ledger")) (\(rows.count))",
+            "**\(String(localized: "Total"))**: \(totalFormatted) \(primaryCurrency)"
+        ]
+        let sortedCats = categoryTotals.sorted { $0.value > $1.value }
+        if !sortedCats.isEmpty {
+            mdLines.append(sortedCats.map { cat, val in
+                let vStr = val.truncatingRemainder(dividingBy: 1) == 0 ? String(format: "%.0f", val) : String(format: "%.2f", val)
+                return "- **\(cat)**: \(vStr) \(primaryCurrency)"
+            }.joined(separator: "\n"))
+        }
+
+        let outputFile = try StudioAdvancedEngines.saveTextDocument(
+            title: "ExpenseLedger_\(rows.count)items",
+            content: csvLines.joined(separator: "\n"),
+            fileExtension: "csv"
+        )
+        onSubProgress?(1.0)
+        return (outputFile, mdLines.joined(separator: "\n\n"), rows.count)
+    }
+
+    // MARK: - 166. Speech + AVFoundation + CoreGraphics + FoundationModels Audiogram Quote Video (.mp4)
+
+    /// Transcribes spoken audio or video on-device, uses `FoundationModels` to pick the single most
+    /// shareable quote + headline, and renders a 1080x1080 Liquid-Glass animated Audiogram MP4 video
+    /// with a real-time reactive PCM waveform and muxed original audio.
+    static func createAudiogramQuoteVideo(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, headline: String, quote: String) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        onSubProgress?(0.10)
+
+        let src = try materialize(firstFile, fallbackExtension: "m4a")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+        let stem = safeStem(from: firstFile.filename, fallback: "Audiogram")
+
+        var transcriptText = ""
+        let srtIntent = GenerateVideoSubtitlesIntent()
+        srtIntent.inputFile = firstFile
+        if let srtRes = try? await srtIntent.perform(),
+           let srtFile = srtRes.value,
+           let rawSRT = try? StudioAdvancedEngines.readTextFile(srtFile) {
+            let cues = parseSubtitleCues(from: rawSRT)
+            transcriptText = cues.map(\.text).joined(separator: " ")
+        }
+        onSubProgress?(0.30)
+
+        var headline = stem
+        var quote = transcriptText.isEmpty
+            ? String(localized: "Studio Audio Highlight")
+            : String(transcriptText.prefix(132))
+        var badge = "STUDIO AUDIOGRAM"
+
+        #if canImport(FoundationModels)
+        if !transcriptText.isEmpty, case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let instructions = """
+            Pick the single most shareable, memorable quote from this transcript for a square social audiogram video card.
+            Write headline, quote, and badge naturally in '\(appLang)'. Keep quote under 130 characters.
+            """
+            if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+                to: String(transcriptText.prefix(2_600)),
+                generating: GenerableAudiogramHighlight.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                if !c.headline.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    headline = c.headline.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                if !c.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    quote = c.quote.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                if !c.badge.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    badge = c.badge.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                }
+            }
+        }
+        #endif
+        onSubProgress?(0.45)
+
+        let (clipDuration, envelope): (Double, [Float]) = await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let rawDur = (try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 10.0
+            let safeDur = max(3.0, min(rawDur.isFinite ? rawDur : 10.0, 12.0))
+            let barBins = max(24, Int((safeDur * 24.0).rounded()))
+            let env = await extractAudioEnvelope(from: asset, duration: safeDur, binCount: barBins)
+            return (safeDur, env)
+        }
+
+        let outputDir = try studioOutputDirectory()
+        let videoOnlyURL = outputDir.appending(path: "\(stem)_audiogram_vid_\(UUID().uuidString.prefix(5)).mp4", directoryHint: .notDirectory)
+        defer { try? OutputPathUtilities.removeFileIfExists(at: videoOnlyURL) }
+
+        let fps = 24
+        let totalFrames = max(24, Int((clipDuration * Double(fps)).rounded()))
+        let side = 1080
+
+        let writer = try AVAssetWriter(outputURL: videoOnlyURL, fileType: .mp4)
+        let videoSettings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: side,
+            AVVideoHeightKey: side
+        ]
+        let writerInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+        writerInput.expectsMediaDataInRealTime = false
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: writerInput,
+            sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: side,
+                kCVPixelBufferHeightKey as String: side
+            ]
+        )
+        guard writer.canAdd(writerInput) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        writer.add(writerInput)
+        writer.startWriting()
+        writer.startSession(atSourceTime: .zero)
+
+        let quoteLines = wrapTextLines(quote, maxCharsPerLine: quote.unicodeScalars.contains(where: { $0.value > 0x2E80 }) ? 20 : 32, maxLines: 4)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+
+        for frameIdx in 0..<totalFrames {
+            try Task.checkCancellation()
+            while !writerInput.isReadyForMoreMediaData {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            var pixelBuffer: CVPixelBuffer?
+            if let pool = adaptor.pixelBufferPool {
+                CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixelBuffer)
+            } else {
+                CVPixelBufferCreate(nil, side, side, kCVPixelFormatType_32BGRA, nil, &pixelBuffer)
+            }
+            guard let pb = pixelBuffer else { continue }
+            CVPixelBufferLockBaseAddress(pb, [])
+            if let base = CVPixelBufferGetBaseAddress(pb),
+               let ctx = CGContext(
+                data: base,
+                width: side,
+                height: side,
+                bitsPerComponent: 8,
+                bytesPerRow: CVPixelBufferGetBytesPerRow(pb),
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+               ) {
+                let progress = Double(frameIdx) / Double(max(totalFrames - 1, 1))
+                let phase = progress * Double.pi * 2.0
+                let w = CGFloat(side)
+                let h = CGFloat(side)
+
+                if let bgGrad = CGGradient(
+                    colorsSpace: colorSpace,
+                    colors: [
+                        CGColor(red: 0.07, green: 0.08, blue: 0.13, alpha: 1),
+                        CGColor(red: 0.12, green: 0.08, blue: 0.18, alpha: 1)
+                    ] as CFArray,
+                    locations: [0, 1]
+                ) {
+                    ctx.drawLinearGradient(bgGrad, start: CGPoint(x: 0, y: h), end: CGPoint(x: w, y: 0), options: [])
+                }
+
+                let orb1Center = CGPoint(x: w * (0.28 + 0.08 * sin(phase)), y: h * (0.76 + 0.05 * cos(phase)))
+                if let orb1 = CGGradient(
+                    colorsSpace: colorSpace,
+                    colors: [CGColor(red: 0.95, green: 0.42, blue: 0.24, alpha: 0.34), CGColor(red: 0.95, green: 0.42, blue: 0.24, alpha: 0)] as CFArray,
+                    locations: [0, 1]
+                ) {
+                    ctx.drawRadialGradient(orb1, startCenter: orb1Center, startRadius: 10, endCenter: orb1Center, endRadius: 420, options: [])
+                }
+                let orb2Center = CGPoint(x: w * (0.74 + 0.07 * cos(phase)), y: h * (0.28 + 0.06 * sin(phase)))
+                if let orb2 = CGGradient(
+                    colorsSpace: colorSpace,
+                    colors: [CGColor(red: 0.94, green: 0.28, blue: 0.54, alpha: 0.32), CGColor(red: 0.94, green: 0.28, blue: 0.54, alpha: 0)] as CFArray,
+                    locations: [0, 1]
+                ) {
+                    ctx.drawRadialGradient(orb2, startCenter: orb2Center, startRadius: 10, endCenter: orb2Center, endRadius: 400, options: [])
+                }
+
+                let cardRect = CGRect(x: 78, y: 92, width: w - 156, height: h - 184)
+                let cardPath = CGPath(roundedRect: cardRect, cornerWidth: 44, cornerHeight: 44, transform: nil)
+                ctx.saveGState()
+                ctx.addPath(cardPath)
+                ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.075))
+                ctx.fillPath()
+                ctx.addPath(cardPath)
+                ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.20))
+                ctx.setLineWidth(2.0)
+                ctx.strokePath()
+                ctx.restoreGState()
+
+                drawCenteredCoreText(badge, in: ctx, yBaseline: h - 188, maxWidth: w - 240, fontSize: 24, isBold: true, color: CGColor(red: 1.0, green: 0.56, blue: 0.38, alpha: 0.95), shadowOpacity: 0)
+                drawCenteredCoreText(headline, in: ctx, yBaseline: h - 256, maxWidth: w - 240, fontSize: 44, isBold: true, color: CGColor(red: 1, green: 1, blue: 1, alpha: 0.96), shadowOpacity: 0.25)
+
+                let lineSpacing: CGFloat = 58
+                let startY: CGFloat = 585 + CGFloat(max(0, quoteLines.count - 1)) * (lineSpacing * 0.45)
+                for (lIdx, lineText) in quoteLines.enumerated() {
+                    let decorated = lIdx == 0 ? "“\(lineText)" + (quoteLines.count == 1 ? "”" : "") : (lIdx == quoteLines.count - 1 ? "\(lineText)”" : lineText)
+                    drawCenteredCoreText(
+                        decorated,
+                        in: ctx,
+                        yBaseline: startY - CGFloat(lIdx) * lineSpacing,
+                        maxWidth: w - 250,
+                        fontSize: 40,
+                        isBold: false,
+                        color: CGColor(red: 1, green: 1, blue: 1, alpha: 0.90),
+                        shadowOpacity: 0.18
+                    )
+                }
+
+                let barCount = 36
+                let waveWidth: CGFloat = w - 280
+                let startX: CGFloat = 140
+                let spacing: CGFloat = 8
+                let barW = (waveWidth - CGFloat(barCount - 1) * spacing) / CGFloat(barCount)
+                let waveCenterY: CGFloat = 248
+                let playedCutoff = Int(progress * Double(barCount))
+                let envCenter = min(max(Int(progress * Double(max(envelope.count - 1, 1))), 0), max(envelope.count - 1, 0))
+
+                for b in 0..<barCount {
+                    let offsetIdx = min(max(envCenter + (b - barCount / 2), 0), max(envelope.count - 1, 0))
+                    let amp = envelope.isEmpty ? 0.35 : CGFloat(envelope[offsetIdx])
+                    let pulse = 0.85 + 0.15 * sin(phase * 3.0 + Double(b) * 0.45)
+                    let barH = max(14, min(124, (18 + amp * 108) * CGFloat(pulse)))
+                    let bx = startX + CGFloat(b) * (barW + spacing)
+                    let by = waveCenterY - barH / 2.0
+                    let barRect = CGRect(x: bx, y: by, width: barW, height: barH)
+                    let barPath = CGPath(roundedRect: barRect, cornerWidth: barW / 2.0, cornerHeight: barW / 2.0, transform: nil)
+                    ctx.addPath(barPath)
+                    if b <= playedCutoff {
+                        ctx.setFillColor(CGColor(red: 0.98, green: 0.46, blue: 0.30, alpha: 0.95))
+                    } else {
+                        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.24))
+                    }
+                    ctx.fillPath()
+                }
+
+                let trackRect = CGRect(x: 140, y: 146, width: waveWidth, height: 5)
+                ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.14))
+                ctx.addPath(CGPath(roundedRect: trackRect, cornerWidth: 2.5, cornerHeight: 2.5, transform: nil))
+                ctx.fillPath()
+                let fillRect = CGRect(x: 140, y: 146, width: max(8, waveWidth * CGFloat(progress)), height: 5)
+                ctx.setFillColor(CGColor(red: 0.98, green: 0.46, blue: 0.30, alpha: 0.95))
+                ctx.addPath(CGPath(roundedRect: fillRect, cornerWidth: 2.5, cornerHeight: 2.5, transform: nil))
+                ctx.fillPath()
+            }
+            CVPixelBufferUnlockBaseAddress(pb, [])
+
+            let pts = CMTime(value: CMTimeValue(frameIdx), timescale: CMTimeScale(fps))
+            adaptor.append(pb, withPresentationTime: pts)
+            if frameIdx.isMultiple(of: 12) {
+                onSubProgress?(0.45 + 0.38 * (Double(frameIdx) / Double(totalFrames)))
+            }
+        }
+
+        writerInput.markAsFinished()
+        await writer.finishWriting()
+        guard writer.status == .completed else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+
+        let finalURL = outputDir.appending(path: "\(stem)_audiogram_\(UUID().uuidString.prefix(5)).mp4", directoryHint: .notDirectory)
+        let muxedSuccess: Bool = await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let comp = AVMutableComposition()
+            let vidAsset = AVURLAsset(url: videoOnlyURL)
+            let audAsset = AVURLAsset(url: src.url)
+            let range = CMTimeRange(start: .zero, duration: CMTime(seconds: clipDuration, preferredTimescale: 600))
+            if let vTrack = try? await vidAsset.loadTracks(withMediaType: .video).first,
+               let compV = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                try? compV.insertTimeRange(range, of: vTrack, at: .zero)
+            }
+            if let aTrack = try? await audAsset.loadTracks(withMediaType: .audio).first,
+               let compA = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                let audDur = (try? await audAsset.load(.duration)) ?? range.duration
+                let safeRange = CMTimeRange(start: .zero, duration: min(range.duration, audDur))
+                try? compA.insertTimeRange(safeRange, of: aTrack, at: .zero)
+            }
+            guard let exporter = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetHighestQuality) else {
+                return false
+            }
+            do {
+                try await exporter.export(to: finalURL, as: .mp4)
+                return FileManager.default.fileExists(atPath: finalURL.path(percentEncoded: false))
+            } catch {
+                return false
+            }
+        }
+
+        if !muxedSuccess {
+            try FileManager.default.copyItem(at: videoOnlyURL, to: finalURL)
+        }
+        onSubProgress?(1.0)
+        return (makeOutputFile(url: finalURL, filename: "\(stem)_audiogram.mp4"), headline, quote)
+    }
+
+    private static func extractAudioEnvelope(from asset: AVURLAsset, duration: Double, binCount: Int) async -> [Float] {
+        guard let track = try? await asset.loadTracks(withMediaType: .audio).first,
+              let reader = try? AVAssetReader(asset: asset) else {
+            return (0..<binCount).map { i in Float(0.25 + 0.55 * abs(sin(Double(i) * 0.35))) }
+        }
+        reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: duration, preferredTimescale: 600))
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+            AVSampleRateKey: 8_000,
+            AVNumberOfChannelsKey: 1
+        ]
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
+        guard reader.canAdd(output) else {
+            return Array(repeating: 0.4, count: binCount)
+        }
+        reader.add(output)
+        reader.startReading()
+
+        var samples: [Float] = []
+        while let buf = output.copyNextSampleBuffer() {
+            guard let block = CMSampleBufferGetDataBuffer(buf) else { continue }
+            let len = CMBlockBufferGetDataLength(block)
+            var data = Data(count: len)
+            data.withUnsafeMutableBytes { raw in
+                if let base = raw.baseAddress {
+                    _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: len, destination: base)
+                }
+            }
+            data.withUnsafeBytes { raw in
+                let ptr = raw.bindMemory(to: Int16.self)
+                for i in stride(from: 0, to: ptr.count, by: 8) {
+                    samples.append(abs(Float(ptr[i])) / Float(Int16.max))
+                }
+            }
+        }
+        guard !samples.isEmpty else { return Array(repeating: 0.35, count: binCount) }
+        let chunk = max(1, samples.count / binCount)
+        var peaks = [Float](repeating: 0.15, count: binCount)
+        var maxPeak: Float = 0.01
+        for i in 0..<binCount {
+            let s = i * chunk
+            let e = min(samples.count, s + chunk)
+            if s < e {
+                let p = samples[s..<e].max() ?? 0.1
+                peaks[i] = p
+                if p > maxPeak { maxPeak = p }
+            }
+        }
+        return peaks.map { max(0.12, min(1.0, $0 / maxPeak)) }
+    }
+
+    private static func wrapTextLines(_ text: String, maxCharsPerLine: Int, maxLines: Int) -> [String] {
+        let clean = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return [] }
+        var lines: [String] = []
+        var current = ""
+        let words = clean.split(separator: " ").map(String.init)
+        if words.count <= 1 && clean.count > maxCharsPerLine {
+            var idx = clean.startIndex
+            while idx < clean.endIndex && lines.count < maxLines {
+                let end = clean.index(idx, offsetBy: maxCharsPerLine, limitedBy: clean.endIndex) ?? clean.endIndex
+                lines.append(String(clean[idx..<end]))
+                idx = end
+            }
+            return lines
+        }
+        for word in words {
+            if current.isEmpty {
+                current = word
+            } else if current.count + 1 + word.count <= maxCharsPerLine {
+                current += " " + word
+            } else {
+                lines.append(current)
+                current = word
+                if lines.count >= maxLines - 1 { break }
+            }
+        }
+        if !current.isEmpty && lines.count < maxLines {
+            lines.append(current)
+        }
+        return lines
+    }
+
+    // MARK: - 167. Deterministic Data Profiler + FoundationModels Interactive Data Dashboard (.html)
+
+    /// Analyzes any CSV, TSV, JSON array, or table-containing image deterministically in Swift,
+    /// synthesizes executive insights via `FoundationModels`, and generates a self-contained offline
+    /// Liquid Glass Interactive Data Dashboard webpage (.html) with KPI cards, interactive chart,
+    /// live search/filter table, and dark/light theme toggle.
+    static func generateInteractiveDataDashboardHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, rowCount: Int, colCount: Int) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        let ext = URL(filePath: firstFile.filename).pathExtension.lowercased()
+        let stem = safeStem(from: firstFile.filename, fallback: "DataDashboard")
+        onSubProgress?(0.15)
+
+        var headers: [String] = []
+        var rows: [[String]] = []
+
+        if ext == "csv" || ext == "tsv" {
+            let text = try StudioAdvancedEngines.readTextFile(firstFile)
+            let sep: Character = ext == "tsv" ? "\t" : ","
+            let nonEmpty = text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            if let first = nonEmpty.first {
+                headers = first.split(separator: sep, omittingEmptySubsequences: false)
+                    .map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: " \"")) }
+                rows = nonEmpty.dropFirst().prefix(120).map { line in
+                    line.split(separator: sep, omittingEmptySubsequences: false)
+                        .map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: " \"")) }
+                }
+            }
+        } else if ext == "json" {
+            let text = try StudioAdvancedEngines.readTextFile(firstFile)
+            if let data = text.data(using: .utf8),
+               let obj = try? JSONSerialization.jsonObject(with: data) {
+                let dictArray: [[String: Any]]? = (obj as? [[String: Any]])
+                    ?? (obj as? [String: Any])?.values.compactMap { $0 as? [[String: Any]] }.first
+                if let arr = dictArray, let firstDict = arr.first {
+                    headers = Array(firstDict.keys.sorted().prefix(8))
+                    rows = arr.prefix(120).map { item in
+                        headers.map { k in
+                            if let v = item[k] { return "\(v)" }
+                            return ""
+                        }
+                    }
+                } else if let dict = obj as? [String: Any] {
+                    headers = ["Field", "Value"]
+                    rows = dict.keys.sorted().prefix(80).map { [$0, "\(dict[$0] ?? "")"] }
+                }
+            }
+        } else if StudioWorkspaceModel.isImageFile(firstFile) {
+            let src = try materialize(firstFile, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+            let ciContext = CIContext()
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            if let cg = loadedCG,
+               let tableRows = await extractNativeVisionTableRows(from: cg), tableRows.count >= 2 {
+                headers = tableRows[0]
+                rows = Array(tableRows.dropFirst())
+            }
+        }
+
+        guard !headers.isEmpty, !rows.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        onSubProgress?(0.45)
+
+        func parseNum(_ raw: String) -> Double? {
+            let cleaned = raw
+                .replacingOccurrences(of: ",", with: "")
+                .replacingOccurrences(of: "$", with: "")
+                .replacingOccurrences(of: "₩", with: "")
+                .replacingOccurrences(of: "€", with: "")
+                .replacingOccurrences(of: "¥", with: "")
+                .replacingOccurrences(of: "%", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return Double(cleaned)
+        }
+
+        var labelCol = 0
+        var primaryNumCol: Int?
+        var primaryValues: [Double] = []
+        for col in 0..<headers.count {
+            let nums = rows.compactMap { col < $0.count ? parseNum($0[col]) : nil }
+            if nums.count >= max(2, rows.count / 2), primaryNumCol == nil {
+                primaryNumCol = col
+                primaryValues = nums
+            } else if nums.isEmpty && primaryNumCol == nil {
+                labelCol = col
+            }
+        }
+
+        let sumVal = primaryValues.reduce(0, +)
+        let avgVal = primaryValues.isEmpty ? 0 : (sumVal / Double(primaryValues.count))
+        let maxVal = primaryValues.max() ?? 0
+        let primaryColName = primaryNumCol.map { headers[$0] } ?? headers.first ?? "Value"
+
+        var dashTitle = "\(stem) Dashboard"
+        var overview = String(localized: "Interactive overview of \(rows.count) records across \(headers.count) columns.")
+        var insights: [String] = []
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let samplePreview = ([headers.joined(separator: " | ")] + rows.prefix(12).map { $0.joined(separator: " | ") }).joined(separator: "\n")
+            let statsNote = primaryNumCol != nil
+                ? "Numeric column '\(primaryColName)': count=\(primaryValues.count), sum=\(String(format: "%.2f", sumVal)), avg=\(String(format: "%.2f", avgVal)), max=\(String(format: "%.2f", maxVal))."
+                : "Total rows: \(rows.count), columns: \(headers.count)."
+            let instructions = """
+            Synthesize clear executive dashboard insights from the dataset summary and sample rows below.
+            Write all fields naturally in '\(appLang)'. Ground every number strictly in the provided data.
+            """
+            if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+                to: "\(statsNote)\n\n\(String(samplePreview.prefix(2_400)))",
+                generating: GenerableDataDashboardInsights.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                if !c.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { dashTitle = c.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+                if !c.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { overview = c.overview.trimmingCharacters(in: .whitespacesAndNewlines) }
+                insights = c.insights.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            }
+        }
+        #endif
+        onSubProgress?(0.82)
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+             .replacingOccurrences(of: "<", with: "&lt;")
+             .replacingOccurrences(of: ">", with: "&gt;")
+             .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+        func fmtNum(_ v: Double) -> String {
+            v.truncatingRemainder(dividingBy: 1) == 0 ? String(format: "%.0f", v) : String(format: "%.2f", v)
+        }
+
+        var chartHTML = ""
+        if let numCol = primaryNumCol {
+            let pairs: [(label: String, val: Double)] = rows.prefix(10).compactMap { r in
+                guard numCol < r.count, let v = parseNum(r[numCol]) else { return nil }
+                let lbl = (labelCol < r.count && !r[labelCol].isEmpty) ? r[labelCol] : "Row"
+                return (String(lbl.prefix(22)), v)
+            }
+            let peak = max(pairs.map(\.val).max() ?? 1, 0.0001)
+            if !pairs.isEmpty {
+                let bars = pairs.map { p in
+                    let pct = max(4.0, min(100.0, (p.val / peak) * 100.0))
+                    return """
+                    <div class="bar-row">
+                      <span class="bar-lbl">\(esc(p.label))</span>
+                      <div class="bar-track"><div class="bar-fill" style="width:\(String(format: "%.1f", pct))%"></div></div>
+                      <span class="bar-val">\(esc(fmtNum(p.val)))</span>
+                    </div>
+                    """
+                }.joined(separator: "\n")
+                chartHTML = """
+                <h2>\(esc(primaryColName))</h2>
+                <section class="card glass chart-box">\(bars)</section>
+                """
+            }
+        }
+
+        let kpisHTML: String = {
+            var cards = [
+                "<div class=\"kpi glass\"><div class=\"kpi-val\">\(rows.count)</div><div class=\"kpi-lbl\">Rows</div></div>",
+                "<div class=\"kpi glass\"><div class=\"kpi-val\">\(headers.count)</div><div class=\"kpi-lbl\">Columns</div></div>"
+            ]
+            if primaryNumCol != nil {
+                cards.append("<div class=\"kpi glass\"><div class=\"kpi-val\">\(esc(fmtNum(sumVal)))</div><div class=\"kpi-lbl\">Sum · \(esc(primaryColName))</div></div>")
+                cards.append("<div class=\"kpi glass\"><div class=\"kpi-val\">\(esc(fmtNum(avgVal)))</div><div class=\"kpi-lbl\">Average</div></div>")
+            }
+            return cards.joined(separator: "\n")
+        }()
+
+        let insightsHTML = insights.isEmpty ? "" : """
+        <h2>Key Insights</h2>
+        <section class="card glass">
+          <ul class="insights">\(insights.map { "<li>\(esc($0))</li>" }.joined())</ul>
+        </section>
+        """
+
+        let theadHTML = "<tr>" + headers.prefix(8).map { "<th>\(esc($0))</th>" }.joined() + "</tr>"
+        let tbodyHTML = rows.prefix(80).map { r in
+            "<tr>" + (0..<min(headers.count, 8)).map { i in "<td>\(esc(i < r.count ? r[i] : ""))</td>" }.joined() + "</tr>"
+        }.joined(separator: "\n")
+
+        let html = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>\(esc(dashTitle))</title>
+        <style>
+          :root { --bg: #f4f6fa; --fg: #1c1c1e; --muted: #6c6c70; --glass: rgba(255,255,255,0.74); --border: rgba(0,0,0,0.08); --accent: #3b6ef6; --accent2: #22c1a6; }
+          [data-theme="dark"] { --bg: #0c0e14; --fg: #f5f5f7; --muted: #98989f; --glass: rgba(28,32,42,0.76); --border: rgba(255,255,255,0.12); --accent: #6096ff; --accent2: #3be0c2; }
+          * { box-sizing: border-box; }
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; background: radial-gradient(circle at 85% 12%, rgba(59,110,246,0.14), transparent 44%), var(--bg); color: var(--fg); padding: 20px 16px 36px; line-height: 1.48; }
+          .wrap { max-width: 860px; margin: 0 auto; }
+          .glass { background: var(--glass); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); border: 1px solid var(--border); border-radius: 16px; }
+          header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+          h1 { margin: 0 0 4px; font-size: 21px; letter-spacing: -0.02em; }
+          .sub { margin: 0; font-size: 13px; color: var(--muted); }
+          .btn { border: 1px solid var(--border); background: var(--glass); color: var(--fg); border-radius: 999px; padding: 6px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+          .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0 18px; }
+          .kpi { padding: 12px 14px; }
+          .kpi-val { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+          .kpi-lbl { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+          h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 18px 0 8px; }
+          .card { padding: 14px 16px; }
+          .bar-row { display: grid; grid-template-columns: 120px 1fr 64px; align-items: center; gap: 10px; margin: 7px 0; font-size: 12px; }
+          .bar-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-weight: 500; }
+          .bar-track { height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; }
+          .bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+          .bar-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+          .insights { margin: 0; padding-left: 18px; font-size: 13px; }
+          .insights li { margin: 5px 0; }
+          .search { width: 100%; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--fg); font-size: 12.5px; outline: none; }
+          .tbl-wrap { overflow-x: auto; max-height: 280px; }
+          table { width: 100%; border-collapse: collapse; font-size: 12px; }
+          th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+          th { font-size: 11px; color: var(--muted); position: sticky; top: 0; background: var(--bg); }
+        </style>
+        </head>
+        <body>
+        <div class="wrap">
+          <header>
+            <div>
+              <h1>\(esc(dashTitle))</h1>
+              <p class="sub">\(esc(overview))</p>
+            </div>
+            <button class="btn" onclick="toggleTheme()">Theme</button>
+          </header>
+          <section class="kpis">\(kpisHTML)</section>
+          \(chartHTML)
+          \(insightsHTML)
+          <h2>Data Explorer</h2>
+          <section class="card glass">
+            <input class="search" id="q" type="search" placeholder="Filter rows…" oninput="filterRows(this.value)" />
+            <div class="tbl-wrap">
+              <table id="tbl"><thead>\(theadHTML)</thead><tbody>\(tbodyHTML)</tbody></table>
+            </div>
+          </section>
+        </div>
+        <script>
+          function toggleTheme() {
+            const c = document.documentElement.getAttribute('data-theme');
+            document.documentElement.setAttribute('data-theme', c === 'dark' ? 'light' : 'dark');
+          }
+          function filterRows(q) {
+            const lower = q.toLowerCase();
+            document.querySelectorAll('#tbl tbody tr').forEach(tr => {
+              tr.style.display = tr.textContent.toLowerCase().includes(lower) ? '' : 'none';
+            });
+          }
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        </script>
+        </body>
+        </html>
+        """
+
+        let outputDir = try studioOutputDirectory()
+        let destURL = outputDir.appending(
+            path: "\(stem)_dashboard_\(UUID().uuidString.prefix(5)).html",
+            directoryHint: .notDirectory
+        )
+        try html.write(to: destURL, atomically: true, encoding: .utf8)
+        onSubProgress?(1.0)
+        return (
+            makeOutputFile(url: destURL, filename: "\(stem)_dashboard.html"),
+            dashTitle,
+            rows.count,
+            headers.count
         )
     }
 

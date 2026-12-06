@@ -457,6 +457,9 @@
     "\"Create audio summary of PDF in Studio\"" : {
 
     },
+    "\"Create audiogram quote video in Studio\"" : {
+
+    },
     "\"Create before and after comparison in Studio\"" : {
 
     },
@@ -552,6 +555,9 @@
 
     },
     "\"Create Instagram carousel in Studio\"" : {
+
+    },
+    "\"Create interactive data dashboard in Studio\"" : {
 
     },
     "\"Create interactive executive briefing in Studio\"" : {
@@ -1065,6 +1071,9 @@
 
     },
     "\"Extract color palette in Studio\"" : {
+
+    },
+    "\"Extract expense ledger CSV with Studio\"" : {
 
     },
     "\"Extract M4A audio with MyConverter\"" : {
@@ -11230,6 +11239,73 @@
     "Audio, Video, or Subtitle File" : {
 
     },
+    "audiogram" : {
+
+    },
+    "Audiogram Quote Video" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audiogramm-Zitatvideo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audiogram Quote Video"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video audiograma de cita"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidéo audiogramme de citation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video audiogramma citazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オーディオグラム動画"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오그램 명언 영상"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeo Audiograma de Citação"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "声波金句视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聲波金句影片"
+          }
+        }
+      }
+    },
     "audit" : {
 
     },
@@ -14667,6 +14743,70 @@
         }
       }
     },
+    "Build an interactive Liquid Glass data dashboard webpage (.html)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Liquid-Glass-Datendashboard (.html) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build an interactive Liquid Glass data dashboard webpage (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un panel de datos interactivo Liquid Glass (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un tableau de bord de données interactif Liquid Glass (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una dashboard dati interattiva Liquid Glass (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブなLiquid Glassデータダッシュボード（.html）を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 리퀴드 글래스 데이터 대시보드 웹페이지(.html) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar um painel de dados interativo Liquid Glass (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成交互式 Liquid Glass 数据仪表盘网页 (.html)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立互動式 Liquid Glass 數據儀表板網頁 (.html)"
+          }
+        }
+      }
+    },
     "Building 2-up handout PDF…" : {
       "localizations" : {
         "de" : {
@@ -14963,6 +15103,70 @@
         }
       }
     },
+    "Building interactive Liquid Glass data dashboard…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Liquid-Glass-Datendashboard wird erstellt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Building interactive Liquid Glass data dashboard…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando panel de datos interactivo Liquid Glass…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Création du tableau de bord de données Liquid Glass…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creazione della dashboard dati Liquid Glass…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquid Glassデータダッシュボードを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리퀴드 글래스 인터랙티브 데이터 대시보드를 생성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criando painel de dados interativo Liquid Glass…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在构建交互式 Liquid Glass 数据仪表盘…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在建立互動式 Liquid Glass 數據儀表板…"
+          }
+        }
+      }
+    },
     "Building PDF document…" : {
       "localizations" : {
         "de" : {
@@ -15191,6 +15395,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "專為高速本機媒體轉換打造"
+          }
+        }
+      }
+    },
+    "Built interactive data dashboard '%@' (%lld rows · %lld cols)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Built interactive data dashboard '%1$@' (%2$lld rows · %3$lld cols)."
           }
         }
       }
@@ -32437,6 +32651,12 @@
         }
       }
     },
+    "Create Audiogram Quote Video" : {
+
+    },
+    "Create audiogram quote video from ${inputFile}" : {
+
+    },
     "Create bilingual dual-language SRT subtitles with Apple Translation" : {
       "localizations" : {
         "de" : {
@@ -32694,6 +32914,12 @@
 
     },
     "Create GIF from Video" : {
+
+    },
+    "Create Interactive Data Dashboard" : {
+
+    },
+    "Create interactive data dashboard from ${inputFiles}" : {
 
     },
     "Create interactive executive briefing from ${inputFiles}" : {
@@ -34575,6 +34801,15 @@
     "csv" : {
 
     },
+    "csv dashboard" : {
+
+    },
+    "CSV 시각화" : {
+
+    },
+    "CSV, TSV, JSON, or table image file to transform into an interactive data dashboard." : {
+
+    },
     "current" : {
 
     },
@@ -35255,7 +35490,13 @@
         }
       }
     },
+    "data dashboard" : {
+
+    },
     "Data File (.csv / .tsv / .json)" : {
+
+    },
+    "Dataset Files" : {
 
     },
     "date" : {
@@ -39630,6 +39871,137 @@
     "expense" : {
 
     },
+    "expense ledger" : {
+
+    },
+    "Expense Ledger" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgabenbuch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expense Ledger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de gastos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journal de dépenses"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro spese"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "経費精算"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지출 장부"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planilha de Despesas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "费用台账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "費用帳冊"
+          }
+        }
+      }
+    },
+    "Expense Ledger CSV" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgabenbuch-CSV"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expense Ledger CSV"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de gastos CSV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journal de dépenses CSV"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro spese CSV"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "経費精算CSV"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지출 장부 CSV"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planilha de Despesas CSV"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "费用台账 CSV"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "費用帳冊 CSV"
+          }
+        }
+      }
+    },
     "export" : {
 
     },
@@ -40935,6 +41307,12 @@
         }
       }
     },
+    "Extract Expense Ledger CSV" : {
+
+    },
+    "Extract expense ledger CSV from ${inputFiles}" : {
+
+    },
     "Extract Files" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -41798,6 +42176,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擷取 PDF 頁面"
+          }
+        }
+      }
+    },
+    "Extract receipts and invoices into an expense ledger CSV" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belege und Rechnungen als Ausgabenbuch-CSV extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract receipts and invoices into an expense ledger CSV"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer recibos y facturas en un registro de gastos CSV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire reçus et factures dans un journal de dépenses CSV"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai ricevute e fatture in un registro spese CSV"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レシート・請求書を経費精算CSVに一括抽出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영수증과 청구서를 지출 장부 CSV로 추출해 줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair recibos e faturas em uma planilha de despesas CSV"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将收据和发票批量提取为费用台账 CSV"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將收據與發票批次擷取為費用帳冊 CSV"
           }
         }
       }
@@ -42889,6 +43331,9 @@
         }
       }
     },
+    "Extracted %lld receipt/invoice entry(s) into an expense ledger CSV." : {
+
+    },
     "Extracted %lld structured field(s) into %@." : {
       "localizations" : {
         "en" : {
@@ -42976,16 +43421,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已使用 Apple Intelligence 內容標籤擷取 %1$lld 個主題與 %2$lld 個標籤。"
-          }
-        }
-      }
-    },
-    "Extracted %lld topic(s) and %lld tag(s)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Extracted %1$lld topic(s) and %2$lld tag(s)."
           }
         }
       }
@@ -43509,6 +43944,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在擷取 PDF 頁面…"
+          }
+        }
+      }
+    },
+    "Extracting receipts & invoices into expense ledger CSV…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belege und Rechnungen werden als Ausgaben-CSV extrahiert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting receipts & invoices into expense ledger CSV…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrayendo recibos y facturas en CSV de gastos…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction des reçus et factures en journal CSV…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrazione ricevute e fatture nel registro CSV…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レシート・請求書を経費精算CSVに抽出中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영수증과 청구서를 지출 장부 CSV로 추출하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraindo recibos e faturas para planilha CSV…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在将收据与发票提取为费用台账 CSV…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在將收據與發票擷取為費用帳冊 CSV…"
           }
         }
       }
@@ -44045,6 +44544,9 @@
 
     },
     "Extracts audio tracks from video files or converts audio files to M4A, MP3, WAV, FLAC, or Opus using MyConverter." : {
+
+    },
+    "Extracts dates, merchants, categories, and totals from one or more receipt or invoice photos and PDFs into an import-ready expense ledger CSV." : {
 
     },
     "Extracts evenly spaced PNG frames from an animated GIF, WebP, or APNG using native ImageIO." : {
@@ -52855,6 +53357,73 @@
     "Instruction" : {
 
     },
+    "interactive chart" : {
+
+    },
+    "Interactive Data Dashboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Datendashboard"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interactive Data Dashboard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panel de datos interactivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tableau de bord de données interactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dashboard dati interattiva"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブデータダッシュボード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 데이터 대시보드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Painel de Dados Interativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交互式数据仪表盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "互動式數據儀表板"
+          }
+        }
+      }
+    },
     "Interactive Executive Briefing" : {
       "localizations" : {
         "de" : {
@@ -52909,6 +53478,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "互動式主管簡報"
+          }
+        }
+      }
+    },
+    "Interactive overview of %lld records across %lld columns." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Interactive overview of %1$lld records across %2$lld columns."
           }
         }
       }
@@ -53104,6 +53683,9 @@
           }
         }
       }
+    },
+    "invoice tracker" : {
+
     },
     "iOS ended the background task due to system time limits. Tap Start to resume remaining files." : {
       "localizations" : {
@@ -67874,6 +68456,9 @@
     "Podcast & Voice Audio" : {
 
     },
+    "podcast clip" : {
+
+    },
     "Polaroid Frame" : {
       "localizations" : {
         "de" : {
@@ -69170,6 +69755,9 @@
         }
       }
     },
+    "Profiles CSV, JSON, or table images deterministically and builds a self-contained offline Liquid Glass interactive HTML data dashboard with KPIs, charts, and searchable table." : {
+
+    },
     "progress" : {
 
     },
@@ -70139,6 +70727,9 @@
     "Quote text or instruction (e.g. 'Stay hungry, stay foolish — Steve Jobs' or 'Pick the best quote from this interview')." : {
 
     },
+    "quote video" : {
+
+    },
     "rank photos" : {
 
     },
@@ -70561,7 +71152,13 @@
     "receipt" : {
 
     },
+    "receipt csv" : {
+
+    },
     "Receipt photos, invoices, forms, screenshots, or PDFs to parse into JSON." : {
+
+    },
+    "Receipt photos, PDFs, or text documents to extract into an expense ledger CSV." : {
 
     },
     "Receipts or Invoices" : {
@@ -74509,6 +75106,9 @@
     "Rendered a high-resolution audio waveform PNG from %@." : {
 
     },
+    "Rendered animated audiogram quote video '%@'." : {
+
+    },
     "Rendering 16:9 presentation slide deck PDF…" : {
       "localizations" : {
         "de" : {
@@ -74621,6 +75221,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在算繪 1080p 照片投影片影片…"
+          }
+        }
+      }
+    },
+    "Rendering animated audiogram quote video with Apple Intelligence…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animiertes Audiogramm-Zitatvideo wird mit Apple Intelligence gerendert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering animated audiogram quote video with Apple Intelligence…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando video audiograma animado con Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu de la vidéo audiogramme animée avec Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering video audiogramma animato con Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligenceでオーディオグラム動画を生成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence로 애니메이션 오디오그램 영상을 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando vídeo audiograma animado com Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 渲染动态声波金句视频…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 算繪動態聲波金句影片…"
           }
         }
       }
@@ -90126,6 +90790,70 @@
     "Studio AI" : {
 
     },
+    "Studio Audio Highlight" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio-Audio-Highlight"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio Audio Highlight"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destacado de audio de Studio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment fort audio Studio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight audio di Studio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studioオーディオハイライト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio 오디오 하이라이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaque de Áudio do Studio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio 音频精选"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio 音訊精選"
+          }
+        }
+      }
+    },
     "Studio Backdrop Style" : {
 
     },
@@ -95598,6 +96326,9 @@
     "Transcribes an audio/video recording or reads a document on-device and uses on-device AI to produce structured meeting notes with key decisions and action items." : {
 
     },
+    "Transcribes audio or video on-device, picks the standout quote with Apple Intelligence, and renders a 1080x1080 Liquid Glass animated audiogram MP4 with reactive waveform." : {
+
+    },
     "Transcribes spoken audio from any audio or video file into text completely on-device using the on-device SpeechAnalyzer and SpeechTranscriber framework." : {
 
     },
@@ -98256,6 +98987,70 @@
     },
     "True to export the meeting notes as a clean paginated PDF report (false saves Markdown)." : {
 
+    },
+    "Turn the standout quote into an animated audiogram video" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das beste Zitat als animiertes Audiogramm-Video erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn the standout quote into an animated audiogram video"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir la mejor cita en un video audiograma animado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer la meilleure citation en vidéo audiogramme animée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma la citazione migliore in un video audiogramma animato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "印象的なフレーズをアニメーション付きオーディオグラム動画に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핵심 명언을 애니메이션 오디오그램 영상으로 만들어 줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar a melhor frase em um vídeo audiograma animado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将精彩金句制作成动态声波音频视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將精彩金句製作成動態聲波音訊影片"
+          }
+        }
+      }
     },
     "Turn these %lld images into an animated GIF" : {
       "localizations" : {
@@ -102904,6 +103699,9 @@
     "Voice memo, audio/video recording, PDF, or text transcript to turn into meeting notes." : {
 
     },
+    "Voice memo, podcast recording, or video clip to turn into an audiogram quote video." : {
+
+    },
     "Voiceover Audio" : {
       "localizations" : {
         "de" : {
@@ -103217,6 +104015,9 @@
           }
         }
       }
+    },
+    "waveform video" : {
+
     },
     "Waveform Video" : {
       "localizations" : {
@@ -104053,6 +104854,9 @@
     "검색 가능한 pdf" : {
 
     },
+    "경비 CSV" : {
+
+    },
     "계약서 검토" : {
 
     },
@@ -104095,6 +104899,9 @@
     "누끼" : {
 
     },
+    "데이터 대시보드" : {
+
+    },
     "데이터 추출" : {
 
     },
@@ -104123,6 +104930,9 @@
 
     },
     "메타데이터 삭제" : {
+
+    },
+    "명언 영상" : {
 
     },
     "모자이크" : {
@@ -104290,7 +105100,13 @@
     "영수증 보정" : {
 
     },
+    "영수증 정산" : {
+
+    },
     "오디오 분석" : {
+
+    },
+    "오디오그램" : {
 
     },
     "요약" : {
@@ -104342,6 +105158,9 @@
 
     },
     "인스타" : {
+
+    },
+    "인터랙티브 대시보드" : {
 
     },
     "인터랙티브 리포트" : {
@@ -104416,6 +105235,9 @@
     "중복 사진" : {
 
     },
+    "지출 장부" : {
+
+    },
     "차이점" : {
 
     },
@@ -104459,6 +105281,9 @@
 
     },
     "파일 이름 정리" : {
+
+    },
+    "팟캐스트 클립" : {
 
     },
     "표 csv" : {

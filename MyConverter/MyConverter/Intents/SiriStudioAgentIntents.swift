@@ -4174,7 +4174,6 @@ struct TagContentWithStudioIntent: AppIntent, ProgressReportingIntent {
         let res = try await StudioModernAppleEngines.tagContentWithAppleIntelligence(inputFiles)
         progress.completedUnitCount = 100
 
-        let detail = String(localized: "Extracted \(res.topics.count) topic(s) and \(res.tags.count) tag(s).")
         return .result(
             value: res.tags,
             dialog: IntentDialog(stringLiteral: res.report),
@@ -5091,6 +5090,168 @@ struct CreateProductStudioShotIntent: AppIntent, ProgressReportingIntent {
 extension CreateProductStudioShotIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreateProductStudioShotIntent: LongRunningIntent {}
+
+// MARK: - Extract Batch Expense Ledger CSV Intent (Vision 26 + FoundationModels)
+
+struct ExtractExpenseLedgerIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Expense Ledger CSV"
+    static let description = IntentDescription(
+        "Extracts dates, merchants, categories, and totals from one or more receipt or invoice photos and PDFs into an import-ready expense ledger CSV.",
+        categoryName: "Studio AI",
+        searchKeywords: ["expense ledger", "receipt csv", "invoice tracker", "지출 장부", "영수증 정산", "경비 CSV"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Receipts or Invoices",
+        description: "Receipt photos, PDFs, or text documents to extract into an expense ledger CSV.",
+        supportedContentTypes: [.image, .pdf, .plainText]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract expense ledger CSV from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one receipt or invoice")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Extracting receipts & invoices into expense ledger CSV…")
+
+        let res = try await StudioModernAppleEngines.extractExpenseLedgerCSV(inputFiles)
+        let csvFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .commaSeparatedText)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Extracted \(res.entryCount) receipt/invoice entry(s) into an expense ledger CSV.")
+        return .result(
+            value: csvFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Expense Ledger CSV"),
+                detail: detail,
+                badges: ["Vision 26", "Apple Intelligence", "\(res.entryCount) rows"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractExpenseLedgerIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractExpenseLedgerIntent: LongRunningIntent {}
+
+// MARK: - Create Animated Audiogram Quote Video Intent (Speech + FoundationModels + AVAssetWriter)
+
+struct CreateAudiogramQuoteVideoIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Audiogram Quote Video"
+    static let description = IntentDescription(
+        "Transcribes audio or video on-device, picks the standout quote with Apple Intelligence, and renders a 1080x1080 Liquid Glass animated audiogram MP4 with reactive waveform.",
+        categoryName: "Studio AI",
+        searchKeywords: ["audiogram", "podcast clip", "quote video", "waveform video", "오디오그램", "명언 영상", "팟캐스트 클립"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio or Video File",
+        description: "Voice memo, podcast recording, or video clip to turn into an audiogram quote video.",
+        supportedContentTypes: [.audio, .movie]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create audiogram quote video from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Rendering animated audiogram quote video with Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.createAudiogramQuoteVideo([inputFile])
+        let mp4File = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Movie)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Rendered animated audiogram quote video '\(res.headline)'.")
+        return .result(
+            value: mp4File,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Audiogram Quote Video"),
+                detail: detail,
+                badges: ["Speech", "Apple Intelligence", "1080p MP4"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateAudiogramQuoteVideoIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateAudiogramQuoteVideoIntent: LongRunningIntent {}
+
+// MARK: - Create Interactive Data Dashboard Webpage Intent (Data Profiler + FoundationModels)
+
+struct CreateInteractiveDataDashboardIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Interactive Data Dashboard"
+    static let description = IntentDescription(
+        "Profiles CSV, JSON, or table images deterministically and builds a self-contained offline Liquid Glass interactive HTML data dashboard with KPIs, charts, and searchable table.",
+        categoryName: "Studio AI",
+        searchKeywords: ["data dashboard", "csv dashboard", "interactive chart", "데이터 대시보드", "인터랙티브 대시보드", "CSV 시각화"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Dataset Files",
+        description: "CSV, TSV, JSON, or table image file to transform into an interactive data dashboard.",
+        supportedContentTypes: [.commaSeparatedText, .json, .plainText, .image]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create interactive data dashboard from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("a CSV, JSON, or table image")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Building interactive Liquid Glass data dashboard…")
+
+        let res = try await StudioModernAppleEngines.generateInteractiveDataDashboardHTML(inputFiles)
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Built interactive data dashboard '\(res.title)' (\(res.rowCount) rows · \(res.colCount) cols).")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Interactive Data Dashboard"),
+                detail: detail,
+                badges: ["Apple Intelligence", "HTML", "\(res.rowCount) rows"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateInteractiveDataDashboardIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateInteractiveDataDashboardIntent: LongRunningIntent {}
 
 
 
