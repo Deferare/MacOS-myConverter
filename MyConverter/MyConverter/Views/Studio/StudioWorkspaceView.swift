@@ -3005,6 +3005,14 @@ private enum StudioOutputFileCategory: Equatable {
     case email
     case comicBook
     case mermaidDiagram
+    case presentation
+    case chordSheet
+    case mindMap
+    case bibliography
+    case networkTrace
+    case iccProfile
+    case latexDoc
+    case rssFeed
     case calendar
     case contact
     case webpage
@@ -3075,6 +3083,22 @@ private enum StudioOutputFileCategory: Equatable {
             return .comicBook
         case "mmd", "mermaid":
             return .mermaidDiagram
+        case "pptx":
+            return .presentation
+        case "cho", "chordpro", "chopro", "crd":
+            return .chordSheet
+        case "opml":
+            return .mindMap
+        case "bib", "bibtex", "ris":
+            return .bibliography
+        case "har":
+            return .networkTrace
+        case "icc", "icm":
+            return .iccProfile
+        case "tex":
+            return .latexDoc
+        case "rss", "atom":
+            return .rssFeed
         case "ics":
             return .calendar
         case "vcf":
@@ -3121,6 +3145,14 @@ private enum StudioOutputFileCategory: Equatable {
         case .email: return Color(red: 0.14, green: 0.56, blue: 0.96)
         case .comicBook: return Color(red: 0.86, green: 0.32, blue: 0.54)
         case .mermaidDiagram: return Color(red: 0.14, green: 0.64, blue: 0.96)
+        case .presentation: return Color(red: 0.22, green: 0.46, blue: 0.96)
+        case .chordSheet: return Color(red: 0.90, green: 0.42, blue: 0.22)
+        case .mindMap: return Color(red: 0.16, green: 0.56, blue: 0.98)
+        case .bibliography: return Color(red: 0.34, green: 0.42, blue: 0.90)
+        case .networkTrace: return Color(red: 0.08, green: 0.70, blue: 0.50)
+        case .iccProfile: return Color(red: 0.14, green: 0.72, blue: 0.88)
+        case .latexDoc: return Color(red: 0.24, green: 0.36, blue: 0.88)
+        case .rssFeed: return Color(red: 0.96, green: 0.48, blue: 0.14)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3160,6 +3192,14 @@ private enum StudioOutputFileCategory: Equatable {
         case .email: return .indigo
         case .comicBook: return .orange
         case .mermaidDiagram: return .indigo
+        case .presentation: return .teal
+        case .chordSheet: return .yellow
+        case .mindMap: return .teal
+        case .bibliography: return .teal
+        case .networkTrace: return .cyan
+        case .iccProfile: return .pink
+        case .latexDoc: return .teal
+        case .rssFeed: return .purple
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3199,6 +3239,14 @@ private enum StudioOutputFileCategory: Equatable {
         case .email: return "envelope.open.fill"
         case .comicBook: return "books.vertical.fill"
         case .mermaidDiagram: return "point.3.connected.trianglepath.dotted"
+        case .presentation: return "rectangle.on.rectangle.angled"
+        case .chordSheet: return "guitars.fill"
+        case .mindMap: return "circle.hexagongrid.fill"
+        case .bibliography: return "text.book.closed.fill"
+        case .networkTrace: return "network"
+        case .iccProfile: return "scope"
+        case .latexDoc: return "function"
+        case .rssFeed: return "dot.radiowaves.up.forward"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3295,6 +3343,22 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save CBZ")
         case .mermaidDiagram:
             return String(localized: "Save Diagram")
+        case .presentation:
+            return String(localized: "Save PPTX")
+        case .chordSheet:
+            return String(localized: "Save Chords")
+        case .mindMap:
+            return String(localized: "Save OPML")
+        case .bibliography:
+            return ext == "ris" ? String(localized: "Save RIS") : String(localized: "Save BibTeX")
+        case .networkTrace:
+            return String(localized: "Save HAR")
+        case .iccProfile:
+            return String(localized: "Save ICC")
+        case .latexDoc:
+            return String(localized: "Save LaTeX")
+        case .rssFeed:
+            return ext == "atom" ? String(localized: "Save Atom") : String(localized: "Save RSS")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -5024,6 +5088,86 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .mermaidDiagram:
             StudioInteractiveMermaidStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .presentation:
+            StudioInteractivePresentationStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .chordSheet:
+            StudioInteractiveChordProStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .mindMap:
+            StudioInteractiveMindMapStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .bibliography:
+            StudioInteractiveBibliographyStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .networkTrace:
+            StudioInteractiveHARTraceStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .iccProfile:
+            StudioInteractiveICCProfileStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .latexDoc:
+            StudioInteractiveLaTeXStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .rssFeed:
+            StudioInteractiveRSSFeedStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -7749,6 +7893,113 @@ private struct StudioSingleOutputHeroCard: View {
                             onRunFollowUp(String(localized: "Explain this architecture flow step by step"))
                         } label: {
                             Label(String(localized: "Explain Flow"), systemImage: "sparkles")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .presentation:
+                        Button {
+                            onRunFollowUp(String(localized: "Export this PowerPoint presentation (.pptx) to widescreen PDF"))
+                        } label: {
+                            Label(String(localized: "To PDF"), systemImage: "doc.richtext")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .chordSheet:
+                        Button {
+                            onRunFollowUp(String(localized: "Render this ChordPro lead sheet into a printable PDF songbook with fretboard diagrams"))
+                        } label: {
+                            Label(String(localized: "Songbook PDF"), systemImage: "doc.richtext")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .mindMap:
+                        Button {
+                            onRunFollowUp(String(localized: "Convert this OPML mind map into a 16:9 PowerPoint presentation (.pptx)"))
+                        } label: {
+                            Label(String(localized: "To PPTX"), systemImage: "rectangle.on.rectangle.angled")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .bibliography:
+                        let isRIS = file.fileExtension.lowercased() == "ris"
+                        Button {
+                            onRunFollowUp(isRIS
+                                ? String(localized: "Convert this RIS reference library to BibTeX (.bib)")
+                                : String(localized: "Convert this BibTeX library to APA Markdown references"))
+                        } label: {
+                            Label(isRIS ? String(localized: "To BibTeX") : String(localized: "APA List"), systemImage: "text.quote")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .networkTrace:
+                        Button {
+                            onRunFollowUp(String(localized: "Sanitize this HAR trace offline by redacting cookies, auth headers, and API tokens"))
+                        } label: {
+                            Label(String(localized: "Sanitize"), systemImage: "lock.shield")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .iccProfile:
+                        Button {
+                            onRunFollowUp(String(localized: "Compute SHA-256 checksum for this file"))
+                        } label: {
+                            Label(String(localized: "Verify SHA-256"), systemImage: "checkmark.shield")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .latexDoc:
+                        Button {
+                            onRunFollowUp(String(localized: "Typeset this LaTeX document (.tex) into a clean offline PDF"))
+                        } label: {
+                            Label(String(localized: "Typeset PDF"), systemImage: "doc.richtext")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .rssFeed:
+                        Button {
+                            onRunFollowUp(String(localized: "Convert this RSS / Atom feed into a clean Markdown reader digest"))
+                        } label: {
+                            Label(String(localized: "To Markdown"), systemImage: "doc.plaintext")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .padding(.horizontal, 12)

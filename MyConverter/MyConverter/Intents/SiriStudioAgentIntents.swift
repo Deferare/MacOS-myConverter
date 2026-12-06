@@ -7988,6 +7988,504 @@ extension TranscodeStructuredConfigIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension TranscodeStructuredConfigIntent: LongRunningIntent {}
 
+// MARK: - Celestia Studio App Intents
+
+struct BuildOrConvertPowerPointPPTXIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Build or Convert PowerPoint Presentation (.pptx)"
+    static let description = IntentDescription(
+        "Creates a styled 16:9 OpenXML PowerPoint (.pptx) deck with adaptive themes, embedded images, and AI speaker notes — or exports an existing .pptx to PDF or Markdown.",
+        categoryName: "Studio AI",
+        searchKeywords: ["pptx", "powerpoint", "keynote", "slides", "deck", "presentation", "파워포인트", "프레젠테이션", "슬라이드"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Source Files", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Topic or Title")
+    var topic: String?
+
+    @Parameter(title: "Theme", default: "midnight")
+    var theme: String
+
+    @Parameter(title: "Slide Count", default: 6)
+    var slideCount: Int
+
+    @Parameter(title: "Target Format", default: "pptx")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Build or convert \(\.$targetFormat) presentation for \(\.$topic)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Compiling 16:9 OpenXML PowerPoint deck (.pptx)…")
+
+        let res = try await StudioCelestiaAppleEngines.createOrConvertPresentationPPTX(
+            files ?? [],
+            targetFormat: targetFormat,
+            theme: theme,
+            slideCount: max(3, min(slideCount, 14)),
+            titleHint: topic,
+            promptTopic: topic
+        )
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "PowerPoint Studio"),
+                detail: res.summaryText,
+                badges: ["\(res.deck.slides.count) SLIDES", res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BuildOrConvertPowerPointPPTXIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BuildOrConvertPowerPointPPTXIntent: LongRunningIntent {}
+
+struct GenerateOrConvertChordProIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create or Transpose ChordPro Lead Sheet (.cho)"
+    static let description = IntentDescription(
+        "Detects chords from audio via Accelerate vDSP or harmonizes lyrics into a playable ChordPro (.cho) sheet, transposes keys, or prints a PDF songbook with guitar fretboard diagrams.",
+        categoryName: "Studio AI",
+        searchKeywords: ["chordpro", "cho", "guitar", "chords", "lead sheet", "songbook", "fretboard", "transpose", "코드 악보", "기타 코드"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio, Lyrics, or .cho File", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Song Title or Topic")
+    var topic: String?
+
+    @Parameter(title: "Transpose Semitones", default: 0)
+    var transposeSemitones: Int
+
+    @Parameter(title: "Target Format", default: "cho")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Generate \(\.$targetFormat) ChordPro lead sheet for \(\.$topic)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Analyzing chords & building playable ChordPro sheet (.cho)…")
+
+        let res = try await StudioCelestiaAppleEngines.generateOrConvertChordPro(
+            files ?? [],
+            targetFormat: targetFormat,
+            transposeSemitones: max(-6, min(transposeSemitones, 6)),
+            titleHint: topic,
+            promptTopic: topic
+        )
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "ChordPro Lead Sheet"),
+                detail: res.summaryText,
+                badges: [res.sheet.key, "\(res.sheet.uniqueChords.count) CHORDS"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateOrConvertChordProIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateOrConvertChordProIntent: LongRunningIntent {}
+
+struct BuildOrConvertMindMapOPMLIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Build or Convert OPML Mind Map (.opml)"
+    static let description = IntentDescription(
+        "Synthesizes an OPML 2.0 hierarchical mind map compatible with MindNode & XMind from documents or a topic, or converts .opml to Markdown or Mermaid.",
+        categoryName: "Studio AI",
+        searchKeywords: ["opml", "mindmap", "mind map", "outline", "mindnode", "xmind", "마인드맵", "개요"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Source Files", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Topic or Title")
+    var topic: String?
+
+    @Parameter(title: "Target Format", default: "opml")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Build \(\.$targetFormat) mind map for \(\.$topic)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Synthesizing hierarchical OPML 2.0 mind map (.opml)…")
+
+        let res = try await StudioCelestiaAppleEngines.createOrConvertMindMapOPML(
+            files ?? [],
+            targetFormat: targetFormat,
+            titleHint: topic,
+            promptTopic: topic
+        )
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .xml
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "OPML Mind Map"),
+                detail: res.summaryText,
+                badges: ["\(res.map.totalNodeCount) NODES", res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BuildOrConvertMindMapOPMLIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BuildOrConvertMindMapOPMLIntent: LongRunningIntent {}
+
+struct ExtractOrFormatBibliographyIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract or Format BibTeX / RIS Citations"
+    static let description = IntentDescription(
+        "Extracts academic bibliographic metadata from research PDFs, screenshots, or text into deduplicated BibTeX (.bib) or RIS (.ris), and formats APA, MLA, IEEE, or Chicago lists.",
+        categoryName: "Studio AI",
+        searchKeywords: ["bibtex", "bib", "ris", "citation", "bibliography", "apa", "mla", "ieee", "doi", "참고문헌", "논문", "인용"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Papers or Citation Files", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Target Format", default: "bib")
+    var targetFormat: String
+
+    @Parameter(title: "Citation Style", default: "apa")
+    var citationStyle: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract \(\.$targetFormat) citations in \(\.$citationStyle) style")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Extracting & formatting academic references (.bib / .ris)…")
+
+        let res = try await StudioCelestiaAppleEngines.extractOrConvertBibliography(
+            files ?? [],
+            targetFormat: targetFormat,
+            citationStyle: citationStyle
+        )
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Citation Studio"),
+                detail: res.summaryText,
+                badges: ["\(res.bibliography.entries.count) REFS", res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractOrFormatBibliographyIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractOrFormatBibliographyIntent: LongRunningIntent {}
+
+struct AuditOrSanitizeHARTraceIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Audit or Sanitize HAR Network Trace (.har)"
+    static let description = IntentDescription(
+        "Audits HTTP Archive (.har) latency waterfalls and redacts sensitive cookies, Bearer tokens, auth headers, and API keys offline — or exports safe cURL replay scripts.",
+        categoryName: "Studio AI",
+        searchKeywords: ["har", "http", "network", "sanitize", "redact", "cookie", "token", "curl", "waterfall", "네트워크", "트레이스"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "HAR Trace File", supportedContentTypes: [.item])
+    var harFile: IntentFile
+
+    @Parameter(title: "Mode", default: "sanitize")
+    var mode: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("\(\.$mode) HAR trace \(\.$harFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 30
+        progress.localizedDescription = String(localized: "Auditing & sanitizing HTTP Archive network trace (.har)…")
+
+        let res = try await StudioCelestiaAppleEngines.auditOrSanitizeHARTrace(harFile, mode: mode)
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .json
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "HAR Network Lab"),
+                detail: res.summaryText,
+                badges: ["\(res.trace.entries.count) REQ", res.redactedCount > 0 ? "\(res.redactedCount) REDACTED" : "\(res.trace.errorCount) ERR"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AuditOrSanitizeHARTraceIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AuditOrSanitizeHARTraceIntent: LongRunningIntent {}
+
+struct InspectOrConvertICCProfileIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Inspect or Convert ICC Color Profile (.icc)"
+    static let description = IntentDescription(
+        "Extracts embedded ICC color profiles, plots CIE 1931 gamut coverage against sRGB & Display P3, generates Apple reference profiles, or converts image color spaces.",
+        categoryName: "Studio AI",
+        searchKeywords: ["icc", "icm", "colorsync", "gamut", "display p3", "srgb", "adobe rgb", "cie", "색역", "컬러 프로파일"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Image or ICC File", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Mode", default: "extract")
+    var mode: String
+
+    @Parameter(title: "Target Profile", default: "displayP3")
+    var targetProfile: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("\(\.$mode) ICC color profile (\(\.$targetProfile))")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 35
+        progress.localizedDescription = String(localized: "Inspecting ICC color profile & CIE 1931 gamut…")
+
+        let res = try StudioCelestiaAppleEngines.inspectOrConvertICCProfile(files ?? [], mode: mode, targetProfileName: targetProfile)
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "ICC Gamut Lab"),
+                detail: res.summaryText,
+                badges: [res.profile.colorSpace, res.profile.version],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension InspectOrConvertICCProfileIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension InspectOrConvertICCProfileIntent: LongRunningIntent {}
+
+struct GenerateOrConvertLaTeXIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Generate or Typeset LaTeX Document (.tex)"
+    static let description = IntentDescription(
+        "Creates clean, compile-ready LaTeX (.tex) math and scientific papers from OCR photos, PDFs, Markdown, or a topic — or typesets existing .tex offline to PDF or Markdown.",
+        categoryName: "Studio AI",
+        searchKeywords: ["latex", "tex", "math", "equation", "formula", "paper", "pdf", "레이텍", "수식"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Source Files", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Title or Topic")
+    var topic: String?
+
+    @Parameter(title: "Target Format", default: "tex")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Compile \(\.$targetFormat) LaTeX paper for \(\.$topic)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Compiling scientific LaTeX document (.tex)…")
+
+        let res = try await StudioCelestiaAppleEngines.generateOrConvertLaTeX(files ?? [], targetFormat: targetFormat, titleHint: topic, promptTopic: topic)
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "LaTeX Paper Studio"),
+                detail: res.summaryText,
+                badges: ["\(res.doc.equations.count) EQ", res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateOrConvertLaTeXIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateOrConvertLaTeXIntent: LongRunningIntent {}
+
+struct BuildOrParseRSSFeedIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Build or Parse RSS / Atom Feed (.rss)"
+    static let description = IntentDescription(
+        "Builds an Apple Podcasts–compliant RSS 2.0 feed from audio/video episodes with exact AVFoundation durations, or converts .rss/.atom feeds to Markdown, OPML, or JSON Feed.",
+        categoryName: "Studio AI",
+        searchKeywords: ["rss", "atom", "podcast", "feed", "json feed", "itunes", "팟캐스트", "피드"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Episodes or Feed Files", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Feed Title")
+    var title: String?
+
+    @Parameter(title: "Target Format", default: "rss")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Build or convert \(\.$targetFormat) feed \(\.$title)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Building / parsing RSS 2.0 & Atom feed…")
+
+        let res = try await StudioCelestiaAppleEngines.buildOrParseRSSFeed(files ?? [], targetFormat: targetFormat, titleHint: title, promptTopic: title)
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .xml
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "RSS Feed Studio"),
+                detail: res.summaryText,
+                badges: ["\(res.feed.items.count) ITEMS", res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BuildOrParseRSSFeedIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BuildOrParseRSSFeedIntent: LongRunningIntent {}
+
+struct SculptImageTo3DSTLIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Sculpt 3D-Printable STL Relief or Lithophane"
+    static let description = IntentDescription(
+        "Sculpts any photo into a watertight binary .stl 3D relief or inverted lithophane mesh with solid baseplate, optional Vision subject isolation, and filament volume estimate.",
+        categoryName: "Studio AI",
+        searchKeywords: ["stl", "3d print", "lithophane", "relief", "mesh", "heightmap", "리소페인", "3d 프린팅", "부조"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Image File", supportedContentTypes: [.image])
+    var imageFile: IntentFile
+
+    @Parameter(title: "Mode (relief or lithophane)", default: "relief")
+    var mode: String
+
+    @Parameter(title: "Width (mm)", default: 80.0)
+    var widthMM: Double
+
+    @Parameter(title: "Isolate Foreground Subject", default: false)
+    var isolateSubject: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Sculpt \(\.$imageFile) as \(\.$mode) 3D STL (\(\.$widthMM) mm)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 30
+        progress.localizedDescription = String(localized: "Sculpting watertight 3D-printable STL relief mesh…")
+
+        let res = try await StudioCelestiaAppleEngines.sculptImageTo3DSTL(
+            imageFile,
+            mode: mode,
+            widthMM: widthMM,
+            maxDepthMM: 4.2,
+            isolateSubject: isolateSubject
+        )
+        let ut = UTType(filenameExtension: "stl") ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "3D STL Sculptor"),
+                detail: res.summaryText,
+                badges: [String(format: "%.0f×%.0fmm", res.stats.widthMM, res.stats.heightMM), "STL"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension SculptImageTo3DSTLIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension SculptImageTo3DSTLIntent: LongRunningIntent {}
+
 
 
 

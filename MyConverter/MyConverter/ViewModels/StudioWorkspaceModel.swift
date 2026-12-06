@@ -333,6 +333,15 @@ final class StudioWorkspaceModel {
         if lower.contains(".cbz") || lower.contains("comic") && (lower.contains("archive") || lower.contains("book") || lower.contains("manga")) || lower.contains("만화책") || lower.contains("코믹") || lower.contains("漫画アーカイブ") { return "comicCBZ" }
         if lower.contains("mermaid") || lower.contains(".mmd") || lower.contains("flowchart") || lower.contains("sequence diagram") || lower.contains("머메이드") || lower.contains("플로우차트") || lower.contains("순서도") || lower.contains("시퀀스 다이어그램") || lower.contains("フローチャート") || lower.contains("流程图") || lower.contains("流程圖") { return "mermaidDiagram" }
         if (lower.contains("yaml") || lower.contains("yml") || lower.contains("toml")) && (lower.contains("json") || lower.contains("yaml") || lower.contains("toml") || lower.contains("convert") || lower.contains("변환")) { return "configTranscode" }
+        if lower.contains(".pptx") || lower.contains("powerpoint") || lower.contains("keynote deck") || lower.contains("파워포인트") || lower.contains("프레젠테이션") || lower.contains("슬라이드 덱") || lower.contains("パワポ") || lower.contains("演示文稿") || lower.contains("簡報") { return "presentationPPTX" }
+        if lower.contains("chordpro") || lower.contains(".cho") || lower.contains("lead sheet") || lower.contains("guitar chord") || lower.contains("fretboard") || lower.contains("코드 악보") || lower.contains("기타 코드") || lower.contains("ギターコード") || lower.contains("和弦谱") { return "chordProSheet" }
+        if lower.contains(".opml") || lower.contains("opml") || lower.contains("mindnode") || lower.contains("xmind") || lower.contains("마인드맵") || lower.contains("マインドマップ") || lower.contains("思维导图") || lower.contains("心智圖") { return "mindMapOPML" }
+        if lower.contains("bibtex") || lower.contains(".bib") || lower.contains(".ris") || lower.contains("citation") || lower.contains("bibliography") || lower.contains("참고문헌") || lower.contains("인용") || lower.contains("参考文献") { return "bibliographyBib" }
+        if lower.contains(".har") || lower.contains("http archive") || lower.contains("sanitize har") || lower.contains("waterfall") || lower.contains("네트워크 트레이스") { return "harTraceLab" }
+        if lower.contains(".icc") || lower.contains(".icm") || lower.contains("icc profile") || lower.contains("colorsync") || lower.contains("cie 1931") || lower.contains("색역") || lower.contains("컬러 프로파일") || lower.contains("色域") { return "iccProfileLab" }
+        if lower.contains("latex") || lower.contains(".tex") || lower.contains("레이텍") || lower.contains("수식 문서") { return "latexPaper" }
+        if lower.contains(".rss") || lower.contains(".atom") || lower.contains("rss feed") || lower.contains("podcast feed") || lower.contains("팟캐스트 피드") || lower.contains("rss 피드") { return "rssFeedStudio" }
+        if lower.contains(".stl") || lower.contains("lithophane") || lower.contains("3d relief") || lower.contains("3d print") || lower.contains("리소페인") || lower.contains("3d 부조") || lower.contains("3d 프린팅") || lower.contains("浮雕") { return "stlReliefSculpt" }
         if lower.contains(".svg") || lower.contains("vectorize") || lower.contains("scalable svg") || lower.contains("벡터화") || lower.contains("svg 변환") || lower.contains("ベクター") || lower.contains("矢量") || lower.contains("向量") || lower.contains("vektorisier") || lower.contains("vectoriz") || lower.contains("vectoris") || lower.contains("vettorial") { return "vectorizeSVG" }
         if lower.contains(".epub") || lower.contains("epub") || lower.contains("apple books") || lower.contains("ebook") || lower.contains("전자책") || lower.contains("이북") || lower.contains("電子書籍") || lower.contains("电子书") || lower.contains("電子書") || lower.contains("libro electrónico") || lower.contains("livre numérique") { return "publishEPUB" }
         if lower.contains("apply") && (lower.contains("lut") || lower.contains(".cube")) || lower.contains("transfer") && lower.contains("color grade") || lower.contains("lut 적용") || lower.contains("색감 이식") || lower.contains("색감 적용") { return "applyColorLUT" }
@@ -2605,6 +2614,67 @@ final class StudioWorkspaceModel {
             return selectDiverseSuggestions(from: pool)
         }
 
+        // 12i. Celestia formats: PowerPoint (.pptx), ChordPro (.cho), OPML (.opml), BibTeX/RIS (.bib/.ris), HAR (.har), ICC (.icc), LaTeX (.tex), RSS/Atom (.rss/.atom)
+        if signals.hasPresentationPPTXFile {
+            let t = signals.detectedPPTXTitle ?? "deck"
+            add("pptx-inspect", String(localized: "Open & inspect '\(t)' slides (\(max(1, signals.detectedPPTXSlideCount)) slides)"), String(localized: "\"Inspect PowerPoint deck in Studio\""), .intelligence, priority: 100)
+            add("pptx-pdf", String(localized: "Export this PowerPoint presentation (.pptx) to widescreen PDF"), String(localized: "\"Convert PPTX to PDF in Studio\""), .conversion, priority: 97)
+            add("pptx-md", String(localized: "Extract all slides & speaker notes to Markdown (.md)"), String(localized: "\"Extract PPTX speaker notes in Studio\""), .workflow, priority: 93)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasChordProFile {
+            let t = signals.detectedChordProTitle ?? "song"
+            let k = signals.detectedChordProKey ?? "C"
+            add("cho-play", String(localized: "Open & strum '\(t)' ChordPro lead sheet (key of \(k))"), String(localized: "\"Open ChordPro lead sheet in Studio\""), .creative, priority: 100)
+            add("cho-pdf", String(localized: "Render this ChordPro lead sheet into a printable PDF songbook with fretboard diagrams"), String(localized: "\"Export ChordPro PDF songbook in Studio\""), .conversion, priority: 96)
+            add("cho-transpose", String(localized: "Transpose this ChordPro sheet up +2 semitones (.cho)"), String(localized: "\"Transpose ChordPro chords in Studio\""), .workflow, priority: 91)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasOPMLFile {
+            let t = signals.detectedOPMLTitle ?? "outline"
+            add("opml-map", String(localized: "Visualize '\(t)' as an interactive radial mind map (\(signals.detectedOPMLNodeCount) nodes)"), String(localized: "\"Inspect OPML mind map in Studio\""), .creative, priority: 100)
+            add("opml-pptx", String(localized: "Convert this OPML mind map into a 16:9 PowerPoint presentation (.pptx)"), String(localized: "\"Convert OPML to PPTX in Studio\""), .conversion, priority: 95)
+            add("opml-md", String(localized: "Convert this OPML mind map into hierarchical Markdown (.md)"), String(localized: "\"Convert OPML to Markdown in Studio\""), .workflow, priority: 91)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasBibliographyFile {
+            let fmt = signals.detectedBibFormat ?? "BibTeX"
+            add("bib-view", String(localized: "Format \(max(1, signals.detectedBibEntryCount)) \(fmt) references in APA, MLA, IEEE & Chicago"), String(localized: "\"Format bibliography citations in Studio\""), .intelligence, priority: 100)
+            add("bib-md", String(localized: "Convert this BibTeX library to APA Markdown references"), String(localized: "\"Export APA bibliography in Studio\""), .conversion, priority: 95)
+            add("bib-csv", String(localized: "Export these bibliographic references to a CSV literature table"), String(localized: "\"Convert bibliography to CSV in Studio\""), .workflow, priority: 90)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasHARTraceFile {
+            if signals.detectedHARSensitiveCount > 0 {
+                add("har-sanitize", String(localized: "Sanitize HAR trace offline — redact \(signals.detectedHARSensitiveCount) sensitive auth headers & tokens"), String(localized: "\"Sanitize HAR network trace in Studio\""), .privacy, priority: 100)
+            } else {
+                add("har-sanitize", String(localized: "Sanitize this HAR trace offline by redacting cookies, auth headers, and API tokens"), String(localized: "\"Sanitize HAR network trace in Studio\""), .privacy, priority: 96)
+            }
+            add("har-inspect", String(localized: "Inspect HAR waterfall timeline (\(signals.detectedHARRequestCount) requests, \(signals.detectedHARErrorCount) errors)"), String(localized: "\"Inspect HAR trace in Studio\""), .intelligence, priority: 99)
+            add("har-curl", String(localized: "Export safe cURL replay commands (.sh) from this HAR trace"), String(localized: "\"Export HAR to cURL in Studio\""), .workflow, priority: 91)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasICCProfileFile {
+            let name = signals.detectedICCProfileName ?? "profile"
+            add("icc-inspect", String(localized: "Plot CIE 1931 gamut triangle & TRC curves for '\(name)'"), String(localized: "\"Inspect ICC color profile in Studio\""), .intelligence, priority: 100)
+            add("icc-checksum", String(localized: "Compute SHA-256 checksum for this file"), String(localized: "\"Verify file checksum in Studio\""), .privacy, priority: 84)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasLaTeXFile {
+            let t = signals.detectedLaTeXTitle ?? "paper"
+            add("tex-view", String(localized: "Preview typeset LaTeX paper '\(t)' (\(signals.detectedLaTeXEquationCount) equations)"), String(localized: "\"Preview LaTeX document in Studio\""), .intelligence, priority: 100)
+            add("tex-pdf", String(localized: "Typeset this LaTeX document (.tex) into a clean offline PDF"), String(localized: "\"Convert LaTeX to PDF in Studio\""), .conversion, priority: 97)
+            add("tex-md", String(localized: "Convert this LaTeX document (.tex) to Markdown with math blocks"), String(localized: "\"Convert LaTeX to Markdown in Studio\""), .workflow, priority: 91)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasRSSFeedFile {
+            let t = signals.detectedRSSFeedTitle ?? "feed"
+            add("rss-read", String(localized: "Inspect '\(t)' feed (\(signals.detectedRSSItemCount) items)"), String(localized: "\"Inspect RSS feed in Studio\""), .intelligence, priority: 100)
+            add("rss-md", String(localized: "Convert this RSS / Atom feed into a clean Markdown reader digest"), String(localized: "\"Convert RSS feed to Markdown in Studio\""), .conversion, priority: 95)
+            add("rss-json", String(localized: "Convert this RSS / Atom feed to JSON Feed 1.1 (.json)"), String(localized: "\"Convert RSS to JSON Feed in Studio\""), .workflow, priority: 90)
+            return selectDiverseSuggestions(from: pool)
+        }
+
         // 13. Fallback for other file types
         add("other-inspect", String(localized: "Inspect file details, codecs, and metadata"), String(localized: "\"Inspect media batch summary with MyConverter\""), .intelligence, priority: 90)
         add("other-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 85)
@@ -2663,6 +2733,12 @@ final class StudioWorkspaceModel {
         case comicOrVisualPages
         case mermaidOrAny
         case configFile
+        case presentationOrAny
+        case chordProOrMedia
+        case bibliographyOrDoc
+        case harTraceFile
+        case iccOrImage
+        case rssOrMedia
         case audioOrMIDI
         case videoOrBurstImages
         case imageOrVideo
@@ -2780,6 +2856,23 @@ final class StudioWorkspaceModel {
         case .configFile:
             let hasOutCfg = latestResult?.outputFiles.contains { ["yaml", "yml", "toml", "json"].contains($0.fileExtension.lowercased()) } ?? false
             return attachedFileSignals.hasStructuredConfigFile || attachedFileSignals.attachedExtensions.contains("json") || hasOutCfg
+        case .presentationOrAny:
+            return true
+        case .chordProOrMedia:
+            let hasOutCho = latestResult?.outputFiles.contains { ["cho", "chordpro"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasChordProFile || hasAudio || hasVideos || hasTextDocuments || hasOutCho || attachedURLs.isEmpty
+        case .bibliographyOrDoc:
+            let hasOutBib = latestResult?.outputFiles.contains { ["bib", "ris"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasBibliographyFile || hasPDFs || hasTextDocuments || hasImages || hasOutBib
+        case .harTraceFile:
+            let hasOutHAR = latestResult?.outputFiles.contains { $0.fileExtension.lowercased() == "har" } ?? false
+            return attachedFileSignals.hasHARTraceFile || hasOutHAR
+        case .iccOrImage:
+            let hasOutICC = latestResult?.outputFiles.contains { ["icc", "icm"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasICCProfileFile || hasImages || hasOutImage || hasOutICC || attachedURLs.isEmpty
+        case .rssOrMedia:
+            let hasOutRSS = latestResult?.outputFiles.contains { ["rss", "atom"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasRSSFeedFile || hasAudio || hasVideos || hasTextDocuments || hasOutRSS || attachedURLs.isEmpty
         case .audioOrMIDI:
             let hasOutMIDI = latestResult?.outputFiles.contains { ["mid", "midi", "musicxml", "mxl"].contains($0.fileExtension.lowercased()) } ?? false
             return hasAudio || hasOutAudio || attachedFileSignals.hasMIDIFile || attachedFileSignals.hasMusicXMLFile || hasOutMIDI
@@ -3284,6 +3377,30 @@ final class StudioWorkspaceModel {
         }
         if s.hasStructuredConfigFile && id.contains("config-") {
             boost += 18
+        }
+        if s.hasPresentationPPTXFile && id.contains("pptx-") {
+            boost += 20
+        }
+        if s.hasChordProFile && id.contains("chordpro-") {
+            boost += 20
+        }
+        if s.hasOPMLFile && id.contains("opml-") {
+            boost += 20
+        }
+        if s.hasBibliographyFile && id.contains("bib-") {
+            boost += 20
+        }
+        if s.hasHARTraceFile && id.contains("har-") {
+            boost += 22
+        }
+        if s.hasICCProfileFile && id.contains("icc-") {
+            boost += 20
+        }
+        if s.hasLaTeXFile && id.contains("latex-") {
+            boost += 20
+        }
+        if s.hasRSSFeedFile && id.contains("rss-") {
+            boost += 20
         }
         if s.isLosslessAudio && id.contains("spectrogram") {
             boost += 15
@@ -8784,6 +8901,78 @@ final class StudioWorkspaceModel {
             keywords: ["yaml", "yml", "toml", "json", "config", "configuration", "convert", "transcode", "devops", "설정", "변환"],
             requirement: .configFile,
             category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-pptx-build",
+            prompt: String(localized: "Build a styled 16:9 PowerPoint presentation (.pptx) with speaker notes"),
+            siriHint: String(localized: "\"Build PowerPoint PPTX deck in Studio\""),
+            keywords: ["pptx", "powerpoint", "keynote", "slides", "deck", "presentation", "speaker notes", "파워포인트", "프레젠테이션", "슬라이드", "발표자료", "パワポ", "演示文稿", "簡報"],
+            requirement: .presentationOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-chordpro-sheet",
+            prompt: String(localized: "Create a playable ChordPro guitar lead sheet (.cho) with chord diagrams"),
+            siriHint: String(localized: "\"Generate ChordPro lead sheet in Studio\""),
+            keywords: ["chordpro", "cho", "guitar", "chords", "fretboard", "strum", "capo", "transpose", "lead sheet", "songbook", "기타", "코드", "악보", "ギター", "和弦"],
+            requirement: .chordProOrMedia,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-opml-mindmap",
+            prompt: String(localized: "Synthesize an interactive OPML 2.0 mind map (.opml) for MindNode & XMind"),
+            siriHint: String(localized: "\"Create OPML mind map in Studio\""),
+            keywords: ["opml", "mindmap", "mind map", "outline", "mindnode", "xmind", "hierarchy", "마인드맵", "개요", "マインドマップ", "思维导图", "心智圖"],
+            requirement: .mermaidOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-bib-extract",
+            prompt: String(localized: "Extract academic BibTeX citations (.bib) with live APA/MLA/IEEE formatting"),
+            siriHint: String(localized: "\"Extract BibTeX citations in Studio\""),
+            keywords: ["bib", "bibtex", "ris", "citation", "bibliography", "apa", "mla", "ieee", "chicago", "doi", "arxiv", "paper", "참고문헌", "논문", "인용", "参考文献"],
+            requirement: .bibliographyOrDoc,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-har-sanitize",
+            prompt: String(localized: "Sanitize this HAR trace offline by redacting cookies, auth headers, and API tokens"),
+            siriHint: String(localized: "\"Sanitize HAR network trace in Studio\""),
+            keywords: ["har", "http", "network", "waterfall", "sanitize", "redact", "cookie", "token", "curl", "devtools", "네트워크", "트레이스", "보안"],
+            requirement: .harTraceFile,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-icc-extract",
+            prompt: String(localized: "Extract ICC color profile (.icc) & inspect CIE 1931 gamut triangle"),
+            siriHint: String(localized: "\"Inspect ICC color profile in Studio\""),
+            keywords: ["icc", "icm", "colorsync", "gamut", "cie", "p3", "srgb", "adobe rgb", "rec2020", "prophoto", "색역", "프로파일", "色域"],
+            requirement: .iccOrImage,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-latex-paper",
+            prompt: String(localized: "Compile clean LaTeX math & scientific notes (.tex) with offline preview"),
+            siriHint: String(localized: "\"Generate LaTeX document in Studio\""),
+            keywords: ["latex", "tex", "math", "equation", "formula", "paper", "theorem", "amsmath", "레이텍", "수식", "논문", "数式", "公式"],
+            requirement: .mermaidOrAny,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-rss-feed",
+            prompt: String(localized: "Publish an Apple Podcasts–ready RSS 2.0 feed (.rss)"),
+            siriHint: String(localized: "\"Build RSS podcast feed in Studio\""),
+            keywords: ["rss", "atom", "feed", "podcast", "itunes", "enclosure", "newsletter", "json feed", "팟캐스트", "피드"],
+            requirement: .rssOrMedia,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-stl-sculpt",
+            prompt: String(localized: "Sculpt a watertight 3D-printable relief / lithophane mesh (.stl)"),
+            siriHint: String(localized: "\"Sculpt 3D STL relief in Studio\""),
+            keywords: ["stl", "3d print", "lithophane", "relief", "heightmap", "mesh", "sculpt", "리소페인", "3d 프린팅", "부조", "浮雕"],
+            requirement: .image,
+            category: .creative
         )
     ]
 
@@ -9069,6 +9258,64 @@ final class StudioWorkspaceModel {
                     ext == "toml"
                         ? String(localized: "Convert this configuration cleanly to YAML (.yaml)")
                         : String(localized: "Convert this configuration cleanly to TOML (.toml)")
+                ]
+            }
+            if ext == "pptx" {
+                return [
+                    String(localized: "Export this PowerPoint presentation (.pptx) to widescreen PDF"),
+                    String(localized: "Extract all slides & speaker notes to Markdown (.md)")
+                ]
+            }
+            if ["cho", "chordpro", "chopro", "crd"].contains(ext) {
+                return [
+                    String(localized: "Render this ChordPro lead sheet into a printable PDF songbook with fretboard diagrams"),
+                    String(localized: "Transpose this ChordPro sheet up +2 semitones (.cho)"),
+                    String(localized: "Strip chord brackets and export clean lyrics (.txt)")
+                ]
+            }
+            if ext == "opml" {
+                return [
+                    String(localized: "Convert this OPML mind map into a 16:9 PowerPoint presentation (.pptx)"),
+                    String(localized: "Convert this OPML mind map into hierarchical Markdown (.md)"),
+                    String(localized: "Export this OPML mind map as a Mermaid diagram (.mmd)")
+                ]
+            }
+            if ["bib", "bibtex", "ris"].contains(ext) {
+                return [
+                    ext == "ris"
+                        ? String(localized: "Convert this RIS reference library to BibTeX (.bib)")
+                        : String(localized: "Convert this BibTeX library to APA Markdown references"),
+                    String(localized: "Export these bibliographic references to a CSV literature table")
+                ]
+            }
+            if ext == "har" {
+                return [
+                    String(localized: "Sanitize this HAR trace offline by redacting cookies, auth headers, and API tokens"),
+                    String(localized: "Export safe cURL replay commands (.sh) from this HAR trace"),
+                    String(localized: "Generate a forensic Markdown latency audit for this HAR trace")
+                ]
+            }
+            if ext == "icc" || ext == "icm" {
+                return [
+                    String(localized: "Compute SHA-256 checksum for this file")
+                ]
+            }
+            if ext == "tex" {
+                return [
+                    String(localized: "Typeset this LaTeX document (.tex) into a clean offline PDF"),
+                    String(localized: "Convert this LaTeX document (.tex) to Markdown with math blocks")
+                ]
+            }
+            if ext == "rss" || ext == "atom" {
+                return [
+                    String(localized: "Convert this RSS / Atom feed into a clean Markdown reader digest"),
+                    String(localized: "Convert this RSS / Atom feed to JSON Feed 1.1 (.json)")
+                ]
+            }
+            if ext == "stl" {
+                return [
+                    String(localized: "Compute SHA-256 checksum for this file"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
                 ]
             }
             if ["gpx", "geojson"].contains(ext) {
@@ -11717,6 +11964,151 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrConvertPresentationPPTX(targetFormat, theme, slideCount, titleHint, promptTopic):
+            let res = try await StudioCelestiaAppleEngines.createOrConvertPresentationPPTX(
+                files,
+                targetFormat: targetFormat,
+                theme: theme,
+                slideCount: slideCount,
+                titleHint: titleHint,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "PowerPoint Studio"),
+                systemImage: "rectangle.on.rectangle.angled",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateOrConvertChordPro(targetFormat, transposeSemitones, titleHint, promptTopic):
+            let res = try await StudioCelestiaAppleEngines.generateOrConvertChordPro(
+                files,
+                targetFormat: targetFormat,
+                transposeSemitones: transposeSemitones,
+                titleHint: titleHint,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "ChordPro Lead Sheet"),
+                systemImage: "guitars.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrConvertMindMapOPML(targetFormat, titleHint, promptTopic):
+            let res = try await StudioCelestiaAppleEngines.createOrConvertMindMapOPML(
+                files,
+                targetFormat: targetFormat,
+                titleHint: titleHint,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "OPML Mind Map"),
+                systemImage: "circle.hexagongrid.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .extractOrConvertBibliography(targetFormat, citationStyle, promptTopic):
+            let res = try await StudioCelestiaAppleEngines.extractOrConvertBibliography(
+                files,
+                targetFormat: targetFormat,
+                citationStyle: citationStyle,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Citation Studio"),
+                systemImage: "text.book.closed.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .auditOrSanitizeHARTrace(mode):
+            guard let target = files.first else { throw StudioCelestiaEngineError.harParseFailed }
+            let res = try await StudioCelestiaAppleEngines.auditOrSanitizeHARTrace(target, mode: mode)
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "HAR Network Lab"),
+                systemImage: "network",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .inspectOrConvertICCProfile(mode, targetProfileName):
+            let res = try StudioCelestiaAppleEngines.inspectOrConvertICCProfile(
+                files,
+                mode: mode,
+                targetProfileName: targetProfileName
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "ICC Gamut Lab"),
+                systemImage: "scope",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateOrConvertLaTeX(targetFormat, titleHint, promptTopic):
+            let res = try await StudioCelestiaAppleEngines.generateOrConvertLaTeX(
+                files,
+                targetFormat: targetFormat,
+                titleHint: titleHint,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "LaTeX Paper Studio"),
+                systemImage: "function",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .buildOrParseRSSFeed(targetFormat, titleHint, authorHint, promptTopic):
+            let res = try await StudioCelestiaAppleEngines.buildOrParseRSSFeed(
+                files,
+                targetFormat: targetFormat,
+                titleHint: titleHint,
+                authorHint: authorHint,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "RSS Feed Studio"),
+                systemImage: "dot.radiowaves.up.forward",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .sculptImageTo3DSTL(mode, widthMM, maxDepthMM, isolateSubject):
+            guard let target = files.first else { throw StudioCelestiaEngineError.stlSculptFailed }
+            let res = try await StudioCelestiaAppleEngines.sculptImageTo3DSTL(
+                target,
+                mode: mode,
+                widthMM: widthMM,
+                maxDepthMM: maxDepthMM,
+                isolateSubject: isolateSubject
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "3D STL Sculptor"),
+                systemImage: "cube.transparent.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -13882,6 +14274,15 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectComicCBZ(titleHint: String?, isMangaRTL: Bool)
     case createOrInspectMermaidDiagram(diagramType: String, promptTopic: String?)
     case convertStructuredConfig(targetFormat: String)
+    case createOrConvertPresentationPPTX(targetFormat: String, theme: String, slideCount: Int, titleHint: String?, promptTopic: String?)
+    case generateOrConvertChordPro(targetFormat: String, transposeSemitones: Int, titleHint: String?, promptTopic: String?)
+    case createOrConvertMindMapOPML(targetFormat: String, titleHint: String?, promptTopic: String?)
+    case extractOrConvertBibliography(targetFormat: String, citationStyle: String, promptTopic: String?)
+    case auditOrSanitizeHARTrace(mode: String)
+    case inspectOrConvertICCProfile(mode: String, targetProfileName: String)
+    case generateOrConvertLaTeX(targetFormat: String, titleHint: String?, promptTopic: String?)
+    case buildOrParseRSSFeed(targetFormat: String, titleHint: String?, authorHint: String?, promptTopic: String?)
+    case sculptImageTo3DSTL(mode: String, widthMM: Double, maxDepthMM: Double, isolateSubject: Bool)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -14026,7 +14427,14 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createWalletPassPKPass,
              .createOrConvertExcelXLSX,
              .createOrConvertWordDOCX,
-             .createOrInspectMermaidDiagram:
+             .createOrInspectMermaidDiagram,
+             .createOrConvertPresentationPPTX,
+             .generateOrConvertChordPro,
+             .createOrConvertMindMapOPML,
+             .extractOrConvertBibliography,
+             .inspectOrConvertICCProfile,
+             .generateOrConvertLaTeX,
+             .buildOrParseRSSFeed:
             return false
         default:
             return true
@@ -14182,6 +14590,15 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectComicCBZ: String(localized: "Assembling .cbz comic / manga archive & ComicInfo.xml…")
         case .createOrInspectMermaidDiagram: String(localized: "Synthesizing offline interactive Mermaid diagram (.mmd)…")
         case .convertStructuredConfig: String(localized: "Transcoding YAML / TOML / JSON structured configuration…")
+        case .createOrConvertPresentationPPTX: String(localized: "Compiling 16:9 OpenXML PowerPoint deck (.pptx)…")
+        case .generateOrConvertChordPro: String(localized: "Analyzing chords & building playable ChordPro sheet (.cho)…")
+        case .createOrConvertMindMapOPML: String(localized: "Synthesizing hierarchical OPML 2.0 mind map (.opml)…")
+        case .extractOrConvertBibliography: String(localized: "Extracting & formatting academic references (.bib / .ris)…")
+        case .auditOrSanitizeHARTrace: String(localized: "Auditing & sanitizing HTTP Archive network trace (.har)…")
+        case .inspectOrConvertICCProfile: String(localized: "Inspecting ICC color profile & CIE 1931 gamut…")
+        case .generateOrConvertLaTeX: String(localized: "Compiling scientific LaTeX document (.tex)…")
+        case .buildOrParseRSSFeed: String(localized: "Building / parsing RSS 2.0 & Atom feed…")
+        case .sculptImageTo3DSTL: String(localized: "Sculpting watertight 3D-printable STL relief mesh…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -14508,6 +14925,24 @@ nonisolated enum StudioResolvedAction: Sendable {
             "point.3.connected.trianglepath.dotted"
         case .convertStructuredConfig:
             "curlybraces.square.fill"
+        case .createOrConvertPresentationPPTX:
+            "rectangle.on.rectangle.angled"
+        case .generateOrConvertChordPro:
+            "guitars.fill"
+        case .createOrConvertMindMapOPML:
+            "circle.hexagongrid.fill"
+        case .extractOrConvertBibliography:
+            "text.book.closed.fill"
+        case .auditOrSanitizeHARTrace:
+            "network"
+        case .inspectOrConvertICCProfile:
+            "scope"
+        case .generateOrConvertLaTeX:
+            "function"
+        case .buildOrParseRSSFeed:
+            "dot.radiowaves.up.forward"
+        case .sculptImageTo3DSTL:
+            "cube.transparent.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -14600,6 +15035,26 @@ enum StudioNaturalLanguageRouter {
         if lower.contains("mermaid") || lower.contains(".mmd") || lower.contains("flowchart") || lower.contains("sequence diagram") || lower.contains("머메이드") || lower.contains("플로우차트") || lower.contains("순서도") {
             let dType = lower.contains("seq") || lower.contains("시퀀스") ? "sequence" : (lower.contains("state") || lower.contains("상태") ? "state" : (lower.contains("lr") || lower.contains("horiz") || lower.contains("가로") ? "lr" : "flowchart"))
             return .createOrInspectMermaidDiagram(diagramType: dType, promptTopic: prompt)
+        }
+        if lower.contains(".pptx") || lower.contains("powerpoint") || lower.contains("파워포인트") || (lower.contains("프레젠테이션") && (lower.contains("만들") || lower.contains("pptx"))) || lower.contains("keynote deck") {
+            let theme = lower.contains("light") || lower.contains("editorial") || lower.contains("라이트") ? "editorial" : (lower.contains("emerald") || lower.contains("green") ? "emerald" : (lower.contains("sunset") || lower.contains("warm") ? "sunset" : "midnight"))
+            return .createOrConvertPresentationPPTX(targetFormat: "pptx", theme: theme, slideCount: 6, titleHint: nil, promptTopic: prompt)
+        }
+        if lower.contains("chordpro") || lower.contains(".cho") || lower.contains("lead sheet") || lower.contains("코드 악보") || lower.contains("기타 코드") {
+            return .generateOrConvertChordPro(targetFormat: "cho", transposeSemitones: 0, titleHint: nil, promptTopic: prompt)
+        }
+        if lower.contains(".opml") || lower.contains("opml") || lower.contains("mindnode") || lower.contains("xmind") {
+            return .createOrConvertMindMapOPML(targetFormat: "opml", titleHint: nil, promptTopic: prompt)
+        }
+        if lower.contains("latex") || lower.contains(".tex") || lower.contains("레이텍") {
+            return .generateOrConvertLaTeX(targetFormat: "tex", titleHint: nil, promptTopic: prompt)
+        }
+        if lower.contains(".icc") || lower.contains("icc profile") || lower.contains("컬러 프로파일") {
+            let pName = lower.contains("adobe") ? "adobeRGB" : (lower.contains("srgb") ? "srgb" : (lower.contains("2020") ? "rec2020" : (lower.contains("prophoto") || lower.contains("romm") ? "prophoto" : "displayP3")))
+            return .inspectOrConvertICCProfile(mode: "extract", targetProfileName: pName)
+        }
+        if lower.contains(".rss") || lower.contains("rss feed") || lower.contains("podcast feed") || lower.contains("팟캐스트 피드") {
+            return .buildOrParseRSSFeed(targetFormat: "rss", titleHint: nil, authorHint: nil, promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")
@@ -15380,6 +15835,79 @@ enum StudioNaturalLanguageRouter {
                 return lower.contains("toml") ? "toml" : "json"
             }()
             return .convertStructuredConfig(targetFormat: targetFmt)
+        }
+
+        // PowerPoint OpenXML (.pptx) Studio
+        if fileCount > 0 && (lower.contains(".pptx") || lower.contains("powerpoint") || lower.contains("speaker notes") || lower.contains("파워포인트") || (lower.contains("pptx") && (lower.contains("pdf") || lower.contains("markdown") || lower.contains("만들") || lower.contains("변환")))) {
+            let targetFmt = lower.contains("to pdf") || lower.contains("widescreen pdf") || lower.contains("pdf로") ? "pdf"
+                : ((lower.contains("markdown") || lower.contains(".md") || lower.contains("notes")) && (lower.contains("extract") || lower.contains("추출") || lower.contains("to md")) ? "md" : "pptx")
+            let theme = lower.contains("light") || lower.contains("editorial") || lower.contains("라이트") ? "editorial"
+                : (lower.contains("emerald") || lower.contains("green") ? "emerald" : (lower.contains("sunset") || lower.contains("warm") ? "sunset" : "midnight"))
+            return .createOrConvertPresentationPPTX(targetFormat: targetFmt, theme: theme, slideCount: 6, titleHint: nil, promptTopic: prompt)
+        }
+
+        // ChordPro Live Lead Sheet (.cho / .chordpro) Studio
+        if fileCount > 0 && (lower.contains("chordpro") || lower.contains(".cho") || lower.contains("lead sheet") || lower.contains("songbook") || lower.contains("fretboard") || lower.contains("strip chord") || lower.contains("코드 악보") || lower.contains("기타 코드")) {
+            let targetFmt = lower.contains("pdf") || lower.contains("songbook") ? "pdf"
+                : ((lower.contains("strip chord") || lower.contains("clean lyrics") || lower.contains(".txt")) ? "txt" : "cho")
+            var semi = 0
+            if let rx = try? NSRegularExpression(pattern: #"([+-]\d+)\s*(?:semi|key|키|반음)?"#),
+               let m = rx.firstMatch(in: prompt, range: NSRange(location: 0, length: (prompt as NSString).length)) {
+                semi = max(-6, min(6, Int((prompt as NSString).substring(with: m.range(at: 1))) ?? 0))
+            }
+            return .generateOrConvertChordPro(targetFormat: targetFmt, transposeSemitones: semi, titleHint: nil, promptTopic: prompt)
+        }
+
+        // OPML 2.0 Mind Map Studio (.opml)
+        if fileCount > 0 && (lower.contains(".opml") || lower.contains("opml") || lower.contains("mindnode") || lower.contains("xmind") || (lower.contains("radial mind map"))) {
+            if lower.contains("pptx") || lower.contains("powerpoint") {
+                return .createOrConvertPresentationPPTX(targetFormat: "pptx", theme: "midnight", slideCount: 6, titleHint: nil, promptTopic: prompt)
+            }
+            let targetFmt = lower.contains("markdown") || lower.contains(".md") ? "md"
+                : (lower.contains("mermaid") || lower.contains(".mmd") ? "mmd" : "opml")
+            return .createOrConvertMindMapOPML(targetFormat: targetFmt, titleHint: nil, promptTopic: prompt)
+        }
+
+        // Academic BibTeX / RIS Citation Studio (.bib / .ris)
+        if fileCount > 0 && (lower.contains("bibtex") || lower.contains(".bib") || lower.contains(".ris") || lower.contains("bibliography") || lower.contains("apa markdown") || lower.contains("참고문헌") || lower.contains("인용 추출")) {
+            let targetFmt = lower.contains("to ris") || lower.contains("(.ris)") ? "ris"
+                : (lower.contains("csv") ? "csv" : (lower.contains("markdown") || lower.contains("apa list") || lower.contains("apa markdown") ? "md" : "bib"))
+            let style = lower.contains("ieee") ? "ieee" : (lower.contains("mla") ? "mla" : (lower.contains("chicago") ? "chicago" : "apa"))
+            return .extractOrConvertBibliography(targetFormat: targetFmt, citationStyle: style, promptTopic: prompt)
+        }
+
+        // HTTP Archive (.har) Network Trace Forensic Lab
+        if fileCount > 0 && (lower.contains(".har") || lower.contains("har trace") || lower.contains("har waterfall") || lower.contains("http archive")) {
+            let mode = (lower.contains("sanitize") || lower.contains("redact") || lower.contains("clean") || lower.contains("토큰 제거") || lower.contains("쿠키")) ? "sanitize"
+                : (lower.contains("curl") || lower.contains(".sh") ? "curl"
+                   : (lower.contains("csv") ? "csv" : (lower.contains("markdown") || lower.contains("report") || lower.contains("latency audit") ? "md" : "inspect")))
+            return .auditOrSanitizeHARTrace(mode: mode)
+        }
+
+        // ICC Color Profile & CIE 1931 Gamut Lab (.icc / .icm)
+        if fileCount > 0 && (lower.contains(".icc") || lower.contains(".icm") || lower.contains("icc profile") || lower.contains("cie 1931") || lower.contains("colorsync") || lower.contains("컬러 프로파일") || lower.contains("색역")) {
+            let mode = (lower.contains("convert") || lower.contains("변환")) && hasImages ? "convert" : "extract"
+            let pName = lower.contains("adobe") ? "adobeRGB" : (lower.contains("srgb") ? "srgb" : (lower.contains("2020") ? "rec2020" : (lower.contains("prophoto") || lower.contains("romm") ? "prophoto" : (lower.contains("cmyk") ? "cmyk" : "displayP3"))))
+            return .inspectOrConvertICCProfile(mode: mode, targetProfileName: pName)
+        }
+
+        // Offline LaTeX Scientific & Math Paper Studio (.tex)
+        if fileCount > 0 && (lower.contains("latex") || lower.contains(".tex") || lower.contains("레이텍")) {
+            let targetFmt = lower.contains("pdf") ? "pdf" : (lower.contains("markdown") || lower.contains(".md") ? "md" : "tex")
+            return .generateOrConvertLaTeX(targetFormat: targetFmt, titleHint: nil, promptTopic: prompt)
+        }
+
+        // RSS / Atom Podcast & Feed Publisher (.rss / .atom)
+        if fileCount > 0 && (lower.contains(".rss") || lower.contains(".atom") || lower.contains("rss feed") || lower.contains("podcast feed") || lower.contains("rss / atom") || lower.contains("팟캐스트 피드") || lower.contains("rss 피드")) {
+            let targetFmt = lower.contains("json") ? "json" : (lower.contains("markdown") || lower.contains("digest") || lower.contains(".md") ? "md" : (lower.contains("opml") ? "opml" : "rss"))
+            return .buildOrParseRSSFeed(targetFormat: targetFmt, titleHint: nil, authorHint: nil, promptTopic: prompt)
+        }
+
+        // Watertight 3D-Printable STL Relief / Lithophane Sculptor (.stl)
+        if hasImages && (lower.contains(".stl") || lower.contains("lithophane") || lower.contains("3d relief") || lower.contains("3d-printable") || lower.contains("heightmap mesh") || lower.contains("리소페인") || lower.contains("3d 부조") || lower.contains("3d 프린팅")) {
+            let mode = (lower.contains("litho") || lower.contains("리소페인") || lower.contains("invert")) ? "lithophane" : "relief"
+            let isolate = lower.contains("subject") || lower.contains("cutout") || lower.contains("누끼") || lower.contains("피사체")
+            return .sculptImageTo3DSTL(mode: mode, widthMM: 80.0, maxDepthMM: 4.2, isolateSubject: isolate)
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

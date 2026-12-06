@@ -143,6 +143,24 @@ Use `GenerateMermaidDiagramIntent` when the user asks Siri to synthesize an offl
 
 Use `TranscodeStructuredConfigIntent` when the user asks Siri to convert configuration files offline between YAML (`.yaml`), TOML (`.toml`), and JSON (`.json`).
 
+Use `BuildOrConvertPowerPointPPTXIntent` when the user asks Siri to build a styled 16:9 OpenXML PowerPoint presentation (`.pptx`) with adaptive themes, embedded images, and AI speaker notes — or export an existing `.pptx` to PDF or Markdown.
+
+Use `GenerateOrConvertChordProIntent` when the user asks Siri to detect chords from audio via Accelerate `vDSP` or harmonize lyrics into a playable ChordPro (`.cho`) guitar lead sheet, transpose keys, or render a printable PDF songbook with vector fretboard diagrams.
+
+Use `BuildOrConvertMindMapOPMLIntent` when the user asks Siri to synthesize an OPML 2.0 hierarchical mind map (`.opml`, compatible with MindNode & XMind) from documents or a topic, or export `.opml` to Markdown or Mermaid.
+
+Use `ExtractOrFormatBibliographyIntent` when the user asks Siri to extract academic references from research paper PDFs, screenshots, or text into deduplicated BibTeX (`.bib`) or RIS (`.ris`), and format APA, MLA, IEEE, or Chicago citations.
+
+Use `AuditOrSanitizeHARTraceIntent` when the user asks Siri to audit an HTTP Archive (`.har`) waterfall trace, redact sensitive cookies/auth headers/API tokens offline into a safe-to-share `.har`, or export safe cURL replay scripts.
+
+Use `InspectOrConvertICCProfileIntent` when the user asks Siri to extract embedded ICC color profiles (`.icc`), plot CIE 1931 gamut coverage vs sRGB & Display P3, generate Apple ColorSync reference profiles, or convert image color spaces.
+
+Use `GenerateOrConvertLaTeXIntent` when the user asks Siri to compile clean LaTeX (`.tex`) scientific and math documents from OCR photos, PDFs, Markdown, or a topic, or typeset `.tex` offline to PDF or Markdown.
+
+Use `BuildOrParseRSSFeedIntent` when the user asks Siri to build an Apple Podcasts–ready RSS 2.0 feed (`.rss`) from media episodes with exact `AVFoundation` durations, or convert `.rss`/`.atom` feeds to Markdown digests, OPML, or JSON Feed 1.1.
+
+Use `SculptImageTo3DSTLIntent` when the user asks Siri to sculpt a photo into a watertight binary `.stl` 3D-printable relief or inverted lithophane mesh with solid baseplate and optional Vision foreground subject isolation.
+
 ## Capabilities Routed Automatically by Studio
 - **Two-Stage Autonomous Planning, Deep File Probing, Streaming & Map-Reduce**: Before executing, Studio probes attached media/PDF/text metadata (dimensions, duration, FPS, codecs, HDR/alpha, PDF page count & lock status, CSV/JSON/SRT headers), runs a lightweight on-device `@Generable` capability planner that surfaces its live execution plan, and caps active tools to stay within Apple's 4,096-token on-device context window. For long PDFs, lecture recordings, or large documents exceeding a single window, `analyzeFullDocument` automatically runs on-device `NaturalLanguage` + `FoundationModels` Map-Reduce chunking and streams the synthesized answer token-by-token. For dates, names, organizations, places, emails, phone numbers, and URLs, `extractStructuredEntities` uses Apple's `NaturalLanguage.NLTagger` and `NSDataDetector` deterministically before generating Calendar `.ics` invites or Contact `.vcf` cards. Follow-up prompts can also automatically chain onto the previous turn's generated output files without manual re-attachment.
 - **Siri Onscreen Awareness, Interactive Snippets, Spotlight Indexing, Voice Commands & Image Playground**: Studio exposes open and generated files as `StudioWorkspaceFileEntity` (`IndexedEntity`, `Transferable`, `NSUserActivity.appEntityIdentifier`), returns interactive `StudioResultSnippetIntent` cards with one-tap Open Studio and Reveal in Finder actions, indexes pinned `StudioRecipeEntity` workflows in CoreSpotlight, and integrates live on-device Speech voice commands, Apple Intelligence prompt enhancement, Image Playground, and Writing Tools directly in the Studio workspace.

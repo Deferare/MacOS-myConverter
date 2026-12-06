@@ -1135,6 +1135,20 @@ enum StudioAgentRunner {
             if hasPDFs { domains.insert(.pdf) }
             domains.insert(.textData)
         }
+        if lower.contains("pptx") || lower.contains("powerpoint") || lower.contains("opml") || lower.contains("bibtex") || lower.contains(".bib") || lower.contains(".ris") || lower.contains(".har") || lower.contains("latex") || lower.contains(".tex") || lower.contains(".rss") || lower.contains(".atom") || lower.contains("파워포인트") || lower.contains("마인드맵") || lower.contains("참고문헌") || lower.contains("레이텍") || lower.contains("피드") {
+            domains.insert(.textData)
+            if hasImages { domains.insert(.imageEdit) }
+            if hasPDFs { domains.insert(.pdf) }
+            if hasAudio { domains.insert(.audioEdit) }
+        }
+        if lower.contains("chordpro") || lower.contains(".cho") || lower.contains("guitar chord") || lower.contains("lead sheet") || lower.contains("코드 악보") || lower.contains("기타 코드") {
+            domains.insert(.audioEdit)
+            domains.insert(.textData)
+        }
+        if lower.contains(".stl") || lower.contains("lithophane") || lower.contains("3d relief") || lower.contains(".icc") || lower.contains(".icm") || lower.contains("colorsync") || lower.contains("리소페인") || lower.contains("색역") || lower.contains("프로파일") {
+            if hasImages { domains.insert(.imageEdit) }
+            domains.insert(.textData)
+        }
         if lower.contains("배경") || lower.contains("누끼") || lower.contains("모자이크") || lower.contains("얼굴") || lower.contains("blur") || lower.contains("워터마크") || lower.contains("watermark") {
             if hasImages { domains.insert(.imageEdit) }
             if hasPDFs { domains.insert(.pdf) }
@@ -1447,7 +1461,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "dynamicWallpaper", "bodyPoseHUD", "colorSwatchASE", "developCameraRAW", "createWalletPass", "longExposureStack", "invisibleProvenanceSeal", "publishComicCBZ", "encryptVault", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "dynamicWallpaper", "bodyPoseHUD", "colorSwatchASE", "developCameraRAW", "createWalletPass", "longExposureStack", "invisibleProvenanceSeal", "publishComicCBZ", "encryptVault", "sculptSTLRelief", "iccColorProfileLab", "presentationPPTXStudio", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1608,6 +1622,14 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .createOrInspectComicCBZ(titleHint: arguments.polaroidCaption, isMangaRTL: isRTL)
         case "encryptVault":
             action = .encryptOrDecryptVault(mode: "auto", passphrase: arguments.polaroidCaption, hint: arguments.mockupTheme)
+        case "sculptSTLRelief":
+            let mode = (arguments.filterStyle?.lowercased().contains("litho") == true) ? "lithophane" : "relief"
+            action = .sculptImageTo3DSTL(mode: mode, widthMM: 80.0, maxDepthMM: 4.2, isolateSubject: arguments.cropToSubject ?? false)
+        case "iccColorProfileLab":
+            let mode = (arguments.filterStyle?.lowercased().contains("convert") == true) ? "convert" : "extract"
+            action = .inspectOrConvertICCProfile(mode: mode, targetProfileName: arguments.mockupTheme ?? "displayP3")
+        case "presentationPPTXStudio":
+            action = .createOrConvertPresentationPPTX(targetFormat: "pptx", theme: arguments.mockupTheme ?? "midnight", slideCount: max(3, min(arguments.topCount ?? 6, 12)), titleHint: arguments.polaroidCaption, promptTopic: arguments.polaroidCaption)
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -2026,7 +2048,7 @@ private nonisolated struct StudioAudioEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "generateHapticsAHAP", "createSyncedLyricVideo", "convertToLRC", "masterOrStyleAudio", "generateMusicXML", "forensicSpectrogram", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
+            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "generateHapticsAHAP", "createSyncedLyricVideo", "convertToLRC", "masterOrStyleAudio", "generateMusicXML", "forensicSpectrogram", "chordProLeadSheet", "rssPodcastFeed", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
         ]))
         var operation: String
 
@@ -2128,6 +2150,11 @@ private nonisolated struct StudioAudioEditTool: Tool {
         case "forensicSpectrogram":
             let cmap = arguments.videoTitle ?? "magma"
             action = .analyzeAudioSpectrogram(colorMap: cmap, scale: "log")
+        case "chordProLeadSheet":
+            let semi = max(-6, min(6, arguments.loopCount ?? 0))
+            action = .generateOrConvertChordPro(targetFormat: "cho", transposeSemitones: semi, titleHint: arguments.videoTitle, promptTopic: arguments.videoTitle)
+        case "rssPodcastFeed":
+            action = .buildOrParseRSSFeed(targetFormat: "rss", titleHint: arguments.videoTitle, authorHint: nil, promptTopic: arguments.videoTitle)
         case "podcastShowNotes":
             action = .generateInteractivePodcastShowNotesHTML
         case "twoHostPodcast":
@@ -2349,7 +2376,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2456,6 +2483,22 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.createOrInspectMermaidDiagram(diagramType: arguments.replaceOrValueColumn ?? "flowchart", promptTopic: arguments.purpose ?? arguments.searchQuery))
         case "transcodeConfig":
             return try await context.executeAction(.convertStructuredConfig(targetFormat: arguments.replaceOrValueColumn ?? "json"))
+        case "presentationPPTXStudio":
+            return try await context.executeAction(.createOrConvertPresentationPPTX(targetFormat: arguments.replaceOrValueColumn ?? "pptx", theme: "midnight", slideCount: 6, titleHint: arguments.searchQuery, promptTopic: arguments.purpose ?? arguments.searchQuery))
+        case "chordProLeadSheet":
+            return try await context.executeAction(.generateOrConvertChordPro(targetFormat: arguments.replaceOrValueColumn ?? "cho", transposeSemitones: 0, titleHint: arguments.searchQuery, promptTopic: arguments.purpose ?? arguments.searchQuery))
+        case "mindMapOPMLStudio":
+            return try await context.executeAction(.createOrConvertMindMapOPML(targetFormat: arguments.replaceOrValueColumn ?? "opml", titleHint: arguments.searchQuery, promptTopic: arguments.purpose ?? arguments.searchQuery))
+        case "bibliographyCitationStudio":
+            return try await context.executeAction(.extractOrConvertBibliography(targetFormat: arguments.replaceOrValueColumn ?? "bib", citationStyle: "apa", promptTopic: arguments.purpose ?? arguments.searchQuery))
+        case "harNetworkTraceLab":
+            return try await context.executeAction(.auditOrSanitizeHARTrace(mode: arguments.replaceOrValueColumn ?? "inspect"))
+        case "iccColorProfileLab":
+            return try await context.executeAction(.inspectOrConvertICCProfile(mode: arguments.replaceOrValueColumn ?? "extract", targetProfileName: arguments.searchQuery ?? "displayP3"))
+        case "latexPaperStudio":
+            return try await context.executeAction(.generateOrConvertLaTeX(targetFormat: arguments.replaceOrValueColumn ?? "tex", titleHint: arguments.searchQuery, promptTopic: arguments.purpose ?? arguments.searchQuery))
+        case "rssFeedStudio":
+            return try await context.executeAction(.buildOrParseRSSFeed(targetFormat: arguments.replaceOrValueColumn ?? "rss", titleHint: arguments.searchQuery, authorHint: nil, promptTopic: arguments.purpose ?? arguments.searchQuery))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":

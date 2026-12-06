@@ -1,7 +1,9 @@
 import CoreLocation
 import Foundation
 import MapKit
+import ModelIO
 import SceneKit
+import SceneKit.ModelIO
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -100,6 +102,27 @@ struct StudioChameleonAuraOverlay: View {
                         lineWidth: 1.0
                     )
 
+                // Pointer-responsive prismatic optical edge refraction along the glass rim
+                if !reduceMotion, let loc = pointerLocation {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            AngularGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.0),
+                                    .init(color: primaryTint.opacity(isDark ? 0.55 : 0.42), location: 0.18),
+                                    .init(color: Color.white.opacity(isDark ? 0.48 : 0.85), location: 0.28),
+                                    .init(color: secondaryTint.opacity(isDark ? 0.52 : 0.38), location: 0.38),
+                                    .init(color: .clear, location: 0.58),
+                                    .init(color: .clear, location: 1.0)
+                                ],
+                                center: loc
+                            ),
+                            lineWidth: 1.25
+                        )
+                        .blendMode(.plusLighter)
+                        .transition(.opacity)
+                }
+
                 // Whisper-thin recessed top optical bevel sheen (gives tactile crystal thickness on macOS & iOS/iPadOS)
                 RoundedRectangle(cornerRadius: max(4, cornerRadius - 1), style: .continuous)
                     .strokeBorder(
@@ -178,9 +201,11 @@ struct StudioInteractive3DModelStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var isAutoSpinning = true
+    @State private var isWireframe = false
     @State private var lightingMood: Studio3DLightingMood = .studioDaylight
     @State private var cameraResetToken = 0
     @State private var meshNodeCount: Int = 0
+    @State private var triangleCount: Int = 0
     @State private var hasInteracted = false
 
     private var stageGradient: [Color] {
@@ -224,10 +249,12 @@ struct StudioInteractive3DModelStage: View {
             StudioSceneKitTurntableRepresentable(
                 url: url,
                 isAutoSpinning: isAutoSpinning && !reduceMotion,
+                isWireframe: isWireframe,
                 lightingMood: lightingMood,
                 cameraResetToken: cameraResetToken,
-                onLoadedNodeCount: { count in
+                onLoadedStats: { count, tris in
                     meshNodeCount = count
+                    triangleCount = tris
                 }
             )
             .simultaneousGesture(
@@ -248,7 +275,11 @@ struct StudioInteractive3DModelStage: View {
                 Image(systemName: "arkit")
                     .font(.system(size: 9.5, weight: .bold))
                     .foregroundStyle(accents.primary)
-                Text(meshNodeCount > 0 ? "\(fileExtension) · 3D · \(meshNodeCount)" : "\(fileExtension) · 3D AR")
+                Text(
+                    triangleCount >= 1000
+                        ? "\(fileExtension.uppercased()) · 3D · \(String(format: "%.1fK", Double(triangleCount) / 1000.0))▲"
+                        : (meshNodeCount > 0 ? "\(fileExtension.uppercased()) · 3D · \(meshNodeCount)" : "\(fileExtension.uppercased()) · 3D AR")
+                )
                     .font(.system(size: 10, weight: .bold).monospacedDigit())
                     .foregroundStyle(.primary)
             }
@@ -279,6 +310,25 @@ struct StudioInteractive3DModelStage: View {
                     }
                     .buttonStyle(TactileGlassButtonStyle())
                     .help(isAutoSpinning ? String(localized: "Pause 3D orbit") : String(localized: "Auto-orbit 3D model"))
+
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.78)) {
+                            isWireframe.toggle()
+                        }
+                    } label: {
+                        Image(systemName: "grid")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(isWireframe ? Color.white : Color.primary)
+                            .frame(width: 28, height: 28)
+                            .background {
+                                if isWireframe {
+                                    Circle().fill(accents.primary)
+                                }
+                            }
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help(String(localized: "Toggle wireframe X-Ray"))
 
                     Button {
                         withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80)) {
@@ -360,13 +410,59 @@ struct StudioInteractive3DModelStage: View {
     }
 }
 
+private func studioLoad3DScene(from url: URL) -> (scene: SCNScene?, meshCount: Int, triangleCount: Int) {
+    let ext = url.pathExtension.lowercased()
+    var loaded: SCNScene?
+    if ext == "stl" || ext == "ply" || ext == "obj" {
+        let asset = MDLAsset(url: url)
+        if asset.count > 0 {
+            loaded = SCNScene(mdlAsset: asset)
+        }
+    }
+    if loaded == nil {
+        loaded = try? SCNScene(url: url, options: [.checkConsistency: true])
+    }
+    if loaded == nil {
+        let asset = MDLAsset(url: url)
+        if asset.count > 0 {
+            loaded = SCNScene(mdlAsset: asset)
+        }
+    }
+    guard let loaded else { return (nil, 0, 0) }
+    var meshes = 0
+    var tris = 0
+    let isUntexturedRelief = (ext == "stl")
+    loaded.rootNode.enumerateChildNodes { node, _ in
+        guard let geom = node.geometry else { return }
+        meshes += 1
+        for el in geom.elements where el.primitiveType == .triangles {
+            tris += el.primitiveCount
+        }
+        if isUntexturedRelief {
+            let mat = SCNMaterial()
+            mat.lightingModel = .physicallyBased
+            #if os(macOS)
+            mat.diffuse.contents = NSColor(srgbRed: 0.90, green: 0.92, blue: 0.96, alpha: 1.0)
+            #else
+            mat.diffuse.contents = UIColor(red: 0.90, green: 0.92, blue: 0.96, alpha: 1.0)
+            #endif
+            mat.roughness.contents = NSNumber(value: 0.34)
+            mat.metalness.contents = NSNumber(value: 0.14)
+            mat.isDoubleSided = true
+            geom.materials = [mat]
+        }
+    }
+    return (loaded, meshes, tris)
+}
+
 #if os(macOS)
 private struct StudioSceneKitTurntableRepresentable: NSViewRepresentable {
     let url: URL
     let isAutoSpinning: Bool
+    let isWireframe: Bool
     let lightingMood: Studio3DLightingMood
     let cameraResetToken: Int
-    let onLoadedNodeCount: (Int) -> Void
+    let onLoadedStats: (Int, Int) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -376,12 +472,12 @@ private struct StudioSceneKitTurntableRepresentable: NSViewRepresentable {
         view.allowsCameraControl = true
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
-        context.coordinator.configure(view: view, url: url, mood: lightingMood, spinning: isAutoSpinning, onCount: onLoadedNodeCount)
+        context.coordinator.configure(view: view, url: url, mood: lightingMood, spinning: isAutoSpinning, wireframe: isWireframe, onStats: onLoadedStats)
         return view
     }
 
     func updateNSView(_ nsView: SCNView, context: Context) {
-        context.coordinator.update(view: nsView, url: url, mood: lightingMood, spinning: isAutoSpinning, resetToken: cameraResetToken, onCount: onLoadedNodeCount)
+        context.coordinator.update(view: nsView, url: url, mood: lightingMood, spinning: isAutoSpinning, wireframe: isWireframe, resetToken: cameraResetToken, onStats: onLoadedStats)
     }
 
     final class Coordinator {
@@ -393,19 +489,16 @@ private struct StudioSceneKitTurntableRepresentable: NSViewRepresentable {
         private var ambientNode: SCNNode?
         private var cameraNode: SCNNode?
 
-        func configure(view: SCNView, url: URL, mood: Studio3DLightingMood, spinning: Bool, onCount: (Int) -> Void) {
+        func configure(view: SCNView, url: URL, mood: Studio3DLightingMood, spinning: Bool, wireframe: Bool, onStats: (Int, Int) -> Void) {
             loadedURL = url
             let scene = SCNScene()
             let container = SCNNode()
             container.name = "StudioTurntableRoot"
 
-            var meshCount = 0
-            if let loaded = try? SCNScene(url: url, options: [.checkConsistency: true]) {
+            let result = studioLoad3DScene(from: url)
+            if let loaded = result.scene {
                 for child in loaded.rootNode.childNodes {
                     container.addChildNode(child)
-                }
-                container.enumerateChildNodes { node, _ in
-                    if node.geometry != nil { meshCount += 1 }
                 }
                 // Center model around origin for smooth 360° turntable orbiting
                 let (minB, maxB) = container.boundingBox
@@ -453,17 +546,19 @@ private struct StudioSceneKitTurntableRepresentable: NSViewRepresentable {
 
             view.scene = scene
             view.pointOfView = camNode
+            view.debugOptions = wireframe ? [.renderAsWireframe] : []
             applyMood(mood)
             applySpin(spinning)
-            onCount(meshCount)
+            onStats(result.meshCount, result.triangleCount)
         }
 
-        func update(view: SCNView, url: URL, mood: Studio3DLightingMood, spinning: Bool, resetToken: Int, onCount: (Int) -> Void) {
+        func update(view: SCNView, url: URL, mood: Studio3DLightingMood, spinning: Bool, wireframe: Bool, resetToken: Int, onStats: (Int, Int) -> Void) {
             if loadedURL != url {
-                configure(view: view, url: url, mood: mood, spinning: spinning, onCount: onCount)
+                configure(view: view, url: url, mood: mood, spinning: spinning, wireframe: wireframe, onStats: onStats)
                 lastResetToken = resetToken
                 return
             }
+            view.debugOptions = wireframe ? [.renderAsWireframe] : []
             applyMood(mood)
             applySpin(spinning)
             if resetToken != lastResetToken, let cam = cameraNode {
@@ -519,9 +614,10 @@ private struct StudioSceneKitTurntableRepresentable: NSViewRepresentable {
 private struct StudioSceneKitTurntableRepresentable: UIViewRepresentable {
     let url: URL
     let isAutoSpinning: Bool
+    let isWireframe: Bool
     let lightingMood: Studio3DLightingMood
     let cameraResetToken: Int
-    let onLoadedNodeCount: (Int) -> Void
+    let onLoadedStats: (Int, Int) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -531,12 +627,12 @@ private struct StudioSceneKitTurntableRepresentable: UIViewRepresentable {
         view.allowsCameraControl = true
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
-        context.coordinator.configure(view: view, url: url, mood: lightingMood, spinning: isAutoSpinning, onCount: onLoadedNodeCount)
+        context.coordinator.configure(view: view, url: url, mood: lightingMood, spinning: isAutoSpinning, wireframe: isWireframe, onStats: onLoadedStats)
         return view
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
-        context.coordinator.update(view: uiView, url: url, mood: lightingMood, spinning: isAutoSpinning, resetToken: cameraResetToken, onCount: onLoadedNodeCount)
+        context.coordinator.update(view: uiView, url: url, mood: lightingMood, spinning: isAutoSpinning, wireframe: isWireframe, resetToken: cameraResetToken, onStats: onLoadedStats)
     }
 
     final class Coordinator {
@@ -548,19 +644,16 @@ private struct StudioSceneKitTurntableRepresentable: UIViewRepresentable {
         private var ambientNode: SCNNode?
         private var cameraNode: SCNNode?
 
-        func configure(view: SCNView, url: URL, mood: Studio3DLightingMood, spinning: Bool, onCount: (Int) -> Void) {
+        func configure(view: SCNView, url: URL, mood: Studio3DLightingMood, spinning: Bool, wireframe: Bool, onStats: (Int, Int) -> Void) {
             loadedURL = url
             let scene = SCNScene()
             let container = SCNNode()
             container.name = "StudioTurntableRoot"
 
-            var meshCount = 0
-            if let loaded = try? SCNScene(url: url, options: [.checkConsistency: true]) {
+            let result = studioLoad3DScene(from: url)
+            if let loaded = result.scene {
                 for child in loaded.rootNode.childNodes {
                     container.addChildNode(child)
-                }
-                container.enumerateChildNodes { node, _ in
-                    if node.geometry != nil { meshCount += 1 }
                 }
                 let (minB, maxB) = container.boundingBox
                 let cx = (minB.x + maxB.x) * 0.5
@@ -607,17 +700,19 @@ private struct StudioSceneKitTurntableRepresentable: UIViewRepresentable {
 
             view.scene = scene
             view.pointOfView = camNode
+            view.debugOptions = wireframe ? [.renderAsWireframe] : []
             applyMood(mood)
             applySpin(spinning)
-            onCount(meshCount)
+            onStats(result.meshCount, result.triangleCount)
         }
 
-        func update(view: SCNView, url: URL, mood: Studio3DLightingMood, spinning: Bool, resetToken: Int, onCount: (Int) -> Void) {
+        func update(view: SCNView, url: URL, mood: Studio3DLightingMood, spinning: Bool, wireframe: Bool, resetToken: Int, onStats: (Int, Int) -> Void) {
             if loadedURL != url {
-                configure(view: view, url: url, mood: mood, spinning: spinning, onCount: onCount)
+                configure(view: view, url: url, mood: mood, spinning: spinning, wireframe: wireframe, onStats: onStats)
                 lastResetToken = resetToken
                 return
             }
+            view.debugOptions = wireframe ? [.renderAsWireframe] : []
             applyMood(mood)
             applySpin(spinning)
             if resetToken != lastResetToken, let cam = cameraNode {

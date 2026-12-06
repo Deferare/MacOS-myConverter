@@ -426,4 +426,31 @@ extension GenerateMermaidDiagramIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension TranscodeStructuredConfigIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension BuildOrConvertPowerPointPPTXIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension GenerateOrConvertChordProIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension BuildOrConvertMindMapOPMLIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractOrFormatBibliographyIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension AuditOrSanitizeHARTraceIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension InspectOrConvertICCProfileIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension GenerateOrConvertLaTeXIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension BuildOrParseRSSFeedIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension SculptImageTo3DSTLIntent: ToolIntent {}
 #endif

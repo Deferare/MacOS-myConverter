@@ -15000,6 +15000,31 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var detectedMermaidNodeCount: Int = 0
     var hasStructuredConfigFile: Bool = false
     var detectedConfigExtension: String? = nil
+    var hasPresentationPPTXFile: Bool = false
+    var detectedPPTXTitle: String? = nil
+    var detectedPPTXSlideCount: Int = 0
+    var hasChordProFile: Bool = false
+    var detectedChordProTitle: String? = nil
+    var detectedChordProKey: String? = nil
+    var hasOPMLFile: Bool = false
+    var detectedOPMLTitle: String? = nil
+    var detectedOPMLNodeCount: Int = 0
+    var hasBibliographyFile: Bool = false
+    var detectedBibEntryCount: Int = 0
+    var detectedBibFormat: String? = nil
+    var hasHARTraceFile: Bool = false
+    var detectedHARRequestCount: Int = 0
+    var detectedHARErrorCount: Int = 0
+    var detectedHARSensitiveCount: Int = 0
+    var hasICCProfileFile: Bool = false
+    var detectedICCProfileName: String? = nil
+    var hasLaTeXFile: Bool = false
+    var detectedLaTeXTitle: String? = nil
+    var detectedLaTeXEquationCount: Int = 0
+    var hasRSSFeedFile: Bool = false
+    var detectedRSSFeedTitle: String? = nil
+    var detectedRSSItemCount: Int = 0
+    var detectedRSSIsPodcast: Bool = false
     var detectedAnimalSubject: String? = nil
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
@@ -15244,6 +15269,79 @@ nonisolated enum StudioAttachmentSignalProber {
             if ext == "yaml" || ext == "yml" || ext == "toml" {
                 signals.hasStructuredConfigFile = true
                 if signals.detectedConfigExtension == nil { signals.detectedConfigExtension = ext }
+            }
+            if ext == "pptx" {
+                signals.hasPresentationPPTXFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let deck = StudioParsedPPTXDeck.inspect(url: url, includeImages: false, maxSlides: 40) {
+                        if signals.detectedPPTXTitle == nil { signals.detectedPPTXTitle = deck.title }
+                        signals.detectedPPTXSlideCount = max(signals.detectedPPTXSlideCount, deck.slides.count)
+                    }
+                }
+            }
+            if ["cho", "chordpro", "chopro", "crd"].contains(ext) {
+                signals.hasChordProFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let sheet = StudioParsedChordProSheet.inspect(url: url) {
+                        if signals.detectedChordProTitle == nil { signals.detectedChordProTitle = sheet.title }
+                        if signals.detectedChordProKey == nil { signals.detectedChordProKey = sheet.key }
+                    }
+                }
+            }
+            if ext == "opml" {
+                signals.hasOPMLFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let map = StudioParsedOPMLMap.inspect(url: url) {
+                        if signals.detectedOPMLTitle == nil { signals.detectedOPMLTitle = map.title }
+                        signals.detectedOPMLNodeCount = max(signals.detectedOPMLNodeCount, map.totalNodeCount)
+                    }
+                }
+            }
+            if ["bib", "bibtex", "ris"].contains(ext) {
+                signals.hasBibliographyFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let bib = StudioParsedBibliography.inspect(url: url) {
+                        signals.detectedBibEntryCount += bib.entries.count
+                        if signals.detectedBibFormat == nil { signals.detectedBibFormat = bib.format }
+                    }
+                }
+            }
+            if ext == "har" {
+                signals.hasHARTraceFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let trace = StudioParsedHARTrace.inspect(url: url, maxEntries: 200) {
+                        signals.detectedHARRequestCount = max(signals.detectedHARRequestCount, trace.entries.count)
+                        signals.detectedHARErrorCount = max(signals.detectedHARErrorCount, trace.errorCount)
+                        signals.detectedHARSensitiveCount = max(signals.detectedHARSensitiveCount, trace.sensitiveFindingCount)
+                    }
+                }
+            }
+            if ext == "icc" || ext == "icm" {
+                signals.hasICCProfileFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let icc = StudioParsedICCProfile.inspect(url: url) {
+                        if signals.detectedICCProfileName == nil { signals.detectedICCProfileName = icc.name }
+                    }
+                }
+            }
+            if ext == "tex" {
+                signals.hasLaTeXFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let tex = StudioParsedLaTeXDoc.inspect(url: url) {
+                        if signals.detectedLaTeXTitle == nil { signals.detectedLaTeXTitle = tex.title }
+                        signals.detectedLaTeXEquationCount = max(signals.detectedLaTeXEquationCount, tex.equations.count)
+                    }
+                }
+            }
+            if ext == "rss" || ext == "atom" {
+                signals.hasRSSFeedFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let feed = StudioParsedRSSFeed.inspect(url: url) {
+                        if signals.detectedRSSFeedTitle == nil { signals.detectedRSSFeedTitle = feed.title }
+                        signals.detectedRSSItemCount = max(signals.detectedRSSItemCount, feed.items.count)
+                        if feed.isPodcast { signals.detectedRSSIsPodcast = true }
+                    }
+                }
             }
             if ext == "png" && !signals.hasInvisibleImageSeal {
                 SecurityScopedResourceAccess.withAccess(to: url) {
@@ -15890,6 +15988,38 @@ nonisolated enum StudioAttachmentSignalProber {
         }
         if signals.hasStructuredConfigFile, let cfgExt = signals.detectedConfigExtension {
             detectedHints.append("\(cfgExt.uppercased()) configuration attached (ideal for JSON/YAML/TOML transcoding)")
+        }
+        if signals.hasPresentationPPTXFile {
+            let t = signals.detectedPPTXTitle ?? "deck"
+            detectedHints.append("PowerPoint .pptx attached ('\(t)', \(signals.detectedPPTXSlideCount) slides)")
+        }
+        if signals.hasChordProFile {
+            let t = signals.detectedChordProTitle ?? "song"
+            let k = signals.detectedChordProKey ?? "C"
+            detectedHints.append("ChordPro lead sheet .cho attached ('\(t)', key of \(k))")
+        }
+        if signals.hasOPMLFile {
+            let t = signals.detectedOPMLTitle ?? "outline"
+            detectedHints.append("OPML 2.0 mind map attached ('\(t)', \(signals.detectedOPMLNodeCount) nodes)")
+        }
+        if signals.hasBibliographyFile {
+            let fmt = signals.detectedBibFormat ?? "BibTeX"
+            detectedHints.append("\(fmt) bibliography attached (\(signals.detectedBibEntryCount) references)")
+        }
+        if signals.hasHARTraceFile {
+            detectedHints.append("HTTP Archive .har trace attached (\(signals.detectedHARRequestCount) requests, \(signals.detectedHARErrorCount) errors, \(signals.detectedHARSensitiveCount) sensitive auth headers)")
+        }
+        if signals.hasICCProfileFile {
+            let name = signals.detectedICCProfileName ?? "profile"
+            detectedHints.append("ICC color profile attached ('\(name)')")
+        }
+        if signals.hasLaTeXFile {
+            let t = signals.detectedLaTeXTitle ?? "paper"
+            detectedHints.append("LaTeX .tex document attached ('\(t)', \(signals.detectedLaTeXEquationCount) equations)")
+        }
+        if signals.hasRSSFeedFile {
+            let t = signals.detectedRSSFeedTitle ?? "feed"
+            detectedHints.append("\(signals.detectedRSSIsPodcast ? "Podcast RSS" : "RSS/Atom") feed attached ('\(t)', \(signals.detectedRSSItemCount) items)")
         }
         if let animal = signals.detectedAnimalSubject {
             detectedHints.append("Vision recognized pet/animal subject (\(animal); ideal for cutout sticker, studio portrait, or bokeh)")
