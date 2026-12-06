@@ -289,6 +289,9 @@ final class StudioWorkspaceModel {
     /// Classifies a prompt into a fine-grained semantic intent bucket for per-media personalization.
     private nonisolated static func inferredIntentKey(from prompt: String) -> String {
         let lower = prompt.lowercased()
+        if lower.contains("travel") && (lower.contains("journal") || lower.contains("map")) || lower.contains("여행 저널") || lower.contains("여행 지도") { return "travelJournal" }
+        if lower.contains("color system") || lower.contains("style guide") || lower.contains("브랜드 컬러") || lower.contains("스타일 가이드") { return "brandColorSystem" }
+        if lower.contains("show notes") || lower.contains("쇼노트") || lower.contains("방송 노트") { return "podcastShowNotes" }
         if lower.contains("expense ledger") || lower.contains("지출 장부") || lower.contains("경비 장부") || lower.contains("가계부") { return "expenseLedger" }
         if lower.contains("audiogram") || lower.contains("오디오그램") || lower.contains("명언 영상") { return "audiogramVideo" }
         if lower.contains("data dashboard") || lower.contains("데이터 대시보드") || lower.contains("인터랙티브 대시보드") { return "dataDashboard" }
@@ -1851,16 +1854,21 @@ final class StudioWorkspaceModel {
                 add("i1-scan", String(localized: "Auto-scan and perspective-straighten this document"), String(localized: "\"Scan document photo in Studio\""), .workflow, priority: 82)
                 add("i1-polaroid", String(localized: "Frame this photo as a vintage Polaroid print card"), String(localized: "\"Create Polaroid frame in Studio\""), .creative, priority: 79)
                 add("i1-sticker", String(localized: "Create a white-bordered die-cut sticker PNG"), String(localized: "\"Create sticker PNG in Studio\""), .creative, priority: 76)
+                add("i1-brand-color-system", String(localized: "Build an interactive brand color system & WCAG style guide (.html)"), String(localized: "\"Create brand color system in Studio\""), .creative, priority: signals.hasDesignOrBrandImage ? 99 : 84)
                 add("i1-palette", String(localized: "Extract the dominant color palette with HEX codes"), String(localized: "\"Extract color palette in Studio\""), .creative, priority: 72)
                 return selectDiverseSuggestions(from: pool)
             } else if iCount == 2 {
                 add("i2-beforeafter", String(localized: "Create a side-by-side before & after comparison"), String(localized: "\"Create before and after comparison in Studio\""), .creative, priority: 96)
+                add("i2-travel-journal", String(localized: "Build an interactive travel photo map & journal webpage (.html)"), String(localized: "\"Create travel photo journal in Studio\""), .creative, priority: signals.hasTravelGeoPhotoBatch ? 99 : 84)
                 add("i2-pdf", String(localized: "Combine these 2 images into a single PDF"), String(localized: "\"Combine these photos into a PDF with MyConverter\""), .conversion, priority: 92)
                 add("i2-stitch", String(localized: "Stitch these 2 images vertically into one strip"), String(localized: "\"Stitch images vertically in Studio\""), .workflow, priority: 86)
                 add("i2-nobg", String(localized: "Remove backgrounds from both images"), String(localized: "\"Remove image background with MyConverter\""), .intelligence, priority: 88)
                 add("i2-privacy", String(localized: "Scrub GPS & EXIF metadata from both photos"), String(localized: "\"Strip image metadata with MyConverter\""), .privacy, priority: 76)
                 return selectDiverseSuggestions(from: pool)
             } else {
+                if signals.hasTravelGeoPhotoBatch {
+                    add("in-travel-journal", String(localized: "Build an interactive travel photo map & journal webpage (.html)"), String(localized: "\"Create travel photo journal in Studio\""), .creative, priority: 100)
+                }
                 if signals.hasMixedImageFormats {
                     add("in-unify-webp", String(localized: "Standardize all \(iCount) images to lightweight WebP"), String(localized: "\"Convert images to WebP with MyConverter\""), .conversion, priority: 98)
                 }
@@ -1899,6 +1907,7 @@ final class StudioWorkspaceModel {
                 if signals.isLosslessAudio {
                     add("a1-lossless-opt", String(localized: "Convert audio to MP3 or lossless FLAC"), String(localized: "\"Convert audio with MyConverter\""), .conversion, priority: 96)
                 }
+                add("a1-podcast-shownotes", String(localized: "Build an interactive podcast show notes & transcript webpage (.html)"), String(localized: "\"Create podcast show notes in Studio\""), .intelligence, priority: (signals.hasMultiSpeakerOrInterviewAudio || signals.isLongPodcastOrLectureAudio) ? 99 : 90)
                 add("a1-audiogram", String(localized: "Turn the standout quote into an animated audiogram video"), String(localized: "\"Create audiogram quote video in Studio\""), .creative, priority: signals.isLongPodcastOrLectureAudio ? 98 : 92)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
                 add("a1-srt", String(localized: "Generate timestamped SRT subtitles from this audio"), String(localized: "\"Generate SRT from audio in Studio\""), .intelligence, priority: 84)
@@ -1959,7 +1968,7 @@ final class StudioWorkspaceModel {
                     add("p1-doc-md", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 83)
                     if let docLang = signals.detectedDocumentLanguage {
                         let targetLangName = Self.preferredTranslationTargetDisplayName(forDetectedDocLanguage: docLang)
-                        add("p1-translate-adaptive", String(localized: "Translate this PDF naturally into \(targetLangName)"), String(localized: "\"Translate PDF in Studio\""), .intelligence, priority: 95)
+                        add("p1-translate-adaptive", String(localized: "Translate this PDF naturally into \(targetLangName)"), String(localized: "\"Translate PDF in Studio\""), .intelligence, priority: signals.hasForeignLanguageDocument ? 100 : 95)
                     }
                     add("p1-searchable", String(localized: "Make this PDF text-searchable with Vision OCR"), String(localized: "\"Make scanned PDF searchable with Studio\""), .intelligence, priority: 74)
                 }
@@ -2026,7 +2035,7 @@ final class StudioWorkspaceModel {
             add("txt-audit", String(localized: "Audit this document for key risks, deadlines, and action items"), String(localized: "\"Audit document risks with Studio\""), .intelligence, priority: signals.detectedFilenameIntent == "contract" ? 99 : 87)
             add("txt-tags", String(localized: "Extract semantic topics and search tags with Apple Intelligence"), String(localized: "\"Extract topics and tags in Studio\""), .intelligence, priority: 90)
             add("txt-metrics", String(localized: "Analyze word count, reading time, entities, and keywords"), String(localized: "\"Analyze document metrics in Studio\""), .intelligence, priority: 89)
-            add("txt-translate", String(localized: "Translate this document naturally into \(targetDocLang)"), String(localized: "\"Translate this file in Studio\""), .conversion, priority: 91)
+            add("txt-translate", String(localized: "Translate this document naturally into \(targetDocLang)"), String(localized: "\"Translate this file in Studio\""), .conversion, priority: signals.hasForeignLanguageDocument ? 99 : 91)
             add("txt-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .creative, priority: 88)
             add("txt-slides", String(localized: "Turn this document into a 5-slide presentation deck"), String(localized: "\"Create slide deck with Studio\""), .workflow, priority: 84)
             add("txt-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: signals.hasSensitivePIIInDocument ? 98 : 85)
@@ -2470,7 +2479,19 @@ final class StudioWorkspaceModel {
         if s.hasReceiptOrExpenseBatch && id.contains("expense") {
             boost += 9
         }
-        if s.isLongPodcastOrLectureAudio && (id.contains("audiogram") || id.contains("chapters") || id.contains("notes")) {
+        if s.hasTravelGeoPhotoBatch && id.contains("travel-journal") {
+            boost += 9
+        }
+        if s.hasDesignOrBrandImage && id.contains("brand-color-system") {
+            boost += 8
+        }
+        if s.hasMultiSpeakerOrInterviewAudio && id.contains("shownotes") {
+            boost += 8
+        }
+        if s.hasForeignLanguageDocument && id.contains("translate") {
+            boost += 8
+        }
+        if s.isLongPodcastOrLectureAudio && (id.contains("audiogram") || id.contains("chapters") || id.contains("notes") || id.contains("shownotes")) {
             boost += 7
         }
         if s.isLongFormDocument && (id.contains("briefing") || id.contains("slides") || id.contains("summarize")) {
@@ -3586,7 +3607,19 @@ final class StudioWorkspaceModel {
         "spese": ["expense", "ledger", "receipt", "csv"],
         "despesas": ["expense", "ledger", "receipt", "csv"],
         "audiogram": ["audiogram", "quote", "waveform", "video", "mp4"],
-        "dashboard": ["dashboard", "data", "chart", "html", "interactive"]
+        "dashboard": ["dashboard", "data", "chart", "html", "interactive"],
+        "여행": ["travel", "journal", "map", "gps", "photo", "html"],
+        "지도": ["travel", "journal", "map", "gps", "photo"],
+        "브랜드": ["brand", "color", "palette", "style", "wcag", "token"],
+        "컬러시스템": ["brand", "color", "palette", "style", "wcag", "token"],
+        "쇼노트": ["shownotes", "podcast", "chapters", "transcript", "quotes"],
+        "旅行": ["travel", "journal", "map", "gps", "photo"],
+        "カラーシステム": ["brand", "color", "palette", "style", "wcag"],
+        "ショーノート": ["shownotes", "podcast", "chapters", "transcript"],
+        "配色": ["brand", "color", "palette", "style", "wcag"],
+        "shownotes": ["shownotes", "podcast", "chapters", "transcript", "quotes"],
+        "journal": ["travel", "journal", "map", "gps", "photo", "html"],
+        "wcag": ["brand", "color", "palette", "style", "wcag", "token"]
     ]
 
     private struct IndexedSearchableSuggestion {
@@ -4232,6 +4265,30 @@ final class StudioWorkspaceModel {
     }
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
+        StudioSearchableSuggestion(
+            id: "cat-travel-journal-html",
+            prompt: String(localized: "Build an interactive travel photo map & journal webpage (.html)"),
+            siriHint: String(localized: "\"Create travel photo journal in Studio\""),
+            keywords: ["travel", "journal", "map", "gps", "trip", "diary", "photo", "route", "html", "여행", "여행저널", "여행지도", "포토저널", "지도", "여행기록", "旅行", "マップ", "ジャーナル", "旅行日志", "地图", "旅行日誌", "地圖", "reisetagebuch", "diario de viaje", "carnet de voyage", "diario di viaggio", "diário de viagem"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-brand-color-system-html",
+            prompt: String(localized: "Build an interactive brand color system & WCAG style guide (.html)"),
+            siriHint: String(localized: "\"Create brand color system in Studio\""),
+            keywords: ["brand", "color", "system", "palette", "style", "guide", "wcag", "token", "swiftui", "css", "hex", "브랜드", "컬러시스템", "스타일가이드", "팔레트", "디자인토큰", "색상", "ブランド", "カラーシステム", "配色", "品牌色", "设计规范", "設計規範", "farbsystem", "paleta", "système de couleurs", "sistema colori"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-podcast-shownotes-html",
+            prompt: String(localized: "Build an interactive podcast show notes & transcript webpage (.html)"),
+            siriHint: String(localized: "\"Create podcast show notes in Studio\""),
+            keywords: ["podcast", "shownotes", "show", "notes", "episode", "chapters", "transcript", "quotes", "lecture", "html", "팟캐스트", "쇼노트", "방송노트", "챕터", "전사", "강의노트", "ポッドキャスト", "ショーノート", "播客", "节目笔记", "節目筆記", "folgennotizen", "notas del podcast", "notes d'épisode", "note episodio"],
+            requirement: .audioOrVideo,
+            category: .intelligence
+        ),
         StudioSearchableSuggestion(
             id: "cat-expense-ledger-csv",
             prompt: String(localized: "Extract receipts and invoices into an expense ledger CSV"),
@@ -8354,6 +8411,39 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .generateTravelPhotoJournalHTML:
+            let res = try await StudioModernAppleEngines.generateTravelPhotoJournalHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Built travel photo journal '\(res.title)' (\(res.photoCount) photos · \(res.gpsStopCount) GPS stops)."),
+                actionLabel: String(localized: "Travel Photo Journal"),
+                systemImage: "map.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateBrandColorSystemHTML:
+            let res = try await StudioModernAppleEngines.generateBrandColorSystemHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Built brand color system '\(res.paletteName)' (\(res.hexCodes.joined(separator: " · ")))."),
+                actionLabel: String(localized: "Brand Color System"),
+                systemImage: "paintpalette.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateInteractivePodcastShowNotesHTML:
+            let res = try await StudioModernAppleEngines.generateInteractivePodcastShowNotesHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Built interactive show notes '\(res.title)' (\(res.chapterCount) chapters)."),
+                actionLabel: String(localized: "Podcast Show Notes"),
+                systemImage: "mic.badge.waveform.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -10464,6 +10554,9 @@ nonisolated enum StudioResolvedAction: Sendable {
     case extractExpenseLedgerCSV
     case createAudiogramQuoteVideo
     case generateInteractiveDataDashboardHTML
+    case generateTravelPhotoJournalHTML
+    case generateBrandColorSystemHTML
+    case generateInteractivePodcastShowNotesHTML
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -10707,6 +10800,9 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .extractExpenseLedgerCSV: String(localized: "Extracting receipts & invoices into expense ledger CSV…")
         case .createAudiogramQuoteVideo: String(localized: "Rendering animated audiogram quote video with Apple Intelligence…")
         case .generateInteractiveDataDashboardHTML: String(localized: "Building interactive Liquid Glass data dashboard…")
+        case .generateTravelPhotoJournalHTML: String(localized: "Mapping GPS & EXIF moments into an interactive travel photo journal…")
+        case .generateBrandColorSystemHTML: String(localized: "Extracting WCAG brand color system & design tokens…")
+        case .generateInteractivePodcastShowNotesHTML: String(localized: "Building interactive podcast show notes & searchable transcript…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -10929,6 +11025,12 @@ nonisolated enum StudioResolvedAction: Sendable {
             "waveform.and.magnifyingglass"
         case .generateInteractiveDataDashboardHTML:
             "chart.bar.xaxis"
+        case .generateTravelPhotoJournalHTML:
+            "map.fill"
+        case .generateBrandColorSystemHTML:
+            "paintpalette.fill"
+        case .generateInteractivePodcastShowNotesHTML:
+            "mic.badge.waveform.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -11371,6 +11473,21 @@ enum StudioNaturalLanguageRouter {
         // Deterministic Data Profiler + FoundationModels Interactive Data Dashboard (.html)
         if !hasVideos && !hasAudio && (lower.contains("data dashboard") || lower.contains("interactive dashboard") || lower.contains("데이터 대시보드") || lower.contains("인터랙티브 대시보드") || lower.contains("ダッシュボード") || lower.contains("仪表盘") || lower.contains("儀表板")) {
             return .generateInteractiveDataDashboardHTML
+        }
+
+        // ImageIO EXIF/GPS + Vision + FoundationModels Interactive Travel Geo-Journal (.html)
+        if hasImages && (lower.contains("travel photo") || lower.contains("photo journal") || lower.contains("geo-journal") || lower.contains("여행 저널") || lower.contains("여행 지도") || lower.contains("포토 저널") || lower.contains("旅行ジャーナル") || lower.contains("旅行日志") || lower.contains("旅行日誌")) {
+            return .generateTravelPhotoJournalHTML
+        }
+
+        // Vision + WCAG + FoundationModels Brand Color System Style Guide (.html)
+        if hasImages && (lower.contains("color system") || lower.contains("style guide") || lower.contains("design token") || lower.contains("브랜드 컬러") || lower.contains("컬러 시스템") || lower.contains("스타일 가이드") || lower.contains("カラーシステム") || lower.contains("品牌色") || lower.contains("设计规范") || lower.contains("設計規範")) {
+            return .generateBrandColorSystemHTML
+        }
+
+        // Speech + FoundationModels Interactive Podcast Show Notes (.html)
+        if (hasAudio || hasVideos) && (lower.contains("show notes") || lower.contains("shownotes") || lower.contains("쇼노트") || lower.contains("방송 노트") || lower.contains("ショーノート") || lower.contains("节目笔记") || lower.contains("節目筆記")) {
+            return .generateInteractivePodcastShowNotesHTML
         }
 
         // Image Playground Style Remix

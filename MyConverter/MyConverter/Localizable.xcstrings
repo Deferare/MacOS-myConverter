@@ -469,6 +469,64 @@
     "\"Create Boomerang video in Studio\"" : {
 
     },
+    "\"Create brand color system in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Marken-Farbsystem in Studio erstellen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crear sistema de color de marca en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer un système de couleurs dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crea sistema colori brand in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioでブランドカラーシステムを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 브랜드 컬러 시스템 만들어줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Criar sistema de cores da marca no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中生成品牌配色系统”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中產生品牌配色系統」"
+          }
+        }
+      }
+    },
     "\"Create certificate PDF in Studio\"" : {
 
     },
@@ -724,6 +782,64 @@
     "\"Create pixel art in Studio\"" : {
 
     },
+    "\"Create podcast show notes in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Podcast-Shownotes in Studio erstellen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crear notas de podcast en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer des notes de podcast dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crea note podcast in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioでポッドキャストショーノートを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 팟캐스트 쇼노트 만들어줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Criar notas de podcast no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中制作播客节目笔记”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中製作播客節目筆記」"
+          }
+        }
+      }
+    },
     "\"Create Polaroid frame in Studio\"" : {
 
     },
@@ -893,6 +1009,64 @@
     },
     "\"Create timeline infographic in Studio\"" : {
 
+    },
+    "\"Create travel photo journal in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Reisefoto-Journal in Studio erstellen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crear diario de fotos de viaje en Studio\""
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer un carnet de voyage photo dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Crea diario fotografico di viaggio in Studio\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioで旅行フォトジャーナルを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 여행 포토 저널 만들어줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Criar diário de fotos de viagem no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中制作旅行照片日志”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中製作旅遊照片日誌」"
+          }
+        }
+      }
     },
     "\"Create video storyboard in Studio\"" : {
 
@@ -11056,6 +11230,9 @@
     "Audio or video files to analyze with Accelerate vDSP." : {
 
     },
+    "Audio or video recording to turn into interactive podcast show notes." : {
+
+    },
     "Audio settings are ready." : {
       "localizations" : {
         "de" : {
@@ -13138,6 +13315,64 @@
         }
       }
     },
+    "Balanced 5-color system with WCAG contrast checks and ready-to-copy SwiftUI & CSS tokens." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewogenes 5-Farben-System mit WCAG-Kontrastprüfung und kopierbaren SwiftUI- & CSS-Tokens."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema equilibrado de 5 colores con contraste WCAG y tokens de SwiftUI y CSS listos para copiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Système équilibré de 5 couleurs avec contraste WCAG et jetons SwiftUI et CSS prêts à copier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema bilanciato a 5 colori con verifica WCAG e token SwiftUI e CSS pronti da copiare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAGコントラスト検証とすぐコピーできるSwiftUI・CSSトークンを備えた5色システムです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAG 대비율 검사와 즉시 복사 가능한 SwiftUI·CSS 토큰을 담은 5색 시스템입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema equilibrado de 5 cores com verificação WCAG e tokens SwiftUI e CSS prontos para copiar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含 WCAG 对比度检测与一键复制 SwiftUI/CSS 令牌的 5 色配色系统。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含 WCAG 對比度檢測與一鍵複製 SwiftUI/CSS 權杖的 5 色配色系統。"
+          }
+        }
+      }
+    },
     "Barcode" : {
       "localizations" : {
         "de" : {
@@ -14545,6 +14780,67 @@
     "brainstorm" : {
 
     },
+    "brand color system" : {
+
+    },
+    "Brand Color System" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marken-Farbsystem"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema de color de marca"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Système de couleurs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema colori brand"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブランドカラーシステム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "브랜드 컬러 시스템"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema de cores da marca"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品牌配色系统"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品牌配色系統"
+          }
+        }
+      }
+    },
     "brief" : {
 
     },
@@ -14743,6 +15039,64 @@
         }
       }
     },
+    "Build an interactive brand color system & WCAG style guide (.html)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Marken-Farbsystem & WCAG-Styleguide (.html) erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un sistema de color de marca y guía de estilo WCAG interactiva (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un système de couleurs de marque et guide WCAG interactif (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un sistema colori brand e guida di stile WCAG interattiva (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブなブランドカラーシステム＆WCAGスタイルガイド(.html)を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 브랜드 컬러 시스템 & WCAG 스타일 가이드(.html) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar sistema de cores da marca e guia de estilo WCAG interativo (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成交互式品牌配色系统与 WCAG 设计规范 (.html)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "產生互動式品牌配色系統與 WCAG 設計規範 (.html)"
+          }
+        }
+      }
+    },
     "Build an interactive Liquid Glass data dashboard webpage (.html)" : {
       "localizations" : {
         "de" : {
@@ -14803,6 +15157,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立互動式 Liquid Glass 數據儀表板網頁 (.html)"
+          }
+        }
+      }
+    },
+    "Build an interactive podcast show notes & transcript webpage (.html)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktive Podcast-Shownotes & durchsuchbares Transkript (.html) erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear notas de podcast interactivas y transcripción buscable (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer des notes d'épisode interactives avec transcription (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea note episodio podcast interattive e trascrizione ricercabile (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブなポッドキャストショーノート＆検索可能な文字起こし(.html)を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 팟캐스트 쇼노트 & 검색 가능한 전사 웹페이지(.html) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar notas de podcast interativas e transcrição pesquisável (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "制作交互式播客节目笔记与可搜索逐字稿网页 (.html)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "製作互動式播客節目筆記與可搜尋逐字稿網頁 (.html)"
+          }
+        }
+      }
+    },
+    "Build an interactive travel photo map & journal webpage (.html)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktive Reisefoto-Karte & Journal-Webseite (.html) erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear una página web interactiva de mapa y diario de viaje (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un carnet de voyage interactif avec carte photo (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una pagina web interattiva con mappa e diario di viaggio (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅行写真マップ＆インタラクティブなフォトジャーナル(.html)を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여행 사진 지도 & 인터랙티브 포토 저널 웹페이지(.html) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar página web interativa de mapa e diário de viagem (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "制作交互式旅行照片地图与图文日志网页 (.html)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "製作互動式旅遊照片地圖與圖文日誌網頁 (.html)"
           }
         }
       }
@@ -15167,6 +15637,64 @@
         }
       }
     },
+    "Building interactive podcast show notes & searchable transcript…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstelle interaktive Podcast-Shownotes und durchsuchbares Transkript…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando notas de podcast interactivas y transcripción buscable…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Création des notes de podcast interactives et de la transcription…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creazione delle note podcast interattive e trascrizione ricercabile…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブなポッドキャストショーノートと文字起こしを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 팟캐스트 쇼노트와 검색 가능한 전사본을 구성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criando notas de podcast interativas e transcrição pesquisável…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在构建交互式播客节目笔记与可搜索逐字稿…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在建立互動式播客節目筆記與可搜尋逐字稿…"
+          }
+        }
+      }
+    },
     "Building PDF document…" : {
       "localizations" : {
         "de" : {
@@ -15341,6 +15869,64 @@
         }
       }
     },
+    "Built brand color system '%@' (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marken-Farbsystem „%@“ erstellt (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema de color de marca '%@' creado (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Système de couleurs « %@ » créé (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema colori brand '%@' creato (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブランドカラーシステム「%@」を作成しました（%@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "브랜드 컬러 시스템 '%@'을(를) 만들었습니다 (%@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema de cores da marca '%@' criado (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已生成品牌配色系统“%@”（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已產生品牌配色系統「%@」（%@）。"
+          }
+        }
+      }
+    },
     "Built for fast local media conversion" : {
       "localizations" : {
         "de" : {
@@ -15409,6 +15995,64 @@
         }
       }
     },
+    "Built interactive show notes '%@' (%lld chapters)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktive Shownotes „%@“ erstellt (%lld Kapitel)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notas de podcast interactivas '%@' creadas (%lld capítulos)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes d'épisode interactives « %@ » créées (%lld chapitres)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note episodio interattive '%@' create (%lld capitoli)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブなショーノート「%@」を作成しました（%lldチャプター）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 쇼노트 '%@'을(를) 만들었습니다 (챕터 %lld개)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notas de podcast interativas '%@' criadas (%lld capítulos)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已生成交互式节目笔记“%@”（%lld 个章节）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已產生互動式節目筆記「%@」（%lld 個章節）。"
+          }
+        }
+      }
+    },
     "Built interactive study guide '%@' with %lld flashcards and %lld quiz questions." : {
       "localizations" : {
         "de" : {
@@ -15469,6 +16113,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已建立包含 %2$lld 張學習卡與 %3$lld 題測驗的互動式學習指南「%1$@」。"
+          }
+        }
+      }
+    },
+    "Built travel photo journal '%@' (%lld photos · %lld GPS stops)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reisefoto-Journal „%@“ erstellt (%lld Fotos · %lld GPS-Stationen)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diario de viaje '%@' creado (%lld fotos · %lld ubicaciones GPS)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnet de voyage « %@ » créé (%lld photos · %lld étapes GPS)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diario fotografico '%@' creato (%lld foto · %lld tappe GPS)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅行フォトジャーナル「%@」を作成しました（写真%lld枚・GPS %lld地点）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여행 포토 저널 '%@'을(를) 만들었습니다 (사진 %lld장 · GPS %lld곳)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diário de viagem '%@' criado (%lld fotos · %lld paradas GPS)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已生成旅行照片日志“%@”（%lld 张照片 · %lld 个 GPS 地点）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已產生旅遊照片日誌「%@」（%lld 張照片 · %lld 個 GPS 地點）。"
           }
         }
       }
@@ -17484,6 +18186,64 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Captured %1$@ frame at %2$@."
+          }
+        }
+      }
+    },
+    "Captured across %lld moments with on-device Vision and EXIF metadata." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festgehalten in %lld Momenten mit geräteinternem Vision und EXIF-Metadaten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturado en %lld momentos con Vision en el dispositivo y metadatos EXIF."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturé sur %lld moments avec Vision sur l'appareil et les métadonnées EXIF."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catturato in %lld momenti con Vision sul dispositivo e metadati EXIF."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンデバイスのVisionとEXIFメタデータで記録された%lldの瞬間です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온디바이스 Vision과 EXIF 메타데이터로 기록된 %lld개의 순간입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturado em %lld momentos com Vision no dispositivo e metadados EXIF."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过设备端 Vision 与 EXIF 元数据记录的 %lld 个瞬间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過裝置端 Vision 與 EXIF 中繼資料記錄的 %lld 個瞬間。"
           }
         }
       }
@@ -20010,6 +20770,9 @@
           }
         }
       }
+    },
+    "color palette" : {
+
     },
     "Color Palette" : {
       "localizations" : {
@@ -32773,6 +33536,12 @@
         }
       }
     },
+    "Create Brand Color System" : {
+
+    },
+    "Create brand color system from ${inputFile}" : {
+
+    },
     "Create Certificate PDF with Studio" : {
 
     },
@@ -32999,6 +33768,12 @@
 
     },
     "Create Mind Map with Studio" : {
+
+    },
+    "Create Podcast Show Notes" : {
+
+    },
+    "Create podcast show notes from ${inputFile}" : {
 
     },
     "Create printable Q&A study flashcards from this PDF" : {
@@ -33276,6 +34051,12 @@
 
     },
     "Create Timeline Roadmap with Studio" : {
+
+    },
+    "Create Travel Photo Journal" : {
+
+    },
+    "Create travel photo journal from ${inputFiles}" : {
 
     },
     "Create Voiceover (.m4a)" : {
@@ -43438,6 +44219,64 @@
         }
       }
     },
+    "Extracted Brand Palette" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrahierte Markenpalette"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paleta de marca extraída"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palette de marque extraite"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palette brand estratta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抽出されたブランドパレット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추출된 브랜드 팔레트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paleta de marca extraída"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提取的品牌配色方案"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擷取的品牌配色方案"
+          }
+        }
+      }
+    },
     "Extracted calendar event '%@' (%@)." : {
       "localizations" : {
         "de" : {
@@ -44482,6 +45321,64 @@
         }
       }
     },
+    "Extracting WCAG brand color system & design tokens…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrahiere WCAG-Farbsystem und Design-Tokens…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrayendo sistema de color WCAG y tokens de diseño…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction du système de couleurs WCAG et des jetons de design…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrazione del sistema colori WCAG e dei design token…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAGコントラスト比とブランドカラーデザイン・トークンを抽出中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAG 대비율과 브랜드 컬러 디자인 토큰을 추출하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraindo sistema de cores WCAG e tokens de design…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在提取 WCAG 对比度与品牌配色设计令牌…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在擷取 WCAG 對比度與品牌配色設計權杖…"
+          }
+        }
+      }
+    },
     "Extracting ZIP archive…" : {
       "localizations" : {
         "de" : {
@@ -44539,6 +45436,9 @@
           }
         }
       }
+    },
+    "Extracts a 5-color perceptual palette from an image with WCAG 2.1 contrast ratios and one-click HEX, SwiftUI, and CSS design tokens in an interactive Liquid Glass style guide webpage." : {
+
     },
     "Extracts a handwritten signature or ink sketch from a paper photo as a crisp, tightly cropped transparent PNG using MyConverter Studio." : {
 
@@ -50442,6 +51342,9 @@
       }
     },
     "gps" : {
+
+    },
+    "gps journal" : {
 
     },
     "Grab Frame" : {
@@ -56914,6 +57817,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 Vision OCR 讓此掃描 PDF 支援文字搜尋"
+          }
+        }
+      }
+    },
+    "Mapping GPS & EXIF moments into an interactive travel photo journal…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstelle interaktives Reisefoto-Journal aus GPS- und EXIF-Daten…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando diario de viaje interactivo con datos GPS y EXIF…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Création du carnet de voyage interactif à partir des données GPS et EXIF…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creazione del diario di viaggio interattivo da dati GPS ed EXIF…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPSとEXIF情報から旅行フォトジャーナルを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS와 EXIF 기록을 분석해 여행 포토 저널을 구성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criando diário de viagem interativo com dados GPS e EXIF…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在解析 GPS 与 EXIF 信息并生成旅行照片日志…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在解析 GPS 與 EXIF 資訊並產生旅遊照片日誌…"
           }
         }
       }
@@ -64179,6 +65140,9 @@
     "One or more text, Markdown, CSV, JSON, or subtitle files." : {
 
     },
+    "One or more travel or outing photos to turn into an interactive geo-journal webpage." : {
+
+    },
     "One or more video files to compress." : {
 
     },
@@ -66929,6 +67893,64 @@
     "photo info" : {
 
     },
+    "Photo Journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto-Journal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diario fotográfico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journal photo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diario fotografico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォトジャーナル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포토 저널"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diário fotográfico"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片日志"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片日誌"
+          }
+        }
+      }
+    },
     "Photo Library" : {
       "localizations" : {
         "de" : {
@@ -66986,6 +68008,9 @@
           }
         }
       }
+    },
+    "photo map" : {
+
     },
     "Photo of a business card, contact sheet, or email signature screenshot." : {
 
@@ -67111,6 +68136,9 @@
           }
         }
       }
+    },
+    "Photo, logo, or design screenshot to extract a brand color system from." : {
+
     },
     "photos" : {
 
@@ -68458,6 +69486,67 @@
     },
     "podcast clip" : {
 
+    },
+    "podcast show notes" : {
+
+    },
+    "Podcast Show Notes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast-Shownotes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notas de podcast"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes de podcast"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note podcast"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポッドキャストショーノート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팟캐스트 쇼노트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notas de podcast"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播客节目笔记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播客節目筆記"
+          }
+        }
+      }
     },
     "Polaroid Frame" : {
       "localizations" : {
@@ -71076,6 +72165,9 @@
     "Reads camera model, lens, focal length, aperture, shutter speed, ISO, color profile, capture timestamp, and GPS coordinates from photos on-device using ImageIO." : {
 
     },
+    "Reads EXIF dates, camera metadata, GPS coordinates, and Vision scene tags from photos to build a self-contained offline Liquid Glass travel journal webpage with an interactive SVG route map." : {
+
+    },
     "Reads one or more receipt photos or invoice PDFs on-device using Vision OCR and on-device AI, exporting a structured expense CSV spreadsheet." : {
 
     },
@@ -71757,6 +72849,9 @@
       }
     },
     "reels" : {
+
+    },
+    "Reference Image" : {
 
     },
     "Reference Photo" : {
@@ -84641,6 +85736,9 @@
         }
       }
     },
+    "show notes" : {
+
+    },
     "Show Output Folder" : {
 
     },
@@ -91012,6 +92110,9 @@
         }
       }
     },
+    "style guide" : {
+
+    },
     "subject" : {
 
     },
@@ -96326,6 +97427,9 @@
     "Transcribes an audio/video recording or reads a document on-device and uses on-device AI to produce structured meeting notes with key decisions and action items." : {
 
     },
+    "Transcribes audio or video on-device and builds an interactive Liquid Glass show notes webpage with timestamped chapters, standout quotes, key takeaways, and live transcript search." : {
+
+    },
     "Transcribes audio or video on-device, picks the standout quote with Apple Intelligence, and renders a 1080x1080 Liquid Glass animated audiogram MP4 with reactive waveform." : {
 
     },
@@ -96397,6 +97501,9 @@
 
     },
     "Transcript Text" : {
+
+    },
+    "transcript webpage" : {
 
     },
     "Transcription complete" : {
@@ -97801,6 +98908,67 @@
     },
     "Transparent signature PNG or a photo of a handwritten signature on paper." : {
 
+    },
+    "travel journal" : {
+
+    },
+    "Travel Photo Journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reisefoto-Journal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diario de fotos de viaje"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnet de voyage photo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diario fotografico di viaggio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅行フォトジャーナル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여행 포토 저널"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diário de fotos de viagem"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅行照片日志"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅遊照片日誌"
+          }
+        }
+      }
     },
     "Tree" : {
       "localizations" : {
@@ -104077,6 +105245,9 @@
         }
       }
     },
+    "wcag" : {
+
+    },
     "web" : {
 
     },
@@ -104968,6 +106139,9 @@
     "받아쓰기" : {
 
     },
+    "방송 노트" : {
+
+    },
     "배경 제거" : {
 
     },
@@ -104993,6 +106167,9 @@
 
     },
     "분석" : {
+
+    },
+    "브랜드 컬러" : {
 
     },
     "브리핑 웹페이지" : {
@@ -105034,6 +106211,9 @@
     "소셜 팩" : {
 
     },
+    "쇼노트" : {
+
+    },
     "수평맞추기" : {
 
     },
@@ -105050,6 +106230,9 @@
 
     },
     "스크린샷" : {
+
+    },
+    "스타일 가이드" : {
 
     },
     "스탬프" : {
@@ -105086,6 +106269,12 @@
 
     },
     "여백" : {
+
+    },
+    "여행 저널" : {
+
+    },
+    "여행 지도" : {
 
     },
     "연사 정리" : {
@@ -105253,6 +106442,9 @@
     "카메라" : {
 
     },
+    "컬러 시스템" : {
+
+    },
     "컬러 팝" : {
 
     },
@@ -105283,7 +106475,13 @@
     "파일 이름 정리" : {
 
     },
+    "팟캐스트 쇼노트" : {
+
+    },
     "팟캐스트 클립" : {
+
+    },
+    "포토 저널" : {
 
     },
     "표 csv" : {

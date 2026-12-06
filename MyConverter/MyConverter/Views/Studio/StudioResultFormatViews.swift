@@ -1389,6 +1389,7 @@ struct StudioMultiImageShowcaseCarousel: View {
     let onExport: (StudioOutputFile) -> Void
     let onCopyImage: (StudioOutputFile) -> Void
     let onContinueInStudio: (StudioOutputFile) -> Void
+    var onActiveAccentChanged: ((Color?, Color?) -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -1672,6 +1673,9 @@ struct StudioMultiImageShowcaseCarousel: View {
                     .padding(.vertical, 2)
                 }
             }
+            #if os(iOS)
+            .sensoryFeedback(.selection, trigger: selectedIndex)
+            #endif
             .task(id: file.url) {
                 let targetURL = file.url
                 let scale = max(displayScale, 2)
@@ -1683,21 +1687,70 @@ struct StudioMultiImageShowcaseCarousel: View {
                     return (props[kCGImagePropertyHasAlpha] as? Bool) == true
                 }.value
                 activeHasAlpha = alpha
+                let loadedImg: CGImage?
                 if let cached = QuickLookThumbnailProviderService.shared.cachedThumbnail(
                     for: targetURL,
                     size: CGSize(width: 640, height: 400),
                     scale: scale
                 ) {
-                    activeHeroImage = cached
+                    loadedImg = cached
                 } else {
-                    activeHeroImage = await QuickLookThumbnailProviderService.shared.makeThumbnail(
+                    loadedImg = await QuickLookThumbnailProviderService.shared.makeThumbnail(
                         for: targetURL,
                         size: CGSize(width: 640, height: 400),
                         scale: scale
                     )
                 }
+                activeHeroImage = loadedImg
+                if let img = loadedImg, let onActiveAccentChanged {
+                    let swatches = await Task.detached(priority: .utility) {
+                        Self.sampleCarouselSwatches(from: img)
+                    }.value
+                    if let first = swatches.first {
+                        let primary = Color(red: first.r, green: first.g, blue: first.b)
+                        let secondary = swatches.dropFirst().first.map { Color(red: $0.r, green: $0.g, blue: $0.b) }
+                        onActiveAccentChanged(primary, secondary)
+                    }
+                }
             }
         }
+    }
+
+    private nonisolated static func sampleCarouselSwatches(from cgImage: CGImage) -> [(r: Double, g: Double, b: Double)] {
+        let side = 20
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return [] }
+        ctx.interpolationQuality = .low
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+        var buckets: [Int: (count: Int, rSum: Int, gSum: Int, bSum: Int)] = [:]
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            guard pixels[i + 3] >= 180 else { continue }
+            let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+            let key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5)
+            var e = buckets[key] ?? (0, 0, 0, 0)
+            e.count += 1; e.rSum += r; e.gSum += g; e.bSum += b
+            buckets[key] = e
+        }
+        var picked: [(r: Double, g: Double, b: Double)] = []
+        for e in buckets.values.sorted(by: { $0.count > $1.count }) {
+            guard e.count > 0 else { continue }
+            let r = Double(e.rSum / e.count) / 255.0
+            let g = Double(e.gSum / e.count) / 255.0
+            let b = Double(e.bSum / e.count) / 255.0
+            let chroma = max(r, max(g, b)) - min(r, min(g, b))
+            if chroma < 0.08 && !picked.isEmpty { continue }
+            picked.append((r, g, b))
+            if picked.count >= 2 { break }
+        }
+        return picked
     }
 }
 

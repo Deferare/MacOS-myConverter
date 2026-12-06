@@ -268,6 +268,51 @@ fileprivate struct GenerableDataDashboardInsights {
     @Guide(description: "3 to 4 crisp bullet insights highlighting top performers, trends, or anomalies.")
     var insights: [String]
 }
+
+@Generable(description: "Editorial travel photo journal metadata and captions synthesized from EXIF dates, GPS, and Vision scene tags.")
+fileprivate struct GenerableTravelPhotoJournal {
+    @Guide(description: "Warm, evocative journal title (3 to 7 words).")
+    var title: String
+
+    @Guide(description: "1 to 2 sentence editorial introduction capturing the mood and arc of the photo set.")
+    var intro: String
+
+    @Guide(description: "Short 1-sentence caption for each photo in order.")
+    var captions: [String]
+}
+
+@Generable(description: "Design system palette naming, mood, typography pairing, and color usage roles.")
+fileprivate struct GenerableBrandColorSystem {
+    @Guide(description: "Creative 2 to 4 word palette name (e.g., Coastal Slate & Amber).")
+    var paletteName: String
+
+    @Guide(description: "1 to 2 sentence brand mood and visual direction summary.")
+    var moodSummary: String
+
+    @Guide(description: "Concise display + body typography pairing suggestion.")
+    var typographyPairing: String
+
+    @Guide(description: "Short role label for each of the 5 swatches in order (e.g., Primary Accent, Surface Tint, Deep Anchor).")
+    var swatchRoles: [String]
+}
+
+@Generable(description: "Structured podcast or lecture show notes with chapters, standout quotes, and takeaways.")
+fileprivate struct GenerablePodcastShowNotes {
+    @Guide(description: "Engaging episode or lecture title (4 to 10 words).")
+    var episodeTitle: String
+
+    @Guide(description: "2 sentence executive overview hooking the reader.")
+    var summary: String
+
+    @Guide(description: "3 to 6 timestamped chapters formatted as 'MM:SS Chapter Title'.")
+    var chapters: [String]
+
+    @Guide(description: "2 to 3 memorable verbatim or near-verbatim standout quotes.")
+    var quotes: [String]
+
+    @Guide(description: "3 to 5 crisp actionable key takeaways.")
+    var takeaways: [String]
+}
 #endif
 
 nonisolated enum StudioModernAppleEngines {
@@ -4143,6 +4188,703 @@ nonisolated enum StudioModernAppleEngines {
             rows.count,
             headers.count
         )
+    }
+
+    // MARK: - 168. ImageIO EXIF/GPS + Vision + FoundationModels Interactive Travel Geo-Journal (.html)
+
+    /// Builds a self-contained offline Liquid Glass Travel Photo Journal webpage with an interactive
+    /// SVG GPS route map, chronological EXIF timeline, camera/lens badges, Vision scene tags,
+    /// and Apple Intelligence editorial captions.
+    static func generateTravelPhotoJournalHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, photoCount: Int, gpsStopCount: Int) {
+        let imageFiles = files.filter { file in
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            return ["png", "jpg", "jpeg", "heic", "heif", "webp", "tiff", "tif", "bmp", "avif"].contains(ext)
+        }
+        let targets = Array((imageFiles.isEmpty ? files : imageFiles).prefix(12))
+        guard !targets.isEmpty else { throw StudioModernAppleEngineError.emptyDocument }
+
+        onSubProgress?(0.10)
+
+        struct PhotoEntry {
+            let filename: String
+            let dataURI: String
+            let captureDate: Date?
+            let dateDisplay: String?
+            let cameraLabel: String?
+            let latitude: Double?
+            let longitude: Double?
+            let sceneTag: String?
+            let dominantHex: String
+        }
+
+        let exifParser: DateFormatter = {
+            let df = DateFormatter()
+            df.dateFormat = "yyyy:MM:dd HH:mm:ss"
+            df.locale = Locale(identifier: "en_US_POSIX")
+            return df
+        }()
+        let displayDateFmt: DateFormatter = {
+            let df = DateFormatter()
+            df.dateStyle = .medium
+            df.timeStyle = .short
+            return df
+        }()
+
+        var entries: [PhotoEntry] = []
+        for (idx, file) in targets.enumerated() {
+            let mat = try materialize(file, fallbackExtension: "jpg")
+            defer { if mat.ownsTemp { try? FileManager.default.removeItem(at: mat.url) } }
+
+            let entry: PhotoEntry? = SecurityScopedResourceAccess.withAccess(to: mat.url) {
+                guard let source = CGImageSourceCreateWithURL(mat.url as CFURL, nil) else { return nil }
+                let props = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
+
+                let thumbOpts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 960,
+                    kCGImageSourceCreateThumbnailWithTransform: true
+                ]
+                guard let cgThumb = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOpts as CFDictionary) else { return nil }
+
+                let jpegData = NSMutableData()
+                if let dest = CGImageDestinationCreateWithData(jpegData as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, cgThumb, [kCGImageDestinationLossyCompressionQuality: 0.78] as CFDictionary)
+                    CGImageDestinationFinalize(dest)
+                }
+                guard jpegData.length > 0 else { return nil }
+                let dataURI = "data:image/jpeg;base64," + (jpegData as Data).base64EncodedString()
+
+                var captureDate: Date?
+                var cameraParts: [String] = []
+                if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any],
+                   let model = tiff[kCGImagePropertyTIFFModel] as? String, !model.isEmpty {
+                    cameraParts.append(model.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                if let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+                    if let rawDate = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
+                        captureDate = exifParser.date(from: rawDate)
+                    }
+                    if let fNum = exif[kCGImagePropertyExifFNumber] as? Double, fNum > 0 {
+                        cameraParts.append(String(format: "f/%.1f", fNum))
+                    }
+                }
+
+                var lat: Double?
+                var lon: Double?
+                if let gps = props[kCGImagePropertyGPSDictionary] as? [CFString: Any],
+                   let rawLat = gps[kCGImagePropertyGPSLatitude] as? Double,
+                   let rawLon = gps[kCGImagePropertyGPSLongitude] as? Double {
+                    let latRef = (gps[kCGImagePropertyGPSLatitudeRef] as? String)?.uppercased() ?? "N"
+                    let lonRef = (gps[kCGImagePropertyGPSLongitudeRef] as? String)?.uppercased() ?? "E"
+                    lat = (latRef == "S") ? -abs(rawLat) : abs(rawLat)
+                    lon = (lonRef == "W") ? -abs(rawLon) : abs(rawLon)
+                }
+
+                var sceneTag: String?
+                let classifyReq = VNClassifyImageRequest()
+                let handler = VNImageRequestHandler(cgImage: cgThumb, options: [:])
+                if (try? handler.perform([classifyReq])) != nil,
+                   let topObs = classifyReq.results?.first(where: { $0.confidence >= 0.35 }) {
+                    sceneTag = topObs.identifier.replacingOccurrences(of: "_", with: " ").capitalized
+                }
+
+                let dominantHex = extractDominantHexPalette(from: cgThumb, limit: 1).first?.hex ?? "#3B82F6"
+
+                return PhotoEntry(
+                    filename: file.filename,
+                    dataURI: dataURI,
+                    captureDate: captureDate,
+                    dateDisplay: captureDate.map { displayDateFmt.string(from: $0) },
+                    cameraLabel: cameraParts.isEmpty ? nil : cameraParts.joined(separator: " · "),
+                    latitude: lat,
+                    longitude: lon,
+                    sceneTag: sceneTag,
+                    dominantHex: dominantHex
+                )
+            }
+            if let entry { entries.append(entry) }
+            onSubProgress?(0.12 + 0.48 * Double(idx + 1) / Double(targets.count))
+        }
+        guard !entries.isEmpty else { throw StudioModernAppleEngineError.emptyDocument }
+
+        entries.sort { lhs, rhs in
+            switch (lhs.captureDate, rhs.captureDate) {
+            case let (a?, b?): return a < b
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return lhs.filename.localizedStandardCompare(rhs.filename) == .orderedAscending
+            }
+        }
+
+        let themeHex = entries.first?.dominantHex ?? "#2563EB"
+        let gpsStops = entries.enumerated().compactMap { idx, e -> (idx: Int, lat: Double, lon: Double, label: String)? in
+            guard let lat = e.latitude, let lon = e.longitude else { return nil }
+            return (idx, lat, lon, e.sceneTag ?? "#\(idx + 1)")
+        }
+
+        var journalTitle = String(localized: "Photo Journal")
+        var journalIntro = String(localized: "Captured across \(entries.count) moments with on-device Vision and EXIF metadata.")
+        var captions: [String] = entries.map { e in
+            if let scene = e.sceneTag, let dateStr = e.dateDisplay { return "\(scene) · \(dateStr)" }
+            if let scene = e.sceneTag { return scene }
+            return e.dateDisplay ?? safeStem(from: e.filename, fallback: "Moment")
+        }
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let summaryLines = entries.enumerated().map { i, e in
+                let gpsStr = (e.latitude != nil && e.longitude != nil)
+                    ? String(format: "GPS(%.3f, %.3f)", e.latitude!, e.longitude!)
+                    : "no GPS"
+                return "#\(i + 1): scene=\(e.sceneTag ?? "photo"), date=\(e.dateDisplay ?? "unknown"), camera=\(e.cameraLabel ?? "camera"), \(gpsStr)"
+            }.joined(separator: "\n")
+            let prompt = """
+            Write strictly in \(appLang). Create a warm, editorial travel photo journal for these \(entries.count) photos:
+            \(summaryLines)
+            """
+            if let resp = try? await LanguageModelSession(
+                instructions: "You are a warm editorial photojournalist writing concise photo journal titles and captions in \(appLang)."
+            ).respond(to: prompt, generating: GenerableTravelPhotoJournal.self) {
+                let c = resp.content
+                if !c.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { journalTitle = c.title }
+                if !c.intro.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { journalIntro = c.intro }
+                if !c.captions.isEmpty {
+                    for i in 0..<min(c.captions.count, captions.count) {
+                        let cap = c.captions[i].trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !cap.isEmpty { captions[i] = cap }
+                    }
+                }
+            }
+        }
+        #endif
+        onSubProgress?(0.84)
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+
+        var mapSVGBlock = ""
+        if gpsStops.count >= 2 {
+            let lats = gpsStops.map(\.lat)
+            let lons = gpsStops.map(\.lon)
+            let minLat = lats.min() ?? 0, maxLat = lats.max() ?? 0
+            let minLon = lons.min() ?? 0, maxLon = lons.max() ?? 0
+            let latSpan = max(maxLat - minLat, 0.002)
+            let lonSpan = max(maxLon - minLon, 0.002)
+            let coords: [(x: Double, y: Double, stop: (idx: Int, lat: Double, lon: Double, label: String))] = gpsStops.map { stop in
+                let x = 44.0 + ((stop.lon - minLon) / lonSpan) * 512.0
+                let y = 166.0 - ((stop.lat - minLat) / latSpan) * 124.0
+                return (x, y, stop)
+            }
+            let polylinePoints = coords.map { String(format: "%.1f,%.1f", $0.x, $0.y) }.joined(separator: " ")
+            let pinsSVG = coords.enumerated().map { order, pt in
+                """
+                <g class="pin" onclick="document.getElementById('photo-\(pt.stop.idx)').scrollIntoView({behavior:'smooth',block:'center'})">
+                  <circle cx="\(String(format: "%.1f", pt.x))" cy="\(String(format: "%.1f", pt.y))" r="11" fill="var(--accent)" fill-opacity="0.22"/>
+                  <circle cx="\(String(format: "%.1f", pt.x))" cy="\(String(format: "%.1f", pt.y))" r="6.5" fill="var(--accent)" stroke="#fff" stroke-width="2"/>
+                  <text x="\(String(format: "%.1f", pt.x))" y="\(String(format: "%.1f", pt.y - 12))" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">#\(order + 1)</text>
+                </g>
+                """
+            }.joined(separator: "\n")
+            mapSVGBlock = """
+            <section class="glass map-card">
+              <div class="section-kicker">GPS Route · \(gpsStops.count) Stops</div>
+              <svg viewBox="0 0 600 200" class="route-svg" role="img" aria-label="GPS Route Map">
+                <defs>
+                  <linearGradient id="routeGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="var(--accent)"/>
+                    <stop offset="100%" stop-color="#a855f7"/>
+                  </linearGradient>
+                </defs>
+                <polyline points="\(polylinePoints)" fill="none" stroke="url(#routeGrad)" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round"/>
+                \(pinsSVG)
+              </svg>
+            </section>
+            """
+        }
+
+        let cardsHTML = entries.enumerated().map { idx, e in
+            let metaBits = [e.dateDisplay, e.cameraLabel, e.sceneTag].compactMap { $0 }.map { "<span class=\"chip\">\(esc($0))</span>" }.joined()
+            let gpsBit: String = (e.latitude != nil && e.longitude != nil)
+                ? "<span class=\"chip\">\(String(format: "%.4f, %.4f", e.latitude!, e.longitude!))</span>"
+                : ""
+            let escapedJS = esc(captions[idx]).replacingOccurrences(of: "'", with: "\\'")
+            return """
+            <article class="glass photo-card" id="photo-\(idx)">
+              <div class="photo-wrap" onclick="openLightbox('\(e.dataURI)', '\(escapedJS)')">
+                <img src="\(e.dataURI)" alt="\(esc(captions[idx]))" loading="lazy"/>
+                <span class="index-pill">#\(idx + 1)</span>
+              </div>
+              <div class="photo-body">
+                <p class="caption">\(esc(captions[idx]))</p>
+                <div class="chips">\(metaBits)\(gpsBit)</div>
+              </div>
+            </article>
+            """
+        }.joined(separator: "\n")
+
+        let html = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <meta name="theme-color" content="\(themeHex)"/>
+        <title>\(esc(journalTitle))</title>
+        <style>
+          :root { --accent: \(themeHex); --bg: #0b0e14; --fg: #f4f6fb; --muted: #a1a8b8; --glass: rgba(255,255,255,.07); --border: rgba(255,255,255,.15); }
+          @media (prefers-color-scheme: light) { :root { --bg: #f4f6fb; --fg: #111827; --muted: #525c70; --glass: rgba(255,255,255,.72); --border: rgba(17,24,39,.10); } }
+          * { box-sizing: border-box; }
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 44%), var(--bg); color: var(--fg); padding: 24px 18px 56px; }
+          .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+          .glass { background: var(--glass); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--border); border-radius: 22px; }
+          .hero { padding: 26px; }
+          .kicker, .section-kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+          h1 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.02em; }
+          .intro { margin: 0; color: var(--muted); line-height: 1.55; font-size: 15px; }
+          .map-card { padding: 18px 20px; }
+          .route-svg { width: 100%; height: auto; display: block; }
+          .pin { cursor: pointer; }
+          .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+          .photo-card { overflow: hidden; transition: transform .22s ease; }
+          .photo-card:hover { transform: translateY(-2px); }
+          .photo-wrap { position: relative; aspect-ratio: 4 / 3; overflow: hidden; cursor: zoom-in; background: rgba(0,0,0,.15); }
+          .photo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+          .index-pill { position: absolute; top: 10px; left: 10px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.52); color: #fff; backdrop-filter: blur(10px); }
+          .photo-body { padding: 14px 16px 16px; }
+          .caption { margin: 0 0 10px; font-size: 14px; font-weight: 500; line-height: 1.45; }
+          .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+          .chip { font-size: 11px; color: var(--muted); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); }
+          .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.84); backdrop-filter: blur(16px); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 24px; z-index: 99; }
+          .lightbox.open { display: flex; }
+          .lightbox img { max-width: 92vw; max-height: 78vh; border-radius: 16px; }
+          .lightbox p { color: #fff; margin: 0; font-size: 14px; text-align: center; max-width: 640px; }
+        </style>
+        </head>
+        <body>
+          <main class="wrap">
+            <header class="glass hero">
+              <div class="kicker">Studio Geo-Journal · \(entries.count) Photos</div>
+              <h1>\(esc(journalTitle))</h1>
+              <p class="intro">\(esc(journalIntro))</p>
+            </header>
+            \(mapSVGBlock)
+            <section class="grid">\(cardsHTML)</section>
+          </main>
+          <div id="lb" class="lightbox" onclick="this.classList.remove('open')"><img id="lbImg"/><p id="lbCap"></p></div>
+          <script>function openLightbox(src,cap){document.getElementById('lbImg').src=src;document.getElementById('lbCap').textContent=cap;document.getElementById('lb').classList.add('open');}</script>
+        </body>
+        </html>
+        """
+
+        let dir = try studioOutputDirectory()
+        let stem = safeStem(from: targets[0].filename, fallback: "TravelJournal")
+        let destURL = dir.appending(path: "\(stem)_journal_\(UUID().uuidString.prefix(5)).html", directoryHint: .notDirectory)
+        try Data(html.utf8).write(to: destURL, options: .atomic)
+        onSubProgress?(1.0)
+
+        return (
+            makeOutputFile(url: destURL, filename: "\(stem)_journal.html"),
+            journalTitle,
+            entries.count,
+            gpsStops.count
+        )
+    }
+
+    // MARK: - 169. Vision + CoreGraphics + WCAG + FoundationModels Brand Color System (.html)
+
+    /// Extracts a 5-swatch perceptual color palette from an image, computes WCAG 2.1 contrast ratios
+    /// and SwiftUI/CSS design tokens, and builds a self-contained Liquid Glass style guide webpage.
+    static func generateBrandColorSystemHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, paletteName: String, hexCodes: [String]) {
+        guard let first = files.first else { throw StudioModernAppleEngineError.emptyDocument }
+        let mat = try materialize(first, fallbackExtension: "png")
+        defer { if mat.ownsTemp { try? FileManager.default.removeItem(at: mat.url) } }
+
+        onSubProgress?(0.15)
+        let extracted: (palette: [(hex: String, r: Int, g: Int, b: Int)], thumbDataURI: String?) = SecurityScopedResourceAccess.withAccess(to: mat.url) {
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            guard let cgImage = loadOrientedCGImage(from: mat.url, context: ciContext) else {
+                return ([], nil)
+            }
+            let swatches = extractDominantHexPalette(from: cgImage, limit: 5)
+            var uri: String?
+            if let src = CGImageSourceCreateWithURL(mat.url as CFURL, nil),
+               let thumb = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 480,
+                kCGImageSourceCreateThumbnailWithTransform: true
+               ] as CFDictionary) {
+                let jpeg = NSMutableData()
+                if let dest = CGImageDestinationCreateWithData(jpeg as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, thumb, [kCGImageDestinationLossyCompressionQuality: 0.80] as CFDictionary)
+                    CGImageDestinationFinalize(dest)
+                }
+                if jpeg.length > 0 {
+                    uri = "data:image/jpeg;base64," + (jpeg as Data).base64EncodedString()
+                }
+            }
+            return (swatches, uri)
+        }
+        guard !extracted.palette.isEmpty else { throw StudioModernAppleEngineError.emptyDocument }
+        onSubProgress?(0.45)
+
+        let swatches = extracted.palette
+        let primaryHex = swatches[0].hex
+        let secondaryHex = swatches.count > 1 ? swatches[1].hex : primaryHex
+
+        func relLuminance(r: Int, g: Int, b: Int) -> Double {
+            func chan(_ c: Int) -> Double {
+                let v = Double(c) / 255.0
+                return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * chan(r) + 0.7152 * chan(g) + 0.0722 * chan(b)
+        }
+        func contrastRatio(_ l1: Double, _ l2: Double) -> Double {
+            let hi = max(l1, l2), lo = min(l1, l2)
+            return (hi + 0.05) / (lo + 0.05)
+        }
+
+        var paletteName = String(localized: "Extracted Brand Palette")
+        var moodSummary = String(localized: "Balanced 5-color system with WCAG contrast checks and ready-to-copy SwiftUI & CSS tokens.")
+        var typographyPairing = "SF Pro Display Bold + SF Pro Text Regular"
+        var roles = ["Primary", "Secondary", "Surface", "Highlight", "Anchor"]
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let hexList = swatches.map(\.hex).joined(separator: ", ")
+            let prompt = """
+            Write strictly in \(appLang). Design a concise brand color system guide for these 5 HEX colors extracted from an image: \(hexList).
+            """
+            if let resp = try? await LanguageModelSession(
+                instructions: "You are a senior Apple-platform brand designer writing concise style guides in \(appLang)."
+            ).respond(to: prompt, generating: GenerableBrandColorSystem.self) {
+                let c = resp.content
+                if !c.paletteName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { paletteName = c.paletteName }
+                if !c.moodSummary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { moodSummary = c.moodSummary }
+                if !c.typographyPairing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { typographyPairing = c.typographyPairing }
+                if !c.swatchRoles.isEmpty {
+                    for i in 0..<min(c.swatchRoles.count, roles.count) {
+                        let r = c.swatchRoles[i].trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !r.isEmpty { roles[i] = r }
+                    }
+                }
+            }
+        }
+        #endif
+        onSubProgress?(0.82)
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+
+        let swatchCardsHTML = swatches.enumerated().map { idx, sw in
+            let lum = relLuminance(r: sw.r, g: sw.g, b: sw.b)
+            let onWhite = contrastRatio(lum, 1.0)
+            let onDark = contrastRatio(lum, 0.015)
+            let textOnSwatch = onWhite >= onDark ? "#FFFFFF" : "#111827"
+            let wcagBadge = max(onWhite, onDark) >= 7.0 ? "AAA" : (max(onWhite, onDark) >= 4.5 ? "AA" : "Large")
+            let swiftToken = String(format: "Color(red: %.3f, green: %.3f, blue: %.3f)", Double(sw.r)/255.0, Double(sw.g)/255.0, Double(sw.b)/255.0)
+            let cssToken = "--brand-\(idx + 1): \(sw.hex);"
+            let roleLabel = idx < roles.count ? roles[idx] : "Swatch \(idx + 1)"
+            return """
+            <div class="glass swatch-card">
+              <div class="swatch-color" style="background:\(sw.hex);color:\(textOnSwatch)" onclick="copyTok('\(sw.hex)', this)">
+                <span class="role">\(esc(roleLabel))</span>
+                <span class="hex">\(sw.hex)</span>
+              </div>
+              <div class="swatch-meta">
+                <div class="meta-row"><span>RGB(\(sw.r), \(sw.g), \(sw.b))</span><span class="wcag">WCAG \(wcagBadge) · \(String(format: "%.1f:1", max(onWhite, onDark)))</span></div>
+                <div class="token-btns">
+                  <button onclick="copyTok('\(sw.hex)', this)">HEX</button>
+                  <button onclick="copyTok('\(swiftToken)', this)">SwiftUI</button>
+                  <button onclick="copyTok('\(cssToken)', this)">CSS</button>
+                </div>
+              </div>
+            </div>
+            """
+        }.joined(separator: "\n")
+
+        let thumbBlock = extracted.thumbDataURI.map { "<img class=\"source-thumb\" src=\"\($0)\" alt=\"Source\"/>" } ?? ""
+        let html = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <meta name="theme-color" content="\(primaryHex)"/>
+        <title>\(esc(paletteName))</title>
+        <style>
+          :root { --accent: \(primaryHex); --secondary: \(secondaryHex); --bg: #0c0f15; --fg: #f3f5fa; --muted: #9ca4b5; --glass: rgba(255,255,255,.07); --border: rgba(255,255,255,.14); }
+          @media (prefers-color-scheme: light) { :root { --bg: #f5f7fb; --fg: #111827; --muted: #525c70; --glass: rgba(255,255,255,.78); --border: rgba(17,24,39,.10); } }
+          * { box-sizing: border-box; }
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; background: radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 45%), radial-gradient(circle at 85% 90%, color-mix(in srgb, var(--secondary) 18%, transparent), transparent 45%), var(--bg); color: var(--fg); padding: 24px 18px 48px; }
+          .wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+          .glass { background: var(--glass); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--border); border-radius: 22px; }
+          .hero { padding: 22px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+          .source-thumb { width: 92px; height: 92px; object-fit: cover; border-radius: 16px; border: 1px solid var(--border); }
+          .kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+          h1 { margin: 0 0 6px; font-size: clamp(22px, 3.6vw, 30px); letter-spacing: -.02em; }
+          .mood { margin: 0 0 8px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+          .typo { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
+          .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+          .swatch-card { overflow: hidden; }
+          .swatch-color { height: 108px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+          .role { font-size: 12px; font-weight: 600; opacity: .88; }
+          .hex { font-size: 18px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, monospace; }
+          .swatch-meta { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+          .meta-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+          .wcag { font-weight: 700; color: var(--fg); }
+          .token-btns { display: flex; gap: 6px; }
+          .token-btns button { flex: 1; border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: 999px; padding: 5px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
+          .token-btns button:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+          .preview-bar { padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+          .btn-primary { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 700; font-size: 13px; }
+          .btn-secondary { background: color-mix(in srgb, var(--secondary) 22%, transparent); color: var(--fg); border: 1px solid var(--border); border-radius: 999px; padding: 10px 18px; font-weight: 600; font-size: 13px; }
+        </style>
+        </head>
+        <body>
+          <main class="wrap">
+            <header class="glass hero">
+              \(thumbBlock)
+              <div style="flex:1;min-width:220px">
+                <div class="kicker">Studio Color System · 5 Design Tokens</div>
+                <h1>\(esc(paletteName))</h1>
+                <p class="mood">\(esc(moodSummary))</p>
+                <span class="typo">Aa · \(esc(typographyPairing))</span>
+              </div>
+            </header>
+            <section class="grid">\(swatchCardsHTML)</section>
+            <section class="glass preview-bar">
+              <div><strong>Live UI Preview</strong><div style="font-size:12px;color:var(--muted)">Click any swatch or token button to copy instantly.</div></div>
+              <div style="display:flex;gap:8px"><button class="btn-primary">Primary Action</button><button class="btn-secondary">Secondary</button></div>
+            </section>
+          </main>
+          <script>function copyTok(t,el){navigator.clipboard&&navigator.clipboard.writeText(t);const old=el.textContent;el.textContent='Copied';setTimeout(()=>el.textContent=old,950);}</script>
+        </body>
+        </html>
+        """
+
+        let dir = try studioOutputDirectory()
+        let stem = safeStem(from: first.filename, fallback: "BrandPalette")
+        let destURL = dir.appending(path: "\(stem)_color_system_\(UUID().uuidString.prefix(5)).html", directoryHint: .notDirectory)
+        try Data(html.utf8).write(to: destURL, options: .atomic)
+        onSubProgress?(1.0)
+
+        return (
+            makeOutputFile(url: destURL, filename: "\(stem)_color_system.html"),
+            paletteName,
+            swatches.map(\.hex)
+        )
+    }
+
+    // MARK: - 170. Speech + AVFoundation + FoundationModels Interactive Podcast Show Notes (.html)
+
+    /// Transcribes spoken audio or video on-device and generates a searchable, chaptered Liquid Glass
+    /// interactive Podcast / Lecture Show Notes webpage with copyable quotes and takeaways.
+    static func generateInteractivePodcastShowNotesHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, chapterCount: Int) {
+        guard let first = files.first else { throw StudioModernAppleEngineError.emptyDocument }
+        onSubProgress?(0.10)
+
+        var transcript = ""
+        let srtIntent = GenerateVideoSubtitlesIntent()
+        srtIntent.inputFile = first
+        if let srtRes = try? await srtIntent.perform(),
+           let srtFile = srtRes.value,
+           let rawSRT = try? StudioAdvancedEngines.readTextFile(srtFile) {
+            let cues = parseSubtitleCues(from: rawSRT)
+            transcript = cues.map(\.text).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard !transcript.isEmpty else { throw StudioModernAppleEngineError.emptyDocument }
+        onSubProgress?(0.55)
+
+        var episodeTitle = safeStem(from: first.filename, fallback: "Episode Show Notes")
+        var summary = String(transcript.prefix(240))
+        var chapters: [String] = ["00:00 Overview"]
+        var quotes: [String] = []
+        var takeaways: [String] = []
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let prompt = """
+            Write strictly in \(appLang). Build polished podcast/lecture show notes from this transcript:
+            \(String(transcript.prefix(6500)))
+            """
+            if let resp = try? await LanguageModelSession(
+                instructions: "You are a podcast producer creating concise, engaging show notes with chapters, standout quotes, and key takeaways in \(appLang)."
+            ).respond(to: prompt, generating: GenerablePodcastShowNotes.self) {
+                let c = resp.content
+                if !c.episodeTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { episodeTitle = c.episodeTitle }
+                if !c.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { summary = c.summary }
+                if !c.chapters.isEmpty { chapters = c.chapters }
+                if !c.quotes.isEmpty { quotes = c.quotes }
+                if !c.takeaways.isEmpty { takeaways = c.takeaways }
+            }
+        }
+        #endif
+        onSubProgress?(0.85)
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+
+        let chapterPills = chapters.map { ch in
+            let parts = ch.split(separator: " ", maxSplits: 1)
+            let time = parts.first.map(String.init) ?? "00:00"
+            let label = parts.count > 1 ? String(parts[1]) : ch
+            return "<div class=\"chapter-row\"><span class=\"tc\">\(esc(time))</span><span>\(esc(label))</span></div>"
+        }.joined(separator: "\n")
+
+        let quotesBlock: String = quotes.isEmpty ? "" : """
+        <section class="glass card">
+          <div class="kicker">Standout Quotes</div>
+          <div class="quotes">\(quotes.map { "<blockquote onclick=\"copyQ(this)\">“\(esc($0))”</blockquote>" }.joined())</div>
+        </section>
+        """
+
+        let takeawaysBlock: String = takeaways.isEmpty ? "" : """
+        <section class="glass card">
+          <div class="kicker">Key Takeaways</div>
+          <ul class="takeaways">\(takeaways.map { "<li>\(esc($0))</li>" }.joined())</ul>
+        </section>
+        """
+
+        let paragraphs = transcript
+            .components(separatedBy: CharacterSet.newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let transcriptLines = (paragraphs.isEmpty ? [transcript] : paragraphs)
+            .map { "<p class=\"t-line\">\(esc($0))</p>" }
+            .joined(separator: "\n")
+
+        let html = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <meta name="theme-color" content="#E54585"/>
+        <title>\(esc(episodeTitle))</title>
+        <style>
+          :root { --accent: #E54585; --secondary: #8B5CF6; --bg: #0c0d14; --fg: #f4f5fa; --muted: #9da4b8; --glass: rgba(255,255,255,.07); --border: rgba(255,255,255,.14); }
+          @media (prefers-color-scheme: light) { :root { --bg: #f6f6fb; --fg: #111827; --muted: #525c70; --glass: rgba(255,255,255,.80); --border: rgba(17,24,39,.10); } }
+          * { box-sizing: border-box; }
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; background: radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 44%), radial-gradient(circle at 88% 84%, color-mix(in srgb, var(--secondary) 18%, transparent), transparent 44%), var(--bg); color: var(--fg); padding: 24px 18px 56px; }
+          .wrap { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+          .glass { background: var(--glass); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--border); border-radius: 22px; }
+          .card { padding: 22px; }
+          .kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+          h1 { margin: 0 0 10px; font-size: clamp(22px, 3.8vw, 32px); letter-spacing: -.02em; }
+          .summary { margin: 0; color: var(--muted); line-height: 1.6; font-size: 15px; }
+          .chapter-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 6px; font-size: 14px; }
+          .tc { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; font-weight: 700; color: var(--accent); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+          .quotes { display: flex; flex-direction: column; gap: 10px; }
+          blockquote { margin: 0; padding: 14px 16px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 12px; font-size: 15px; line-height: 1.5; cursor: pointer; }
+          .takeaways { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
+          .search { width: 100%; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--fg); font-size: 13px; margin-bottom: 12px; }
+          .t-line { margin: 0 0 10px; font-size: 14px; line-height: 1.65; color: var(--muted); }
+          .t-line.hidden { display: none; }
+        </style>
+        </head>
+        <body>
+          <main class="wrap">
+            <header class="glass card">
+              <div class="kicker">Studio Show Notes · \(chapters.count) Chapters</div>
+              <h1>\(esc(episodeTitle))</h1>
+              <p class="summary">\(esc(summary))</p>
+            </header>
+            <section class="glass card">
+              <div class="kicker">Chapters</div>
+              \(chapterPills)
+            </section>
+            \(quotesBlock)
+            \(takeawaysBlock)
+            <section class="glass card">
+              <div class="kicker">Searchable Transcript</div>
+              <input class="search" type="search" placeholder="Search transcript…" oninput="filterT(this.value)"/>
+              <div id="tBox">\(transcriptLines)</div>
+            </section>
+          </main>
+          <script>
+            function filterT(q){const l=q.trim().toLowerCase();document.querySelectorAll('.t-line').forEach(el=>{el.classList.toggle('hidden',l&&!el.textContent.toLowerCase().includes(l));});}
+            function copyQ(el){navigator.clipboard&&navigator.clipboard.writeText(el.textContent);}
+          </script>
+        </body>
+        </html>
+        """
+
+        let dir = try studioOutputDirectory()
+        let stem = safeStem(from: first.filename, fallback: "ShowNotes")
+        let destURL = dir.appending(path: "\(stem)_shownotes_\(UUID().uuidString.prefix(5)).html", directoryHint: .notDirectory)
+        try Data(html.utf8).write(to: destURL, options: .atomic)
+        onSubProgress?(1.0)
+
+        return (
+            makeOutputFile(url: destURL, filename: "\(stem)_shownotes.html"),
+            episodeTitle,
+            chapters.count
+        )
+    }
+
+    /// Quantized 32x32 perceptual palette sampler returning distinct RGB/HEX swatches.
+    private static func extractDominantHexPalette(from cgImage: CGImage, limit: Int) -> [(hex: String, r: Int, g: Int, b: Int)] {
+        let side = 32
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return [] }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+
+        var buckets: [Int: (count: Int, rSum: Int, gSum: Int, bSum: Int)] = [:]
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            guard pixels[i + 3] >= 180 else { continue }
+            let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+            let key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5)
+            var e = buckets[key] ?? (0, 0, 0, 0)
+            e.count += 1; e.rSum += r; e.gSum += g; e.bSum += b
+            buckets[key] = e
+        }
+        let sorted = buckets.values.sorted { $0.count > $1.count }
+        var picked: [(hex: String, r: Int, g: Int, b: Int)] = []
+        for e in sorted {
+            guard e.count > 0 else { continue }
+            let r = e.rSum / e.count, g = e.gSum / e.count, b = e.bSum / e.count
+            let tooClose = picked.contains { p in
+                let dr = p.r - r, dg = p.g - g, db = p.b - b
+                return (dr * dr + dg * dg + db * db) < 1_900
+            }
+            if tooClose { continue }
+            picked.append((String(format: "#%02X%02X%02X", r, g, b), r, g, b))
+            if picked.count >= limit { break }
+        }
+        return picked
     }
 
     // MARK: - Lightweight Local File Helpers

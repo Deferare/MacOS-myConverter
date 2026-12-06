@@ -1819,6 +1819,12 @@ struct StudioWorkspaceView: View {
                                         withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
                                             model.useOutputAsInput([file.url])
                                         }
+                                    },
+                                    onActiveAccentChanged: { primary, secondary in
+                                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.42)) {
+                                            chameleonResultAccent = primary
+                                            chameleonResultSecondary = secondary
+                                        }
                                     }
                                 )
                                 .transition(.opacity)
@@ -3297,6 +3303,8 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
     var contactWebsite: String?
     var snippet: String?
     var fullTextPreview: String?
+    var themeColorHex: String?
+    var secondaryThemeColorHex: String?
     var lineCount: Int?
     var wordCount: Int?
     var badgeDetail: String?
@@ -3343,9 +3351,11 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
             )
         }
 
-        let text = StudioAdvancedEngines.decodeTextData(Data(data.prefix(16_384)))
-        guard !text.isEmpty else { return StudioStructuredFilePreview() }
-        let trimmedFullText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let headSliceLimit = (ext == "html" || ext == "htm") ? 2_500_000 : 16_384
+        let fullDecoded = StudioAdvancedEngines.decodeTextData(Data(data.prefix(headSliceLimit)))
+        guard !fullDecoded.isEmpty else { return StudioStructuredFilePreview() }
+        let text = (ext == "html" || ext == "htm") ? String(fullDecoded.prefix(16_384)) : fullDecoded
+        let trimmedFullText = fullDecoded.trimmingCharacters(in: .whitespacesAndNewlines)
 
         switch ext {
         case "html", "htm":
@@ -3355,6 +3365,22 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
                 let rawTitle = String(text[openRange.upperBound..<closeRange.lowerBound])
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if !rawTitle.isEmpty { pageTitle = rawTitle }
+            }
+            var themeHex: String?
+            if let rx = try? NSRegularExpression(pattern: #"<meta[^>]*name=[\"']theme-color[\"'][^>]*content=[\"'](#[0-9A-Fa-f]{6})[\"']"#, options: .caseInsensitive),
+               let m = rx.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)),
+               let r = Range(m.range(at: 1), in: text) {
+                themeHex = String(text[r])
+            } else if let rx = try? NSRegularExpression(pattern: #"--accent\s*:\s*(#[0-9A-Fa-f]{6})"#, options: .caseInsensitive),
+                      let m = rx.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)),
+                      let r = Range(m.range(at: 1), in: text) {
+                themeHex = String(text[r])
+            }
+            var secondaryHex: String?
+            if let rx = try? NSRegularExpression(pattern: #"--secondary\s*:\s*(#[0-9A-Fa-f]{6})"#, options: .caseInsensitive),
+               let m = rx.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)),
+               let r = Range(m.range(at: 1), in: text) {
+                secondaryHex = String(text[r])
             }
             // Extract visible plain text snippet by stripping tags for a clean browser card preview
             let stripped = text
@@ -3367,7 +3393,9 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
                 title: pageTitle,
                 subtitle: String(localized: "HTML Document"),
                 detail: descSnippet,
-                fullTextPreview: trimmedFullText
+                fullTextPreview: trimmedFullText,
+                themeColorHex: themeHex,
+                secondaryThemeColorHex: secondaryHex
             )
 
         case "ics":
@@ -3957,9 +3985,14 @@ private struct StudioSingleOutputHeroCard: View {
                     videoFilmstrip = strip
                 }
             case .calendar, .contact, .textData, .webpage, .archive:
-                structuredPreview = await Task.detached(priority: .utility) {
+                let parsed = await Task.detached(priority: .utility) {
                     StudioStructuredFilePreview.parse(url: targetURL)
                 }.value
+                structuredPreview = parsed
+                if cat == .webpage, let hex = parsed.themeColorHex, let primaryColor = Self.colorFromHex(hex) {
+                    let secondaryColor = parsed.secondaryThemeColorHex.flatMap { Self.colorFromHex($0) }
+                    onChameleonAccentChanged?(primaryColor, secondaryColor)
+                }
             default:
                 break
             }
@@ -4144,6 +4177,15 @@ private struct StudioSingleOutputHeroCard: View {
             size: targetSize,
             scale: scale
         )
+    }
+
+    private nonisolated static func colorFromHex(_ hex: String) -> Color? {
+        let clean = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        guard clean.count == 6, let value = UInt64(clean, radix: 16) else { return nil }
+        let r = Double((value >> 16) & 0xFF) / 255.0
+        let g = Double((value >> 8) & 0xFF) / 255.0
+        let b = Double(value & 0xFF) / 255.0
+        return Color(red: r, green: g, blue: b)
     }
 
     /// Ultra-fast 24x24 color-quantized palette sampler for interactive Liquid Glass color dots.
@@ -5363,6 +5405,20 @@ private struct StudioSingleOutputHeroCard: View {
                 .glassEffect(.regular, in: Capsule())
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
+            if totalPages >= 3 {
+                GeometryReader { barGeo in
+                    let fraction = CGFloat(pdfPageIndex + 1) / CGFloat(max(totalPages, 1))
+                    ZStack(alignment: .leading) {
+                        Capsule(style: .continuous)
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
+                        Capsule(style: .continuous)
+                            .fill(category.accentColor.opacity(0.85))
+                            .frame(width: max(18, barGeo.size.width * fraction))
+                    }
+                }
+                .frame(height: 3)
+                .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82), value: pdfPageIndex)
+            }
         }
         .padding(14)
         .background {
@@ -5372,6 +5428,9 @@ private struct StudioSingleOutputHeroCard: View {
                 accentTint: category.accentColor
             )
         }
+        #if os(iOS)
+        .sensoryFeedback(.selection, trigger: pdfPageIndex)
+        #endif
         #if os(macOS)
         .onHover { hovering in
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {

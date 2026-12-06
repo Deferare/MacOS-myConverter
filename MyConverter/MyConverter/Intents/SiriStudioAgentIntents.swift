@@ -5253,6 +5253,166 @@ extension CreateInteractiveDataDashboardIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreateInteractiveDataDashboardIntent: LongRunningIntent {}
 
+// MARK: - Create Travel Photo Geo-Journal Webpage Intent (ImageIO EXIF/GPS + Vision + FoundationModels)
+
+struct CreateTravelPhotoJournalIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Travel Photo Journal"
+    static let description = IntentDescription(
+        "Reads EXIF dates, camera metadata, GPS coordinates, and Vision scene tags from photos to build a self-contained offline Liquid Glass travel journal webpage with an interactive SVG route map.",
+        categoryName: "Studio AI",
+        searchKeywords: ["travel journal", "photo map", "gps journal", "여행 저널", "여행 지도", "포토 저널"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "One or more travel or outing photos to turn into an interactive geo-journal webpage.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create travel photo journal from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("one or more photos")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Mapping GPS & EXIF moments into an interactive travel photo journal…")
+
+        let res = try await StudioModernAppleEngines.generateTravelPhotoJournalHTML(inputFiles)
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Built travel photo journal '\(res.title)' (\(res.photoCount) photos · \(res.gpsStopCount) GPS stops).")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Travel Photo Journal"),
+                detail: detail,
+                badges: ["Vision", "EXIF/GPS", "HTML"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateTravelPhotoJournalIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateTravelPhotoJournalIntent: LongRunningIntent {}
+
+// MARK: - Create Brand Color System Style Guide Intent (Vision + WCAG + FoundationModels)
+
+struct CreateBrandColorSystemIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Brand Color System"
+    static let description = IntentDescription(
+        "Extracts a 5-color perceptual palette from an image with WCAG 2.1 contrast ratios and one-click HEX, SwiftUI, and CSS design tokens in an interactive Liquid Glass style guide webpage.",
+        categoryName: "Studio AI",
+        searchKeywords: ["brand color system", "color palette", "style guide", "wcag", "브랜드 컬러", "컬러 시스템", "스타일 가이드"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Reference Image",
+        description: "Photo, logo, or design screenshot to extract a brand color system from.",
+        supportedContentTypes: [.image]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create brand color system from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Extracting WCAG brand color system & design tokens…")
+
+        let res = try await StudioModernAppleEngines.generateBrandColorSystemHTML([inputFile])
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Built brand color system '\(res.paletteName)' (\(res.hexCodes.joined(separator: " · "))).")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Brand Color System"),
+                detail: detail,
+                badges: ["WCAG", "SwiftUI/CSS", "HTML"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateBrandColorSystemIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateBrandColorSystemIntent: LongRunningIntent {}
+
+// MARK: - Create Interactive Podcast Show Notes Intent (Speech + FoundationModels)
+
+struct CreatePodcastShowNotesIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Podcast Show Notes"
+    static let description = IntentDescription(
+        "Transcribes audio or video on-device and builds an interactive Liquid Glass show notes webpage with timestamped chapters, standout quotes, key takeaways, and live transcript search.",
+        categoryName: "Studio AI",
+        searchKeywords: ["podcast show notes", "show notes", "transcript webpage", "팟캐스트 쇼노트", "쇼노트", "방송 노트"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio or Video",
+        description: "Audio or video recording to turn into interactive podcast show notes.",
+        supportedContentTypes: [.audio, .movie, .audiovisualContent]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create podcast show notes from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Building interactive podcast show notes & searchable transcript…")
+
+        let res = try await StudioModernAppleEngines.generateInteractivePodcastShowNotesHTML([inputFile])
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Built interactive show notes '\(res.title)' (\(res.chapterCount) chapters).")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Podcast Show Notes"),
+                detail: detail,
+                badges: ["Speech", "Apple Intelligence", "\(res.chapterCount) chapters"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreatePodcastShowNotesIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreatePodcastShowNotesIntent: LongRunningIntent {}
+
+
 
 
 

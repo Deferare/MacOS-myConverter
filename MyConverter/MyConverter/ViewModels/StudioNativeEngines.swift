@@ -14886,6 +14886,10 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var hasTabularDataset: Bool = false
     var isLongFormDocument: Bool = false
     var hasReceiptOrExpenseBatch: Bool = false
+    var hasTravelGeoPhotoBatch: Bool = false
+    var hasDesignOrBrandImage: Bool = false
+    var hasMultiSpeakerOrInterviewAudio: Bool = false
+    var hasForeignLanguageDocument: Bool = false
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
@@ -14908,6 +14912,7 @@ nonisolated enum StudioAttachmentSignalProber {
         var anyVideoHasAudio = false
         var documentSampleForTagging: String? = nil
         var exifCaptureDates: [Date] = []
+        var gpsImageCount = 0
         var seenImageExts = Set<String>()
         var seenLandscapeImage = false
         var seenPortraitImage = false
@@ -15003,9 +15008,13 @@ nonisolated enum StudioAttachmentSignalProber {
                     if nameLower.contains("screenshot") || nameLower.contains("스크린샷") || nameLower.contains("화면") || nameLower.contains("capture") {
                         signals.hasScreenshotLikeImage = true
                     }
+                    if nameLower.contains("logo") || nameLower.contains("brand") || nameLower.contains("palette") || nameLower.contains("style") || nameLower.contains("ui") || nameLower.contains("design") || nameLower.contains("로고") || nameLower.contains("브랜드") || nameLower.contains("디자인") {
+                        signals.hasDesignOrBrandImage = true
+                    }
                     if props[kCGImagePropertyGPSDictionary] != nil {
                         signals.hasActualGPS = true
                         signals.hasImageWithGPSOrEXIF = true
+                        gpsImageCount += 1
                     }
                     if props[kCGImagePropertyExifDictionary] != nil {
                         signals.hasImageWithGPSOrEXIF = true
@@ -15017,6 +15026,7 @@ nonisolated enum StudioAttachmentSignalProber {
                     }
                     if ext == "png", (props[kCGImagePropertyHasAlpha] as? Bool) == true {
                         signals.hasTransparentPNG = true
+                        signals.hasDesignOrBrandImage = true
                     }
                     // Fast downsampled CGImage (<= 512px) for lightweight Vision pre-typing signals
                     guard visionProbedImageCount < 2 else { return nil }
@@ -15287,9 +15297,29 @@ nonisolated enum StudioAttachmentSignalProber {
         if signals.detectedFilenameIntent == "receipt" || topicSetForSignals.contains("receipt") || topicSetForSignals.contains("invoice") || topicSetForSignals.contains("finance") {
             signals.hasReceiptOrExpenseBatch = true
         }
+        if gpsImageCount >= 2 {
+            signals.hasTravelGeoPhotoBatch = true
+        } else if exifCaptureDates.count >= 2, let firstDate = exifCaptureDates.min(), let lastDate = exifCaptureDates.max(), lastDate.timeIntervalSince(firstDate) >= 1800 {
+            signals.hasTravelGeoPhotoBatch = true
+        }
+        if signals.maxAudioDurationSeconds >= 60 || signals.maxVideoDurationSeconds >= 90 || signals.detectedFilenameIntent == "meeting" {
+            signals.hasMultiSpeakerOrInterviewAudio = true
+        }
+        if let docLang = signals.detectedDocumentLanguage?.lowercased(), !docLang.isEmpty {
+            let appCode = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").lowercased()
+            let appPrefix = String(appCode.prefix(2))
+            let docPrefix = String(docLang.prefix(2))
+            if !appPrefix.isEmpty && !docPrefix.isEmpty && appPrefix != docPrefix {
+                signals.hasForeignLanguageDocument = true
+            }
+        }
         if signals.hasVersionedDocumentPair { detectedHints.append("versioned/revised document pair ideal for AI diff comparison") }
         if signals.isLowLightOrFlatPhoto { detectedHints.append("low-light or underexposed photo needing exposure & clarity boost") }
-        if signals.isLongPodcastOrLectureAudio { detectedHints.append("long spoken recording (2m+) ideal for chapters, study sheet, or audiogram quote video") }
+        if signals.isLongPodcastOrLectureAudio { detectedHints.append("long spoken recording (2m+) ideal for chapters, study sheet, show notes, or audiogram quote video") }
+        if signals.hasMultiSpeakerOrInterviewAudio { detectedHints.append("spoken recording/interview ideal for interactive podcast show notes webpage") }
+        if signals.hasTravelGeoPhotoBatch { detectedHints.append("multi-photo travel/EXIF batch ideal for interactive geo-journal map webpage") }
+        if signals.hasDesignOrBrandImage { detectedHints.append("brand/design asset ideal for interactive color system & WCAG style guide webpage") }
+        if signals.hasForeignLanguageDocument { detectedHints.append("foreign-language document differing from app language, prioritize adaptive translation") }
         if signals.hasTabularDataset { detectedHints.append("structured tabular dataset ideal for interactive HTML data dashboard or charts") }
         if signals.isLongFormDocument { detectedHints.append("long-form document ideal for executive briefing webpage or slide deck") }
         if signals.hasReceiptOrExpenseBatch { detectedHints.append("receipt/invoice financial document ideal for expense ledger CSV extraction") }
