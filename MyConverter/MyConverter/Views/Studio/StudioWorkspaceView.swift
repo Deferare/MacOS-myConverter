@@ -3064,10 +3064,13 @@ private final class StudioInlineAudioPlayerController: NSObject, AVAudioPlayerDe
 private struct StudioAudioWaveformScrubber: View {
     let bars: [CGFloat]
     let progress: Double
+    let duration: TimeInterval
     let accentColor: Color
     let onSeek: (Double) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var isScrubbing = false
+    @State private var scrubFraction: Double = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -3076,28 +3079,60 @@ private struct StudioAudioWaveformScrubber: View {
             let count = max(bars.count, 1)
             let spacing: CGFloat = 2.5
             let barWidth = max(2, (width - CGFloat(count - 1) * spacing) / CGFloat(count))
-            let clampedProgress = min(max(progress, 0), 1)
-            let activeCutoff = Int((clampedProgress * Double(count)).rounded(.down))
+            let displayProgress = isScrubbing ? scrubFraction : min(max(progress, 0), 1)
+            let activeCutoff = Int((displayProgress * Double(count)).rounded(.down))
 
-            HStack(alignment: .center, spacing: spacing) {
-                ForEach(Array(bars.enumerated()), id: \.offset) { idx, amplitude in
-                    let isPlayed = idx <= activeCutoff && clampedProgress > 0
-                    Capsule(style: .continuous)
-                        .fill(
-                            isPlayed
-                                ? accentColor
-                                : Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.14)
-                        )
-                        .frame(width: barWidth, height: max(4, height * amplitude))
+            ZStack(alignment: .topLeading) {
+                HStack(alignment: .center, spacing: spacing) {
+                    ForEach(Array(bars.enumerated()), id: \.offset) { idx, amplitude in
+                        let isPlayed = idx <= activeCutoff && displayProgress > 0
+                        let isHead = idx == activeCutoff && displayProgress > 0
+                        Capsule(style: .continuous)
+                            .fill(
+                                isHead
+                                    ? accentColor
+                                    : (isPlayed
+                                        ? accentColor.opacity(0.88)
+                                        : Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                            )
+                            .frame(
+                                width: isHead && isScrubbing ? barWidth + 1 : barWidth,
+                                height: max(4, height * amplitude * (isHead && isScrubbing ? 1.12 : 1.0))
+                            )
+                            .shadow(
+                                color: isHead ? accentColor.opacity(0.45) : .clear,
+                                radius: isHead ? 4 : 0
+                            )
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+
+                if isScrubbing && duration > 0 {
+                    let previewSeconds = scrubFraction * duration
+                    let clampedX = min(max(width * scrubFraction, 22), width - 22)
+                    Text(StudioInlineAudioPlayerController.formatClock(previewSeconds))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .glassEffect(.regular, in: Capsule())
+                        .position(x: clampedX, y: -10)
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         let fraction = min(max(value.location.x / width, 0), 1)
+                        scrubFraction = fraction
+                        if !isScrubbing { isScrubbing = true }
                         onSeek(fraction)
+                    }
+                    .onEnded { value in
+                        let fraction = min(max(value.location.x / width, 0), 1)
+                        onSeek(fraction)
+                        isScrubbing = false
                     }
             )
         }
@@ -3105,7 +3140,7 @@ private struct StudioAudioWaveformScrubber: View {
     }
 }
 
-/// Lightweight parsed preview metadata for structured output files (.ics, .vcf, text/code).
+/// Lightweight parsed preview metadata for structured output files (.ics, .vcf, .html, .zip, text/code).
 private nonisolated struct StudioStructuredFilePreview: Sendable {
     var title: String?
     var subtitle: String?
@@ -3113,13 +3148,17 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
     var monthTag: String?
     var dayTag: String?
     var initials: String?
+    var contactEmail: String?
+    var contactPhone: String?
     var snippet: String?
     var fullTextPreview: String?
     var lineCount: Int?
     var badgeDetail: String?
     var tableHeaders: [String] = []
     var tableRows: [[String]] = []
+    var subtitleCues: [(timecode: String, text: String)] = []
     var zipEntries: [(name: String, size: Int64)] = []
+    var zipExtensionSummary: [(ext: String, count: Int)] = []
 
     static func parse(url: URL) -> StudioStructuredFilePreview {
         let ext = url.pathExtension.lowercased()
@@ -3136,10 +3175,24 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
             let mappedEntries: [(name: String, size: Int64)] = entries.map {
                 (name: URL(filePath: $0.name).lastPathComponent, size: Int64(max(0, $0.uncompressedSize)))
             }
+            var extCounts: [String: Int] = [:]
+            for entry in mappedEntries {
+                let e = URL(filePath: entry.name).pathExtension.uppercased()
+                let label = e.isEmpty ? "FILE" : e
+                extCounts[label, default: 0] += 1
+            }
+            let summary = extCounts
+                .sorted { lhs, rhs in
+                    if lhs.value != rhs.value { return lhs.value > rhs.value }
+                    return lhs.key < rhs.key
+                }
+                .prefix(4)
+                .map { (ext: $0.key, count: $0.value) }
             return StudioStructuredFilePreview(
                 subtitle: countLabel,
                 detail: itemNames.joined(separator: ", ") + overflow,
-                zipEntries: mappedEntries
+                zipEntries: mappedEntries,
+                zipExtensionSummary: summary
             )
         }
 
@@ -3149,18 +3202,26 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
 
         switch ext {
         case "html", "htm":
+            var pageTitle: String?
             if let openRange = text.range(of: "<title>", options: .caseInsensitive),
                let closeRange = text.range(of: "</title>", options: .caseInsensitive, range: openRange.upperBound..<text.endIndex) {
                 let rawTitle = String(text[openRange.upperBound..<closeRange.lowerBound])
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                if !rawTitle.isEmpty {
-                    return StudioStructuredFilePreview(
-                        title: rawTitle,
-                        subtitle: String(localized: "Webpage")
-                    )
-                }
+                if !rawTitle.isEmpty { pageTitle = rawTitle }
             }
-            return StudioStructuredFilePreview(subtitle: String(localized: "Webpage"))
+            // Extract visible plain text snippet by stripping tags for a clean browser card preview
+            let stripped = text
+                .replacingOccurrences(of: #"<(script|style)[^>]*>[\s\S]*?</\1>"#, with: " ", options: [.regularExpression, .caseInsensitive])
+                .replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression)
+                .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let descSnippet = stripped.count > 160 ? String(stripped.prefix(160)) + "…" : (stripped.isEmpty ? nil : stripped)
+            return StudioStructuredFilePreview(
+                title: pageTitle,
+                subtitle: String(localized: "HTML Document"),
+                detail: descSnippet,
+                fullTextPreview: trimmedFullText
+            )
 
         case "ics":
             var summary: String?
@@ -3216,9 +3277,9 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
                 } else if line.hasPrefix("ORG:") {
                     org = String(line.dropFirst(4)).replacingOccurrences(of: ";", with: " ").trimmingCharacters(in: .whitespaces)
                 } else if line.uppercased().hasPrefix("EMAIL"), let colon = line.firstIndex(of: ":") {
-                    email = String(line[line.index(after: colon)...])
+                    email = String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
                 } else if line.uppercased().hasPrefix("TEL"), let colon = line.firstIndex(of: ":") {
-                    tel = String(line[line.index(after: colon)...])
+                    tel = String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
                 }
             }
             let initials: String? = fullName.map { name in
@@ -3233,15 +3294,17 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
                 title: fullName,
                 subtitle: org,
                 detail: contactDetail.isEmpty ? nil : contactDetail,
-                initials: initials
+                initials: initials,
+                contactEmail: email,
+                contactPhone: tel
             )
 
         case "csv", "tsv":
             let sep: Character = ext == "tsv" ? "\t" : ","
             let nonEmpty = text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-            let parsedRows: [[String]] = nonEmpty.prefix(5).map { line in
+            let parsedRows: [[String]] = nonEmpty.prefix(9).map { line in
                 line.split(separator: sep, omittingEmptySubsequences: false)
-                    .prefix(4)
+                    .prefix(6)
                     .map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: " \"")) }
             }
             let headers = parsedRows.first ?? []
@@ -3278,13 +3341,41 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
 
         case "srt", "vtt":
             let lines = text.components(separatedBy: .newlines)
-            let cueCount = lines.filter { $0.contains("-->") }.count
+            var cues: [(timecode: String, text: String)] = []
+            var totalCueCount = 0
+            var idx = 0
+            while idx < lines.count {
+                let line = lines[idx].trimmingCharacters(in: .whitespacesAndNewlines)
+                if line.contains("-->") {
+                    totalCueCount += 1
+                    let parts = line.components(separatedBy: "-->")
+                    let startRaw = (parts.first ?? "").trimmingCharacters(in: .whitespaces)
+                    let compactTime = startRaw
+                        .replacingOccurrences(of: ",", with: ".")
+                        .split(separator: ".").first.map(String.init) ?? startRaw
+                    var bodyLines: [String] = []
+                    var next = idx + 1
+                    while next < lines.count {
+                        let body = lines[next].trimmingCharacters(in: .whitespacesAndNewlines)
+                        if body.isEmpty || body.contains("-->") { break }
+                        bodyLines.append(body)
+                        next += 1
+                    }
+                    if cues.count < 6, !bodyLines.isEmpty {
+                        cues.append((timecode: compactTime, text: bodyLines.joined(separator: " ")))
+                    }
+                    idx = next
+                } else {
+                    idx += 1
+                }
+            }
             let previewLines = lines.prefix(6).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             return StudioStructuredFilePreview(
                 snippet: previewLines.isEmpty ? nil : previewLines,
                 fullTextPreview: trimmedFullText.isEmpty ? nil : trimmedFullText,
                 lineCount: lines.count,
-                badgeDetail: cueCount > 0 ? "\(cueCount) cues" : nil
+                badgeDetail: totalCueCount > 0 ? "\(totalCueCount) cues" : nil,
+                subtitleCues: cues
             )
 
         case "txt", "md", "markdown", "xml", "rtf":
@@ -3444,6 +3535,10 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var imageHasAlpha: Bool = false
     @State private var alphaBackdropMode: Int = 0 // 0: checkerboard, 1: light, 2: dark
     @State private var isImageZoomed = false
+    @State private var imagePanOffset: CGSize = .zero
+    @State private var imageDragStartOffset: CGSize = .zero
+    @State private var imageDominantSwatches: [(hex: String, color: Color)] = []
+    @State private var copiedSwatchHex: String?
     @State private var isComparingBeforeAfter = false
     @State private var compareSplitFraction: CGFloat = 0.5
     @State private var inlineVideoPlayer: AVPlayer?
@@ -3456,8 +3551,12 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var pdfPageIndex: Int = 0
     @State private var pdfRenderedPage: CGImage?
     @State private var pdfHasSelectableText = false
+    @State private var copiedPDFPageFeedback = false
     @State private var isTextFileExpanded = false
     @State private var prefersRenderedMarkdown = true
+    @State private var csvSortColumnIndex: Int?
+    @State private var csvSortAscending: Bool = true
+    @State private var copiedContactField: String?
     @State private var isZIPContentsExpanded = false
     @State private var structuredPreview = StudioStructuredFilePreview()
     @State private var isPreviewHovered = false
@@ -3496,11 +3595,19 @@ private struct StudioSingleOutputHeroCard: View {
             imageHasAlpha = false
             alphaBackdropMode = 0
             isImageZoomed = false
+            imagePanOffset = .zero
+            imageDragStartOffset = .zero
+            imageDominantSwatches = []
+            copiedSwatchHex = nil
             isInlineVideoLooping = false
             pdfPageIndex = 0
             pdfRenderedPage = nil
             pdfHasSelectableText = false
+            copiedPDFPageFeedback = false
             isTextFileExpanded = false
+            csvSortColumnIndex = nil
+            csvSortAscending = true
+            copiedContactField = nil
             isZIPContentsExpanded = false
             capturedFrameFeedback = false
 
@@ -3533,6 +3640,12 @@ private struct StudioSingleOutputHeroCard: View {
                 imageFrameCount = imgInfo.0
                 imageHasAlpha = imgInfo.1
                 await loadHeroThumbnail(targetSize: CGSize(width: 640, height: 400))
+                if let thumb = heroThumbnail {
+                    let swatches = await Task.detached(priority: .utility) {
+                        Self.extractCompactSwatches(from: thumb, limit: 4)
+                    }.value
+                    imageDominantSwatches = swatches.map { (hex: $0.hex, color: Color(red: $0.r, green: $0.g, blue: $0.b)) }
+                }
                 if let origURL = originalInputImageURL,
                    origURL.standardizedFileURL != targetURL.standardizedFileURL {
                     originalImageThumbnail = await loadThumbnailImage(for: origURL, targetSize: CGSize(width: 640, height: 400))
@@ -3688,6 +3801,63 @@ private struct StudioSingleOutputHeroCard: View {
         )
     }
 
+    /// Ultra-fast 24x24 color-quantized palette sampler for interactive Liquid Glass color dots.
+    private nonisolated static func extractCompactSwatches(
+        from cgImage: CGImage,
+        limit: Int = 4
+    ) -> [(hex: String, r: Double, g: Double, b: Double)] {
+        let side = 24
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return [] }
+        ctx.interpolationQuality = .low
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+
+        var buckets: [Int: (count: Int, rSum: Int, gSum: Int, bSum: Int)] = [:]
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let a = pixels[i + 3]
+            guard a >= 180 else { continue }
+            let r = Int(pixels[i])
+            let g = Int(pixels[i + 1])
+            let b = Int(pixels[i + 2])
+            let key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5)
+            var entry = buckets[key] ?? (0, 0, 0, 0)
+            entry.count += 1
+            entry.rSum += r
+            entry.gSum += g
+            entry.bSum += b
+            buckets[key] = entry
+        }
+
+        let sorted = buckets.values.sorted { $0.count > $1.count }
+        var picked: [(hex: String, r: Double, g: Double, b: Double)] = []
+        for entry in sorted {
+            guard entry.count > 0 else { continue }
+            let r = entry.rSum / entry.count
+            let g = entry.gSum / entry.count
+            let b = entry.bSum / entry.count
+            // Keep swatches visually distinct from each other
+            let tooClose = picked.contains { prev in
+                let dr = prev.r * 255.0 - Double(r)
+                let dg = prev.g * 255.0 - Double(g)
+                let db = prev.b * 255.0 - Double(b)
+                return (dr * dr + dg * dg + db * db) < 1_800
+            }
+            if tooClose { continue }
+            let hex = String(format: "#%02X%02X%02X", r, g, b)
+            picked.append((hex: hex, r: Double(r) / 255.0, g: Double(g) / 255.0, b: Double(b) / 255.0))
+            if picked.count >= limit { break }
+        }
+        return picked
+    }
+
     @ViewBuilder
     private var previewStage: some View {
         switch category {
@@ -3705,12 +3875,14 @@ private struct StudioSingleOutputHeroCard: View {
             contactHeroStage
         case .textData:
             textDataHeroStage
-        case .webpage, .archive, .generic:
+        case .webpage:
+            webpageHeroStage
+        case .archive, .generic:
             compactDocumentHeroStage
         }
     }
 
-    // MARK: Image Gallery Showcase (with Interactive Before / After Comparison)
+    // MARK: Image Gallery Showcase (Interactive Zoom/Pan + Before/After + Dominant Color Dots)
 
     private func imageHeroStage(hasAlphaPotential: Bool) -> some View {
         let canCompare = originalImageThumbnail != nil && heroThumbnail != nil
@@ -3744,6 +3916,7 @@ private struct StudioSingleOutputHeroCard: View {
                                 .resizable()
                                 .scaledToFit()
                                 .scaleEffect(isImageZoomed ? 1.85 : 1.0)
+                                .offset(isImageZoomed ? imagePanOffset : .zero)
                                 .padding(hasAlphaPotential ? 10 : 0)
                                 .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82), value: isImageZoomed)
                         } else {
@@ -3759,10 +3932,29 @@ private struct StudioSingleOutputHeroCard: View {
                     TapGesture(count: 2).onEnded {
                         withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
                             isImageZoomed.toggle()
+                            if !isImageZoomed {
+                                imagePanOffset = .zero
+                                imageDragStartOffset = .zero
+                            }
                         }
                     }
                 )
-                .help("Quick Look preview (double-click to zoom)")
+                .gesture(
+                    DragGesture(minimumDistance: 6)
+                        .onChanged { value in
+                            guard isImageZoomed else { return }
+                            let maxShift: CGFloat = 140
+                            imagePanOffset = CGSize(
+                                width: min(max(imageDragStartOffset.width + value.translation.width, -maxShift), maxShift),
+                                height: min(max(imageDragStartOffset.height + value.translation.height, -maxShift), maxShift)
+                            )
+                        }
+                        .onEnded { _ in
+                            guard isImageZoomed else { return }
+                            imageDragStartOffset = imagePanOffset
+                        }
+                )
+                .help(isImageZoomed ? "Drag to pan · double-click to reset zoom" : "Quick Look preview (double-click to zoom)")
             }
         }
         .frame(maxWidth: .infinity)
@@ -3771,21 +3963,68 @@ private struct StudioSingleOutputHeroCard: View {
         .overlay(alignment: .bottomLeading) {
             if !isComparingBeforeAfter {
                 let badgeText: String = {
+                    var parts: [String] = [file.fileExtension]
+                    if let dims = metadata?.dimensionsText, !dims.isEmpty {
+                        parts.append(dims)
+                    }
                     if imageFrameCount > 1 {
-                        return "\(file.fileExtension) · \(imageFrameCount) frames"
+                        parts.append("\(imageFrameCount) frames")
+                    } else if imageHasAlpha && hasAlphaPotential {
+                        parts.append("Transparent")
                     }
-                    if imageHasAlpha && hasAlphaPotential {
-                        return "\(file.fileExtension) · Transparent"
-                    }
-                    return file.fileExtension
+                    return parts.joined(separator: " · ")
                 }()
                 Text(badgeText)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 10, weight: .bold).monospacedDigit())
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .glassEffect(.regular, in: Capsule())
                     .padding(10)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !isComparingBeforeAfter && !imageDominantSwatches.isEmpty {
+                HStack(spacing: 5) {
+                    if let copiedHex = copiedSwatchHex {
+                        Text(copiedHex)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.primary)
+                            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    }
+                    ForEach(imageDominantSwatches, id: \.hex) { swatch in
+                        Button {
+                            onCopyRawText(swatch.hex)
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.8)) {
+                                copiedSwatchHex = swatch.hex
+                            }
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(1.5))
+                                if copiedSwatchHex == swatch.hex {
+                                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                                        copiedSwatchHex = nil
+                                    }
+                                }
+                            }
+                        } label: {
+                            Circle()
+                                .fill(swatch.color)
+                                .frame(width: 12, height: 12)
+                                .overlay {
+                                    Circle()
+                                        .strokeBorder(Color.white.opacity(0.65), lineWidth: 1)
+                                }
+                                .scaleEffect(copiedSwatchHex == swatch.hex ? 1.2 : 1.0)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Copy \(swatch.hex)")
+                        .accessibilityLabel(Text("Copy color \(swatch.hex)"))
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .glassEffect(.regular.interactive(), in: Capsule())
+                .padding(10)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -3795,6 +4034,10 @@ private struct StudioSingleOutputHeroCard: View {
                         Button {
                             withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
                                 isImageZoomed.toggle()
+                                if !isImageZoomed {
+                                    imagePanOffset = .zero
+                                    imageDragStartOffset = .zero
+                                }
                             }
                         } label: {
                             Image(systemName: isImageZoomed ? "minus.magnifyingglass" : "plus.magnifyingglass")
@@ -4187,6 +4430,7 @@ private struct StudioSingleOutputHeroCard: View {
                 StudioAudioWaveformScrubber(
                     bars: audioController.waveformBars,
                     progress: progress,
+                    duration: audioController.duration,
                     accentColor: category.accentColor
                 ) { fraction in
                     audioController.seek(toFraction: fraction)
@@ -4314,6 +4558,15 @@ private struct StudioSingleOutputHeroCard: View {
                                 .padding(.vertical, 2)
                                 .background(category.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
 
+                            if pdfHasSelectableText {
+                                Text("Searchable")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .glassEffect(.regular, in: Capsule())
+                            }
+
                             if let pdfPageCount {
                                 Text(pdfPageCount == 1 ? "1 page" : "\(pdfPageCount) pages")
                                     .font(.caption.monospacedDigit())
@@ -4338,42 +4591,78 @@ private struct StudioSingleOutputHeroCard: View {
                 }
                 .buttonStyle(.plain)
 
-                if totalPages >= 2 {
-                    HStack(spacing: 4) {
-                        Button {
-                            if pdfPageIndex > 0 {
-                                pdfPageIndex -= 1
-                            }
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(pdfPageIndex > 0 ? Color.primary : Color.secondary.opacity(0.35))
-                                .frame(width: 22, height: 22)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(pdfPageIndex == 0)
+                if totalPages >= 2 || pdfHasSelectableText {
+                    HStack(spacing: 6) {
+                        if totalPages >= 2 {
+                            HStack(spacing: 4) {
+                                Button {
+                                    if pdfPageIndex > 0 {
+                                        pdfPageIndex -= 1
+                                    }
+                                } label: {
+                                    Image(systemName: "chevron.left")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(pdfPageIndex > 0 ? Color.primary : Color.secondary.opacity(0.35))
+                                        .frame(width: 22, height: 22)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(pdfPageIndex == 0)
 
-                        Text("\(pdfPageIndex + 1) / \(totalPages)")
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .contentTransition(.numericText())
+                                Text("\(pdfPageIndex + 1) / \(totalPages)")
+                                    .font(.caption2.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .contentTransition(.numericText())
+                                    .padding(.horizontal, 4)
+
+                                Button {
+                                    if pdfPageIndex + 1 < totalPages {
+                                        pdfPageIndex += 1
+                                    }
+                                } label: {
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(pdfPageIndex + 1 < totalPages ? Color.primary : Color.secondary.opacity(0.35))
+                                        .frame(width: 22, height: 22)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(pdfPageIndex + 1 >= totalPages)
+                            }
                             .padding(.horizontal, 4)
-
-                        Button {
-                            if pdfPageIndex + 1 < totalPages {
-                                pdfPageIndex += 1
-                            }
-                        } label: {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(pdfPageIndex + 1 < totalPages ? Color.primary : Color.secondary.opacity(0.35))
-                                .frame(width: 22, height: 22)
+                            .glassEffect(.regular.interactive(), in: Capsule())
                         }
-                        .buttonStyle(.plain)
-                        .disabled(pdfPageIndex + 1 >= totalPages)
+
+                        if pdfHasSelectableText {
+                            Button {
+                                if let doc = PDFDocument(url: file.url),
+                                   let pageText = doc.page(at: pdfPageIndex)?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   !pageText.isEmpty {
+                                    onCopyRawText(pageText)
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8)) {
+                                        copiedPDFPageFeedback = true
+                                    }
+                                    Task { @MainActor in
+                                        try? await Task.sleep(for: .seconds(1.5))
+                                        copiedPDFPageFeedback = false
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: copiedPDFPageFeedback ? "checkmark" : "doc.on.doc")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(copiedPDFPageFeedback ? Color.green : Color.secondary)
+                                        .contentTransition(.symbolEffect(.replace))
+                                    Text(copiedPDFPageFeedback ? "Copied" : (totalPages >= 2 ? "Copy Page" : "Copy Text"))
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(copiedPDFPageFeedback ? Color.green : Color.secondary)
+                                }
+                                .padding(.horizontal, 8)
+                                .frame(height: 22)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Copy text from the current PDF page")
+                        }
                     }
-                    .padding(.horizontal, 4)
-                    .glassEffect(.regular.interactive(), in: Capsule())
                 }
             }
         }
@@ -4455,51 +4744,98 @@ private struct StudioSingleOutputHeroCard: View {
     // MARK: Native Apple Contacts Card (.vcf)
 
     private var contactHeroStage: some View {
-        Button(action: onOpenWithSystemApp) {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(category.accentColor.opacity(colorScheme == .dark ? 0.24 : 0.14))
-                        .frame(width: 48, height: 48)
-                    if let initials = structuredPreview.initials, !initials.isEmpty {
-                        Text(initials)
-                            .font(.headline.weight(.semibold))
-                            .foregroundStyle(category.accentColor)
-                    } else {
-                        Image(systemName: "person.fill")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(category.accentColor)
+        HStack(spacing: 14) {
+            Button(action: onOpenWithSystemApp) {
+                HStack(spacing: 14) {
+                    ZStack {
+                        Circle()
+                            .fill(category.accentColor.opacity(colorScheme == .dark ? 0.24 : 0.14))
+                            .frame(width: 48, height: 48)
+                        if let initials = structuredPreview.initials, !initials.isEmpty {
+                            Text(initials)
+                                .font(.headline.weight(.semibold))
+                                .foregroundStyle(category.accentColor)
+                        } else {
+                            Image(systemName: "person.fill")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(category.accentColor)
+                        }
                     }
-                }
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(structuredPreview.title ?? file.filename)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-
-                    if let org = structuredPreview.subtitle, !org.isEmpty {
-                        Text(org)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(structuredPreview.title ?? file.filename)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
-                    }
-                    if let detail = structuredPreview.detail, !detail.isEmpty {
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                    }
-                }
 
-                Spacer(minLength: 4)
+                        if let org = structuredPreview.subtitle, !org.isEmpty {
+                            Text(org)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        if let detail = structuredPreview.detail, !detail.isEmpty {
+                            Text(detail)
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                }
+                .contentShape(Rectangle())
             }
-            .padding(14)
-            .background {
-                LiquidGlassControlSurface(cornerRadius: 16, isHighlighted: isPreviewHovered, accentTint: category.accentColor)
+            .buttonStyle(.plain)
+
+            if structuredPreview.contactEmail != nil || structuredPreview.contactPhone != nil {
+                GlassEffectContainer(spacing: 5) {
+                    HStack(spacing: 5) {
+                        if let phone = structuredPreview.contactPhone, !phone.isEmpty {
+                            Button {
+                                onCopyRawText(phone)
+                                copiedContactField = "phone"
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .seconds(1.5))
+                                    if copiedContactField == "phone" { copiedContactField = nil }
+                                }
+                            } label: {
+                                Image(systemName: copiedContactField == "phone" ? "checkmark" : "phone.fill")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(copiedContactField == "phone" ? Color.green : category.accentColor)
+                                    .contentTransition(.symbolEffect(.replace))
+                                    .frame(width: 28, height: 28)
+                                    .glassEffect(.regular.interactive(), in: Circle())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help("Copy phone number")
+                        }
+                        if let email = structuredPreview.contactEmail, !email.isEmpty {
+                            Button {
+                                onCopyRawText(email)
+                                copiedContactField = "email"
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .seconds(1.5))
+                                    if copiedContactField == "email" { copiedContactField = nil }
+                                }
+                            } label: {
+                                Image(systemName: copiedContactField == "email" ? "checkmark" : "envelope.fill")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(copiedContactField == "email" ? Color.green : category.accentColor)
+                                    .contentTransition(.symbolEffect(.replace))
+                                    .frame(width: 28, height: 28)
+                                    .glassEffect(.regular.interactive(), in: Circle())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help("Copy email address")
+                        }
+                    }
+                }
             }
         }
-        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.004, pressedScale: 0.99))
+        .padding(14)
+        .background {
+            LiquidGlassControlSurface(cornerRadius: 16, isHighlighted: isPreviewHovered, accentTint: category.accentColor)
+        }
         #if os(macOS)
         .onHover { isPreviewHovered = $0 }
         #endif
@@ -4572,29 +4908,66 @@ private struct StudioSingleOutputHeroCard: View {
             }
 
             if !structuredPreview.tableHeaders.isEmpty && !structuredPreview.tableRows.isEmpty {
-                Button(action: onPreview) {
+                let sortedRows: [[String]] = {
+                    guard let sortIdx = csvSortColumnIndex, sortIdx < structuredPreview.tableHeaders.count else {
+                        return structuredPreview.tableRows
+                    }
+                    return structuredPreview.tableRows.sorted { lhs, rhs in
+                        let a = sortIdx < lhs.count ? lhs[sortIdx] : ""
+                        let b = sortIdx < rhs.count ? rhs[sortIdx] : ""
+                        if let na = Double(a.replacingOccurrences(of: ",", with: "")),
+                           let nb = Double(b.replacingOccurrences(of: ",", with: "")) {
+                            return csvSortAscending ? (na < nb) : (na > nb)
+                        }
+                        let cmp = a.localizedStandardCompare(b)
+                        return csvSortAscending ? (cmp == .orderedAscending) : (cmp == .orderedDescending)
+                    }
+                }()
+
+                ScrollView(.horizontal, showsIndicators: false) {
                     VStack(spacing: 0) {
                         HStack(spacing: 6) {
-                            ForEach(Array(structuredPreview.tableHeaders.enumerated()), id: \.offset) { _, header in
-                                Text(header)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            ForEach(Array(structuredPreview.tableHeaders.enumerated()), id: \.offset) { colIdx, header in
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
+                                        if csvSortColumnIndex == colIdx {
+                                            csvSortAscending.toggle()
+                                        } else {
+                                            csvSortColumnIndex = colIdx
+                                            csvSortAscending = true
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 3) {
+                                        Text(header)
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        if csvSortColumnIndex == colIdx {
+                                            Image(systemName: csvSortAscending ? "chevron.up" : "chevron.down")
+                                                .font(.system(size: 8, weight: .bold))
+                                                .foregroundStyle(category.accentColor)
+                                        }
+                                    }
+                                    .frame(minWidth: 68, maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help("Sort by \(header)")
                             }
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
                         .background(category.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.08))
 
-                        ForEach(Array(structuredPreview.tableRows.enumerated()), id: \.offset) { rowIdx, row in
+                        ForEach(Array(sortedRows.enumerated()), id: \.offset) { rowIdx, row in
                             HStack(spacing: 6) {
                                 ForEach(Array(structuredPreview.tableHeaders.enumerated()), id: \.offset) { colIdx, _ in
                                     Text(colIdx < row.count ? row[colIdx] : "")
                                         .font(.caption2.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .frame(minWidth: 68, maxWidth: .infinity, alignment: .leading)
                                 }
                             }
                             .padding(.horizontal, 8)
@@ -4606,13 +4979,33 @@ private struct StudioSingleOutputHeroCard: View {
                             )
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07), lineWidth: 0.75)
+                    .frame(minWidth: isCompact ? 260 : 380)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07), lineWidth: 0.75)
+                }
+            } else if !structuredPreview.subtitleCues.isEmpty && !isTextFileExpanded {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(structuredPreview.subtitleCues.prefix(5).enumerated()), id: \.offset) { _, cue in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(cue.timecode)
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(category.accentColor)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(category.accentColor.opacity(colorScheme == .dark ? 0.18 : 0.10), in: Capsule())
+
+                            Text(cue.text)
+                                .font(.caption)
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                 }
-                .buttonStyle(.plain)
+                .padding(.top, 2)
             } else if isTextFileExpanded, let fullText = structuredPreview.fullTextPreview {
                 ScrollView {
                     Group {
@@ -4657,6 +5050,67 @@ private struct StudioSingleOutputHeroCard: View {
 
     // MARK: Compact Webpage / ZIP / Generic Document Stage
 
+    // MARK: Minimal Liquid Glass Webpage Card (.html)
+
+    private var webpageHeroStage: some View {
+        Button(action: onOpenWithSystemApp) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    HStack(spacing: 4) {
+                        Circle().fill(Color.primary.opacity(0.18)).frame(width: 6, height: 6)
+                        Circle().fill(Color.primary.opacity(0.14)).frame(width: 6, height: 6)
+                        Circle().fill(Color.primary.opacity(0.10)).frame(width: 6, height: 6)
+                    }
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "safari.fill")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(category.accentColor)
+                        Text(file.filename)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .glassEffect(.regular, in: Capsule())
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: "arrow.up.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(structuredPreview.title ?? file.filename)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    if let desc = structuredPreview.detail, !desc.isEmpty {
+                        Text(desc)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+            }
+            .padding(14)
+            .background {
+                LiquidGlassControlSurface(cornerRadius: 16, isHighlighted: isPreviewHovered, accentTint: category.accentColor)
+            }
+        }
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.004, pressedScale: 0.99))
+        #if os(macOS)
+        .onHover { isPreviewHovered = $0 }
+        #endif
+    }
+
+    // MARK: Compact ZIP / Generic Document Stage
+
     private var compactDocumentHeroStage: some View {
         let hasExpandableZIP = category == .archive && !structuredPreview.zipEntries.isEmpty
 
@@ -4666,8 +5120,6 @@ private struct StudioSingleOutputHeroCard: View {
                     withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
                         isZIPContentsExpanded.toggle()
                     }
-                } else if category == .webpage {
-                    onOpenWithSystemApp()
                 } else {
                     onPreview()
                 }
@@ -4683,7 +5135,7 @@ private struct StudioSingleOutputHeroCard: View {
                             .foregroundStyle(category.accentColor)
                     }
 
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(structuredPreview.title ?? file.filename)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
@@ -4710,7 +5162,18 @@ private struct StudioSingleOutputHeroCard: View {
                             }
                         }
 
-                        if !isZIPContentsExpanded, let detail = structuredPreview.detail, !detail.isEmpty {
+                        if !structuredPreview.zipExtensionSummary.isEmpty {
+                            HStack(spacing: 5) {
+                                ForEach(structuredPreview.zipExtensionSummary, id: \.ext) { item in
+                                    Text("\(item.ext) ×\(item.count)")
+                                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .glassEffect(.regular, in: Capsule())
+                                }
+                            }
+                        } else if !isZIPContentsExpanded, let detail = structuredPreview.detail, !detail.isEmpty {
                             Text(detail)
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
@@ -4727,7 +5190,7 @@ private struct StudioSingleOutputHeroCard: View {
                             .foregroundStyle(.tertiary)
                             .rotationEffect(.degrees(isZIPContentsExpanded ? 0 : -90))
                     } else {
-                        Image(systemName: category == .webpage ? "arrow.up.right" : "chevron.right")
+                        Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
@@ -5244,6 +5707,11 @@ private struct StudioSingleOutputHeroCard: View {
                         Label("Remove Background", systemImage: "person.and.background.dotted")
                     }
                     Button {
+                        onRunFollowUp(String(localized: "Separate each foreground subject into individual transparent PNGs"))
+                    } label: {
+                        Label("Separate Subjects (PNGs)", systemImage: "square.on.square.dashed")
+                    }
+                    Button {
                         onRunFollowUp(String(localized: "Auto-level horizon and pro-enhance color & clarity"))
                     } label: {
                         Label("Pro Auto-Enhance", systemImage: "wand.and.stars")
@@ -5291,6 +5759,11 @@ private struct StudioSingleOutputHeroCard: View {
                     Label("Compress under 10 MB", systemImage: "arrow.down.right.and.arrow.up.left")
                 }
             case .audio:
+                Button {
+                    onRunFollowUp(String(localized: "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum"))
+                } label: {
+                    Label("Loudness & Spectrum", systemImage: "waveform.path.ecg")
+                }
                 Button {
                     onRunFollowUp(String(localized: "Enhance spoken voice clarity and filter background rumble"))
                 } label: {

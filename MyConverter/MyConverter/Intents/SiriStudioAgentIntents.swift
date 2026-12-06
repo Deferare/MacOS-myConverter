@@ -3846,6 +3846,103 @@ extension AnalyzePhotoQualityWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension AnalyzePhotoQualityWithStudioIntent: LongRunningIntent {}
 
+// MARK: - Vision Multi-Subject Instance Separator Intent
+
+struct SeparateImageSubjectsWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Separate Photo Subjects into PNGs"
+    static let description = IntentDescription(
+        "Detects multiple foreground subjects in a photo using Apple Vision Instance Mask and exports each subject as its own transparent PNG cutout.",
+        categoryName: "Studio",
+        searchKeywords: ["separate", "subjects", "cutout", "instance", "mask", "vision", "png", "transparent", "피사체", "개별분리", "누끼", "투명"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Images", description: "Photos containing one or more foreground subjects.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Separate foreground subjects from \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one image")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Separating foreground subjects with Vision…")
+
+        let result = try await StudioAdvancedEngines.separateForegroundSubjects(inputFiles)
+        let outFiles = result.outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .png) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Separated \(result.subjectCount) subject(s) into \(outFiles.count) transparent PNG file(s).")
+        return .result(
+            value: outFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Subjects Separated"),
+                detail: detail,
+                badges: ["Vision AI", "\(outFiles.count) PNG(s)"],
+                outputFileCount: outFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension SeparateImageSubjectsWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension SeparateImageSubjectsWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Accelerate (vDSP) Audio Loudness & Frequency Spectrum Diagnostics Intent
+
+struct AnalyzeAudioLoudnessWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Audio Loudness & Spectrum"
+    static let description = IntentDescription(
+        "Measures estimated LUFS loudness, True Peak dBFS, dynamic range, clipping, and 3-band vDSP FFT frequency balance on-device.",
+        categoryName: "Studio",
+        searchKeywords: ["loudness", "lufs", "spectrum", "peak", "audio", "mastering", "fft", "vdsp", "라우드니스", "음량분석", "스펙트럼", "주파수"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video", description: "Audio or video files to analyze with Accelerate vDSP.")
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze loudness and spectrum of \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one audio or video file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Analyzing audio loudness & frequency spectrum with Accelerate…")
+
+        let report = try await StudioAdvancedEngines.analyzeAudioLoudnessAndSpectrum(inputFiles)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Analyzed loudness, peak headroom, and 3-band spectrum for \(inputFiles.count) file(s).")
+        return .result(
+            value: report,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Audio Loudness & Spectrum"),
+                detail: report,
+                badges: ["Accelerate vDSP", "\(inputFiles.count) file(s)"],
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzeAudioLoudnessWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzeAudioLoudnessWithStudioIntent: LongRunningIntent {}
+
 
 
 

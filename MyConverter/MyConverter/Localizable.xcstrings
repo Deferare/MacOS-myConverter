@@ -92,6 +92,9 @@
     "\"Add video fade in and out in Studio\"" : {
 
     },
+    "\"Analyze audio loudness and spectrum in Studio\"" : {
+
+    },
     "\"Analyze contract PDF in Studio\"" : {
 
     },
@@ -614,6 +617,9 @@
     "\"Optimize image for sharing in Studio\"" : {
 
     },
+    "\"Optimize image to WebP with MyConverter\"" : {
+
+    },
     "\"Overlay logo on video in Studio\"" : {
 
     },
@@ -723,6 +729,9 @@
 
     },
     "\"Scrub PDF metadata in Studio\"" : {
+
+    },
+    "\"Separate photo subjects with Vision in Studio\"" : {
 
     },
     "\"Sharpen image in Studio\"" : {
@@ -936,6 +945,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ → ~%2$@ (similar size) for %3$lld file(s)."
+          }
+        }
+      }
+    },
+    "%@ ×%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ ×%2$lld"
           }
         }
       }
@@ -5258,6 +5277,9 @@
         }
       }
     },
+    "Analyze Audio Loudness & Spectrum" : {
+
+    },
     "Analyze CSV or JSON Data with Studio" : {
 
     },
@@ -5434,6 +5456,12 @@
           }
         }
       }
+    },
+    "Analyze loudness and spectrum of ${inputFiles}" : {
+
+    },
+    "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum" : {
+
     },
     "Analyze overall tone and sentiment with Apple NaturalLanguage" : {
       "localizations" : {
@@ -5697,6 +5725,12 @@
         }
       }
     },
+    "Analyzed loudness, peak headroom, and 3-band spectrum for %lld file(s)." : {
+
+    },
+    "Analyzed LUFS loudness, True Peak, and 3-band vDSP FFT spectrum for %lld file(s)." : {
+
+    },
     "Analyzed overall tone and paragraph sentiment with Apple NaturalLanguage." : {
       "localizations" : {
         "de" : {
@@ -5873,6 +5907,12 @@
           }
         }
       }
+    },
+    "Analyzing audio loudness & frequency spectrum with Accelerate…" : {
+
+    },
+    "Analyzing audio loudness & spectrum with Accelerate…" : {
+
     },
     "Analyzing content & dates for smart file rename…" : {
       "localizations" : {
@@ -9391,6 +9431,9 @@
         }
       }
     },
+    "Audio Loudness & Spectrum" : {
+
+    },
     "Audio Mix" : {
       "localizations" : {
         "de" : {
@@ -9514,6 +9557,9 @@
 
     },
     "Audio or video file whose spoken voice should be enhanced." : {
+
+    },
+    "Audio or video files to analyze with Accelerate vDSP." : {
 
     },
     "Audio settings are ready." : {
@@ -18949,6 +18995,16 @@
         }
       }
     },
+    "Compress and optimize image under %@ %@ as WebP" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Compress and optimize image under %1$@ %2$@ as WebP"
+          }
+        }
+      }
+    },
     "Compress audio to ultra-compact Opus for sharing" : {
       "localizations" : {
         "de" : {
@@ -19445,6 +19501,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "壓縮此 PDF 以縮小檔案大小"
+          }
+        }
+      }
+    },
+    "Compress this PDF to target under %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Compress this PDF to target under %1$@ %2$@"
           }
         }
       }
@@ -22238,6 +22304,9 @@
           }
         }
       }
+    },
+    "Convert audio to %@ kbps MP3" : {
+
     },
     "Convert audio to crisp Apple M4A (AAC)" : {
       "localizations" : {
@@ -25865,6 +25934,9 @@
         }
       }
     },
+    "Copy %@" : {
+
+    },
     "Copy all text from PDF" : {
       "localizations" : {
         "de" : {
@@ -25922,6 +25994,9 @@
           }
         }
       }
+    },
+    "Copy color %@" : {
+
     },
     "Copy Contact Info" : {
       "localizations" : {
@@ -26154,6 +26229,9 @@
           }
         }
       }
+    },
+    "Copy email address" : {
+
     },
     "Copy Event Details" : {
       "localizations" : {
@@ -26445,6 +26523,9 @@
         }
       }
     },
+    "Copy Page" : {
+
+    },
     "Copy PDF Text" : {
       "localizations" : {
         "de" : {
@@ -26502,6 +26583,9 @@
           }
         }
       }
+    },
+    "Copy phone number" : {
+
     },
     "Copy Studio Summary" : {
 
@@ -26569,6 +26653,9 @@
           }
         }
       }
+    },
+    "Copy text from the current PDF page" : {
+
     },
     "Copy text to clipboard" : {
       "localizations" : {
@@ -32182,6 +32269,9 @@
     "Detects and timestamps 300+ on-device sound events (speech, music, applause, laughter, instruments, nature, etc.) in an audio or video file using on-device SoundAnalysis." : {
 
     },
+    "Detects multiple foreground subjects in a photo using Apple Vision Instance Mask and exports each subject as its own transparent PNG cutout." : {
+
+    },
     "Detects visual scene cuts or lecture slide transitions in a video on-device using Vision FeaturePrint, returning timestamped chapter keyframes." : {
 
     },
@@ -32984,6 +33074,9 @@
           }
         }
       }
+    },
+    "Drag to pan · double-click to reset zoom" : {
+
     },
     "Drag to reorder or drop more files here." : {
       "extractionState" : "stale",
@@ -34243,6 +34336,9 @@
       }
     },
     "Enhance voice clarity in ${inputFile}" : {
+
+    },
+    "Enhance voice clarity to reduce low-end rumble" : {
 
     },
     "Enhance Voice Clarity with Studio" : {
@@ -36487,6 +36583,9 @@
           }
         }
       }
+    },
+    "Extract pages %@ into a new PDF" : {
+
     },
     "Extract pages %lld to %lld into a new PDF" : {
       "localizations" : {
@@ -39413,6 +39512,9 @@
           }
         }
       }
+    },
+    "fft" : {
+
     },
     "file" : {
 
@@ -44177,6 +44279,9 @@
     "How would you like to convert these files?" : {
 
     },
+    "HTML Document" : {
+
+    },
     "ics" : {
 
     },
@@ -45988,6 +46093,9 @@
 
     },
     "instagram" : {
+
+    },
+    "instance" : {
 
     },
     "Instruction" : {
@@ -48167,6 +48275,12 @@
         }
       }
     },
+    "loudness" : {
+
+    },
+    "Loudness & Spectrum" : {
+
+    },
     "Low (60%)" : {
       "localizations" : {
         "de" : {
@@ -48224,6 +48338,12 @@
           }
         }
       }
+    },
+    "Lower peak volume slightly to prevent clipping" : {
+
+    },
+    "lufs" : {
+
     },
     "m4a" : {
 
@@ -48816,6 +48936,12 @@
     "mark pdf" : {
 
     },
+    "mask" : {
+
+    },
+    "mastering" : {
+
+    },
     "Material" : {
 
     },
@@ -48832,6 +48958,9 @@
 
     },
     "mb" : {
+
+    },
+    "Measures estimated LUFS loudness, True Peak dBFS, dynamic range, clipping, and 3-band vDSP FFT frequency balance on-device." : {
 
     },
     "Media" : {
@@ -54646,6 +54775,9 @@
         }
       }
     },
+    "Normalize audio loudness" : {
+
+    },
     "normalize loudness" : {
       "localizations" : {
         "de" : {
@@ -57754,6 +57886,9 @@
     "PDF, lecture audio/video, photo of notes/whiteboard, or text file." : {
 
     },
+    "peak" : {
+
+    },
     "Pending" : {
       "localizations" : {
         "de" : {
@@ -58249,6 +58384,9 @@
 
     },
     "Photos" : {
+
+    },
+    "Photos containing one or more foreground subjects." : {
 
     },
     "Photos to evaluate with Vision." : {
@@ -61249,6 +61387,9 @@
           }
         }
       }
+    },
+    "Quiet — normalizing loudness is recommended" : {
+
     },
     "Quit Anyway" : {
       "extractionState" : "manual",
@@ -66569,6 +66710,19 @@
           }
         }
       }
+    },
+    "Resize image to %lld×%lld pixels cleanly" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Resize image to %1$lld×%2$lld pixels cleanly"
+          }
+        }
+      }
+    },
+    "Resize image width to %lldpx preserving aspect ratio" : {
+
     },
     "Resized and optimized %lld image(s) to %@." : {
       "localizations" : {
@@ -72020,6 +72174,9 @@
         }
       }
     },
+    "Searchable" : {
+
+    },
     "Searchable OCR PDF" : {
       "localizations" : {
         "de" : {
@@ -72952,6 +73109,47 @@
           }
         }
       }
+    },
+    "separate" : {
+
+    },
+    "Separate each foreground subject into individual transparent PNGs" : {
+
+    },
+    "Separate foreground subjects from ${inputFiles}" : {
+
+    },
+    "Separate Photo Subjects into PNGs" : {
+
+    },
+    "Separate Subjects" : {
+
+    },
+    "Separate Subjects (PNGs)" : {
+
+    },
+    "Separated %lld foreground subject(s) into %lld transparent PNG file(s) with Vision." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Separated %1$lld foreground subject(s) into %2$lld transparent PNG file(s) with Vision."
+          }
+        }
+      }
+    },
+    "Separated %lld subject(s) into %lld transparent PNG file(s)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Separated %1$lld subject(s) into %2$lld transparent PNG file(s)."
+          }
+        }
+      }
+    },
+    "Separating foreground subjects with Vision…" : {
+
     },
     "Sepia Tone" : {
       "localizations" : {
@@ -76114,6 +76312,9 @@
         }
       }
     },
+    "Sort by %@" : {
+
+    },
     "sound" : {
 
     },
@@ -76299,6 +76500,9 @@
           }
         }
       }
+    },
+    "spectrum" : {
+
     },
     "speech" : {
 
@@ -79388,6 +79592,12 @@
 
     },
     "subject" : {
+
+    },
+    "subjects" : {
+
+    },
+    "Subjects Separated" : {
 
     },
     "subtitle" : {
@@ -88367,6 +88577,9 @@
     "vcf" : {
 
     },
+    "vdsp" : {
+
+    },
     "Version" : {
       "localizations" : {
         "de" : {
@@ -88540,6 +88753,9 @@
           }
         }
       }
+    },
+    "Very loud / heavily compressed" : {
+
     },
     "video" : {
 
@@ -90878,6 +91094,7 @@
 
     },
     "Webpage" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -90992,6 +91209,9 @@
           }
         }
       }
+    },
+    "Well-balanced for streaming & podcasts" : {
+
     },
     "What MyConverter Studio should do with this file." : {
 
@@ -91504,6 +91724,9 @@
     "감정" : {
 
     },
+    "개별분리" : {
+
+    },
     "개인정보" : {
 
     },
@@ -91532,6 +91755,9 @@
 
     },
     "누끼" : {
+
+    },
+    "라우드니스" : {
 
     },
     "마스킹" : {
@@ -91633,6 +91859,9 @@
     "스탬프" : {
 
     },
+    "스펙트럼" : {
+
+    },
     "슬라이드 캡처" : {
 
     },
@@ -91679,6 +91908,9 @@
 
     },
     "위치제거" : {
+
+    },
+    "음량분석" : {
 
     },
     "음성" : {
@@ -91738,6 +91970,9 @@
     "정리" : {
 
     },
+    "주파수" : {
+
+    },
     "중복 사진" : {
 
     },
@@ -91762,6 +91997,9 @@
     "텍스트 추출" : {
 
     },
+    "투명" : {
+
+    },
     "파일 이름 정리" : {
 
     },
@@ -91778,6 +92016,9 @@
 
     },
     "프로보정" : {
+
+    },
+    "피사체" : {
 
     },
     "필름" : {

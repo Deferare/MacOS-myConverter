@@ -236,6 +236,8 @@ final class StudioWorkspaceModel {
     /// Classifies a prompt into a fine-grained semantic intent bucket for per-media personalization.
     private nonisolated static func inferredIntentKey(from prompt: String) -> String {
         let lower = prompt.lowercased()
+        if lower.contains("separate subject") || lower.contains("개별 분리") || lower.contains("피사체 분리") { return "separateSubjects" }
+        if lower.contains("loudness") || lower.contains("lufs") || lower.contains("spectrum") || lower.contains("라우드니스") || lower.contains("스펙트럼") { return "audioSpectrum" }
         if lower.contains("margin") || lower.contains("여백") { return "trimMargins" }
         if lower.contains("voice clarity") || lower.contains("음성 선명") || lower.contains("목소리") { return "enhanceVoice" }
         if lower.contains("quality") || lower.contains("aesthetics") || lower.contains("품질") || lower.contains("미적") { return "photoQuality" }
@@ -1085,17 +1087,69 @@ final class StudioWorkspaceModel {
         let priority: Int
     }
 
+    /// Computes normalized semantic tokens for deduplicating near-identical AI & rule-based prompts.
+    private static func semanticDeduplicationTokens(for text: String) -> Set<String> {
+        let words = tokenizeWords(in: text.lowercased())
+            .map { normalizedKoreanStem($0) }
+            .filter { $0.count >= 2 && !fillerStopWords.contains($0) }
+        return Set(words)
+    }
+
+    private static func isSemanticallyDuplicate(_ candidate: String, existingTokenSets: [Set<String>]) -> Bool {
+        let candSet = semanticDeduplicationTokens(for: candidate)
+        guard candSet.count >= 2 else { return false }
+        for existing in existingTokenSets where existing.count >= 2 {
+            let intersectionCount = candSet.intersection(existing).count
+            guard intersectionCount >= 2 else { continue }
+            let unionCount = candSet.union(existing).count
+            if unionCount > 0 && (Double(intersectionCount) / Double(unionCount)) >= 0.62 {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Checks whether a pinned recipe prompt is compatible with the currently attached media scope.
+    private func isPinnedPromptCompatibleWithCurrentMedia(_ prompt: String) -> Bool {
+        let lower = prompt.lowercased()
+        if attachedURLs.isEmpty {
+            return lower.contains("qr") || lower.contains("flashcard") || lower.contains("planner")
+                || lower.contains("invoice") || lower.contains("resume") || lower.contains("mind map")
+                || lower.contains("voiceover") || lower.contains("와이파이") || lower.contains("플래시카드")
+                || lower.contains("체크리스트") || lower.contains("마인드맵")
+        }
+        if hasVideos && (lower.contains("video") || lower.contains("mp4") || lower.contains("9:16") || lower.contains("subtitle") || lower.contains("gif") || lower.contains("영상") || lower.contains("자막") || lower.contains("쇼츠") || lower.contains("압축")) {
+            return true
+        }
+        if hasImages && (lower.contains("image") || lower.contains("photo") || lower.contains("background") || lower.contains("webp") || lower.contains("png") || lower.contains("sticker") || lower.contains("exif") || lower.contains("배경") || lower.contains("사진") || lower.contains("이미지") || lower.contains("모자이크") || lower.contains("보정") || lower.contains("여백")) {
+            return true
+        }
+        if hasAudio && (lower.contains("audio") || lower.contains("voice") || lower.contains("mp3") || lower.contains("flac") || lower.contains("ringtone") || lower.contains("transcribe") || lower.contains("loudness") || lower.contains("오디오") || lower.contains("음성") || lower.contains("회의") || lower.contains("녹음")) {
+            return true
+        }
+        if hasPDFs && (lower.contains("pdf") || lower.contains("ocr") || lower.contains("slide") || lower.contains("summarize") || lower.contains("dark mode") || lower.contains("요약") || lower.contains("번역") || lower.contains("슬라이드") || lower.contains("다크")) {
+            return true
+        }
+        if hasTextDocuments && (lower.contains("csv") || lower.contains("json") || lower.contains("chart") || lower.contains("translate") || lower.contains("summarize") || lower.contains("redact") || lower.contains("번역") || lower.contains("요약") || lower.contains("차트")) {
+            return true
+        }
+        return false
+    }
+
     /// Blends on-device Apple Intelligence tailored suggestions (when available) with
-    /// metadata-signal-aware, category-diverse suggestions (and post-result follow-ups).
+    /// metadata-signal-aware, category-diverse suggestions, compatible pinned recipes,
+    /// and post-result follow-ups — with semantic deduplication across all sources.
     private var initialSuggestions: [StudioSuggestionItem] {
         var combined: [StudioSuggestionItem] = []
         var seen = Set<String>()
+        var seenTokenSets: [Set<String>] = []
 
         func appendUnique(_ item: StudioSuggestionItem) {
             let key = item.prompt.lowercased()
-            if seen.insert(key).inserted {
-                combined.append(item)
-            }
+            guard seen.insert(key).inserted else { return }
+            guard !Self.isSemanticallyDuplicate(item.prompt, existingTokenSets: seenTokenSets) else { return }
+            combined.append(item)
+            seenTokenSets.append(Self.semanticDeduplicationTokens(for: item.prompt))
         }
 
         // If a task just completed and the user cleared the prompt field to start a next step,
@@ -1111,6 +1165,20 @@ final class StudioWorkspaceModel {
                     )
                 )
             }
+        }
+
+        // Surface up to 1 compatible pinned user recipe when it wasn't just executed
+        let recentTop = recentExecutedPrompts.first?.lowercased()
+        if let pinnedMatch = pinnedPrompts.first(where: {
+            $0.lowercased() != recentTop && isPinnedPromptCompatibleWithCurrentMedia($0)
+        }) {
+            appendUnique(
+                StudioSuggestionItem(
+                    id: "pin-init-\(pinnedMatch.hashValue)",
+                    prompt: pinnedMatch,
+                    siriHint: pinnedMatch
+                )
+            )
         }
 
         // Blend up to 2 on-device Apple Intelligence tailored suggestions
@@ -1562,6 +1630,7 @@ final class StudioWorkspaceModel {
                     add("i1-film-date", String(localized: "Stamp a retro 35mm film camera date in the corner"), String(localized: "\"Stamp retro film date on photo in Studio\""), .creative, priority: 85)
                 }
                 add("i1-privacy", String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"), String(localized: "\"Make photos privacy-safe with Studio\""), .privacy, priority: 89)
+                add("i1-separate-subjects", String(localized: "Separate each foreground subject into individual transparent PNGs"), String(localized: "\"Separate photo subjects with Vision in Studio\""), .intelligence, priority: 88)
                 add("i1-quality", String(localized: "Score photo aesthetics, composition, and quality with Vision"), String(localized: "\"Analyze photo quality with Vision in Studio\""), .intelligence, priority: 85)
                 add("i1-trim-margins-any", String(localized: "Auto-trim uniform outer margins tightly around content"), String(localized: "\"Auto-trim image margins in Studio\""), .workflow, priority: 83)
                 add("i1-scan", String(localized: "Auto-scan and perspective-straighten this document"), String(localized: "\"Scan document photo in Studio\""), .workflow, priority: 82)
@@ -1602,6 +1671,7 @@ final class StudioWorkspaceModel {
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 90)
                 }
                 add("a1-voice-clarity", String(localized: "Enhance spoken voice clarity and filter background rumble"), String(localized: "\"Enhance voice clarity in Studio\""), .creative, priority: 96)
+                add("a1-loudness-spectrum", String(localized: "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum"), String(localized: "\"Analyze audio loudness and spectrum in Studio\""), .intelligence, priority: 89)
                 add("a1-podcast", String(localized: "Trim silence, normalize loudness, and export clean MP3"), String(localized: "\"Master podcast audio in Studio\""), .conversion, priority: 94)
                 add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 90)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
@@ -1931,6 +2001,57 @@ final class StudioWorkspaceModel {
             }
         }
         if i < ac.count || j < bc.count { edits += 1 }
+        return edits <= 1
+    }
+
+    /// Decomposes Hangul syllables into Jamo scalar codes (초성/중성/종성) so Korean typos like
+    /// "압춧" -> "압축", "배꼉" -> "배경", "자맊" -> "자막" match cleanly within Jamo edit distance 1.
+    private static func decomposeHangulJamo(_ text: String) -> [UInt32] {
+        var out: [UInt32] = []
+        out.reserveCapacity(text.count * 3)
+        for scalar in text.unicodeScalars {
+            let v = scalar.value
+            if v >= 0xAC00 && v <= 0xD7A3 {
+                let base = v - 0xAC00
+                let cho = base / 588
+                let jung = (base % 588) / 28
+                let jong = base % 28
+                out.append(0x1100 + cho)
+                out.append(0x1161 + jung)
+                if jong != 0 {
+                    out.append(0x11A7 + jong)
+                }
+            } else {
+                out.append(v)
+            }
+        }
+        return out
+    }
+
+    private static func isWithinHangulJamoDistanceOne(_ a: String, _ b: String) -> Bool {
+        guard a.count >= 2, b.count >= 2, abs(a.count - b.count) <= 1 else { return false }
+        let aj = decomposeHangulJamo(a)
+        let bj = decomposeHangulJamo(b)
+        guard aj.count >= 4, bj.count >= 4, abs(aj.count - bj.count) <= 1 else { return false }
+        // Require the very first initial consonant to match so unrelated Korean words never false-match
+        guard aj[0] == bj[0] else { return false }
+        var i = 0, j = 0, edits = 0
+        while i < aj.count && j < bj.count {
+            if aj[i] == bj[j] {
+                i += 1; j += 1
+            } else {
+                edits += 1
+                if edits > 1 { return false }
+                if aj.count > bj.count {
+                    i += 1
+                } else if bj.count > aj.count {
+                    j += 1
+                } else {
+                    i += 1; j += 1
+                }
+            }
+        }
+        if i < aj.count || j < bj.count { edits += 1 }
         return edits <= 1
     }
 
@@ -2510,31 +2631,134 @@ final class StudioWorkspaceModel {
             }
         }
 
+        // 16. Image / PDF target size in KB or MB (e.g. "500kb", "2mb", "300KB")
+        if satisfies(.image) || satisfies(.pdf) {
+            if let regex = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?)\s*(kb|mb|킬로|메가)"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let numRange = Range(match.range(at: 1), in: normalizedQuery),
+               let unitRange = Range(match.range(at: 2), in: normalizedQuery),
+               let val = Double(normalizedQuery[numRange]), val >= 1 {
+                let unitRaw = normalizedQuery[unitRange].lowercased()
+                let isKB = unitRaw.hasPrefix("k") || unitRaw.contains("킬로")
+                let valStr = val.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(val))" : String(format: "%.1f", val)
+                let unitStr = isKB ? "KB" : "MB"
+                if satisfies(.image) && (!satisfies(.pdf) || isKB) {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-imgsize-\(valStr)-\(unitStr)",
+                            prompt: String(localized: "Compress and optimize image under \(valStr) \(unitStr) as WebP"),
+                            siriHint: String(localized: "\"Optimize image to WebP with MyConverter\"")
+                        )
+                    )
+                } else if satisfies(.pdf) {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-pdfsize-\(valStr)-\(unitStr)",
+                            prompt: String(localized: "Compress this PDF to target under \(valStr) \(unitStr)"),
+                            siriHint: String(localized: "\"Compress this PDF\"")
+                        )
+                    )
+                }
+            }
+        }
+
+        // 17. Explicit pixel dimensions for images (e.g. "1200x800", "800px", "가로 1000")
+        if satisfies(.image) {
+            if let regex = try? NSRegularExpression(pattern: #"(\d{2,4})\s*[x×]\s*(\d{2,4})"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let wRange = Range(match.range(at: 1), in: normalizedQuery),
+               let hRange = Range(match.range(at: 2), in: normalizedQuery),
+               let w = Int(normalizedQuery[wRange]), let h = Int(normalizedQuery[hRange]),
+               w >= 32, h >= 32, w <= 8192, h <= 8192 {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-imgdim-\(w)x\(h)",
+                        prompt: String(localized: "Resize image to \(w)×\(h) pixels cleanly"),
+                        siriHint: String(localized: "\"Resize images with MyConverter\"")
+                    )
+                )
+            } else if let regex = try? NSRegularExpression(pattern: #"(?:(\d{2,4})\s*(?:px|픽셀)|(?:가로|width)\s*(\d{2,4}))"#, options: .caseInsensitive),
+                      let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)) {
+                let matchedRange = Range(match.range(at: 1), in: normalizedQuery) ?? Range(match.range(at: 2), in: normalizedQuery)
+                if let r = matchedRange, let px = Int(normalizedQuery[r]), px >= 32, px <= 8192 {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-imgpx-\(px)",
+                            prompt: String(localized: "Resize image width to \(px)px preserving aspect ratio"),
+                            siriHint: String(localized: "\"Resize images with MyConverter\"")
+                        )
+                    )
+                }
+            }
+        }
+
+        // 18. Audio bitrate target (e.g. "320k", "192kbps", "128kbps")
+        if satisfies(.audioOrVideo) {
+            if let regex = try? NSRegularExpression(pattern: #"(64|96|128|160|192|256|320)\s*(?:kbps|k\b)"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let brRange = Range(match.range(at: 1), in: normalizedQuery) {
+                let br = String(normalizedQuery[brRange])
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-audbr-\(br)",
+                        prompt: String(localized: "Convert audio to \(br) kbps MP3"),
+                        siriHint: String(localized: "\"Convert audio to MP3 with MyConverter\"")
+                    )
+                )
+            }
+        }
+
+        // 19. Single or enumerated PDF pages (e.g. "3페이지", "1,3,5쪽")
+        if satisfies(.pdf) {
+            if let regex = try? NSRegularExpression(pattern: #"(\d+(?:\s*,\s*\d+)+)\s*(?:페이지|쪽|p|pages?)?"#, options: .caseInsensitive),
+               let match = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let listRange = Range(match.range(at: 1), in: normalizedQuery) {
+                let pageList = normalizedQuery[listRange].replacingOccurrences(of: " ", with: "")
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-pdf-pages-\(pageList)",
+                        prompt: String(localized: "Extract pages \(pageList) into a new PDF"),
+                        siriHint: String(localized: "\"Extract PDF pages in Studio\"")
+                    )
+                )
+            }
+        }
+
         return dynamicItems
     }
 
     private static var cachedWordEmbeddings: [NLLanguage: NLEmbedding] = [:]
+    private static var cachedSentenceEmbeddings: [NLLanguage: NLEmbedding] = [:]
     private static var attemptedEmbeddingLanguages: Set<NLLanguage> = []
     private static var cachedSemanticNeighbors: [String: Set<String>] = [:]
+    private static var cachedSentenceDistances: [String: Double] = [:]
     private static var didStartEmbeddingPrewarm = false
 
-    /// Preloads NLEmbedding off the main thread so typing never stalls on model load.
+    /// Preloads Apple NaturalLanguage word & sentence embeddings off the main thread
+    /// so typing never stalls on model load.
     private static func prewarmWordEmbeddingsIfNeeded() {
         guard !didStartEmbeddingPrewarm else { return }
         didStartEmbeddingPrewarm = true
         let langs: [NLLanguage] = Array(Set([.english, activeAppNLLanguage]))
         Task.detached(priority: .utility) {
-            var loadedMap: [NLLanguage: NLEmbedding] = [:]
+            var loadedWordMap: [NLLanguage: NLEmbedding] = [:]
+            var loadedSentMap: [NLLanguage: NLEmbedding] = [:]
             for lang in langs {
                 if let emb = NLEmbedding.wordEmbedding(for: lang) {
-                    loadedMap[lang] = emb
+                    loadedWordMap[lang] = emb
+                }
+                if let sentEmb = NLEmbedding.sentenceEmbedding(for: lang) {
+                    loadedSentMap[lang] = sentEmb
                 }
             }
             await MainActor.run {
                 for lang in langs {
                     attemptedEmbeddingLanguages.insert(lang)
-                    if let emb = loadedMap[lang] {
+                    if let emb = loadedWordMap[lang] {
                         cachedWordEmbeddings[lang] = emb
+                    }
+                    if let sentEmb = loadedSentMap[lang] {
+                        cachedSentenceEmbeddings[lang] = sentEmb
                     }
                 }
             }
@@ -2547,6 +2771,28 @@ final class StudioWorkspaceModel {
             prewarmWordEmbeddingsIfNeeded()
         }
         return cachedWordEmbeddings[language]
+    }
+
+    /// Non-blocking sentence-level cosine similarity bonus using Apple's on-device NLEmbedding.sentenceEmbedding.
+    private static func sentenceSimilarityBoost(query: String, candidatePrompt: String) -> Int {
+        guard query.count >= 6 else { return 0 }
+        let lang: NLLanguage = query.allSatisfy(\.isASCII) ? .english : activeAppNLLanguage
+        guard let sentEmb = cachedSentenceEmbeddings[lang] else { return 0 }
+        let cacheKey = "\(lang.rawValue)|\(query)|\(candidatePrompt)"
+        let dist: Double
+        if let cached = cachedSentenceDistances[cacheKey] {
+            dist = cached
+        } else {
+            dist = sentEmb.distance(between: query, and: candidatePrompt, distanceType: .cosine)
+            if cachedSentenceDistances.count > 512 {
+                cachedSentenceDistances.removeAll()
+            }
+            cachedSentenceDistances[cacheKey] = dist
+        }
+        guard dist.isFinite, dist < 0.72 else { return 0 }
+        if dist <= 0.42 { return 10 }
+        if dist <= 0.56 { return 6 }
+        return 3
     }
 
     /// Cached O(1) semantic neighbor expansion per query token (avoids O(N*M) distance calls per keystroke).
@@ -3074,6 +3320,12 @@ final class StudioWorkspaceModel {
                         } else if cand.count >= 4, promptWords.contains(where: { $0.count >= 4 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOneOrTransposition(cand, $0) }) {
                             best = max(best, 6)
                         }
+                    } else if !cand.allSatisfy(\.isASCII), cand.count >= 2 {
+                        if lowerKeywords.contains(where: { !$0.allSatisfy(\.isASCII) && Self.isWithinHangulJamoDistanceOne(cand, $0) }) {
+                            best = max(best, 8)
+                        } else if promptWords.contains(where: { !$0.allSatisfy(\.isASCII) && Self.isWithinHangulJamoDistanceOne(cand, $0) }) {
+                            best = max(best, 7)
+                        }
                     }
                 }
             }
@@ -3185,7 +3437,18 @@ final class StudioWorkspaceModel {
         }
 
         // 3. Check pre-indexed bilingual capability catalog filtered to attached/output media types
+        let markovNextLower: Set<String> = {
+            guard let prevAction = latestResult?.actionLabel.lowercased() else { return [] }
+            let nextList = StudioWorkspaceModel.savedPromptTransitions()[prevAction] ?? []
+            return Set(nextList.map { $0.lowercased() })
+        }()
+        let useSentenceEmbedding = pairedTokens.count >= 2 && normalizedQuery.count >= 6
+
         for entry in Self.indexedPromptCatalog where satisfies(entry.requirement) {
+            let markovBoost = markovNextLower.contains(entry.lowerPrompt) ? 8 : 0
+            let sentBoost = useSentenceEmbedding
+                ? Self.sentenceSimilarityBoost(query: normalizedQuery, candidatePrompt: entry.lowerPrompt)
+                : 0
             evaluateIndexed(
                 item: entry.item,
                 lowerPrompt: entry.lowerPrompt,
@@ -3197,7 +3460,7 @@ final class StudioWorkspaceModel {
                 lowerKeywordSet: entry.lowerKeywordSet,
                 keywordChosungs: entry.keywordChosungs,
                 category: entry.category,
-                contextBoost: 0
+                contextBoost: markovBoost + sentBoost
             )
         }
 
@@ -3206,23 +3469,28 @@ final class StudioWorkspaceModel {
             return lhs.item.prompt.count < rhs.item.prompt.count
         }
 
-        // Category-diverse top-5 pick: keep #1 always, then prefer distinct categories when scores are close
+        // Category-diverse + semantically deduplicated top-5 pick
         var finalResults: [StudioSuggestionItem] = []
         var usedCategories: [StudioSuggestionCategory: Int] = [:]
+        var selectedTokenSets: [Set<String>] = []
         var deferred: [(item: StudioSuggestionItem, category: StudioSuggestionCategory, score: Int)] = []
 
         for entry in scored {
+            guard !Self.isSemanticallyDuplicate(entry.item.prompt, existingTokenSets: selectedTokenSets) else { continue }
             let countInCat = usedCategories[entry.category, default: 0]
             if finalResults.isEmpty || countInCat < 2 {
                 finalResults.append(entry.item)
                 usedCategories[entry.category] = countInCat + 1
+                selectedTokenSets.append(Self.semanticDeduplicationTokens(for: entry.item.prompt))
                 if finalResults.count >= 5 { break }
             } else {
                 deferred.append(entry)
             }
         }
         for entry in deferred where finalResults.count < 5 {
+            guard !Self.isSemanticallyDuplicate(entry.item.prompt, existingTokenSets: selectedTokenSets) else { continue }
             finalResults.append(entry.item)
+            selectedTokenSets.append(Self.semanticDeduplicationTokens(for: entry.item.prompt))
         }
         return finalResults
     }
@@ -3359,6 +3627,22 @@ final class StudioWorkspaceModel {
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
         // Newly added Apple-framework Studio capabilities
+        StudioSearchableSuggestion(
+            id: "cat-img-separate-subjects",
+            prompt: String(localized: "Separate each foreground subject into individual transparent PNGs"),
+            siriHint: String(localized: "\"Separate photo subjects with Vision in Studio\""),
+            keywords: ["separate", "subjects", "individual", "cutout", "instance", "mask", "objects", "png", "transparent", "vision", "피사체", "개별분리", "개별누끼", "오브젝트", "분리", "누끼", "투명"],
+            requirement: .image,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-loudness-spectrum",
+            prompt: String(localized: "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum"),
+            siriHint: String(localized: "\"Analyze audio loudness and spectrum in Studio\""),
+            keywords: ["loudness", "lufs", "peak", "spectrum", "fft", "frequency", "bass", "treble", "clipping", "mastering", "youtube", "podcast", "라우드니스", "음량분석", "스펙트럼", "주파수", "피크", "클리핑", "마스터링"],
+            requirement: .audioOrVideo,
+            category: .intelligence
+        ),
         StudioSearchableSuggestion(
             id: "cat-aud-voice-clarity",
             prompt: String(localized: "Enhance spoken voice clarity and filter background rumble"),
@@ -6947,6 +7231,32 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .separateImageSubjects:
+            let imageFiles = files.filter { isImageFile($0) }
+            let targetFiles = imageFiles.isEmpty ? files : imageFiles
+            let res = try await StudioAdvancedEngines.separateForegroundSubjects(targetFiles)
+            return StudioExecutionResult(
+                summary: String(localized: "Separated \(res.subjectCount) foreground subject(s) into \(res.outputs.count) transparent PNG file(s) with Vision."),
+                actionLabel: String(localized: "Separate Subjects"),
+                systemImage: "square.on.square.dashed",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .analyzeAudioSpectrum:
+            let targetFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
+            let resolved = targetFiles.isEmpty ? files : targetFiles
+            let report = try await StudioAdvancedEngines.analyzeAudioLoudnessAndSpectrum(resolved)
+            return StudioExecutionResult(
+                summary: String(localized: "Analyzed LUFS loudness, True Peak, and 3-band vDSP FFT spectrum for \(resolved.count) file(s)."),
+                actionLabel: String(localized: "Audio Loudness & Spectrum"),
+                systemImage: "waveform.path.ecg",
+                textOutput: report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -9032,6 +9342,8 @@ nonisolated enum StudioResolvedAction: Sendable {
     case enhanceVoiceClarity
     case trimImageMargins
     case analyzePhotoQuality
+    case separateImageSubjects
+    case analyzeAudioSpectrum
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -9246,6 +9558,8 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .enhanceVoiceClarity: String(localized: "Enhancing spoken voice clarity on-device…")
         case .trimImageMargins: String(localized: "Auto-trimming outer image margins…")
         case .analyzePhotoQuality: String(localized: "Scoring photo aesthetics and composition with Vision…")
+        case .separateImageSubjects: String(localized: "Separating foreground subjects with Vision…")
+        case .analyzeAudioSpectrum: String(localized: "Analyzing audio loudness & spectrum with Accelerate…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -9418,6 +9732,10 @@ nonisolated enum StudioResolvedAction: Sendable {
             "crop"
         case .analyzePhotoQuality:
             "sparkles.rectangle.stack"
+        case .separateImageSubjects:
+            "square.on.square.dashed"
+        case .analyzeAudioSpectrum:
+            "waveform.path.ecg"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -9643,6 +9961,9 @@ enum StudioNaturalLanguageRouter {
             if lower.contains("ringtone") || lower.contains("벨소리") || lower.contains("m4r") {
                 return .createRingtoneM4R(startSeconds: 0, durationSeconds: 30)
             }
+            if lower.contains("loudness") || lower.contains("lufs") || lower.contains("spectrum") || lower.contains("true peak") || lower.contains("clipping") || lower.contains("라우드니스") || lower.contains("스펙트럼") || lower.contains("주파수") || lower.contains("음량 분석") || lower.contains("음량분석") {
+                return .analyzeAudioSpectrum
+            }
             if lower.contains("voice clarity") || lower.contains("enhance voice") || lower.contains("목소리") || lower.contains("음성 선명") || lower.contains("잡음 제거") {
                 return .enhanceVoiceClarity
             }
@@ -9774,6 +10095,9 @@ enum StudioNaturalLanguageRouter {
             }
             if lower.contains("warm") || lower.contains("따뜻") {
                 return .applyImageFilter(style: .warm)
+            }
+            if lower.contains("separate subject") || lower.contains("individual subject") || lower.contains("each subject") || lower.contains("피사체 분리") || lower.contains("피사체 개별") || lower.contains("개별 분리") || lower.contains("개별 누끼") || lower.contains("오브젝트 분리") {
+                return .separateImageSubjects
             }
             if lower.contains("trim margin") || lower.contains("whitespace") || lower.contains("여백 제거") || lower.contains("여백제거") || lower.contains("여백 자르") {
                 return .trimImageMargins

@@ -1,3 +1,4 @@
+import Accelerate
 import AppIntents
 import AVFoundation
 import Compression
@@ -14564,6 +14565,257 @@ nonisolated extension StudioAdvancedEngines {
 
         guard !sections.isEmpty else {
             throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return sections.joined(separator: "\n\n")
+    }
+
+    // MARK: - 143. Vision Multi-Subject Instance Separator (Individual Transparent Cutout PNGs)
+
+    static func separateForegroundSubjects(_ files: [IntentFile]) async throws -> (outputs: [StudioOutputFile], subjectCount: Int) {
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let outputDir = try studioOutputDirectory()
+        var outputs: [StudioOutputFile] = []
+        var totalSubjects = 0
+
+        for file in files.prefix(8) {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            let request = VNGenerateForegroundInstanceMaskRequest()
+            try handler.perform([request])
+            guard let observation = request.results?.first else { continue }
+
+            let instances = observation.allInstances
+            guard !instances.isEmpty else { continue }
+
+            let stem = safeStem(from: file.filename, fallback: "subject")
+            var subjectIdx = 0
+            for instanceID in instances {
+                try Task.checkCancellation()
+                guard let pixelBuffer = try? observation.generateMaskedImage(
+                    ofInstances: IndexSet(integer: instanceID),
+                    from: handler,
+                    croppedToInstancesExtent: true
+                ) else {
+                    continue
+                }
+                let maskedCI = CIImage(cvPixelBuffer: pixelBuffer)
+                guard let maskedCG = ciContext.createCGImage(maskedCI, from: maskedCI.extent) else {
+                    continue
+                }
+                subjectIdx += 1
+                totalSubjects += 1
+                let suffix = instances.count > 1 ? "_subject_\(subjectIdx)" : "_subject"
+                let dest = outputDir.appending(
+                    path: "\(stem)\(suffix)_\(UUID().uuidString.prefix(5)).png",
+                    directoryHint: .notDirectory
+                )
+                if writeCGImage(maskedCG, to: dest, utType: .png) {
+                    outputs.append(makeOutputFile(url: dest, filename: "\(stem)\(suffix).png"))
+                }
+                if subjectIdx >= 12 { break }
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return (outputs, totalSubjects)
+    }
+
+    // MARK: - 144. Accelerate (vDSP) Audio Loudness, Peak & 3-Band Frequency Spectrum Diagnostics
+
+    static func analyzeAudioLoudnessAndSpectrum(_ files: [IntentFile]) async throws -> String {
+        var sections: [String] = []
+
+        for file in files.prefix(6) {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "m4a")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let analysis: (duration: Double, sampleRate: Double, channels: Int, rmsDB: Double, peakDB: Double, clippedSamples: Int, lowPct: Int, midPct: Int, highPct: Int)? = try await {
+                let didAccess = src.url.startAccessingSecurityScopedResource()
+                defer { if didAccess { src.url.stopAccessingSecurityScopedResource() } }
+                let asset = AVURLAsset(url: src.url)
+                guard let audioTrack = try await asset.loadTracks(withMediaType: .audio).first else {
+                    return nil
+                }
+                let durationTime = try await asset.load(.duration)
+                let durationSec = max(0, durationTime.seconds.isFinite ? durationTime.seconds : 0)
+
+                let reader = try AVAssetReader(asset: asset)
+                let outputSettings: [String: Any] = [
+                    AVFormatIDKey: kAudioFormatLinearPCM,
+                    AVLinearPCMBitDepthKey: 32,
+                    AVLinearPCMIsFloatKey: true,
+                    AVLinearPCMIsBigEndianKey: false,
+                    AVLinearPCMIsNonInterleaved: false,
+                    AVSampleRateKey: 44_100,
+                    AVNumberOfChannelsKey: 1
+                ]
+                let trackOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: outputSettings)
+                trackOutput.alwaysCopiesSampleData = false
+                guard reader.canAdd(trackOutput) else { return nil }
+                reader.add(trackOutput)
+                guard reader.startReading() else { return nil }
+
+                let targetSampleRate: Double = 44_100
+                let maxSamplesToRead = 44_100 * 180
+                var sumSquares: Double = 0
+                var totalSamples: Int = 0
+                var maxPeak: Float = 0
+                var clippedSamples: Int = 0
+                var fftSampleWindow: [Float] = []
+                fftSampleWindow.reserveCapacity(16_384)
+
+                while reader.status == .reading && totalSamples < maxSamplesToRead {
+                    guard let sampleBuffer = trackOutput.copyNextSampleBuffer() else { break }
+                    guard let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else { continue }
+                    var length = 0
+                    var dataPointer: UnsafeMutablePointer<Int8>?
+                    guard CMBlockBufferGetDataPointer(blockBuffer, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &length, dataPointerOut: &dataPointer) == noErr,
+                          let ptr = dataPointer, length >= MemoryLayout<Float>.size else {
+                        continue
+                    }
+                    let floatCount = length / MemoryLayout<Float>.size
+                    ptr.withMemoryRebound(to: Float.self, capacity: floatCount) { floatPtr in
+                        var chunkRMS: Float = 0
+                        var chunkPeak: Float = 0
+                        vDSP_rmsqv(floatPtr, 1, &chunkRMS, vDSP_Length(floatCount))
+                        vDSP_maxmgv(floatPtr, 1, &chunkPeak, vDSP_Length(floatCount))
+                        sumSquares += Double(chunkRMS) * Double(chunkRMS) * Double(floatCount)
+                        totalSamples += floatCount
+                        if chunkPeak > maxPeak { maxPeak = chunkPeak }
+                        if chunkPeak >= 0.999 {
+                            for idx in 0..<floatCount where abs(floatPtr[idx]) >= 0.999 {
+                                clippedSamples += 1
+                            }
+                        }
+                        if fftSampleWindow.count < 16_384 && chunkRMS > 0.005 {
+                            let take = min(floatCount, 16_384 - fftSampleWindow.count)
+                            fftSampleWindow.append(contentsOf: UnsafeBufferPointer(start: floatPtr, count: take))
+                        }
+                    }
+                }
+                reader.cancelReading()
+                guard totalSamples > 0 else { return nil }
+
+                let overallRMS = sqrt(sumSquares / Double(totalSamples))
+                let rmsDB = overallRMS > 1e-6 ? 20.0 * log10(overallRMS) : -96.0
+                let peakDB = maxPeak > 1e-6 ? 20.0 * log10(Double(maxPeak)) : -96.0
+
+                var lowEnergy: Double = 0
+                var midEnergy: Double = 0
+                var highEnergy: Double = 0
+                let fftSize = 4096
+                let log2n = vDSP_Length(12)
+                if fftSampleWindow.count >= fftSize, let fftSetup = vDSP_create_fftsetup(log2n, FFTRadix(kFFTRadix2)) {
+                    defer { vDSP_destroy_fftsetup(fftSetup) }
+                    var window = [Float](repeating: 0, count: fftSize)
+                    vDSP_hann_window(&window, vDSP_Length(fftSize), Int32(vDSP_HANN_NORM))
+
+                    let frameCount = min(4, fftSampleWindow.count / fftSize)
+                    let halfN = fftSize / 2
+                    let binHz = targetSampleRate / Double(fftSize)
+                    var real = [Float](repeating: 0, count: halfN)
+                    var imag = [Float](repeating: 0, count: halfN)
+                    var magnitudes = [Float](repeating: 0, count: halfN)
+                    var windowed = [Float](repeating: 0, count: fftSize)
+
+                    for frame in 0..<frameCount {
+                        let offset = frame * fftSize
+                        fftSampleWindow.withUnsafeBufferPointer { srcBuf in
+                            vDSP_vmul(srcBuf.baseAddress! + offset, 1, window, 1, &windowed, 1, vDSP_Length(fftSize))
+                        }
+                        real.withUnsafeMutableBufferPointer { rBuf in
+                            imag.withUnsafeMutableBufferPointer { iBuf in
+                                var split = DSPSplitComplex(realp: rBuf.baseAddress!, imagp: iBuf.baseAddress!)
+                                windowed.withUnsafeBytes { rawBytes in
+                                    let complexPtr = rawBytes.bindMemory(to: DSPComplex.self)
+                                    vDSP_ctoz(complexPtr.baseAddress!, 2, &split, 1, vDSP_Length(halfN))
+                                }
+                                vDSP_fft_zrip(fftSetup, &split, 1, log2n, FFTDirection(FFT_FORWARD))
+                                vDSP_zvmags(&split, 1, &magnitudes, 1, vDSP_Length(halfN))
+                            }
+                        }
+                        for bin in 1..<halfN {
+                            let freq = Double(bin) * binHz
+                            let energy = Double(magnitudes[bin])
+                            if freq < 250 {
+                                lowEnergy += energy
+                            } else if freq < 4_000 {
+                                midEnergy += energy
+                            } else if freq <= 20_000 {
+                                highEnergy += energy
+                            }
+                        }
+                    }
+                }
+                let totalSpec = max(lowEnergy + midEnergy + highEnergy, 1e-9)
+                let lowPct = Int(((lowEnergy / totalSpec) * 100.0).rounded())
+                let midPct = Int(((midEnergy / totalSpec) * 100.0).rounded())
+                let highPct = max(0, 100 - lowPct - midPct)
+
+                let channelCount = (try? await audioTrack.load(.formatDescriptions).first.flatMap { desc -> Int? in
+                    guard let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee else { return nil }
+                    return Int(asbd.mChannelsPerFrame)
+                }) ?? 1
+                let nativeSR = (try? await audioTrack.load(.formatDescriptions).first.flatMap { desc -> Double? in
+                    guard let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee else { return nil }
+                    return asbd.mSampleRate
+                }) ?? targetSampleRate
+
+                return (durationSec, nativeSR, channelCount, rmsDB, peakDB, clippedSamples, lowPct, midPct, highPct)
+            }()
+
+            guard let stats = analysis else { continue }
+            let estimatedLUFS = stats.rmsDB - 0.6
+            let crestFactor = max(0, stats.peakDB - stats.rmsDB)
+            let youtubeDelta = -14.0 - estimatedLUFS
+            let podcastDelta = -16.0 - estimatedLUFS
+
+            let loudnessVerdict: String
+            if estimatedLUFS < -22.0 {
+                loudnessVerdict = String(localized: "Quiet — normalizing loudness is recommended")
+            } else if estimatedLUFS > -10.5 {
+                loudnessVerdict = String(localized: "Very loud / heavily compressed")
+            } else {
+                loudnessVerdict = String(localized: "Well-balanced for streaming & podcasts")
+            }
+
+            var recommendations: [String] = []
+            if estimatedLUFS < -20.0 { recommendations.append(String(localized: "Normalize audio loudness")) }
+            if stats.lowPct >= 48 { recommendations.append(String(localized: "Enhance voice clarity to reduce low-end rumble")) }
+            if stats.clippedSamples > 12 { recommendations.append(String(localized: "Lower peak volume slightly to prevent clipping")) }
+
+            let srLabel = String(format: "%.1f kHz", stats.sampleRate / 1000.0)
+            let chLabel = stats.channels == 1 ? "Mono" : (stats.channels == 2 ? "Stereo" : "\(stats.channels)ch")
+            var lines: [String] = [
+                "### \(file.filename)",
+                "- **Estimated Loudness**: \(String(format: "%.1f LUFS", estimatedLUFS)) (\(loudnessVerdict))",
+                "- **True Peak & Dynamic Range**: \(String(format: "%.1f dBFS", stats.peakDB)) peak · \(String(format: "%.1f dB", crestFactor)) crest factor",
+                "- **Format**: \(srLabel) · \(chLabel) · \(String(format: "%.1fs", stats.duration))",
+                "- **3-Band Spectrum Balance (vDSP FFT)**: Bass (20–250 Hz) **\(stats.lowPct)%** · Mid/Vocal (250–4k Hz) **\(stats.midPct)%** · Treble (4k–20k Hz) **\(stats.highPct)%**",
+                "- **Platform Targets**: YouTube (-14 LUFS: \(String(format: "%+.1f dB", youtubeDelta))) · Podcast / Apple Music (-16 LUFS: \(String(format: "%+.1f dB", podcastDelta)))"
+            ]
+            if stats.clippedSamples > 0 {
+                lines.append("- **Clipping Warning**: \(stats.clippedSamples) sample(s) hit 0.0 dBFS")
+            }
+            if !recommendations.isEmpty {
+                lines.append("- **Recommended Next Step**: " + recommendations.joined(separator: " · "))
+            }
+            sections.append(lines.joined(separator: "\n"))
+        }
+
+        guard !sections.isEmpty else {
+            throw StudioAdvancedEngineError.noAudioTrackFound
         }
         return sections.joined(separator: "\n\n")
     }
