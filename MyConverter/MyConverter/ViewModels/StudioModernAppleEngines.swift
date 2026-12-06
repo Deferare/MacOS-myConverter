@@ -2,6 +2,7 @@ import AppIntents
 import AVFoundation
 import CoreGraphics
 import CoreImage
+import CoreText
 import Foundation
 import ImageIO
 import NaturalLanguage
@@ -191,6 +192,36 @@ fileprivate struct GenerableInteractiveStudySheet {
 
     @Guide(description: "3 to 5 self-check quiz items formatted strictly as 'Question | Option A | Option B | Option C | CorrectIndex(0-2)'.")
     var quizQuestions: [String]
+}
+
+@Generable(description: "Apple News+ editorial magazine cover / depth poster copy tailored to a photo.")
+fileprivate struct GenerableDepthCoverCopy {
+    @Guide(description: "Ultra-short 1 to 2 word bold display headline (max 14 chars, uppercase-friendly) placed behind the foreground subject.")
+    var headline: String
+
+    @Guide(description: "Short 2 to 4 word editorial kicker tag shown at the top (e.g. 'SPECIAL EDITION', 'AUTUMN ISSUE').")
+    var kicker: String
+
+    @Guide(description: "Concise 1-line bottom caption or subtitle (max 52 chars).")
+    var subtitle: String
+}
+
+@Generable(description: "Structured executive briefing micro-site content extracted from documents, recordings, or data.")
+fileprivate struct GenerableExecutiveBriefing {
+    @Guide(description: "Clear, authoritative briefing title.")
+    var title: String
+
+    @Guide(description: "Crisp 1 to 2 sentence executive TL;DR.")
+    var tldr: String
+
+    @Guide(description: "3 to 4 key metric callouts formatted strictly as 'Value :: Metric Label :: Short Context'.")
+    var metrics: [String]
+
+    @Guide(description: "3 to 5 key findings formatted strictly as 'Heading :: Concise Detail'.")
+    var findings: [String]
+
+    @Guide(description: "3 to 5 concrete next-step action items.")
+    var actions: [String]
 }
 #endif
 
@@ -2562,6 +2593,691 @@ nonisolated enum StudioModernAppleEngines {
             throw StudioAdvancedEngineError.imageProcessingFailed
         }
         return outputs
+    }
+
+    // MARK: - 162. Vision Foreground Mask + CoreText + FoundationModels Depth-Layered Magazine Cover Poster
+
+    /// Creates an Apple Lock Screen / Apple News+ style depth-layered editorial cover poster:
+    /// renders bold display typography BEHIND the foreground subject (isolated via Vision Instance Mask)
+    /// and IN FRONT of the background, with FoundationModels-generated copy and color-harmonized accents.
+    static func generateDepthCoverPoster(
+        _ files: [IntentFile],
+        customHeadline: String? = nil,
+        customSubtitle: String? = nil,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        let imageFiles = files.filter { StudioWorkspaceModel.isImageFile($0) }
+        guard !imageFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in imageFiles.enumerated() {
+            try Task.checkCancellation()
+            onSubProgress?(0.15 + 0.75 * (Double(index) / Double(max(imageFiles.count, 1))))
+            let (localURL, ownsTemp) = try materialize(file, fallbackExtension: "jpg")
+            defer { if ownsTemp { try? FileManager.default.removeItem(at: localURL) } }
+
+            guard let sourceCG = loadOrientedCGImage(from: localURL, context: ciContext) else { continue }
+            let origW = CGFloat(sourceCG.width)
+            let origH = CGFloat(sourceCG.height)
+            guard origW > 0, origH > 0 else { continue }
+
+            let canvasW: CGFloat = 1600
+            let canvasH: CGFloat = 2000
+            let scale = max(canvasW / origW, canvasH / origH)
+            let drawW = origW * scale
+            let drawH = origH * scale
+            let drawRect = CGRect(x: (canvasW - drawW) / 2.0, y: (canvasH - drawH) / 2.0, width: drawW, height: drawH)
+
+            guard let bgCtx = CGContext(
+                data: nil,
+                width: Int(canvasW),
+                height: Int(canvasH),
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { continue }
+            bgCtx.interpolationQuality = .high
+            bgCtx.draw(sourceCG, in: drawRect)
+            guard let croppedCanvasCG = bgCtx.makeImage() else { continue }
+
+            let sceneLabel: String = await { () -> String in
+                guard let labels = try? await ClassifyImageRequest().perform(on: croppedCanvasCG),
+                      let top = labels.first(where: { $0.confidence >= 0.30 }) else {
+                    return "Editorial Portrait"
+                }
+                return top.identifier.replacingOccurrences(of: "_", with: " ")
+            }()
+
+            // Isolate foreground subject via Vision Instance Mask so headline sits BEHIND the subject
+            var subjectCutoutCG: CGImage? = nil
+            let maskRequest = VNGenerateForegroundInstanceMaskRequest()
+            let handler = VNImageRequestHandler(cgImage: croppedCanvasCG, options: [:])
+            try? handler.perform([maskRequest])
+            if let observation = maskRequest.results?.first,
+               !observation.allInstances.isEmpty,
+               let maskBuffer = try? observation.generateScaledMaskForImage(forInstances: observation.allInstances, from: handler) {
+                let baseCI = CIImage(cgImage: croppedCanvasCG)
+                let extent = baseCI.extent
+                var maskCI = CIImage(cvPixelBuffer: maskBuffer)
+                if maskCI.extent.width > 0 && maskCI.extent.height > 0 {
+                    maskCI = maskCI.transformed(by: CGAffineTransform(
+                        scaleX: extent.width / maskCI.extent.width,
+                        y: extent.height / maskCI.extent.height
+                    )).cropped(to: extent)
+                }
+                let clearBG = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: extent)
+                if let blend = CIFilter(name: "CIBlendWithMask") {
+                    blend.setValue(baseCI, forKey: kCIInputImageKey)
+                    blend.setValue(clearBG, forKey: kCIInputBackgroundImageKey)
+                    blend.setValue(maskCI, forKey: kCIInputMaskImageKey)
+                    if let outCI = blend.outputImage?.cropped(to: extent) {
+                        subjectCutoutCG = ciContext.createCGImage(outCI, from: extent)
+                    }
+                }
+            }
+
+            var headline = (customHeadline?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? ""
+            var kicker = "STUDIO EDITION"
+            var subtitle = (customSubtitle?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? ""
+
+            #if canImport(FoundationModels)
+            if headline.isEmpty, case .available = SystemLanguageModel.default.availability {
+                let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+                let instructions = """
+                Write minimal, museum-grade Apple News+ magazine cover typography copy in '\(appLang)'.
+                Keep the headline ultra-short (1-2 punchy words, <= 12 chars) so it looks dramatic behind a subject.
+                """
+                let prompt = "Photo scene: \(sceneLabel). Filename: \(file.filename)."
+                if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+                    to: prompt,
+                    generating: GenerableDepthCoverCopy.self,
+                    options: GenerationOptions(temperature: 0.7)
+                ) {
+                    let c = resp.content
+                    if !c.headline.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        headline = c.headline.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                    if !c.kicker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        kicker = c.kicker.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                    }
+                    if subtitle.isEmpty && !c.subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        subtitle = c.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                }
+            }
+            #endif
+
+            if headline.isEmpty {
+                let cleanScene = sceneLabel.split(separator: " ").first.map(String.init) ?? "STUDIO"
+                headline = cleanScene.uppercased()
+            }
+            if subtitle.isEmpty {
+                let year = Calendar.current.component(.year, from: .now)
+                subtitle = "Visual Story · \(year)"
+            }
+
+            guard let ctx = CGContext(
+                data: nil,
+                width: Int(canvasW),
+                height: Int(canvasH),
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { continue }
+            ctx.interpolationQuality = .high
+            let fullRect = CGRect(x: 0, y: 0, width: canvasW, height: canvasH)
+            ctx.draw(croppedCanvasCG, in: fullRect)
+
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            if let topGrad = CGGradient(
+                colorsSpace: colorSpace,
+                colors: [CGColor(red: 0, green: 0, blue: 0, alpha: 0.42), CGColor(red: 0, green: 0, blue: 0, alpha: 0)] as CFArray,
+                locations: [0, 1]
+            ) {
+                ctx.drawLinearGradient(topGrad, start: CGPoint(x: 0, y: canvasH), end: CGPoint(x: 0, y: canvasH * 0.58), options: [])
+            }
+            if let botGrad = CGGradient(
+                colorsSpace: colorSpace,
+                colors: [CGColor(red: 0, green: 0, blue: 0, alpha: 0.56), CGColor(red: 0, green: 0, blue: 0, alpha: 0)] as CFArray,
+                locations: [0, 1]
+            ) {
+                ctx.drawLinearGradient(botGrad, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: canvasH * 0.34), options: [])
+            }
+
+            // Layer 3: Display headline placed behind foreground subject
+            let headlineFontSize: CGFloat = headline.count <= 6 ? 250 : (headline.count <= 10 ? 190 : 148)
+            drawCenteredCoreText(
+                headline,
+                in: ctx,
+                yBaseline: canvasH - 420,
+                maxWidth: canvasW - 140,
+                fontSize: headlineFontSize,
+                isBold: true,
+                color: CGColor(red: 1, green: 1, blue: 1, alpha: 0.94),
+                shadowOpacity: 0.25
+            )
+
+            // Layer 4: Foreground subject cutout drawn OVER the headline (Apple Depth Effect)
+            if let subjectCutoutCG {
+                ctx.draw(subjectCutoutCG, in: fullRect)
+            }
+
+            // Layer 5: Foreground editorial kicker & subtitle
+            drawCenteredCoreText(
+                kicker,
+                in: ctx,
+                yBaseline: canvasH - 130,
+                maxWidth: canvasW - 160,
+                fontSize: 36,
+                isBold: true,
+                color: CGColor(red: 1, green: 1, blue: 1, alpha: 0.86),
+                shadowOpacity: 0.35
+            )
+            drawCenteredCoreText(
+                subtitle,
+                in: ctx,
+                yBaseline: 120,
+                maxWidth: canvasW - 180,
+                fontSize: 44,
+                isBold: false,
+                color: CGColor(red: 1, green: 1, blue: 1, alpha: 0.92),
+                shadowOpacity: 0.45
+            )
+
+            guard let finalCG = ctx.makeImage() else { continue }
+            let stem = safeStem(from: file.filename, fallback: "DepthCover")
+            let destURL = outputDir.appending(
+                path: "\(stem)_cover_\(UUID().uuidString.prefix(5)).jpg",
+                directoryHint: .notDirectory
+            )
+            if writeCGImage(finalCG, to: destURL, utType: .jpeg) {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_cover.jpg"))
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        onSubProgress?(1.0)
+        return outputs
+    }
+
+    // MARK: - 163. Vision 26 / Speech + FoundationModels Interactive Executive Briefing Micro-Site (.html)
+
+    /// Transforms any PDF, meeting audio/video, CSV/JSON dataset, or document into a self-contained,
+    /// offline Apple Liquid Glass interactive executive briefing webpage (.html) with KPI callouts,
+    /// collapsible findings, live action checklist progress bar, and light/dark theme toggle.
+    static func generateInteractiveBriefingHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, metricCount: Int, actionCount: Int) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        let ext = URL(filePath: firstFile.filename).pathExtension.lowercased()
+        let stem = safeStem(from: firstFile.filename, fallback: "Briefing")
+        onSubProgress?(0.18)
+
+        let sourceText: String
+        if ext == "pdf" {
+            let raw = (try? await StudioAdvancedEngines.extractPDFText(firstFile, startPage: 1, endPage: 10)) ?? ""
+            sourceText = raw.trimmingCharacters(in: .whitespacesAndNewlines).count >= 40
+                ? raw
+                : ((try? await convertDocumentToMarkdown([firstFile]).markdown) ?? "")
+        } else if StudioWorkspaceModel.isImageFile(firstFile) {
+            sourceText = (try? await convertDocumentToMarkdown(files).markdown) ?? ""
+        } else if StudioWorkspaceModel.isAudioFile(firstFile) || StudioWorkspaceModel.isVideoFile(firstFile) {
+            let srtIntent = GenerateVideoSubtitlesIntent()
+            srtIntent.inputFile = firstFile
+            if let srtRes = try? await srtIntent.perform(), let srtFile = srtRes.value {
+                sourceText = (try? StudioAdvancedEngines.readTextFile(srtFile)) ?? ""
+            } else {
+                sourceText = ""
+            }
+        } else {
+            sourceText = try StudioAdvancedEngines.readTextFile(firstFile)
+        }
+
+        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        onSubProgress?(0.52)
+
+        var title = stem
+        var tldr = ""
+        var metrics: [(value: String, label: String, context: String)] = []
+        var findings: [(heading: String, detail: String)] = []
+        var actions: [String] = []
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let instructions = """
+            Create a sharp, boardroom-ready executive briefing from the provided source content.
+            Write all text naturally in '\(appLang)'. Every metric, finding, and action must be grounded strictly in the source.
+            """
+            if let resp = try? await LanguageModelSession(instructions: instructions).respond(
+                to: String(trimmed.prefix(3_600)),
+                generating: GenerableExecutiveBriefing.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                if !c.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    title = c.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                tldr = c.tldr.trimmingCharacters(in: .whitespacesAndNewlines)
+                for raw in c.metrics {
+                    let parts = raw.components(separatedBy: "::").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    if parts.count >= 2, !parts[0].isEmpty, !parts[1].isEmpty {
+                        metrics.append((parts[0], parts[1], parts.count >= 3 ? parts[2] : ""))
+                    }
+                }
+                for raw in c.findings {
+                    let parts = raw.components(separatedBy: "::").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    if parts.count >= 2, !parts[0].isEmpty, !parts[1].isEmpty {
+                        findings.append((parts[0], parts.dropFirst().joined(separator: " ")))
+                    }
+                }
+                actions = c.actions.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            }
+        }
+        #endif
+
+        let sentences = trimmed
+            .replacingOccurrences(of: "\n", with: " ")
+            .components(separatedBy: ". ")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { $0.count >= 16 }
+        if tldr.isEmpty {
+            tldr = sentences.prefix(2).joined(separator: ". ")
+        }
+        if metrics.isEmpty {
+            let words = trimmed.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
+            let readMin = max(1, Int(ceil(Double(words) / 200.0)))
+            metrics = [
+                ("\(words)", "Words", "Source volume"),
+                ("\(readMin) min", "Read Time", "Estimated"),
+                ("\(files.count)", "Source Files", ext.uppercased())
+            ]
+        }
+        if findings.isEmpty {
+            for (idx, sent) in sentences.prefix(4).enumerated() {
+                findings.append(("Key Point \(idx + 1)", sent))
+            }
+        }
+        if actions.isEmpty {
+            actions = ["Review key findings with stakeholders", "Share finalized briefing", "Track follow-up milestones"]
+        }
+
+        onSubProgress?(0.84)
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+             .replacingOccurrences(of: "<", with: "&lt;")
+             .replacingOccurrences(of: ">", with: "&gt;")
+             .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+
+        let metricsHTML = metrics.prefix(4).map { m in
+            """
+            <div class="kpi glass">
+              <div class="kpi-val">\(esc(m.value))</div>
+              <div class="kpi-label">\(esc(m.label))</div>
+              \(m.context.isEmpty ? "" : "<div class=\"kpi-sub\">\(esc(m.context))</div>")
+            </div>
+            """
+        }.joined(separator: "\n")
+
+        let findingsHTML = findings.prefix(6).enumerated().map { idx, f in
+            """
+            <details class="finding glass" \(idx < 2 ? "open" : "")>
+              <summary><span>\(esc(f.heading))</span></summary>
+              <p>\(esc(f.detail))</p>
+            </details>
+            """
+        }.joined(separator: "\n")
+
+        let actionsHTML = actions.prefix(6).enumerated().map { idx, a in
+            """
+            <label class="todo-item">
+              <input type="checkbox" onchange="updateProgress()" data-idx="\(idx)" />
+              <span>\(esc(a))</span>
+            </label>
+            """
+        }.joined(separator: "\n")
+
+        let html = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>\(esc(title))</title>
+        <style>
+          :root { --bg: #f5f5f7; --fg: #1d1d1f; --muted: #6e6e73; --glass: rgba(255,255,255,0.72); --border: rgba(0,0,0,0.08); --accent: #f26b3d; }
+          [data-theme="dark"] { --bg: #0c0c0e; --fg: #f5f5f7; --muted: #98989d; --glass: rgba(30,30,34,0.72); --border: rgba(255,255,255,0.12); --accent: #ff8a5c; }
+          * { box-sizing: border-box; }
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; background: radial-gradient(circle at 12% 10%, rgba(242,107,61,0.12), transparent 42%), var(--bg); color: var(--fg); padding: 24px 18px 40px; line-height: 1.55; transition: background .25s, color .25s; }
+          .wrap { max-width: 780px; margin: 0 auto; }
+          .glass { background: var(--glass); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--border); border-radius: 18px; }
+          header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+          h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+          .tldr { margin: 0; color: var(--muted); font-size: 14px; }
+          .theme-btn { border: 1px solid var(--border); background: var(--glass); color: var(--fg); border-radius: 999px; padding: 7px 13px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+          .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 18px 0; }
+          .kpi { padding: 14px 16px; }
+          .kpi-val { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
+          .kpi-label { font-size: 12px; font-weight: 600; margin-top: 2px; }
+          .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+          h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 22px 0 10px; }
+          .finding { padding: 12px 16px; margin-bottom: 8px; }
+          .finding summary { font-weight: 600; font-size: 14px; cursor: pointer; list-style: none; }
+          .finding p { margin: 8px 0 2px; font-size: 13.5px; color: var(--muted); }
+          .todos { padding: 14px 16px; }
+          .bar-track { height: 6px; border-radius: 99px; background: var(--border); overflow: hidden; margin-bottom: 12px; }
+          .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), #f0478a); transition: width .25s ease; }
+          .todo-item { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 13.5px; cursor: pointer; }
+          .todo-item input:checked + span { text-decoration: line-through; color: var(--muted); }
+          @media print { .theme-btn { display: none; } body { background: #fff; color: #000; } }
+        </style>
+        </head>
+        <body>
+        <div class="wrap">
+          <header>
+            <div>
+              <h1>\(esc(title))</h1>
+              <p class="tldr">\(esc(tldr))</p>
+            </div>
+            <button class="theme-btn" onclick="toggleTheme()">Theme</button>
+          </header>
+          <section class="kpis">\(metricsHTML)</section>
+          <h2>Key Findings</h2>
+          \(findingsHTML)
+          <h2>Action Checklist (<span id="done-count">0</span>/\(min(actions.count, 6)))</h2>
+          <section class="todos glass">
+            <div class="bar-track"><div class="bar-fill" id="prog-fill"></div></div>
+            \(actionsHTML)
+          </section>
+        </div>
+        <script>
+          function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme');
+            document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+          }
+          function updateProgress() {
+            const boxes = Array.from(document.querySelectorAll('.todo-item input'));
+            const done = boxes.filter(b => b.checked).length;
+            document.getElementById('done-count').textContent = done;
+            document.getElementById('prog-fill').style.width = (boxes.length ? (done / boxes.length * 100) : 0) + '%';
+          }
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        </script>
+        </body>
+        </html>
+        """
+
+        let outputDir = try studioOutputDirectory()
+        let destURL = outputDir.appending(
+            path: "\(stem)_briefing_\(UUID().uuidString.prefix(5)).html",
+            directoryHint: .notDirectory
+        )
+        try html.write(to: destURL, atomically: true, encoding: .utf8)
+        onSubProgress?(1.0)
+        return (
+            makeOutputFile(url: destURL, filename: "\(stem)_briefing.html"),
+            title,
+            min(metrics.count, 4),
+            min(actions.count, 6)
+        )
+    }
+
+    // MARK: - 164. Vision Instance Mask + CoreImage + CoreGraphics Product Studio Packshot
+
+    /// Isolates any product/object from a casual photo via Vision Foreground Instance Mask,
+    /// frames it tightly with optical center-of-mass balance on a clean studio sweep backdrop,
+    /// and renders a realistic soft elliptical contact shadow underneath.
+    static func generateProductStudioPackshot(
+        _ files: [IntentFile],
+        style: String = "clean",
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        let imageFiles = files.filter { StudioWorkspaceModel.isImageFile($0) }
+        guard !imageFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one product photo")
+        }
+
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        var outputs: [StudioOutputFile] = []
+
+        for (index, file) in imageFiles.enumerated() {
+            try Task.checkCancellation()
+            onSubProgress?(0.15 + 0.80 * (Double(index) / Double(max(imageFiles.count, 1))))
+            let (localURL, ownsTemp) = try materialize(file, fallbackExtension: "jpg")
+            defer { if ownsTemp { try? FileManager.default.removeItem(at: localURL) } }
+
+            guard let sourceCG = loadOrientedCGImage(from: localURL, context: ciContext) else { continue }
+            let maskRequest = VNGenerateForegroundInstanceMaskRequest()
+            let handler = VNImageRequestHandler(cgImage: sourceCG, options: [:])
+            try? handler.perform([maskRequest])
+            guard let observation = maskRequest.results?.first,
+                  !observation.allInstances.isEmpty,
+                  let maskBuffer = try? observation.generateScaledMaskForImage(forInstances: observation.allInstances, from: handler) else {
+                continue
+            }
+
+            let baseCI = CIImage(cgImage: sourceCG)
+            let extent = baseCI.extent
+            var maskCI = CIImage(cvPixelBuffer: maskBuffer)
+            if maskCI.extent.width > 0 && maskCI.extent.height > 0 {
+                maskCI = maskCI.transformed(by: CGAffineTransform(
+                    scaleX: extent.width / maskCI.extent.width,
+                    y: extent.height / maskCI.extent.height
+                )).cropped(to: extent)
+            }
+            let clearBG = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: extent)
+            guard let blend = CIFilter(name: "CIBlendWithMask") else { continue }
+            blend.setValue(baseCI, forKey: kCIInputImageKey)
+            blend.setValue(clearBG, forKey: kCIInputBackgroundImageKey)
+            blend.setValue(maskCI, forKey: kCIInputMaskImageKey)
+            guard let cutoutCI = blend.outputImage?.cropped(to: extent),
+                  let cutoutCG = ciContext.createCGImage(cutoutCI, from: extent) else { continue }
+
+            let tightRect = alphaBoundingBox(of: cutoutCG) ?? CGRect(x: 0, y: 0, width: cutoutCG.width, height: cutoutCG.height)
+            let croppedSubject = cutoutCG.cropping(to: tightRect) ?? cutoutCG
+
+            let canvasSide: CGFloat = 1600
+            guard let ctx = CGContext(
+                data: nil,
+                width: Int(canvasSide),
+                height: Int(canvasSide),
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { continue }
+            ctx.interpolationQuality = .high
+
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            let lowerStyle = style.lowercased()
+            let topColor: CGColor
+            let bottomColor: CGColor
+            let shadowAlpha: CGFloat
+            if lowerStyle.contains("dark") || lowerStyle.contains("midnight") || lowerStyle.contains("다크") {
+                topColor = CGColor(red: 0.14, green: 0.15, blue: 0.18, alpha: 1)
+                bottomColor = CGColor(red: 0.07, green: 0.08, blue: 0.10, alpha: 1)
+                shadowAlpha = 0.55
+            } else if lowerStyle.contains("warm") || lowerStyle.contains("sand") || lowerStyle.contains("웜") {
+                topColor = CGColor(red: 0.97, green: 0.95, blue: 0.91, alpha: 1)
+                bottomColor = CGColor(red: 0.89, green: 0.85, blue: 0.79, alpha: 1)
+                shadowAlpha = 0.24
+            } else {
+                topColor = CGColor(red: 0.985, green: 0.987, blue: 0.992, alpha: 1)
+                bottomColor = CGColor(red: 0.90, green: 0.915, blue: 0.935, alpha: 1)
+                shadowAlpha = 0.22
+            }
+
+            if let bgGrad = CGGradient(colorsSpace: colorSpace, colors: [topColor, bottomColor] as CFArray, locations: [0, 1]) {
+                ctx.drawLinearGradient(bgGrad, start: CGPoint(x: 0, y: canvasSide), end: CGPoint(x: 0, y: 0), options: [])
+            }
+            if let keyLight = CGGradient(
+                colorsSpace: colorSpace,
+                colors: [CGColor(red: 1, green: 1, blue: 1, alpha: 0.28), CGColor(red: 1, green: 1, blue: 1, alpha: 0)] as CFArray,
+                locations: [0, 1]
+            ) {
+                ctx.drawRadialGradient(
+                    keyLight,
+                    startCenter: CGPoint(x: canvasSide * 0.5, y: canvasSide * 0.78),
+                    startRadius: 40,
+                    endCenter: CGPoint(x: canvasSide * 0.5, y: canvasSide * 0.65),
+                    endRadius: canvasSide * 0.62,
+                    options: []
+                )
+            }
+
+            let maxSubjectW = canvasSide * 0.72
+            let maxSubjectH = canvasSide * 0.70
+            let subW = CGFloat(croppedSubject.width)
+            let subH = CGFloat(croppedSubject.height)
+            let fitScale = min(maxSubjectW / max(subW, 1), maxSubjectH / max(subH, 1))
+            let targetW = subW * fitScale
+            let targetH = subH * fitScale
+            let targetX = (canvasSide - targetW) / 2.0
+            let targetY = (canvasSide - targetH) * 0.48
+
+            // Realistic elliptical contact shadow beneath the product
+            ctx.saveGState()
+            let shadowW = targetW * 0.78
+            let shadowH = max(36, targetW * 0.11)
+            let shadowCenter = CGPoint(x: canvasSide * 0.5, y: targetY + shadowH * 0.15)
+            ctx.translateBy(x: shadowCenter.x, y: shadowCenter.y)
+            ctx.scaleBy(x: 1.0, y: shadowH / max(shadowW, 1))
+            if let shadowGrad = CGGradient(
+                colorsSpace: colorSpace,
+                colors: [
+                    CGColor(red: 0, green: 0, blue: 0, alpha: shadowAlpha),
+                    CGColor(red: 0, green: 0, blue: 0, alpha: shadowAlpha * 0.35),
+                    CGColor(red: 0, green: 0, blue: 0, alpha: 0)
+                ] as CFArray,
+                locations: [0, 0.55, 1.0]
+            ) {
+                ctx.drawRadialGradient(
+                    shadowGrad,
+                    startCenter: .zero,
+                    startRadius: 0,
+                    endCenter: .zero,
+                    endRadius: shadowW * 0.5,
+                    options: []
+                )
+            }
+            ctx.restoreGState()
+
+            ctx.draw(croppedSubject, in: CGRect(x: targetX, y: targetY, width: targetW, height: targetH))
+
+            guard let finalCG = ctx.makeImage() else { continue }
+            let stem = safeStem(from: file.filename, fallback: "Packshot")
+            let destURL = outputDir.appending(
+                path: "\(stem)_packshot_\(UUID().uuidString.prefix(5)).jpg",
+                directoryHint: .notDirectory
+            )
+            if writeCGImage(finalCG, to: destURL, utType: .jpeg) {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_packshot.jpg"))
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        onSubProgress?(1.0)
+        return outputs
+    }
+
+    private static func drawCenteredCoreText(
+        _ text: String,
+        in ctx: CGContext,
+        yBaseline: CGFloat,
+        maxWidth: CGFloat,
+        fontSize: CGFloat,
+        isBold: Bool,
+        color: CGColor,
+        shadowOpacity: CGFloat
+    ) {
+        let uiType: CTFontUIFontType = isBold ? .emphasizedSystem : .system
+        var activeFont = CTFontCreateUIFontForLanguage(uiType, fontSize, nil)
+            ?? CTFontCreateWithName("HelveticaNeue-Bold" as CFString, fontSize, nil)
+        func makeLine(font: CTFont) -> CTLine {
+            let attrs: [CFString: Any] = [
+                kCTFontAttributeName: font,
+                kCTForegroundColorAttributeName: color
+            ]
+            let attrStr = CFAttributedStringCreate(nil, text as CFString, attrs as CFDictionary)!
+            return CTLineCreateWithAttributedString(attrStr)
+        }
+        var line = makeLine(font: activeFont)
+        let bounds = CTLineGetTypographicBounds(line, nil, nil, nil)
+        if bounds > maxWidth && bounds > 0 {
+            let shrink = max(0.35, maxWidth / CGFloat(bounds))
+            activeFont = CTFontCreateUIFontForLanguage(uiType, fontSize * shrink, nil)
+                ?? CTFontCreateWithName("HelveticaNeue-Bold" as CFString, fontSize * shrink, nil)
+            line = makeLine(font: activeFont)
+        }
+        let finalWidth = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        let xPos = (CGFloat(ctx.width) - finalWidth) / 2.0
+        ctx.saveGState()
+        if shadowOpacity > 0 {
+            ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 18, color: CGColor(red: 0, green: 0, blue: 0, alpha: shadowOpacity))
+        }
+        ctx.textMatrix = .identity
+        ctx.textPosition = CGPoint(x: xPos, y: yBaseline)
+        CTLineDraw(line, ctx)
+        ctx.restoreGState()
+    }
+
+    private static func alphaBoundingBox(of cgImage: CGImage) -> CGRect? {
+        let sampleSide = 128
+        var pixels = [UInt8](repeating: 0, count: sampleSide * sampleSide * 4)
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: sampleSide,
+            height: sampleSide,
+            bitsPerComponent: 8,
+            bytesPerRow: sampleSide * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        ctx.interpolationQuality = .low
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: sampleSide, height: sampleSide))
+        var minX = sampleSide, minY = sampleSide, maxX = -1, maxY = -1
+        for y in 0..<sampleSide {
+            for x in 0..<sampleSide {
+                let a = pixels[(y * sampleSide + x) * 4 + 3]
+                if a > 24 {
+                    if x < minX { minX = x }
+                    if x > maxX { maxX = x }
+                    if y < minY { minY = y }
+                    if y > maxY { maxY = y }
+                }
+            }
+        }
+        guard maxX >= minX, maxY >= minY else { return nil }
+        let sx = CGFloat(cgImage.width) / CGFloat(sampleSide)
+        let sy = CGFloat(cgImage.height) / CGFloat(sampleSide)
+        return CGRect(
+            x: max(0, floor(CGFloat(minX) * sx)),
+            y: max(0, floor(CGFloat(minY) * sy)),
+            width: min(CGFloat(cgImage.width), ceil(CGFloat(maxX - minX + 1) * sx)),
+            height: min(CGFloat(cgImage.height), ceil(CGFloat(maxY - minY + 1) * sy))
+        )
     }
 
     // MARK: - Lightweight Local File Helpers

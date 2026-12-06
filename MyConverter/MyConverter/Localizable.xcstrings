@@ -484,6 +484,64 @@
     "\"Create data chart in Studio\"" : {
 
     },
+    "\"Create depth-layered cover poster in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Erstelle ein Magazincover-Poster in Studio“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea una portada de revista en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Crée une couverture de magazine dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea una copertina di rivista in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioで雑誌表紙ポスターを作って」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 매거진 커버 포스터 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Crie uma capa de revista no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建杂志封面海报”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立雜誌封面海報」"
+          }
+        }
+      }
+    },
     "\"Create flashcards PDF in Studio\"" : {
 
     },
@@ -495,6 +553,64 @@
     },
     "\"Create Instagram carousel in Studio\"" : {
 
+    },
+    "\"Create interactive executive briefing in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Erstelle ein interaktives Briefing in Studio“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea un informe interactivo en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Crée un briefing interactif dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea un briefing interattivo in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioでインタラクティブなブリーフィングを作って」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 인터랙티브 브리핑 웹페이지 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Crie um briefing interativo no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建交互式简报网页”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立互動式簡報網頁」"
+          }
+        }
+      }
     },
     "\"Create interactive study sheet in Studio\"" : {
       "localizations" : {
@@ -607,6 +723,64 @@
     },
     "\"Create poster card in Studio\"" : {
 
+    },
+    "\"Create product studio packshot in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Erstelle einen Produkt-Packshot in Studio“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea una foto de producto de estudio en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Crée un packshot produit dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea uno scatto prodotto da studio in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioでスタジオ商品写真を作って」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 제품 스튜디오 컷 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Crie uma foto de produto de estúdio no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中生成产品棚拍图”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中製作產品棚拍圖」"
+          }
+        }
+      }
     },
     "\"Create quote card in Studio\"" : {
 
@@ -1241,6 +1415,64 @@
     },
     "\"Smart crop image with MyConverter\"" : {
 
+    },
+    "\"Smart crop images to 4:5 in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Schneide Bilder in Studio smart auf 4:5 zu“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Recorta las imágenes a 4:5 en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Recadre intelligemment les images en 4:5 dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Ritaglia le immagini in 4:5 in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioで画像を4:5にスマート切り抜きして」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 이미지를 4:5로 스마트 크롭해 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Recorte as imagens para 4:5 no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中将图片智能裁剪为 4:5”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中將圖片智慧裁切為 4:5」"
+          }
+        }
+      }
     },
     "\"Split audio in Studio\"" : {
 
@@ -14240,6 +14472,9 @@
     "brief" : {
 
     },
+    "briefing html" : {
+
+    },
     "Build a %lld-frame storyboard contact sheet" : {
       "localizations" : {
         "de" : {
@@ -14602,6 +14837,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在從圖片製作動態 GIF…"
+          }
+        }
+      }
+    },
+    "Building interactive executive briefing webpage with Apple Intelligence…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktive Briefing-Webseite wird mit Apple Intelligence erstellt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando página de informe interactivo con Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Création du briefing interactif avec Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creazione briefing interattivo con Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligenceでインタラクティブなブリーフィングを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence로 인터랙티브 브리핑 웹페이지를 생성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criando página de briefing interativo com Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 生成交互式高管简报网页…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 生成互動式主管簡報網頁…"
           }
         }
       }
@@ -20902,6 +21195,64 @@
     "completion" : {
 
     },
+    "Composing depth-layered magazine cover with Vision AI…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magazincover mit Tiefeneffekt wird mit Vision AI erstellt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Componiendo portada con profundidad usando Vision AI…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Composition de la couverture à effet de profondeur avec Vision AI…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Composizione copertina con profondità tramite Vision AI…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AIで奥行きのある雑誌表紙を合成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AI로 깊이 레이어 매거진 커버를 합성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compondo capa de revista com profundidade via Vision AI…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision AI 合成景深分层杂志封面…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision AI 合成景深分層雜誌封面…"
+          }
+        }
+      }
+    },
     "Composing photo collage…" : {
       "localizations" : {
         "de" : {
@@ -22349,6 +22700,9 @@
           }
         }
       }
+    },
+    "Compress video under %lld MB for sharing" : {
+
     },
     "Compress video under 8 MB for Discord or messaging" : {
       "localizations" : {
@@ -32272,6 +32626,67 @@
     "Create Comparison Matrix with Studio" : {
 
     },
+    "Create depth-layered cover poster from ${inputFiles}" : {
+
+    },
+    "Create Depth-Layered Magazine Cover Poster" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefen-Magazincover-Poster erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear portada de revista con profundidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une couverture de magazine à profondeur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea copertina di rivista con profondità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奥行きレイヤーの雑誌表紙ポスターを作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깊이 레이어 매거진 커버 포스터 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar capa de revista com profundidade"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建景深分层杂志封面海报"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立景深分層雜誌封面海報"
+          }
+        }
+      }
+    },
     "Create flashcards PDF for ${topic}" : {
 
     },
@@ -32280,6 +32695,67 @@
     },
     "Create GIF from Video" : {
 
+    },
+    "Create interactive executive briefing from ${inputFiles}" : {
+
+    },
+    "Create Interactive Executive Briefing Webpage" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktive Briefing-Webseite erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear página web de informe ejecutivo interactivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une page web de briefing interactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea pagina web di briefing esecutivo interattivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブ・ブリーフィングWebページを作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 브리핑 웹페이지 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar página web de briefing executivo interativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建交互式高管简报网页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立互動式主管簡報網頁"
+          }
+        }
+      }
     },
     "Create Interactive Study Sheet & Quiz" : {
 
@@ -32362,6 +32838,67 @@
           }
         }
       }
+    },
+    "Create Product Studio Packshot" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkt-Studio-Packshot erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear foto de producto de estudio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un packshot produit de studio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea scatto prodotto da studio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタジオ商品写真を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제품 스튜디오 팩샷 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar foto de produto de estúdio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建产品棚拍图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立產品棚拍圖"
+          }
+        }
+      }
+    },
+    "Create product studio packshot from ${inputFiles}" : {
+
     },
     "Create quote card for ${prompt}" : {
 
@@ -32636,6 +33173,64 @@
     },
     "Created %lld circular transparent avatar PNG(s)." : {
 
+    },
+    "Created %lld depth-layered editorial cover poster(s)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Magazincover-Poster mit Tiefeneffekt erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se crearon %lld portadas editoriales con efecto de profundidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld couverture(s) éditoriale(s) à effet de profondeur créée(s)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create %lld copertine editoriali con effetto profondità."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奥行きレイヤーのエディトリアル表紙ポスターを%lld枚作成しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깊이 레이어 에디토리얼 커버 포스터 %lld장을 생성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pôster(es) de capa editorial com profundidade criado(s)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已生成 %lld 张景深分层杂志封面海报。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已生成 %lld 張景深分層雜誌封面海報。"
+          }
+        }
+      }
     },
     "Created %lld white-bordered die-cut sticker PNG(s)." : {
 
@@ -32968,6 +33563,64 @@
         }
       }
     },
+    "Created interactive briefing '%@' with %lld KPIs and %lld action items." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Briefing „%1$@“ mit %2$lld KPIs und %3$lld Aufgaben erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se creó el informe interactivo «%1$@» con %2$lld KPIs y %3$lld acciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing interactif « %1$@ » créé avec %2$lld KPI et %3$lld actions."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creato briefing interattivo '%1$@' con %2$lld KPI e %3$lld azioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KPI %2$lld件とアクション項目%3$lld件を含むインタラクティブ・ブリーフィング「%1$@」を作成しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KPI %2$lld개와 실행 항목 %3$lld개가 포함된 인터랙티브 브리핑 '%1$@'을 생성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing interativo '%1$@' criado com %2$lld KPIs e %3$lld ações."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已创建交互式简报“%1$@”，包含 %2$lld 项核心指标和 %3$lld 项行动清单。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已建立互動式簡報「%1$@」，包含 %2$lld 項核心指標和 %3$lld 項行動清單。"
+          }
+        }
+      }
+    },
     "Created printable cut-out flashcards PDF with %lld cards (%@)." : {
       "localizations" : {
         "en" : {
@@ -33026,6 +33679,9 @@
 
     },
     "Creates an animated GIF from one or more video files with customizable resolution, frame rate, and playback speed, returning the generated GIF file(s) for sharing or saving." : {
+
+    },
+    "Creates an Apple Lock Screen / News+ style depth-layered cover poster with bold editorial typography placed behind the foreground subject using Vision Instance Mask and Apple Intelligence." : {
 
     },
     "Creating animated GIF…" : {
@@ -34358,6 +35014,9 @@
     "cutout" : {
 
     },
+    "Cuts out a product from a casual photo via Vision Instance Mask and places it onto a clean studio sweep backdrop with a grounded elliptical contact shadow." : {
+
+    },
     "Dark Mode PDF" : {
       "localizations" : {
         "de" : {
@@ -34415,6 +35074,9 @@
           }
         }
       }
+    },
+    "dashboard" : {
+
     },
     "data" : {
 
@@ -34748,6 +35410,67 @@
     },
     "denoise" : {
 
+    },
+    "depth poster" : {
+
+    },
+    "Depth-Layered Cover Poster" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefen-Coverposter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portada con profundidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couverture à profondeur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copertina con profondità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "奥行きカバーポスター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깊이 레이어 커버 포스터"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capa com profundidade"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "景深封面海报"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "景深封面海報"
+          }
+        }
+      }
     },
     "Describe how you want to convert your files." : {
       "localizations" : {
@@ -35448,6 +36171,64 @@
     },
     "Deskewed and scanned %lld document(s) using Vision." : {
 
+    },
+    "Desktop viewport" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desktop-Ansicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista de escritorio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vue bureau"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista desktop"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デスクトップ表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데스크톱 화면으로 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualização desktop"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面视图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面檢視"
+          }
+        }
+      }
     },
     "destination" : {
 
@@ -37173,6 +37954,7 @@
       }
     },
     "Drag to pan · double-click to cycle zoom" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37229,6 +38011,9 @@
           }
         }
       }
+    },
+    "Drag to pan · pinch or double-click to zoom" : {
+
     },
     "Drag to reorder or drop more files here." : {
       "extractionState" : "stale",
@@ -37768,6 +38553,9 @@
     "Duration" : {
 
     },
+    "ecommerce photo" : {
+
+    },
     "edit" : {
 
     },
@@ -37828,6 +38616,9 @@
           }
         }
       }
+    },
+    "editorial poster" : {
+
     },
     "email" : {
 
@@ -38697,6 +39488,9 @@
 
     },
     "exam" : {
+
+    },
+    "executive briefing" : {
 
     },
     "exif" : {
@@ -49206,6 +50000,64 @@
         }
       }
     },
+    "Grid" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raster"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuadrícula"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grille"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Griglia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グリッド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그리드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grade"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格狀"
+          }
+        }
+      }
+    },
     "Grid Split" : {
       "localizations" : {
         "de" : {
@@ -52003,6 +52855,67 @@
     "Instruction" : {
 
     },
+    "Interactive Executive Briefing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Briefing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informe ejecutivo interactivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing exécutif interactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing esecutivo interattivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブ・ブリーフィング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 브리핑 웹페이지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing executivo interativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交互式高管简报"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "互動式主管簡報"
+          }
+        }
+      }
+    },
+    "interactive report" : {
+
+    },
     "Interactive Study Guide" : {
       "localizations" : {
         "de" : {
@@ -53505,6 +54418,64 @@
     "list" : {
 
     },
+    "List" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elenco"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목록"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列表"
+          }
+        }
+      }
+    },
     "List all files and sizes inside this ZIP archive" : {
       "localizations" : {
         "de" : {
@@ -53779,6 +54750,9 @@
           }
         }
       }
+    },
+    "lock screen depth" : {
+
     },
     "Logo Overlay" : {
       "localizations" : {
@@ -54781,6 +55755,9 @@
 
     },
     "M4A" : {
+
+    },
+    "magazine cover" : {
 
     },
     "Make ${pdfFile} searchable with Vision OCR" : {
@@ -57855,6 +58832,64 @@
     },
     "MKV" : {
 
+    },
+    "Mobile viewport" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mobilansicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista móvil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vue mobile"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista mobile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイル表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모바일 화면으로 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualização móvel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移动视图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行動檢視"
+          }
+        }
+      }
     },
     "Mockup Frame" : {
       "localizations" : {
@@ -64129,6 +65164,9 @@
     "packing list" : {
 
     },
+    "packshot" : {
+
+    },
     "Page %lld" : {
       "localizations" : {
         "de" : {
@@ -64989,6 +66027,9 @@
     "PDF, document photo, recording, or text file to summarize into a shareable email draft." : {
 
     },
+    "PDF, document, audio, video, or image to turn into an interactive briefing webpage." : {
+
+    },
     "PDF, lecture audio/video, photo of notes/whiteboard, or text file." : {
 
     },
@@ -65501,6 +66542,9 @@
     "Photos of documents, receipts, screenshots, or scanned PDFs to convert to Markdown." : {
 
     },
+    "Photos of products or objects to turn into studio packshots." : {
+
+    },
     "Photos of receipts, contracts, whiteboards, or book pages to turn into crisp scans." : {
 
     },
@@ -65511,6 +66555,9 @@
 
     },
     "Photos to keep the subject in color with a monochrome background." : {
+
+    },
+    "Photos to transform into depth-layered editorial cover posters." : {
 
     },
     "Photos, screenshots, or scanned PDFs containing a table." : {
@@ -67943,6 +68990,70 @@
         }
       }
     },
+    "Product Photos" : {
+
+    },
+    "product shot" : {
+
+    },
+    "Product Studio Packshot" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkt-Packshot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto de producto de estudio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packshot produit studio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scatto prodotto da studio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタジオ商品写真"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제품 스튜디오 팩샷"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto de produto de estúdio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "产品棚拍图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "產品棚拍圖"
+          }
+        }
+      }
+    },
     "Profile dataset statistics, anomalies, and key insights" : {
       "localizations" : {
         "de" : {
@@ -68768,6 +69879,7 @@
       }
     },
     "Quick Look preview (double-click to zoom)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -68824,6 +69936,9 @@
           }
         }
       }
+    },
+    "Quick Look preview (pinch or double-click to zoom)" : {
+
     },
     "Quick Look: %@" : {
       "localizations" : {
@@ -73310,6 +74425,64 @@
         }
       }
     },
+    "Rendered %lld product studio packshot(s) with grounded shadow." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Produkt-Packshot(s) mit natürlichem Schatten gerendert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se renderizaron %lld fotos de producto de estudio con sombra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld packshot(s) produit de studio rendu(s) avec ombre."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizzati %lld scatti prodotto da studio con ombra."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自然な接地影付きのスタジオ商品写真を%lld枚レンダリングしました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자연스러운 바닥 그림자가 적용된 제품 스튜디오 팩샷 %lld장을 완성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld foto(s) de produto de estúdio renderizada(s) com sombra."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已渲染 %lld 张带自然投影的产品棚拍图。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已算繪 %lld 張帶自然陰影的產品棚拍圖。"
+          }
+        }
+      }
+    },
     "Rendered a %lld-branch visual mind map PNG (%@)." : {
       "localizations" : {
         "en" : {
@@ -73918,6 +75091,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在將 PDF 頁面算繪為影像…"
+          }
+        }
+      }
+    },
+    "Rendering product studio packshot with Vision AI…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkt-Studio-Packshot wird mit Vision AI gerendert…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando foto de producto de estudio con Vision AI…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu du packshot produit de studio avec Vision AI…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering scatto prodotto da studio con Vision AI…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AIでスタジオ商品写真をレンダリング中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AI로 제품 스튜디오 팩샷을 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando foto de produto de estúdio com Vision AI…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision AI 渲染产品棚拍图…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision AI 算繪產品棚拍圖…"
           }
         }
       }
@@ -74561,6 +75792,64 @@
     },
     "reset" : {
 
+    },
+    "Reset" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurücksetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristina"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リセット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "초기화"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redefinir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重設"
+          }
+        }
+      }
     },
     "Reset %@ output folder back to default." : {
 
@@ -82817,6 +84106,64 @@
     "Show step timeline" : {
 
     },
+    "Showcase" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galerie"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitrina"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitrine"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetrina"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショーケース"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "쇼케이스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitrine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展示"
+          }
+        }
+      }
+    },
     "Shows bundled open source software licenses." : {
       "localizations" : {
         "de" : {
@@ -85460,6 +86807,9 @@
         }
       }
     },
+    "Source Files" : {
+
+    },
     "Spanish" : {
       "localizations" : {
         "de" : {
@@ -87404,6 +88754,64 @@
     "Stamps each photo with its EXIF capture date in classic warm-amber 35mm film camera LED typography." : {
 
     },
+    "Standardize all %lld images to lightweight WebP" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Bilder einheitlich in leichtes WebP konvertieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estandarizar las %lld imágenes a WebP ligero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniformiser les %lld images en WebP léger"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniforma tutte le %lld immagini in WebP leggero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld枚の画像をすべて軽量なWebPに統一変換する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 %lld장을 모두 가벼운 WebP로 통일 변환하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Padronizar todas as %lld imagens para WebP leve"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将全部 %lld 张图片统一转换为轻量 WebP"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將全部 %lld 張圖片統一轉換為輕量 WebP"
+          }
+        }
+      }
+    },
     "start" : {
 
     },
@@ -88797,6 +90205,9 @@
     "Studio Neutral Gray" : {
 
     },
+    "studio product" : {
+
+    },
     "Studio Recipe" : {
 
     },
@@ -88947,6 +90358,9 @@
 
     },
     "subtitle" : {
+
+    },
+    "Subtitle" : {
 
     },
     "subtitles" : {
@@ -89913,6 +91327,7 @@
       }
     },
     "Switch output layout" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -94256,6 +95671,9 @@
     "Transcription complete" : {
 
     },
+    "Transforms any PDF, meeting recording, video, or document into a self-contained offline Liquid Glass interactive briefing webpage (.html) with KPI cards, collapsible findings, and a live action checklist." : {
+
+    },
     "translate" : {
 
     },
@@ -97653,6 +99071,122 @@
         }
       }
     },
+    "Turn this into a studio product packshot with grounded shadow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In einen Produkt-Studio-Packshot mit natürlichem Schatten verwandeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir esto en una foto de producto de estudio con sombra realista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer en packshot produit de studio avec ombre réaliste"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma in uno scatto prodotto da studio con ombra realistica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真を自然な影付きのスタジオ商品写真に仕上げる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사진을 자연스러운 그림자가 있는 제품 스튜디오 컷으로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar em foto de produto de estúdio com sombra realista"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将这张照片制作成带自然投影的产品棚拍图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將這張照片製作成帶自然陰影的產品棚拍圖"
+          }
+        }
+      }
+    },
+    "Turn this into an interactive executive briefing webpage (.html)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In eine interaktive Executive-Briefing-Webseite (.html) umwandeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir esto en una página web de informe ejecutivo interactivo (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer ceci en page web de briefing exécutif interactive (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma questo in una pagina web di briefing esecutivo interattiva (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この内容をインタラクティブなブリーフィングWebページ(.html)にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 내용을 인터랙티브 브리핑 웹페이지(.html)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar isto em uma página web de briefing executivo interativo (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此内容制作成交互式高管简报网页 (.html)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此內容製作成互動式主管簡報網頁 (.html)"
+          }
+        }
+      }
+    },
     "Turn this into an interactive flashcard & quiz study guide" : {
       "localizations" : {
         "de" : {
@@ -97899,6 +99433,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將此 PDF 計畫轉為視覺化時間軸路線圖 PNG"
+          }
+        }
+      }
+    },
+    "Turn this photo into a depth-layered magazine cover poster" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto in ein mehrschichtiges Magazincover-Poster verwandeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir esta foto en una portada de revista con efecto de profundidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer cette photo en couverture de magazine à effet de profondeur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma questa foto in una copertina di rivista con effetto profondità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真を奥行きレイヤーの雑誌表紙ポスターにする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사진을 깊이 레이어 매거진 커버 포스터로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar esta foto em pôster de capa de revista com profundidade"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将这张照片制作成景深分层杂志封面海报"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將這張照片製作成景深分層雜誌封面海報"
           }
         }
       }
@@ -98152,6 +99744,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在理解您的請求…"
+          }
+        }
+      }
+    },
+    "Unify all %lld photos to a consistent 4:5 aspect ratio" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Fotos einheitlich auf das Seitenverhältnis 4:5 bringen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unificar las %lld fotos a una relación de aspecto 4:5 consistente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniformiser les %lld photos au format 4:5"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniforma tutte le %lld foto al formato 4:5"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld枚の写真をすべて統一された4:5比率に整える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 %lld장의 비율을 모두 4:5로 깔끔하게 통일하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Padronizar todas as %lld fotos para a proporção 4:5"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将全部 %lld 张照片统一裁剪为 4:5 比例"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將全部 %lld 張照片統一裁切為 4:5 比例"
           }
         }
       }
@@ -102433,6 +104083,9 @@
     "글자수" : {
 
     },
+    "깊이 포스터" : {
+
+    },
     "날짜" : {
 
     },
@@ -102458,6 +104111,9 @@
 
     },
     "말 없는 구간" : {
+
+    },
+    "매거진 커버" : {
 
     },
     "메일 작성" : {
@@ -102529,6 +104185,9 @@
     "분석" : {
 
     },
+    "브리핑 웹페이지" : {
+
+    },
     "비교" : {
 
     },
@@ -102548,6 +104207,9 @@
 
     },
     "사진품질" : {
+
+    },
+    "상품 촬영" : {
 
     },
     "색감보정" : {
@@ -102584,6 +104246,9 @@
 
     },
     "스튜디오 배경" : {
+
+    },
+    "스튜디오 컷" : {
 
     },
     "스펙트럼" : {
@@ -102631,6 +104296,9 @@
     "요약" : {
 
     },
+    "요약 웹페이지" : {
+
+    },
     "움짤" : {
 
     },
@@ -102676,6 +104344,9 @@
     "인스타" : {
 
     },
+    "인터랙티브 리포트" : {
+
+    },
     "일러스트" : {
 
     },
@@ -102709,6 +104380,9 @@
     "잡음" : {
 
     },
+    "잡지 표지" : {
+
+    },
     "장면 감지" : {
 
     },
@@ -102722,6 +104396,9 @@
 
     },
     "정리" : {
+
+    },
+    "제품 사진" : {
 
     },
     "조명 배경" : {

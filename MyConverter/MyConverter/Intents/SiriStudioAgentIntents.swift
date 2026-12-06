@@ -4909,6 +4909,189 @@ extension ApplyCinematicDepthFocusIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension ApplyCinematicDepthFocusIntent: LongRunningIntent {}
 
+// MARK: - Create Depth-Layered Magazine Cover Poster Intent (Vision Mask + CoreText + FoundationModels)
+
+struct CreateDepthCoverPosterIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Depth-Layered Magazine Cover Poster"
+    static let description = IntentDescription(
+        "Creates an Apple Lock Screen / News+ style depth-layered cover poster with bold editorial typography placed behind the foreground subject using Vision Instance Mask and Apple Intelligence.",
+        categoryName: "Studio AI",
+        searchKeywords: ["magazine cover", "depth poster", "editorial poster", "lock screen depth", "매거진 커버", "깊이 포스터", "잡지 표지"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "Photos to transform into depth-layered editorial cover posters.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Headline")
+    var headline: String?
+
+    @Parameter(title: "Subtitle")
+    var subtitle: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create depth-layered cover poster from \(\.$inputFiles)") {
+            \.$headline
+            \.$subtitle
+        }
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Composing depth-layered magazine cover with Vision AI…")
+
+        let outputs = try await StudioModernAppleEngines.generateDepthCoverPoster(
+            inputFiles,
+            customHeadline: headline,
+            customSubtitle: subtitle
+        )
+        let intentOutputs = outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .jpeg) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Created \(outputs.count) depth-layered editorial cover poster(s).")
+        return .result(
+            value: intentOutputs,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Depth-Layered Cover Poster"),
+                detail: detail,
+                badges: ["Vision Mask", "Apple Intelligence", "\(outputs.count) JPG"],
+                outputFileCount: outputs.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateDepthCoverPosterIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateDepthCoverPosterIntent: LongRunningIntent {}
+
+// MARK: - Create Interactive Executive Briefing Micro-Site Intent (Vision 26 / Speech + FoundationModels)
+
+struct CreateInteractiveBriefingIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Interactive Executive Briefing Webpage"
+    static let description = IntentDescription(
+        "Transforms any PDF, meeting recording, video, or document into a self-contained offline Liquid Glass interactive briefing webpage (.html) with KPI cards, collapsible findings, and a live action checklist.",
+        categoryName: "Studio AI",
+        searchKeywords: ["executive briefing", "interactive report", "briefing html", "dashboard", "브리핑 웹페이지", "인터랙티브 리포트", "요약 웹페이지"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Source Files",
+        description: "PDF, document, audio, video, or image to turn into an interactive briefing webpage.",
+        supportedContentTypes: [.pdf, .image, .audio, .movie, .plainText, .commaSeparatedText, .json]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create interactive executive briefing from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("a document, PDF, audio, or video")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Building interactive executive briefing webpage with Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.generateInteractiveBriefingHTML(inputFiles)
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Created interactive briefing '\(res.title)' with \(res.metricCount) KPIs and \(res.actionCount) action items.")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Interactive Executive Briefing"),
+                detail: detail,
+                badges: ["Apple Intelligence", "HTML", "\(res.metricCount) KPIs"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateInteractiveBriefingIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateInteractiveBriefingIntent: LongRunningIntent {}
+
+// MARK: - Create Product Studio Packshot Intent (Vision Foreground Mask + Grounded Contact Shadow)
+
+struct CreateProductStudioShotIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Product Studio Packshot"
+    static let description = IntentDescription(
+        "Cuts out a product from a casual photo via Vision Instance Mask and places it onto a clean studio sweep backdrop with a grounded elliptical contact shadow.",
+        categoryName: "Studio AI",
+        searchKeywords: ["product shot", "packshot", "ecommerce photo", "studio product", "제품 사진", "상품 촬영", "스튜디오 컷"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Product Photos",
+        description: "Photos of products or objects to turn into studio packshots.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Backdrop Style", default: "clean")
+    var style: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create product studio packshot from \(\.$inputFiles)") {
+            \.$style
+        }
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one product photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Rendering product studio packshot with Vision AI…")
+
+        let outputs = try await StudioModernAppleEngines.generateProductStudioPackshot(inputFiles, style: style)
+        let intentOutputs = outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .jpeg) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Rendered \(outputs.count) product studio packshot(s) with grounded shadow.")
+        return .result(
+            value: intentOutputs,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Product Studio Packshot"),
+                detail: detail,
+                badges: ["Vision Mask", "Studio Sweep", "\(outputs.count) JPG"],
+                outputFileCount: outputs.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateProductStudioShotIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateProductStudioShotIntent: LongRunningIntent {}
+
 
 
 

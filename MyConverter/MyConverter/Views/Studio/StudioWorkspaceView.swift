@@ -48,6 +48,9 @@ struct StudioWorkspaceView: View {
     @State private var isLiveStreamExpanded = false
     @State private var isTextOutputExpanded = false
     @State private var outputDisplayMode: Int? = nil // 0: showcase carousel, 1: grid, 2: list
+    @State private var chameleonResultAccent: Color? = nil
+    @State private var chameleonResultSecondary: Color? = nil
+    @Namespace private var multiOutputModeNamespace
     @State private var speechController = StudioSpeechReadAloudController()
     @State private var multiRowAudioController = StudioInlineAudioPlayerController()
     #if canImport(Translation)
@@ -321,6 +324,8 @@ struct StudioWorkspaceView: View {
             isLiveStreamExpanded = false
             isTextOutputExpanded = false
             outputDisplayMode = nil
+            chameleonResultAccent = nil
+            chameleonResultSecondary = nil
         }
         .onDisappear {
             speechController.stop()
@@ -1365,7 +1370,8 @@ struct StudioWorkspaceView: View {
         let primaryCategory: StudioOutputFileCategory? = result.outputFiles.first.map {
             StudioOutputFileCategory.classify(url: $0.url)
         }
-        let cardAccent: Color = primaryCategory?.accentColor ?? Self.studioPrimaryTint
+        let cardAccent: Color = chameleonResultAccent ?? primaryCategory?.accentColor ?? Self.studioPrimaryTint
+        let cardSecondaryAccent: Color = chameleonResultSecondary ?? primaryCategory?.secondaryAccentColor ?? Self.studioSecondaryTint
         let headerMetaText: String? = {
             if hasMultiStep {
                 if let totalDur = result.totalDurationSeconds {
@@ -1381,7 +1387,7 @@ struct StudioWorkspaceView: View {
 
         return LiquidGlassSurfaceCard(
             tint: cardAccent,
-            secondaryTint: primaryCategory?.secondaryAccentColor ?? Self.studioSecondaryTint,
+            secondaryTint: cardSecondaryAccent,
             cornerRadius: isCompact ? 22 : 26,
             contentPadding: isCompact ? 16 : 20
         ) {
@@ -1791,6 +1797,12 @@ struct StudioWorkspaceView: View {
                                     model.useOutputAsInput([singleFile.url])
                                     model.runFollowUpPrompt(followUpPrompt)
                                 }
+                            },
+                            onChameleonAccentChanged: { primary, secondary in
+                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.42)) {
+                                    chameleonResultAccent = primary
+                                    chameleonResultSecondary = secondary
+                                }
                             }
                         )
                     } else {
@@ -1907,33 +1919,38 @@ struct StudioWorkspaceView: View {
                             LiquidGlassHairlineDivider()
 
                             HStack(spacing: 8) {
-                                Button {
-                                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
-                                        if allOutputsAreImages {
-                                            outputDisplayMode = (activeMultiMode + 1) % 3
-                                        } else {
-                                            outputDisplayMode = (activeMultiMode == 1) ? 2 : 1
+                                let modeOptions: [(mode: Int, icon: String, label: String)] = allOutputsAreImages
+                                    ? [(0, "rectangle.on.rectangle", String(localized: "Showcase")), (1, "square.grid.2x2", String(localized: "Grid")), (2, "list.bullet", String(localized: "List"))]
+                                    : [(1, "square.grid.2x2", String(localized: "Grid")), (2, "list.bullet", String(localized: "List"))]
+                                GlassEffectContainer(spacing: 2) {
+                                    HStack(spacing: 2) {
+                                        ForEach(modeOptions, id: \.mode) { opt in
+                                            let isSelected = activeMultiMode == opt.mode
+                                            Button {
+                                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80)) {
+                                                    outputDisplayMode = opt.mode
+                                                }
+                                            } label: {
+                                                Image(systemName: opt.icon)
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                                                    .frame(width: 28, height: 26)
+                                                    .background {
+                                                        if isSelected {
+                                                            Capsule(style: .continuous)
+                                                                .fill(cardAccent)
+                                                                .matchedGeometryEffect(id: "studioMultiOutputMode", in: multiOutputModeNamespace)
+                                                        }
+                                                    }
+                                            }
+                                            .buttonStyle(.plain)
+                                            .help(opt.label)
+                                            .accessibilityLabel(Text(opt.label))
                                         }
                                     }
-                                } label: {
-                                    let nextIcon: String = {
-                                        if allOutputsAreImages {
-                                            if activeMultiMode == 0 { return "square.grid.2x2" }
-                                            if activeMultiMode == 1 { return "list.bullet" }
-                                            return "rectangle.on.rectangle"
-                                        }
-                                        return activeMultiMode == 1 ? "list.bullet" : "square.grid.2x2"
-                                    }()
-                                    Image(systemName: nextIcon)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.secondary)
-                                        .contentTransition(.symbolEffect(.replace))
-                                        .frame(width: 32, height: 32)
-                                        .glassEffect(.regular.interactive(), in: Circle())
+                                    .padding(3)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
                                 }
-                                .buttonStyle(TactileGlassButtonStyle())
-                                .help("Switch output layout")
-                                .accessibilityLabel(Text("Switch output layout"))
 
                                 let uniqueExts = Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })
                                 let batchCountLabel: String = {
@@ -3180,11 +3197,14 @@ private struct StudioAudioWaveformScrubber: View {
     let progress: Double
     let duration: TimeInterval
     let accentColor: Color
+    var isPlaying: Bool = false
     let onSeek: (Double) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isScrubbing = false
     @State private var scrubFraction: Double = 0
+    @State private var scrubbedBarIndex: Int = -1
 
     var body: some View {
         GeometryReader { geo in
@@ -3201,6 +3221,8 @@ private struct StudioAudioWaveformScrubber: View {
                     ForEach(Array(bars.enumerated()), id: \.offset) { idx, amplitude in
                         let isPlayed = idx <= activeCutoff && displayProgress > 0
                         let isHead = idx == activeCutoff && displayProgress > 0
+                        let isNearHead = abs(idx - activeCutoff) == 1 && (isPlaying || isScrubbing) && displayProgress > 0
+                        let heightBoost: CGFloat = isHead ? (isScrubbing ? 1.18 : (isPlaying ? 1.10 : 1.04)) : (isNearHead ? 1.05 : 1.0)
                         Capsule(style: .continuous)
                             .fill(
                                 isHead
@@ -3210,36 +3232,42 @@ private struct StudioAudioWaveformScrubber: View {
                                         : Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.14))
                             )
                             .frame(
-                                width: isHead && isScrubbing ? barWidth + 1 : barWidth,
-                                height: max(4, height * amplitude * (isHead && isScrubbing ? 1.12 : 1.0))
+                                width: isHead && isScrubbing ? barWidth + 1.2 : barWidth,
+                                height: max(4, min(height, height * amplitude * heightBoost))
                             )
                             .shadow(
-                                color: isHead ? accentColor.opacity(0.45) : .clear,
-                                radius: isHead ? 4 : 0
+                                color: isHead ? accentColor.opacity(isPlaying || isScrubbing ? 0.55 : 0.35) : .clear,
+                                radius: isHead ? (isScrubbing ? 6 : 4) : 0
                             )
+                            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: isHead)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
 
                 if isScrubbing && duration > 0 {
                     let previewSeconds = scrubFraction * duration
-                    let clampedX = min(max(width * scrubFraction, 22), width - 22)
+                    let clampedX = min(max(width * scrubFraction, 24), width - 24)
                     Text(StudioInlineAudioPlayerController.formatClock(previewSeconds))
                         .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.primary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
                         .glassEffect(.regular, in: Capsule())
-                        .position(x: clampedX, y: -10)
-                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                        .position(x: clampedX, y: -11)
+                        .transition(.opacity.combined(with: .scale(scale: 0.90)))
                 }
             }
             .contentShape(Rectangle())
+            #if os(iOS)
+            .sensoryFeedback(.selection, trigger: scrubbedBarIndex)
+            #endif
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         let fraction = min(max(value.location.x / width, 0), 1)
                         scrubFraction = fraction
+                        let bucket = Int((fraction * Double(count)).rounded(.down))
+                        if bucket != scrubbedBarIndex { scrubbedBarIndex = bucket }
                         if !isScrubbing { isScrubbing = true }
                         onSeek(fraction)
                     }
@@ -3713,6 +3741,7 @@ private struct StudioSingleOutputHeroCard: View {
     let onOpenWithSystemApp: () -> Void
     let onContinueInStudio: () -> Void
     let onRunFollowUp: (String) -> Void
+    var onChameleonAccentChanged: ((Color?, Color?) -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -3725,7 +3754,8 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var animatedImageController = StudioAnimatedImageController()
     @State private var imageHasAlpha: Bool = false
     @State private var alphaBackdropMode: Int = 0 // 0: checkerboard, 1: light, 2: dark
-    @State private var imageZoomLevel: CGFloat = 1.0 // 1.0 -> 2.0 -> 3.0
+    @State private var imageZoomLevel: CGFloat = 1.0 // 1.0 -> 2.0 -> 3.0 (plus continuous pinch)
+    @State private var liveMagnification: CGFloat = 1.0
     @State private var imagePanOffset: CGSize = .zero
     @State private var imageDragStartOffset: CGSize = .zero
     @State private var imageDominantSwatches: [(hex: String, color: Color)] = []
@@ -3756,6 +3786,7 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var prefersJSONTree = true
     @State private var prefersWebPreview = true
     @State private var isWebPreviewExpanded = false
+    @State private var isMobileViewportPreview = false
     @State private var copiedCalendarDetails = false
     @State private var subtitleSearchQuery = ""
     @State private var copiedCueIndex: Int? = nil
@@ -3872,7 +3903,12 @@ private struct StudioSingleOutputHeroCard: View {
                     let swatches = await Task.detached(priority: .utility) {
                         Self.extractCompactSwatches(from: thumb, limit: 4)
                     }.value
-                    imageDominantSwatches = swatches.map { (hex: $0.hex, color: Color(red: $0.r, green: $0.g, blue: $0.b)) }
+                    let mappedSwatches = swatches.map { (hex: $0.hex, color: Color(red: $0.r, green: $0.g, blue: $0.b)) }
+                    imageDominantSwatches = mappedSwatches
+                    if let primarySwatch = mappedSwatches.first?.color {
+                        let secondarySwatch = mappedSwatches.dropFirst().first?.color
+                        onChameleonAccentChanged?(primarySwatch, secondarySwatch)
+                    }
                 }
                 if let origURL = originalInputImageURL,
                    origURL.standardizedFileURL != targetURL.standardizedFileURL {
@@ -4196,7 +4232,7 @@ private struct StudioSingleOutputHeroCard: View {
                             Image(decorative: heroThumbnail, scale: displayScale)
                                 .resizable()
                                 .scaledToFit()
-                                .scaleEffect(imageZoomLevel)
+                                .scaleEffect(min(max(imageZoomLevel * liveMagnification, 0.92), 4.2))
                                 .offset(isImageZoomed ? imagePanOffset : .zero)
                                 .padding(hasAlphaPotential ? 10 : 0)
                                 .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82), value: imageZoomLevel)
@@ -4209,6 +4245,23 @@ private struct StudioSingleOutputHeroCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .buttonStyle(.plain)
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .onChanged { value in
+                            liveMagnification = value.magnification
+                        }
+                        .onEnded { value in
+                            let target = min(max(imageZoomLevel * value.magnification, 1.0), 4.0)
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80)) {
+                                imageZoomLevel = target < 1.08 ? 1.0 : target
+                                liveMagnification = 1.0
+                                if imageZoomLevel <= 1.01 {
+                                    imagePanOffset = .zero
+                                    imageDragStartOffset = .zero
+                                }
+                            }
+                        }
+                )
                 .simultaneousGesture(
                     TapGesture(count: 2).onEnded {
                         withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
@@ -4239,12 +4292,39 @@ private struct StudioSingleOutputHeroCard: View {
                             imageDragStartOffset = imagePanOffset
                         }
                 )
-                .help(isImageZoomed ? "Drag to pan · double-click to cycle zoom" : "Quick Look preview (double-click to zoom)")
+                .help(isImageZoomed ? "Drag to pan · pinch or double-click to zoom" : "Quick Look preview (pinch or double-click to zoom)")
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: isCompact ? 204 : 244)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(alignment: .topLeading) {
+            if !isComparingBeforeAfter && isImageZoomed {
+                Button {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82)) {
+                        imageZoomLevel = 1.0
+                        liveMagnification = 1.0
+                        imagePanOffset = .zero
+                        imageDragStartOffset = .zero
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(String(format: "%.1f×", imageZoomLevel))
+                            .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                        Text("Reset")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .glassEffect(.regular.interactive(), in: Capsule())
+                }
+                .buttonStyle(TactileGlassButtonStyle())
+                .padding(10)
+                .transition(.opacity.combined(with: .scale(scale: 0.90)))
+            }
+        }
         .overlay(alignment: .bottomLeading) {
             if !isComparingBeforeAfter {
                 if imageFrameCount > 1 && animatedImageController.frames.count > 1 {
@@ -4606,38 +4686,52 @@ private struct StudioSingleOutputHeroCard: View {
                 }
                 .overlay(alignment: .bottom) {
                     if videoFilmstrip.count >= 3 {
-                        HStack(spacing: 3) {
-                            ForEach(videoFilmstrip) { frame in
-                                let isActive = scrubbedFilmstripIndex == frame.id
-                                Image(decorative: frame.image, scale: displayScale)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 24, maxHeight: 24)
-                                    .clipped()
-                                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .strokeBorder(isActive ? Color.white : Color.clear, lineWidth: 1.5)
-                                    }
-                                    .opacity(scrubbedFilmstripIndex == nil || isActive ? 1.0 : 0.62)
-                                    .contentShape(Rectangle())
-                                    #if os(macOS)
-                                    .onHover { hovering in
-                                        scrubbedFilmstripIndex = hovering ? frame.id : (scrubbedFilmstripIndex == frame.id ? nil : scrubbedFilmstripIndex)
-                                    }
-                                    #endif
-                                    .onTapGesture {
-                                        if scrubbedFilmstripIndex == frame.id {
-                                            scrubbedFilmstripIndex = nil
-                                            startInlineVideo(at: frame.seconds)
-                                        } else {
-                                            scrubbedFilmstripIndex = frame.id
+                        GeometryReader { stripGeo in
+                            HStack(spacing: 3) {
+                                ForEach(videoFilmstrip) { frame in
+                                    let isActive = scrubbedFilmstripIndex == frame.id
+                                    Image(decorative: frame.image, scale: displayScale)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 26, maxHeight: 26)
+                                        .clipped()
+                                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .strokeBorder(isActive ? Color.white : Color.clear, lineWidth: 1.5)
+                                        }
+                                        .scaleEffect(isActive ? 1.06 : 1.0)
+                                        .opacity(scrubbedFilmstripIndex == nil || isActive ? 1.0 : 0.60)
+                                        .animation(reduceMotion ? nil : .spring(response: 0.20, dampingFraction: 0.78), value: isActive)
+                                        #if os(macOS)
+                                        .onHover { hovering in
+                                            scrubbedFilmstripIndex = hovering ? frame.id : (scrubbedFilmstripIndex == frame.id ? nil : scrubbedFilmstripIndex)
+                                        }
+                                        #endif
+                                }
+                            }
+                            .padding(4)
+                            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onChanged { value in
+                                        let frac = min(max(value.location.x / max(stripGeo.size.width, 1), 0), 0.999)
+                                        let idx = min(videoFilmstrip.count - 1, max(0, Int(frac * Double(videoFilmstrip.count))))
+                                        if scrubbedFilmstripIndex != videoFilmstrip[idx].id {
+                                            scrubbedFilmstripIndex = videoFilmstrip[idx].id
                                         }
                                     }
-                            }
+                                    .onEnded { value in
+                                        let frac = min(max(value.location.x / max(stripGeo.size.width, 1), 0), 0.999)
+                                        let idx = min(videoFilmstrip.count - 1, max(0, Int(frac * Double(videoFilmstrip.count))))
+                                        let targetSec = videoFilmstrip[idx].seconds
+                                        scrubbedFilmstripIndex = nil
+                                        startInlineVideo(at: targetSec)
+                                    }
+                            )
                         }
-                        .padding(4)
-                        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .frame(height: 34)
                         .padding(.horizontal, 10)
                         .padding(.bottom, 8)
                     }
@@ -4715,7 +4809,8 @@ private struct StudioSingleOutputHeroCard: View {
                 bars: audioController.waveformBars,
                 progress: progress,
                 duration: audioController.duration,
-                accentColor: category.accentColor
+                accentColor: category.accentColor,
+                isPlaying: audioController.isPlaying
             ) { fraction in
                 audioController.seek(toFraction: fraction)
             }
@@ -5844,6 +5939,23 @@ private struct StudioSingleOutputHeroCard: View {
                     .buttonStyle(.plain)
 
                     if prefersWebPreview {
+                        if !isCompact {
+                            Button {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
+                                    isMobileViewportPreview.toggle()
+                                }
+                            } label: {
+                                Image(systemName: isMobileViewportPreview ? "macbook" : "iphone")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(isMobileViewportPreview ? category.accentColor : .secondary)
+                                    .contentTransition(.symbolEffect(.replace))
+                                    .frame(width: 24, height: 24)
+                                    .glassEffect(.regular.interactive(), in: Circle())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help(isMobileViewportPreview ? String(localized: "Desktop viewport") : String(localized: "Mobile viewport"))
+                        }
+
                         Button {
                             withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
                                 isWebPreviewExpanded.toggle()
@@ -5873,13 +5985,14 @@ private struct StudioSingleOutputHeroCard: View {
 
             if prefersWebPreview, let html = structuredPreview.fullTextPreview, !html.isEmpty {
                 StudioLiveHTMLWebView(htmlContent: html, baseURL: file.url.deletingLastPathComponent())
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: (!isCompact && isMobileViewportPreview) ? 390 : .infinity)
                     .frame(height: isWebPreviewExpanded ? (isCompact ? 320 : 400) : (isCompact ? 188 : 224))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: (!isCompact && isMobileViewportPreview) ? 18 : 12, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: (!isCompact && isMobileViewportPreview) ? 18 : 12, style: .continuous)
                             .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.75)
                     }
+                    .frame(maxWidth: .infinity, alignment: .center)
             } else if let html = structuredPreview.fullTextPreview, !html.isEmpty {
                 ScrollView {
                     Text(html)

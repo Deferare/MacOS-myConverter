@@ -1352,7 +1352,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1438,6 +1438,10 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .applySelectiveColorPop
         case "cinematicDepthFocus":
             action = .applyCinematicDepthFocus(blurRadius: 18.0)
+        case "depthCoverPoster":
+            action = .generateDepthCoverPoster(headline: arguments.watermarkText, subtitle: arguments.polaroidCaption)
+        case "productStudioShot":
+            action = .generateProductStudioPackshot(style: arguments.mockupTheme ?? "clean")
         case "socialCropPack":
             action = .generateSocialCropPack
         case "cleanDocumentScan":
@@ -1446,6 +1450,8 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .extractCalendarEventFromContent
         case "interactiveStudySheet":
             action = .generateInteractiveStudySheetHTML
+        case "interactiveBriefing":
+            action = .generateInteractiveBriefingHTML
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1992,7 +1998,7 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "convertToMarkdown", "extractStructuredJSON", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "convertToMarkdown", "extractStructuredJSON", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -2085,6 +2091,8 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .extractCalendarEventFromContent
         case "interactiveStudySheet":
             action = .generateInteractiveStudySheetHTML
+        case "interactiveBriefing":
+            action = .generateInteractiveBriefingHTML
         case "translateDocument":
             action = .translateFileWithAppleTranslation(
                 targetLanguage: arguments.watermarkText ?? "ko",
@@ -2115,7 +2123,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2166,6 +2174,8 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.extractCalendarEventFromContent)
         case "interactiveStudySheet":
             return try await context.executeAction(.generateInteractiveStudySheetHTML)
+        case "interactiveBriefing":
+            return try await context.executeAction(.generateInteractiveBriefingHTML)
         case "analyzeData":
             return try await context.executeAction(
                 .analyzeStructuredData(
@@ -3694,7 +3704,8 @@ extension StudioAgentRunner {
         - ALWAYS write every suggestion strictly in \(appLanguage). Never copy English phrases from these instructions.
         - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters for CJK/Korean, under 10 words for European languages), with NO icons, bullets, or numbering.
         - NEVER include raw filenames or file extensions.
-        - Respect the probed Signals strictly (e.g. if silent video, never suggest transcribing or muting; match suggestions to actual media type and metadata).\(avoidBlock)
+        - NEVER suggest converting a single file to the exact same format listed in 'current formats'.
+        - Respect the probed Signals strictly (e.g. if silent video, never suggest transcribing or muting; if versioned document pair, prioritize AI diff comparison; if low-light photo, prioritize relighting/enhancement; match suggestions to actual media type and metadata).\(avoidBlock)
         """
         let metadataBlock = (richFileContext?.isEmpty == false) ? "\nMetadata:\n\(richFileContext!)" : ""
         let prompt = """

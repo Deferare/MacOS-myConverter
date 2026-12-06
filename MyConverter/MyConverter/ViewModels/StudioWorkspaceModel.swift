@@ -1390,6 +1390,9 @@ final class StudioWorkspaceModel {
         let decayedIntentWeights = StudioWorkspaceModel.decayedIntentAffinityWeights()
         let mediaScope = currentMediaAffinityScope
 
+        // Active-extension anti-redundancy: avoid suggesting same-format conversion for a single attached file
+        let soleAttachedExt: String? = (attachedURLs.count == 1) ? attachedURLs[0].pathExtension.lowercased() : nil
+
         // Group by category, boosting time-decayed per-media intent habits while demoting immediate repeats & skipped ideas
         var buckets: [StudioSuggestionCategory: [StudioCategorizedSuggestion]] = [:]
         for entry in pool {
@@ -1397,12 +1400,20 @@ final class StudioWorkspaceModel {
             let exactJustRanPenalty = (justExecutedLower == lowerPrompt) ? 60 : 0
             let repeatPenalty = recentLower.contains(lowerPrompt) ? 28 : 0
             let skipPenalty = skippedSuggestionPrompts.contains(lowerPrompt) ? 18 : 0
+            let sameFormatPenalty: Int = {
+                guard let soleExt = soleAttachedExt, entry.category == .conversion else { return 0 }
+                if soleExt == "webp" && entry.item.id.contains("webp") { return 42 }
+                if soleExt == "mp3" && entry.item.id.contains("audio") { return 42 }
+                if soleExt == "flac" && entry.item.id.contains("flac") { return 42 }
+                if soleExt == "gif" && entry.item.id.contains("gif") { return 42 }
+                return 0
+            }()
             let intentKey = "\(mediaScope):\(Self.inferredIntentKey(from: entry.item.prompt))"
             let habitBoost = min(10, Int((decayedIntentWeights[intentKey] ?? 0).rounded()))
             let adjusted = StudioCategorizedSuggestion(
                 item: entry.item,
                 category: entry.category,
-                priority: entry.priority + habitBoost - repeatPenalty - skipPenalty - exactJustRanPenalty
+                priority: entry.priority + habitBoost - repeatPenalty - skipPenalty - exactJustRanPenalty - sameFormatPenalty
             )
             buckets[entry.category, default: []].append(adjusted)
         }
@@ -1791,8 +1802,9 @@ final class StudioWorkspaceModel {
                     add("i1-ocr", String(localized: "Extract all visible text and summarize it"), String(localized: "\"Extract text from this image with MyConverter\""), .intelligence, priority: 96)
                 } else {
                     add("i1-nobg", String(localized: "Remove the background as a transparent PNG"), String(localized: "\"Remove image background with MyConverter\""), .intelligence, priority: 94)
-                    add("i1-pro-enhance-std", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: 92)
-                    add("i1-product-chain", String(localized: "Remove background and fit on a clean white 1:1 square"), String(localized: "\"Prepare product photo in Studio\""), .workflow, priority: 89)
+                    add("i1-pro-enhance-std", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: signals.isLowLightOrFlatPhoto ? 99 : 92)
+                    add("i1-depth-cover", String(localized: "Turn this photo into a depth-layered magazine cover poster"), String(localized: "\"Create depth-layered cover poster in Studio\""), .creative, priority: signals.hasFacesInImage ? 96 : 88)
+                    add("i1-product-packshot", String(localized: "Turn this into a studio product packshot with grounded shadow"), String(localized: "\"Create product studio packshot in Studio\""), .workflow, priority: signals.isSquareImage ? 95 : 90)
                     add("i1-bokeh", String(localized: "Blur only the background for portrait depth"), String(localized: "\"Blur photo background in Studio\""), .creative, priority: 87)
                     if signals.hasTextInImage {
                         add("i1-ocr", String(localized: "Extract all visible text and summarize it"), String(localized: "\"Extract text from this image with MyConverter\""), .intelligence, priority: 90)
@@ -1845,9 +1857,15 @@ final class StudioWorkspaceModel {
                 add("i2-privacy", String(localized: "Scrub GPS & EXIF metadata from both photos"), String(localized: "\"Strip image metadata with MyConverter\""), .privacy, priority: 76)
                 return selectDiverseSuggestions(from: pool)
             } else {
+                if signals.hasMixedImageFormats {
+                    add("in-unify-webp", String(localized: "Standardize all \(iCount) images to lightweight WebP"), String(localized: "\"Convert images to WebP with MyConverter\""), .conversion, priority: 98)
+                }
+                if signals.hasMixedImageOrientations {
+                    add("in-unify-ratio", String(localized: "Unify all \(iCount) photos to a consistent 4:5 aspect ratio"), String(localized: "\"Smart crop images to 4:5 in Studio\""), .workflow, priority: 96)
+                }
                 add("in-pdf", String(localized: "Combine all \(iCount) images into a single PDF"), String(localized: "\"Combine these photos into a PDF with MyConverter\""), .conversion, priority: 95)
                 add("in-best", String(localized: "Pick the best photos and remove similar duplicates"), String(localized: "\"Pick best photos in Studio\""), .intelligence, priority: signals.hasBurstPhotoBatch ? 99 : 94)
-                add("in-collage", String(localized: "Make a photo collage from all \(iCount) images"), String(localized: "\"Make a photo collage in Studio\""), .creative, priority: 90)
+                add("in-collage", String(localized: "Make a photo collage from all \(iCount) images"), String(localized: "\"Make a photo collage in Studio\""), .creative, priority: signals.hasMixedImageOrientations ? 95 : 90)
                 add("in-slideshow", String(localized: "Turn these \(iCount) photos into a slideshow video"), String(localized: "\"Create a photo slideshow video in Studio\""), .creative, priority: 84)
                 add("in-contactsheet", String(localized: "Create a printable 2×2 contact sheet PDF"), String(localized: "\"Create photo contact sheet PDF in Studio\""), .workflow, priority: 82)
                 add("in-gif", String(localized: "Turn these \(iCount) images into an animated GIF"), String(localized: "\"Create animated GIF from images in Studio\""), .conversion, priority: 76)
@@ -1952,6 +1970,7 @@ final class StudioWorkspaceModel {
                 add("p1-darkmode", String(localized: "Convert this PDF into eye-friendly Dark Mode"), String(localized: "\"Convert PDF to Dark Mode in Studio\""), .creative, priority: 86)
                 add("p1-images", String(localized: "Convert every page of this PDF to PNG images"), String(localized: "\"Convert PDF pages to PNG images\""), .conversion, priority: 82)
                 add("p1-lock", String(localized: "Password-protect this PDF or scrub metadata"), String(localized: "\"Lock PDF in Studio\""), .privacy, priority: 80)
+                add("p1-briefing-html", String(localized: "Turn this into an interactive executive briefing webpage (.html)"), String(localized: "\"Create interactive executive briefing in Studio\""), .creative, priority: signals.maxPDFPages >= 3 ? 96 : 91)
                 add("p1-share-draft", String(localized: "Draft a ready-to-send email summary for sharing this file"), String(localized: "\"Draft share email from file in Studio\""), .intelligence, priority: 93)
                 add("p1-sentiment", String(localized: "Analyze overall tone and sentiment with Apple NaturalLanguage"), String(localized: "\"Analyze document sentiment in Studio\""), .intelligence, priority: 78)
                 add("p1-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .workflow, priority: 76)
@@ -1959,7 +1978,7 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             } else {
                 add("pn-merge", String(localized: "Merge all \(pCount) PDFs into a single PDF"), String(localized: "\"Merge these PDFs into one\""), .workflow, priority: 96)
-                add("pn-compare", String(localized: "Compare these documents and highlight key differences with AI"), String(localized: "\"Compare documents with Studio AI\""), .intelligence, priority: 97)
+                add("pn-compare", String(localized: "Compare these documents and highlight key differences with AI"), String(localized: "\"Compare documents with Studio AI\""), .intelligence, priority: signals.hasVersionedDocumentPair ? 100 : 97)
                 add("pn-compress", String(localized: "Compress all \(pCount) PDFs to smaller file sizes"), String(localized: "\"Compress PDFs in Studio\""), .conversion, priority: 90)
                 add("pn-numbers", String(localized: "Add page numbers to all \(pCount) PDFs"), String(localized: "\"Add PDF page numbers in Studio\""), .creative, priority: 82)
                 add("pn-privacy", String(localized: "Scrub hidden metadata from all \(pCount) PDFs"), String(localized: "\"Scrub PDF metadata in Studio\""), .privacy, priority: 78)
@@ -2992,6 +3011,70 @@ final class StudioWorkspaceModel {
                         siriHint: String(localized: "\"Extract PDF pages in Studio\"")
                     )
                 )
+            }
+        }
+
+        // 20. Typing-Flow Predictive Parameter-Slot Completions (file-size-aware compression, top-2 translation languages, non-redundant format conversion)
+        let hasNumericDigit = normalizedQuery.unicodeScalars.contains { CharacterSet.decimalDigits.contains($0) }
+        if satisfies(.video) && !hasNumericDigit {
+            let compressCues = ["압축", "용량", "줄여", "compress", "shrink", "smaller", "圧縮", "压缩", "壓縮", "komprim", "comprim"]
+            if compressCues.contains(where: { normalizedQuery.contains($0) }) {
+                let fileMB = Double(attachedFileSignals.totalBytes) / 1_048_576.0
+                let targets: [Int] = fileMB >= 50 ? [25, 10] : (fileMB >= 12 ? [10, 5] : [8, 5])
+                for mb in targets {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-slot-mb-\(mb)",
+                            prompt: String(localized: "Compress video under \(mb) MB for sharing"),
+                            siriHint: String(localized: "\"Compress video under \(mb) MB with MyConverter\"")
+                        )
+                    )
+                }
+            }
+        }
+
+        let translateCues = ["번역", "translate", "翻訳", "翻译", "翻譯", "übersetz", "traduc", "tradui", "tradur", "traduz"]
+        let alreadyNamedLang = dynamicItems.contains { $0.id.hasPrefix("dyn-lang-") }
+        if !alreadyNamedLang && (satisfies(.pdf) || satisfies(.text) || satisfies(.image) || satisfies(.audioOrVideo)) && translateCues.contains(where: { normalizedQuery.contains($0) }) {
+            let primaryTarget = Self.preferredTranslationTargetDisplayName(forDetectedDocLanguage: attachedFileSignals.detectedDocumentLanguage)
+            let secondaryTarget: String = (primaryTarget == String(localized: "English")) ? String(localized: "Japanese") : String(localized: "English")
+            for target in [primaryTarget, secondaryTarget] {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-slot-lang-\(target)",
+                        prompt: String(localized: "Translate this content naturally into \(target)"),
+                        siriHint: String(localized: "\"Translate file into \(target) with Studio\"")
+                    )
+                )
+            }
+        }
+
+        let convertCues = ["변환", "바꿔", "포맷", "convert", "format", "変換", "转换", "轉換", "konvert", "convertir", "converti"]
+        let alreadyNamedFmt = dynamicItems.contains { $0.id.hasPrefix("dyn-imgfmt-") || $0.id.hasPrefix("dyn-audfmt-") }
+        if !alreadyNamedFmt && convertCues.contains(where: { normalizedQuery.contains($0) }) {
+            let currentExts = Set(attachedFileSignals.attachedExtensions)
+            if satisfies(.image) {
+                for (ext, label) in [("webp", "WebP"), ("jpg", "JPEG"), ("png", "PNG"), ("heic", "HEIC")] where !currentExts.contains(ext) {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-slot-img-\(ext)",
+                            prompt: String(localized: "Convert and optimize images to \(label)"),
+                            siriHint: String(localized: "\"Convert images to \(label) with MyConverter\"")
+                        )
+                    )
+                    if dynamicItems.count >= 4 { break }
+                }
+            } else if satisfies(.audio) {
+                for (ext, label) in [("mp3", "MP3"), ("m4a", "M4A"), ("flac", "FLAC"), ("wav", "WAV")] where !currentExts.contains(ext) {
+                    dynamicItems.append(
+                        StudioSuggestionItem(
+                            id: "dyn-slot-aud-\(ext)",
+                            prompt: String(localized: "Extract or convert audio to \(label)"),
+                            siriHint: String(localized: "\"Convert audio to \(label) with MyConverter\"")
+                        )
+                    )
+                    if dynamicItems.count >= 4 { break }
+                }
             }
         }
 
@@ -4111,7 +4194,31 @@ final class StudioWorkspaceModel {
     }
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
-        // Newly added Apple-framework Studio capabilities (Calendar ICS Extractor, Smart Video Thumbnail Pack, Interactive Study Sheet HTML, Cinematic Depth Bokeh, Vision 26 Documents, Structured JSON, Media Chapters, Studio Backdrop, Color Pop, AI Doc Comparison, Document Risk Audit, Apple Translation, ImagePlayground, Content Tagging)
+        // Newly added Apple-framework Studio capabilities (Depth-Layered Cover Poster, Interactive Executive Briefing HTML, Product Studio Packshot, Calendar ICS Extractor, Smart Video Thumbnail Pack, Interactive Study Sheet HTML, Cinematic Depth Bokeh, Vision 26 Documents, Structured JSON, Media Chapters, Studio Backdrop, Color Pop, AI Doc Comparison, Document Risk Audit, Apple Translation, ImagePlayground, Content Tagging)
+        StudioSearchableSuggestion(
+            id: "cat-depth-cover-poster",
+            prompt: String(localized: "Turn this photo into a depth-layered magazine cover poster"),
+            siriHint: String(localized: "\"Create depth-layered cover poster in Studio\""),
+            keywords: ["magazine", "cover", "poster", "depth", "editorial", "typography", "lockscreen", "title", "매거진", "잡지", "표지", "포스터", "깊이", "타이포", "雑誌", "表紙", "ポスター", "杂志", "封面", "海报", "雜誌", "海報", "titelseite", "portada", "couverture", "copertina", "capa"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-interactive-briefing",
+            prompt: String(localized: "Turn this into an interactive executive briefing webpage (.html)"),
+            siriHint: String(localized: "\"Create interactive executive briefing in Studio\""),
+            keywords: ["briefing", "executive", "dashboard", "webpage", "microsite", "html", "report", "kpi", "interactive", "브리핑", "웹페이지", "리포트", "대시보드", "보고서", "인터랙티브", "ブリーフィング", "レポート", "简报", "簡報", "bericht", "informe", "rapport", "rapporto", "relatório"],
+            requirement: .anyFile,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-product-packshot",
+            prompt: String(localized: "Turn this into a studio product packshot with grounded shadow"),
+            siriHint: String(localized: "\"Create product studio packshot in Studio\""),
+            keywords: ["product", "packshot", "studio", "shadow", "ecommerce", "catalog", "object", "clean", "제품", "상품", "스튜디오", "그림자", "쇼핑몰", "누끼", "商品写真", "スタジオ", "产品图", "商品圖", "produktfoto", "producto", "produit", "prodotto", "produto"],
+            requirement: .image,
+            category: .workflow
+        ),
         StudioSearchableSuggestion(
             id: "cat-calendar-ics",
             prompt: String(localized: "Extract event details into an Apple Calendar (.ics) invite"),
@@ -8110,6 +8217,48 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .generateDepthCoverPoster(headline, subtitle):
+            let outputs = try await StudioModernAppleEngines.generateDepthCoverPoster(
+                files,
+                customHeadline: headline,
+                customSubtitle: subtitle,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Created \(outputs.count) depth-layered editorial cover poster(s)."),
+                actionLabel: String(localized: "Depth-Layered Cover Poster"),
+                systemImage: "magazine.fill",
+                textOutput: nil,
+                outputFiles: outputs,
+                completedAt: .now
+            )
+
+        case .generateInteractiveBriefingHTML:
+            let res = try await StudioModernAppleEngines.generateInteractiveBriefingHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Created interactive briefing '\(res.title)' with \(res.metricCount) KPIs and \(res.actionCount) action items."),
+                actionLabel: String(localized: "Interactive Executive Briefing"),
+                systemImage: "safari.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateProductStudioPackshot(style):
+            let outputs = try await StudioModernAppleEngines.generateProductStudioPackshot(
+                files,
+                style: style,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered \(outputs.count) product studio packshot(s) with grounded shadow."),
+                actionLabel: String(localized: "Product Studio Packshot"),
+                systemImage: "shippingbox.fill",
+                textOutput: nil,
+                outputFiles: outputs,
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -10214,6 +10363,9 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateSmartVideoThumbnailPack(count: Int)
     case generateInteractiveStudySheetHTML
     case applyCinematicDepthFocus(blurRadius: Double)
+    case generateDepthCoverPoster(headline: String?, subtitle: String?)
+    case generateInteractiveBriefingHTML
+    case generateProductStudioPackshot(style: String)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -10451,6 +10603,9 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateSmartVideoThumbnailPack: String(localized: "Scoring sharpest video hero frames with Vision AI…")
         case .generateInteractiveStudySheetHTML: String(localized: "Building interactive flashcards & quiz with Apple Intelligence…")
         case .applyCinematicDepthFocus: String(localized: "Rendering optical depth bokeh with Vision AI…")
+        case .generateDepthCoverPoster: String(localized: "Composing depth-layered magazine cover with Vision AI…")
+        case .generateInteractiveBriefingHTML: String(localized: "Building interactive executive briefing webpage with Apple Intelligence…")
+        case .generateProductStudioPackshot: String(localized: "Rendering product studio packshot with Vision AI…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -10661,6 +10816,12 @@ nonisolated enum StudioResolvedAction: Sendable {
             "graduationcap.fill"
         case .applyCinematicDepthFocus:
             "camera.aperture"
+        case .generateDepthCoverPoster:
+            "magazine.fill"
+        case .generateInteractiveBriefingHTML:
+            "safari.fill"
+        case .generateProductStudioPackshot:
+            "shippingbox.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -11072,6 +11233,22 @@ enum StudioNaturalLanguageRouter {
         // Vision Foreground Instance Mask + CoreImage Cinematic Depth Bokeh
         if hasImages && (lower.contains("bokeh") || lower.contains("depth blur") || lower.contains("portrait depth") || lower.contains("보케") || lower.contains("아웃포커싱") || lower.contains("심도") || lower.contains("ボケ") || lower.contains("背景虚化") || lower.contains("景深")) {
             return .applyCinematicDepthFocus(blurRadius: 18.0)
+        }
+
+        // Vision Foreground Mask + CoreText + FoundationModels Depth-Layered Magazine Cover Poster
+        if hasImages && (lower.contains("magazine cover") || lower.contains("depth-layered") || lower.contains("depth cover") || lower.contains("editorial cover") || lower.contains("매거진 커버") || lower.contains("잡지 표지") || lower.contains("깊이 포스터") || lower.contains("雑誌") || lower.contains("杂志封面") || lower.contains("雜誌封面")) {
+            return .generateDepthCoverPoster(headline: nil, subtitle: nil)
+        }
+
+        // Vision 26 / Speech + FoundationModels Interactive Executive Briefing Micro-Site (.html)
+        if lower.contains("executive briefing") || lower.contains("briefing webpage") || lower.contains("interactive briefing") || lower.contains("브리핑 웹페이지") || lower.contains("경영 브리핑") || lower.contains("인터랙티브 브리핑") || lower.contains("ブリーフィング") || lower.contains("简报网页") || lower.contains("簡報網頁") {
+            return .generateInteractiveBriefingHTML
+        }
+
+        // Vision Instance Mask + Grounded Shadow Product Studio Packshot
+        if hasImages && (lower.contains("packshot") || lower.contains("product studio") || lower.contains("grounded shadow") || lower.contains("제품 스튜디오") || lower.contains("상품 스튜디오") || lower.contains("제품 팩샷") || lower.contains("스튜디오 컷") || lower.contains("商品写真") || lower.contains("产品图") || lower.contains("商品圖")) {
+            let style = (lower.contains("dark") || lower.contains("midnight") || lower.contains("다크") || lower.contains("어두")) ? "dark" : ((lower.contains("warm") || lower.contains("웜") || lower.contains("따뜻")) ? "warm" : "clean")
+            return .generateProductStudioPackshot(style: style)
         }
 
         // Image Playground Style Remix

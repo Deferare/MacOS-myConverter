@@ -14878,6 +14878,11 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var subtitleCueCount: Int = 0
     var zipEntryCount: Int = 0
     var detectedFilenameIntent: String? = nil
+    var hasMixedImageOrientations: Bool = false
+    var hasMixedImageFormats: Bool = false
+    var hasVersionedDocumentPair: Bool = false
+    var isLowLightOrFlatPhoto: Bool = false
+    var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
 
@@ -14899,6 +14904,11 @@ nonisolated enum StudioAttachmentSignalProber {
         var anyVideoHasAudio = false
         var documentSampleForTagging: String? = nil
         var exifCaptureDates: [Date] = []
+        var seenImageExts = Set<String>()
+        var seenLandscapeImage = false
+        var seenPortraitImage = false
+        var documentBaseStems: [String] = []
+        var seenAllExts = Set<String>()
         let exifDateFormatter: DateFormatter = {
             let df = DateFormatter()
             df.dateFormat = "yyyy:MM:dd HH:mm:ss"
@@ -14909,6 +14919,10 @@ nonisolated enum StudioAttachmentSignalProber {
         for url in sample {
             if Task.isCancelled { break }
             let ext = url.pathExtension.lowercased()
+            if !ext.isEmpty { seenAllExts.insert(ext) }
+            if ext == "pdf" || StudioWorkspaceModel.isTextDocumentURL(url) {
+                documentBaseStems.append(url.deletingPathExtension().lastPathComponent.lowercased())
+            }
             if signals.detectedFilenameIntent == nil {
                 let lowerName = url.lastPathComponent.lowercased()
                 if lowerName.contains("receipt") || lowerName.contains("영수증") || lowerName.contains("invoice") || lowerName.contains("명세서") {
@@ -14962,6 +14976,7 @@ nonisolated enum StudioAttachmentSignalProber {
                         signals.hasAnimatedImage = true
                         signals.animatedFrameCount = max(signals.animatedFrameCount, frameCount)
                     }
+                    if !ext.isEmpty { seenImageExts.insert(ext) }
                     let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
                     let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
                     if w > 0 && h > 0 {
@@ -14977,6 +14992,8 @@ nonisolated enum StudioAttachmentSignalProber {
                         } else if ratio >= 2.1 {
                             signals.isPanoramaImage = true
                         }
+                        if ratio >= 1.15 { seenLandscapeImage = true }
+                        else if ratio <= 0.87 { seenPortraitImage = true }
                     }
                     let nameLower = url.lastPathComponent.lowercased()
                     if nameLower.contains("screenshot") || nameLower.contains("스크린샷") || nameLower.contains("화면") || nameLower.contains("capture") {
@@ -15062,6 +15079,11 @@ nonisolated enum StudioAttachmentSignalProber {
                     if tiltDeg >= 2.2 {
                         signals.isTiltedHorizon = true
                         signals.horizonTiltDegrees = max(signals.horizonTiltDegrees, tiltDeg)
+                    }
+                    if !signals.isLowLightOrFlatPhoto && !signals.hasScreenshotLikeImage && !hasDoc {
+                        if Self.isLowLightThumbnail(cgImage) {
+                            signals.isLowLightOrFlatPhoto = true
+                        }
                     }
 
                     // Follow-up targeted iOS 26 / macOS 26 Vision probes (only run when relevant to stay ultra-fast)
@@ -15173,6 +15195,24 @@ nonisolated enum StudioAttachmentSignalProber {
         if probedAnyVideo {
             signals.videoHasAudioTrack = anyVideoHasAudio
         }
+        signals.attachedExtensions = Array(seenAllExts).sorted()
+        if seenImageExts.count >= 2 {
+            signals.hasMixedImageFormats = true
+        }
+        if seenLandscapeImage && seenPortraitImage {
+            signals.hasMixedImageOrientations = true
+        }
+        if documentBaseStems.count >= 2 {
+            let versionMarkers = ["v1", "v2", "v3", "draft", "final", "old", "new", "rev", "수정", "최종", "초안", "변경", "改訂", "最終", "草稿"]
+            let normalizedStems = documentBaseStems.map { stem -> String in
+                stem.replacingOccurrences(of: #"[ _-]*(v\d+|draft|final|old|new|rev\d*|수정|최종|초안|변경|\d+)$"#, with: "", options: .regularExpression)
+            }
+            let hasSharedRoot = Set(normalizedStems.filter { $0.count >= 3 }).count < normalizedStems.count
+            let hasVersionCue = documentBaseStems.contains { stem in versionMarkers.contains { stem.contains($0) } }
+            if hasSharedRoot || hasVersionCue {
+                signals.hasVersionedDocumentPair = true
+            }
+        }
         if exifCaptureDates.count >= 3 {
             let sorted = exifCaptureDates.sorted()
             var closePairs = 0
@@ -15227,12 +15267,44 @@ nonisolated enum StudioAttachmentSignalProber {
         if signals.csvRowCount > 0 && signals.csvColumnCount > 0 { detectedHints.append("CSV table (\(signals.csvColumnCount) columns, \(signals.csvRowCount)+ rows)") }
         if signals.subtitleCueCount > 0 { detectedHints.append("subtitles (\(signals.subtitleCueCount)+ cues)") }
         if signals.zipEntryCount > 0 { detectedHints.append("ZIP archive (\(signals.zipEntryCount) items)") }
+        if signals.hasMixedImageFormats { detectedHints.append("mixed image formats (\(seenImageExts.sorted().joined(separator: "/")))") }
+        if signals.hasMixedImageOrientations { detectedHints.append("mixed portrait & landscape photo orientations") }
+        if signals.hasVersionedDocumentPair { detectedHints.append("versioned/revised document pair ideal for AI diff comparison") }
+        if signals.isLowLightOrFlatPhoto { detectedHints.append("low-light or underexposed photo needing exposure & clarity boost") }
+        if !signals.attachedExtensions.isEmpty { detectedHints.append("current formats: \(signals.attachedExtensions.joined(separator: ", "))") }
         if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }
         if !detectedHints.isEmpty {
             summary += "\nSignals: " + detectedHints.joined(separator: ", ")
         }
         signals.richContextSummary = summary
         return signals
+    }
+
+    /// Ultra-fast 24x24 luminance probe to detect dark/underexposed photos without extra disk reads.
+    private static func isLowLightThumbnail(_ cgImage: CGImage) -> Bool {
+        let side = 24
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return false }
+        ctx.interpolationQuality = .low
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+        var lumSum: Double = 0
+        var validCount = 0
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            guard pixels[i + 3] >= 180 else { continue }
+            let lum = (0.2126 * Double(pixels[i]) + 0.7152 * Double(pixels[i + 1]) + 0.0722 * Double(pixels[i + 2])) / 255.0
+            lumSum += lum
+            validCount += 1
+        }
+        guard validCount >= 64 else { return false }
+        return (lumSum / Double(validCount)) < 0.28
     }
 
     private static func containsSensitivePII(in text: String) -> Bool {
