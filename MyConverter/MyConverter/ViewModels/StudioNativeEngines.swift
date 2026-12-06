@@ -14968,6 +14968,39 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var detectedCatalogKeyCount: Int = 0
     var isLongExposureCandidateVideo: Bool = false
     var hasMotionBurstImages: Bool = false
+    var hasExcelXLSXFile: Bool = false
+    var detectedXLSXSheetCount: Int = 0
+    var detectedXLSXRowCount: Int = 0
+    var detectedXLSXTitle: String? = nil
+    var hasWordDOCXFile: Bool = false
+    var detectedDOCXWordCount: Int = 0
+    var detectedDOCXTitle: String? = nil
+    var hasEncryptedVaultFile: Bool = false
+    var detectedVaultOriginalName: String? = nil
+    var detectedVaultFileCount: Int = 0
+    var hasInvisibleImageSeal: Bool = false
+    var detectedImageSealAuthor: String? = nil
+    var hasCertificateFile: Bool = false
+    var detectedCertCommonName: String? = nil
+    var detectedCertDaysRemaining: Int? = nil
+    var detectedCertStatus: String? = nil
+    var hasJupyterNotebookFile: Bool = false
+    var detectedNotebookTitle: String? = nil
+    var detectedNotebookKernel: String? = nil
+    var detectedNotebookCellCount: Int = 0
+    var detectedNotebookPlotCount: Int = 0
+    var hasEmailEMLFile: Bool = false
+    var detectedEmailSubject: String? = nil
+    var detectedEmailAttachmentCount: Int = 0
+    var hasComicCBZFile: Bool = false
+    var detectedComicTitle: String? = nil
+    var detectedComicPageCount: Int = 0
+    var detectedComicIsManga: Bool = false
+    var hasMermaidFile: Bool = false
+    var detectedMermaidNodeCount: Int = 0
+    var hasStructuredConfigFile: Bool = false
+    var detectedConfigExtension: String? = nil
+    var detectedAnimalSubject: String? = nil
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
@@ -15124,6 +15157,101 @@ nonisolated enum StudioAttachmentSignalProber {
                     signals.detectedCatalogLanguageCount = max(signals.detectedCatalogLanguageCount, stats.count)
                     signals.detectedCatalogMissingCount += missingTotal
                     signals.detectedCatalogKeyCount = max(signals.detectedCatalogKeyCount, totalKeys)
+                }
+            }
+            if ext == "xlsx" {
+                signals.hasExcelXLSXFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let wb = StudioParsedXLSXWorkbook.inspect(url: url, maxRowsPerSheet: 60) {
+                        signals.detectedXLSXSheetCount = max(signals.detectedXLSXSheetCount, wb.sheets.count)
+                        signals.detectedXLSXRowCount += wb.totalRows
+                        if signals.detectedXLSXTitle == nil { signals.detectedXLSXTitle = wb.title }
+                    }
+                }
+            }
+            if ext == "docx" {
+                signals.hasWordDOCXFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let doc = StudioParsedDOCXDocument.inspect(url: url) {
+                        signals.detectedDOCXWordCount += doc.wordCount
+                        if signals.detectedDOCXTitle == nil { signals.detectedDOCXTitle = doc.title }
+                        if documentSampleForTagging == nil && doc.plainText.count >= 40 {
+                            documentSampleForTagging = String(doc.plainText.prefix(900))
+                        }
+                    }
+                }
+            }
+            if ext == "myvault" {
+                signals.hasEncryptedVaultFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let manifest = StudioParsedVaultManifest.inspect(url: url) {
+                        if signals.detectedVaultOriginalName == nil { signals.detectedVaultOriginalName = manifest.originalFilename }
+                        signals.detectedVaultFileCount = max(signals.detectedVaultFileCount, manifest.fileCount)
+                    }
+                }
+            }
+            if ["pem", "cer", "crt", "der"].contains(ext) {
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let cert = StudioParsedX509Certificate.inspect(url: url) {
+                        signals.hasCertificateFile = true
+                        if signals.detectedCertCommonName == nil { signals.detectedCertCommonName = cert.commonName }
+                        if signals.detectedCertDaysRemaining == nil { signals.detectedCertDaysRemaining = cert.daysRemaining }
+                        if signals.detectedCertStatus == nil { signals.detectedCertStatus = cert.status.rawValue }
+                    }
+                }
+            }
+            if ext == "ipynb" {
+                signals.hasJupyterNotebookFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let nb = StudioParsedNotebook.inspect(url: url, includeImages: false) {
+                        if signals.detectedNotebookTitle == nil { signals.detectedNotebookTitle = nb.title }
+                        if signals.detectedNotebookKernel == nil { signals.detectedNotebookKernel = nb.kernelName }
+                        signals.detectedNotebookCellCount = max(signals.detectedNotebookCellCount, nb.cells.count)
+                        signals.detectedNotebookPlotCount += nb.plotCount
+                    }
+                }
+            }
+            if ext == "eml" {
+                signals.hasEmailEMLFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let mail = StudioParsedEmail.inspect(url: url, includeAttachmentData: false) {
+                        if signals.detectedEmailSubject == nil { signals.detectedEmailSubject = mail.subject }
+                        signals.detectedEmailAttachmentCount += mail.attachments.count
+                        if documentSampleForTagging == nil && mail.plainBody.count >= 40 {
+                            documentSampleForTagging = String(mail.plainBody.prefix(900))
+                        }
+                    }
+                }
+            }
+            if ext == "cbz" {
+                signals.hasComicCBZFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let comic = StudioParsedComicBook.inspect(url: url) {
+                        if signals.detectedComicTitle == nil { signals.detectedComicTitle = comic.title }
+                        signals.detectedComicPageCount = max(signals.detectedComicPageCount, comic.pageCount)
+                        if comic.isMangaRTL { signals.detectedComicIsManga = true }
+                    }
+                }
+            }
+            if ext == "mmd" || ext == "mermaid" {
+                signals.hasMermaidFile = true
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    if let diag = StudioParsedMermaidDiagram.parse(url: url) {
+                        signals.detectedMermaidNodeCount = max(signals.detectedMermaidNodeCount, diag.nodes.count)
+                    }
+                }
+            }
+            if ext == "yaml" || ext == "yml" || ext == "toml" {
+                signals.hasStructuredConfigFile = true
+                if signals.detectedConfigExtension == nil { signals.detectedConfigExtension = ext }
+            }
+            if ext == "png" && !signals.hasInvisibleImageSeal {
+                SecurityScopedResourceAccess.withAccess(to: url) {
+                    let fSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                    if fSize > 0 && fSize <= 18_000_000, let seal = StudioParsedInvisibleSeal.inspect(url: url) {
+                        signals.hasInvisibleImageSeal = true
+                        signals.detectedImageSealAuthor = seal.author
+                    }
                 }
             }
             if !signals.hasTicketOrBoardingPassSignal {
@@ -15310,10 +15438,18 @@ nonisolated enum StudioAttachmentSignalProber {
                         return (deg >= 2.2 && deg <= 25.0) ? deg : 0
                     }()
                     async let prismProbe = StudioPrismAppleEngines.probeImageAestheticsAndPose(cgImage: cgImage)
+                    let needAnimal = signals.detectedAnimalSubject == nil
+                    async let animalProbe: String? = {
+                        guard needAnimal else { return nil }
+                        return StudioNebulaAppleEngines.probeAnimalSubject(cgImage: cgImage)
+                    }()
 
-                    let (hasFaces, hasBarcodes, hasDoc, hasText, sceneLabel, tiltDeg, prism) = await (
-                        facesProbe, barcodesProbe, documentProbe, textProbe, sceneProbe, horizonProbe, prismProbe
+                    let (hasFaces, hasBarcodes, hasDoc, hasText, sceneLabel, tiltDeg, prism, animalLabel) = await (
+                        facesProbe, barcodesProbe, documentProbe, textProbe, sceneProbe, horizonProbe, prismProbe, animalProbe
                     )
+                    if let animalLabel, signals.detectedAnimalSubject == nil {
+                        signals.detectedAnimalSubject = animalLabel
+                    }
                     imageLuminances.append(prism.averageLuminance)
                     if prism.hasFullBodyPose {
                         signals.hasFullBodyPoseInImage = true
@@ -15714,6 +15850,49 @@ nonisolated enum StudioAttachmentSignalProber {
         }
         if signals.isLongExposureCandidateVideo || signals.hasMotionBurstImages {
             detectedHints.append("dynamic clip/burst ideal for Vision-stabilized Silky ND Long-Exposure, Neon Light Trails, or Stroboscopic Action Chrono-Sequence photo (.png)")
+        }
+        if signals.hasExcelXLSXFile {
+            let t = signals.detectedXLSXTitle ?? "workbook"
+            detectedHints.append("Excel .xlsx workbook attached ('\(t)', \(signals.detectedXLSXSheetCount) sheets, \(signals.detectedXLSXRowCount) rows)")
+        }
+        if signals.hasWordDOCXFile {
+            let t = signals.detectedDOCXTitle ?? "document"
+            detectedHints.append("Word .docx document attached ('\(t)', \(signals.detectedDOCXWordCount) words)")
+        }
+        if signals.hasEncryptedVaultFile {
+            let orig = signals.detectedVaultOriginalName ?? "file"
+            detectedHints.append("AES-256-GCM encrypted Studio vault .myvault attached (contains '\(orig)')")
+        }
+        if signals.hasInvisibleImageSeal {
+            let auth = signals.detectedImageSealAuthor ?? "Studio"
+            detectedHints.append("invisible SHA-256 provenance watermark seal detected (author: \(auth))")
+        }
+        if signals.hasCertificateFile {
+            let cn = signals.detectedCertCommonName ?? "certificate"
+            let st = signals.detectedCertStatus ?? "valid"
+            detectedHints.append("X.509 SSL/TLS certificate attached ('\(cn)', status: \(st))")
+        }
+        if signals.hasJupyterNotebookFile {
+            let t = signals.detectedNotebookTitle ?? "notebook"
+            let k = signals.detectedNotebookKernel ?? "Python 3"
+            detectedHints.append("Jupyter notebook .ipynb attached ('\(t)', \(k), \(signals.detectedNotebookCellCount) cells, \(signals.detectedNotebookPlotCount) plots)")
+        }
+        if signals.hasEmailEMLFile {
+            let subj = signals.detectedEmailSubject ?? "email"
+            detectedHints.append("RFC 5322 email .eml attached ('\(subj)', \(signals.detectedEmailAttachmentCount) attachment(s))")
+        }
+        if signals.hasComicCBZFile {
+            let t = signals.detectedComicTitle ?? "comic"
+            detectedHints.append("\(signals.detectedComicIsManga ? "RTL Manga" : "Comic") archive .cbz attached ('\(t)', \(signals.detectedComicPageCount) pages)")
+        }
+        if signals.hasMermaidFile {
+            detectedHints.append("Mermaid diagram .mmd attached (\(signals.detectedMermaidNodeCount) nodes)")
+        }
+        if signals.hasStructuredConfigFile, let cfgExt = signals.detectedConfigExtension {
+            detectedHints.append("\(cfgExt.uppercased()) configuration attached (ideal for JSON/YAML/TOML transcoding)")
+        }
+        if let animal = signals.detectedAnimalSubject {
+            detectedHints.append("Vision recognized pet/animal subject (\(animal); ideal for cutout sticker, studio portrait, or bokeh)")
         }
         if !signals.attachedExtensions.isEmpty { detectedHints.append("current formats: \(signals.attachedExtensions.joined(separator: ", "))") }
         if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }

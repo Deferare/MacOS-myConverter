@@ -159,6 +159,8 @@ final class StudioWorkspaceModel {
     @ObservationIgnored private var aiLiveTypingCache: [String: [StudioSuggestionItem]] = [:]
     @ObservationIgnored private var cachedMatchingKey: String = ""
     @ObservationIgnored private var cachedMatchingResults: [StudioSuggestionItem] = []
+    @ObservationIgnored private var previousPromptQuery: String = ""
+    @ObservationIgnored private var didBacktrackQuery: Bool = false
     @ObservationIgnored private var cachedHighlightQuery: String = ""
     @ObservationIgnored private var cachedHighlightTokens: [String] = []
     var aiFollowUpPrompts: [String] = []
@@ -320,6 +322,17 @@ final class StudioWorkspaceModel {
         if lower.contains(".diff") || lower.contains(".patch") || lower.contains("unified diff") || lower.contains("git diff") || lower.contains("패치 파일") || lower.contains("디프") || lower.contains("差分パッチ") { return "unifiedDiff" }
         if lower.contains("xcstrings") || lower.contains("string catalog") || lower.contains("localization audit") || lower.contains("번역 누락") || lower.contains("로컬라이징 감사") || lower.contains("未翻訳") || lower.contains("未翻译") { return "stringCatalogAudit" }
         if lower.contains(".plist") || lower.contains("property list") || lower.contains("bplist") || lower.contains("프로퍼티 리스트") { return "plistStudio" }
+        if lower.contains(".xlsx") || lower.contains("excel") || lower.contains("workbook") || lower.contains("엑셀") || lower.contains("エクセル") || lower.contains("工作簿") { return "excelXLSX" }
+        if lower.contains(".docx") || lower.contains("word doc") || lower.contains("워드 문서") || lower.contains("워드 변환") || lower.contains("ワード") { return "wordDOCX" }
+        if lower.contains(".myvault") || lower.contains("aes-256") || lower.contains("vault") || lower.contains("encrypt") || lower.contains("decrypt") || lower.contains("암호화") || lower.contains("복호화") || lower.contains("볼트") || lower.contains("暗号化") || lower.contains("加密") { return "encryptedVault" }
+        if lower.contains("invisible") && (lower.contains("seal") || lower.contains("watermark")) || lower.contains("steganograph") || lower.contains("provenance seal") || lower.contains("비가시") || lower.contains("숨겨진 워터마크") || lower.contains("不可視") || lower.contains("隐形水印") { return "invisibleSeal" }
+        if lower.contains("x.509") || lower.contains("x509") || lower.contains(".pem") || lower.contains(".cer") || lower.contains(".crt") || lower.contains(".der") || lower.contains("ssl") || lower.contains("tls") && lower.contains("cert") || lower.contains("인증서") || lower.contains("証明書") || lower.contains("证书") || lower.contains("證書") { return "x509Cert" }
+        if lower.contains("ipynb") || lower.contains("jupyter") || lower.contains("주피터") || lower.contains("eda notebook") { return "jupyterNotebook" }
+        if lower.contains(".eml") || lower.contains("rfc 5322") || (lower.contains("email") || lower.contains("이메일")) && (lower.contains("extract attachment") || lower.contains("첨부파일 추출") || lower.contains("spf") || lower.contains("dkim")) { return "emailEML" }
+        if lower.contains("spectrogram") || lower.contains("lossless check") || lower.contains("brickwall") || lower.contains("fake flac") || lower.contains("스펙트로그램") || lower.contains("무손실 검증") || lower.contains("スペクトログラム") || lower.contains("频谱图") || lower.contains("頻譜圖") { return "audioSpectrogram" }
+        if lower.contains(".cbz") || lower.contains("comic") && (lower.contains("archive") || lower.contains("book") || lower.contains("manga")) || lower.contains("만화책") || lower.contains("코믹") || lower.contains("漫画アーカイブ") { return "comicCBZ" }
+        if lower.contains("mermaid") || lower.contains(".mmd") || lower.contains("flowchart") || lower.contains("sequence diagram") || lower.contains("머메이드") || lower.contains("플로우차트") || lower.contains("순서도") || lower.contains("시퀀스 다이어그램") || lower.contains("フローチャート") || lower.contains("流程图") || lower.contains("流程圖") { return "mermaidDiagram" }
+        if (lower.contains("yaml") || lower.contains("yml") || lower.contains("toml")) && (lower.contains("json") || lower.contains("yaml") || lower.contains("toml") || lower.contains("convert") || lower.contains("변환")) { return "configTranscode" }
         if lower.contains(".svg") || lower.contains("vectorize") || lower.contains("scalable svg") || lower.contains("벡터화") || lower.contains("svg 변환") || lower.contains("ベクター") || lower.contains("矢量") || lower.contains("向量") || lower.contains("vektorisier") || lower.contains("vectoriz") || lower.contains("vectoris") || lower.contains("vettorial") { return "vectorizeSVG" }
         if lower.contains(".epub") || lower.contains("epub") || lower.contains("apple books") || lower.contains("ebook") || lower.contains("전자책") || lower.contains("이북") || lower.contains("電子書籍") || lower.contains("电子书") || lower.contains("電子書") || lower.contains("libro electrónico") || lower.contains("livre numérique") { return "publishEPUB" }
         if lower.contains("apply") && (lower.contains("lut") || lower.contains(".cube")) || lower.contains("transfer") && lower.contains("color grade") || lower.contains("lut 적용") || lower.contains("색감 이식") || lower.contains("색감 적용") { return "applyColorLUT" }
@@ -2029,6 +2042,18 @@ final class StudioWorkspaceModel {
                 if signals.hasTicketOrBoardingPassSignal {
                     add("i1-wallet-pass", String(localized: "Turn this ticket into an interactive Apple Wallet pass (.pkpass)"), String(localized: "\"Create Apple Wallet pass in Studio\""), .workflow, priority: 100)
                 }
+                if signals.hasInvisibleImageSeal {
+                    let author = signals.detectedImageSealAuthor ?? "Studio"
+                    add("i1-verify-seal", String(localized: "Verify & read embedded invisible provenance seal (by \(author))"), String(localized: "\"Verify invisible image watermark in Studio\""), .privacy, priority: 100)
+                } else {
+                    add("i1-embed-seal", String(localized: "Embed an invisible SHA-256 copyright seal inside this PNG"), String(localized: "\"Embed invisible watermark seal in Studio\""), .privacy, priority: 84)
+                }
+                if let animal = signals.detectedAnimalSubject {
+                    add("i1-pet-sticker", String(localized: "Turn this \(animal) photo into a die-cut transparent messaging sticker"), String(localized: "\"Create pet sticker PNG in Studio\""), .creative, priority: 99)
+                }
+                if signals.hasDocumentInImage || signals.detectedFilenameIntent == "receipt" {
+                    add("i1-table-xlsx", String(localized: "Extract table or receipt data into a styled Excel workbook (.xlsx)"), String(localized: "\"Create Excel workbook in Studio\""), .conversion, priority: 95)
+                }
                 if signals.hasCameraEXIFTelemetry || (!signals.hasScreenshotLikeImage && !signals.hasDocumentInImage) {
                     add("i1-film-lut", String(localized: "Extract this photo's film color DNA as a 3D LUT (.cube)"), String(localized: "\"Extract 3D color LUT in Studio\""), .creative, priority: signals.hasCameraEXIFTelemetry ? 98 : 88)
                     add("i1-swatch-ase", String(localized: "Extract an AI-named Adobe Swatch color palette (.ase)"), String(localized: "\"Extract Adobe Swatch palette in Studio\""), .creative, priority: (signals.hasDesignOrBrandImage || signals.isHighAestheticPhoto) ? 97 : 86)
@@ -2208,6 +2233,9 @@ final class StudioWorkspaceModel {
                 add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: (signals.hasLongLeadingSilence || signals.isQuietAudio) ? 99 : 90)
                 if signals.isLosslessAudio {
                     add("a1-lossless-opt", String(localized: "Convert audio to MP3 or lossless FLAC"), String(localized: "\"Convert audio with MyConverter\""), .conversion, priority: 96)
+                    add("a1-spectrogram-verify", String(localized: "Verify true lossless quality with a forensic FFT spectrogram (.png)"), String(localized: "\"Analyze audio spectrogram in Studio\""), .intelligence, priority: 99)
+                } else {
+                    add("a1-spectrogram", String(localized: "Render a forensic FFT acoustic spectrogram & cutoff audit (.png)"), String(localized: "\"Analyze audio spectrogram in Studio\""), .intelligence, priority: 87)
                 }
                 add("a1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxAudioDurationSeconds >= 20 ? 93 : 82)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
@@ -2300,6 +2328,11 @@ final class StudioWorkspaceModel {
                     add("p1-wallet-pass", String(localized: "Turn this ticket into an interactive Apple Wallet pass (.pkpass)"), String(localized: "\"Create Apple Wallet pass in Studio\""), .workflow, priority: 100)
                 }
                 add("p1-anki-deck", String(localized: "Build an Anki spaced-repetition flashcard deck (.apkg) from this PDF"), String(localized: "\"Create Anki flashcard deck in Studio\""), .workflow, priority: signals.maxPDFPages >= 3 ? 97 : 91)
+                add("p1-to-docx", String(localized: "Convert this PDF into an editable styled Word document (.docx)"), String(localized: "\"Convert PDF to Word DOCX in Studio\""), .conversion, priority: 96)
+                if signals.hasScannedPDF && signals.maxPDFPages >= 2 {
+                    add("p1-to-cbz", String(localized: "Repackage PDF pages into a swipeable .cbz comic book archive"), String(localized: "\"Publish CBZ comic archive in Studio\""), .creative, priority: 93)
+                }
+                add("p1-vault-lock", String(localized: "Encrypt this file inside a zero-knowledge AES-256 vault (.myvault)"), String(localized: "\"Encrypt file in AES-256 vault\""), .privacy, priority: signals.detectedFilenameIntent == "contract" ? 99 : 83)
                 add("p1-compress", String(localized: "Compress this PDF to reduce file size"), String(localized: "\"Compress this PDF\""), .conversion, priority: 92)
                 add("p1-darkmode", String(localized: "Convert this PDF into eye-friendly Dark Mode"), String(localized: "\"Convert PDF to Dark Mode in Studio\""), .creative, priority: 86)
                 add("p1-images", String(localized: "Convert every page of this PDF to PNG images"), String(localized: "\"Convert PDF pages to PNG images\""), .conversion, priority: 82)
@@ -2360,7 +2393,21 @@ final class StudioWorkspaceModel {
                 add("diff-summary", String(localized: "Summarize the changes in this diff (+\(signals.detectedDiffAdditions) / -\(signals.detectedDiffDeletions))"), String(localized: "\"Summarize file diff in Studio\""), .intelligence, priority: 100)
                 return selectDiverseSuggestions(from: pool)
             }
+            if signals.hasMermaidFile {
+                add("mmd-render", String(localized: "Open & inspect this interactive Mermaid diagram (\(max(1, signals.detectedMermaidNodeCount)) nodes)"), String(localized: "\"Inspect Mermaid diagram in Studio\""), .creative, priority: 100)
+                add("mmd-summary", String(localized: "Explain this architecture flow step by step"), String(localized: "\"Explain Mermaid diagram in Studio\""), .intelligence, priority: 92)
+                return selectDiverseSuggestions(from: pool)
+            }
+            if signals.hasStructuredConfigFile, let cfgExt = signals.detectedConfigExtension {
+                let targetA = cfgExt == "toml" ? "YAML" : "TOML"
+                add("cfg-to-json", String(localized: "Convert this \(cfgExt.uppercased()) config cleanly to formatted JSON"), String(localized: "\"Convert config to JSON in Studio\""), .conversion, priority: 100)
+                add("cfg-to-alt", String(localized: "Transcode this \(cfgExt.uppercased()) config to \(targetA)"), String(localized: "\"Convert structured config in Studio\""), .conversion, priority: 95)
+                add("cfg-vault", String(localized: "Encrypt this config in a zero-knowledge AES-256 vault (.myvault)"), String(localized: "\"Encrypt file in AES-256 vault\""), .privacy, priority: 86)
+                return selectDiverseSuggestions(from: pool)
+            }
             if hasStructuredDocs {
+                add("data-xlsx", String(localized: "Convert this dataset into a styled Excel workbook (.xlsx)"), String(localized: "\"Build Excel XLSX workbook in Studio\""), .conversion, priority: signals.hasTabularDataset ? 100 : 96)
+                add("data-ipynb", String(localized: "Generate a Python 3 EDA Jupyter notebook (.ipynb) for this dataset"), String(localized: "\"Create Jupyter EDA notebook in Studio\""), .workflow, priority: signals.hasTabularDataset ? 97 : 90)
                 add("data-dashboard", String(localized: "Build an interactive Liquid Glass data dashboard webpage (.html)"), String(localized: "\"Create interactive data dashboard in Studio\""), .creative, priority: signals.hasTabularDataset ? 99 : 95)
                 add("data-anki", String(localized: "Compile this table into an Anki spaced-repetition deck (.apkg)"), String(localized: "\"Create Anki flashcard deck in Studio\""), .workflow, priority: 93)
                 add("data-chart", String(localized: "Analyze this data and visualize top values as a bar chart PNG"), String(localized: "\"Create data chart in Studio\""), .creative, priority: 96)
@@ -2448,6 +2495,7 @@ final class StudioWorkspaceModel {
                 add("db-export-csv", String(localized: "Export the main SQLite table to a clean CSV spreadsheet"), String(localized: "\"Export SQLite table to CSV in Studio\""), .conversion, priority: 95)
             }
             add("db-export-json", String(localized: "Export all SQLite tables into structured JSON"), String(localized: "\"Export SQLite database to JSON in Studio\""), .workflow, priority: 90)
+            add("db-export-xlsx", String(localized: "Export every SQLite table as a multi-sheet Excel workbook (.xlsx)"), String(localized: "\"Export SQLite to Excel XLSX in Studio\""), .conversion, priority: 98)
             return selectDiverseSuggestions(from: pool)
         }
 
@@ -2492,6 +2540,68 @@ final class StudioWorkspaceModel {
                 add("apkg-study", String(localized: "Open & study this Anki flashcard deck (.apkg)"), String(localized: "\"Inspect Anki deck in Studio\""), .intelligence, priority: 100)
             }
             add("apkg-checksum", String(localized: "Compute SHA-256 checksum for this file"), String(localized: "\"Verify file checksum in Studio\""), .privacy, priority: 82)
+            return selectDiverseSuggestions(from: pool)
+        }
+
+        // 12h. Nebula formats: Office (.xlsx/.docx), AES-256 Vault (.myvault), X.509 Cert, Jupyter (.ipynb), Email (.eml), Comic (.cbz)
+        if signals.hasExcelXLSXFile {
+            let t = signals.detectedXLSXTitle ?? "workbook"
+            add("xlsx-inspect", String(localized: "Inspect '\(t)' spreadsheet (\(max(1, signals.detectedXLSXSheetCount)) sheets, \(signals.detectedXLSXRowCount) rows)"), String(localized: "\"Inspect Excel workbook in Studio\""), .intelligence, priority: 100)
+            add("xlsx-csv", String(localized: "Export the primary Excel sheet cleanly to CSV"), String(localized: "\"Convert Excel XLSX to CSV in Studio\""), .conversion, priority: 96)
+            add("xlsx-json", String(localized: "Convert all Excel sheets into structured JSON"), String(localized: "\"Convert Excel XLSX to JSON in Studio\""), .workflow, priority: 91)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasWordDOCXFile {
+            let t = signals.detectedDOCXTitle ?? "document"
+            add("docx-inspect", String(localized: "Open & inspect '\(t)' Word document (\(signals.detectedDOCXWordCount) words)"), String(localized: "\"Inspect Word DOCX in Studio\""), .intelligence, priority: 100)
+            add("docx-pdf", String(localized: "Render this Word document (.docx) into an archival PDF"), String(localized: "\"Convert Word DOCX to PDF in Studio\""), .conversion, priority: 97)
+            add("docx-md", String(localized: "Convert this Word document (.docx) to clean Markdown"), String(localized: "\"Convert Word DOCX to Markdown in Studio\""), .workflow, priority: 92)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasEncryptedVaultFile {
+            let orig = signals.detectedVaultOriginalName ?? "file"
+            add("vault-unlock", String(localized: "Decrypt & unlock AES-256 vault '\(orig)' (.myvault)"), String(localized: "\"Unlock encrypted Studio vault\""), .privacy, priority: 100)
+            add("vault-checksum", String(localized: "Compute SHA-256 checksum for this vault container"), String(localized: "\"Verify file checksum in Studio\""), .intelligence, priority: 86)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasCertificateFile {
+            let cn = signals.detectedCertCommonName ?? "certificate"
+            if let days = signals.detectedCertDaysRemaining {
+                if days < 0 {
+                    add("cert-audit-exp", String(localized: "Audit expired SSL/TLS certificate '\(cn)' (expired \(-days) days ago)"), String(localized: "\"Audit X.509 certificate in Studio\""), .privacy, priority: 100)
+                } else {
+                    add("cert-audit-days", String(localized: "Audit SSL/TLS certificate '\(cn)' (\(days) days remaining)"), String(localized: "\"Audit X.509 certificate in Studio\""), .privacy, priority: 100)
+                }
+            } else {
+                add("cert-audit", String(localized: "Audit X.509 certificate '\(cn)', SANs & SHA-256 fingerprint"), String(localized: "\"Audit X.509 certificate in Studio\""), .privacy, priority: 100)
+            }
+            add("cert-der", String(localized: "Convert this X.509 certificate to binary DER format (.der)"), String(localized: "\"Convert certificate to DER in Studio\""), .conversion, priority: 92)
+            add("cert-pem", String(localized: "Convert this X.509 certificate to Base64 PEM format (.pem)"), String(localized: "\"Convert certificate to PEM in Studio\""), .workflow, priority: 90)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasJupyterNotebookFile {
+            let t = signals.detectedNotebookTitle ?? "notebook"
+            let k = signals.detectedNotebookKernel ?? "Python 3"
+            add("ipynb-inspect", String(localized: "Inspect '\(t)' notebook (\(signals.detectedNotebookCellCount) cells, \(k))"), String(localized: "\"Inspect Jupyter notebook in Studio\""), .intelligence, priority: 100)
+            add("ipynb-py", String(localized: "Extract code cells from this Jupyter notebook into a clean .py script"), String(localized: "\"Export Jupyter notebook to Python script\""), .conversion, priority: 96)
+            add("ipynb-pdf", String(localized: "Publish this Jupyter notebook (.ipynb) as a clean PDF report"), String(localized: "\"Export Jupyter notebook to PDF\""), .workflow, priority: 92)
+            add("ipynb-md", String(localized: "Export this Jupyter notebook (.ipynb) to Markdown (.md)"), String(localized: "\"Export Jupyter notebook to Markdown\""), .creative, priority: 88)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasEmailEMLFile {
+            let subj = signals.detectedEmailSubject ?? "email"
+            add("eml-inspect", String(localized: "Inspect & verify SPF/DKIM for email '\(subj)'"), String(localized: "\"Inspect email EML in Studio\""), .intelligence, priority: 100)
+            add("eml-reply", String(localized: "Summarize this email & draft a ready-to-send reply with AI"), String(localized: "\"Summarize and reply to email in Studio\""), .workflow, priority: 98)
+            if signals.detectedEmailAttachmentCount > 0 {
+                add("eml-extract", String(localized: "Extract all \(signals.detectedEmailAttachmentCount) attachment(s) from this email (.eml)"), String(localized: "\"Extract email attachments in Studio\""), .conversion, priority: 99)
+            }
+            add("eml-pdf", String(localized: "Archive this email (.eml) as a printable A4 PDF"), String(localized: "\"Archive email as PDF in Studio\""), .privacy, priority: 91)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasComicCBZFile {
+            let t = signals.detectedComicTitle ?? "comic"
+            add("cbz-read", String(localized: "Open & read '\(t)' (\(signals.detectedComicPageCount) pages, \(signals.detectedComicIsManga ? "RTL Manga" : "Comic"))"), String(localized: "\"Open CBZ comic book in Studio\""), .creative, priority: 100)
+            add("cbz-checksum", String(localized: "Compute SHA-256 checksum for this file"), String(localized: "\"Verify file checksum in Studio\""), .privacy, priority: 82)
             return selectDiverseSuggestions(from: pool)
         }
 
@@ -2543,6 +2653,16 @@ final class StudioWorkspaceModel {
         case ankiDeckFile
         case plistOrCatalogFile
         case diffPatchFile
+        case excelOrTabular
+        case wordOrDocument
+        case vaultFile
+        case anyAttachedFile
+        case certificateFile
+        case notebookOrTabular
+        case emailFile
+        case comicOrVisualPages
+        case mermaidOrAny
+        case configFile
         case audioOrMIDI
         case videoOrBurstImages
         case imageOrVideo
@@ -2632,6 +2752,34 @@ final class StudioWorkspaceModel {
         case .diffPatchFile:
             let hasOutDiff = latestResult?.outputFiles.contains { ["diff", "patch"].contains($0.fileExtension.lowercased()) } ?? false
             return attachedFileSignals.hasDiffPatchFile || hasOutDiff
+        case .excelOrTabular:
+            let hasOutXLSX = latestResult?.outputFiles.contains { ["xlsx", "csv", "tsv", "json", "sqlite", "db"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasExcelXLSXFile || attachedFileSignals.hasTabularDataset || attachedFileSignals.hasSQLiteFile || hasTextDocuments || hasImages || hasOutXLSX || attachedURLs.isEmpty
+        case .wordOrDocument:
+            let hasOutDOCX = latestResult?.outputFiles.contains { ["docx", "pdf", "md", "txt"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasWordDOCXFile || hasPDFs || hasTextDocuments || hasImages || hasOutDOCX || attachedURLs.isEmpty
+        case .vaultFile:
+            let hasOutVault = latestResult?.outputFiles.contains { $0.fileExtension.lowercased() == "myvault" } ?? false
+            return attachedFileSignals.hasEncryptedVaultFile || hasOutVault
+        case .anyAttachedFile:
+            return !attachedURLs.isEmpty || !(latestResult?.outputFiles.isEmpty ?? true)
+        case .certificateFile:
+            let hasOutCert = latestResult?.outputFiles.contains { ["pem", "cer", "crt", "der"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasCertificateFile || hasOutCert
+        case .notebookOrTabular:
+            let hasOutNB = latestResult?.outputFiles.contains { ["ipynb", "csv", "tsv"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasJupyterNotebookFile || attachedFileSignals.hasTabularDataset || hasOutNB
+        case .emailFile:
+            let hasOutEML = latestResult?.outputFiles.contains { $0.fileExtension.lowercased() == "eml" } ?? false
+            return attachedFileSignals.hasEmailEMLFile || hasOutEML
+        case .comicOrVisualPages:
+            let hasOutCBZ = latestResult?.outputFiles.contains { $0.fileExtension.lowercased() == "cbz" } ?? false
+            return attachedFileSignals.hasComicCBZFile || hasImages || hasPDFs || hasOutCBZ
+        case .mermaidOrAny:
+            return true
+        case .configFile:
+            let hasOutCfg = latestResult?.outputFiles.contains { ["yaml", "yml", "toml", "json"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasStructuredConfigFile || attachedFileSignals.attachedExtensions.contains("json") || hasOutCfg
         case .audioOrMIDI:
             let hasOutMIDI = latestResult?.outputFiles.contains { ["mid", "midi", "musicxml", "mxl"].contains($0.fileExtension.lowercased()) } ?? false
             return hasAudio || hasOutAudio || attachedFileSignals.hasMIDIFile || attachedFileSignals.hasMusicXMLFile || hasOutMIDI
@@ -3107,6 +3255,42 @@ final class StudioWorkspaceModel {
         if (s.hasPlistFile || s.hasStringCatalogFile) && (id.contains("plist") || id.contains("xcstrings")) {
             boost += 18
         }
+        if (s.hasExcelXLSXFile || s.hasTabularDataset || s.hasSQLiteFile) && id.contains("xlsx") {
+            boost += s.hasExcelXLSXFile ? 19 : 13
+        }
+        if (s.hasWordDOCXFile || s.isLongFormDocument) && id.contains("docx") {
+            boost += s.hasWordDOCXFile ? 19 : 11
+        }
+        if s.hasEncryptedVaultFile && id.contains("vault-unlock") {
+            boost += 20
+        }
+        if s.hasInvisibleImageSeal && id.contains("seal-verify") {
+            boost += 20
+        }
+        if s.hasCertificateFile && id.contains("cert-") {
+            boost += 20
+        }
+        if (s.hasJupyterNotebookFile || s.hasTabularDataset) && id.contains("ipynb") {
+            boost += s.hasJupyterNotebookFile ? 20 : 12
+        }
+        if s.hasEmailEMLFile && id.contains("eml-") {
+            boost += 20
+        }
+        if s.hasComicCBZFile && id.contains("cbz-") {
+            boost += 20
+        }
+        if (s.hasMermaidFile || s.isSourceCodeDocument) && id.contains("mermaid") {
+            boost += s.hasMermaidFile ? 19 : 12
+        }
+        if s.hasStructuredConfigFile && id.contains("config-") {
+            boost += 18
+        }
+        if s.isLosslessAudio && id.contains("spectrogram") {
+            boost += 15
+        }
+        if s.detectedAnimalSubject != nil && id.contains("sticker") {
+            boost += 10
+        }
         let affinity = StudioWorkspaceModel.savedCategoryAffinity()[category.rawValue] ?? 0
         if affinity >= 3 {
             boost += min(3, affinity / 3)
@@ -3118,6 +3302,49 @@ final class StudioWorkspaceModel {
     /// speeds, or target languages detected in the user's partial typing.
     private func dynamicParameterizedSuggestions(for normalizedQuery: String) -> [StudioSuggestionItem] {
         var dynamicItems: [StudioSuggestionItem] = []
+
+        // 0. 10-Language Directional Conversion Grammar Resolver ("csv -> xlsx", "pdf to docx", "json을 yaml로", "ipynbからpy", "eml转pdf")
+        if let dirItem = directionalConversionSuggestion(for: normalizedQuery) {
+            dynamicItems.append(dirItem)
+        }
+
+        // 0b. Spectrogram palette/scale quick resolver while typing "spectrogram" / "스펙트로그램" / "スペクトログラム" / "频谱图"
+        if satisfies(.audio) && (normalizedQuery.contains("spectro") || normalizedQuery.contains("스펙트로") || normalizedQuery.contains("スペクトロ") || normalizedQuery.contains("频谱") || normalizedQuery.contains("頻譜")) {
+            let palette: String? = normalizedQuery.contains("aurora") ? "Aurora"
+                : (normalizedQuery.contains("viridis") ? "Viridis"
+                   : (normalizedQuery.contains("ice") ? "Ice" : (normalizedQuery.contains("magma") ? "Magma" : nil)))
+            let isLinear = normalizedQuery.contains("linear") || normalizedQuery.contains("선형")
+            if let palette {
+                let scaleLbl = isLinear ? "Linear" : "Log"
+                dynamicItems.append(StudioSuggestionItem(
+                    id: "dyn-spec-\(palette.lowercased())-\(scaleLbl.lowercased())",
+                    prompt: String(localized: "Render a \(palette) \(scaleLbl)-scale FFT forensic spectrogram (.png)"),
+                    siriHint: String(localized: "\"Analyze audio spectrogram in Studio\"")
+                ))
+            }
+        }
+
+        // 0c. Inline AES-256-GCM vault encryption with quoted passphrase extraction
+        if satisfies(.anyAttachedFile) && (normalizedQuery.contains("vault") || normalizedQuery.contains("aes") || normalizedQuery.contains("encrypt") || normalizedQuery.contains("암호화") || normalizedQuery.contains("볼트") || normalizedQuery.contains("暗号化") || normalizedQuery.contains("加密")) {
+            if let rx = try? NSRegularExpression(pattern: #"["'“”]([^"'“”]{4,48})["'“”]"#),
+               let m = rx.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let r = Range(m.range(at: 1), in: normalizedQuery) {
+                let pw = String(normalizedQuery[r])
+                if attachedFileSignals.hasEncryptedVaultFile {
+                    dynamicItems.append(StudioSuggestionItem(
+                        id: "dyn-vault-unlock-pw",
+                        prompt: String(localized: "Unlock this AES-256 vault using passphrase \"\(pw)\""),
+                        siriHint: String(localized: "\"Unlock encrypted Studio vault\"")
+                    ))
+                } else {
+                    dynamicItems.append(StudioSuggestionItem(
+                        id: "dyn-vault-lock-pw",
+                        prompt: String(localized: "Encrypt attached file(s) into an AES-256 vault with passphrase \"\(pw)\""),
+                        siriHint: String(localized: "\"Encrypt file in AES-256 vault\"")
+                    ))
+                }
+            }
+        }
 
         // 1. Target size in MB (e.g. "5mb", "25 mb", "8메가")
         if satisfies(.video) {
@@ -4919,8 +5146,198 @@ final class StudioWorkspaceModel {
         "anki": ["anki", "apkg", "flashcard", "deck", "study"],
         "yuepu": ["musicxml", "sheet", "score", "notes"],
         "shanka": ["anki", "apkg", "flashcard", "deck", "study"],
-        "changbaoguang": ["long", "exposure", "silky", "trails"]
+        "changbaoguang": ["long", "exposure", "silky", "trails"],
+        "excel": ["xlsx", "excel", "spreadsheet", "workbook", "sheet", "table", "csv"],
+        "xlsx": ["xlsx", "excel", "spreadsheet", "workbook", "sheet", "csv", "json"],
+        "spreadsheet": ["xlsx", "excel", "csv", "sheet", "table", "workbook"],
+        "엑셀": ["xlsx", "excel", "spreadsheet", "workbook", "sheet", "csv"],
+        "스프레드시트": ["xlsx", "excel", "spreadsheet", "csv", "sheet"],
+        "エクセル": ["xlsx", "excel", "spreadsheet", "workbook"],
+        "表格": ["xlsx", "excel", "spreadsheet", "csv", "table"],
+        "word": ["docx", "word", "document", "pages", "markdown", "pdf"],
+        "docx": ["docx", "word", "document", "pages", "markdown", "pdf"],
+        "워드": ["docx", "word", "document", "pdf", "markdown"],
+        "ワード": ["docx", "word", "document", "pdf"],
+        "vault": ["myvault", "vault", "aes", "encrypt", "decrypt", "unlock", "password", "lock"],
+        "myvault": ["myvault", "vault", "aes", "encrypt", "decrypt", "unlock"],
+        "encrypt": ["vault", "myvault", "aes", "encrypt", "lock", "password", "secure"],
+        "decrypt": ["vault", "myvault", "decrypt", "unlock", "aes", "open"],
+        "unlock": ["vault", "myvault", "decrypt", "unlock", "pdf", "password"],
+        "암호화": ["vault", "myvault", "aes", "encrypt", "lock", "password"],
+        "복호화": ["vault", "myvault", "decrypt", "unlock", "aes"],
+        "잠금": ["vault", "myvault", "encrypt", "lock", "password"],
+        "볼트": ["vault", "myvault", "aes", "encrypt", "decrypt"],
+        "暗号化": ["vault", "myvault", "aes", "encrypt", "lock"],
+        "復号": ["vault", "myvault", "decrypt", "unlock"],
+        "加密": ["vault", "myvault", "aes", "encrypt", "lock"],
+        "解密": ["vault", "myvault", "decrypt", "unlock"],
+        "ssl": ["cert", "certificate", "x509", "tls", "pem", "der", "expiry", "san"],
+        "tls": ["cert", "certificate", "x509", "ssl", "pem", "der"],
+        "cert": ["cert", "certificate", "x509", "ssl", "tls", "pem", "der"],
+        "certificate": ["cert", "certificate", "x509", "ssl", "tls", "pem", "der"],
+        "x509": ["cert", "certificate", "x509", "ssl", "tls", "pem", "der"],
+        "pem": ["pem", "der", "cer", "crt", "cert", "x509", "ssl", "tls"],
+        "인증서": ["cert", "certificate", "x509", "ssl", "tls", "pem", "der"],
+        "証明書": ["cert", "certificate", "x509", "ssl", "tls", "pem", "der"],
+        "证书": ["cert", "certificate", "x509", "ssl", "tls", "pem", "der"],
+        "證書": ["cert", "certificate", "x509", "ssl", "tls", "pem", "der"],
+        "jupyter": ["ipynb", "jupyter", "notebook", "python", "eda", "pandas", "script"],
+        "ipynb": ["ipynb", "jupyter", "notebook", "python", "py", "pdf", "markdown"],
+        "notebook": ["ipynb", "jupyter", "notebook", "python", "eda"],
+        "주피터": ["ipynb", "jupyter", "notebook", "python", "eda"],
+        "노트북": ["ipynb", "jupyter", "notebook", "python"],
+        "eml": ["eml", "email", "mail", "mime", "attachment", "spf", "dkim", "reply"],
+        "spectrogram": ["spectrogram", "fft", "cutoff", "lossless", "flac", "frequency", "forensic"],
+        "cutoff": ["spectrogram", "fft", "cutoff", "lossless", "flac", "transcode"],
+        "스펙트로그램": ["spectrogram", "fft", "cutoff", "lossless", "frequency", "forensic"],
+        "スペクトログラム": ["spectrogram", "fft", "cutoff", "lossless", "frequency"],
+        "频谱图": ["spectrogram", "fft", "cutoff", "lossless", "frequency"],
+        "頻譜圖": ["spectrogram", "fft", "cutoff", "lossless", "frequency"],
+        "comic": ["cbz", "comic", "manga", "archive", "reader", "pages", "spread"],
+        "manga": ["cbz", "manga", "comic", "rtl", "reader", "pages"],
+        "cbz": ["cbz", "comic", "manga", "archive", "pages"],
+        "만화": ["cbz", "comic", "manga", "rtl", "pages"],
+        "코믹": ["cbz", "comic", "manga", "archive"],
+        "漫画": ["cbz", "comic", "manga", "rtl"],
+        "mermaid": ["mermaid", "mmd", "flowchart", "sequence", "state", "diagram", "architecture"],
+        "flowchart": ["mermaid", "mmd", "flowchart", "diagram", "workflow"],
+        "sequence": ["mermaid", "mmd", "sequence", "diagram"],
+        "diagram": ["mermaid", "mmd", "flowchart", "sequence", "mindmap", "architecture"],
+        "머메이드": ["mermaid", "mmd", "flowchart", "sequence", "diagram"],
+        "플로우차트": ["mermaid", "mmd", "flowchart", "diagram"],
+        "순서도": ["mermaid", "mmd", "flowchart", "diagram"],
+        "フローチャート": ["mermaid", "mmd", "flowchart", "diagram"],
+        "流程图": ["mermaid", "mmd", "flowchart", "diagram"],
+        "流程圖": ["mermaid", "mmd", "flowchart", "diagram"],
+        "yaml": ["yaml", "yml", "toml", "json", "config", "convert"],
+        "yml": ["yaml", "yml", "toml", "json", "config"],
+        "toml": ["toml", "yaml", "yml", "json", "config"],
+        "seal": ["seal", "invisible", "watermark", "steganography", "provenance", "copyright", "verify"],
+        "steganography": ["seal", "invisible", "watermark", "lsb", "provenance"],
+        "invisible": ["seal", "invisible", "watermark", "provenance", "copyright"],
+        "비가시": ["seal", "invisible", "watermark", "provenance", "copyright"],
+        "워터마크": ["watermark", "seal", "invisible", "logo", "proof"],
+        "pet": ["sticker", "portrait", "bokeh", "background", "animal"],
+        "shoumeisho": ["cert", "certificate", "x509", "ssl", "tls", "pem"],
+        "angouka": ["vault", "myvault", "aes", "encrypt", "lock"],
+        "jiami": ["vault", "myvault", "aes", "encrypt", "lock"],
+        "liuchengtu": ["mermaid", "mmd", "flowchart", "diagram"]
     ]
+
+    /// Lightweight Simplified -> Traditional / canonical CJK character fold map for high-frequency Studio terms.
+    private static let cjkVariantFoldMap: [Character: Character] = [
+        "證": "证", "書": "书", "圖": "图", "頻": "频", "譜": "谱", "壓": "压", "縮": "缩",
+        "轉": "转", "換": "换", "譯": "译", "視": "视", "音": "音", "檔": "档", "記": "记",
+        "筆": "笔", "畫": "画", "漫": "漫", "鎖": "锁", "鑰": "钥", "隱": "隐", "網": "网",
+        "頁": "页", "編": "编", "輯": "辑", "檢": "检", "驗": "验", "無": "无", "損": "损",
+        "聲": "声", "軌": "轨", "詞": "词", "樂": "乐", "動": "动", "態": "态", "連": "连"
+    ]
+
+    /// Cross-script query folder: Japanese Katakana->Hiragana, Chinese Trad->Simp, and European diacritic stripping.
+    private static func foldMultilingualToken(_ text: String) -> String {
+        if text.allSatisfy(\.isASCII) { return text }
+        var folded = foldJapaneseKana(text)
+        if folded.contains(where: { cjkVariantFoldMap[$0] != nil }) {
+            folded = String(folded.map { cjkVariantFoldMap[$0] ?? $0 })
+        }
+        if folded.unicodeScalars.contains(where: { $0.value >= 0x00C0 && $0.value <= 0x024F }) {
+            folded = folded.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        }
+        return folded
+    }
+
+    /// Parses 10-language directional conversion queries (e.g. "csv -> xlsx", "pdf to docx", "json을 yaml로",
+    /// "ipynbからpy", "eml转pdf", "pem en der") against attached media signals without suggesting redundant self-conversions.
+    private func directionalConversionSuggestion(for q: String) -> StudioSuggestionItem? {
+        let pattern = #"(?:([a-z0-9]{2,9})\s*(?:->|=>|→|\bto\b|\binto\b|\bzu\b|\bin\b|\ben\b|\bpara\b|\ba\b|에서|을|를|から|转|轉)\s*\.?([a-z0-9]{2,9}))|(?:\.?([a-z0-9]{2,9})\s*(?:으로|로|へ|に|に변환|に変換|に保存))"#
+        guard let rx = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+              let m = rx.firstMatch(in: q, range: NSRange(location: 0, length: (q as NSString).length)) else {
+            return nil
+        }
+        let targetRaw: String? = {
+            if m.range(at: 2).location != NSNotFound, let r = Range(m.range(at: 2), in: q) { return String(q[r]).lowercased() }
+            if m.range(at: 3).location != NSNotFound, let r = Range(m.range(at: 3), in: q) { return String(q[r]).lowercased() }
+            return nil
+        }()
+        guard let target = targetRaw else { return nil }
+        let soleExt = attachedURLs.count == 1 ? attachedURLs[0].pathExtension.lowercased() : nil
+        if let soleExt, soleExt == target { return nil }
+
+        switch target {
+        case "xlsx", "excel":
+            guard satisfies(.excelOrTabular) else { return nil }
+            return StudioSuggestionItem(id: "dir-to-xlsx", prompt: String(localized: "Convert this dataset into a styled Excel workbook (.xlsx)"), siriHint: String(localized: "\"Build Excel XLSX workbook in Studio\""))
+        case "docx", "word":
+            guard satisfies(.wordOrDocument) else { return nil }
+            return StudioSuggestionItem(id: "dir-to-docx", prompt: String(localized: "Convert this document into an editable styled Word file (.docx)"), siriHint: String(localized: "\"Convert to Word DOCX in Studio\""))
+        case "yaml", "yml":
+            guard satisfies(.configFile) else { return nil }
+            return StudioSuggestionItem(id: "dir-to-yaml", prompt: String(localized: "Convert this configuration cleanly to YAML (.yaml)"), siriHint: String(localized: "\"Convert config to YAML in Studio\""))
+        case "toml":
+            guard satisfies(.configFile) else { return nil }
+            return StudioSuggestionItem(id: "dir-to-toml", prompt: String(localized: "Convert this configuration cleanly to TOML (.toml)"), siriHint: String(localized: "\"Convert config to TOML in Studio\""))
+        case "json":
+            if attachedFileSignals.hasExcelXLSXFile {
+                return StudioSuggestionItem(id: "dir-xlsx-json", prompt: String(localized: "Convert all Excel sheets into structured JSON"), siriHint: String(localized: "\"Convert Excel XLSX to JSON in Studio\""))
+            }
+            if attachedFileSignals.hasStructuredConfigFile {
+                return StudioSuggestionItem(id: "dir-cfg-json", prompt: String(localized: "Convert this configuration cleanly to formatted JSON"), siriHint: String(localized: "\"Convert config to JSON in Studio\""))
+            }
+            if attachedFileSignals.hasPlistFile {
+                return StudioSuggestionItem(id: "dir-plist-json", prompt: String(localized: "Convert this Apple .plist property list to formatted JSON"), siriHint: String(localized: "\"Convert plist to JSON in Studio\""))
+            }
+            return nil
+        case "csv":
+            if attachedFileSignals.hasExcelXLSXFile {
+                return StudioSuggestionItem(id: "dir-xlsx-csv", prompt: String(localized: "Export the primary Excel sheet cleanly to CSV"), siriHint: String(localized: "\"Convert Excel XLSX to CSV in Studio\""))
+            }
+            if attachedFileSignals.hasSQLiteFile {
+                return StudioSuggestionItem(id: "dir-db-csv", prompt: String(localized: "Export the main SQLite table to a clean CSV spreadsheet"), siriHint: String(localized: "\"Export SQLite table to CSV in Studio\""))
+            }
+            return nil
+        case "py", "python":
+            guard attachedFileSignals.hasJupyterNotebookFile else { return nil }
+            return StudioSuggestionItem(id: "dir-ipynb-py", prompt: String(localized: "Extract code cells from this Jupyter notebook into a clean .py script"), siriHint: String(localized: "\"Export Jupyter notebook to Python script\""))
+        case "ipynb":
+            guard satisfies(.notebookOrTabular) else { return nil }
+            return StudioSuggestionItem(id: "dir-csv-ipynb", prompt: String(localized: "Generate a Python 3 EDA Jupyter notebook (.ipynb) for this dataset"), siriHint: String(localized: "\"Create Jupyter EDA notebook in Studio\""))
+        case "der", "cer":
+            guard attachedFileSignals.hasCertificateFile else { return nil }
+            return StudioSuggestionItem(id: "dir-cert-der", prompt: String(localized: "Convert this X.509 certificate to binary DER format (.der)"), siriHint: String(localized: "\"Convert certificate to DER in Studio\""))
+        case "pem":
+            guard attachedFileSignals.hasCertificateFile else { return nil }
+            return StudioSuggestionItem(id: "dir-cert-pem", prompt: String(localized: "Convert this X.509 certificate to Base64 PEM format (.pem)"), siriHint: String(localized: "\"Convert certificate to PEM in Studio\""))
+        case "cbz":
+            guard satisfies(.comicOrVisualPages) else { return nil }
+            return StudioSuggestionItem(id: "dir-to-cbz", prompt: String(localized: "Repackage pages into a swipeable .cbz comic book archive"), siriHint: String(localized: "\"Publish CBZ comic archive in Studio\""))
+        case "mmd", "mermaid":
+            return StudioSuggestionItem(id: "dir-to-mmd", prompt: String(localized: "Visualize this content as an interactive Mermaid diagram (.mmd)"), siriHint: String(localized: "\"Generate Mermaid diagram in Studio\""))
+        case "myvault", "vault":
+            guard satisfies(.anyAttachedFile) else { return nil }
+            return StudioSuggestionItem(id: "dir-to-vault", prompt: String(localized: "Encrypt attached file(s) inside a zero-knowledge AES-256 vault (.myvault)"), siriHint: String(localized: "\"Encrypt file in AES-256 vault\""))
+        case "md", "markdown":
+            if attachedFileSignals.hasWordDOCXFile {
+                return StudioSuggestionItem(id: "dir-docx-md", prompt: String(localized: "Convert this Word document (.docx) to clean Markdown"), siriHint: String(localized: "\"Convert Word DOCX to Markdown in Studio\""))
+            }
+            if attachedFileSignals.hasJupyterNotebookFile {
+                return StudioSuggestionItem(id: "dir-ipynb-md", prompt: String(localized: "Export this Jupyter notebook (.ipynb) to Markdown (.md)"), siriHint: String(localized: "\"Export Jupyter notebook to Markdown\""))
+            }
+            return nil
+        case "pdf":
+            if attachedFileSignals.hasWordDOCXFile {
+                return StudioSuggestionItem(id: "dir-docx-pdf", prompt: String(localized: "Render this Word document (.docx) into an archival PDF"), siriHint: String(localized: "\"Convert Word DOCX to PDF in Studio\""))
+            }
+            if attachedFileSignals.hasEmailEMLFile {
+                return StudioSuggestionItem(id: "dir-eml-pdf", prompt: String(localized: "Archive this email (.eml) as a printable A4 PDF"), siriHint: String(localized: "\"Archive email as PDF in Studio\""))
+            }
+            if attachedFileSignals.hasJupyterNotebookFile {
+                return StudioSuggestionItem(id: "dir-ipynb-pdf", prompt: String(localized: "Publish this Jupyter notebook (.ipynb) as a clean PDF report"), siriHint: String(localized: "\"Export Jupyter notebook to PDF\""))
+            }
+            return nil
+        default:
+            return nil
+        }
+    }
 
     /// Folds Japanese Katakana into Hiragana so typing either script matches both seamlessly
     /// (zero allocation fast-path when input has no Katakana scalars U+30A1...U+30F6).
@@ -5018,7 +5435,17 @@ final class StudioWorkspaceModel {
 
     private func matchingSuggestions(for rawQuery: String) -> [StudioSuggestionItem] {
         let baseQuery = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !baseQuery.isEmpty else { return [] }
+        guard !baseQuery.isEmpty else {
+            previousPromptQuery = ""
+            didBacktrackQuery = false
+            return []
+        }
+
+        // Track significant backspacing so stale AI prefix completions clear instantly when rethinking intent
+        if previousPromptQuery != baseQuery {
+            didBacktrackQuery = previousPromptQuery.count >= baseQuery.count + 3 && previousPromptQuery.hasPrefix(baseQuery)
+            previousPromptQuery = baseQuery
+        }
 
         // Memoize per-frame & per-query so repeated SwiftUI reads in the same render pass are O(1)
         let cacheKey = "\(baseQuery)|\(attachedURLs.count)|\(latestResult?.id.uuidString ?? "")|\(liveTypingQueryKey)|\(aiLiveTypingSuggestions.count)|\(pinnedPrompts.count)|\(suggestionRotationSeed)|\(sentenceEmbeddingRevision)"
@@ -5080,7 +5507,8 @@ final class StudioWorkspaceModel {
             if liveTypingQueryKey == normalizedQuery && !aiLiveTypingSuggestions.isEmpty {
                 return aiLiveTypingSuggestions
             }
-            if !liveTypingQueryKey.isEmpty,
+            if !didBacktrackQuery,
+               !liveTypingQueryKey.isEmpty,
                normalizedQuery.hasPrefix(liveTypingQueryKey),
                !aiLiveTypingSuggestions.isEmpty {
                 return aiLiveTypingSuggestions
@@ -5183,21 +5611,32 @@ final class StudioWorkspaceModel {
                         best = max(best, 10)
                     } else if !cand.allSatisfy(\.isASCII), cand.count >= 2,
                               lowerKeywords.contains(where: { kw in
-                                  guard kw.count >= 2 && !kw.allSatisfy(\.isASCII) else { return false }
-                                  if cand.hasPrefix(kw) || Self.matchesHangulPrefix(cand, target: kw) { return true }
-                                  let fCand = Self.foldJapaneseKana(cand)
-                                  let fKW = Self.foldJapaneseKana(kw)
+                                  guard kw.count >= 2 else { return false }
+                                  if !kw.allSatisfy(\.isASCII), cand.hasPrefix(kw) || Self.matchesHangulPrefix(cand, target: kw) { return true }
+                                  let fCand = Self.foldMultilingualToken(cand)
+                                  let fKW = Self.foldMultilingualToken(kw)
                                   return fKW == fCand || fKW.hasPrefix(fCand)
                               }) {
                         best = max(best, 10)
-                    } else if !cand.allSatisfy(\.isASCII), promptWords.contains(where: { Self.matchesHangulPrefix(cand, target: $0) }) {
+                    } else if !cand.allSatisfy(\.isASCII), promptWords.contains(where: {
+                        Self.matchesHangulPrefix(cand, target: $0) || Self.foldMultilingualToken($0).hasPrefix(Self.foldMultilingualToken(cand))
+                    }) {
                         best = max(best, 9)
                     } else if lowerKeywords.contains(where: { $0.contains(cand) }) {
                         best = max(best, 6)
                     } else if lowerPrompt.contains(cand) {
                         best = max(best, 6)
                     } else if cand.count >= 3 && cand.allSatisfy(\.isASCII) {
-                        if lowerKeywords.contains(where: { $0.count >= 3 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOneOrTransposition(cand, $0) }) {
+                        if lowerKeywords.contains(where: { kw in
+                            guard kw.count >= 3 && kw.allSatisfy(\.isASCII) else { return false }
+                            if Self.isWithinEditDistanceOneOrTransposition(cand, kw) { return true }
+                            // Prefix edit-distance-1 for incomplete mistyped words (e.g. "exel" -> "excel", "jupytr" -> "jupyter")
+                            if cand.count >= 4 && kw.count > cand.count {
+                                return Self.isWithinEditDistanceOneOrTransposition(cand, String(kw.prefix(cand.count)))
+                                    || Self.isWithinEditDistanceOneOrTransposition(cand, String(kw.prefix(cand.count + 1)))
+                            }
+                            return false
+                        }) {
                             best = max(best, 7)
                         } else if cand.count >= 4, promptWords.contains(where: { $0.count >= 4 && $0.allSatisfy(\.isASCII) && Self.isWithinEditDistanceOneOrTransposition(cand, $0) }) {
                             best = max(best, 6)
@@ -5390,6 +5829,10 @@ final class StudioWorkspaceModel {
         let symptomMemorize = normalizedQuery.contains("memorize") || normalizedQuery.contains("exam") || normalizedQuery.contains("spaced") || normalizedQuery.contains("시험") || normalizedQuery.contains("외워") || normalizedQuery.contains("암기") || normalizedQuery.contains("暗記") || normalizedQuery.contains("背诵") || normalizedQuery.contains("auswendig") || normalizedQuery.contains("memoriz")
         let symptomCrowdOrWater = normalizedQuery.contains("remove crowd") || normalizedQuery.contains("silky") || normalizedQuery.contains("waterfall") || normalizedQuery.contains("사람 지워") || normalizedQuery.contains("유동인구") || normalizedQuery.contains("폭포") || normalizedQuery.contains("人混み") || normalizedQuery.contains("丝滑")
         let symptomMissingL10n = normalizedQuery.contains("untranslated") || normalizedQuery.contains("missing key") || normalizedQuery.contains("missing translation") || normalizedQuery.contains("번역 빠진") || normalizedQuery.contains("번역 누락") || normalizedQuery.contains("未翻訳") || normalizedQuery.contains("未翻译")
+        let symptomSecretVault = normalizedQuery.contains("secret") || normalizedQuery.contains("confidential") || normalizedQuery.contains("protect file") || normalizedQuery.contains("비밀") || normalizedQuery.contains("기밀") || normalizedQuery.contains("보안 잠금") || normalizedQuery.contains("機密") || normalizedQuery.contains("保密") || normalizedQuery.contains("vertraulich") || normalizedQuery.contains("confidencial")
+        let symptomFakeLossless = normalizedQuery.contains("fake flac") || normalizedQuery.contains("real lossless") || normalizedQuery.contains("upsampled") || normalizedQuery.contains("진짜 무손실") || normalizedQuery.contains("가짜 flac") || normalizedQuery.contains("주파수 컷") || normalizedQuery.contains("偽ロスレス") || normalizedQuery.contains("假无损")
+        let symptomCertExpiry = normalizedQuery.contains("expir") || normalizedQuery.contains("ssl error") || normalizedQuery.contains("https") || normalizedQuery.contains("만료") || normalizedQuery.contains("유효기간") || normalizedQuery.contains("有効期限") || normalizedQuery.contains("过期")
+        let symptomCopyrightProof = normalizedQuery.contains("steal") || normalizedQuery.contains("copyright proof") || normalizedQuery.contains("도용") || normalizedQuery.contains("저작권 증명") || normalizedQuery.contains("숨은 서명") || normalizedQuery.contains("著作権") || normalizedQuery.contains("防盗图")
 
         for entry in eligibleCatalog {
             let entryIntent = entry.intentKey
@@ -5431,6 +5874,10 @@ final class StudioWorkspaceModel {
             if symptomMemorize && (entry.item.id.contains("anki") || entry.item.id.contains("flashcard") || entry.item.id.contains("study")) { symptomConstraintBoost += 17 }
             if symptomCrowdOrWater && entry.item.id.contains("long-exposure") { symptomConstraintBoost += 17 }
             if symptomMissingL10n && entry.item.id.contains("xcstrings") { symptomConstraintBoost += 18 }
+            if symptomSecretVault && entry.item.id.contains("vault") { symptomConstraintBoost += 18 }
+            if symptomFakeLossless && entry.item.id.contains("spectrogram") { symptomConstraintBoost += 19 }
+            if symptomCertExpiry && entry.item.id.contains("cert-") { symptomConstraintBoost += 18 }
+            if symptomCopyrightProof && entry.item.id.contains("seal-") { symptomConstraintBoost += 17 }
 
             let beforeCount = scored.count
             evaluateIndexed(
@@ -8177,6 +8624,166 @@ final class StudioWorkspaceModel {
             keywords: ["xcstrings", "localization", "l10n", "i18n", "catalog", "missing", "untranslated", "coverage", "audit", "xcode", "csv", "로컬라이징", "번역누락", "다국어", "감사", "未翻訳", "未翻译"],
             requirement: .plistOrCatalogFile,
             category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-xlsx-build",
+            prompt: String(localized: "Convert this dataset into a styled Excel workbook (.xlsx)"),
+            siriHint: String(localized: "\"Build Excel XLSX workbook in Studio\""),
+            keywords: ["xlsx", "excel", "workbook", "spreadsheet", "sheet", "table", "numbers", "csv", "json", "sqlite", "엑셀", "스프레드시트", "エクセル", "工作簿", "表格", "tabellenkalkulation", "hoja", "feuille"],
+            requirement: .excelOrTabular,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-xlsx-csv",
+            prompt: String(localized: "Export the primary Excel sheet cleanly to CSV"),
+            siriHint: String(localized: "\"Convert Excel XLSX to CSV in Studio\""),
+            keywords: ["xlsx", "excel", "csv", "export", "sheet", "table", "엑셀", "내보내기", "변환"],
+            requirement: .excelOrTabular,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-xlsx-json",
+            prompt: String(localized: "Convert all Excel sheets into structured JSON"),
+            siriHint: String(localized: "\"Convert Excel XLSX to JSON in Studio\""),
+            keywords: ["xlsx", "excel", "json", "sheets", "structured", "api", "엑셀", "변환"],
+            requirement: .excelOrTabular,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-docx-build",
+            prompt: String(localized: "Convert this document into an editable styled Word file (.docx)"),
+            siriHint: String(localized: "\"Convert to Word DOCX in Studio\""),
+            keywords: ["docx", "word", "document", "pages", "editable", "report", "pdf", "markdown", "워드", "문서", "변환", "ワード", "文档"],
+            requirement: .wordOrDocument,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-docx-pdf",
+            prompt: String(localized: "Render this Word document (.docx) into an archival PDF"),
+            siriHint: String(localized: "\"Convert Word DOCX to PDF in Studio\""),
+            keywords: ["docx", "word", "pdf", "print", "archive", "render", "워드", "문서"],
+            requirement: .wordOrDocument,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-docx-md",
+            prompt: String(localized: "Convert this Word document (.docx) to clean Markdown"),
+            siriHint: String(localized: "\"Convert Word DOCX to Markdown in Studio\""),
+            keywords: ["docx", "word", "markdown", "md", "text", "extract", "워드", "마크다운"],
+            requirement: .wordOrDocument,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vault-lock",
+            prompt: String(localized: "Encrypt attached file(s) inside a zero-knowledge AES-256 vault (.myvault)"),
+            siriHint: String(localized: "\"Encrypt file in AES-256 vault\""),
+            keywords: ["vault", "myvault", "aes", "aes-256", "gcm", "encrypt", "lock", "password", "passphrase", "secret", "confidential", "cryptokit", "암호화", "볼트", "잠금", "비밀", "暗号化", "加密", "verschlüsseln", "chiffrer", "cifrar"],
+            requirement: .anyAttachedFile,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-vault-unlock",
+            prompt: String(localized: "Decrypt & unlock this AES-256 encrypted Studio vault (.myvault)"),
+            siriHint: String(localized: "\"Unlock encrypted Studio vault\""),
+            keywords: ["vault", "myvault", "decrypt", "unlock", "open", "passphrase", "password", "aes", "복호화", "잠금해제", "볼트", "復号", "解密", "entschlüsseln", "déchiffrer"],
+            requirement: .vaultFile,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-seal-embed",
+            prompt: String(localized: "Embed an invisible SHA-256 copyright seal inside this PNG"),
+            siriHint: String(localized: "\"Embed invisible watermark seal in Studio\""),
+            keywords: ["seal", "invisible", "watermark", "steganography", "lsb", "copyright", "provenance", "sha256", "hidden", "png", "비가시", "워터마크", "저작권", "숨은", "不可視", "隐形水印"],
+            requirement: .image,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-seal-verify",
+            prompt: String(localized: "Verify & read embedded invisible provenance seal from this PNG"),
+            siriHint: String(localized: "\"Verify invisible image watermark in Studio\""),
+            keywords: ["seal", "verify", "check", "read", "invisible", "watermark", "steganography", "provenance", "sha256", "검증", "비가시", "워터마크", "저작권"],
+            requirement: .image,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-cert-audit",
+            prompt: String(localized: "Audit X.509 SSL/TLS certificate expiry, SANs & SHA-256 fingerprint"),
+            siriHint: String(localized: "\"Audit X.509 certificate in Studio\""),
+            keywords: ["x509", "ssl", "tls", "cert", "certificate", "pem", "cer", "crt", "der", "expiry", "san", "fingerprint", "https", "security", "인증서", "만료", "証明書", "证书", "證書", "zertifikat"],
+            requirement: .certificateFile,
+            category: .privacy
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-cert-der",
+            prompt: String(localized: "Convert this X.509 certificate between PEM and binary DER format"),
+            siriHint: String(localized: "\"Convert certificate format in Studio\""),
+            keywords: ["pem", "der", "cer", "crt", "cert", "certificate", "x509", "convert", "base64", "binary", "인증서", "변환"],
+            requirement: .certificateFile,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-ipynb-py",
+            prompt: String(localized: "Extract code cells from this Jupyter notebook into a clean .py script"),
+            siriHint: String(localized: "\"Export Jupyter notebook to Python script\""),
+            keywords: ["ipynb", "jupyter", "notebook", "python", "py", "script", "code", "cells", "extract", "주피터", "노트북", "파이썬"],
+            requirement: .notebookOrTabular,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-ipynb-eda",
+            prompt: String(localized: "Generate a Python 3 EDA Jupyter notebook (.ipynb) for this dataset"),
+            siriHint: String(localized: "\"Create Jupyter EDA notebook in Studio\""),
+            keywords: ["ipynb", "jupyter", "eda", "pandas", "matplotlib", "python", "notebook", "csv", "dataset", "analysis", "주피터", "데이터분석"],
+            requirement: .notebookOrTabular,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-eml-reply",
+            prompt: String(localized: "Inspect SPF/DKIM, summarize this email & draft a reply (.eml)"),
+            siriHint: String(localized: "\"Summarize and reply to email in Studio\""),
+            keywords: ["eml", "email", "mail", "mime", "spf", "dkim", "dmarc", "reply", "summarize", "이메일", "메일", "답장", "요약", "인증"],
+            requirement: .emailFile,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-eml-extract",
+            prompt: String(localized: "Extract all downloadable attachments from this email (.eml)"),
+            siriHint: String(localized: "\"Extract email attachments in Studio\""),
+            keywords: ["eml", "email", "mail", "attachments", "extract", "mime", "pdf", "이메일", "첨부파일", "추출"],
+            requirement: .emailFile,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-spectrogram-audit",
+            prompt: String(localized: "Verify true lossless quality with a forensic FFT spectrogram (.png)"),
+            siriHint: String(localized: "\"Analyze audio spectrogram in Studio\""),
+            keywords: ["spectrogram", "fft", "lossless", "flac", "cutoff", "brickwall", "forensic", "frequency", "magma", "aurora", "viridis", "crest", "clipping", "스펙트로그램", "무손실", "주파수", "スペクトログラム", "频谱图", "頻譜圖"],
+            requirement: .audio,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-cbz-publish",
+            prompt: String(localized: "Publish attached images or PDF pages as a swipeable .cbz comic archive"),
+            siriHint: String(localized: "\"Publish CBZ comic archive in Studio\""),
+            keywords: ["cbz", "comic", "manga", "rtl", "spread", "reader", "book", "zine", "archive", "pages", "만화", "코믹", "漫画"],
+            requirement: .comicOrVisualPages,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-mermaid-diagram",
+            prompt: String(localized: "Visualize this content as an offline interactive Mermaid diagram (.mmd)"),
+            siriHint: String(localized: "\"Generate Mermaid diagram in Studio\""),
+            keywords: ["mermaid", "mmd", "flowchart", "sequence", "state", "diagram", "architecture", "workflow", "graph", "머메이드", "플로우차트", "순서도", "다이어그램", "フローチャート", "流程图", "流程圖"],
+            requirement: .mermaidOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-config-transcode",
+            prompt: String(localized: "Transcode configuration cleanly between YAML, TOML & JSON"),
+            siriHint: String(localized: "\"Convert structured config in Studio\""),
+            keywords: ["yaml", "yml", "toml", "json", "config", "configuration", "convert", "transcode", "devops", "설정", "변환"],
+            requirement: .configFile,
+            category: .conversion
         )
     ]
 
@@ -8400,6 +9007,68 @@ final class StudioWorkspaceModel {
                 return [
                     String(localized: "Export .xcstrings localization coverage audit to CSV"),
                     String(localized: "Compute SHA-256 checksum for this file")
+                ]
+            }
+            if ext == "xlsx" {
+                return [
+                    String(localized: "Export the primary Excel sheet cleanly to CSV"),
+                    String(localized: "Convert all Excel sheets into structured JSON"),
+                    String(localized: "Encrypt attached file(s) inside a zero-knowledge AES-256 vault (.myvault)")
+                ]
+            }
+            if ext == "docx" {
+                return [
+                    String(localized: "Render this Word document (.docx) into an archival PDF"),
+                    String(localized: "Convert this Word document (.docx) to clean Markdown"),
+                    String(localized: "Encrypt attached file(s) inside a zero-knowledge AES-256 vault (.myvault)")
+                ]
+            }
+            if ext == "myvault" {
+                return [
+                    String(localized: "Compute SHA-256 checksum for this file"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ["pem", "cer", "crt", "der"].contains(ext) {
+                return [
+                    ext == "pem"
+                        ? String(localized: "Convert this X.509 certificate to binary DER format (.der)")
+                        : String(localized: "Convert this X.509 certificate to Base64 PEM format (.pem)"),
+                    String(localized: "Compute SHA-256 checksum for this file")
+                ]
+            }
+            if ext == "ipynb" {
+                return [
+                    String(localized: "Extract code cells from this Jupyter notebook into a clean .py script"),
+                    String(localized: "Publish this Jupyter notebook (.ipynb) as a clean PDF report"),
+                    String(localized: "Export this Jupyter notebook (.ipynb) to Markdown (.md)")
+                ]
+            }
+            if ext == "eml" {
+                return [
+                    String(localized: "Summarize this email & draft a ready-to-send reply with AI"),
+                    String(localized: "Extract all downloadable attachments from this email (.eml)"),
+                    String(localized: "Archive this email (.eml) as a printable A4 PDF")
+                ]
+            }
+            if ext == "cbz" {
+                return [
+                    String(localized: "Compute SHA-256 checksum for this file"),
+                    String(localized: "Encrypt attached file(s) inside a zero-knowledge AES-256 vault (.myvault)")
+                ]
+            }
+            if ext == "mmd" || ext == "mermaid" {
+                return [
+                    String(localized: "Explain this architecture flow step by step"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "yaml" || ext == "yml" || ext == "toml" {
+                return [
+                    String(localized: "Convert this configuration cleanly to formatted JSON"),
+                    ext == "toml"
+                        ? String(localized: "Convert this configuration cleanly to YAML (.yaml)")
+                        : String(localized: "Convert this configuration cleanly to TOML (.toml)")
                 ]
             }
             if ["gpx", "geojson"].contains(ext) {
@@ -10862,6 +11531,192 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrConvertExcelXLSX(targetFormat, titleHint, promptTopic):
+            let res = try await StudioNebulaAppleEngines.createOrConvertExcelXLSX(
+                files,
+                targetFormat: targetFormat,
+                titleHint: titleHint,
+                promptTopic: promptTopic,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Excel Workbook Studio"),
+                systemImage: "tablecells.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrConvertWordDOCX(targetFormat, titleHint, promptTopic):
+            let res = try await StudioNebulaAppleEngines.createOrConvertWordDOCX(
+                files,
+                targetFormat: targetFormat,
+                titleHint: titleHint,
+                promptTopic: promptTopic,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Word Document Studio"),
+                systemImage: "doc.text.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .encryptOrDecryptVault(mode, passphrase, hint):
+            let res = try await StudioNebulaAppleEngines.encryptOrDecryptVault(
+                files,
+                mode: mode,
+                passphrase: passphrase,
+                hint: hint,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: res.isEncrypted ? String(localized: "AES-256 Studio Vault") : String(localized: "Vault Unlocked"),
+                systemImage: res.isEncrypted ? "lock.shield.fill" : "lock.open.fill",
+                textOutput: res.detailText,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .applyOrInspectInvisibleImageSeal(mode, message, author):
+            guard let target = files.first(where: { isImageFile($0) }) ?? files.first else {
+                throw StudioNebulaEngineError.unsupportedInput
+            }
+            let res = try StudioNebulaAppleEngines.applyOrInspectInvisibleImageSeal(
+                target,
+                mode: mode,
+                message: message,
+                author: author,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Invisible Provenance Seal"),
+                systemImage: "checkmark.seal.fill",
+                textOutput: res.output == nil ? res.summaryText : nil,
+                outputFiles: res.output.map { [$0] } ?? [],
+                completedAt: .now
+            )
+
+        case let .inspectOrConvertCertificate(targetFormat):
+            guard let target = files.first else { throw StudioNebulaEngineError.unsupportedInput }
+            let res = try StudioNebulaAppleEngines.inspectOrConvertCertificate(
+                target,
+                targetFormat: targetFormat,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "X.509 Certificate Lab"),
+                systemImage: "checkerboard.shield",
+                textOutput: res.detailMarkdown,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .processOrCreateJupyterNotebook(targetFormat, promptTopic):
+            let res = try await StudioNebulaAppleEngines.processOrCreateJupyterNotebook(
+                files,
+                targetFormat: targetFormat,
+                promptTopic: promptTopic,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Jupyter Notebook Lab"),
+                systemImage: "book.pages.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .processEmailEML(mode):
+            guard let target = files.first else { throw StudioNebulaEngineError.unsupportedInput }
+            let res = try await StudioNebulaAppleEngines.processEmailEML(
+                target,
+                mode: mode,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Email Archive Studio"),
+                systemImage: "envelope.open.fill",
+                textOutput: res.textOutput,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .analyzeAudioSpectrogram(colorMap, scale):
+            guard let target = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files.first else {
+                throw StudioNebulaEngineError.unsupportedInput
+            }
+            let res = try await StudioNebulaAppleEngines.analyzeAudioSpectrogram(
+                target,
+                colorMap: colorMap,
+                scale: scale,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Forensic Spectrogram"),
+                systemImage: "waveform.path.ecg.rectangle.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectComicCBZ(titleHint, isMangaRTL):
+            let res = try await StudioNebulaAppleEngines.createOrInspectComicCBZ(
+                files,
+                titleHint: titleHint,
+                isMangaRTL: isMangaRTL,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Comic Archive Studio"),
+                systemImage: "books.vertical.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectMermaidDiagram(diagramType, promptTopic):
+            let res = try await StudioNebulaAppleEngines.createOrInspectMermaidDiagram(
+                files,
+                diagramType: diagramType,
+                promptTopic: promptTopic,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Mermaid Diagram Studio"),
+                systemImage: "point.3.connected.trianglepath.dotted",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .convertStructuredConfig(targetFormat):
+            guard let target = files.first else { throw StudioNebulaEngineError.unsupportedInput }
+            let res = try StudioNebulaAppleEngines.convertStructuredConfig(
+                target,
+                targetFormat: targetFormat,
+                onSubProgress: onSubProgress
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Config Transcoder"),
+                systemImage: "curlybraces.square.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -12422,7 +13277,7 @@ final class StudioWorkspaceModel {
         "txt", "md", "markdown", "srt", "vtt", "json", "csv", "tsv", "xml", "log",
         "yaml", "yml", "html", "htm", "css", "js", "jsx", "ts", "tsx", "swift", "py", "sh", "sql", "ini", "toml",
         "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "gpx", "geojson", "kml", "lrc",
-        "diff", "patch", "plist", "xcstrings"
+        "diff", "patch", "plist", "xcstrings", "mmd", "mermaid"
     ]
 
     nonisolated static func isTextDocumentURL(_ url: URL) -> Bool {
@@ -13016,6 +13871,17 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createComputationalLongExposure(mode: String, frameCount: Int, stabilize: Bool)
     case generateUnifiedDiffPatch(contextLines: Int)
     case convertOrAuditPlistOrCatalog(targetFormat: String)
+    case createOrConvertExcelXLSX(targetFormat: String, titleHint: String?, promptTopic: String?)
+    case createOrConvertWordDOCX(targetFormat: String, titleHint: String?, promptTopic: String?)
+    case encryptOrDecryptVault(mode: String, passphrase: String?, hint: String?)
+    case applyOrInspectInvisibleImageSeal(mode: String, message: String?, author: String?)
+    case inspectOrConvertCertificate(targetFormat: String)
+    case processOrCreateJupyterNotebook(targetFormat: String, promptTopic: String?)
+    case processEmailEML(mode: String)
+    case analyzeAudioSpectrogram(colorMap: String, scale: String)
+    case createOrInspectComicCBZ(titleHint: String?, isMangaRTL: Bool)
+    case createOrInspectMermaidDiagram(diagramType: String, promptTopic: String?)
+    case convertStructuredConfig(targetFormat: String)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -13157,7 +14023,10 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createMindMapDiagram,
              .generateImagePlaygroundArt,
              .generateAnkiFlashcardDeck,
-             .createWalletPassPKPass:
+             .createWalletPassPKPass,
+             .createOrConvertExcelXLSX,
+             .createOrConvertWordDOCX,
+             .createOrInspectMermaidDiagram:
             return false
         default:
             return true
@@ -13302,6 +14171,17 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createComputationalLongExposure: String(localized: "Aligning frames via Vision & stacking through Accelerate vDSP…")
         case .generateUnifiedDiffPatch: String(localized: "Computing POSIX unified diff hunks (.diff)…")
         case .convertOrAuditPlistOrCatalog: String(localized: "Inspecting Apple Property List / String Catalog structure…")
+        case .createOrConvertExcelXLSX: String(localized: "Compiling styled OpenXML Excel workbook (.xlsx)…")
+        case .createOrConvertWordDOCX: String(localized: "Building styled OpenXML Word document (.docx)…")
+        case .encryptOrDecryptVault: String(localized: "Deriving PBKDF2-SHA256 key & running AES-256-GCM vault cipher…")
+        case .applyOrInspectInvisibleImageSeal: String(localized: "Embedding / verifying SHA-256 invisible image provenance seal…")
+        case .inspectOrConvertCertificate: String(localized: "Auditing X.509 SSL/TLS certificate via Apple Security…")
+        case .processOrCreateJupyterNotebook: String(localized: "Processing Jupyter Notebook (.ipynb) cells & outputs…")
+        case .processEmailEML: String(localized: "Decoding RFC 5322 MIME email & auth headers…")
+        case .analyzeAudioSpectrogram: String(localized: "Running Accelerate vDSP FFT forensic spectrogram…")
+        case .createOrInspectComicCBZ: String(localized: "Assembling .cbz comic / manga archive & ComicInfo.xml…")
+        case .createOrInspectMermaidDiagram: String(localized: "Synthesizing offline interactive Mermaid diagram (.mmd)…")
+        case .convertStructuredConfig: String(localized: "Transcoding YAML / TOML / JSON structured configuration…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -13606,6 +14486,28 @@ nonisolated enum StudioResolvedAction: Sendable {
             "arrow.left.arrow.right.square.fill"
         case .convertOrAuditPlistOrCatalog:
             "list.bullet.rectangle.fill"
+        case .createOrConvertExcelXLSX:
+            "tablecells.fill"
+        case .createOrConvertWordDOCX:
+            "doc.text.fill"
+        case .encryptOrDecryptVault:
+            "lock.shield.fill"
+        case .applyOrInspectInvisibleImageSeal:
+            "checkmark.seal.fill"
+        case .inspectOrConvertCertificate:
+            "checkerboard.shield"
+        case .processOrCreateJupyterNotebook:
+            "book.pages.fill"
+        case .processEmailEML:
+            "envelope.open.fill"
+        case .analyzeAudioSpectrogram:
+            "waveform.path.ecg.rectangle.fill"
+        case .createOrInspectComicCBZ:
+            "books.vertical.fill"
+        case .createOrInspectMermaidDiagram:
+            "point.3.connected.trianglepath.dotted"
+        case .convertStructuredConfig:
+            "curlybraces.square.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -13688,6 +14590,16 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("pkpass") || lower.contains("wallet pass") || lower.contains("월렛 패스") {
             return .createWalletPassPKPass(styleHint: nil, titleHint: nil, promptContext: prompt)
+        }
+        if lower.contains(".xlsx") || (lower.contains("excel") && (lower.contains("workbook") || lower.contains("sheet") || lower.contains("table") || lower.contains("create"))) || lower.contains("엑셀") {
+            return .createOrConvertExcelXLSX(targetFormat: "xlsx", titleHint: nil, promptTopic: prompt)
+        }
+        if lower.contains(".docx") || lower.contains("word doc") || lower.contains("워드 문서") {
+            return .createOrConvertWordDOCX(targetFormat: "docx", titleHint: nil, promptTopic: prompt)
+        }
+        if lower.contains("mermaid") || lower.contains(".mmd") || lower.contains("flowchart") || lower.contains("sequence diagram") || lower.contains("머메이드") || lower.contains("플로우차트") || lower.contains("순서도") {
+            let dType = lower.contains("seq") || lower.contains("시퀀스") ? "sequence" : (lower.contains("state") || lower.contains("상태") ? "state" : (lower.contains("lr") || lower.contains("horiz") || lower.contains("가로") ? "lr" : "flowchart"))
+            return .createOrInspectMermaidDiagram(diagramType: dType, promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")
@@ -14371,6 +15283,103 @@ enum StudioNaturalLanguageRouter {
                 return "inspect"
             }()
             return .convertOrAuditPlistOrCatalog(targetFormat: targetFmt)
+        }
+
+        // Native Excel (.xlsx) Workbook Studio
+        if fileCount > 0 && (lower.contains(".xlsx") || lower.contains("excel") || lower.contains("workbook") || lower.contains("엑셀") || lower.contains("エクセル") || lower.contains("工作簿")) {
+            let targetFmt: String = {
+                if (lower.contains("to csv") || lower.contains("csv로") || lower.contains("export") && lower.contains("csv") || lower.contains("-> csv")) { return "csv" }
+                if (lower.contains("to json") || lower.contains("json로") || lower.contains("json으로") || lower.contains("structured json") || lower.contains("-> json")) { return "json" }
+                return "xlsx"
+            }()
+            return .createOrConvertExcelXLSX(targetFormat: targetFmt, titleHint: nil, promptTopic: prompt)
+        }
+
+        // Native Word (.docx) Document Studio
+        if fileCount > 0 && (lower.contains(".docx") || lower.contains("word doc") || lower.contains("word file") || lower.contains("워드 문서") || lower.contains("워드 파일") || lower.contains("ワード")) {
+            let targetFmt: String = {
+                if lower.contains("to pdf") || lower.contains("archival pdf") || lower.contains("pdf로") || lower.contains("-> pdf") { return "pdf" }
+                if lower.contains("markdown") || lower.contains(".md") || lower.contains("마크다운") { return "md" }
+                if lower.contains("to txt") || lower.contains("plain text") { return "txt" }
+                return "docx"
+            }()
+            return .createOrConvertWordDOCX(targetFormat: targetFmt, titleHint: nil, promptTopic: prompt)
+        }
+
+        // Zero-Knowledge AES-256-GCM Encrypted Studio Vault (.myvault)
+        if fileCount > 0 && (lower.contains(".myvault") || lower.contains("aes-256") || lower.contains("aes256") || lower.contains("zero-knowledge") || lower.contains("studio vault") || lower.contains("vault") && (lower.contains("encrypt") || lower.contains("decrypt") || lower.contains("unlock") || lower.contains("lock")) || lower.contains("볼트") || (lower.contains("암호화") || lower.contains("복호화")) && !hasPDFs) {
+            let mode = (lower.contains("decrypt") || lower.contains("unlock") || lower.contains("복호화") || lower.contains("잠금 해제") || lower.contains("잠금해제") || lower.contains("復号") || lower.contains("解密")) ? "decrypt" : "auto"
+            let quoted = extractQuotedText(in: prompt)
+            return .encryptOrDecryptVault(mode: mode, passphrase: quoted, hint: nil)
+        }
+
+        // Invisible SHA-256 PNG Provenance Watermark Seal
+        if hasImages && ((lower.contains("invisible") && (lower.contains("seal") || lower.contains("watermark"))) || lower.contains("provenance seal") || lower.contains("steganograph") || lower.contains("비가시") || lower.contains("숨겨진 워터마크") || lower.contains("不可視") || lower.contains("隐形水印")) {
+            let isVerify = lower.contains("verify") || lower.contains("read") || lower.contains("inspect") || lower.contains("check") || lower.contains("검증") || lower.contains("확인") || lower.contains("읽")
+            let msg = extractQuotedText(in: prompt)
+            return .applyOrInspectInvisibleImageSeal(mode: isVerify ? "verify" : "embed", message: msg, author: nil)
+        }
+
+        // Apple Security X.509 SSL/TLS Certificate Lab
+        if fileCount > 0 && (lower.contains("x.509") || lower.contains("x509") || lower.contains(".pem") || lower.contains(".der") || lower.contains(".crt") || lower.contains(".cer") || ((lower.contains("ssl") || lower.contains("tls")) && lower.contains("cert")) || lower.contains("인증서") || lower.contains("証明書") || lower.contains("证书") || lower.contains("證書")) {
+            let targetFmt: String = {
+                if lower.contains("to der") || lower.contains("binary der") || lower.contains("(.der)") || lower.contains("der로") { return "der" }
+                if lower.contains("to pem") || lower.contains("base64 pem") || lower.contains("(.pem)") || lower.contains("pem으로") { return "pem" }
+                return "inspect"
+            }()
+            return .inspectOrConvertCertificate(targetFormat: targetFmt)
+        }
+
+        // Jupyter Notebook (.ipynb) Lab & CSV EDA Generator
+        if fileCount > 0 && (lower.contains("ipynb") || lower.contains("jupyter") || lower.contains("주피터") || lower.contains("eda notebook")) {
+            let targetFmt: String = {
+                if lower.contains(".py") || lower.contains("python script") || lower.contains("extract code") || lower.contains("to py") { return "py" }
+                if lower.contains("to pdf") || lower.contains("pdf report") || lower.contains("pdf로") { return "pdf" }
+                if lower.contains("markdown") || lower.contains(".md") || lower.contains("마크다운") { return "md" }
+                return "ipynb"
+            }()
+            return .processOrCreateJupyterNotebook(targetFormat: targetFmt, promptTopic: nil)
+        }
+
+        // RFC 5322 Email (.eml) Inspector, Attachment Extractor & Archiver
+        if fileCount > 0 && (lower.contains(".eml") || lower.contains("spf/dkim") || lower.contains("rfc 5322") || ((lower.contains("email") || lower.contains("이메일")) && (lower.contains("extract") && lower.contains("attachment") || lower.contains("첨부파일 추출") || lower.contains("archive this email")))) {
+            let mode: String = {
+                if lower.contains("extract") || lower.contains("attachment") || lower.contains("첨부파일") { return "extractAttachments" }
+                if lower.contains("pdf") || lower.contains("archive") || lower.contains("보관") { return "pdf" }
+                if lower.contains("reply") || lower.contains("summar") || lower.contains("답장") || lower.contains("요약") { return "summarizeAndReply" }
+                return "inspect"
+            }()
+            return .processEmailEML(mode: mode)
+        }
+
+        // Accelerate vDSP Forensic Audio Spectrogram & Lossless Cutoff Audit
+        if (hasAudio || hasVideos) && (lower.contains("spectrogram") || lower.contains("fake flac") || lower.contains("true lossless") || lower.contains("brickwall") || lower.contains("cutoff audit") || lower.contains("스펙트로그램") || lower.contains("무손실 검증") || lower.contains("スペクトログラム") || lower.contains("频谱图") || lower.contains("頻譜圖")) {
+            let palette = lower.contains("aurora") ? "aurora" : (lower.contains("viridis") ? "viridis" : (lower.contains("ice") ? "ice" : "magma"))
+            let scale = (lower.contains("linear") || lower.contains("선형")) ? "linear" : "log"
+            return .analyzeAudioSpectrogram(colorMap: palette, scale: scale)
+        }
+
+        // Comic / Manga Archive (.cbz) Studio
+        if fileCount > 0 && (lower.contains(".cbz") || lower.contains("comic archive") || lower.contains("comic book") || lower.contains("manga archive") || lower.contains("만화책") || lower.contains("코믹 아카이브")) {
+            let isRTL = lower.contains("manga") || lower.contains("rtl") || lower.contains("right-to-left") || lower.contains("우철") || lower.contains("망가")
+            return .createOrInspectComicCBZ(titleHint: nil, isMangaRTL: isRTL)
+        }
+
+        // Offline Native Mermaid Diagram (.mmd) Studio
+        if fileCount > 0 && (lower.contains("mermaid") || lower.contains(".mmd") || lower.contains("flowchart") || lower.contains("sequence diagram") || lower.contains("머메이드") || lower.contains("플로우차트") || lower.contains("순서도")) {
+            let dType = lower.contains("seq") || lower.contains("시퀀스") ? "sequence" : (lower.contains("state") || lower.contains("상태") ? "state" : (lower.contains("lr") || lower.contains("horiz") || lower.contains("가로") ? "lr" : "flowchart"))
+            return .createOrInspectMermaidDiagram(diagramType: dType, promptTopic: prompt)
+        }
+
+        // Structured Config Transcoder (YAML <-> TOML <-> JSON)
+        if fileCount > 0 && (lower.contains("yaml") || lower.contains(".yml") || lower.contains("toml")) && (lower.contains("json") || lower.contains("yaml") || lower.contains("toml") || lower.contains("convert") || lower.contains("transcode") || lower.contains("변환")) {
+            let targetFmt: String = {
+                if lower.contains("to json") || lower.contains("formatted json") || lower.contains("json으로") || lower.contains("-> json") { return "json" }
+                if lower.contains("to toml") || lower.contains("(.toml)") || lower.contains("toml로") || lower.contains("-> toml") { return "toml" }
+                if lower.contains("to yaml") || lower.contains("(.yaml)") || lower.contains("yaml로") || lower.contains("-> yaml") { return "yaml" }
+                return lower.contains("toml") ? "toml" : "json"
+            }()
+            return .convertStructuredConfig(targetFormat: targetFmt)
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

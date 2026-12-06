@@ -7412,6 +7412,582 @@ extension AuditPlistOrStringCatalogIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension AuditPlistOrStringCatalogIntent: LongRunningIntent {}
 
+// MARK: - Nebula Studio App Intents
+
+struct BuildOrConvertExcelXLSXIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Build or Convert Excel Workbook"
+    static let description = IntentDescription(
+        "Creates a styled Microsoft Excel (.xlsx) workbook from CSV, JSON, SQLite tables, scanned receipt images, or a topic — or exports an existing .xlsx to CSV or JSON.",
+        categoryName: "Studio AI",
+        searchKeywords: ["excel", "xlsx", "spreadsheet", "workbook", "csv", "json", "sqlite", "엑셀", "エクセル"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Input Files", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Target Format", default: "xlsx")
+    var targetFormat: String
+
+    @Parameter(title: "Topic or Title")
+    var topic: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Convert \(\.$files) as Excel \(\.$targetFormat)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Building or converting Excel (.xlsx) workbook…")
+
+        let res = try await StudioNebulaAppleEngines.createOrConvertExcelXLSX(
+            files ?? [],
+            targetFormat: targetFormat,
+            titleHint: topic,
+            promptTopic: topic
+        )
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .spreadsheet
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Excel Workbook Studio"),
+                detail: res.summaryText,
+                badges: ["\(res.sheetCount) SHEETS", "\(res.rowCount) ROWS", res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BuildOrConvertExcelXLSXIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BuildOrConvertExcelXLSXIntent: LongRunningIntent {}
+
+struct BuildOrConvertWordDOCXIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Build or Convert Word Document"
+    static let description = IntentDescription(
+        "Creates a styled Microsoft Word (.docx) document from Markdown, PDF, scanned photos, or a topic — or converts an existing .docx to PDF or Markdown.",
+        categoryName: "Studio AI",
+        searchKeywords: ["word", "docx", "document", "pages", "pdf", "markdown", "워드", "ワード"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Input Files", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Target Format", default: "docx")
+    var targetFormat: String
+
+    @Parameter(title: "Topic or Title")
+    var topic: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Convert \(\.$files) as Word \(\.$targetFormat)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Building or converting Word (.docx) document…")
+
+        let res = try await StudioNebulaAppleEngines.createOrConvertWordDOCX(
+            files ?? [],
+            targetFormat: targetFormat,
+            titleHint: topic,
+            promptTopic: topic
+        )
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Word Document Studio"),
+                detail: res.summaryText,
+                badges: ["\(res.wordCount) WORDS", res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BuildOrConvertWordDOCXIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BuildOrConvertWordDOCXIntent: LongRunningIntent {}
+
+struct StudioAES256VaultIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Encrypt or Unlock AES-256 Vault"
+    static let description = IntentDescription(
+        "Seals files on-device inside a zero-knowledge CryptoKit AES-256-GCM encrypted .myvault container (PBKDF2-HMAC-SHA256, 200k rounds), or unlocks an existing .myvault.",
+        categoryName: "Studio AI",
+        searchKeywords: ["vault", "myvault", "aes", "encrypt", "decrypt", "unlock", "password", "암호화", "볼트", "暗号化", "加密"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Files", supportedContentTypes: [.item])
+    var files: [IntentFile]
+
+    @Parameter(title: "Mode", default: "auto")
+    var mode: String
+
+    @Parameter(title: "Passphrase")
+    var passphrase: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("\(\.$mode) AES-256 vault for \(\.$files)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Running PBKDF2-SHA256 & AES-256-GCM vault cipher…")
+
+        let res = try await StudioNebulaAppleEngines.encryptOrDecryptVault(
+            files,
+            mode: mode,
+            passphrase: passphrase
+        )
+        let intentFiles = res.outputs.map { out in
+            IntentFile(fileURL: out.url, filename: out.filename, type: UTType(filenameExtension: out.fileExtension) ?? .data)
+        }
+        progress.completedUnitCount = 100
+        let dialogText = res.generatedPassphrase.map { "\(res.summaryText) Passphrase: \($0)" } ?? res.summaryText
+        return .result(
+            value: intentFiles,
+            dialog: IntentDialog(stringLiteral: dialogText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: res.isEncrypted ? String(localized: "AES-256 Studio Vault") : String(localized: "Vault Unlocked"),
+                detail: res.summaryText,
+                badges: ["AES-256-GCM", res.isEncrypted ? "LOCKED" : "UNLOCKED"],
+                outputFileCount: intentFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension StudioAES256VaultIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension StudioAES256VaultIntent: LongRunningIntent {}
+
+struct InvisibleImageProvenanceSealIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Embed or Verify Invisible Image Seal"
+    static let description = IntentDescription(
+        "Embeds or verifies a visually lossless, SHA-256 hashed 3x majority-voted LSB copyright provenance watermark inside a PNG image.",
+        categoryName: "Studio AI",
+        searchKeywords: ["watermark", "seal", "invisible", "steganography", "copyright", "provenance", "비가시", "워터마크"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Image", supportedContentTypes: [.image])
+    var image: IntentFile
+
+    @Parameter(title: "Mode", default: "embed")
+    var mode: String
+
+    @Parameter(title: "Message")
+    var message: String?
+
+    @Parameter(title: "Author")
+    var author: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("\(\.$mode) invisible provenance seal on \(\.$image)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile?> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 30
+        progress.localizedDescription = String(localized: "Processing invisible PNG provenance seal…")
+
+        let res = try StudioNebulaAppleEngines.applyOrInspectInvisibleImageSeal(
+            image,
+            mode: mode,
+            message: message,
+            author: author
+        )
+        let outFile = res.output.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .png) }
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Invisible Provenance Seal"),
+                detail: res.summaryText,
+                badges: [res.seal.verified ? "VERIFIED" : "CHECK", "PNG"],
+                outputFileCount: outFile == nil ? 0 : 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension InvisibleImageProvenanceSealIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension InvisibleImageProvenanceSealIntent: LongRunningIntent {}
+
+struct AuditX509CertificateIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Audit or Convert X.509 Certificate"
+    static let description = IntentDescription(
+        "Inspects SSL/TLS X.509 certificates (.pem, .cer, .crt, .der) via Apple Security for expiry countdown, SANs, key size, and SHA-256 fingerprint, or converts PEM ↔ DER.",
+        categoryName: "Studio AI",
+        searchKeywords: ["x509", "ssl", "tls", "certificate", "pem", "der", "expiry", "인증서", "証明書", "证书"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Certificate File", supportedContentTypes: [.item])
+    var certificate: IntentFile
+
+    @Parameter(title: "Target Format", default: "inspect")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Audit \(\.$certificate) as \(\.$targetFormat)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 30
+        progress.localizedDescription = String(localized: "Auditing X.509 SSL/TLS certificate…")
+
+        let res = try StudioNebulaAppleEngines.inspectOrConvertCertificate(certificate, targetFormat: targetFormat)
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .x509Certificate
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "X.509 Certificate Lab"),
+                detail: res.summaryText,
+                badges: [res.cert.status.rawValue.uppercased(), "\(res.cert.keyAlgorithm) \(res.cert.keyBitSize)"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AuditX509CertificateIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AuditX509CertificateIntent: LongRunningIntent {}
+
+struct JupyterNotebookLabIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Process or Build Jupyter Notebook"
+    static let description = IntentDescription(
+        "Exports Jupyter Notebooks (.ipynb) to Python scripts, Markdown, or PDF — or generates a tailored Python 3 EDA .ipynb from an attached CSV dataset.",
+        categoryName: "Studio AI",
+        searchKeywords: ["jupyter", "ipynb", "notebook", "python", "eda", "pandas", "주피터", "노트북"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Input Files", supportedContentTypes: [.item])
+    var files: [IntentFile]
+
+    @Parameter(title: "Target Format", default: "py")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Export \(\.$files) as \(\.$targetFormat) via Jupyter Lab")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Processing Jupyter Notebook (.ipynb)…")
+
+        let res = try await StudioNebulaAppleEngines.processOrCreateJupyterNotebook(files, targetFormat: targetFormat)
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Jupyter Notebook Lab"),
+                detail: res.summaryText,
+                badges: ["\(res.cellCount) CELLS", res.output.fileExtension.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension JupyterNotebookLabIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension JupyterNotebookLabIntent: LongRunningIntent {}
+
+struct ProcessEmailEMLIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Inspect or Archive Email (.eml)"
+    static let description = IntentDescription(
+        "Decodes RFC 5322 MIME .eml messages on-device, checks SPF/DKIM/DMARC headers, extracts attachments, archives to PDF, or drafts an AI reply.",
+        categoryName: "Studio AI",
+        searchKeywords: ["eml", "email", "mime", "spf", "dkim", "attachments", "이메일", "메일"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Email (.eml)", supportedContentTypes: [.item])
+    var emailFile: IntentFile
+
+    @Parameter(title: "Mode", default: "inspect")
+    var mode: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("\(\.$mode) email \(\.$emailFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Decoding RFC 5322 email (.eml)…")
+
+        let res = try await StudioNebulaAppleEngines.processEmailEML(emailFile, mode: mode)
+        let outFiles = res.outputs.map {
+            IntentFile(fileURL: $0.url, filename: $0.filename, type: UTType(filenameExtension: $0.fileExtension) ?? .data)
+        }
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFiles,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Email Archive Studio"),
+                detail: res.summaryText,
+                badges: ["EML", "\(res.email.attachments.count) ATTACH"],
+                outputFileCount: outFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ProcessEmailEMLIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ProcessEmailEMLIntent: LongRunningIntent {}
+
+struct ForensicAudioSpectrogramIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Forensic Audio Spectrogram"
+    static let description = IntentDescription(
+        "Runs an Accelerate vDSP FFT spectrogram on audio/video, detects lossy brickwall cutoffs (fake FLAC check), measures peak/crest/clipping, and renders a high-DPI PNG.",
+        categoryName: "Studio AI",
+        searchKeywords: ["spectrogram", "fft", "lossless", "flac", "cutoff", "audio", "스펙트로그램", "スペクトログラム", "频谱图"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video File", supportedContentTypes: [.audio, .movie])
+    var mediaFile: IntentFile
+
+    @Parameter(title: "Color Map", default: "magma")
+    var colorMap: String
+
+    @Parameter(title: "Frequency Scale", default: "log")
+    var scale: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Render \(\.$colorMap) spectrogram for \(\.$mediaFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Computing Accelerate vDSP FFT spectrogram…")
+
+        let res = try await StudioNebulaAppleEngines.analyzeAudioSpectrogram(mediaFile, colorMap: colorMap, scale: scale)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .png)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Forensic Spectrogram"),
+                detail: res.summaryText,
+                badges: [String(format: "%.1f kHz", res.report.estimatedCutoffHz / 1000.0), "PNG"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ForensicAudioSpectrogramIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ForensicAudioSpectrogramIntent: LongRunningIntent {}
+
+struct PublishComicCBZIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Publish Comic or Manga Archive (.cbz)"
+    static let description = IntentDescription(
+        "Compiles images or PDF pages into a sorted .cbz comic archive with ComicInfo.xml metadata (including optional RTL Manga reading direction).",
+        categoryName: "Studio AI",
+        searchKeywords: ["cbz", "comic", "manga", "rtl", "archive", "만화", "코믹", "漫画"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Pages (Images or PDF)", supportedContentTypes: [.image, .pdf, .item])
+    var files: [IntentFile]
+
+    @Parameter(title: "Right-to-Left Manga Mode", default: false)
+    var isMangaRTL: Bool
+
+    @Parameter(title: "Title")
+    var title: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Build .cbz archive from \(\.$files)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Assembling .cbz comic archive…")
+
+        let res = try await StudioNebulaAppleEngines.createOrInspectComicCBZ(files, titleHint: title, isMangaRTL: isMangaRTL)
+        let ut = UTType(filenameExtension: "cbz") ?? .zip
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Comic Archive Studio"),
+                detail: res.summaryText,
+                badges: ["\(res.pageCount) PAGES", res.isMangaRTL ? "RTL MANGA" : "CBZ"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension PublishComicCBZIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension PublishComicCBZIntent: LongRunningIntent {}
+
+struct GenerateMermaidDiagramIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Generate Mermaid Diagram (.mmd)"
+    static let description = IntentDescription(
+        "Synthesizes an offline-renderable Mermaid flowchart, sequence, or state diagram (.mmd) from code, documents, or a natural-language topic via FoundationModels.",
+        categoryName: "Studio AI",
+        searchKeywords: ["mermaid", "mmd", "flowchart", "sequence", "diagram", "architecture", "머메이드", "플로우차트", "순서도"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Source Files", supportedContentTypes: [.item])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Diagram Type", default: "flowchart")
+    var diagramType: String
+
+    @Parameter(title: "Topic")
+    var topic: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Generate Mermaid \(\.$diagramType) diagram for \(\.$topic)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Synthesizing Mermaid diagram (.mmd)…")
+
+        let res = try await StudioNebulaAppleEngines.createOrInspectMermaidDiagram(files ?? [], diagramType: diagramType, promptTopic: topic)
+        let ut = UTType(filenameExtension: "mmd") ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Mermaid Diagram Studio"),
+                detail: res.summaryText,
+                badges: ["\(res.diagram.nodes.count) NODES", "MMD"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateMermaidDiagramIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateMermaidDiagramIntent: LongRunningIntent {}
+
+struct TranscodeStructuredConfigIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Convert YAML, TOML, or JSON Config"
+    static let description = IntentDescription(
+        "Transcodes structured configuration files deterministically offline between YAML (.yaml), TOML (.toml), and JSON (.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["yaml", "yml", "toml", "json", "config", "convert", "설정", "변환"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Config File", supportedContentTypes: [.item])
+    var configFile: IntentFile
+
+    @Parameter(title: "Target Format", default: "json")
+    var targetFormat: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Convert \(\.$configFile) to \(\.$targetFormat)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 30
+        progress.localizedDescription = String(localized: "Transcoding structured configuration…")
+
+        let res = try StudioNebulaAppleEngines.convertStructuredConfig(configFile, targetFormat: targetFormat)
+        let ut = UTType(filenameExtension: res.output.fileExtension) ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Config Transcoder"),
+                detail: res.summaryText,
+                badges: ["\(res.sourceFormat) → \(res.targetFormat)"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension TranscodeStructuredConfigIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension TranscodeStructuredConfigIntent: LongRunningIntent {}
+
 
 
 

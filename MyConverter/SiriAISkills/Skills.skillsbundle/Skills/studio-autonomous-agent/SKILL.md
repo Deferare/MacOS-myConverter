@@ -121,6 +121,28 @@ Use `GenerateUnifiedDiffPatchIntent` when the user asks Siri to compare two text
 
 Use `AuditPlistOrStringCatalogIntent` when the user asks Siri to decode/convert Apple Binary/XML `.plist` files (to JSON/XML/Binary) or audit Xcode `.xcstrings` localization catalogs for coverage, missing keys, and format-specifier mismatches.
 
+Use `BuildOrConvertExcelXLSXIntent` when the user asks Siri to build a styled OpenXML Microsoft Excel (`.xlsx`) workbook from CSV, JSON, SQLite databases, scanned receipt images, or a natural-language topic — or export an existing `.xlsx` to CSV or JSON.
+
+Use `BuildOrConvertWordDOCXIntent` when the user asks Siri to build a styled OpenXML Microsoft Word (`.docx`) document from Markdown, PDF, scanned images, or a topic — or convert an existing `.docx` to PDF or Markdown.
+
+Use `StudioAES256VaultIntent` when the user asks Siri to seal one or more files on-device inside a zero-knowledge `CryptoKit` AES-256-GCM encrypted `.myvault` container (`PBKDF2-HMAC-SHA256`, 200,000 rounds), or unlock an existing `.myvault` with a passphrase.
+
+Use `InvisibleImageProvenanceSealIntent` when the user asks Siri to embed or verify a visually lossless, SHA-256 hashed invisible LSB copyright provenance watermark inside a `.png` image.
+
+Use `AuditX509CertificateIntent` when the user asks Siri to audit an SSL/TLS X.509 certificate (`.pem`, `.cer`, `.crt`, `.der`) via Apple `Security` for expiry countdown, SAN DNS entries, key size, and SHA-256 fingerprint, or convert PEM ↔ DER.
+
+Use `JupyterNotebookLabIntent` when the user asks Siri to extract code cells from a Jupyter Notebook (`.ipynb`) to `.py`/`.md`/`.pdf`, or generate a tailored Python 3 EDA `.ipynb` straight from a `.csv` dataset.
+
+Use `ProcessEmailEMLIntent` when the user asks Siri to decode an RFC 5322 `.eml` email, verify SPF/DKIM/DMARC headers, extract all downloadable attachments, archive as PDF, or draft an AI reply.
+
+Use `ForensicAudioSpectrogramIntent` when the user asks Siri to run an Accelerate `vDSP` FFT spectrogram on audio/video, detect lossy brickwall cutoffs (fake lossless/FLAC check), measure peak/crest/clipping, and render a high-DPI `.png`.
+
+Use `PublishComicCBZIntent` when the user asks Siri to compile images or PDF pages into a numerically sorted `.cbz` comic or RTL manga archive with `ComicInfo.xml` metadata.
+
+Use `GenerateMermaidDiagramIntent` when the user asks Siri to synthesize an offline-renderable Mermaid flowchart, sequence, or state diagram (`.mmd`) from source code, documents, or a topic.
+
+Use `TranscodeStructuredConfigIntent` when the user asks Siri to convert configuration files offline between YAML (`.yaml`), TOML (`.toml`), and JSON (`.json`).
+
 ## Capabilities Routed Automatically by Studio
 - **Two-Stage Autonomous Planning, Deep File Probing, Streaming & Map-Reduce**: Before executing, Studio probes attached media/PDF/text metadata (dimensions, duration, FPS, codecs, HDR/alpha, PDF page count & lock status, CSV/JSON/SRT headers), runs a lightweight on-device `@Generable` capability planner that surfaces its live execution plan, and caps active tools to stay within Apple's 4,096-token on-device context window. For long PDFs, lecture recordings, or large documents exceeding a single window, `analyzeFullDocument` automatically runs on-device `NaturalLanguage` + `FoundationModels` Map-Reduce chunking and streams the synthesized answer token-by-token. For dates, names, organizations, places, emails, phone numbers, and URLs, `extractStructuredEntities` uses Apple's `NaturalLanguage.NLTagger` and `NSDataDetector` deterministically before generating Calendar `.ics` invites or Contact `.vcf` cards. Follow-up prompts can also automatically chain onto the previous turn's generated output files without manual re-attachment.
 - **Siri Onscreen Awareness, Interactive Snippets, Spotlight Indexing, Voice Commands & Image Playground**: Studio exposes open and generated files as `StudioWorkspaceFileEntity` (`IndexedEntity`, `Transferable`, `NSUserActivity.appEntityIdentifier`), returns interactive `StudioResultSnippetIntent` cards with one-tap Open Studio and Reveal in Finder actions, indexes pinned `StudioRecipeEntity` workflows in CoreSpotlight, and integrates live on-device Speech voice commands, Apple Intelligence prompt enhancement, Image Playground, and Writing Tools directly in the Studio workspace.

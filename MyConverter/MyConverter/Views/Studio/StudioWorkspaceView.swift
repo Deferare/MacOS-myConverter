@@ -2997,6 +2997,14 @@ private enum StudioOutputFileCategory: Equatable {
     case flashcardDeck
     case diffPatch
     case plistCatalog
+    case officeExcel
+    case officeWord
+    case encryptedVault
+    case certificate
+    case notebook
+    case email
+    case comicBook
+    case mermaidDiagram
     case calendar
     case contact
     case webpage
@@ -3051,6 +3059,22 @@ private enum StudioOutputFileCategory: Equatable {
             return .diffPatch
         case "plist", "xcstrings":
             return .plistCatalog
+        case "xlsx":
+            return .officeExcel
+        case "docx":
+            return .officeWord
+        case "myvault":
+            return .encryptedVault
+        case "pem", "cer", "crt", "der":
+            return .certificate
+        case "ipynb":
+            return .notebook
+        case "eml":
+            return .email
+        case "cbz":
+            return .comicBook
+        case "mmd", "mermaid":
+            return .mermaidDiagram
         case "ics":
             return .calendar
         case "vcf":
@@ -3089,6 +3113,14 @@ private enum StudioOutputFileCategory: Equatable {
         case .flashcardDeck: return Color(red: 0.10, green: 0.66, blue: 0.88)
         case .diffPatch: return Color(red: 0.14, green: 0.72, blue: 0.50)
         case .plistCatalog: return Color(red: 0.24, green: 0.56, blue: 0.96)
+        case .officeExcel: return Color(red: 0.08, green: 0.66, blue: 0.42)
+        case .officeWord: return Color(red: 0.16, green: 0.46, blue: 0.94)
+        case .encryptedVault: return Color(red: 0.28, green: 0.36, blue: 0.92)
+        case .certificate: return Color(red: 0.10, green: 0.74, blue: 0.48)
+        case .notebook: return Color(red: 0.94, green: 0.46, blue: 0.14)
+        case .email: return Color(red: 0.14, green: 0.56, blue: 0.96)
+        case .comicBook: return Color(red: 0.86, green: 0.32, blue: 0.54)
+        case .mermaidDiagram: return Color(red: 0.14, green: 0.64, blue: 0.96)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3120,6 +3152,14 @@ private enum StudioOutputFileCategory: Equatable {
         case .flashcardDeck: return .green
         case .diffPatch: return .pink
         case .plistCatalog: return .indigo
+        case .officeExcel: return .teal
+        case .officeWord: return .indigo
+        case .encryptedVault: return .cyan
+        case .certificate: return .teal
+        case .notebook: return .purple
+        case .email: return .indigo
+        case .comicBook: return .orange
+        case .mermaidDiagram: return .indigo
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3151,6 +3191,14 @@ private enum StudioOutputFileCategory: Equatable {
         case .flashcardDeck: return "rectangle.stack.fill"
         case .diffPatch: return "arrow.left.arrow.right.square.fill"
         case .plistCatalog: return "list.bullet.rectangle.fill"
+        case .officeExcel: return "tablecells.fill"
+        case .officeWord: return "doc.text.fill"
+        case .encryptedVault: return "lock.shield.fill"
+        case .certificate: return "checkerboard.shield"
+        case .notebook: return "book.pages.fill"
+        case .email: return "envelope.open.fill"
+        case .comicBook: return "books.vertical.fill"
+        case .mermaidDiagram: return "point.3.connected.trianglepath.dotted"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3231,12 +3279,30 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save Diff")
         case .plistCatalog:
             return ext == "xcstrings" ? String(localized: "Save Catalog") : String(localized: "Save Plist")
+        case .officeExcel:
+            return String(localized: "Save XLSX")
+        case .officeWord:
+            return String(localized: "Save DOCX")
+        case .encryptedVault:
+            return String(localized: "Save Vault")
+        case .certificate:
+            return ext == "der" ? String(localized: "Save DER") : String(localized: "Save Cert")
+        case .notebook:
+            return String(localized: "Save Notebook")
+        case .email:
+            return String(localized: "Save Email")
+        case .comicBook:
+            return String(localized: "Save CBZ")
+        case .mermaidDiagram:
+            return String(localized: "Save Diagram")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
             switch ext {
             case "csv", "tsv": return String(localized: "Save CSV")
             case "json": return String(localized: "Save JSON")
+            case "yaml", "yml": return String(localized: "Save YAML")
+            case "toml": return String(localized: "Save TOML")
             case "srt", "vtt": return String(localized: "Save SRT")
             case "md", "markdown": return String(localized: "Save .md")
             default: return String(localized: "Save Text")
@@ -4127,6 +4193,7 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var dynamicHEICInfo: StudioParsedDynamicHEICInfo?
     @State private var imageOpticalInfo: StudioImageOpticalInfo?
     @State private var showImageHistogram = false
+    @State private var showAudioSpectrogram = false
     @State private var animatedImageController = StudioAnimatedImageController()
     @State private var imageHasAlpha: Bool = false
     @State private var alphaBackdropMode: Int = 0 // 0: checkerboard, 1: light, 2: dark
@@ -4888,6 +4955,75 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .plistCatalog:
             StudioInteractivePlistCatalogStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .officeExcel, .officeWord:
+            StudioInteractiveOfficeDocStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .encryptedVault:
+            StudioInteractiveVaultStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .certificate:
+            StudioInteractiveCertificateStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .notebook:
+            StudioInteractiveNotebookStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .email:
+            StudioInteractiveEmailStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .comicBook:
+            StudioInteractiveComicBookStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .mermaidDiagram:
+            StudioInteractiveMermaidStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -5663,6 +5799,18 @@ private struct StudioSingleOutputHeroCard: View {
             }
             .frame(height: 40)
 
+            // Optional toggleable Accelerate vDSP FFT Forensic Spectrogram ribbon
+            if showAudioSpectrogram {
+                StudioAudioSpectrogramStrip(
+                    url: file.url,
+                    progress: progress,
+                    accentColor: activeAccentColor
+                ) { fraction in
+                    audioController.seek(toFraction: fraction)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
             // Interactive Podcast Speaker / Chapter Jump Strip (automatically adapts when timed transcript is present)
             if let companionTextOutput, !companionTextOutput.isEmpty {
                 StudioInteractiveAudioChapterStrip(
@@ -5739,6 +5887,26 @@ private struct StudioSingleOutputHeroCard: View {
 
                 GlassEffectContainer(spacing: 5) {
                     HStack(spacing: 5) {
+                        Button {
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                                showAudioSpectrogram.toggle()
+                            }
+                        } label: {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(showAudioSpectrogram ? Color.white : Color.secondary)
+                                .frame(width: 28, height: 28)
+                                .background {
+                                    if showAudioSpectrogram {
+                                        Circle().fill(activeAccentColor)
+                                    }
+                                }
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Toggle FFT forensic spectrogram"))
+                        .accessibilityLabel(Text(String(localized: "Toggle FFT forensic spectrogram")))
+
                         Button {
                             audioController.toggleLoop()
                         } label: {
@@ -7494,6 +7662,100 @@ private struct StudioSingleOutputHeroCard: View {
                             }
                             .buttonStyle(TactileGlassButtonStyle())
                         }
+
+                    case .officeExcel:
+                        Button {
+                            onRunFollowUp(String(localized: "Export the primary Excel sheet cleanly to CSV"))
+                        } label: {
+                            Label(String(localized: "Export CSV"), systemImage: "tablecells")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .officeWord:
+                        Button {
+                            onRunFollowUp(String(localized: "Render this Word document (.docx) into an archival PDF"))
+                        } label: {
+                            Label(String(localized: "To PDF"), systemImage: "doc.richtext")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .encryptedVault, .comicBook:
+                        Button {
+                            onRunFollowUp(String(localized: "Compute SHA-256 checksum for this file"))
+                        } label: {
+                            Label(String(localized: "Verify SHA-256"), systemImage: "checkmark.shield")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .certificate:
+                        let isPEM = file.fileExtension.lowercased() == "pem"
+                        Button {
+                            onRunFollowUp(isPEM
+                                ? String(localized: "Convert this X.509 certificate to binary DER format (.der)")
+                                : String(localized: "Convert this X.509 certificate to Base64 PEM format (.pem)"))
+                        } label: {
+                            Label(isPEM ? String(localized: "To DER") : String(localized: "To PEM"), systemImage: "arrow.left.arrow.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .notebook:
+                        Button {
+                            onRunFollowUp(String(localized: "Extract code cells from this Jupyter notebook into a clean .py script"))
+                        } label: {
+                            Label(String(localized: "To Python"), systemImage: "chevron.left.forwardslash.chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .email:
+                        Button {
+                            onRunFollowUp(String(localized: "Summarize this email & draft a ready-to-send reply with AI"))
+                        } label: {
+                            Label(String(localized: "AI Reply"), systemImage: "sparkles")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .mermaidDiagram:
+                        Button {
+                            onRunFollowUp(String(localized: "Explain this architecture flow step by step"))
+                        } label: {
+                            Label(String(localized: "Explain Flow"), systemImage: "sparkles")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
 
                     case .archive:
                         Button {

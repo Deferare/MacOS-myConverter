@@ -393,4 +393,37 @@ extension GenerateUnifiedDiffPatchIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension AuditPlistOrStringCatalogIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension BuildOrConvertExcelXLSXIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension BuildOrConvertWordDOCXIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension StudioAES256VaultIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension InvisibleImageProvenanceSealIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension AuditX509CertificateIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension JupyterNotebookLabIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ProcessEmailEMLIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ForensicAudioSpectrogramIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension PublishComicCBZIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension GenerateMermaidDiagramIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension TranscodeStructuredConfigIntent: ToolIntent {}
 #endif

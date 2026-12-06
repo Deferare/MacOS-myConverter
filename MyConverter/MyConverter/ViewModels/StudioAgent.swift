@@ -1122,6 +1122,19 @@ enum StudioAgentRunner {
             domains.insert(.audioEdit)
             domains.insert(.textData)
         }
+        if lower.contains("xlsx") || lower.contains("excel") || lower.contains("docx") || lower.contains("word doc") || lower.contains("myvault") || lower.contains("aes-256") || lower.contains("vault") || lower.contains("x509") || lower.contains("x.509") || lower.contains(".pem") || lower.contains(".cer") || lower.contains(".crt") || lower.contains(".der") || lower.contains("ipynb") || lower.contains("jupyter") || lower.contains(".eml") || lower.contains("mermaid") || lower.contains(".mmd") || lower.contains("yaml") || lower.contains("toml") || lower.contains("엑셀") || lower.contains("워드") || lower.contains("볼트") || lower.contains("암호화") || lower.contains("인증서") || lower.contains("주피터") || lower.contains("머메이드") || lower.contains("플로우차트") {
+            domains.insert(.textData)
+            if hasImages { domains.insert(.imageEdit) }
+            if hasPDFs { domains.insert(.pdf) }
+        }
+        if lower.contains("spectrogram") || lower.contains("fake flac") || lower.contains("brickwall") || lower.contains("스펙트로그램") || lower.contains("무손실 검증") || lower.contains("スペクトログラム") || lower.contains("频谱图") {
+            domains.insert(.audioEdit)
+        }
+        if lower.contains(".cbz") || lower.contains("comic") || lower.contains("manga") || lower.contains("만화") || lower.contains("invisible") && (lower.contains("seal") || lower.contains("watermark")) || lower.contains("비가시") {
+            if hasImages { domains.insert(.imageEdit) }
+            if hasPDFs { domains.insert(.pdf) }
+            domains.insert(.textData)
+        }
         if lower.contains("배경") || lower.contains("누끼") || lower.contains("모자이크") || lower.contains("얼굴") || lower.contains("blur") || lower.contains("워터마크") || lower.contains("watermark") {
             if hasImages { domains.insert(.imageEdit) }
             if hasPDFs { domains.insert(.pdf) }
@@ -1434,7 +1447,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "dynamicWallpaper", "bodyPoseHUD", "colorSwatchASE", "developCameraRAW", "createWalletPass", "longExposureStack", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "dynamicWallpaper", "bodyPoseHUD", "colorSwatchASE", "developCameraRAW", "createWalletPass", "longExposureStack", "invisibleProvenanceSeal", "publishComicCBZ", "encryptVault", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1587,6 +1600,14 @@ private nonisolated struct StudioImageEditTool: Tool {
         case "longExposureStack":
             let mode = arguments.mockupTheme ?? arguments.filterStyle ?? "silky"
             action = .createComputationalLongExposure(mode: mode, frameCount: max(4, min(arguments.topCount ?? 16, 28)), stabilize: true)
+        case "invisibleProvenanceSeal":
+            let mode = (arguments.filterStyle?.lowercased().contains("verif") == true) ? "verify" : "embed"
+            action = .applyOrInspectInvisibleImageSeal(mode: mode, message: arguments.polaroidCaption, author: arguments.mockupTheme)
+        case "publishComicCBZ":
+            let isRTL = arguments.filterStyle?.lowercased().contains("rtl") == true || arguments.mockupTheme?.lowercased().contains("manga") == true
+            action = .createOrInspectComicCBZ(titleHint: arguments.polaroidCaption, isMangaRTL: isRTL)
+        case "encryptVault":
+            action = .encryptOrDecryptVault(mode: "auto", passphrase: arguments.polaroidCaption, hint: arguments.mockupTheme)
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -2005,7 +2026,7 @@ private nonisolated struct StudioAudioEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "generateHapticsAHAP", "createSyncedLyricVideo", "convertToLRC", "masterOrStyleAudio", "generateMusicXML", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
+            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "generateHapticsAHAP", "createSyncedLyricVideo", "convertToLRC", "masterOrStyleAudio", "generateMusicXML", "forensicSpectrogram", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
         ]))
         var operation: String
 
@@ -2104,6 +2125,9 @@ private nonisolated struct StudioAudioEditTool: Tool {
         case "generateMusicXML":
             let semi = max(-12, min(12, arguments.loopCount ?? 0))
             action = .generateMusicXMLScore(titleHint: arguments.videoTitle, transposeSemitones: semi)
+        case "forensicSpectrogram":
+            let cmap = arguments.videoTitle ?? "magma"
+            action = .analyzeAudioSpectrogram(colorMap: cmap, scale: "log")
         case "podcastShowNotes":
             action = .generateInteractivePodcastShowNotesHTML
         case "twoHostPodcast":
@@ -2325,7 +2349,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2413,6 +2437,25 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.generateUnifiedDiffPatch(contextLines: 3))
         case "plistOrCatalogStudio":
             return try await context.executeAction(.convertOrAuditPlistOrCatalog(targetFormat: arguments.replaceOrValueColumn ?? "inspect"))
+        case "excelXLSXStudio":
+            return try await context.executeAction(.createOrConvertExcelXLSX(targetFormat: arguments.replaceOrValueColumn ?? "xlsx", titleHint: arguments.searchQuery, promptTopic: arguments.purpose))
+        case "wordDOCXStudio":
+            return try await context.executeAction(.createOrConvertWordDOCX(targetFormat: arguments.replaceOrValueColumn ?? "docx", titleHint: arguments.searchQuery, promptTopic: arguments.purpose))
+        case "studioAESVault":
+            return try await context.executeAction(.encryptOrDecryptVault(mode: arguments.replaceOrValueColumn ?? "auto", passphrase: arguments.searchQuery, hint: arguments.purpose))
+        case "x509CertificateLab":
+            return try await context.executeAction(.inspectOrConvertCertificate(targetFormat: arguments.replaceOrValueColumn ?? "inspect"))
+        case "jupyterNotebookLab":
+            return try await context.executeAction(.processOrCreateJupyterNotebook(targetFormat: arguments.replaceOrValueColumn ?? "ipynb", promptTopic: arguments.purpose))
+        case "emailEMLStudio":
+            return try await context.executeAction(.processEmailEML(mode: arguments.replaceOrValueColumn ?? "inspect"))
+        case "publishComicCBZ":
+            let isRTL = arguments.replaceOrValueColumn?.lowercased().contains("rtl") == true || arguments.replaceOrValueColumn?.lowercased().contains("manga") == true
+            return try await context.executeAction(.createOrInspectComicCBZ(titleHint: arguments.searchQuery, isMangaRTL: isRTL))
+        case "mermaidDiagramStudio":
+            return try await context.executeAction(.createOrInspectMermaidDiagram(diagramType: arguments.replaceOrValueColumn ?? "flowchart", promptTopic: arguments.purpose ?? arguments.searchQuery))
+        case "transcodeConfig":
+            return try await context.executeAction(.convertStructuredConfig(targetFormat: arguments.replaceOrValueColumn ?? "json"))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":
