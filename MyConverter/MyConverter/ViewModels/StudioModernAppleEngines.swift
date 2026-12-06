@@ -66,6 +66,45 @@ fileprivate struct GenerableLightweightTopicTags {
     @Guide(description: "1 to 3 broad semantic domain tags from: contract, invoice, receipt, meeting, lecture, study, resume, code, data, article, recipe, travel, event, personal, finance, medical, legal, marketing, design, subtitle.")
     var domainTags: [String]
 }
+
+@Generable(description: "Structured data extracted from a receipt, invoice, form, ticket, or document.")
+fileprivate struct GenerableStructuredDocumentData {
+    @Guide(description: "Document kind such as Receipt, Invoice, Form, Ticket, Business Card, Contract, or Table.")
+    var documentType: String
+
+    @Guide(description: "Concise document title or merchant/issuer name.")
+    var title: String
+
+    @Guide(description: "Primary date found in the document if present (YYYY-MM-DD or original string).")
+    var date: String?
+
+    @Guide(description: "Total amount or primary numeric figure if present (e.g., $42.50, ₩35,000).")
+    var totalAmount: String?
+
+    @Guide(description: "One-sentence executive summary of the document.")
+    var summary: String
+
+    @Guide(description: "Up to 10 key-value pairs formatted as 'Key: Value' (e.g., 'Invoice #: INV-204', 'Phone: 010-1234-5678').")
+    var keyValueFields: [String]
+
+    @Guide(description: "Up to 12 itemized entries or rows formatted concisely (e.g., 'Americano x2 — 9,000 KRW').")
+    var lineItems: [String]
+}
+
+@Generable(description: "Timestamped media chapters, executive summary, and action items from an audio or video transcript.")
+fileprivate struct GenerableMediaChaptersBrief {
+    @Guide(description: "Concise title summarizing the recording or video.")
+    var title: String
+
+    @Guide(description: "2 to 3 sentence executive summary.")
+    var summary: String
+
+    @Guide(description: "3 to 8 chronological chapter markers formatted strictly as 'MM:SS Chapter Title' (e.g., '00:00 Intro & Goals', '01:42 Product Demo').")
+    var chapters: [String]
+
+    @Guide(description: "Up to 6 concrete key takeaways or action items.")
+    var highlights: [String]
+}
 #endif
 
 nonisolated enum StudioModernAppleEngines {
@@ -912,6 +951,345 @@ nonisolated enum StudioModernAppleEngines {
             let hasLongLeadingSilence = leadingSilenceSec >= 1.8
             return (isQuiet, hasLongLeadingSilence, channelCount == 1, isLossless)
         }
+    }
+
+    // MARK: - 149. Vision 26 + FoundationModels Structured Document -> JSON Extractor
+
+    /// Extracts receipts, invoices, forms, tickets, or structured documents from photos/PDFs/text
+    /// into a clean, schema-validated `.json` file (opening in the interactive JSON Tree Inspector)
+    /// using Vision `RecognizeDocumentsRequest` + on-device `FoundationModels` `@Generable`.
+    static func extractStructuredDocumentJSON(
+        _ files: [IntentFile]
+    ) async throws -> (output: StudioOutputFile, report: String, fieldCount: Int) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        let ext = URL(filePath: firstFile.filename).pathExtension.lowercased()
+        let stem = safeStem(from: firstFile.filename, fallback: "StructuredData")
+
+        let sourceText: String
+        if StudioWorkspaceModel.isImageFile(firstFile) {
+            let mdRes = try await convertDocumentToMarkdown(files)
+            sourceText = mdRes.markdown
+        } else if ext == "pdf" {
+            let rawPDF = (try? await StudioAdvancedEngines.extractPDFText(firstFile, startPage: 1, endPage: 5)) ?? ""
+            if rawPDF.trimmingCharacters(in: .whitespacesAndNewlines).count >= 40 {
+                sourceText = rawPDF
+            } else {
+                let mdRes = try await convertDocumentToMarkdown([firstFile])
+                sourceText = mdRes.markdown
+            }
+        } else {
+            sourceText = try StudioAdvancedEngines.readTextFile(firstFile)
+        }
+
+        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+
+        var jsonPayload: [String: Any] = [
+            "sourceFile": firstFile.filename
+        ]
+        var reportLines: [String] = []
+        var fieldCount = 0
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let instructions = """
+            Extract clean, accurate structured fields from the provided document text (receipt, invoice, form, ticket, or table).
+            Preserve exact numbers, dates, currencies, and proper nouns verbatim. Write descriptive labels in '\(appLang)'.
+            """
+            let session = LanguageModelSession(instructions: instructions)
+            if let resp = try? await session.respond(
+                to: String(trimmed.prefix(3_200)),
+                generating: GenerableStructuredDocumentData.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                jsonPayload["documentType"] = c.documentType
+                jsonPayload["title"] = c.title
+                if let d = c.date?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty {
+                    jsonPayload["date"] = d
+                }
+                if let total = c.totalAmount?.trimmingCharacters(in: .whitespacesAndNewlines), !total.isEmpty {
+                    jsonPayload["totalAmount"] = total
+                }
+                jsonPayload["summary"] = c.summary
+
+                var kvDict: [String: String] = [:]
+                for entry in c.keyValueFields {
+                    if let colon = entry.firstIndex(of: ":") {
+                        let k = String(entry[..<colon]).trimmingCharacters(in: .whitespacesAndNewlines)
+                        let v = String(entry[entry.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !k.isEmpty && !v.isEmpty { kvDict[k] = v }
+                    }
+                }
+                if !kvDict.isEmpty {
+                    jsonPayload["fields"] = kvDict
+                    fieldCount += kvDict.count
+                }
+                let cleanItems = c.lineItems.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                if !cleanItems.isEmpty {
+                    jsonPayload["lineItems"] = cleanItems
+                    fieldCount += cleanItems.count
+                }
+
+                reportLines.append("**\(c.documentType)**: \(c.title)")
+                if let d = c.date, !d.isEmpty { reportLines.append("**\(String(localized: "Date"))**: \(d)") }
+                if let total = c.totalAmount, !total.isEmpty { reportLines.append("**\(String(localized: "Total"))**: \(total)") }
+                if !c.summary.isEmpty { reportLines.append(c.summary) }
+            }
+        }
+        #endif
+
+        // Deterministic key:value fallback when Apple Intelligence is unavailable
+        if reportLines.isEmpty {
+            var fallbackFields: [String: String] = [:]
+            var linesList: [String] = []
+            for rawLine in trimmed.components(separatedBy: .newlines) {
+                let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !line.isEmpty else { continue }
+                if let colon = line.firstIndex(of: ":"), line.distance(from: line.startIndex, to: colon) <= 28 {
+                    let k = String(line[..<colon]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let v = String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !k.isEmpty && !v.isEmpty {
+                        fallbackFields[k] = v
+                        continue
+                    }
+                }
+                if linesList.count < 24 { linesList.append(line) }
+            }
+            jsonPayload["fields"] = fallbackFields
+            jsonPayload["lines"] = linesList
+            fieldCount = fallbackFields.count + linesList.count
+            reportLines.append(String(localized: "Extracted \(fieldCount) structured field(s) into JSON."))
+        }
+
+        let jsonData = try JSONSerialization.data(withJSONObject: jsonPayload, options: [.prettyPrinted, .sortedKeys])
+        let jsonString = String(data: jsonData, encoding: .utf8) ?? "{}"
+        let outputFile = try StudioAdvancedEngines.saveTextDocument(
+            title: "\(stem)_data",
+            content: jsonString,
+            fileExtension: "json"
+        )
+        return (outputFile, reportLines.joined(separator: "\n"), max(fieldCount, 1))
+    }
+
+    // MARK: - 150. Speech + FoundationModels Timestamped Media Chapters & Brief
+
+    /// Transcribes spoken audio or video (or parses an attached `.srt`/`.vtt`) and uses on-device
+    /// Apple Intelligence (`FoundationModels`) to generate clickable YouTube/Podcast chapter markers,
+    /// an executive summary, and concrete takeaways saved as Markdown.
+    static func generateMediaChaptersAndBrief(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, markdown: String, chapterCount: Int) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        let ext = URL(filePath: firstFile.filename).pathExtension.lowercased()
+        let stem = safeStem(from: firstFile.filename, fallback: "MediaChapters")
+
+        let rawSubtitleText: String
+        if ext == "srt" || ext == "vtt" {
+            rawSubtitleText = try StudioAdvancedEngines.readTextFile(firstFile)
+            onSubProgress?(0.40)
+        } else {
+            onSubProgress?(0.15)
+            let srtIntent = GenerateVideoSubtitlesIntent()
+            srtIntent.inputFile = firstFile
+            let srtRes = try await srtIntent.perform()
+            guard let srtFile = srtRes.value else {
+                throw StudioModernAppleEngineError.emptyDocument
+            }
+            rawSubtitleText = try StudioAdvancedEngines.readTextFile(srtFile)
+            onSubProgress?(0.55)
+        }
+
+        let cues = parseSubtitleCues(from: rawSubtitleText)
+        guard !cues.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+
+        let strideStep = max(1, cues.count / 48)
+        let compactTimeline = stride(from: 0, to: cues.count, by: strideStep).map { idx -> String in
+            let cue = cues[idx]
+            let start = (cue.timeRangeLine.components(separatedBy: "-->").first ?? "00:00")
+                .trimmingCharacters(in: .whitespaces)
+                .replacingOccurrences(of: ",", with: ".")
+            let hhmmss = start.split(separator: ".").first.map(String.init) ?? start
+            let compactClock = hhmmss.hasPrefix("00:") ? String(hhmmss.dropFirst(3)) : hhmmss
+            return "[\(compactClock)] \(cue.text)"
+        }.joined(separator: "\n")
+
+        var mdSections: [String] = []
+        var chapterCount = 0
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let instructions = """
+            Create YouTube/podcast-ready chronological chapter timestamps, an executive summary, and key takeaways from the timestamped transcript.
+            Write all text naturally in '\(appLang)'. Every chapter MUST start with its exact MM:SS timestamp from the transcript (starting at 00:00).
+            """
+            let session = LanguageModelSession(instructions: instructions)
+            if let resp = try? await session.respond(
+                to: String(compactTimeline.prefix(3_000)),
+                generating: GenerableMediaChaptersBrief.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                let cleanChapters = c.chapters.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                chapterCount = cleanChapters.count
+                mdSections.append("# \(c.title)")
+                if !c.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    mdSections.append(c.summary.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                if !cleanChapters.isEmpty {
+                    mdSections.append("## \(String(localized: "Chapters"))\n" + cleanChapters.joined(separator: "\n"))
+                }
+                let cleanHighlights = c.highlights.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                if !cleanHighlights.isEmpty {
+                    mdSections.append("## \(String(localized: "Key Takeaways"))\n" + cleanHighlights.map { "- \($0)" }.joined(separator: "\n"))
+                }
+            }
+        }
+        #endif
+
+        if mdSections.isEmpty {
+            let bucketCount = min(6, max(2, cues.count / 5))
+            let step = max(1, cues.count / bucketCount)
+            var fallbackChapters: [String] = []
+            for i in stride(from: 0, to: cues.count, by: step).prefix(bucketCount) {
+                let cue = cues[i]
+                let start = (cue.timeRangeLine.components(separatedBy: "-->").first ?? "00:00")
+                    .trimmingCharacters(in: .whitespaces)
+                    .replacingOccurrences(of: ",", with: ".")
+                let hhmmss = start.split(separator: ".").first.map(String.init) ?? start
+                let compactClock = hhmmss.hasPrefix("00:") ? String(hhmmss.dropFirst(3)) : hhmmss
+                let label = String(cue.text.prefix(46))
+                fallbackChapters.append("\(compactClock) \(label)")
+            }
+            chapterCount = fallbackChapters.count
+            mdSections.append("# \(stem)")
+            mdSections.append("## \(String(localized: "Chapters"))\n" + fallbackChapters.joined(separator: "\n"))
+        }
+
+        let finalMD = mdSections.joined(separator: "\n\n")
+        let outputFile = try StudioAdvancedEngines.saveTextDocument(
+            title: "\(stem)_chapters",
+            content: finalMD,
+            fileExtension: "md"
+        )
+        onSubProgress?(1.0)
+        return (outputFile, finalMD, max(chapterCount, 1))
+    }
+
+    // MARK: - 151. Vision Instance Mask + CoreImage Studio Lighting Backdrop
+
+    /// Separates foreground subject(s) using Apple Vision's `VNGenerateForegroundInstanceMaskRequest`
+    /// and composites them onto a radial studio-lit gradient backdrop with soft depth drop shadow.
+    static func applyStudioPortraitBackdrop(
+        _ files: [IntentFile],
+        style: String = "studioGray"
+    ) async throws -> [StudioOutputFile] {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        var outputs: [StudioOutputFile] = []
+
+        let styleLower = style.lowercased()
+        let palette: (center: CIColor, edge: CIColor) = {
+            if styleLower.contains("sunset") || styleLower.contains("warm") || styleLower.contains("선셋") || styleLower.contains("따뜻") {
+                return (CIColor(red: 0.99, green: 0.72, blue: 0.50), CIColor(red: 0.72, green: 0.28, blue: 0.42))
+            }
+            if styleLower.contains("midnight") || styleLower.contains("dark") || styleLower.contains("다크") || styleLower.contains("미드나잇") {
+                return (CIColor(red: 0.18, green: 0.21, blue: 0.30), CIColor(red: 0.05, green: 0.06, blue: 0.10))
+            }
+            if styleLower.contains("ocean") || styleLower.contains("blue") || styleLower.contains("블루") || styleLower.contains("오션") {
+                return (CIColor(red: 0.62, green: 0.84, blue: 0.97), CIColor(red: 0.16, green: 0.42, blue: 0.76))
+            }
+            if styleLower.contains("white") || styleLower.contains("clean") || styleLower.contains("화이트") || styleLower.contains("흰") {
+                return (CIColor(red: 1.0, green: 1.0, blue: 1.0), CIColor(red: 0.89, green: 0.91, blue: 0.94))
+            }
+            return (CIColor(red: 0.94, green: 0.94, blue: 0.96), CIColor(red: 0.74, green: 0.76, blue: 0.81))
+        }()
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            let baseCI = CIImage(cgImage: cgImage)
+            let extent = baseCI.extent
+            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            let maskRequest = VNGenerateForegroundInstanceMaskRequest()
+            try? handler.perform([maskRequest])
+            guard let observation = maskRequest.results?.first,
+                  !observation.allInstances.isEmpty,
+                  let maskBuffer = try? observation.generateScaledMaskForImage(forInstances: observation.allInstances, from: handler) else {
+                continue
+            }
+
+            let maskCI = CIImage(cvPixelBuffer: maskBuffer).cropped(to: extent)
+            let center = CIVector(x: extent.midX, y: extent.midY * 1.12)
+            let maxDim = max(extent.width, extent.height)
+            let bgCI: CIImage
+            if let radial = CIFilter(name: "CIRadialGradient") {
+                radial.setValue(center, forKey: "inputCenter")
+                radial.setValue(maxDim * 0.12, forKey: "inputRadius0")
+                radial.setValue(maxDim * 0.82, forKey: "inputRadius1")
+                radial.setValue(palette.center, forKey: "inputColor0")
+                radial.setValue(palette.edge, forKey: "inputColor1")
+                bgCI = (radial.outputImage ?? CIImage(color: palette.center)).cropped(to: extent)
+            } else {
+                bgCI = CIImage(color: palette.center).cropped(to: extent)
+            }
+
+            var compositeBG = bgCI
+            if let shadowBlur = CIFilter(name: "CIGaussianBlur"),
+               let shadowColor = CIFilter(name: "CIColorMatrix") {
+                shadowBlur.setValue(maskCI.clampedToExtent(), forKey: kCIInputImageKey)
+                shadowBlur.setValue(max(12.0, maxDim * 0.018), forKey: kCIInputRadiusKey)
+                if let blurredMask = shadowBlur.outputImage?.cropped(to: extent) {
+                    shadowColor.setValue(blurredMask, forKey: kCIInputImageKey)
+                    shadowColor.setValue(CIVector(x: 0, y: 0, z: 0, w: 0), forKey: "inputRVector")
+                    shadowColor.setValue(CIVector(x: 0, y: 0, z: 0, w: 0), forKey: "inputGVector")
+                    shadowColor.setValue(CIVector(x: 0, y: 0, z: 0, w: 0), forKey: "inputBVector")
+                    shadowColor.setValue(CIVector(x: 0.24, y: 0, z: 0, w: 0), forKey: "inputAVector")
+                    if let softShadow = shadowColor.outputImage?.transformed(by: CGAffineTransform(translationX: 0, y: -maxDim * 0.012)).cropped(to: extent) {
+                        compositeBG = softShadow.composited(over: bgCI)
+                    }
+                }
+            }
+
+            guard let blend = CIFilter(name: "CIBlendWithMask") else { continue }
+            blend.setValue(baseCI, forKey: kCIInputImageKey)
+            blend.setValue(compositeBG, forKey: kCIInputBackgroundImageKey)
+            blend.setValue(maskCI, forKey: kCIInputMaskImageKey)
+            guard let finalCI = blend.outputImage?.cropped(to: extent),
+                  let finalCG = ciContext.createCGImage(finalCI, from: extent) else { continue }
+
+            let stem = safeStem(from: file.filename, fallback: "StudioPortrait")
+            let destURL = outputDir.appending(
+                path: "\(stem)_studio_\(UUID().uuidString.prefix(6)).jpg",
+                directoryHint: .notDirectory
+            )
+            if writeCGImage(finalCG, to: destURL, utType: .jpeg) {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_studio.jpg"))
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return outputs
     }
 
     // MARK: - Lightweight Local File Helpers

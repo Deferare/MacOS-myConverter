@@ -1833,6 +1833,39 @@ struct StudioWorkspaceView: View {
                                 .transition(.opacity)
                             } else {
                                 VStack(spacing: 8) {
+                                    let audioFiles = result.outputFiles.filter {
+                                        if case .audio = StudioOutputFileCategory.classify(url: $0.url) { return true }
+                                        return false
+                                    }
+                                    if audioFiles.count >= 2,
+                                       let activeURL = multiRowAudioController.loadedURL,
+                                       let activeIdx = audioFiles.firstIndex(where: { $0.url == activeURL }) {
+                                        StudioMultiAudioPlayerBar(
+                                            trackTitle: audioFiles[activeIdx].filename,
+                                            trackIndex: activeIdx,
+                                            totalTracks: audioFiles.count,
+                                            isPlaying: multiRowAudioController.isPlaying,
+                                            currentTime: multiRowAudioController.currentTime,
+                                            duration: multiRowAudioController.duration,
+                                            accentColor: cardAccent,
+                                            onTogglePlay: { multiRowAudioController.togglePlayPause() },
+                                            onPrevious: {
+                                                let prev = (activeIdx - 1 + audioFiles.count) % audioFiles.count
+                                                multiRowAudioController.load(url: audioFiles[prev].url)
+                                                multiRowAudioController.togglePlayPause()
+                                            },
+                                            onNext: {
+                                                let next = (activeIdx + 1) % audioFiles.count
+                                                multiRowAudioController.load(url: audioFiles[next].url)
+                                                multiRowAudioController.togglePlayPause()
+                                            },
+                                            onSeekFraction: { frac in
+                                                multiRowAudioController.seek(toFraction: frac)
+                                            }
+                                        )
+                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                                    }
+
                                     ForEach(result.outputFiles) { file in
                                         let isRowAudio: Bool = {
                                             if case .audio = StudioOutputFileCategory.classify(url: file.url) { return true }
@@ -5045,6 +5078,15 @@ private struct StudioSingleOutputHeroCard: View {
                         }
                     }
                 }
+            }
+
+            if totalPages >= 2 {
+                StudioPDFPageThumbRail(
+                    pageCount: totalPages,
+                    selectedIndex: $pdfPageIndex,
+                    matchedIndices: pdfMatchedPageIndices,
+                    accentColor: category.accentColor
+                )
             }
 
             if isShowingPDFSearch && pdfHasSelectableText {

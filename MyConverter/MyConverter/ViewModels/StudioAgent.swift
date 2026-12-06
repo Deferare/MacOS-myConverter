@@ -1352,7 +1352,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1432,6 +1432,8 @@ private nonisolated struct StudioImageEditTool: Tool {
         switch arguments.operation {
         case "separateSubjects":
             action = .separateImageSubjects
+        case "studioBackdrop":
+            action = .applyStudioPortraitBackdrop(style: arguments.mockupTheme ?? arguments.backgroundColorHex ?? "studioGray")
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1921,13 +1923,13 @@ private nonisolated struct StudioAudioEditTool: Tool {
 // 6. Speech & Vision OCR Tool
 private nonisolated struct StudioSpeechAndOCRTool: Tool {
     let name = "extractTextOrSpeech"
-    let description = "Extract visible text from an image or video frame using Vision OCR (ocrText), parse a document photo/screenshot/scanned PDF into structured Markdown preserving titles, lists, and tables with Vision RecognizeDocumentsRequest (convertToMarkdown), extract a structured table directly into a CSV spreadsheet (extractTableToCSV), scan QR codes or barcodes from images (scanBarcodes), transcribe spoken speech from audio/video to text (transcribeSpeech), generate timestamped SRT subtitles (generateSubtitlesSRT), or generate dual-language bilingual SRT subtitles using SpeechAnalyzer + Apple Translation (createBilingualSubtitles)."
+    let description = "Extract visible text from an image or video frame using Vision OCR (ocrText), parse a document photo/screenshot/scanned PDF into structured Markdown preserving titles, lists, and tables with Vision RecognizeDocumentsRequest (convertToMarkdown), extract receipts, invoices, forms, or tickets into clean structured JSON using Vision 26 + Apple Intelligence (extractStructuredJSON), extract a structured table directly into a CSV spreadsheet (extractTableToCSV), scan QR codes or barcodes from images (scanBarcodes), transcribe spoken speech from audio/video to text (transcribeSpeech), generate YouTube/podcast-ready timestamped chapter markers & executive brief Markdown from audio/video/SRT (generateMediaChapters), generate timestamped SRT subtitles (generateSubtitlesSRT), or generate dual-language bilingual SRT subtitles using SpeechAnalyzer + Apple Translation (createBilingualSubtitles)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Extraction operation.", .anyOf([
-            "ocrText", "convertToMarkdown", "extractTableToCSV", "scanBarcodes", "transcribeSpeech", "generateSubtitlesSRT", "createBilingualSubtitles"
+            "ocrText", "convertToMarkdown", "extractStructuredJSON", "extractTableToCSV", "scanBarcodes", "transcribeSpeech", "generateMediaChapters", "generateSubtitlesSRT", "createBilingualSubtitles"
         ]))
         var operation: String
 
@@ -1945,10 +1947,14 @@ private nonisolated struct StudioSpeechAndOCRTool: Tool {
             action = .extractTextOCR(timestampSeconds: arguments.timestampSeconds)
         case "convertToMarkdown":
             action = .convertDocumentToMarkdown
+        case "extractStructuredJSON":
+            action = .extractStructuredDocumentJSON
         case "extractTableToCSV":
             action = .extractTableToCSV
         case "scanBarcodes":
             action = .scanBarcodes
+        case "generateMediaChapters":
+            action = .generateMediaChaptersAndBrief
         case "generateSubtitlesSRT":
             action = .generateSubtitlesSRT(languageCode: arguments.languageCode)
         case "createBilingualSubtitles":
@@ -1972,7 +1978,7 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "convertToMarkdown", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "convertToMarkdown", "extractStructuredJSON", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -2053,6 +2059,8 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .decryptPDF(password: arguments.password ?? "")
         case "convertToMarkdown":
             action = .convertDocumentToMarkdown
+        case "extractStructuredJSON":
+            action = .extractStructuredDocumentJSON
         case "translateDocument":
             action = .translateFileWithAppleTranslation(
                 targetLanguage: arguments.watermarkText ?? "ko",

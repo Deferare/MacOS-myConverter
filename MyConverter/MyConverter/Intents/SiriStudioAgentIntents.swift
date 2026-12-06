@@ -4193,6 +4193,182 @@ extension TagContentWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension TagContentWithStudioIntent: LongRunningIntent {}
 
+// MARK: - Vision 26 + Apple Intelligence Structured Document -> JSON Extractor Intent
+
+struct ExtractStructuredDocumentJSONIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Structured Data (JSON) with Studio"
+    static let description = IntentDescription(
+        "Uses Apple Vision 26 Document Recognition and on-device Apple Intelligence to extract receipts, invoices, forms, or tickets into clean structured JSON.",
+        categoryName: "Studio",
+        searchKeywords: ["json", "receipt", "invoice", "form", "extract", "structured data", "vision", "영수증", "구조화", "데이터 추출"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Documents or Photos",
+        description: "Receipt photos, invoices, forms, screenshots, or PDFs to parse into JSON.",
+        supportedContentTypes: [.image, .pdf, .plainText, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract structured JSON data from \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one document or photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Extracting structured JSON with Vision & Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.extractStructuredDocumentJSON(inputFiles)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Extracted \(res.fieldCount) structured field(s) into \(res.output.filename).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Structured Data (JSON)"),
+                detail: res.report,
+                badges: ["Vision 26", "JSON", "\(res.fieldCount) fields"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractStructuredDocumentJSONIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractStructuredDocumentJSONIntent: LongRunningIntent {}
+
+// MARK: - Speech + Apple Intelligence Timestamped Media Chapters & Brief Intent
+
+struct GenerateMediaChaptersIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Generate Media Chapters & Brief with Studio"
+    static let description = IntentDescription(
+        "Transcribes spoken audio or video and uses on-device Apple Intelligence to create YouTube/podcast-ready timestamped chapters and key takeaways.",
+        categoryName: "Studio",
+        searchKeywords: ["chapters", "timestamps", "youtube", "podcast", "summary", "brief", "챕터", "타임스탬프", "요약"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio, Video, or Subtitle File",
+        description: "Video, audio recording, or SRT/VTT file to organize into timestamped chapters.",
+        supportedContentTypes: [.movie, .video, .audio, .plainText, .item]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Generate timestamped chapters from \(\.$inputFile)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Generating timestamped chapters with Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.generateMediaChaptersAndBrief([inputFile])
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .plainText)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Generated \(res.chapterCount) timestamped chapter(s) and brief in \(res.output.filename).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Chapters & Brief"),
+                detail: detail,
+                badges: ["Apple Intelligence", "\(res.chapterCount) chapters", "MD"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateMediaChaptersIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateMediaChaptersIntent: LongRunningIntent {}
+
+// MARK: - Vision Instance Mask + CoreImage Studio Lighting Backdrop Intent
+
+enum StudioBackdropStyleChoice: String, AppEnum {
+    case studioGray
+    case warmSunset
+    case midnight
+    case oceanMist
+    case cleanWhite
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Studio Backdrop Style")
+    static let caseDisplayRepresentations: [StudioBackdropStyleChoice: DisplayRepresentation] = [
+        .studioGray: "Studio Neutral Gray",
+        .warmSunset: "Warm Sunset Glow",
+        .midnight: "Midnight Editorial",
+        .oceanMist: "Ocean Mist",
+        .cleanWhite: "Clean Studio White"
+    ]
+}
+
+struct ApplyStudioPortraitBackdropIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Apply Studio Lighting Backdrop"
+    static let description = IntentDescription(
+        "Separates foreground subjects using Apple Vision Instance Mask and composites them onto a radial studio-lit gradient backdrop with soft depth shadow.",
+        categoryName: "Studio",
+        searchKeywords: ["studio", "backdrop", "portrait", "lighting", "background", "vision", "스튜디오 배경", "조명 배경", "프로필"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "Portrait or product photos to composite onto a studio-lit backdrop.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Backdrop Style", default: .studioGray)
+    var style: StudioBackdropStyleChoice
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Apply \(\.$style) studio backdrop to \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Compositing studio lighting backdrop with Vision…")
+
+        let outputs = try await StudioModernAppleEngines.applyStudioPortraitBackdrop(inputFiles, style: style.rawValue)
+        let intentOutputs = outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .jpeg) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Applied studio lighting backdrop to \(outputs.count) photo(s).")
+        return .result(
+            value: intentOutputs,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Studio Lighting Backdrop"),
+                detail: detail,
+                badges: ["Vision Mask", "CoreImage", "\(outputs.count) JPG"],
+                outputFileCount: outputs.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ApplyStudioPortraitBackdropIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ApplyStudioPortraitBackdropIntent: LongRunningIntent {}
+
 
 
 

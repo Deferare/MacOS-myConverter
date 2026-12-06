@@ -311,6 +311,7 @@ struct StudioCSVSwiftChartView: View {
     let secondaryColor: Color
 
     @State private var selectedLabel: String?
+    @State private var chartMode: Int = 0 // 0: Bar, 1: Line, 2: Area
 
     private var selectedPoint: StudioCSVChartPoint? {
         guard let selectedLabel else { return nil }
@@ -335,23 +336,65 @@ struct StudioCSVSwiftChartView: View {
                         .glassEffect(.regular, in: Capsule())
                         .transition(.opacity.combined(with: .scale(scale: 0.94)))
                 }
+
+                // Minimal Liquid Glass chart mode switcher (Bar / Line / Area)
+                GlassEffectContainer(spacing: 2) {
+                    HStack(spacing: 2) {
+                        chartModeButton(index: 0, symbol: "chart.bar.fill", helpText: "Bar chart")
+                        chartModeButton(index: 1, symbol: "chart.xyaxis.line", helpText: "Line chart")
+                        chartModeButton(index: 2, symbol: "chart.line.uptrend.xyaxis", helpText: "Area chart")
+                    }
+                    .padding(2)
+                    .glassEffect(.regular, in: Capsule())
+                }
             }
 
             Chart(series.points) { point in
-                BarMark(
-                    x: .value("Category", point.label),
-                    y: .value(series.metricName, point.value)
-                )
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: selectedPoint?.id == point.id
-                            ? [accentColor, secondaryColor]
-                            : [accentColor.opacity(selectedPoint == nil ? 0.88 : 0.40), secondaryColor.opacity(selectedPoint == nil ? 0.65 : 0.28)],
-                        startPoint: .top,
-                        endPoint: .bottom
+                if chartMode == 0 {
+                    BarMark(
+                        x: .value("Category", point.label),
+                        y: .value(series.metricName, point.value)
                     )
-                )
-                .cornerRadius(6)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: selectedPoint?.id == point.id
+                                ? [accentColor, secondaryColor]
+                                : [accentColor.opacity(selectedPoint == nil ? 0.88 : 0.40), secondaryColor.opacity(selectedPoint == nil ? 0.65 : 0.28)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .cornerRadius(6)
+                } else {
+                    if chartMode == 2 {
+                        AreaMark(
+                            x: .value("Category", point.label),
+                            y: .value(series.metricName, point.value)
+                        )
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [accentColor.opacity(0.32), secondaryColor.opacity(0.04)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
+                    LineMark(
+                        x: .value("Category", point.label),
+                        y: .value(series.metricName, point.value)
+                    )
+                    .interpolationMethod(.catmullRom)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .foregroundStyle(LinearGradient(colors: [accentColor, secondaryColor], startPoint: .leading, endPoint: .trailing))
+
+                    PointMark(
+                        x: .value("Category", point.label),
+                        y: .value(series.metricName, point.value)
+                    )
+                    .symbolSize(selectedPoint?.id == point.id ? 64 : 32)
+                    .foregroundStyle(selectedPoint?.id == point.id ? secondaryColor : accentColor)
+                }
             }
             .chartXSelection(value: $selectedLabel)
             .chartYAxis {
@@ -366,8 +409,30 @@ struct StudioCSVSwiftChartView: View {
                 }
             }
             .frame(height: 152)
+            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: chartMode)
         }
         .padding(.top, 4)
+    }
+
+    private func chartModeButton(index: Int, symbol: String, helpText: String) -> some View {
+        let isActive = chartMode == index
+        return Button {
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                chartMode = index
+            }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(isActive ? Color.white : Color.secondary)
+                .frame(width: 22, height: 18)
+                .background {
+                    if isActive {
+                        Capsule().fill(accentColor)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
     }
 }
 
@@ -699,6 +764,36 @@ struct StudioSmartTextVisualStrip: View {
         return val
     }
 
+    private struct ParsedChapter: Identifiable {
+        let id: Int
+        let timestamp: String
+        let title: String
+        var fullLine: String { "\(timestamp) \(title)" }
+    }
+
+    private var parsedChapters: [ParsedChapter] {
+        guard let regex = try? NSRegularExpression(pattern: #"^(?:[-*•]\s*)?\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+(.{2,64})$"#) else {
+            return []
+        }
+        var results: [ParsedChapter] = []
+        for rawLine in textOutput.components(separatedBy: .newlines) {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !trimmed.contains("-->") else { continue }
+            let ns = trimmed as NSString
+            if let m = regex.firstMatch(in: trimmed, range: NSRange(location: 0, length: ns.length)),
+               let tsRange = Range(m.range(at: 1), in: trimmed),
+               let titleRange = Range(m.range(at: 2), in: trimmed) {
+                let ts = String(trimmed[tsRange])
+                let title = String(trimmed[titleRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !title.isEmpty {
+                    results.append(ParsedChapter(id: results.count, timestamp: ts, title: title))
+                    if results.count >= 10 { break }
+                }
+            }
+        }
+        return results.count >= 2 ? results : []
+    }
+
     private var parsedHashTags: [String] {
         guard let regex = try? NSRegularExpression(pattern: #"#[\p{L}\p{N}_-]{2,28}"#) else { return [] }
         let ns = textOutput as NSString
@@ -769,6 +864,71 @@ struct StudioSmartTextVisualStrip: View {
             }
             .padding(12)
             .background { LiquidGlassControlSurface(cornerRadius: 14) }
+        } else if !parsedChapters.isEmpty {
+            let allChaptersText = parsedChapters.map(\.fullLine).joined(separator: "\n")
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text("Chapters")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Button {
+                        onCopyTag(allChaptersText)
+                        copiedTag = "__all_chapters__"
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(1.4))
+                            if copiedTag == "__all_chapters__" { copiedTag = nil }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: copiedTag == "__all_chapters__" ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 9, weight: .semibold))
+                                .contentTransition(.symbolEffect(.replace))
+                            Text(copiedTag == "__all_chapters__" ? "Copied" : "Copy Chapters")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(copiedTag == "__all_chapters__" ? Color.green : accentColor)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3.5)
+                        .glassEffect(.regular.interactive(), in: Capsule())
+                    }
+                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.96))
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    GlassEffectContainer(spacing: 6) {
+                        HStack(spacing: 6) {
+                            ForEach(parsedChapters) { ch in
+                                let isCopied = copiedTag == ch.fullLine
+                                Button {
+                                    onCopyTag(ch.fullLine)
+                                    copiedTag = ch.fullLine
+                                    Task { @MainActor in
+                                        try? await Task.sleep(for: .seconds(1.2))
+                                        if copiedTag == ch.fullLine { copiedTag = nil }
+                                    }
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Text(ch.timestamp)
+                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                            .foregroundStyle(isCopied ? Color.green : accentColor)
+                                        Text(ch.title)
+                                            .font(.caption2.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                    }
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.96))
+                                .help("Copy \(ch.fullLine)")
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
         } else if !parsedHashTags.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 GlassEffectContainer(spacing: 6) {
@@ -1107,6 +1267,174 @@ private struct StudioMiniOutputThumb: View {
             } else {
                 thumb = await QuickLookThumbnailProviderService.shared.makeThumbnail(for: url, size: size, scale: s)
             }
+        }
+    }
+}
+
+// MARK: - 9. Interactive Liquid Glass PDF Page Jump Rail
+
+struct StudioPDFPageThumbRail: View {
+    let pageCount: Int
+    @Binding var selectedIndex: Int
+    let matchedIndices: [Int]
+    let accentColor: Color
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if pageCount >= 2 {
+            let visibleCount = min(pageCount, 16)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    GlassEffectContainer(spacing: 4) {
+                        HStack(spacing: 4) {
+                            ForEach(0..<visibleCount, id: \.self) { idx in
+                                let isSelected = idx == selectedIndex
+                                let isMatch = matchedIndices.contains(idx)
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82)) {
+                                        selectedIndex = idx
+                                    }
+                                } label: {
+                                    HStack(spacing: 3) {
+                                        if isMatch {
+                                            Circle()
+                                                .fill(isSelected ? Color.white : Color.yellow)
+                                                .frame(width: 4, height: 4)
+                                        }
+                                        Text("\(idx + 1)")
+                                            .font(.system(size: 10, weight: isSelected ? .bold : .medium).monospacedDigit())
+                                            .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                                    }
+                                    .padding(.horizontal, isSelected ? 9 : 7)
+                                    .frame(height: 22)
+                                    .background {
+                                        if isSelected {
+                                            Capsule().fill(accentColor)
+                                        }
+                                    }
+                                    .glassEffect(.regular.interactive(), in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .id(idx)
+                            }
+                            if pageCount > visibleCount {
+                                Text("+\(pageCount - visibleCount)")
+                                    .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.horizontal, 5)
+                            }
+                        }
+                        .padding(.vertical, 1)
+                    }
+                }
+                .onChange(of: selectedIndex) { _, newIdx in
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                        proxy.scrollTo(newIdx, anchor: .center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 10. Compact Multi-Audio Liquid Glass Mini-Player Bar
+
+struct StudioMultiAudioPlayerBar: View {
+    let trackTitle: String
+    let trackIndex: Int
+    let totalTracks: Int
+    let isPlaying: Bool
+    let currentTime: Double
+    let duration: Double
+    let accentColor: Color
+    let onTogglePlay: () -> Void
+    let onPrevious: () -> Void
+    let onNext: () -> Void
+    let onSeekFraction: (Double) -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let progress = duration > 0 ? min(max(currentTime / duration, 0), 1) : 0
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accentColor)
+                    .symbolEffect(.variableColor.iterative, isActive: isPlaying)
+
+                Text(trackTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                Spacer(minLength: 4)
+
+                Text("\(trackIndex + 1) / \(totalTracks)")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+
+                GlassEffectContainer(spacing: 4) {
+                    HStack(spacing: 4) {
+                        Button(action: onPrevious) {
+                            Image(systemName: "backward.fill")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 24, height: 24)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                        Button(action: onTogglePlay) {
+                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white)
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 26, height: 26)
+                                .background(accentColor, in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                        Button(action: onNext) {
+                            Image(systemName: "forward.fill")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 24, height: 24)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                    }
+                }
+            }
+
+            GeometryReader { geo in
+                let w = max(geo.size.width, 1)
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                        .frame(height: 4)
+                    Capsule()
+                        .fill(accentColor)
+                        .frame(width: max(4, w * progress), height: 4)
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { val in
+                            onSeekFraction(min(max(val.location.x / w, 0), 1))
+                        }
+                )
+            }
+            .frame(height: 14)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background {
+            LiquidGlassControlSurface(cornerRadius: 14, accentTint: accentColor)
         }
     }
 }

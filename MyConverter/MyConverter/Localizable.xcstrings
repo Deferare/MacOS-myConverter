@@ -128,6 +128,9 @@
     "\"Apply sepia filter in Studio\"" : {
 
     },
+    "\"Apply studio lighting backdrop in Studio\"" : {
+
+    },
     "\"Apply tilt-shift effect in Studio\"" : {
 
     },
@@ -515,6 +518,9 @@
     "\"Extract PDF table to CSV in Studio\"" : {
 
     },
+    "\"Extract structured JSON data with Studio\"" : {
+
+    },
     "\"Extract table to CSV with Studio\"" : {
 
     },
@@ -555,6 +561,9 @@
 
     },
     "\"Generate barcode in Studio\"" : {
+
+    },
+    "\"Generate media chapters with Studio\"" : {
 
     },
     "\"Generate QR code in Studio\"" : {
@@ -842,9 +851,6 @@
     "\"Transcribe and translate audio in Studio\"" : {
 
     },
-    "\"Translate and summarize PDF in Studio\"" : {
-
-    },
     "\"Translate document into English in Studio\"" : {
 
     },
@@ -855,6 +861,9 @@
 
     },
     "\"Translate file with Studio\"" : {
+
+    },
+    "\"Translate PDF in Studio\"" : {
 
     },
     "\"Translate PDF into English in Studio\"" : {
@@ -2479,6 +2488,9 @@
           }
         }
       }
+    },
+    "+%lld" : {
+
     },
     "+%lld more items" : {
       "localizations" : {
@@ -7532,6 +7544,12 @@
     "Applied portrait bokeh background blur to %lld photo(s)." : {
 
     },
+    "Applied studio lighting backdrop to %lld photo(s) using Vision Instance Mask." : {
+
+    },
+    "Applied studio lighting backdrop to %lld photo(s)." : {
+
+    },
     "Applied the %@ preset (%@)." : {
       "localizations" : {
         "en" : {
@@ -7561,6 +7579,9 @@
 
     },
     "Apply ${request} to current files in MyConverter" : {
+
+    },
+    "Apply ${style} studio backdrop to ${inputFiles}" : {
 
     },
     "Apply a 35mm vintage film look with grain" : {
@@ -8012,6 +8033,9 @@
       }
     },
     "Apply Conversion Preset" : {
+
+    },
+    "Apply Studio Lighting Backdrop" : {
 
     },
     "Applying %@ filter to video on GPU…" : {
@@ -10024,6 +10048,9 @@
         }
       }
     },
+    "Audio, Video, or Subtitle File" : {
+
+    },
     "audit" : {
 
     },
@@ -11519,6 +11546,15 @@
 
     },
     "award" : {
+
+    },
+    "backdrop" : {
+
+    },
+    "Backdrop Style" : {
+
+    },
+    "background" : {
 
     },
     "Background Blur" : {
@@ -13097,6 +13133,9 @@
       }
     },
     "brainstorm" : {
+
+    },
+    "brief" : {
 
     },
     "Build a %lld-frame storyboard contact sheet" : {
@@ -16306,6 +16345,137 @@
         }
       }
     },
+    "chapters" : {
+
+    },
+    "Chapters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapitel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapters"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capítulos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapitres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capitoli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チャプター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "챕터"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capítulos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章节"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章節"
+          }
+        }
+      }
+    },
+    "Chapters & Brief" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapitel & Kurzfassung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapters & Brief"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capítulos y resumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapitres et synthèse"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capitoli e sintesi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チャプターと要約"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "챕터 및 요약 브리프"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capítulos e resumo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章节与简报"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章節與簡報"
+          }
+        }
+      }
+    },
     "chart" : {
 
     },
@@ -17409,6 +17579,9 @@
           }
         }
       }
+    },
+    "Clean Studio White" : {
+
     },
     "Clean Transcript" : {
       "localizations" : {
@@ -19377,6 +19550,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在將標誌浮水印合成至影片中…"
+          }
+        }
+      }
+    },
+    "Compositing studio lighting backdrop with Vision…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio-Hintergrund wird mit Vision zusammengesetzt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compositing studio lighting backdrop with Vision…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Componiendo fondo de iluminación de estudio con Vision…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Composition du fond d'éclairage studio avec Vision…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Composizione sfondo con luce da studio tramite Vision…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visionでスタジオ照明背景を合成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision으로 스튜디오 조명 배경 합성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compondo fundo de iluminação de estúdio com Vision…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 合成影棚灯光背景…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 合成攝影棚燈光背景…"
           }
         }
       }
@@ -26812,6 +27049,70 @@
         }
       }
     },
+    "Copy Chapters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapitel kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Chapters"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar capítulos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier les chapitres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia capitoli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チャプターをコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "챕터 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar capítulos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制章节"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製章節"
+          }
+        }
+      }
+    },
     "Copy color %@" : {
 
     },
@@ -32320,6 +32621,9 @@
 
     },
     "date" : {
+
+    },
+    "Date" : {
 
     },
     "dead air" : {
@@ -38473,6 +38777,76 @@
         }
       }
     },
+    "Extract Structured Data (JSON) with Studio" : {
+
+    },
+    "Extract structured fields and items into clean JSON" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strukturierte Felder und Einträge als sauberes JSON extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract structured fields and items into clean JSON"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer campos y elementos estructurados en un JSON limpio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire les champs et éléments structurés en JSON propre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai campi ed elementi strutturati in un JSON pulito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "構造化された項目やデータをきれいなJSONで抽出して"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구조화된 항목과 데이터를 깔끔한 JSON으로 추출해줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair campos e itens estruturados em um JSON limpo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将结构化字段和条目提取为整洁的 JSON"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將結構化欄位與項目擷取為整潔的 JSON"
+          }
+        }
+      }
+    },
+    "Extract structured JSON data from ${inputFiles}" : {
+
+    },
     "extract table" : {
 
     },
@@ -39367,6 +39741,19 @@
         }
       }
     },
+    "Extracted %lld structured field(s) into %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extracted %1$lld structured field(s) into %2$@."
+          }
+        }
+      }
+    },
+    "Extracted %lld structured field(s) into JSON." : {
+
+    },
     "Extracted %lld table row(s) into %@." : {
       "localizations" : {
         "en" : {
@@ -39904,6 +40291,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Apple Intelligence 擷取語意主題與標籤…"
+          }
+        }
+      }
+    },
+    "Extracting structured JSON with Vision & Apple Intelligence…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strukturiertes JSON wird mit Vision & Apple Intelligence extrahiert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting structured JSON with Vision & Apple Intelligence…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrayendo JSON estructurado con Vision y Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction JSON structuré avec Vision et Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrazione JSON strutturato con Vision e Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VisionとApple Intelligenceで構造化JSONを抽出中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 및 Apple Intelligence로 구조화 JSON 추출 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraindo JSON estruturado com Vision e Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 和 Apple Intelligence 提取结构化 JSON…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 與 Apple Intelligence 擷取結構化 JSON…"
           }
         }
       }
@@ -44128,6 +44579,9 @@
     "generate image" : {
 
     },
+    "Generate Media Chapters & Brief with Studio" : {
+
+    },
     "Generate printable Q&A study flashcards PDF on any topic" : {
       "localizations" : {
         "de" : {
@@ -44384,6 +44838,73 @@
         }
       }
     },
+    "Generate timestamped chapters and executive summary brief" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapitel mit Zeitstempeln und Kurzfassung erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate timestamped chapters and executive summary brief"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generar capítulos con marcas de tiempo y resumen ejecutivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Générer des chapitres horodatés et un résumé synthétique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genera capitoli con timestamp e sintesi esecutiva"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムスタンプ付きチャプターと要点サマリーを作成して"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타임스탬프 챕터와 핵심 요약 브리프를 만들어줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar capítulos com marcações de tempo e resumo executivo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成带时间戳的章节和核心摘要简报"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "產生帶時間戳記的章節與核心摘要簡報"
+          }
+        }
+      }
+    },
+    "Generate timestamped chapters from ${inputFile}" : {
+
+    },
     "Generate timestamped SRT subtitle file from speech" : {
       "localizations" : {
         "de" : {
@@ -44534,6 +45055,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Generated %1$lld SRT subtitle cue(s) for %2$@."
+          }
+        }
+      }
+    },
+    "Generated %lld timestamped chapter(s) and brief in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Generated %1$lld timestamped chapter(s) and brief in %2$@."
           }
         }
       }
@@ -45338,6 +45869,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在產生 SRT 字幕…"
+          }
+        }
+      }
+    },
+    "Generating timestamped chapters with Apple Intelligence…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapitel mit Zeitstempeln werden mit Apple Intelligence erstellt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating timestamped chapters with Apple Intelligence…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generando capítulos con marcas de tiempo con Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Génération des chapitres horodatés avec Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generazione capitoli con timestamp con Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligenceでタイムスタンプ付きチャプターを生成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence로 타임스탬프 챕터 생성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerando capítulos com marcações de tempo com Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 生成带时间戳的章节…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 產生帶時間戳記的章節…"
           }
         }
       }
@@ -49046,6 +49641,70 @@
     "Keep both original and translated lines together in SRT subtitles." : {
 
     },
+    "Key Takeaways" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wichtige Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key Takeaways"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puntos clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points clés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punti chiave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主なポイント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핵심 요약"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pontos principais"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核心要点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核心重點"
+          }
+        }
+      }
+    },
     "keyframes" : {
 
     },
@@ -49435,6 +50094,9 @@
           }
         }
       }
+    },
+    "lighting" : {
+
     },
     "limit" : {
 
@@ -53517,6 +54179,9 @@
           }
         }
       }
+    },
+    "Midnight Editorial" : {
+
     },
     "milestones" : {
 
@@ -57944,6 +58609,9 @@
     "Number of evenly spaced frames to capture (between 2 and 12)." : {
 
     },
+    "Ocean Mist" : {
+
+    },
     "ocr" : {
 
     },
@@ -61991,6 +62659,70 @@
         }
       }
     },
+    "Place subject onto a studio-lit gradient backdrop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motiv auf einen Studio-Verlaufshintergrund setzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place subject onto a studio-lit gradient backdrop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colocar el sujeto sobre un fondo degradado con luz de estudio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placer le sujet sur un fond dégradé façon studio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posiziona il soggetto su uno sfondo sfumato da studio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被写体をスタジオ照明のグラデーション背景に合成して"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피사체를 스튜디오 조명 그라데이션 배경에 합성해줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colocar o assunto sobre um fundo degradê com luz de estúdio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将主体合成到影棚灯光渐变背景上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將主體合成到攝影棚燈光漸層背景上"
+          }
+        }
+      }
+    },
     "Planning" : {
       "localizations" : {
         "de" : {
@@ -62713,6 +63445,12 @@
           }
         }
       }
+    },
+    "portrait" : {
+
+    },
+    "Portrait or product photos to composite onto a studio-lit backdrop." : {
+
     },
     "Portuguese" : {
       "localizations" : {
@@ -65194,6 +65932,9 @@
 
     },
     "receipt" : {
+
+    },
+    "Receipt photos, invoices, forms, screenshots, or PDFs to parse into JSON." : {
 
     },
     "Receipts or Invoices" : {
@@ -76879,6 +77620,9 @@
         }
       }
     },
+    "Separates foreground subjects using Apple Vision Instance Mask and composites them onto a radial studio-lit gradient backdrop with soft depth shadow." : {
+
+    },
     "Separating foreground subjects with Vision…" : {
 
     },
@@ -83414,6 +84158,73 @@
     "Strips GPS location coordinates, camera EXIF data, and identifying metadata from one or more photos while preserving image orientation and visual quality." : {
 
     },
+    "structured data" : {
+
+    },
+    "Structured Data (JSON)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strukturierte Daten (JSON)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structured Data (JSON)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos estructurados (JSON)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données structurées (JSON)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati strutturati (JSON)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "構造化データ (JSON)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구조화 데이터 (JSON)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados estruturados (JSON)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结构化数据 (JSON)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結構化資料 (JSON)"
+          }
+        }
+      }
+    },
     "Structured Document → Markdown" : {
       "localizations" : {
         "de" : {
@@ -83536,6 +84347,9 @@
     "Studio AI" : {
 
     },
+    "Studio Backdrop Style" : {
+
+    },
     "Studio File" : {
 
     },
@@ -83543,6 +84357,73 @@
 
     },
     "Studio is ready, but no files are attached yet. Drop or add files to run your request." : {
+
+    },
+    "Studio Lighting Backdrop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio-Beleuchtungshintergrund"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studio Lighting Backdrop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondo con luz de estudio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fond d'éclairage studio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sfondo con luce da studio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタジオ照明背景"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스튜디오 조명 배경"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fundo com luz de estúdio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影棚灯光背景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攝影棚燈光背景"
+          }
+        }
+      }
+    },
+    "Studio Neutral Gray" : {
 
     },
     "Studio Recipe" : {
@@ -87444,6 +88325,9 @@
     "Timestamp (Seconds)" : {
 
     },
+    "timestamps" : {
+
+    },
     "Title of the certificate (e.g. Certificate of Completion, Appreciation Award)." : {
 
     },
@@ -87704,6 +88588,9 @@
       }
     },
     "total" : {
+
+    },
+    "Total" : {
 
     },
     "transcribe" : {
@@ -88788,6 +89675,9 @@
     "Transcribes spoken audio from any audio or video file into text completely on-device using the on-device SpeechAnalyzer and SpeechTranscriber framework." : {
 
     },
+    "Transcribes spoken audio or video and uses on-device Apple Intelligence to create YouTube/podcast-ready timestamped chapters and key takeaways." : {
+
+    },
     "Transcribing speech on-device…" : {
       "localizations" : {
         "de" : {
@@ -89291,7 +90181,72 @@
         }
       }
     },
+    "Translate these subtitles naturally into %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Untertitel natürlich ins %@ übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translate these subtitles naturally into %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducir estos subtítulos de forma natural al %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduire naturellement ces sous-titres en %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduci naturalmente questi sottotitoli in %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この字幕を自然な%@に翻訳して"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 자막을 자연스러운 %@(으)로 번역해줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduzir estas legendas naturalmente para %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此字幕自然地翻译成%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此字幕自然地翻譯成%@"
+          }
+        }
+      }
+    },
     "Translate these subtitles naturally into English" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -89356,6 +90311,7 @@
       }
     },
     "Translate these subtitles naturally into Korean" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -89479,6 +90435,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將此內容自然翻譯成%@"
+          }
+        }
+      }
+    },
+    "Translate this document naturally into %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Dokument natürlich ins %@ übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translate this document naturally into %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducir este documento de forma natural al %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduire naturellement ce document en %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduci naturalmente questo documento in %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このドキュメントを自然な%@に翻訳して"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 문서를 자연스러운 %@(으)로 번역해줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduzir este documento naturalmente para %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此文档自然地翻译成%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此文件自然地翻譯成%@"
           }
         }
       }
@@ -89670,6 +90690,7 @@
       }
     },
     "Translate this PDF into Korean and summarize key points" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -89729,6 +90750,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將此 PDF 翻譯成韓文並摘要重點"
+          }
+        }
+      }
+    },
+    "Translate this PDF naturally into %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses PDF natürlich ins %@ übersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translate this PDF naturally into %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducir este PDF de forma natural al %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduire naturellement ce PDF en %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduci naturalmente questo PDF in %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このPDFを自然な%@に翻訳して"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 PDF를 자연스러운 %@(으)로 번역해줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduzir este PDF naturalmente para %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此 PDF 自然地翻译成%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此 PDF 自然地翻譯成%@"
           }
         }
       }
@@ -93484,6 +94569,9 @@
     "Uses Apple Intelligence's specialized Content Tagging Foundation Model to classify files and extract semantic topics and search keywords on-device." : {
 
     },
+    "Uses Apple Vision 26 Document Recognition and on-device Apple Intelligence to extract receipts, invoices, forms, or tickets into clean structured JSON." : {
+
+    },
     "Uses Apple Vision Document Recognition to reconstruct headings, tables, lists, and paragraphs from photos or scanned PDFs into a clean Markdown file." : {
 
     },
@@ -94461,6 +95549,9 @@
       }
     },
     "Video Timestamp (Seconds)" : {
+
+    },
+    "Video, audio recording, or SRT/VTT file to organize into timestamped chapters." : {
 
     },
     "VideoLAN dav1d" : {
@@ -95698,6 +96789,9 @@
         }
       }
     },
+    "Warm Sunset Glow" : {
+
+    },
     "Warm Tone" : {
       "localizations" : {
         "de" : {
@@ -96728,6 +97822,9 @@
     "구도" : {
 
     },
+    "구조화" : {
+
+    },
     "그림생성" : {
 
     },
@@ -96744,6 +97841,9 @@
 
     },
     "누끼" : {
+
+    },
+    "데이터 추출" : {
 
     },
     "라우드니스" : {
@@ -96860,6 +97960,9 @@
     "스탬프" : {
 
     },
+    "스튜디오 배경" : {
+
+    },
     "스펙트럼" : {
 
     },
@@ -96893,7 +97996,13 @@
     "영상 챕터" : {
 
     },
+    "영수증" : {
+
+    },
     "오디오 분석" : {
+
+    },
+    "요약" : {
 
     },
     "움짤" : {
@@ -96983,6 +98092,9 @@
     "정리" : {
 
     },
+    "조명 배경" : {
+
+    },
     "주제분류" : {
 
     },
@@ -96990,6 +98102,9 @@
 
     },
     "중복 사진" : {
+
+    },
+    "챕터" : {
 
     },
     "촬영일 이름" : {
@@ -97005,6 +98120,9 @@
 
     },
     "키워드 표시" : {
+
+    },
+    "타임스탬프" : {
 
     },
     "태그" : {
@@ -97041,6 +98159,9 @@
 
     },
     "프로보정" : {
+
+    },
+    "프로필" : {
 
     },
     "피사체" : {
