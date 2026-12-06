@@ -409,11 +409,37 @@ final class StudioWorkspaceModel {
         Self.invalidateAffinityCaches()
     }
 
-    /// Verifies that an AI-generated suggestion is genuinely written in the app's active language
-    /// so off-language English fallbacks from small on-device models never leak into localized UIs.
-    private static func matchesActiveAppLanguage(_ text: String) -> Bool {
+    /// Detects the user's live typing language via fast script detection + Apple `NLLanguageRecognizer`
+    /// so bilingual/multilingual users (e.g. typing Korean on an English macOS or English on a Korean macOS)
+    /// receive organic live completions in the exact language they are typing.
+    private static func resolvedTypingNLLanguage(for query: String?) -> NLLanguage {
         let appLang = activeAppNLLanguage
-        switch appLang {
+        guard let raw = query?.trimmingCharacters(in: .whitespacesAndNewlines), raw.count >= 2 else {
+            return appLang
+        }
+        if raw.unicodeScalars.contains(where: { (0xAC00...0xD7A3).contains($0.value) || (0x3131...0x318E).contains($0.value) }) {
+            return .korean
+        }
+        if raw.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) }) {
+            return .japanese
+        }
+        if raw.unicodeScalars.contains(where: { (0x4E00...0x9FFF).contains($0.value) }) {
+            return appLang == .traditionalChinese ? .traditionalChinese : .simplifiedChinese
+        }
+        let words = raw.split(whereSeparator: \.isWhitespace)
+        guard words.count >= 2 || raw.count >= 8 else { return appLang }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(String(raw.prefix(200)))
+        if let (lang, conf) = recognizer.languageHypotheses(withMaximum: 1).first, conf >= 0.78 {
+            return lang
+        }
+        return appLang
+    }
+
+    /// Verifies that an AI-generated suggestion is genuinely written in the expected target language
+    /// (either the app's UI locale or the user's live typing language) so off-language leaks are filtered out.
+    private static func matchesLanguage(_ text: String, expected: NLLanguage) -> Bool {
+        switch expected {
         case .korean:
             return text.unicodeScalars.contains { $0.value >= 0xAC00 && $0.value <= 0xD7A3 }
         case .japanese:
@@ -431,16 +457,17 @@ final class StudioWorkspaceModel {
         }
     }
 
-    /// Filters on-device Apple Intelligence suggestions so they match the active app language,
-    /// never contradict probed file signals (e.g., silent video), and never echo raw filenames.
-    private func sanitizeAISuggestions(_ raw: [String]) -> [String] {
+    /// Filters on-device Apple Intelligence suggestions so they match the expected language
+    /// (app locale or live typing language), never contradict probed file signals, and never echo raw filenames.
+    private func sanitizeAISuggestions(_ raw: [String], expectedLanguage: NLLanguage? = nil) -> [String] {
+        let targetLang = expectedLanguage ?? Self.activeAppNLLanguage
         let hasSilentVideo = hasVideos && !hasAudio && !attachedFileSignals.videoHasAudioTrack
         let fileExtPattern = try? NSRegularExpression(pattern: #"\.(heic|jpeg|jpg|png|mov|mp4|mkv|m4a|mp3|wav|pdf|csv|json|srt|zip)\b"#, options: .caseInsensitive)
         var seen = Set<String>()
         return raw.compactMap { line -> String? in
             let clean = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard clean.count >= 4, clean.count <= 96 else { return nil }
-            guard Self.matchesActiveAppLanguage(clean) else { return nil }
+            guard Self.matchesLanguage(clean, expected: targetLang) else { return nil }
             let lower = clean.lowercased()
             if lower.hasPrefix("this video ") || lower.hasPrefix("this photo ") || lower.hasPrefix("this pdf ") || lower.hasPrefix("these photos ") {
                 return nil
@@ -558,6 +585,7 @@ final class StudioWorkspaceModel {
         let debounceMs = endsAtWordBoundary ? 210 : 330
 
         let flowHint = Self.inferTypingFlowHint(for: query)
+        let expectedTypingLang = Self.resolvedTypingNLLanguage(for: query)
 
         liveSuggestionTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(debounceMs))
@@ -580,7 +608,7 @@ final class StudioWorkspaceModel {
                 onPartial: { [weak self] partialRaw in
                     Task { @MainActor [weak self] in
                         guard let self, self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
-                        let filteredPartial = self.sanitizeAISuggestions(partialRaw)
+                        let filteredPartial = self.sanitizeAISuggestions(partialRaw, expectedLanguage: expectedTypingLang)
                         guard !filteredPartial.isEmpty else { return }
                         self.liveTypingQueryKey = normalizedKey
                         self.aiLiveTypingSuggestions = filteredPartial.enumerated().map { idx, text in
@@ -593,7 +621,7 @@ final class StudioWorkspaceModel {
                     }
                 }
             )
-            let filtered = self.sanitizeAISuggestions(generated)
+            let filtered = self.sanitizeAISuggestions(generated, expectedLanguage: expectedTypingLang)
             guard !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey, !filtered.isEmpty else {
                 return
             }
@@ -1842,6 +1870,7 @@ final class StudioWorkspaceModel {
                     add("i1-nobg", String(localized: "Remove the background as a transparent PNG"), String(localized: "\"Remove image background with MyConverter\""), .intelligence, priority: 94)
                     add("i1-pro-enhance-std", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: signals.isLowLightOrFlatPhoto ? 99 : 92)
                     add("i1-depth-cover", String(localized: "Turn this photo into a depth-layered magazine cover poster"), String(localized: "\"Create depth-layered cover poster in Studio\""), .creative, priority: signals.hasFacesInImage ? 96 : 88)
+                    add("i1-spatial-3d", String(localized: "Turn this photo into an interactive 3D spatial depth card (.html)"), String(localized: "\"Create 3D spatial photo card in Studio\""), .creative, priority: signals.hasFacesInImage ? 98 : 92)
                     add("i1-product-packshot", String(localized: "Turn this into a studio product packshot with grounded shadow"), String(localized: "\"Create product studio packshot in Studio\""), .workflow, priority: signals.isSquareImage ? 95 : 90)
                     add("i1-bokeh", String(localized: "Blur only the background for portrait depth"), String(localized: "\"Blur photo background in Studio\""), .creative, priority: 87)
                     if signals.hasTextInImage {
@@ -2018,6 +2047,8 @@ final class StudioWorkspaceModel {
                 add("p1-images", String(localized: "Convert every page of this PDF to PNG images"), String(localized: "\"Convert PDF pages to PNG images\""), .conversion, priority: 82)
                 add("p1-lock", String(localized: "Password-protect this PDF or scrub metadata"), String(localized: "\"Lock PDF in Studio\""), .privacy, priority: 80)
                 add("p1-briefing-html", String(localized: "Turn this into an interactive executive briefing webpage (.html)"), String(localized: "\"Create interactive executive briefing in Studio\""), .creative, priority: signals.maxPDFPages >= 3 ? 96 : 91)
+                add("p1-knowledge-graph", String(localized: "Map key concepts into an interactive knowledge graph (.html)"), String(localized: "\"Create interactive knowledge graph in Studio\""), .intelligence, priority: signals.maxPDFPages >= 3 ? 95 : 89)
+                add("p1-audio-briefing", String(localized: "Turn this document into a playable AI audio briefing (.m4a)"), String(localized: "\"Create AI audio briefing in Studio\""), .workflow, priority: signals.isLongFormDocument ? 97 : 91)
                 add("p1-share-draft", String(localized: "Draft a ready-to-send email summary for sharing this file"), String(localized: "\"Draft share email from file in Studio\""), .intelligence, priority: 93)
                 add("p1-sentiment", String(localized: "Analyze overall tone and sentiment with Apple NaturalLanguage"), String(localized: "\"Analyze document sentiment in Studio\""), .intelligence, priority: 78)
                 add("p1-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .workflow, priority: 76)
@@ -2065,6 +2096,8 @@ final class StudioWorkspaceModel {
             let targetDocLang = Self.preferredTranslationTargetDisplayName(forDetectedDocLanguage: signals.detectedDocumentLanguage)
             add("txt-pdf", String(localized: "Summarize key points and save as a PDF report"), String(localized: "\"Summarize this file in Studio\""), .intelligence, priority: 95)
             add("txt-share-draft", String(localized: "Draft a ready-to-send email summary for sharing this file"), String(localized: "\"Draft share email from file in Studio\""), .intelligence, priority: 92)
+            add("txt-knowledge-graph", String(localized: "Map key concepts into an interactive knowledge graph (.html)"), String(localized: "\"Create interactive knowledge graph in Studio\""), .creative, priority: signals.isLongFormDocument ? 95 : 88)
+            add("txt-audio-briefing", String(localized: "Turn this document into a playable AI audio briefing (.m4a)"), String(localized: "\"Create AI audio briefing in Studio\""), .workflow, priority: signals.isLongFormDocument ? 96 : 90)
             add("txt-audit", String(localized: "Audit this document for key risks, deadlines, and action items"), String(localized: "\"Audit document risks with Studio\""), .intelligence, priority: signals.detectedFilenameIntent == "contract" ? 99 : 87)
             add("txt-tags", String(localized: "Extract semantic topics and search tags with Apple Intelligence"), String(localized: "\"Extract topics and tags in Studio\""), .intelligence, priority: 90)
             add("txt-metrics", String(localized: "Analyze word count, reading time, entities, and keywords"), String(localized: "\"Analyze document metrics in Studio\""), .intelligence, priority: 89)
@@ -3652,7 +3685,28 @@ final class StudioWorkspaceModel {
         "配色": ["brand", "color", "palette", "style", "wcag"],
         "shownotes": ["shownotes", "podcast", "chapters", "transcript", "quotes"],
         "journal": ["travel", "journal", "map", "gps", "photo", "html"],
-        "wcag": ["brand", "color", "palette", "style", "wcag", "token"]
+        "wcag": ["brand", "color", "palette", "style", "wcag", "token"],
+        "공간": ["spatial", "3d", "parallax", "depth", "card"],
+        "입체": ["spatial", "3d", "parallax", "depth", "card"],
+        "시차": ["spatial", "3d", "parallax", "depth", "card"],
+        "spatial": ["spatial", "3d", "parallax", "depth", "card"],
+        "parallax": ["spatial", "3d", "parallax", "depth", "card"],
+        "지식": ["knowledge", "graph", "concept", "map", "mindmap"],
+        "개념도": ["knowledge", "graph", "concept", "map", "mindmap"],
+        "graph": ["knowledge", "graph", "concept", "map", "mindmap"],
+        "오디오브리핑": ["audio", "briefing", "spoken", "podcast", "listen"],
+        "음성브리핑": ["audio", "briefing", "spoken", "podcast", "listen"],
+        "듣기": ["audio", "briefing", "spoken", "voiceover", "podcast"],
+        "listen": ["audio", "briefing", "spoken", "voiceover", "podcast"],
+        "空間": ["spatial", "3d", "parallax", "depth", "card"],
+        "視差": ["spatial", "3d", "parallax", "depth", "card"],
+        "视差": ["spatial", "3d", "parallax", "depth", "card"],
+        "ナレッジ": ["knowledge", "graph", "concept", "map"],
+        "知识图谱": ["knowledge", "graph", "concept", "map"],
+        "知識圖譜": ["knowledge", "graph", "concept", "map"],
+        "ブリーフィング": ["audio", "briefing", "spoken", "podcast"],
+        "简报": ["audio", "briefing", "spoken", "podcast"],
+        "簡報": ["audio", "briefing", "spoken", "podcast"]
     ]
 
     private struct IndexedSearchableSuggestion {
@@ -4298,6 +4352,30 @@ final class StudioWorkspaceModel {
     }
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
+        StudioSearchableSuggestion(
+            id: "cat-spatial-parallax-3d",
+            prompt: String(localized: "Turn this photo into an interactive 3D spatial depth card (.html)"),
+            siriHint: String(localized: "\"Create 3D spatial photo card in Studio\""),
+            keywords: ["spatial", "3d", "parallax", "depth", "card", "tilt", "vision", "html", "공간", "입체", "시차", "3d카드", "공간카드", "공간사진", "3d空間", "視差", "视差", "räumlich", "espacial", "spaziale"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-knowledge-graph-html",
+            prompt: String(localized: "Map key concepts into an interactive knowledge graph (.html)"),
+            siriHint: String(localized: "\"Create interactive knowledge graph in Studio\""),
+            keywords: ["knowledge", "graph", "concept", "map", "entities", "relations", "mindmap", "html", "지식", "지식그래프", "개념도", "개념맵", "관계도", "ナレッジグラフ", "知识图谱", "知識圖譜", "wissensgraph", "grafo", "graphe"],
+            requirement: .anyFile,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-audio-briefing-m4a",
+            prompt: String(localized: "Turn this document into a playable AI audio briefing (.m4a)"),
+            siriHint: String(localized: "\"Create AI audio briefing in Studio\""),
+            keywords: ["audio", "briefing", "spoken", "podcast", "listen", "voice", "narrate", "m4a", "오디오브리핑", "음성브리핑", "문서듣기", "브리핑", "音声ブリーフィング", "音频简报", "音訊簡報", "audiobriefing", "resumen en audio", "briefing audio"],
+            requirement: .anyFile,
+            category: .workflow
+        ),
         StudioSearchableSuggestion(
             id: "cat-travel-journal-html",
             prompt: String(localized: "Build an interactive travel photo map & journal webpage (.html)"),
@@ -8510,6 +8588,39 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .generateSpatialParallaxCardHTML:
+            let res = try await StudioModernAppleEngines.generateSpatialParallaxCardHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Created interactive 3D spatial depth card '\(res.title)'."),
+                actionLabel: String(localized: "3D Spatial Photo Card"),
+                systemImage: "cube.transparent.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateInteractiveKnowledgeGraphHTML:
+            let res = try await StudioModernAppleEngines.generateInteractiveKnowledgeGraphHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Mapped '\(res.title)' with \(res.nodeCount) concepts and \(res.edgeCount) links."),
+                actionLabel: String(localized: "Interactive Knowledge Graph"),
+                systemImage: "point.3.connected.trianglepath.dotted",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateSpokenAudioBriefing:
+            let res = try await StudioModernAppleEngines.generateSpokenAudioBriefing(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Created playable AI audio briefing '\(res.title)'."),
+                actionLabel: String(localized: "AI Audio Briefing"),
+                systemImage: "headphones.circle.fill",
+                textOutput: res.scriptMarkdown,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -10626,6 +10737,9 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateInteractiveVideoStoryboardHTML
     case generateUIDesignAuditHTML
     case extractSoundEventHighlightClip(targetSoundHint: String?)
+    case generateSpatialParallaxCardHTML
+    case generateInteractiveKnowledgeGraphHTML
+    case generateSpokenAudioBriefing
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -10875,6 +10989,9 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateInteractiveVideoStoryboardHTML: String(localized: "Detecting video scenes with Vision & building interactive storyboard…")
         case .generateUIDesignAuditHTML: String(localized: "Auditing UI hierarchy & WCAG contrast tokens with Vision…")
         case .extractSoundEventHighlightClip: String(localized: "Analyzing sound events with SoundAnalysis & extracting highlight clip…")
+        case .generateSpatialParallaxCardHTML: String(localized: "Separating foreground subject & crafting 3D spatial parallax card…")
+        case .generateInteractiveKnowledgeGraphHTML: String(localized: "Mapping entities & relationships into an interactive knowledge graph…")
+        case .generateSpokenAudioBriefing: String(localized: "Writing briefing script & synthesizing spoken audio (.m4a)…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -11109,6 +11226,12 @@ nonisolated enum StudioResolvedAction: Sendable {
             "paintbrush.pointed.fill"
         case .extractSoundEventHighlightClip:
             "waveform.badge.magnifyingglass"
+        case .generateSpatialParallaxCardHTML:
+            "cube.transparent.fill"
+        case .generateInteractiveKnowledgeGraphHTML:
+            "point.3.connected.trianglepath.dotted"
+        case .generateSpokenAudioBriefing:
+            "headphones.circle.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -11584,6 +11707,21 @@ enum StudioNaturalLanguageRouter {
                 : (lower.contains("laughter") || lower.contains("웃음") ? "laughter"
                 : (lower.contains("music") || lower.contains("음악") ? "music" : nil))
             return .extractSoundEventHighlightClip(targetSoundHint: soundHint)
+        }
+
+        // Vision Foreground Mask + CoreImage + FoundationModels -> Interactive 3D Spatial Depth Parallax Card (.html)
+        if hasImages && (lower.contains("spatial depth") || lower.contains("spatial card") || lower.contains("3d spatial") || lower.contains("parallax") || lower.contains("3d 카드") || lower.contains("공간 카드") || lower.contains("입체 카드") || lower.contains("시차 카드") || lower.contains("3d空間") || lower.contains("视差") || lower.contains("視差")) {
+            return .generateSpatialParallaxCardHTML
+        }
+
+        // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)
+        if fileCount > 0 && (lower.contains("knowledge graph") || lower.contains("concept graph") || lower.contains("concept map") || lower.contains("지식 그래프") || lower.contains("개념 그래프") || lower.contains("개념도") || lower.contains("ナレッジグラフ") || lower.contains("知识图谱") || lower.contains("知識圖譜")) {
+            return .generateInteractiveKnowledgeGraphHTML
+        }
+
+        // Vision / Speech + FoundationModels + AVSpeechSynthesizer -> Playable AI Audio Briefing (.m4a)
+        if fileCount > 0 && (lower.contains("audio briefing") || lower.contains("spoken briefing") || lower.contains("podcast briefing") || lower.contains("오디오 브리핑") || lower.contains("음성 브리핑") || lower.contains("브리핑 오디오") || lower.contains("문서 듣기") || lower.contains("音声ブリーフィング") || lower.contains("音频简报") || lower.contains("音訊簡報")) {
+            return .generateSpokenAudioBriefing
         }
 
         // Image Playground Style Remix

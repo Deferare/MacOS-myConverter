@@ -343,6 +343,75 @@ fileprivate struct GenerableUIDesignAudit {
     @Guide(description: "3 to 5 specific, actionable design or accessibility polish recommendations.")
     var recommendations: [String]
 }
+
+@Generable(description: "Editorial caption and mood metadata for an interactive 3D spatial depth parallax photo card.")
+fileprivate struct GenerableSpatialParallaxCard {
+    @Guide(description: "Poetic or editorial 2 to 6 word title for the photo.")
+    var title: String
+
+    @Guide(description: "Concise 1-sentence visual story or caption.")
+    var caption: String
+
+    @Guide(description: "1 to 2 word mood or lighting tag (e.g., Golden Hour, Studio Crisp, Neon Night).")
+    var moodTag: String
+}
+
+@Generable(description: "Concept node in an interactive knowledge graph.")
+fileprivate struct GenerableKnowledgeNode {
+    @Guide(description: "Short concept label (1 to 4 words).")
+    var label: String
+
+    @Guide(description: "Category or cluster name (e.g., Core, Method, Metric, Entity, Action).")
+    var cluster: String
+
+    @Guide(description: "Concise 1-sentence explanation of this concept.")
+    var summary: String
+}
+
+@Generable(description: "Directed relationship edge between two concept nodes.")
+fileprivate struct GenerableKnowledgeEdge {
+    @Guide(description: "Exact label of the source node.")
+    var source: String
+
+    @Guide(description: "Exact label of the target node.")
+    var target: String
+
+    @Guide(description: "Short 1 to 3 word relation verb (e.g., enables, depends on, drives).")
+    var relation: String
+}
+
+@Generable(description: "Interactive concept knowledge graph extracted from a document or transcript.")
+fileprivate struct GenerableKnowledgeGraph {
+    @Guide(description: "Concise graph title (3 to 7 words).")
+    var title: String
+
+    @Guide(description: "1 to 2 sentence synthesis of the document's core theme.")
+    var overview: String
+
+    @Guide(description: "6 to 10 high-signal concept nodes.")
+    var nodes: [GenerableKnowledgeNode]
+
+    @Guide(description: "6 to 12 meaningful directed edges connecting the nodes.")
+    var edges: [GenerableKnowledgeEdge]
+}
+
+@Generable(description: "Natural spoken-word executive audio briefing script ready for on-device speech synthesis.")
+fileprivate struct GenerableSpokenBriefing {
+    @Guide(description: "Crisp briefing title (3 to 8 words).")
+    var title: String
+
+    @Guide(description: "Warm, natural 1 to 2 sentence spoken opening without markdown symbols.")
+    var intro: String
+
+    @Guide(description: "3 to 5 concise, natural spoken paragraphs covering the key points without bullet symbols or markdown.")
+    var spokenSections: [String]
+
+    @Guide(description: "1 sentence crisp spoken closing takeaway.")
+    var closing: String
+
+    @Guide(description: "3 to 5 scannable written bullet takeaways for the companion notes.")
+    var keyTakeaways: [String]
+}
 #endif
 
 nonisolated enum StudioModernAppleEngines {
@@ -5431,6 +5500,625 @@ nonisolated enum StudioModernAppleEngines {
             topLabel,
             startSec
         )
+    }
+
+    // MARK: - 174. Vision Foreground Mask + CoreImage Depth Blur + FoundationModels -> Interactive 3D Spatial Parallax Card (.html)
+
+    /// Separates the foreground subject on-device via `VNGenerateForegroundInstanceMaskRequest`,
+    /// renders a silky CoreImage depth-blurred background layer, extracts the photo's dominant palette,
+    /// and builds a self-contained interactive 3D Spatial Depth Parallax Liquid Glass webpage (.html).
+    static func generateSpatialParallaxCardHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, hasSeparatedSubject: Bool) {
+        guard let first = files.first else { throw StudioModernAppleEngineError.emptyDocument }
+        let mat = try materialize(first, fallbackExtension: "jpg")
+        defer { if mat.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: mat.url) } }
+        let stem = safeStem(from: first.filename, fallback: "SpatialCard")
+        onSubProgress?(0.12)
+
+        let ciContext = CIContext()
+        let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: mat.url) {
+            loadOrientedCGImage(from: mat.url, context: ciContext)
+        }
+        guard let sourceCG = loadedCG else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+
+        let maxSide: CGFloat = 1120
+        let scaleRatio = min(1.0, maxSide / max(CGFloat(sourceCG.width), CGFloat(sourceCG.height)))
+        let baseCI = CIImage(cgImage: sourceCG).transformed(by: CGAffineTransform(scaleX: scaleRatio, y: scaleRatio))
+        let scaledExtent = baseCI.extent.integral
+        guard let scaledCG = ciContext.createCGImage(baseCI, from: scaledExtent) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        onSubProgress?(0.26)
+
+        var foregroundPNGData: Data? = nil
+        let maskReq = VNGenerateForegroundInstanceMaskRequest()
+        let maskHandler = VNImageRequestHandler(cgImage: scaledCG, options: [:])
+        if (try? maskHandler.perform([maskReq])) != nil,
+           let obs = maskReq.results?.first,
+           !obs.allInstances.isEmpty,
+           let maskedBuffer = try? obs.generateMaskedImage(
+               ofInstances: obs.allInstances,
+               from: maskHandler,
+               croppedToInstancesExtent: false
+           ) {
+            let fgCI = CIImage(cvPixelBuffer: maskedBuffer)
+            if let fgCG = ciContext.createCGImage(fgCI, from: fgCI.extent) {
+                let mutable = NSMutableData()
+                if let dest = CGImageDestinationCreateWithData(mutable, UTType.png.identifier as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, fgCG, nil)
+                    if CGImageDestinationFinalize(dest) {
+                        foregroundPNGData = mutable as Data
+                    }
+                }
+            }
+        }
+        onSubProgress?(0.48)
+
+        let hasSubject = foregroundPNGData != nil
+        let bgProcessedCI: CIImage = {
+            guard hasSubject, let blur = CIFilter(name: "CIGaussianBlur") else { return baseCI }
+            blur.setValue(baseCI.clampedToExtent(), forKey: kCIInputImageKey)
+            blur.setValue(10.0, forKey: kCIInputRadiusKey)
+            return (blur.outputImage ?? baseCI).cropped(to: scaledExtent)
+        }()
+        guard let bgCG = ciContext.createCGImage(bgProcessedCI, from: scaledExtent) else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        let bgMutable = NSMutableData()
+        guard let bgDest = CGImageDestinationCreateWithData(bgMutable, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw StudioAdvancedEngineError.exportFailed
+        }
+        CGImageDestinationAddImage(bgDest, bgCG, [kCGImageDestinationLossyCompressionQuality: 0.84] as CFDictionary)
+        guard CGImageDestinationFinalize(bgDest) else { throw StudioAdvancedEngineError.exportFailed }
+        let bgBase64 = (bgMutable as Data).base64EncodedString()
+        let fgBase64 = foregroundPNGData?.base64EncodedString()
+        onSubProgress?(0.64)
+
+        let hexPair = extractDominantHexPair(from: scaledCG)
+        let primaryHex = hexPair.primary
+        let secondaryHex = hexPair.secondary
+        let sceneLabels: [String] = ((try? await ClassifyImageRequest().perform(on: scaledCG)) ?? [])
+            .filter { $0.confidence >= 0.28 }
+            .prefix(4)
+            .map { $0.identifier.replacingOccurrences(of: "_", with: " ") }
+
+        var cardTitle = stem.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
+        var cardCaption = String(localized: "Move pointer or drag to explore layered 3D depth.")
+        var moodTag = hasSubject ? String(localized: "Spatial Depth") : String(localized: "3D Tilt")
+
+        #if canImport(FoundationModels)
+        if SystemLanguageModel.default.availability == .available {
+            let langName = Locale(identifier: "en").localizedString(forIdentifier: Bundle.main.preferredLocalizations.first ?? "en") ?? "English"
+            let prompt = """
+            Create an editorial title, a 1-sentence caption, and a 1-2 word mood tag for a 3D spatial depth photo card.
+            Photo filename: \(first.filename)
+            Detected Vision scene tags: \(sceneLabels.isEmpty ? "general photo" : sceneLabels.joined(separator: ", "))
+            Aspect ratio: \(scaledCG.width)x\(scaledCG.height)
+            Respond strictly in \(langName).
+            """
+            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableSpatialParallaxCard.self) {
+                let g = resp.content
+                if !g.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { cardTitle = g.title }
+                if !g.caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { cardCaption = g.caption }
+                if !g.moodTag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { moodTag = g.moodTag }
+            }
+        }
+        #endif
+        onSubProgress?(0.86)
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+        let aspectW = max(1, scaledCG.width)
+        let aspectH = max(1, scaledCG.height)
+        let fgLayerHTML: String = if let fgBase64 {
+            "<img class=\"layer fg\" src=\"data:image/png;base64,\(fgBase64)\" alt=\"Subject\" draggable=\"false\" />"
+        } else {
+            ""
+        }
+
+        let html = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <meta name="theme-color" content="\(primaryHex)" />
+        <title>\(esc(cardTitle))</title>
+        <style>
+        :root { --accent: \(primaryHex); --secondary: \(secondaryHex); color-scheme: dark light; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+          min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          padding: 20px; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+          background: radial-gradient(circle at 20% 15%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 55%),
+                      radial-gradient(circle at 85% 85%, color-mix(in srgb, var(--secondary) 24%, transparent), transparent 55%),
+                      #0b0d12;
+          color: #f5f7fa; overflow-x: hidden;
+        }
+        .stage { perspective: 1100px; width: min(100%, 540px); }
+        .card {
+          position: relative; width: 100%; aspect-ratio: \(aspectW) / \(aspectH); max-height: 70vh;
+          border-radius: 26px; overflow: hidden; transform-style: preserve-3d;
+          transition: transform 0.14s cubic-bezier(.22,1,.36,1), box-shadow 0.2s ease;
+          box-shadow: 0 24px 60px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.35);
+          border: 1px solid rgba(255,255,255,.18); cursor: grab; touch-action: none;
+        }
+        .card:active { cursor: grabbing; }
+        .layer { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; pointer-events: none; will-change: transform; }
+        .bg { transform: translate3d(0,0,0) scale(1.04); filter: saturate(1.06); }
+        .fg { transform: translate3d(0,0,46px) scale(1.02); filter: drop-shadow(0 18px 28px rgba(0,0,0,.42)); }
+        .sheen {
+          position: absolute; inset: 0; pointer-events: none;
+          background: radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(255,255,255,.28), transparent 56%);
+          mix-blend-mode: soft-light; transition: opacity .25s ease;
+        }
+        .glass-hud {
+          position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 14px 16px;
+          border-radius: 18px; background: rgba(15,18,24,.46); backdrop-filter: blur(18px) saturate(160%);
+          -webkit-backdrop-filter: blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,.22);
+          transform: translate3d(0,0,64px);
+        }
+        .pill {
+          display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+          padding: 3px 9px; border-radius: 999px; margin-bottom: 6px;
+          background: color-mix(in srgb, var(--accent) 40%, rgba(255,255,255,.14)); color: #fff;
+        }
+        h1 { font-size: clamp(16px, 2.8vw, 22px); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 3px; }
+        p { font-size: 12.5px; opacity: .82; line-height: 1.4; }
+        .controls {
+          margin-top: 14px; display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+          border-radius: 999px; background: rgba(255,255,255,.08); backdrop-filter: blur(14px);
+          border: 1px solid rgba(255,255,255,.14); font-size: 11px; color: rgba(255,255,255,.82);
+        }
+        input[type=range] { accent-color: var(--accent); width: 110px; }
+        </style>
+        </head>
+        <body>
+        <div class="stage">
+          <div class="card" id="card">
+            <img class="layer bg" id="bg" src="data:image/jpeg;base64,\(bgBase64)" alt="Background" draggable="false" />
+            \(fgLayerHTML)
+            <div class="sheen" id="sheen"></div>
+            <div class="glass-hud">
+              <span class="pill">\(esc(moodTag))</span>
+              <h1>\(esc(cardTitle))</h1>
+              <p>\(esc(cardCaption))</p>
+            </div>
+          </div>
+        </div>
+        <div class="controls">
+          <span>Depth</span>
+          <input id="depth" type="range" min="0.4" max="2.0" step="0.1" value="1.1" />
+        </div>
+        <script>
+        const card = document.getElementById('card');
+        const bg = document.getElementById('bg');
+        const fg = document.querySelector('.fg');
+        const depthInput = document.getElementById('depth');
+        let depth = 1.1;
+        depthInput.addEventListener('input', e => depth = parseFloat(e.target.value));
+        function applyTilt(nx, ny) {
+          const rx = (0.5 - ny) * 16 * depth;
+          const ry = (nx - 0.5) * 18 * depth;
+          card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+          card.style.setProperty('--mx', `${nx * 100}%`);
+          card.style.setProperty('--my', `${ny * 100}%`);
+          bg.style.transform = `translate3d(${(0.5 - nx) * 14 * depth}px, ${(0.5 - ny) * 14 * depth}px, 0) scale(1.06)`;
+          if (fg) fg.style.transform = `translate3d(${(nx - 0.5) * 26 * depth}px, ${(ny - 0.5) * 22 * depth}px, 48px) scale(1.03)`;
+        }
+        function resetTilt() {
+          card.style.transform = 'rotateX(0deg) rotateY(0deg)';
+          bg.style.transform = 'translate3d(0,0,0) scale(1.04)';
+          if (fg) fg.style.transform = 'translate3d(0,0,46px) scale(1.02)';
+        }
+        card.addEventListener('pointermove', e => {
+          const r = card.getBoundingClientRect();
+          applyTilt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+        });
+        card.addEventListener('pointerleave', resetTilt);
+        </script>
+        </body>
+        </html>
+        """
+
+        let dir = try studioOutputDirectory()
+        let destURL = dir.appending(path: "\(stem)_Spatial3D_\(UUID().uuidString.prefix(5)).html", directoryHint: .notDirectory)
+        try html.write(to: destURL, atomically: true, encoding: .utf8)
+        onSubProgress?(1.0)
+        return (makeOutputFile(url: destURL, filename: "\(stem)_Spatial3D.html"), cardTitle, hasSubject)
+    }
+
+    private static func extractDominantHexPair(from cgImage: CGImage) -> (primary: String, secondary: String) {
+        let side = 20
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let ctx = CGContext(
+            data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return ("#5E5CE6", "#32ADE6")
+        }
+        ctx.interpolationQuality = .low
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+        var buckets: [Int: (count: Int, rSum: Int, gSum: Int, bSum: Int)] = [:]
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            guard pixels[i + 3] >= 180 else { continue }
+            let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+            let key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5)
+            var e = buckets[key] ?? (0, 0, 0, 0)
+            e.count += 1; e.rSum += r; e.gSum += g; e.bSum += b
+            buckets[key] = e
+        }
+        var picked: [String] = []
+        for e in buckets.values.sorted(by: { $0.count > $1.count }) {
+            guard e.count > 0 else { continue }
+            let r = e.rSum / e.count, g = e.gSum / e.count, b = e.bSum / e.count
+            let chroma = max(r, max(g, b)) - min(r, min(g, b))
+            if chroma < 24 && !picked.isEmpty { continue }
+            picked.append(String(format: "#%02X%02X%02X", r, g, b))
+            if picked.count >= 2 { break }
+        }
+        return (picked.first ?? "#5E5CE6", picked.dropFirst().first ?? "#32ADE6")
+    }
+
+    // MARK: - 175. Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)
+
+    /// Extracts core entities and relationships from any PDF, text/Markdown, document image, or audio/video
+    /// using Vision, NaturalLanguage, and FoundationModels, and generates an interactive clickable SVG
+    /// Knowledge Graph & Concept Explorer webpage (.html).
+    static func generateInteractiveKnowledgeGraphHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, nodeCount: Int, edgeCount: Int) {
+        guard let first = files.first else { throw StudioModernAppleEngineError.emptyDocument }
+        let stem = safeStem(from: first.filename, fallback: "KnowledgeGraph")
+        onSubProgress?(0.14)
+
+        var corpusParts: [String] = []
+        for file in files.prefix(3) {
+            let ext = file.fileURL?.pathExtension.lowercased() ?? URL(filePath: file.filename).pathExtension.lowercased()
+            if ext == "pdf" {
+                if let txt = try? await StudioAdvancedEngines.extractPDFText(file), !txt.isEmpty {
+                    corpusParts.append(txt)
+                }
+            } else if ["png", "jpg", "jpeg", "webp", "heic", "tiff"].contains(ext) {
+                if let md = try? await convertDocumentToMarkdown([file]), !md.markdown.isEmpty {
+                    corpusParts.append(md.markdown)
+                }
+            } else if ["mp3", "m4a", "wav", "flac", "mp4", "mov"].contains(ext) {
+                let tr = TranscribeMediaIntent()
+                tr.inputFile = file
+                if let res = try? await tr.perform(), let txt = res.value, !txt.isEmpty {
+                    corpusParts.append(txt)
+                }
+            } else {
+                if let txt = try? StudioAdvancedEngines.readTextFile(file), !txt.isEmpty {
+                    corpusParts.append(txt)
+                }
+            }
+        }
+        let combined = corpusParts.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !combined.isEmpty else { throw StudioModernAppleEngineError.emptyDocument }
+        onSubProgress?(0.38)
+
+        let tagger = NLTagger(tagSchemes: [.nameTypeOrLexicalClass])
+        let nlSample = String(combined.prefix(6000))
+        tagger.string = nlSample
+        var entityCounts: [String: (count: Int, cluster: String)] = [:]
+        tagger.enumerateTags(in: nlSample.startIndex..<nlSample.endIndex, unit: .word, scheme: .nameTypeOrLexicalClass, options: [.omitPunctuation, .omitWhitespace, .joinNames]) { tag, range in
+            guard let tag else { return true }
+            let tok = String(nlSample[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard tok.count >= 2, tok.count <= 28 else { return true }
+            let cluster: String?
+            switch tag {
+            case .personalName: cluster = "People"
+            case .organizationName: cluster = "Org"
+            case .placeName: cluster = "Place"
+            case .noun where tok.count >= 4: cluster = "Concept"
+            default: cluster = nil
+            }
+            if let cluster {
+                var e = entityCounts[tok] ?? (0, cluster)
+                e.count += 1
+                entityCounts[tok] = e
+            }
+            return true
+        }
+
+        struct GraphNodeItem { let label: String; let cluster: String; let summary: String }
+        struct GraphEdgeItem { let source: String; let target: String; let relation: String }
+
+        var graphTitle = stem.replacingOccurrences(of: "_", with: " ")
+        var graphOverview = String(localized: "Interactive concept map linking key ideas from your file.")
+        var nodes: [GraphNodeItem] = []
+        var edges: [GraphEdgeItem] = []
+
+        #if canImport(FoundationModels)
+        if SystemLanguageModel.default.availability == .available {
+            let langName = Locale(identifier: "en").localizedString(forIdentifier: Bundle.main.preferredLocalizations.first ?? "en") ?? "English"
+            let prompt = """
+            Extract an interactive concept knowledge graph from this content.
+            Return 6 to 10 high-signal nodes (with short label, cluster category, and 1-sentence summary) and 6 to 12 directed edges connecting exact node labels.
+            Write all text strictly in \(langName).
+
+            Content:
+            \(String(combined.prefix(4500)))
+            """
+            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableKnowledgeGraph.self) {
+                let g = resp.content
+                if !g.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { graphTitle = g.title }
+                if !g.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { graphOverview = g.overview }
+                var seenLabels = Set<String>()
+                for n in g.nodes.prefix(10) {
+                    let lbl = n.label.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !lbl.isEmpty, seenLabels.insert(lbl.lowercased()).inserted else { continue }
+                    nodes.append(GraphNodeItem(label: lbl, cluster: n.cluster.isEmpty ? "Concept" : n.cluster, summary: n.summary))
+                }
+                for e in g.edges.prefix(14) {
+                    if nodes.contains(where: { $0.label.caseInsensitiveCompare(e.source) == .orderedSame }),
+                       nodes.contains(where: { $0.label.caseInsensitiveCompare(e.target) == .orderedSame }),
+                       e.source.caseInsensitiveCompare(e.target) != .orderedSame {
+                        edges.append(GraphEdgeItem(source: e.source, target: e.target, relation: e.relation))
+                    }
+                }
+            }
+        }
+        #endif
+        onSubProgress?(0.78)
+
+        if nodes.count < 3 {
+            let topEntities = entityCounts.sorted { $0.value.count > $1.value.count }.prefix(8)
+            nodes = topEntities.map { GraphNodeItem(label: $0.key, cluster: $0.value.cluster, summary: String(localized: "Mentioned \($0.value.count) times in \(first.filename).")) }
+            if nodes.isEmpty {
+                nodes = [GraphNodeItem(label: graphTitle, cluster: "Core", summary: graphOverview)]
+            }
+            for i in 1..<nodes.count {
+                edges.append(GraphEdgeItem(source: nodes[0].label, target: nodes[i].label, relation: "relates to"))
+            }
+        }
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+
+        let palette = ["#5E5CE6", "#32ADE6", "#FF6B4A", "#30D158", "#BF5AF2", "#FFD60A"]
+        var clusterList: [String] = []
+        for n in nodes where !clusterList.contains(n.cluster) { clusterList.append(n.cluster) }
+
+        let cx = 380.0, cy = 170.0
+        let positions: [(x: Double, y: Double)] = nodes.enumerated().map { idx, _ in
+            if idx == 0 { return (cx, cy) }
+            let angle = (Double(idx - 1) / Double(max(1, nodes.count - 1))) * Double.pi * 2.0 - Double.pi / 2.0
+            return (cx + cos(angle) * 248.0, cy + sin(angle) * 118.0)
+        }
+
+        var edgeSVGParts: [String] = []
+        for e in edges {
+            guard let sIdx = nodes.firstIndex(where: { $0.label.caseInsensitiveCompare(e.source) == .orderedSame }),
+                  let tIdx = nodes.firstIndex(where: { $0.label.caseInsensitiveCompare(e.target) == .orderedSame }) else { continue }
+            let p1 = positions[sIdx], p2 = positions[tIdx]
+            let isInitHL = (sIdx == 0 || tIdx == 0)
+            edgeSVGParts.append(
+                "<line class=\"edge\(isInitHL ? " hl" : "")\" data-src=\"\(sIdx)\" data-dst=\"\(tIdx)\" x1=\"\(Int(p1.x))\" y1=\"\(Int(p1.y))\" x2=\"\(Int(p2.x))\" y2=\"\(Int(p2.y))\" />"
+            )
+            if !e.relation.isEmpty {
+                let mx = Int((p1.x + p2.x) / 2.0), my = Int((p1.y + p2.y) / 2.0) - 5
+                edgeSVGParts.append(
+                    "<text class=\"edge-lbl\(isInitHL ? " show" : "")\" data-src=\"\(sIdx)\" data-dst=\"\(tIdx)\" x=\"\(mx)\" y=\"\(my)\" text-anchor=\"middle\">\(esc(e.relation))</text>"
+                )
+            }
+        }
+
+        var nodeSVGParts: [String] = []
+        for (idx, n) in nodes.enumerated() {
+            let p = positions[idx]
+            let colorIdx = clusterList.firstIndex(of: n.cluster) ?? 0
+            let fill = palette[colorIdx % palette.count]
+            let r = idx == 0 ? 25 : 19
+            nodeSVGParts.append(
+                "<g class=\"node\(idx == 0 ? " selected" : "")\" data-id=\"\(idx)\" data-cluster=\"\(esc(n.cluster))\" data-title=\"\(esc(n.label))\" data-summary=\"\(esc(n.summary))\"><circle cx=\"\(Int(p.x))\" cy=\"\(Int(p.y))\" r=\"\(r)\" fill=\"\(fill)\" /><text x=\"\(Int(p.x))\" y=\"\(Int(p.y) + 37)\">\(esc(n.label))</text></g>"
+            )
+        }
+
+        let filterButtonsHTML = (["ALL"] + clusterList).map { c in
+            "<button class=\"chip\(c == "ALL" ? " active" : "")\" data-filter=\"\(esc(c))\">\(esc(c))</button>"
+        }.joined()
+
+        let html = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <meta name="theme-color" content="#5E5CE6" />
+        <title>\(esc(graphTitle))</title>
+        <style>
+        :root { --accent: #5E5CE6; --secondary: #32ADE6; color-scheme: dark light; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+          background: radial-gradient(circle at 15% 15%, rgba(94,92,230,.22), transparent 50%),
+                      radial-gradient(circle at 85% 85%, rgba(50,173,230,.18), transparent 50%), #0d0f16;
+          color: #f4f6fb; min-height: 100vh; padding: 18px;
+        }
+        .wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+        .header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+        h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+        .overview { font-size: 12.5px; opacity: .78; margin-top: 3px; }
+        .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+        .chip {
+          border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #eef2ff;
+          border-radius: 999px; padding: 5px 11px; font-size: 11px; font-weight: 600; cursor: pointer;
+          transition: all .18s ease;
+        }
+        .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .canvas-box {
+          position: relative; border-radius: 22px; overflow: hidden;
+          background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.14);
+          backdrop-filter: blur(20px); height: 340px;
+        }
+        svg { width: 100%; height: 100%; display: block; }
+        .edge { stroke: rgba(255,255,255,.20); stroke-width: 1.5; transition: all .2s ease; }
+        .edge.hl { stroke: var(--secondary); stroke-width: 2.6; }
+        .edge-lbl { font-size: 9.5px; fill: rgba(255,255,255,.65); opacity: 0; transition: opacity .2s ease; pointer-events: none; }
+        .edge-lbl.show { opacity: 1; }
+        .node { cursor: pointer; transition: opacity .2s ease; }
+        .node.dim { opacity: 0.22; }
+        .node circle { stroke: rgba(255,255,255,.45); stroke-width: 1.5; transition: transform .2s ease, stroke-width .2s ease; transform-box: fill-box; transform-origin: center; }
+        .node.selected circle { stroke: #fff; stroke-width: 2.8; transform: scale(1.22); }
+        .node text { font-size: 11px; font-weight: 600; fill: #fff; text-anchor: middle; pointer-events: none; }
+        .inspector {
+          padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.06);
+          border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(18px);
+          display: flex; flex-direction: column; gap: 4px;
+        }
+        .ins-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--secondary); }
+        .ins-title { font-size: 15px; font-weight: 700; }
+        .ins-body { font-size: 12.5px; opacity: .84; line-height: 1.45; }
+        </style>
+        </head>
+        <body>
+        <div class="wrap">
+          <div class="header">
+            <div><h1>\(esc(graphTitle))</h1><p class="overview">\(esc(graphOverview))</p></div>
+            <div class="filters">\(filterButtonsHTML)</div>
+          </div>
+          <div class="canvas-box">
+            <svg viewBox="0 0 760 340">
+              \(edgeSVGParts.joined(separator: "\n"))
+              \(nodeSVGParts.joined(separator: "\n"))
+            </svg>
+          </div>
+          <div class="inspector">
+            <span class="ins-tag" id="insTag">\(esc(nodes.first?.cluster ?? "Core"))</span>
+            <div class="ins-title" id="insTitle">\(esc(nodes.first?.label ?? graphTitle))</div>
+            <div class="ins-body" id="insBody">\(esc(nodes.first?.summary ?? graphOverview))</div>
+          </div>
+        </div>
+        <script>
+        const nodeEls = document.querySelectorAll('.node');
+        const edgeEls = document.querySelectorAll('.edge');
+        const lblEls = document.querySelectorAll('.edge-lbl');
+        nodeEls.forEach(el => el.addEventListener('click', () => {
+          const id = el.dataset.id;
+          nodeEls.forEach(n => n.classList.toggle('selected', n.dataset.id === id));
+          edgeEls.forEach(e => e.classList.toggle('hl', e.dataset.src === id || e.dataset.dst === id));
+          lblEls.forEach(l => l.classList.toggle('show', l.dataset.src === id || l.dataset.dst === id));
+          document.getElementById('insTag').textContent = el.dataset.cluster;
+          document.getElementById('insTitle').textContent = el.dataset.title;
+          document.getElementById('insBody').textContent = el.dataset.summary;
+        }));
+        document.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
+          const f = btn.dataset.filter;
+          document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === btn));
+          nodeEls.forEach(n => n.classList.toggle('dim', f !== 'ALL' && n.dataset.cluster !== f));
+        }));
+        </script>
+        </body>
+        </html>
+        """
+
+        let dir = try studioOutputDirectory()
+        let destURL = dir.appending(path: "\(stem)_KnowledgeGraph_\(UUID().uuidString.prefix(5)).html", directoryHint: .notDirectory)
+        try html.write(to: destURL, atomically: true, encoding: .utf8)
+        onSubProgress?(1.0)
+        return (makeOutputFile(url: destURL, filename: "\(stem)_KnowledgeGraph.html"), graphTitle, nodes.count, edges.count)
+    }
+
+    // MARK: - 176. Vision / Speech + FoundationModels + AVSpeechSynthesizer -> Playable AI Audio Briefing (.m4a)
+
+    /// Reads any PDF, Markdown/text, document photo, or media transcript, writes a natural spoken-word
+    /// executive briefing script on-device with Apple Intelligence (`FoundationModels`), and synthesizes
+    /// a ready-to-listen `.m4a` audio briefing via `AVSpeechSynthesizer`.
+    static func generateSpokenAudioBriefing(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, scriptMarkdown: String) {
+        guard let first = files.first else { throw StudioModernAppleEngineError.emptyDocument }
+        let stem = safeStem(from: first.filename, fallback: "AudioBriefing")
+        onSubProgress?(0.12)
+
+        var parts: [String] = []
+        for file in files.prefix(3) {
+            let ext = file.fileURL?.pathExtension.lowercased() ?? URL(filePath: file.filename).pathExtension.lowercased()
+            if ext == "pdf" {
+                if let txt = try? await StudioAdvancedEngines.extractPDFText(file), !txt.isEmpty { parts.append(txt) }
+            } else if ["png", "jpg", "jpeg", "webp", "heic", "tiff"].contains(ext) {
+                if let md = try? await convertDocumentToMarkdown([file]), !md.markdown.isEmpty { parts.append(md.markdown) }
+            } else if ["mp3", "m4a", "wav", "flac", "mp4", "mov"].contains(ext) {
+                let tr = TranscribeMediaIntent()
+                tr.inputFile = file
+                if let res = try? await tr.perform(), let txt = res.value, !txt.isEmpty { parts.append(txt) }
+            } else {
+                if let txt = try? StudioAdvancedEngines.readTextFile(file), !txt.isEmpty { parts.append(txt) }
+            }
+        }
+        let sourceText = parts.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sourceText.isEmpty else { throw StudioModernAppleEngineError.emptyDocument }
+        onSubProgress?(0.36)
+
+        var title = "\(stem) Audio Briefing"
+        var spokenNarration = String(sourceText.prefix(1400))
+        var takeaways: [String] = []
+
+        #if canImport(FoundationModels)
+        if SystemLanguageModel.default.availability == .available {
+            let langName = Locale(identifier: "en").localizedString(forIdentifier: Bundle.main.preferredLocalizations.first ?? "en") ?? "English"
+            let prompt = """
+            Turn this document into a warm, crystal-clear 45-to-75-second spoken-word executive audio briefing.
+            Avoid bullet characters, asterisks, URLs, or markdown symbols in the spoken sections so speech synthesis sounds completely natural.
+            Write strictly in \(langName).
+
+            Source content:
+            \(String(sourceText.prefix(4500)))
+            """
+            if let resp = try? await LanguageModelSession().respond(to: prompt, generating: GenerableSpokenBriefing.self) {
+                let g = resp.content
+                if !g.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { title = g.title }
+                let spokenBlocks = ([g.intro] + g.spokenSections + [g.closing])
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+                if !spokenBlocks.isEmpty {
+                    spokenNarration = spokenBlocks.joined(separator: "\n\n")
+                }
+                takeaways = g.keyTakeaways.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            }
+        }
+        #endif
+        onSubProgress?(0.65)
+
+        let audioOutput = try await StudioAdvancedEngines.synthesizeSpeechAudio(text: spokenNarration)
+        onSubProgress?(0.95)
+
+        var mdLines: [String] = ["# \(title)"]
+        if !takeaways.isEmpty {
+            mdLines.append("## \(String(localized: "Key Takeaways"))")
+            for item in takeaways {
+                mdLines.append("- \(item)")
+            }
+        }
+        mdLines.append("## \(String(localized: "Briefing Script"))")
+        mdLines.append(spokenNarration)
+
+        let dir = try studioOutputDirectory()
+        let namedURL = dir.appending(path: "\(stem)_Briefing_\(UUID().uuidString.prefix(5)).m4a", directoryHint: .notDirectory)
+        if (try? FileManager.default.copyItem(at: audioOutput.url, to: namedURL)) != nil {
+            onSubProgress?(1.0)
+            return (makeOutputFile(url: namedURL, filename: "\(stem)_Briefing.m4a"), title, mdLines.joined(separator: "\n\n"))
+        }
+        onSubProgress?(1.0)
+        return (audioOutput, title, mdLines.joined(separator: "\n\n"))
     }
 
     // MARK: - Lightweight Local File Helpers

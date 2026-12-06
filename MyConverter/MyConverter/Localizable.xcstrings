@@ -439,11 +439,141 @@
     "\"Create 2-up handout PDF in Studio\"" : {
 
     },
+    "\"Create 3D spatial photo card in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„3D-Raumfoto-Karte in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create 3D spatial photo card in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear tarjeta espacial 3D en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer une carte photo spatiale 3D dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea scheda foto spaziale 3D in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioで3D空間写真カードを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 3D 공간 사진 카드 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Criar cartão de foto espacial 3D no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建 3D 空间照片卡片”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中製作 3D 空間照片卡片」"
+          }
+        }
+      }
+    },
     "\"Create 4-up handout PDF in Studio\"" : {
 
     },
     "\"Create a photo slideshow video in Studio\"" : {
 
+    },
+    "\"Create AI audio briefing in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„KI-Audiobriefing in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create AI audio briefing in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear resumen de audio con IA en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer un briefing audio IA dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea briefing audio IA in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「StudioでAI音声ブリーフィングを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 AI 오디오 브리핑 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Criar briefing de áudio com IA no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建 AI 音频简报”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中製作 AI 音訊簡報」"
+          }
+        }
+      }
     },
     "\"Create animated GIF from images in Studio\"" : {
 
@@ -675,6 +805,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在 Studio 中建立互動式簡報網頁」"
+          }
+        }
+      }
+    },
+    "\"Create interactive knowledge graph in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Interaktiven Wissensgraphen in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create interactive knowledge graph in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear grafo de conocimiento interactivo en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer un graphe de connaissances interactif dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea grafo della conoscenza interattivo in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioでインタラクティブなナレッジグラフを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 인터랙티브 지식 그래프 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Criar grafo de conhecimento interativo no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建交互式知识图谱”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立互動式知識圖譜」"
           }
         }
       }
@@ -3858,6 +4053,80 @@
         }
       }
     },
+    "3d photo" : {
+
+    },
+    "3D Spatial Photo Card" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Raumfoto-Karte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D Spatial Photo Card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarjeta espacial 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte photo spatiale 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheda foto spaziale 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D空間写真カード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 공간 사진 카드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartão de foto espacial 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 空间照片卡片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 空間照片卡片"
+          }
+        }
+      }
+    },
+    "3D Tilt" : {
+
+    },
+    "3d 카드" : {
+
+    },
     "4:3 (Classic)" : {
 
     },
@@ -6275,6 +6544,71 @@
     },
     "ai" : {
 
+    },
+    "AI Audio Briefing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Audiobriefing"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Audio Briefing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumen de audio con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing audio IA"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing audio IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI音声ブリーフィング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 오디오 브리핑"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing de áudio com IA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 音频简报"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 音訊簡報"
+          }
+        }
+      }
     },
     "AI Best Thumbnail" : {
       "localizations" : {
@@ -10954,6 +11288,9 @@
         }
       }
     },
+    "audio briefing" : {
+
+    },
     "Audio channel mode (Auto, Stereo, or Mono)." : {
 
     },
@@ -15153,6 +15490,71 @@
     },
     "briefing html" : {
 
+    },
+    "Briefing Script" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing-Skript"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing Script"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guion del resumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Script du briefing"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Script del briefing"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブリーフィング原稿"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "브리핑 대본"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roteiro do briefing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "简报脚本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "簡報腳本"
+          }
+        }
+      }
     },
     "Build a %lld-frame storyboard contact sheet" : {
       "localizations" : {
@@ -32661,6 +33063,12 @@
     "Create 1:1, 4:5, 9:16, and 16:9 social crop pack from ${inputFiles}" : {
 
     },
+    "Create 3D spatial card from ${inputFile}" : {
+
+    },
+    "Create 3D Spatial Photo Card" : {
+
+    },
     "Create a %lld-second iPhone ringtone (.m4r)" : {
       "localizations" : {
         "de" : {
@@ -33813,6 +34221,12 @@
         }
       }
     },
+    "Create AI Audio Briefing" : {
+
+    },
+    "Create AI audio briefing from ${inputFile}" : {
+
+    },
     "Create Artwork with Image Playground" : {
       "localizations" : {
         "de" : {
@@ -34208,6 +34622,12 @@
           }
         }
       }
+    },
+    "Create Interactive Knowledge Graph" : {
+
+    },
+    "Create interactive knowledge graph from ${inputFile}" : {
+
     },
     "Create interactive storyboard from ${inputFile}" : {
 
@@ -35095,6 +35515,9 @@
         }
       }
     },
+    "Created interactive 3D spatial depth card '%@'." : {
+
+    },
     "Created interactive briefing '%@' with %lld KPIs and %lld action items." : {
       "localizations" : {
         "de" : {
@@ -35152,6 +35575,9 @@
           }
         }
       }
+    },
+    "Created playable AI audio briefing '%@'." : {
+
     },
     "Created printable cut-out flashcards PDF with %lld cards (%@)." : {
       "localizations" : {
@@ -36956,6 +37382,9 @@
 
     },
     "denoise" : {
+
+    },
+    "depth card" : {
 
     },
     "depth poster" : {
@@ -39132,6 +39561,9 @@
 
     },
     "Document Name" : {
+
+    },
+    "Document or Media" : {
 
     },
     "Document or Photo" : {
@@ -46264,6 +46696,9 @@
 
     },
     "Extracts evenly spaced PNG frames from an animated GIF, WebP, or APNG using native ImageIO." : {
+
+    },
+    "Extracts key concepts and relationships from a PDF, document, image, or recording using Vision, NaturalLanguage, and FoundationModels into an interactive SVG Knowledge Graph (.html)." : {
 
     },
     "Face Blur" : {
@@ -53860,6 +54295,9 @@
     "image to csv" : {
 
     },
+    "Image to turn into an interactive 3D spatial depth parallax card." : {
+
+    },
     "images" : {
 
     },
@@ -55145,6 +55583,71 @@
     "interactive chart" : {
 
     },
+    "Interactive concept map linking key ideas from your file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktive Konzeptkarte der wichtigsten Ideen aus deiner Datei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interactive concept map linking key ideas from your file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa conceptual interactivo que conecta las ideas clave de tu archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte conceptuelle interactive reliant les idées clés de votre fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappa concettuale interattiva che collega le idee chiave del file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル内の主要アイデアを結ぶインタラクティブな概念マップです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일의 핵심 개념을 연결한 인터랙티브 개념 지도입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa conceitual interativo conectando as ideias principais do arquivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接文件核心思想的交互式概念图谱。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連結檔案核心概念的互動式概念圖譜。"
+          }
+        }
+      }
+    },
     "Interactive Data Dashboard" : {
       "localizations" : {
         "de" : {
@@ -55263,6 +55766,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "互動式主管簡報"
+          }
+        }
+      }
+    },
+    "Interactive Knowledge Graph" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktiver Wissensgraph"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interactive Knowledge Graph"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafo de conocimiento interactivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graphe de connaissances interactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafo della conoscenza interattivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブ・ナレッジグラフ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 지식 그래프"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafo de conhecimento interativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交互式知识图谱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "互動式知識圖譜"
           }
         }
       }
@@ -56274,6 +56842,9 @@
 
     },
     "Keywords" : {
+
+    },
+    "knowledge graph" : {
 
     },
     "korean" : {
@@ -58703,6 +59274,146 @@
         }
       }
     },
+    "Map key concepts into an interactive knowledge graph (.html)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselkonzepte als interaktiven Wissensgraphen (.html) visualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map key concepts into an interactive knowledge graph (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapear conceptos clave en un grafo de conocimiento interactivo (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartographier les concepts clés en graphe de connaissances interactif (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappa i concetti chiave in un grafo della conoscenza interattivo (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要概念をインタラクティブなナレッジグラフ（.html）に整理"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핵심 개념을 인터랙티브 지식 그래프(.html)로 시각화하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapear conceitos-chave em um grafo de conhecimento interativo (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将核心概念映射为交互式知识图谱（.html）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將核心概念映射為互動式知識圖譜（.html）"
+          }
+        }
+      }
+    },
+    "Mapped '%@' with %lld concepts and %lld links." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Mapped '%1$@' with %2$lld concepts and %3$lld links."
+          }
+        }
+      }
+    },
+    "Mapping entities & relationships into an interactive knowledge graph…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begriffe und Beziehungen werden als Wissensgraph kartiert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapping entities & relationships into an interactive knowledge graph…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapeando conceptos y relaciones en un grafo interactivo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartographie des concepts et relations en graphe interactif…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappatura di concetti e relazioni nel grafo interattivo…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エンティティと関係性を抽出しナレッジグラフを構築中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핵심 개념과 관계를 분석해 인터랙티브 지식 그래프를 구성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapeando conceitos e relações em um grafo interativo…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在提取概念与关系并构建交互式知识图谱…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在擷取概念與關係並建構互動式知識圖譜…"
+          }
+        }
+      }
+    },
     "Mapping GPS & EXIF moments into an interactive travel photo journal…" : {
       "localizations" : {
         "de" : {
@@ -59178,6 +59889,16 @@
     },
     "memo" : {
 
+    },
+    "Mentioned %lld times in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Mentioned %1$lld times in %2$@."
+          }
+        }
+      }
     },
     "merge" : {
 
@@ -61699,6 +62420,71 @@
     },
     "Move File to Top of Queue" : {
 
+    },
+    "Move pointer or drag to explore layered 3D depth." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiger bewegen oder ziehen, um die 3D-Tiefe zu erkunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move pointer or drag to explore layered 3D depth."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve el puntero o arrastra para explorar la profundidad 3D."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacez le pointeur ou faites glisser pour explorer la profondeur 3D."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muovi il puntatore o trascina per esplorare la profondità 3D."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポインタを動かすかドラッグして3Dの奥行きを体験できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포인터를 움직이거나 드래그해 입체 3D 깊이를 탐색해 보세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mova o ponteiro ou arraste para explorar a profundidade 3D."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移动指针或拖动以探索分层 3D 景深。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動指標或拖曳以探索分層 3D 景深。"
+          }
+        }
+      }
     },
     "Moved %@ to the top of the queue." : {
 
@@ -67665,6 +68451,9 @@
     "Page Number" : {
 
     },
+    "parallax" : {
+
+    },
     "Parsing document layout & tables with Vision…" : {
       "localizations" : {
         "de" : {
@@ -68470,6 +69259,12 @@
     "PDF, lecture audio/video, photo of notes/whiteboard, or text file." : {
 
     },
+    "PDF, text document, image, or audio/video file to map into a knowledge graph." : {
+
+    },
+    "PDF, text file, document photo, or recording to turn into a spoken audio briefing." : {
+
+    },
     "peak" : {
 
     },
@@ -68725,6 +69520,9 @@
 
     },
     "photo" : {
+
+    },
+    "Photo" : {
 
     },
     "Photo Collage" : {
@@ -70503,6 +71301,9 @@
           }
         }
       }
+    },
+    "podcast summary" : {
+
     },
     "Polaroid Frame" : {
       "localizations" : {
@@ -85737,6 +86538,74 @@
     "Separates foreground subjects using Apple Vision Instance Mask and composites them onto a radial studio-lit gradient backdrop with soft depth shadow." : {
 
     },
+    "Separates the foreground subject on-device with Apple Vision and builds an interactive 3D spatial depth parallax Liquid Glass card (.html)." : {
+
+    },
+    "Separating foreground subject & crafting 3D spatial parallax card…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vordergrundmotiv wird freigestellt und 3D-Raumkarte erstellt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separating foreground subject & crafting 3D spatial parallax card…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separando el sujeto y creando la tarjeta espacial 3D…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparation du sujet et création de la carte spatiale 3D…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separazione del soggetto e creazione della scheda spaziale 3D…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被写体を分離して3D空間パララックスカードを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피사체를 분리하고 3D 공간 시차 카드를 생성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separando o assunto e criando o cartão espacial 3D…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分离前景主体并制作 3D 空间视差卡片…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分離前景主體並製作 3D 空間視差卡片…"
+          }
+        }
+      }
+    },
     "Separating foreground subjects with Vision…" : {
 
     },
@@ -89672,6 +90541,74 @@
         }
       }
     },
+    "spatial card" : {
+
+    },
+    "Spatial Depth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raumtiefe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spatial Depth"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidad espacial"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profondeur spatiale"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profondità spaziale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空間深度"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공간 깊이"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidade espacial"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空间景深"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空間景深"
+          }
+        }
+      }
+    },
     "spectrum" : {
 
     },
@@ -91010,6 +91947,9 @@
           }
         }
       }
+    },
+    "spoken briefing" : {
+
     },
     "spotlight" : {
 
@@ -101881,6 +102821,71 @@
         }
       }
     },
+    "Turn this document into a playable AI audio briefing (.m4a)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Dokument in ein abspielbares KI-Audiobriefing (.m4a) umwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this document into a playable AI audio briefing (.m4a)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir este documento en un resumen de audio con IA (.m4a)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer ce document en briefing audio IA lisible (.m4a)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma questo documento in un briefing audio IA riproducibile (.m4a)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この書類を再生可能なAI音声ブリーフィング（.m4a）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 문서를 재생 가능한 AI 오디오 브리핑(.m4a)으로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar este documento em um briefing de áudio com IA (.m4a)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此文档转换为可播放的 AI 音频简报（.m4a）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此文件轉換為可播放的 AI 音訊簡報（.m4a）"
+          }
+        }
+      }
+    },
     "Turn this into a %lld-slide 16:9 presentation deck" : {
       "localizations" : {
         "de" : {
@@ -102497,7 +103502,75 @@
         }
       }
     },
+    "Turn this photo into an interactive 3D spatial depth card (.html)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Foto in eine interaktive 3D-Raumtiefen-Karte (.html) verwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this photo into an interactive 3D spatial depth card (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir esta foto en una tarjeta espacial 3D interactiva (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer cette photo en carte spatiale 3D interactive (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma questa foto in una scheda spaziale 3D interattiva (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真をインタラクティブな3D空間パララックスカード（.html）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사진을 인터랙티브 3D 공간 시차 카드(.html)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar esta foto em um cartão espacial 3D interativo (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将这张照片制作成交互式 3D 空间视差卡片（.html）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將這張照片製作成互動式 3D 空間視差卡片（.html）"
+          }
+        }
+      }
+    },
     "Turns a PDF, lecture recording, whiteboard photo, or note into a structured AI study guide with key concepts and review Q&A flashcards." : {
+
+    },
+    "Turns any PDF, document, image, or transcript into a natural spoken-word AI executive audio briefing (.m4a) synthesized on-device." : {
 
     },
     "Turns lecture PDFs, note photos, or recordings into an interactive HTML study guide with flip flashcards and clickable self-check quizzes using Apple Intelligence." : {
@@ -107126,6 +108199,71 @@
     "workspace" : {
 
     },
+    "Writing briefing script & synthesizing spoken audio (.m4a)…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefing-Skript wird verfasst und Audio (.m4a) synthetisiert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing briefing script & synthesizing spoken audio (.m4a)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactando el guion y sintetizando el audio (.m4a)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédaction du script et synthèse audio (.m4a)…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrittura dello script e sintesi audio (.m4a)…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブリーフィング原稿を作成し音声（.m4a）を合成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "브리핑 대본을 작성하고 음성 오디오(.m4a)를 합성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escrevendo o roteiro e sintetizando o áudio (.m4a)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在撰写简报脚本并合成语音音频（.m4a）…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在撰寫簡報腳本並合成語音音訊（.m4a）…"
+          }
+        }
+      }
+    },
     "Xiph.Org Foundation (Opus, Ogg, Vorbis)" : {
       "localizations" : {
         "de" : {
@@ -107336,6 +108474,12 @@
     "감정" : {
 
     },
+    "개념 맵" : {
+
+    },
+    "개념도" : {
+
+    },
     "개별분리" : {
 
     },
@@ -107352,6 +108496,9 @@
 
     },
     "고화질" : {
+
+    },
+    "공간 사진" : {
 
     },
     "공유 메시지" : {
@@ -107436,6 +108583,9 @@
 
     },
     "묶기" : {
+
+    },
+    "문서 듣기" : {
 
     },
     "문서 비교" : {
@@ -107585,6 +108735,9 @@
     "슬로우 모션" : {
 
     },
+    "시차 카드" : {
+
+    },
     "썸네일" : {
 
     },
@@ -107630,6 +108783,9 @@
     "오디오 분석" : {
 
     },
+    "오디오 브리핑" : {
+
+    },
     "오디오그램" : {
 
     },
@@ -107658,6 +108814,9 @@
 
     },
     "음성" : {
+
+    },
+    "음성 브리핑" : {
 
     },
     "음성 인식" : {
@@ -107694,6 +108853,9 @@
 
     },
     "일러스트" : {
+
+    },
+    "입체 카드" : {
 
     },
     "자동 정리" : {
@@ -107766,6 +108928,9 @@
 
     },
     "중복 사진" : {
+
+    },
+    "지식 그래프" : {
 
     },
     "지출 장부" : {

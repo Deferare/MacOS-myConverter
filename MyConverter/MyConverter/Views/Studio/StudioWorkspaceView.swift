@@ -3874,12 +3874,102 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var zipSearchQuery = ""
     @State private var structuredPreview = StudioStructuredFilePreview()
     @State private var isPreviewHovered = false
+    @State private var imageHoverUnit: UnitPoint? = nil
+    @State private var liveChameleonPrimary: Color? = nil
+    @State private var liveChameleonSecondary: Color? = nil
+    @Namespace private var stageModeNamespace
     @State private var audioController = StudioInlineAudioPlayerController()
 
     private var isImageZoomed: Bool { imageZoomLevel > 1.01 }
 
     private var category: StudioOutputFileCategory {
         StudioOutputFileCategory.classify(url: file.url)
+    }
+
+    private var activeAccentColor: Color {
+        liveChameleonPrimary ?? category.accentColor
+    }
+
+    private var activeSecondaryAccentColor: Color {
+        liveChameleonSecondary ?? category.secondaryAccentColor
+    }
+
+    private func applyChameleonAccent(_ primary: Color?, secondary: Color?) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.42)) {
+            liveChameleonPrimary = primary
+            liveChameleonSecondary = secondary
+        }
+        onChameleonAccentChanged?(primary, secondary)
+    }
+
+    /// Tactile Liquid Glass segmented switcher with spring `matchedGeometryEffect` morphing.
+    private func liquidGlassModeToggle(
+        id: String,
+        isFirstSelected: Bool,
+        firstTitle: String,
+        firstSymbol: String,
+        secondTitle: String,
+        secondSymbol: String,
+        onSelectFirst: @escaping (Bool) -> Void
+    ) -> some View {
+        GlassEffectContainer(spacing: 2) {
+            HStack(spacing: 2) {
+                Button {
+                    guard !isFirstSelected else { return }
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.78)) {
+                        onSelectFirst(true)
+                    }
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: firstSymbol)
+                            .font(.system(size: 9, weight: .semibold))
+                        Text(firstTitle)
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(isFirstSelected ? Color.white : Color.secondary)
+                    .padding(.horizontal, 8)
+                    .frame(height: 22)
+                    .background {
+                        if isFirstSelected {
+                            Capsule(style: .continuous)
+                                .fill(activeAccentColor)
+                                .matchedGeometryEffect(id: id, in: stageModeNamespace)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    guard isFirstSelected else { return }
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.78)) {
+                        onSelectFirst(false)
+                    }
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: secondSymbol)
+                            .font(.system(size: 9, weight: .semibold))
+                        Text(secondTitle)
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(!isFirstSelected ? Color.white : Color.secondary)
+                    .padding(.horizontal, 8)
+                    .frame(height: 22)
+                    .background {
+                        if !isFirstSelected {
+                            Capsule(style: .continuous)
+                                .fill(activeAccentColor)
+                                .matchedGeometryEffect(id: id, in: stageModeNamespace)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(2)
+            .glassEffect(.regular.interactive(), in: Capsule())
+        }
+        #if os(iOS)
+        .sensoryFeedback(.selection, trigger: isFirstSelected)
+        #endif
     }
 
     private var compactSizeSummary: String? {
@@ -3905,6 +3995,9 @@ private struct StudioSingleOutputHeroCard: View {
         .task(id: file.url) {
             stopInlineVideo()
             animatedImageController.stop()
+            liveChameleonPrimary = nil
+            liveChameleonSecondary = nil
+            imageHoverUnit = nil
             isComparingBeforeAfter = false
             compareSplitFraction = 0.5
             originalImageThumbnail = nil
@@ -3974,7 +4067,7 @@ private struct StudioSingleOutputHeroCard: View {
                     if let first = vibrant.first {
                         let primary = Color(red: first.r, green: first.g, blue: first.b)
                         let secondary = vibrant.dropFirst().first.map { Color(red: $0.r, green: $0.g, blue: $0.b) }
-                        onChameleonAccentChanged?(primary, secondary)
+                        applyChameleonAccent(primary, secondary: secondary)
                     }
                 }
             case .image:
@@ -3999,7 +4092,7 @@ private struct StudioSingleOutputHeroCard: View {
                     imageDominantSwatches = mappedSwatches
                     if let primarySwatch = mappedSwatches.first?.color {
                         let secondarySwatch = mappedSwatches.dropFirst().first?.color
-                        onChameleonAccentChanged?(primarySwatch, secondarySwatch)
+                        applyChameleonAccent(primarySwatch, secondary: secondarySwatch)
                     }
                 }
                 if let origURL = originalInputImageURL,
@@ -4021,7 +4114,7 @@ private struct StudioSingleOutputHeroCard: View {
                     if let first = picked.first {
                         let primary = Color(red: first.r, green: first.g, blue: first.b)
                         let secondary = picked.dropFirst().first.map { Color(red: $0.r, green: $0.g, blue: $0.b) }
-                        onChameleonAccentChanged?(primary, secondary)
+                        applyChameleonAccent(primary, secondary: secondary)
                     }
                 }
                 let strip = await StudioVideoFilmstripLoader.extractStrip(from: targetURL, count: 6)
@@ -4035,7 +4128,7 @@ private struct StudioSingleOutputHeroCard: View {
                 structuredPreview = parsed
                 if cat == .webpage, let hex = parsed.themeColorHex, let primaryColor = Self.colorFromHex(hex) {
                     let secondaryColor = parsed.secondaryThemeColorHex.flatMap { Self.colorFromHex($0) }
-                    onChameleonAccentChanged?(primaryColor, secondaryColor)
+                    applyChameleonAccent(primaryColor, secondary: secondaryColor)
                 }
             default:
                 break
@@ -4656,16 +4749,53 @@ private struct StudioSingleOutputHeroCard: View {
             .padding(10)
         }
         .overlay {
+            if let unit = imageHoverUnit, !isComparingBeforeAfter, !isImageZoomed, !reduceMotion {
+                RadialGradient(
+                    colors: [
+                        Color.white.opacity(colorScheme == .dark ? 0.16 : 0.24),
+                        activeAccentColor.opacity(colorScheme == .dark ? 0.08 : 0.05),
+                        .clear
+                    ],
+                    center: unit,
+                    startRadius: 6,
+                    endRadius: 210
+                )
+                .blendMode(.plusLighter)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+        }
+        .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(
-                    Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                    LinearGradient(
+                        colors: isPreviewHovered
+                            ? [activeAccentColor.opacity(0.45), activeSecondaryAccentColor.opacity(0.22), Color.primary.opacity(0.08)]
+                            : [Color.white.opacity(colorScheme == .dark ? 0.20 : 0.55), Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
                     lineWidth: 1
                 )
         }
         #if os(macOS)
-        .onHover { hovering in
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
-                isPreviewHovered = hovering
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case .active(let pt):
+                isPreviewHovered = true
+                if !isComparingBeforeAfter && !isImageZoomed {
+                    let estW: CGFloat = isCompact ? 340 : 680
+                    let estH: CGFloat = isCompact ? 204 : 244
+                    imageHoverUnit = UnitPoint(
+                        x: min(max(pt.x / estW, 0), 1),
+                        y: min(max(pt.y / estH, 0), 1)
+                    )
+                }
+            case .ended:
+                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80)) {
+                    isPreviewHovered = false
+                    imageHoverUnit = nil
+                }
             }
         }
         #endif
@@ -5779,45 +5909,30 @@ private struct StudioSingleOutputHeroCard: View {
                 Spacer(minLength: 4)
 
                 if csvChartSeries != nil {
-                    Button {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.84)) {
-                            prefersCSVChart.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: prefersCSVChart ? "tablecells" : "chart.bar.fill")
-                                .font(.system(size: 9, weight: .semibold))
-                            Text(prefersCSVChart ? "Table" : "Chart")
-                                .font(.caption2.weight(.semibold))
-                        }
-                        .foregroundStyle(prefersCSVChart ? Color.white : category.accentColor)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background {
-                            if prefersCSVChart {
-                                Capsule().fill(category.accentColor)
-                            }
-                        }
-                        .glassEffect(.regular.interactive(), in: Capsule())
+                    liquidGlassModeToggle(
+                        id: "csvModeToggle",
+                        isFirstSelected: !prefersCSVChart,
+                        firstTitle: String(localized: "Table"),
+                        firstSymbol: "tablecells",
+                        secondTitle: String(localized: "Chart"),
+                        secondSymbol: "chart.bar.fill"
+                    ) { isTable in
+                        prefersCSVChart = !isTable
                     }
-                    .buttonStyle(.plain)
                     .help(prefersCSVChart ? "Show sortable table" : "Visualize with Swift Charts")
                 }
 
                 if hasJSONTree {
-                    Button {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
-                            prefersJSONTree.toggle()
-                        }
-                    } label: {
-                        Text(prefersJSONTree ? "Raw" : "Tree")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2.5)
-                            .glassEffect(.regular.interactive(), in: Capsule())
+                    liquidGlassModeToggle(
+                        id: "jsonModeToggle",
+                        isFirstSelected: prefersJSONTree,
+                        firstTitle: String(localized: "Tree"),
+                        firstSymbol: "list.bullet.indent",
+                        secondTitle: String(localized: "Raw"),
+                        secondSymbol: "curlybraces"
+                    ) { isTree in
+                        prefersJSONTree = isTree
                     }
-                    .buttonStyle(.plain)
                 }
 
                 if isMarkdownDoc {
@@ -5830,19 +5945,16 @@ private struct StudioSingleOutputHeroCard: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
-                    Button {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
-                            prefersRenderedMarkdown.toggle()
-                        }
-                    } label: {
-                        Text(prefersRenderedMarkdown ? "Raw" : "Rendered")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2.5)
-                            .glassEffect(.regular.interactive(), in: Capsule())
+                    liquidGlassModeToggle(
+                        id: "mdModeToggle",
+                        isFirstSelected: prefersRenderedMarkdown,
+                        firstTitle: String(localized: "Rendered"),
+                        firstSymbol: "doc.richtext",
+                        secondTitle: String(localized: "Raw"),
+                        secondSymbol: "chevron.left.forwardslash.chevron.right"
+                    ) { isRendered in
+                        prefersRenderedMarkdown = isRendered
                     }
-                    .buttonStyle(.plain)
                 }
 
                 if canExpandText {
@@ -6113,7 +6225,7 @@ private struct StudioSingleOutputHeroCard: View {
                 HStack(spacing: 4) {
                     Image(systemName: "safari.fill")
                         .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(category.accentColor)
+                        .foregroundStyle(activeAccentColor)
                     Text(structuredPreview.title ?? file.filename)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
@@ -6127,19 +6239,16 @@ private struct StudioSingleOutputHeroCard: View {
                 Spacer(minLength: 4)
 
                 if structuredPreview.fullTextPreview != nil {
-                    Button {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
-                            prefersWebPreview.toggle()
-                        }
-                    } label: {
-                        Text(prefersWebPreview ? "Source" : "Preview")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2.5)
-                            .glassEffect(.regular.interactive(), in: Capsule())
+                    liquidGlassModeToggle(
+                        id: "webModeToggle",
+                        isFirstSelected: prefersWebPreview,
+                        firstTitle: String(localized: "Preview"),
+                        firstSymbol: "globe",
+                        secondTitle: String(localized: "Source"),
+                        secondSymbol: "chevron.left.forwardslash.chevron.right"
+                    ) { isPreview in
+                        prefersWebPreview = isPreview
                     }
-                    .buttonStyle(.plain)
 
                     if prefersWebPreview {
                         if !isCompact {
@@ -6150,7 +6259,7 @@ private struct StudioSingleOutputHeroCard: View {
                             } label: {
                                 Image(systemName: isMobileViewportPreview ? "macbook" : "iphone")
                                     .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(isMobileViewportPreview ? category.accentColor : .secondary)
+                                    .foregroundStyle(isMobileViewportPreview ? activeAccentColor : .secondary)
                                     .contentTransition(.symbolEffect(.replace))
                                     .frame(width: 24, height: 24)
                                     .glassEffect(.regular.interactive(), in: Circle())
@@ -6166,7 +6275,7 @@ private struct StudioSingleOutputHeroCard: View {
                         } label: {
                             Image(systemName: isWebPreviewExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(isWebPreviewExpanded ? category.accentColor : .secondary)
+                                .foregroundStyle(isWebPreviewExpanded ? activeAccentColor : .secondary)
                                 .frame(width: 24, height: 24)
                                 .glassEffect(.regular.interactive(), in: Circle())
                         }
@@ -6412,7 +6521,15 @@ private struct StudioSingleOutputHeroCard: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 14)
                                 .frame(height: 32)
-                                .background(category.accentColor, in: Capsule())
+                                .background(
+                                    LinearGradient(
+                                        colors: [activeAccentColor, activeSecondaryAccentColor],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Capsule()
+                                )
+                                .shadow(color: activeAccentColor.opacity(colorScheme == .dark ? 0.36 : 0.24), radius: 8, y: 3)
                         }
                         .buttonStyle(TactileGlassButtonStyle())
 
@@ -6432,7 +6549,15 @@ private struct StudioSingleOutputHeroCard: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 14)
                                 .frame(height: 32)
-                                .background(category.accentColor, in: Capsule())
+                                .background(
+                                    LinearGradient(
+                                        colors: [activeAccentColor, activeSecondaryAccentColor],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Capsule()
+                                )
+                                .shadow(color: activeAccentColor.opacity(colorScheme == .dark ? 0.36 : 0.24), radius: 8, y: 3)
                         }
                         .buttonStyle(TactileGlassButtonStyle())
                     }

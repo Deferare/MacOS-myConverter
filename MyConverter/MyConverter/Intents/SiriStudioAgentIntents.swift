@@ -5577,6 +5577,162 @@ extension ExtractSoundEventHighlightIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension ExtractSoundEventHighlightIntent: LongRunningIntent {}
 
+// MARK: - Create 3D Spatial Depth Parallax Card Intent (Vision Foreground Mask + CoreImage + FoundationModels)
+
+struct CreateSpatialParallaxCardIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create 3D Spatial Photo Card"
+    static let description = IntentDescription(
+        "Separates the foreground subject on-device with Apple Vision and builds an interactive 3D spatial depth parallax Liquid Glass card (.html).",
+        categoryName: "Studio AI",
+        searchKeywords: ["3d photo", "spatial card", "parallax", "depth card", "공간 사진", "3d 카드", "입체 카드", "시차 카드"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photo",
+        description: "Image to turn into an interactive 3D spatial depth parallax card.",
+        supportedContentTypes: [.image]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create 3D spatial card from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Separating foreground subject & crafting 3D spatial parallax card…")
+
+        let res = try await StudioModernAppleEngines.generateSpatialParallaxCardHTML([inputFile])
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Created interactive 3D spatial depth card '\(res.title)'.")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "3D Spatial Photo Card"),
+                detail: detail,
+                badges: ["Vision", "CoreImage", res.hasSeparatedSubject ? "3D Depth" : "3D Tilt"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateSpatialParallaxCardIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateSpatialParallaxCardIntent: LongRunningIntent {}
+
+// MARK: - Create Interactive Knowledge Graph Intent (Vision / NaturalLanguage + FoundationModels)
+
+struct CreateKnowledgeGraphIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Interactive Knowledge Graph"
+    static let description = IntentDescription(
+        "Extracts key concepts and relationships from a PDF, document, image, or recording using Vision, NaturalLanguage, and FoundationModels into an interactive SVG Knowledge Graph (.html).",
+        categoryName: "Studio AI",
+        searchKeywords: ["knowledge graph", "concept map", "mind map", "지식 그래프", "개념도", "개념 맵"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "File",
+        description: "PDF, text document, image, or audio/video file to map into a knowledge graph.",
+        supportedContentTypes: [.pdf, .plainText, .image, .audio, .movie, .item]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create interactive knowledge graph from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Mapping entities & relationships into an interactive knowledge graph…")
+
+        let res = try await StudioModernAppleEngines.generateInteractiveKnowledgeGraphHTML([inputFile])
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Mapped '\(res.title)' with \(res.nodeCount) concepts and \(res.edgeCount) links.")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Interactive Knowledge Graph"),
+                detail: detail,
+                badges: ["FoundationModels", "\(res.nodeCount) nodes", "\(res.edgeCount) links"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateKnowledgeGraphIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateKnowledgeGraphIntent: LongRunningIntent {}
+
+// MARK: - Create AI Audio Briefing Intent (Vision / Speech + FoundationModels + AVSpeechSynthesizer)
+
+struct CreateAudioBriefingIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create AI Audio Briefing"
+    static let description = IntentDescription(
+        "Turns any PDF, document, image, or transcript into a natural spoken-word AI executive audio briefing (.m4a) synthesized on-device.",
+        categoryName: "Studio AI",
+        searchKeywords: ["audio briefing", "podcast summary", "spoken briefing", "오디오 브리핑", "음성 브리핑", "문서 듣기"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Document or Media",
+        description: "PDF, text file, document photo, or recording to turn into a spoken audio briefing.",
+        supportedContentTypes: [.pdf, .plainText, .image, .audio, .movie, .item]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create AI audio briefing from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Writing briefing script & synthesizing spoken audio (.m4a)…")
+
+        let res = try await StudioModernAppleEngines.generateSpokenAudioBriefing([inputFile])
+        let audioFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Audio)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Created playable AI audio briefing '\(res.title)'.")
+        return .result(
+            value: audioFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "AI Audio Briefing"),
+                detail: detail,
+                badges: ["FoundationModels", "M4A Audio"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateAudioBriefingIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateAudioBriefingIntent: LongRunningIntent {}
+
 
 
 
