@@ -351,4 +351,25 @@ extension CreateFontSpecimenIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension SynthesizeResearchMatrixIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension GenerateHapticPatternIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateDynamicWallpaperIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension AnalyzeBodyPoseHUDIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateSyncedLyricVideoIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension MasterOrStyleAudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExploreSQLiteDatabaseIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension ExtractColorSwatchASEIntent: ToolIntent {}
 #endif

@@ -6677,6 +6677,359 @@ extension SynthesizeResearchMatrixIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension SynthesizeResearchMatrixIntent: LongRunningIntent {}
 
+// MARK: - Prism Apple Framework Studio App Intents
+
+struct GenerateHapticPatternIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Generate CoreHaptics Pattern (.ahap)"
+    static let description = IntentDescription(
+        "Analyzes audio spectral flux and sub-bass transients on-device with Accelerate vDSP to generate an Apple CoreHaptics tactile vibration pattern (.ahap).",
+        categoryName: "Studio AI",
+        searchKeywords: ["haptic", "ahap", "tactile", "vibration", "corehaptics", "햅틱", "진동 패턴", "触覚", "触感"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video", supportedContentTypes: [.audio, .movie, .item])
+    var inputFile: IntentFile
+
+    @Parameter(title: "Haptic Preset", description: "balanced, bassDrop, crispUI, or cinema.", default: "balanced")
+    var preset: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Generate \(\.$preset) CoreHaptics pattern from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Analyzing spectral flux into CoreHaptics (.ahap)…")
+
+        let res = try await StudioPrismAppleEngines.generateHapticPatternAHAP(inputFile, preset: preset)
+        let ut = UTType(filenameExtension: "ahap") ?? .json
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Generated \(res.presetLabel) CoreHaptics pattern with \(res.transientCount) hits and \(res.continuousCount) swells.")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "CoreHaptics Pattern"),
+                detail: detail,
+                badges: ["CoreHaptics", "\(res.transientCount) hits", "AHAP"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateHapticPatternIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateHapticPatternIntent: LongRunningIntent {}
+
+struct CreateDynamicWallpaperIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Dynamic Light/Dark Wallpaper (.heic)"
+    static let description = IntentDescription(
+        "Combines a Light & Dark photo pair — or synthesizes a twilight Dark variant from a single photo — into a native macOS appearance-switching dynamic wallpaper (.heic).",
+        categoryName: "Studio AI",
+        searchKeywords: ["dynamic wallpaper", "heic", "light dark", "다이나믹 배경화면", "ダイナミック壁紙", "动态壁纸"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photo(s)", supportedContentTypes: [.image])
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create dynamic Light/Dark HEIC wallpaper from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Packaging dynamic Light/Dark HEIC wallpaper…")
+
+        let res = try await StudioPrismAppleEngines.createDynamicAppearanceWallpaperHEIC(inputFiles)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .heic)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Created dynamic Light/Dark wallpaper (\(res.width)×\(res.height), .heic).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Dynamic Wallpaper"),
+                detail: detail,
+                badges: ["Light/Dark", "\(res.width)×\(res.height)", "HEIC"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateDynamicWallpaperIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateDynamicWallpaperIntent: LongRunningIntent {}
+
+struct AnalyzeBodyPoseHUDIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Body Pose & Joint Angles"
+    static let description = IntentDescription(
+        "Detects 19-joint human body pose on-device with Apple Vision and renders a biomechanical angle & symmetry HUD overlay onto a photo (.png) or video (.mp4).",
+        categoryName: "Studio AI",
+        searchKeywords: ["pose", "skeleton", "biomechanics", "joint angle", "자세 분석", "스켈레톤", "姿勢分析", "姿态分析"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photo or Video", supportedContentTypes: [.image, .movie])
+    var inputFile: IntentFile
+
+    @Parameter(title: "HUD Style", description: "neon, clinical, or minimal.", default: "neon")
+    var style: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze body pose in \(\.$inputFile) with \(\.$style) HUD")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Detecting Vision body pose & rendering HUD…")
+
+        let res = try await StudioPrismAppleEngines.analyzeBodyPoseBiomechanics(inputFile, style: style)
+        let outType: UTType = res.isVideo ? .mpeg4Movie : .png
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: outType)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Detected \(res.summary.jointCount) joints (\(res.summary.symmetryScore)% symmetry).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Body Pose HUD"),
+                detail: detail,
+                badges: ["Vision Pose", "\(res.summary.symmetryScore)% sym", res.isVideo ? "MP4" : "PNG"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzeBodyPoseHUDIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzeBodyPoseHUDIntent: LongRunningIntent {}
+
+struct CreateSyncedLyricVideoIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Synced Lyric Video (.mp4)"
+    static let description = IntentDescription(
+        "Renders an Apple Music-inspired Liquid Glass kinetic lyric video (.mp4) from audio and .lrc/.srt/.vtt lyrics (with automatic on-device speech transcription fallback).",
+        categoryName: "Studio AI",
+        searchKeywords: ["lyric video", "lrc", "karaoke", "가사 영상", "리릭 비디오", "歌詞動画", "歌词视频"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio, Lyrics & Optional Cover", supportedContentTypes: [.audio, .movie, .plainText, .image, .item])
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Aspect Ratio", description: "portrait (9:16) or landscape (16:9).", default: "portrait")
+    var aspect: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Render \(\.$aspect) synced lyric video from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Rendering Liquid Glass synced lyric video…")
+
+        let res = try await StudioPrismAppleEngines.createSyncedLyricVideo(inputFiles, aspect: aspect)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Movie)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Rendered lyric video with \(res.lineCount) timed verses (\(Int(res.durationSeconds.rounded()))s).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Synced Lyric Video"),
+                detail: detail,
+                badges: ["CoreText", "\(res.lineCount) lines", "MP4"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateSyncedLyricVideoIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateSyncedLyricVideoIntent: LongRunningIntent {}
+
+struct MasterOrStyleAudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Master or Style Audio (.m4a)"
+    static let description = IntentDescription(
+        "Processes audio offline through AVAudioEngine 5-band parametric EQ, reverb, pitch/rate DSP, and true-peak limiter for Studio Mastering, Lo-Fi Vinyl, Slowed+Reverb, Nightcore, or Broadcast Radio.",
+        categoryName: "Studio AI",
+        searchKeywords: ["master", "lofi", "slowed", "nightcore", "lufs", "마스터링", "로파이", "슬로우", "マスタリング", "母带"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio File", supportedContentTypes: [.audio, .movie])
+    var inputFile: IntentFile
+
+    @Parameter(title: "DSP Preset", description: "master, lofi, slowed, nightcore, or broadcast.", default: "master")
+    var preset: String
+
+    @Parameter(title: "Target LUFS", default: -14.0)
+    var targetLUFS: Double
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Process \(\.$inputFile) with \(\.$preset) preset at \(\.$targetLUFS) LUFS")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Mastering audio through AVAudioEngine DSP…")
+
+        let res = try await StudioPrismAppleEngines.masterOrStyleAudio(inputFile, preset: preset, targetLUFS: targetLUFS)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Audio)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Processed '\(res.metrics.presetName)' to \(String(format: "%.1f", res.metrics.outputLUFS)) LUFS.")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: res.metrics.presetName,
+                detail: detail,
+                badges: ["AVAudioEngine", "\(String(format: "%.1f", res.metrics.outputLUFS)) LUFS", "M4A"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension MasterOrStyleAudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension MasterOrStyleAudioIntent: LongRunningIntent {}
+
+struct ExploreSQLiteDatabaseIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Explore or Export SQLite Database"
+    static let description = IntentDescription(
+        "Inspects any .sqlite/.db file read-only on-device with native SQLite3 and FoundationModels to export an interactive HTML Explorer, CSV table, or structured JSON.",
+        categoryName: "Studio AI",
+        searchKeywords: ["sqlite", "database", "db", "schema", "csv", "json", "데이터베이스", "스키마", "データベース", "数据库"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "SQLite Database", supportedContentTypes: [.data, .item])
+    var inputFile: IntentFile
+
+    @Parameter(title: "Output Format", description: "html, csv, or json.", default: "html")
+    var outputFormat: String
+
+    @Parameter(title: "Table Filter")
+    var tableName: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Export \(\.$inputFile) as \(\.$outputFormat)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Inspecting SQLite3 schema & rows…")
+
+        let res = try await StudioPrismAppleEngines.exportSQLiteStudioReport(inputFile, outputFormat: outputFormat, tableNameFilter: tableName)
+        let fmt = outputFormat.lowercased()
+        let ut: UTType = fmt == "csv" ? .commaSeparatedText : (fmt == "json" ? .json : .html)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Exported \(res.tableCount) SQLite tables (\(res.totalRows) rows).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "SQLite Explorer"),
+                detail: detail,
+                badges: ["SQLite3", "\(res.tableCount) tables", fmt.uppercased()],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExploreSQLiteDatabaseIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExploreSQLiteDatabaseIntent: LongRunningIntent {}
+
+struct ExtractColorSwatchASEIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Adobe Swatch Palette (.ase)"
+    static let description = IntentDescription(
+        "Clusters dominant colors from an image on-device, names them with FoundationModels, and exports a binary Adobe Swatch Exchange (.ase) palette file.",
+        categoryName: "Studio AI",
+        searchKeywords: ["ase", "swatch", "palette", "color", "adobe", "스와치", "팔레트", "スウォッチ", "色板"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Image", supportedContentTypes: [.image])
+    var inputFile: IntentFile
+
+    @Parameter(title: "Swatch Count", default: 8)
+    var swatchCount: Int
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract \(\.$swatchCount) color swatches (.ase) from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Extracting color swatches into binary .ase…")
+
+        let res = try await StudioPrismAppleEngines.extractColorSwatchASE(inputFile, swatchCount: swatchCount)
+        let ut = UTType(filenameExtension: "ase") ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Extracted \(res.swatches.count)-color Adobe Swatch palette '\(res.paletteTitle)'.")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Adobe Swatch Palette"),
+                detail: detail,
+                badges: ["\(res.swatches.count) swatches", "ASE"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractColorSwatchASEIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractColorSwatchASEIntent: LongRunningIntent {}
+
 
 
 

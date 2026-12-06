@@ -50,6 +50,7 @@ struct StudioWorkspaceView: View {
     @State private var outputDisplayMode: Int? = nil // 0: showcase carousel, 1: grid, 2: list
     @State private var chameleonResultAccent: Color? = nil
     @State private var chameleonResultSecondary: Color? = nil
+    @State private var resultCardPointerLocation: UnitPoint? = nil
     @Namespace private var multiOutputModeNamespace
     @State private var speechController = StudioSpeechReadAloudController()
     @State private var multiRowAudioController = StudioInlineAudioPlayerController()
@@ -1827,9 +1828,11 @@ struct StudioWorkspaceView: View {
                             }
                             return nil
                         }()
+                        let companionAudioURL = model.attachedURLs.first(where: { StudioWorkspaceModel.isPureAudioURL($0) })
                         StudioSingleOutputHeroCard(
                             file: singleFile,
                             originalInputImageURL: singleOriginalImageURL,
+                            companionAudioURL: companionAudioURL,
                             companionTextOutput: result.textOutput,
                             isCompact: isCompact,
                             inputTotalBytes: sizeSavingsPercent != nil ? result.inputTotalBytes : nil,
@@ -2263,9 +2266,29 @@ struct StudioWorkspaceView: View {
                 primaryTint: cardAccent,
                 secondaryTint: cardSecondaryAccent,
                 cornerRadius: cardCornerRadius,
-                shimmerTrigger: result.id
+                shimmerTrigger: result.id,
+                pointerLocation: resultCardPointerLocation
             )
         }
+        #if os(macOS)
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onContinuousHover(coordinateSpace: .local) { phase in
+                        switch phase {
+                        case .active(let pt):
+                            let w = max(1, geo.size.width)
+                            let h = max(1, geo.size.height)
+                            resultCardPointerLocation = UnitPoint(x: pt.x / w, y: pt.y / h)
+                        case .ended:
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) {
+                                resultCardPointerLocation = nil
+                            }
+                        }
+                    }
+            }
+        }
+        #endif
     }
 
     // MARK: - Helpers
@@ -2965,6 +2988,10 @@ private enum StudioOutputFileCategory: Equatable {
     case colorLUT
     case midi
     case font
+    case haptics
+    case database
+    case lyrics
+    case colorPalette
     case calendar
     case contact
     case webpage
@@ -2975,7 +3002,7 @@ private enum StudioOutputFileCategory: Equatable {
     static func classify(url: URL) -> StudioOutputFileCategory {
         let ext = url.pathExtension.lowercased()
         switch ext {
-        case "png", "webp", "tiff", "tif", "heic", "heif", "avif":
+        case "png", "webp", "tiff", "tif", "heic", "heif", "heics", "avif":
             return .image(hasAlphaPotential: ext == "png" || ext == "webp" || ext == "tiff" || ext == "tif")
         case "jpg", "jpeg", "bmp", "gif":
             return .image(hasAlphaPotential: ext == "gif")
@@ -3001,6 +3028,14 @@ private enum StudioOutputFileCategory: Equatable {
             return .midi
         case "ttf", "otf", "ttc":
             return .font
+        case "ahap":
+            return .haptics
+        case "sqlite", "sqlite3", "db":
+            return .database
+        case "lrc":
+            return .lyrics
+        case "ase", "gpl":
+            return .colorPalette
         case "ics":
             return .calendar
         case "vcf":
@@ -3030,6 +3065,10 @@ private enum StudioOutputFileCategory: Equatable {
         case .colorLUT: return Color(red: 0.14, green: 0.68, blue: 0.82)
         case .midi: return Color(red: 0.50, green: 0.34, blue: 0.96)
         case .font: return Color(red: 0.44, green: 0.36, blue: 0.94)
+        case .haptics: return Color(red: 0.14, green: 0.80, blue: 0.96)
+        case .database: return Color(red: 0.14, green: 0.64, blue: 0.96)
+        case .lyrics: return Color(red: 0.92, green: 0.28, blue: 0.56)
+        case .colorPalette: return Color(red: 0.94, green: 0.44, blue: 0.32)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3052,6 +3091,10 @@ private enum StudioOutputFileCategory: Equatable {
         case .colorLUT: return .orange
         case .midi: return .cyan
         case .font: return .teal
+        case .haptics: return .pink
+        case .database: return .indigo
+        case .lyrics: return .purple
+        case .colorPalette: return .yellow
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3074,6 +3117,10 @@ private enum StudioOutputFileCategory: Equatable {
         case .colorLUT: return "cube.fill"
         case .midi: return "pianokeys.inverse"
         case .font: return "textformat"
+        case .haptics: return "iphone.radiowaves.left.and.right"
+        case .database: return "cylinder.split.1x2.fill"
+        case .lyrics: return "music.note.list"
+        case .colorPalette: return "swatchpalette.fill"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3136,6 +3183,14 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save MIDI")
         case .font:
             return String(localized: "Save Font")
+        case .haptics:
+            return String(localized: "Save AHAP")
+        case .database:
+            return String(localized: "Save DB")
+        case .lyrics:
+            return String(localized: "Save LRC")
+        case .colorPalette:
+            return ext == "gpl" ? String(localized: "Save GPL") : String(localized: "Save ASE")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -3999,6 +4054,7 @@ private struct StudioBeforeAfterImageStage: View {
 private struct StudioSingleOutputHeroCard: View {
     let file: StudioOutputFile
     let originalInputImageURL: URL?
+    var companionAudioURL: URL? = nil
     var companionTextOutput: String? = nil
     let isCompact: Bool
     let inputTotalBytes: Int64?
@@ -4028,6 +4084,7 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var heroThumbnail: CGImage?
     @State private var originalImageThumbnail: CGImage?
     @State private var imageFrameCount: Int = 1
+    @State private var dynamicHEICInfo: StudioParsedDynamicHEICInfo?
     @State private var animatedImageController = StudioAnimatedImageController()
     @State private var imageHasAlpha: Bool = false
     @State private var alphaBackdropMode: Int = 0 // 0: checkerboard, 1: light, 2: dark
@@ -4203,6 +4260,7 @@ private struct StudioSingleOutputHeroCard: View {
             compareSplitFraction = 0.5
             originalImageThumbnail = nil
             imageFrameCount = 1
+            dynamicHEICInfo = nil
             imageHasAlpha = false
             alphaBackdropMode = 0
             imageZoomLevel = 1.0
@@ -4290,7 +4348,16 @@ private struct StudioSingleOutputHeroCard: View {
                 }.value
                 imageFrameCount = imgInfo.0
                 imageHasAlpha = imgInfo.1
-                if imgInfo.0 > 1 {
+                let lowerExt = targetURL.pathExtension.lowercased()
+                if imgInfo.0 >= 2 && (lowerExt == "heic" || lowerExt == "heics" || lowerExt == "heif") {
+                    let dyn = await Task.detached(priority: .userInitiated) {
+                        StudioPrismAppleEngines.inspectDynamicHEIC(url: targetURL, maxPixelSize: 1280)
+                    }.value
+                    dynamicHEICInfo = dyn
+                    if dyn == nil {
+                        animatedImageController.load(url: targetURL, reduceMotion: reduceMotion)
+                    }
+                } else if imgInfo.0 > 1 {
                     animatedImageController.load(url: targetURL, reduceMotion: reduceMotion)
                 }
                 await loadHeroThumbnail(targetSize: CGSize(width: 640, height: 400))
@@ -4460,7 +4527,7 @@ private struct StudioSingleOutputHeroCard: View {
 
     private var showsStandaloneFileMeta: Bool {
         switch category {
-        case .pdf, .ebookEPUB, .font, .calendar, .contact, .webpage, .archive, .generic:
+        case .pdf, .ebookEPUB, .font, .haptics, .database, .lyrics, .colorPalette, .calendar, .contact, .webpage, .archive, .generic:
             return false
         default:
             return true
@@ -4596,7 +4663,19 @@ private struct StudioSingleOutputHeroCard: View {
     private var previewStage: some View {
         switch category {
         case .image(let hasAlphaPotential):
-            imageHeroStage(hasAlphaPotential: hasAlphaPotential)
+            if let dynInfo = dynamicHEICInfo {
+                StudioInteractiveDynamicWallpaperStage(
+                    info: dynInfo,
+                    isCompact: isCompact,
+                    accentColor: activeAccentColor,
+                    onPreview: onPreview,
+                    onAccentChanged: { primary, secondary in
+                        applyChameleonAccent(primary, secondary: secondary)
+                    }
+                )
+            } else {
+                imageHeroStage(hasAlphaPotential: hasAlphaPotential)
+            }
         case .video:
             videoHeroStage
         case .audio(let isRingtone):
@@ -4671,6 +4750,47 @@ private struct StudioSingleOutputHeroCard: View {
             StudioInteractiveFontSpecimenStage(
                 url: file.url,
                 filename: file.filename,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .haptics:
+            StudioInteractiveHapticsAHAPStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .database:
+            StudioInteractiveSQLiteStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .lyrics:
+            StudioInteractiveLyricSheetStage(
+                url: file.url,
+                companionAudioURL: companionAudioURL,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .colorPalette:
+            StudioInteractiveColorPaletteStage(
+                url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
                 onCopyText: onCopyRawText,
@@ -4883,6 +5003,8 @@ private struct StudioSingleOutputHeroCard: View {
                     ForEach(imageDominantSwatches, id: \.hex) { swatch in
                         Button {
                             onCopyRawText(swatch.hex)
+                            let alt = imageDominantSwatches.first(where: { $0.hex != swatch.hex })?.color
+                            applyChameleonAccent(swatch.color, secondary: alt)
                             withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.8)) {
                                 copiedSwatchHex = swatch.hex
                             }
@@ -6188,7 +6310,7 @@ private struct StudioSingleOutputHeroCard: View {
         }
         .padding(14)
         .background {
-            LiquidGlassControlSurface(cornerRadius: 16, isHighlighted: isPreviewHovered, accentTint: category.accentColor)
+            LiquidGlassControlSurface(cornerRadius: 16, isHighlighted: isPreviewHovered, accentTint: activeAccentColor)
         }
         #if os(macOS)
         .onHover { isPreviewHovered = $0 }
@@ -7109,6 +7231,61 @@ private struct StudioSingleOutputHeroCard: View {
                         }
                         .buttonStyle(TactileGlassButtonStyle())
                         .help(String(localized: "Generate interactive HTML Type Specimen"))
+
+                    case .haptics:
+                        Button(action: onCopyFileText) {
+                            Label(copiedFeedback ? String(localized: "Copied") : String(localized: "Copy JSON"), systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(copiedFeedback ? Color.green : .primary)
+                                .contentTransition(.symbolEffect(.replace))
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Copy .ahap JSON"))
+
+                    case .database:
+                        Button {
+                            onRunFollowUp(String(localized: "Inspect this SQLite database schema & rows as an interactive HTML explorer"))
+                        } label: {
+                            Label(String(localized: "Explorer HTML"), systemImage: "cylinder.split.1x2.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Export interactive SQLite HTML Explorer"))
+
+                    case .lyrics:
+                        Button {
+                            onRunFollowUp(String(localized: "Render a vertical 9:16 Liquid Glass synced lyric video (.mp4)"))
+                        } label: {
+                            Label(String(localized: "Lyric Video"), systemImage: "quote.bubble.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Render synced Liquid Glass lyric video (.mp4)"))
+
+                    case .colorPalette:
+                        Button {
+                            onRunFollowUp(String(localized: "Bundle all generated files into a single ZIP archive"))
+                        } label: {
+                            Label(String(localized: "Package ZIP"), systemImage: "archivebox")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Bundle palette file into a ZIP archive"))
 
                     case .archive:
                         Button {
@@ -8076,7 +8253,7 @@ struct StudioExportFileDocument: FileDocument {
             .plainText, .utf8PlainText,
             .data, .item
         ]
-        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "md", "m4r", "json", "csv", "html", "ics", "vcf", "svg", "epub", "cube", "usdz", "gpx", "mid", "midi", "ttf", "otf", "ttc"] {
+        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "md", "m4r", "json", "csv", "html", "ics", "vcf", "svg", "epub", "cube", "usdz", "gpx", "mid", "midi", "ttf", "otf", "ttc", "ahap", "sqlite", "sqlite3", "db", "lrc", "ase", "gpl", "heics"] {
             if let ut = UTType(filenameExtension: ext), !types.contains(ut) {
                 types.append(ut)
             }

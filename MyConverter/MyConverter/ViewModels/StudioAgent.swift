@@ -1094,6 +1094,21 @@ enum StudioAgentRunner {
             if hasTextDocuments { domains.insert(.textData) }
             if hasImages { domains.insert(.imageEdit) }
         }
+        if lower.contains("haptic") || lower.contains("ahap") || lower.contains("진동") || lower.contains("햅틱") || lower.contains("lofi") || lower.contains("lo-fi") || lower.contains("slowed") || lower.contains("nightcore") || lower.contains("master") || lower.contains("로파이") || lower.contains("마스터링") || lower.contains("lyric") || lower.contains("lrc") || lower.contains("가사") {
+            domains.insert(.audioEdit)
+            if hasVideos { domains.insert(.videoEdit) }
+            if hasTextDocuments { domains.insert(.textData) }
+        }
+        if lower.contains("wallpaper") || lower.contains("배경화면") || lower.contains("swatch") || lower.contains(".ase") || lower.contains("스와치") {
+            if hasImages { domains.insert(.imageEdit) }
+        }
+        if lower.contains("pose") || lower.contains("skeleton") || lower.contains("biomechanic") || lower.contains("자세") || lower.contains("스켈레톤") || lower.contains("관절") {
+            if hasImages { domains.insert(.imageEdit) }
+            if hasVideos { domains.insert(.videoEdit) }
+        }
+        if lower.contains("sqlite") || lower.contains(".db") || lower.contains("schema") || lower.contains("데이터베이스") || lower.contains("스키마") {
+            domains.insert(.textData)
+        }
         if lower.contains("배경") || lower.contains("누끼") || lower.contains("모자이크") || lower.contains("얼굴") || lower.contains("blur") || lower.contains("워터마크") || lower.contains("watermark") {
             if hasImages { domains.insert(.imageEdit) }
             if hasPDFs { domains.insert(.pdf) }
@@ -1406,7 +1421,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "dynamicWallpaper", "bodyPoseHUD", "colorSwatchASE", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1544,6 +1559,12 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .createDepthParallaxVideo(motionStyle: "beforeAfterWipe")
         case "researchMatrix":
             action = .synthesizeMultiDocumentResearchMatrix
+        case "dynamicWallpaper":
+            action = .createDynamicAppearanceWallpaperHEIC
+        case "bodyPoseHUD":
+            action = .analyzeBodyPoseBiomechanics(style: arguments.mockupTheme ?? "neon")
+        case "colorSwatchASE":
+            action = .extractColorSwatchASE(swatchCount: max(4, min(arguments.topCount ?? 8, 16)))
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1739,7 +1760,7 @@ private nonisolated struct StudioVideoEditTool: Tool {
     struct Arguments {
         @Guide(description: "Video editing operation.", .anyOf([
             "removeSilence", "compressToTargetMB", "trim", "splitEqualClips", "changeSpeed", "loopVideo", "reverseVideo", "createBoomerang", "applyFilter", "fadeInOut", "addTextOverlay", "burnSubtitles", "overlayLogo", "mute",
-            "rotate", "flipHorizontal", "reframeAspectRatio", "cropAspectRatio", "remux", "createGIF", "mergeClips", "splitScreenCompare", "pictureInPicture", "muxWithAudio", "mixBackgroundMusic", "geoRouteGPX", "extractColorLUT", "beatVisualizer"
+            "rotate", "flipHorizontal", "reframeAspectRatio", "cropAspectRatio", "remux", "createGIF", "mergeClips", "splitScreenCompare", "pictureInPicture", "muxWithAudio", "mixBackgroundMusic", "geoRouteGPX", "extractColorLUT", "beatVisualizer", "bodyPoseHUD", "generateHapticsAHAP"
         ]))
         var operation: String
 
@@ -1877,6 +1898,10 @@ private nonisolated struct StudioVideoEditTool: Tool {
             action = .extractCinematicLUT
         case "beatVisualizer":
             action = .createBeatSyncedVisualizerVideo
+        case "bodyPoseHUD":
+            action = .analyzeBodyPoseBiomechanics(style: arguments.filterStyle ?? "neon")
+        case "generateHapticsAHAP":
+            action = .generateHapticPatternAHAP(preset: "balanced")
         default:
             action = .smartConvert
         }
@@ -1952,7 +1977,7 @@ private nonisolated struct StudioAudioEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
+            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "generateHapticsAHAP", "createSyncedLyricVideo", "convertToLRC", "masterOrStyleAudio", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
         ]))
         var operation: String
 
@@ -2040,6 +2065,14 @@ private nonisolated struct StudioAudioEditTool: Tool {
             action = .separateAudioStems(mode: arguments.videoTitle ?? "both")
         case "renderSpatial3DAudio":
             action = .renderSpatial3DAudio(preset: arguments.videoTitle ?? "orbit8d")
+        case "generateHapticsAHAP":
+            action = .generateHapticPatternAHAP(preset: arguments.videoTitle ?? "balanced")
+        case "createSyncedLyricVideo":
+            action = .createSyncedLyricVideo(aspect: arguments.videoTitle ?? "portrait")
+        case "convertToLRC":
+            action = .convertToLRCLyrics
+        case "masterOrStyleAudio":
+            action = .masterOrStyleAudio(preset: arguments.videoTitle ?? "master", targetLUFS: -14.0)
         case "podcastShowNotes":
             action = .generateInteractivePodcastShowNotesHTML
         case "twoHostPodcast":
@@ -2261,7 +2294,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2330,6 +2363,13 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.generateFontSpecimenStudio)
         case "researchMatrix":
             return try await context.executeAction(.synthesizeMultiDocumentResearchMatrix)
+        case "sqliteExplorer":
+            let fmt = arguments.replaceOrValueColumn?.lowercased() ?? "html"
+            return try await context.executeAction(.exportSQLiteStudioReport(format: fmt, tableFilter: arguments.searchQuery))
+        case "convertToLRC":
+            return try await context.executeAction(.convertToLRCLyrics)
+        case "createSyncedLyricVideo":
+            return try await context.executeAction(.createSyncedLyricVideo(aspect: arguments.searchQuery ?? "portrait"))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":

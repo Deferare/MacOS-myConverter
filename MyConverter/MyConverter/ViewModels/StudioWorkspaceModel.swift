@@ -304,6 +304,14 @@ final class StudioWorkspaceModel {
         if lower.contains("depth-parallax") || lower.contains("parallax video") || lower.contains("2.5d") || lower.contains("bring this photo to life") || lower.contains("입체 영상") || lower.contains("깊이 패럴랙스") || lower.contains("움직이는 사진") || lower.contains("立体動画") || lower.contains("视差视频") || lower.contains("視差影片") { return "depthParallaxVideo" }
         if lower.contains("specimen") || lower.contains("typeface") || lower.contains("font") && (lower.contains("kit") || lower.contains("glyph") || lower.contains("preview") || lower.contains("inspect")) || lower.contains("폰트 시편") || lower.contains("서체 견본") || lower.contains("フォント見本") || lower.contains("字体样本") || lower.contains("字體樣本") { return "fontSpecimen" }
         if lower.contains("research matrix") || lower.contains("citation matrix") || lower.contains("conflict") && lower.contains("document") || lower.contains("교차 검증") || lower.contains("교차 분석") || lower.contains("리서치 매트릭스") || lower.contains("모순 분석") || lower.contains("クロスチェック") || lower.contains("交叉验证") || lower.contains("交叉驗證") { return "researchMatrix" }
+        if lower.contains("ahap") || lower.contains("haptic") || lower.contains("tactile") || lower.contains("진동 패턴") || lower.contains("햅틱") || lower.contains("触覚") || lower.contains("触感") || lower.contains("觸感") || lower.contains("haptisch") || lower.contains("haptique") || lower.contains("háptic") { return "audioToHaptics" }
+        if lower.contains("dynamic wallpaper") || lower.contains("light/dark") && lower.contains("wallpaper") || lower.contains("appearance wallpaper") || lower.contains("다이나믹 배경") || lower.contains("다이내믹 배경") || lower.contains("라이트/다크 배경") || lower.contains("ダイナミック壁紙") || lower.contains("动态壁纸") || lower.contains("動態桌布") { return "dynamicWallpaper" }
+        if lower.contains("body pose") || lower.contains("biomechanic") || lower.contains("skeleton") || lower.contains("joint angle") || lower.contains("자세 분석") || lower.contains("스켈레톤") || lower.contains("관절 각도") || lower.contains("폼 체크") || lower.contains("姿勢分析") || lower.contains("姿态分析") || lower.contains("姿態分析") { return "bodyPoseHUD" }
+        if lower.contains("lyric video") || lower.contains("kinetic lyric") || lower.contains("synced lyric") && lower.contains("video") || lower.contains("가사 영상") || lower.contains("리릭 비디오") || lower.contains("歌詞動画") || lower.contains("歌词视频") || lower.contains("歌詞影片") { return "lyricVideo" }
+        if lower.contains(".lrc") || lower.contains("lrc lyric") || lower.contains("싱크 가사") || lower.contains("lrc 변환") || lower.contains("歌詞ファイル") { return "convertLRC" }
+        if lower.contains("lo-fi") || lower.contains("lofi") || lower.contains("slowed") || lower.contains("nightcore") || lower.contains("mastering") || lower.contains("studio master") || lower.contains("broadcast radio") || lower.contains("로파이") || lower.contains("슬로우") || lower.contains("나이트코어") || lower.contains("마스터링") || lower.contains("マスタリング") || lower.contains("母带") { return "audioMastering" }
+        if lower.contains("sqlite") || lower.contains(".db") && (lower.contains("table") || lower.contains("explor") || lower.contains("schema") || lower.contains("csv") || lower.contains("json")) || lower.contains("데이터베이스 탐색") || lower.contains("스키마") || lower.contains("データベース") || lower.contains("数据库") { return "sqliteExplorer" }
+        if lower.contains(".ase") || lower.contains("adobe swatch") || lower.contains("swatch palette") || lower.contains("스와치") || lower.contains("ase 팔레트") || lower.contains("スウォッチ") || lower.contains("色板") { return "colorSwatchASE" }
         if lower.contains(".svg") || lower.contains("vectorize") || lower.contains("scalable svg") || lower.contains("벡터화") || lower.contains("svg 변환") || lower.contains("ベクター") || lower.contains("矢量") || lower.contains("向量") || lower.contains("vektorisier") || lower.contains("vectoriz") || lower.contains("vectoris") || lower.contains("vettorial") { return "vectorizeSVG" }
         if lower.contains(".epub") || lower.contains("epub") || lower.contains("apple books") || lower.contains("ebook") || lower.contains("전자책") || lower.contains("이북") || lower.contains("電子書籍") || lower.contains("电子书") || lower.contains("電子書") || lower.contains("libro electrónico") || lower.contains("livre numérique") { return "publishEPUB" }
         if lower.contains("apply") && (lower.contains("lut") || lower.contains(".cube")) || lower.contains("transfer") && lower.contains("color grade") || lower.contains("lut 적용") || lower.contains("색감 이식") || lower.contains("색감 적용") { return "applyColorLUT" }
@@ -709,18 +717,42 @@ final class StudioWorkspaceModel {
             hints.append("target goal: 3D Spatial Binaural Audio (.m4a)")
         } else if lower.contains("font") || lower.contains("typeface") || lower.contains("폰트") || lower.contains("서체") || lower.contains("フォント") || lower.contains("字体") {
             hints.append("target goal: CoreText Interactive Type Specimen & CSS/SwiftUI kit (.html)")
+        } else if lower.contains("haptic") || lower.contains("ahap") || lower.contains("tactile") || lower.contains("햅틱") || lower.contains("진동") || lower.contains("触覚") || lower.contains("触感") {
+            hints.append("target platform: Apple CoreHaptics (.ahap tactile audio pattern)")
+        } else if lower.contains("wallpaper") || lower.contains("배경화면") || lower.contains("壁紙") || lower.contains("壁纸") || lower.contains("桌布") {
+            hints.append("target platform: macOS Dynamic Light/Dark Appearance Wallpaper (.heic)")
+        } else if lower.contains("pose") || lower.contains("skeleton") || lower.contains("workout") || lower.contains("자세") || lower.contains("관절") || lower.contains("폼") || lower.contains("姿勢") || lower.contains("姿态") {
+            hints.append("target goal: Vision AI 19-joint Body Pose & Biomechanics HUD (.png / .mp4)")
+        } else if lower.contains("lyric") || lower.contains("lrc") || lower.contains("가사") || lower.contains("리릭") || lower.contains("歌詞") || lower.contains("歌词") {
+            hints.append("target goal: Apple Music-style Liquid Glass Synced Lyric Video (.mp4) or .lrc lyrics")
+        } else if lower.contains("lofi") || lower.contains("lo-fi") || lower.contains("slowed") || lower.contains("nightcore") || lower.contains("master") || lower.contains("로파이") || lower.contains("마스터링") {
+            hints.append("target goal: AVAudioEngine DSP Mastering / Mood Transformation (.m4a)")
+        } else if lower.contains("sqlite") || lower.contains("schema") || lower.contains("database") || lower.contains("스키마") || lower.contains("데이터베이스") {
+            hints.append("target goal: On-device SQLite3 Explorer (.html) or CSV/JSON table export")
+        } else if lower.contains("swatch") || lower.contains(".ase") || lower.contains("photoshop") || lower.contains("procreate") || lower.contains("스와치") {
+            hints.append("target platform: Adobe Swatch Exchange (.ase) color palette")
         }
         // Negation & constraint awareness across languages
         if lower.contains("without crop") || lower.contains("no crop") || lower.contains("자르지 말고") || lower.contains("안 자르고") || lower.contains("切らずに") || lower.contains("不裁剪") || lower.contains("ohne zuschnitt") || lower.contains("sin recortar") || lower.contains("sans recadrer") {
             hints.append("constraint: preserve full frame without cropping (pad/fit)")
+        }
+        if lower.contains("keep background") || lower.contains("without removing background") || lower.contains("배경 유지") || lower.contains("배경 그대로") || lower.contains("背景を残") || lower.contains("保留背景") {
+            hints.append("constraint: keep original background intact")
+        }
+        if lower.contains("keep transparency") || lower.contains("alpha") || lower.contains("투명 유지") || lower.contains("투명도 유지") || lower.contains("透過維持") || lower.contains("保留透明") {
+            hints.append("constraint: preserve alpha transparency (PNG/WebP)")
         }
         if lower.contains("lossless") || lower.contains("무손실") || lower.contains("화질 유지") || lower.contains("無劣化") || lower.contains("无损") || lower.contains("verlustfrei") {
             hints.append("constraint: lossless / highest fidelity output")
         }
         if lower.contains("too dark") || lower.contains("어두워") || lower.contains("어둡") || lower.contains("暗い") || lower.contains("太暗") {
             hints.append("symptom fix: brighten exposure and pro-enhance clarity")
+        } else if lower.contains("blurry") || lower.contains("out of focus") || lower.contains("흐릿") || lower.contains("초점") || lower.contains("ぼやけ") || lower.contains("模糊") {
+            hints.append("symptom fix: upscale 2x and sharpen blurry focus")
         } else if lower.contains("too quiet") || lower.contains("소리 작") || lower.contains("목소리 작") || lower.contains("声が小さい") || lower.contains("声音太小") {
             hints.append("symptom fix: boost vocal clarity and normalize audio loudness")
+        } else if lower.contains("flat sound") || lower.contains("muddy") || lower.contains("답답한 소리") || lower.contains("먹먹") || lower.contains("こもっ") || lower.contains("发闷") {
+            hints.append("symptom fix: run Studio Audio Mastering (-14 LUFS EQ + limiter)")
         }
         return hints.isEmpty ? nil : hints.joined(separator: "; ")
     }
@@ -1767,6 +1799,16 @@ final class StudioWorkspaceModel {
             return selectDiverseSuggestions(from: pool)
         }
 
+        // 5b. Audio + Timed Lyrics/Subtitles (.lrc / .srt / .vtt) (+ optional cover art image)
+        if aCount > 0 && (signals.hasLRCFile || signals.subtitleCueCount > 0) && vCount == 0 && pCount == 0 {
+            add("al-lyric-video-916", String(localized: "Render a vertical 9:16 Liquid Glass synced lyric video (.mp4)"), String(localized: "\"Create synced lyric video in Studio\""), .creative, priority: 100)
+            add("al-lyric-video-169", String(localized: "Render a widescreen 16:9 Liquid Glass synced lyric video (.mp4)"), String(localized: "\"Create widescreen lyric video in Studio\""), .creative, priority: 95)
+            add("al-haptics", String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap) from this audio"), String(localized: "\"Generate haptic pattern in Studio\""), .workflow, priority: 92)
+            add("al-master", String(localized: "Master this track to -14 LUFS with studio EQ & true-peak limiter (.m4a)"), String(localized: "\"Master audio track in Studio\""), .conversion, priority: 88)
+            add("al-zip", String(localized: "Bundle all attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .privacy, priority: 68)
+            return selectDiverseSuggestions(from: pool)
+        }
+
         // 5. Images + Audio mixed (music slideshow)
         if iCount > 0 && aCount > 0 && vCount == 0 && pCount == 0 {
             add("ia-slideshow", String(localized: "Turn these photos and audio into a slideshow video"), String(localized: "\"Create a photo slideshow video in Studio\""), .creative, priority: 95)
@@ -1837,6 +1879,12 @@ final class StudioWorkspaceModel {
                 }
                 if signals.videoHasGPSLocation {
                     add("v1-geo-gpx", String(localized: "Extract embedded GPS coordinates into an interactive route map (.gpx)"), String(localized: "\"Create GPS route map in Studio\""), .intelligence, priority: 95)
+                }
+                if signals.hasFullBodyPoseInVideo {
+                    add("v1-body-pose", String(localized: "Analyze full-body pose & joint angles with Vision AI HUD (.mp4)"), String(localized: "\"Analyze video body pose in Studio\""), .intelligence, priority: 99)
+                }
+                if hasAudTrack {
+                    add("v1-audio-haptics", String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap) from video audio"), String(localized: "\"Generate haptic pattern in Studio\""), .creative, priority: 84)
                 }
                 if hasAudTrack {
                     add("v1-burnsub", String(localized: "Generate subtitles and burn them onto the video"), String(localized: "\"Burn subtitles into video with Studio\""), .intelligence, priority: signals.videoHasTalkingFace ? 97 : 90)
@@ -1937,6 +1985,17 @@ final class StudioWorkspaceModel {
                 }
                 if signals.hasCameraEXIFTelemetry || (!signals.hasScreenshotLikeImage && !signals.hasDocumentInImage) {
                     add("i1-film-lut", String(localized: "Extract this photo's film color DNA as a 3D LUT (.cube)"), String(localized: "\"Extract 3D color LUT in Studio\""), .creative, priority: signals.hasCameraEXIFTelemetry ? 98 : 88)
+                    add("i1-swatch-ase", String(localized: "Extract an AI-named Adobe Swatch color palette (.ase)"), String(localized: "\"Extract Adobe Swatch palette in Studio\""), .creative, priority: (signals.hasDesignOrBrandImage || signals.isHighAestheticPhoto) ? 97 : 86)
+                    add("i1-dynamic-wallpaper", String(localized: "Build a macOS Light/Dark Dynamic Appearance Wallpaper (.heic)"), String(localized: "\"Create dynamic wallpaper in Studio\""), .creative, priority: signals.isHighAestheticPhoto ? 99 : 87)
+                }
+                if signals.hasFullBodyPoseInImage {
+                    add("i1-body-pose", String(localized: "Analyze \(signals.detectedBodyPoseJointCount)-joint body pose & angles with Vision AI HUD (.png)"), String(localized: "\"Analyze photo body pose in Studio\""), .intelligence, priority: 100)
+                }
+                if let bcHint = signals.detectedBarcodePayloadHint {
+                    add("i1-barcode-decoded", String(localized: "Scan & decode full QR/barcode data (\(bcHint))"), String(localized: "\"Scan barcode in Studio\""), .intelligence, priority: 100)
+                }
+                if signals.isBlurryOrSoftPhoto {
+                    add("i1-blur-sharpen", String(localized: "Upscale 2× and denoise to sharpen soft focus"), String(localized: "\"Upscale and denoise image in Studio\""), .conversion, priority: 100)
                 }
                 if signals.isPanoramaImage {
                     add("i1-carousel-split", String(localized: "Split this wide image into a 3-slide Instagram carousel"), String(localized: "\"Split image into carousel tiles in Studio\""), .creative, priority: 97)
@@ -2002,6 +2061,9 @@ final class StudioWorkspaceModel {
                 add("i1-palette", String(localized: "Extract the dominant color palette with HEX codes"), String(localized: "\"Extract color palette in Studio\""), .creative, priority: 72)
                 return selectDiverseSuggestions(from: pool)
             } else if iCount == 2 {
+                if signals.hasLightDarkWallpaperPair {
+                    add("i2-dynamic-wallpaper", String(localized: "Combine Light & Dark photos into a macOS Dynamic Wallpaper (.heic)"), String(localized: "\"Create dynamic Light Dark wallpaper in Studio\""), .creative, priority: 100)
+                }
                 if signals.hasBeforeAfterPhotoPair {
                     add("i2-wipe-video", String(localized: "Create a Vision-aligned Before & After liquid wipe reveal video (.mp4)"), String(localized: "\"Create before and after wipe video in Studio\""), .creative, priority: 100)
                 }
@@ -2051,6 +2113,10 @@ final class StudioWorkspaceModel {
                         add("a1-audio-midi", String(localized: "Transcribe melody & chords into an editable MIDI score (.mid)"), String(localized: "\"Transcribe audio to MIDI in Studio\""), .creative, priority: 97)
                     }
                     add("a1-spatial-8d", String(localized: "Transform into immersive 3D Spatial 8D binaural audio (.m4a)"), String(localized: "\"Render 3D spatial 8D audio in Studio\""), .creative, priority: 98)
+                    add("a1-haptics-ahap", String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap) from this beat"), String(localized: "\"Generate haptic pattern in Studio\""), .creative, priority: signals.isHapticFriendlyAudio ? 100 : 94)
+                    add("a1-master-lufs", String(localized: "Master this track to -14 LUFS with studio EQ & true-peak limiter (.m4a)"), String(localized: "\"Master audio track in Studio\""), .conversion, priority: 98)
+                    add("a1-lofi-vinyl", String(localized: "Remix into warm Lo-Fi Vinyl aesthetic with subtle crackle (.m4a)"), String(localized: "\"Transform audio to Lo-Fi Vinyl in Studio\""), .creative, priority: 93)
+                    add("a1-lyric-video", String(localized: "Transcribe & render a Liquid Glass synced lyric video (.mp4)"), String(localized: "\"Create synced lyric video in Studio\""), .workflow, priority: signals.hasCenterPannedVocals ? 96 : 86)
                     if signals.estimatedAudioBPM > 0 {
                         add("a1-beat-visualizer", String(localized: "Create a \(signals.estimatedAudioBPM) BPM beat-synced spectrum visualizer video (.mp4)"), String(localized: "\"Create beat-synced visualizer video in Studio\""), .creative, priority: 99)
                     } else {
@@ -2101,6 +2167,10 @@ final class StudioWorkspaceModel {
                         add("a1-audio-midi", String(localized: "Transcribe melody & chords into an editable MIDI score (.mid)"), String(localized: "\"Transcribe audio to MIDI in Studio\""), .creative, priority: 93)
                     }
                     add("a1-spatial-8d", String(localized: "Transform into immersive 3D Spatial 8D binaural audio (.m4a)"), String(localized: "\"Render 3D spatial 8D audio in Studio\""), .creative, priority: 86)
+                    if signals.isHapticFriendlyAudio {
+                        add("a1-haptics-ahap", String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap)"), String(localized: "\"Generate haptic pattern in Studio\""), .creative, priority: 95)
+                    }
+                    add("a1-broadcast-master", String(localized: "Master voice with Broadcast Radio EQ & -14 LUFS limiter (.m4a)"), String(localized: "\"Master audio track in Studio\""), .conversion, priority: 92)
                 }
                 add("a1-speed15", String(localized: "Speed up this audio to 1.5× for faster listening"), String(localized: "\"Change audio speed in Studio\""), .workflow, priority: 82)
                 add("a1-sound", String(localized: "Detect and timestamp sound events with SoundAnalysis"), String(localized: "\"Classify audio sounds with Studio\""), .privacy, priority: 80)
@@ -2286,6 +2356,38 @@ final class StudioWorkspaceModel {
             return selectDiverseSuggestions(from: pool)
         }
 
+        // 12d. SQLite database (.sqlite / .sqlite3 / .db)
+        if signals.hasSQLiteFile {
+            if let primaryTable = signals.detectedSQLitePrimaryTable, signals.detectedSQLiteTableCount > 0 {
+                add("db-explore-named", String(localized: "Explore '\(primaryTable)' & \(signals.detectedSQLiteTableCount) SQLite tables as an interactive dashboard (.html)"), String(localized: "\"Explore SQLite database in Studio\""), .intelligence, priority: 100)
+                add("db-export-csv", String(localized: "Export table '\(primaryTable)' from this SQLite database to CSV"), String(localized: "\"Export SQLite table to CSV in Studio\""), .conversion, priority: 96)
+            } else {
+                add("db-explore", String(localized: "Inspect this SQLite database schema & rows as an interactive HTML explorer"), String(localized: "\"Explore SQLite database in Studio\""), .intelligence, priority: 100)
+                add("db-export-csv", String(localized: "Export the main SQLite table to a clean CSV spreadsheet"), String(localized: "\"Export SQLite table to CSV in Studio\""), .conversion, priority: 95)
+            }
+            add("db-export-json", String(localized: "Export all SQLite tables into structured JSON"), String(localized: "\"Export SQLite database to JSON in Studio\""), .workflow, priority: 90)
+            return selectDiverseSuggestions(from: pool)
+        }
+
+        // 12e. Synced LRC lyrics (.lrc)
+        if signals.hasLRCFile {
+            add("lrc-video", String(localized: "Render a Liquid Glass kinetic lyric video from these \(max(1, signals.detectedLRCLineCount)) lines (.mp4)"), String(localized: "\"Create synced lyric video in Studio\""), .creative, priority: 100)
+            add("lrc-translate", String(localized: "Translate these lyrics on-device with Apple Translation"), String(localized: "\"Translate lyrics in Studio\""), .intelligence, priority: 92)
+            return selectDiverseSuggestions(from: pool)
+        }
+
+        // 12f. CoreHaptics (.ahap) & Adobe Swatch Palette (.ase / .gpl)
+        if signals.hasAHAPFile {
+            add("ahap-inspect", String(localized: "Inspect file details and compute SHA-256 checksum for this .ahap pattern"), String(localized: "\"Verify file checksum in Studio\""), .intelligence, priority: 96)
+            add("ahap-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 84)
+            return selectDiverseSuggestions(from: pool)
+        }
+        if signals.hasColorPaletteFile {
+            add("ase-inspect", String(localized: "Inspect file details and compute SHA-256 checksum for this palette"), String(localized: "\"Verify file checksum in Studio\""), .intelligence, priority: 95)
+            add("ase-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 84)
+            return selectDiverseSuggestions(from: pool)
+        }
+
         // 13. Fallback for other file types
         add("other-inspect", String(localized: "Inspect file details, codecs, and metadata"), String(localized: "\"Inspect media batch summary with MyConverter\""), .intelligence, priority: 90)
         add("other-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 85)
@@ -2327,6 +2429,8 @@ final class StudioWorkspaceModel {
         case audioVideoOrText
         case midiFile
         case fontFile
+        case sqliteFile
+        case imageOrVideo
         case fileFreeOrAny
     }
 
@@ -2393,6 +2497,11 @@ final class StudioWorkspaceModel {
         case .fontFile:
             let hasOutFont = latestResult?.outputFiles.contains { ["ttf", "otf", "ttc"].contains($0.fileExtension.lowercased()) } ?? false
             return attachedFileSignals.hasFontFile || hasOutFont
+        case .sqliteFile:
+            let hasOutDB = latestResult?.outputFiles.contains { ["sqlite", "sqlite3", "db"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasSQLiteFile || hasOutDB
+        case .imageOrVideo:
+            return hasImages || hasVideos || hasOutImage || hasOutVideo
         case .fileFreeOrAny:
             return true
         }
@@ -2815,6 +2924,30 @@ final class StudioWorkspaceModel {
         }
         if s.isMultiDocumentResearchCorpus && id.contains("research-matrix") {
             boost += 13
+        }
+        if s.isHapticFriendlyAudio && id.contains("haptic") {
+            boost += 14
+        }
+        if (s.hasLightDarkWallpaperPair || s.isHighAestheticPhoto) && id.contains("dynamic-wallpaper") {
+            boost += s.hasLightDarkWallpaperPair ? 16 : 9
+        }
+        if (s.hasFullBodyPoseInImage || s.hasFullBodyPoseInVideo) && id.contains("body-pose") {
+            boost += 15
+        }
+        if s.isBlurryOrSoftPhoto && id.contains("upscale") {
+            boost += 12
+        }
+        if (s.hasLRCFile || s.subtitleCueCount > 0 || s.hasCenterPannedVocals) && id.contains("lyric") {
+            boost += (s.hasLRCFile || s.subtitleCueCount > 0) ? 15 : 8
+        }
+        if (s.isLikelyMusicOrInstrumental || s.isQuietAudio) && (id.contains("master") || id.contains("lofi") || id.contains("slowed")) {
+            boost += 9
+        }
+        if s.hasSQLiteFile && id.contains("sqlite") {
+            boost += 16
+        }
+        if (s.hasDesignOrBrandImage || s.isHighAestheticPhoto) && id.contains("swatch-ase") {
+            boost += 11
         }
         let affinity = StudioWorkspaceModel.savedCategoryAffinity()[category.rawValue] ?? 0
         if affinity >= 3 {
@@ -3433,6 +3566,60 @@ final class StudioWorkspaceModel {
             }
         }
 
+        // Dynamic Target LUFS Mastering (e.g. "-14 lufs", "-16", "마스터링 -12")
+        if satisfies(.audio) {
+            if let regex = try? NSRegularExpression(pattern: #"-(\d{1,2})\s*(?:lufs|db|루프스)?"#, options: .caseInsensitive),
+               (normalizedQuery.contains("master") || normalizedQuery.contains("lufs") || normalizedQuery.contains("loud") || normalizedQuery.contains("마스터") || normalizedQuery.contains("음압") || normalizedQuery.contains("라우드")),
+               let m = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let r = Range(m.range(at: 1), in: normalizedQuery),
+               let val = Int(normalizedQuery[r]), val >= 6 && val <= 24 {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-master-lufs-\(val)",
+                        prompt: String(localized: "Master this track to -\(val) LUFS with studio EQ & true-peak limiter (.m4a)"),
+                        siriHint: String(localized: "\"Master audio to -\(val) LUFS in Studio\"")
+                    )
+                )
+            }
+        }
+
+        // Dynamic Color Swatch Count for Adobe .ase (e.g. "6 swatch", "12 colors ase", "팔레트 10")
+        if satisfies(.image) && (normalizedQuery.contains("swatch") || normalizedQuery.contains("ase") || normalizedQuery.contains("스와치") || normalizedQuery.contains("팔레트") || normalizedQuery.contains("palette")) {
+            if let regex = try? NSRegularExpression(pattern: #"\b(\d{1,2})\b"#),
+               let m = regex.firstMatch(in: normalizedQuery, range: NSRange(location: 0, length: (normalizedQuery as NSString).length)),
+               let r = Range(m.range(at: 1), in: normalizedQuery),
+               let cnt = Int(normalizedQuery[r]), cnt >= 4 && cnt <= 16 {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-ase-count-\(cnt)",
+                        prompt: String(localized: "Extract a \(cnt)-color AI-named Adobe Swatch palette (.ase)"),
+                        siriHint: String(localized: "\"Extract \(cnt)-color Adobe Swatch palette in Studio\"")
+                    )
+                )
+            }
+        }
+
+        // Platform / Destination Smart Spec Resolver (10-language conversational shortcuts)
+        if satisfies(.video) {
+            if normalizedQuery.contains("discord") || normalizedQuery.contains("디스코드") || normalizedQuery.contains("kakao") || normalizedQuery.contains("카톡") || normalizedQuery.contains("카카오톡") {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-dest-messenger-10mb",
+                        prompt: String(localized: "Compress this video under 10 MB for Discord or messenger sharing"),
+                        siriHint: String(localized: "\"Compress video under 10 MB with MyConverter\"")
+                    )
+                )
+            } else if normalizedQuery.contains("reels") || normalizedQuery.contains("릴스") || normalizedQuery.contains("shorts") || normalizedQuery.contains("쇼츠") || normalizedQuery.contains("tiktok") || normalizedQuery.contains("틱톡") {
+                dynamicItems.append(
+                    StudioSuggestionItem(
+                        id: "dyn-dest-vertical-916",
+                        prompt: String(localized: "Cut silent pauses, reframe 9:16, and burn subtitles"),
+                        siriHint: String(localized: "\"Prepare vertical Shorts video in Studio\"")
+                    )
+                )
+            }
+        }
+
         return dynamicItems
     }
 
@@ -3506,15 +3693,21 @@ final class StudioWorkspaceModel {
         let queryKey = "\(targetLang.rawValue)|\(normalizedQuery)"
         guard !Self.pendingSentenceQueryKeys.contains(queryKey) else { return }
 
-        // Ensure full-catalog L2-normalized vectors are built once per language in the background
+        // Ensure full-catalog L2-normalized vectors are built once per language in the background.
+        // Cross-lingual bridge: when the user types in English on a non-English UI, embed the entry's
+        // canonical English keyword/hint phrase instead of localized text so cosine similarity works accurately.
         if Self.cachedCatalogSentenceVectors[targetLang] == nil && !Self.pendingCatalogVectorLanguages.contains(targetLang) {
             Self.pendingCatalogVectorLanguages.insert(targetLang)
-            let allPairs = Self.indexedPromptCatalog.map { (id: $0.item.id, prompt: $0.lowerPrompt) }
-            Task.detached(priority: .utility) {
+            let useEnglishCanonical = (targetLang == .english && Self.activeAppNLLanguage != .english)
+            let allPairs = Self.indexedPromptCatalog.map { entry -> (id: String, prompt: String) in
+                let text = useEnglishCanonical ? entry.englishSemanticPhrase : entry.lowerPrompt
+                return (id: entry.item.id, prompt: text)
+            }
+            Task.detached(priority: .utility) { [weak self] in
                 var vecMap: [String: [Float]] = [:]
                 vecMap.reserveCapacity(allPairs.count)
                 if let emb = NLEmbedding.sentenceEmbedding(for: targetLang) {
-                    for pair in allPairs {
+                    for pair in allPairs where !pair.prompt.isEmpty {
                         if let rawVec = emb.vector(for: pair.prompt), !rawVec.isEmpty {
                             let fVec = rawVec.map(Float.init)
                             var normSq: Float = 0
@@ -3530,10 +3723,12 @@ final class StudioWorkspaceModel {
                     }
                 }
                 let finalMap = vecMap
-                await MainActor.run {
+                await MainActor.run { [weak self] in
                     Self.pendingCatalogVectorLanguages.remove(targetLang)
                     if !finalMap.isEmpty {
                         Self.cachedCatalogSentenceVectors[targetLang] = finalMap
+                        self?.cachedMatchingKey = ""
+                        self?.sentenceEmbeddingRevision &+= 1
                     }
                 }
             }
@@ -3544,7 +3739,8 @@ final class StudioWorkspaceModel {
 
         Self.pendingSentenceQueryKeys.insert(queryKey)
         let precomputedVecs = Self.cachedCatalogSentenceVectors[targetLang]
-        let missingPairs = missing.map { (id: $0.item.id, prompt: $0.lowerPrompt) }
+        let useEnglishCanonical = (targetLang == .english && Self.activeAppNLLanguage != .english)
+        let missingPairs = missing.map { (id: $0.item.id, prompt: useEnglishCanonical ? $0.englishSemanticPhrase : $0.lowerPrompt) }
         Task.detached(priority: .utility) { [weak self] in
             var computed: [String: Double] = [:]
             if let emb = NLEmbedding.sentenceEmbedding(for: targetLang) {
@@ -3879,6 +4075,14 @@ final class StudioWorkspaceModel {
         case "beforeAfterWipe": return String(localized: "create a before & after liquid wipe reveal video (.mp4)")
         case "fontSpecimen": return String(localized: "build an interactive CoreText type specimen (.html)")
         case "researchMatrix": return String(localized: "cross-check documents into a cited research matrix (.html)")
+        case "audioToHaptics": return String(localized: "generate a CoreHaptics tactile vibration pattern (.ahap)")
+        case "dynamicWallpaper": return String(localized: "build a macOS Light/Dark dynamic wallpaper (.heic)")
+        case "bodyPoseHUD": return String(localized: "analyze body pose & joint angles with Vision AI")
+        case "lyricVideo": return String(localized: "render a Liquid Glass synced lyric video (.mp4)")
+        case "convertLRC": return String(localized: "export synced LRC lyrics (.lrc)")
+        case "audioMastering": return String(localized: "master audio to -14 LUFS or apply Lo-Fi mood (.m4a)")
+        case "sqliteExplorer": return String(localized: "explore SQLite database as an interactive dashboard (.html)")
+        case "colorSwatchASE": return String(localized: "extract an Adobe Swatch color palette (.ase)")
         case "pdf": return String(localized: "combine into a PDF")
         default: return nil
         }
@@ -3897,7 +4101,8 @@ final class StudioWorkspaceModel {
             "lufs", "md", "html", "ai", "hdr", "fps", "mb", "kb",
             "usdz", "gpx", "ar", "3d", "swift", "py", "ts", "js", "sql", "go", "rs", "css",
             "svg", "epub", "cube", "lut", "bpm", "fft", "kanban",
-            "midi", "mid", "ttf", "otf", "ttc", "8d", "hrtf", "mr", "stems", "karaoke", "parallax", "font"
+            "midi", "mid", "ttf", "otf", "ttc", "8d", "hrtf", "mr", "stems", "karaoke", "parallax", "font",
+            "ahap", "haptic", "lrc", "ase", "gpl", "sqlite", "sqlite3", "db", "lofi", "nightcore", "pose", "heics"
         ]
         let parts = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
         var didChange = false
@@ -4304,12 +4509,57 @@ final class StudioWorkspaceModel {
         "zimu": ["subtitle", "srt", "caption"],
         "banzou": ["karaoke", "stems", "vocals", "instrumental"],
         "ziti": ["font", "typeface", "specimen", "glyph"],
-        "duibi": ["compare", "research", "matrix", "before", "after"]
+        "duibi": ["compare", "research", "matrix", "before", "after"],
+        // Prism 10-language synonyms + Romaji/Pinyin bridges
+        "햅틱": ["haptic", "ahap", "tactile", "vibration", "beat"],
+        "진동": ["haptic", "ahap", "tactile", "vibration", "beat"],
+        "haptic": ["haptic", "ahap", "tactile", "vibration", "corehaptics"],
+        "ahap": ["haptic", "ahap", "tactile", "vibration", "corehaptics"],
+        "触覚": ["haptic", "ahap", "tactile", "vibration"],
+        "触感": ["haptic", "ahap", "tactile", "vibration"],
+        "觸感": ["haptic", "ahap", "tactile", "vibration"],
+        "배경화면": ["wallpaper", "dynamic", "heic", "light", "dark", "desktop"],
+        "다이나믹": ["wallpaper", "dynamic", "heic", "light", "dark"],
+        "다이내믹": ["wallpaper", "dynamic", "heic", "light", "dark"],
+        "壁紙": ["wallpaper", "dynamic", "heic", "light", "dark"],
+        "壁纸": ["wallpaper", "dynamic", "heic", "light", "dark"],
+        "桌布": ["wallpaper", "dynamic", "heic", "light", "dark"],
+        "자세": ["pose", "biomechanics", "skeleton", "joint", "angle", "workout", "vision"],
+        "스켈레톤": ["pose", "biomechanics", "skeleton", "joint", "angle"],
+        "관절": ["pose", "biomechanics", "skeleton", "joint", "angle"],
+        "폼체크": ["pose", "biomechanics", "skeleton", "joint", "angle", "workout"],
+        "姿勢": ["pose", "biomechanics", "skeleton", "joint", "angle"],
+        "姿态": ["pose", "biomechanics", "skeleton", "joint", "angle"],
+        "가사": ["lyric", "lrc", "karaoke", "video", "synced", "subtitle"],
+        "리릭": ["lyric", "lrc", "video", "synced", "kinetic"],
+        "歌詞": ["lyric", "lrc", "video", "synced"],
+        "歌词": ["lyric", "lrc", "video", "synced"],
+        "로파이": ["lofi", "lo-fi", "vinyl", "chill", "master", "reverb"],
+        "lofi": ["lofi", "lo-fi", "vinyl", "chill", "slowed", "audio"],
+        "슬로우": ["slowed", "reverb", "dreamy", "lofi", "pitch"],
+        "나이트코어": ["nightcore", "speed", "pitch", "fast", "audio"],
+        "마스터링": ["master", "lufs", "eq", "limiter", "broadcast", "audio"],
+        "マスタリング": ["master", "lufs", "eq", "limiter", "audio"],
+        "母带": ["master", "lufs", "eq", "limiter", "audio"],
+        "sqlite": ["sqlite", "db", "database", "sql", "schema", "table", "csv", "json"],
+        "데이터베이스": ["sqlite", "db", "database", "sql", "schema", "table"],
+        "스키마": ["sqlite", "db", "database", "sql", "schema", "table"],
+        "스와치": ["swatch", "ase", "palette", "color", "adobe", "hex"],
+        "スウォッチ": ["swatch", "ase", "palette", "color", "adobe"],
+        "色板": ["swatch", "ase", "palette", "color", "adobe"],
+        "shindou": ["haptic", "ahap", "tactile", "vibration"],
+        "kabegami": ["wallpaper", "dynamic", "heic", "light", "dark"],
+        "kashi": ["lyric", "lrc", "video", "synced"],
+        "shisei": ["pose", "biomechanics", "skeleton", "joint"],
+        "geci": ["lyric", "lrc", "video", "synced"],
+        "bizhi": ["wallpaper", "dynamic", "heic", "light", "dark"],
+        "shujuku": ["sqlite", "db", "database", "schema", "table"]
     ]
 
     private struct IndexedSearchableSuggestion {
         let item: StudioSuggestionItem
         let lowerPrompt: String
+        let englishSemanticPhrase: String
         let promptWords: [String]
         let promptWordSet: Set<String>
         let promptChosung: String
@@ -4335,9 +4585,12 @@ final class StudioWorkspaceModel {
                 foldedAccents.append(folded)
             }
         }
+        let asciiKeywordPhrase = lowerKeywords.filter { $0.allSatisfy(\.isASCII) && $0.count >= 2 }.prefix(14).joined(separator: " ")
+        let englishSemanticPhrase = asciiKeywordPhrase.isEmpty ? lowerPrompt : asciiKeywordPhrase
         return IndexedSearchableSuggestion(
             item: StudioSuggestionItem(id: entry.id, prompt: entry.prompt, siriHint: entry.siriHint),
             lowerPrompt: lowerPrompt,
+            englishSemanticPhrase: englishSemanticPhrase,
             promptWords: promptWords,
             promptWordSet: Set(promptWords),
             promptChosung: hangulChosung(of: lowerPrompt),
@@ -4733,7 +4986,13 @@ final class StudioWorkspaceModel {
         let wantsLossless = normalizedQuery.contains("lossless") || normalizedQuery.contains("무손실") || normalizedQuery.contains("화질 유지")
             || normalizedQuery.contains("無劣化") || normalizedQuery.contains("无损") || normalizedQuery.contains("無損")
             || normalizedQuery.contains("verlustfrei") || normalizedQuery.contains("sin pérdida") || normalizedQuery.contains("sans perte")
+        let wantsKeepBackground = normalizedQuery.contains("keep background") || normalizedQuery.contains("keep the background")
+            || normalizedQuery.contains("배경 유지") || normalizedQuery.contains("배경 그대로") || normalizedQuery.contains("背景を残") || normalizedQuery.contains("保留背景")
+        let wantsKeepTransparency = normalizedQuery.contains("keep transparency") || normalizedQuery.contains("transparent")
+            || normalizedQuery.contains("투명 유지") || normalizedQuery.contains("투명도 유지") || normalizedQuery.contains("透過維持") || normalizedQuery.contains("保留透明")
         let symptomDark = normalizedQuery.contains("too dark") || normalizedQuery.contains("underexposed") || normalizedQuery.contains("어두") || normalizedQuery.contains("어둡") || normalizedQuery.contains("暗") || normalizedQuery.contains("dunkel") || normalizedQuery.contains("oscuro") || normalizedQuery.contains("sombre")
+        let symptomBlurry = normalizedQuery.contains("blurry") || normalizedQuery.contains("out of focus") || normalizedQuery.contains("low quality") || normalizedQuery.contains("흐릿") || normalizedQuery.contains("뿌얘") || normalizedQuery.contains("초점") || normalizedQuery.contains("ぼやけ") || normalizedQuery.contains("模糊") || normalizedQuery.contains("unscharf") || normalizedQuery.contains("flou") || normalizedQuery.contains("borros")
+        let symptomFlatAudio = normalizedQuery.contains("flat sound") || normalizedQuery.contains("muddy") || normalizedQuery.contains("dull audio") || normalizedQuery.contains("답답") || normalizedQuery.contains("먹먹") || normalizedQuery.contains("こもっ") || normalizedQuery.contains("发闷") || normalizedQuery.contains("dumpf")
         let symptomQuiet = normalizedQuery.contains("too quiet") || normalizedQuery.contains("can't hear") || normalizedQuery.contains("소리 작") || normalizedQuery.contains("소리가 작") || normalizedQuery.contains("목소리 작") || normalizedQuery.contains("声が小さ") || normalizedQuery.contains("声音太小") || normalizedQuery.contains("zu leise")
         let symptomTooBig = normalizedQuery.contains("too big") || normalizedQuery.contains("too large") || normalizedQuery.contains("용량 커") || normalizedQuery.contains("용량이 커") || normalizedQuery.contains("안 보내") || normalizedQuery.contains("重すぎ") || normalizedQuery.contains("太大") || normalizedQuery.contains("zu groß") || normalizedQuery.contains("trop lourd")
         let symptomCrooked = normalizedQuery.contains("crooked") || normalizedQuery.contains("tilted") || normalizedQuery.contains("삐뚤") || normalizedQuery.contains("기울") || normalizedQuery.contains("傾") || normalizedQuery.contains("歪") || normalizedQuery.contains("schief")
@@ -4760,8 +5019,18 @@ final class StudioWorkspaceModel {
                 if entry.item.id.contains("flac") || entry.item.id.contains("png") || entry.item.id.contains("upscale") { symptomConstraintBoost += 12 }
                 else if entry.item.id.contains("compress") { symptomConstraintBoost -= 10 }
             }
+            if wantsKeepBackground {
+                if entry.item.id.contains("nobg") || entry.item.id.contains("remove-bg") { symptomConstraintBoost -= 18 }
+                else if entry.item.id.contains("enhance") || entry.item.id.contains("bokeh") || entry.item.id.contains("color-pop") { symptomConstraintBoost += 10 }
+            }
+            if wantsKeepTransparency {
+                if entry.item.id.contains("png") || entry.item.id.contains("webp") { symptomConstraintBoost += 10 }
+                else if entry.item.id.contains("jpg") || entry.item.id.contains("jpeg") { symptomConstraintBoost -= 14 }
+            }
             if symptomDark && (entry.item.id.contains("enhance") || entry.item.id.contains("horizon")) { symptomConstraintBoost += 16 }
-            if symptomQuiet && (entry.item.id.contains("voice") || entry.item.id.contains("normalize") || entry.item.id.contains("clean")) { symptomConstraintBoost += 16 }
+            if symptomBlurry && (entry.item.id.contains("upscale") || entry.item.id.contains("enhance") || entry.item.id.contains("clean-scan")) { symptomConstraintBoost += 16 }
+            if symptomFlatAudio && (entry.item.id.contains("master") || entry.item.id.contains("voice") || entry.item.id.contains("spatial-8d")) { symptomConstraintBoost += 16 }
+            if symptomQuiet && (entry.item.id.contains("voice") || entry.item.id.contains("normalize") || entry.item.id.contains("clean") || entry.item.id.contains("master")) { symptomConstraintBoost += 16 }
             if symptomTooBig && (entry.item.id.contains("compress") || entry.item.id.contains("webp") || entry.item.id.contains("10mb")) { symptomConstraintBoost += 16 }
             if symptomCrooked && (entry.item.id.contains("horizon") || entry.item.id.contains("enhance") || entry.item.id.contains("scan")) { symptomConstraintBoost += 16 }
             if symptomCantCopy && (entry.item.id.contains("searchable") || entry.item.id.contains("ocr") || entry.item.id.contains("markdown")) { symptomConstraintBoost += 16 }
@@ -7287,6 +7556,110 @@ final class StudioWorkspaceModel {
             keywords: ["research", "matrix", "citation", "cross-check", "conflict", "consensus", "compare", "synthesis", "교차검증", "교차분석", "모순", "인용", "매트릭스", "리서치", "クロスチェック", "交叉验证", "交叉驗證"],
             requirement: .multipleFiles,
             category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-audio-haptic-ahap",
+            prompt: String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap) from this audio"),
+            siriHint: String(localized: "\"Generate haptic pattern in Studio\""),
+            keywords: ["haptic", "ahap", "tactile", "vibration", "corehaptics", "iphone", "beat", "rumble", "bass", "xcode", "햅틱", "진동", "진동패턴", "촉각", "触覚", "触感", "觸感", "haptisch", "haptique", "háptico"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-dynamic-wallpaper",
+            prompt: String(localized: "Build a macOS Light/Dark Dynamic Appearance Wallpaper (.heic)"),
+            siriHint: String(localized: "\"Create dynamic wallpaper in Studio\""),
+            keywords: ["dynamic", "wallpaper", "heic", "light", "dark", "appearance", "macos", "desktop", "day", "night", "twilight", "다이나믹", "다이내믹", "배경화면", "월페이퍼", "라이트", "다크", "ダイナミック壁紙", "动态壁纸", "動態桌布"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-media-body-pose",
+            prompt: String(localized: "Analyze full-body pose & joint angles with Vision AI HUD"),
+            siriHint: String(localized: "\"Analyze body pose in Studio\""),
+            keywords: ["pose", "body", "skeleton", "biomechanics", "joint", "angle", "posture", "workout", "fitness", "golf", "dance", "vision", "자세", "스켈레톤", "관절", "각도", "폼체크", "운동", "姿勢", "姿态", "姿態"],
+            requirement: .imageOrVideo,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-audio-lyric-video",
+            prompt: String(localized: "Render a vertical 9:16 Liquid Glass synced lyric video (.mp4)"),
+            siriHint: String(localized: "\"Create synced lyric video in Studio\""),
+            keywords: ["lyric", "lyrics", "video", "kinetic", "lrc", "karaoke", "synced", "apple music", "mp4", "reels", "shorts", "가사", "가사영상", "리릭", "비디오", "노래방", "歌詞動画", "歌词视频", "歌詞影片"],
+            requirement: .audioVideoOrText,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-convert-lrc",
+            prompt: String(localized: "Convert audio or subtitles into synced LRC lyrics (.lrc)"),
+            siriHint: String(localized: "\"Export synced LRC lyrics in Studio\""),
+            keywords: ["lrc", "lyric", "lyrics", "synced", "timestamp", "srt", "vtt", "가사", "싱크가사", "가사파일", "歌詞"],
+            requirement: .audioVideoOrText,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-audio-master-lufs",
+            prompt: String(localized: "Master this track to -14 LUFS with studio EQ & true-peak limiter (.m4a)"),
+            siriHint: String(localized: "\"Master audio track in Studio\""),
+            keywords: ["master", "mastering", "lufs", "eq", "limiter", "loudness", "broadcast", "punchy", "spotify", "apple music", "m4a", "마스터링", "음압", "이퀄라이저", "리미터", "방송", "マスタリング", "母带"],
+            requirement: .audioOrVideo,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-audio-lofi-vinyl",
+            prompt: String(localized: "Remix into warm Lo-Fi Vinyl aesthetic with subtle crackle (.m4a)"),
+            siriHint: String(localized: "\"Transform audio to Lo-Fi Vinyl in Studio\""),
+            keywords: ["lofi", "lo-fi", "vinyl", "chill", "tape", "warm", "crackle", "reverb", "slow", "m4a", "로파이", "바이닐", "LP", "칠", "잔잔"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-audio-slowed-reverb",
+            prompt: String(localized: "Transform into dreamy Slowed + Reverb audio (.m4a)"),
+            siriHint: String(localized: "\"Create Slowed and Reverb audio in Studio\""),
+            keywords: ["slowed", "reverb", "dreamy", "vaporwave", "cathedral", "pitch", "m4a", "슬로우", "리버브", "몽환"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-audio-nightcore",
+            prompt: String(localized: "Transform into energetic Nightcore remix (.m4a)"),
+            siriHint: String(localized: "\"Create Nightcore remix in Studio\""),
+            keywords: ["nightcore", "speed", "pitch", "fast", "anime", "remix", "m4a", "나이트코어", "빠르게"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-sqlite-explore-html",
+            prompt: String(localized: "Inspect this SQLite database schema & rows as an interactive HTML explorer"),
+            siriHint: String(localized: "\"Explore SQLite database in Studio\""),
+            keywords: ["sqlite", "sqlite3", "db", "database", "sql", "schema", "table", "explorer", "dashboard", "html", "데이터베이스", "스키마", "테이블", "탐색", "データベース", "数据库", "資料庫"],
+            requirement: .sqliteFile,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-sqlite-export-csv",
+            prompt: String(localized: "Export the main SQLite table to a clean CSV spreadsheet"),
+            siriHint: String(localized: "\"Export SQLite table to CSV in Studio\""),
+            keywords: ["sqlite", "db", "database", "csv", "excel", "table", "export", "데이터베이스", "엑셀", "내보내기"],
+            requirement: .sqliteFile,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-sqlite-export-json",
+            prompt: String(localized: "Export all SQLite tables into structured JSON"),
+            siriHint: String(localized: "\"Export SQLite database to JSON in Studio\""),
+            keywords: ["sqlite", "db", "database", "json", "export", "dump", "데이터베이스", "내보내기"],
+            requirement: .sqliteFile,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-swatch-ase",
+            prompt: String(localized: "Extract an AI-named Adobe Swatch color palette (.ase)"),
+            siriHint: String(localized: "\"Extract Adobe Swatch palette in Studio\""),
+            keywords: ["ase", "swatch", "palette", "adobe", "photoshop", "illustrator", "procreate", "figma", "color", "hex", "스와치", "팔레트", "색상표", "スウォッチ", "色板"],
+            requirement: .image,
+            category: .creative
         )
     ]
 
@@ -7402,9 +7775,9 @@ final class StudioWorkspaceModel {
             }
             if ["srt", "vtt"].contains(ext) {
                 return [
-                    String(localized: "Strip timestamps into a clean text transcript"),
-                    String(localized: "Shift subtitle timing by +1.0 second to fix sync"),
-                    String(localized: "Summarize the key points of this transcript")
+                    String(localized: "Render a vertical 9:16 Liquid Glass synced lyric video (.mp4)"),
+                    String(localized: "Convert audio or subtitles into synced LRC lyrics (.lrc)"),
+                    String(localized: "Strip timestamps into a clean text transcript")
                 ]
             }
             if ext == "zip" {
@@ -7448,6 +7821,31 @@ final class StudioWorkspaceModel {
                 return [
                     String(localized: "Build an interactive CoreText Type Specimen & CSS/SwiftUI kit (.html)"),
                     String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "ahap" {
+                return [
+                    String(localized: "Compute SHA-256 checksum for this file"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ["sqlite", "sqlite3", "db"].contains(ext) {
+                return [
+                    String(localized: "Inspect this SQLite database schema & rows as an interactive HTML explorer"),
+                    String(localized: "Export the main SQLite table to a clean CSV spreadsheet"),
+                    String(localized: "Export all SQLite tables into structured JSON")
+                ]
+            }
+            if ext == "lrc" {
+                return [
+                    String(localized: "Render a vertical 9:16 Liquid Glass synced lyric video (.mp4)"),
+                    String(localized: "Translate these lyrics on-device with Apple Translation")
+                ]
+            }
+            if ext == "ase" || ext == "gpl" {
+                return [
+                    String(localized: "Bundle all generated files into a single ZIP archive"),
+                    String(localized: "Compute SHA-256 checksum for this file")
                 ]
             }
             if ["gpx", "geojson"].contains(ext) {
@@ -9664,6 +10062,124 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .generateHapticPatternAHAP(preset):
+            guard let target = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files.first else {
+                throw StudioPrismEngineError.unsupportedInput
+            }
+            let res = try await StudioPrismAppleEngines.generateHapticPatternAHAP(target, preset: preset, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Generated \(res.presetLabel) CoreHaptics pattern with \(res.transientCount) transient hits & \(res.continuousCount) bass swells (.ahap)."),
+                actionLabel: String(localized: "CoreHaptics Pattern"),
+                systemImage: "iphone.radiowaves.left.and.right",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .createDynamicAppearanceWallpaperHEIC:
+            let res = try await StudioPrismAppleEngines.createDynamicAppearanceWallpaperHEIC(files, onSubProgress: onSubProgress)
+            let summary = res.synthesizedDark
+                ? String(localized: "Synthesized twilight Dark variant & packaged dynamic Light/Dark wallpaper (\(res.width)×\(res.height), .heic).")
+                : String(localized: "Combined Light & Dark photos into a macOS Dynamic Appearance Wallpaper (\(res.width)×\(res.height), .heic).")
+            return StudioExecutionResult(
+                summary: summary,
+                actionLabel: String(localized: "Dynamic Wallpaper"),
+                systemImage: "sun.horizon.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .analyzeBodyPoseBiomechanics(style):
+            guard let target = files.first(where: { isImageFile($0) || isVideoFile($0) }) ?? files.first else {
+                throw StudioPrismEngineError.unsupportedInput
+            }
+            let res = try await StudioPrismAppleEngines.analyzeBodyPoseBiomechanics(target, style: style, onSubProgress: onSubProgress)
+            let s = res.summary
+            var details: [String] = [
+                String(localized: "\(s.jointCount) joints · \(s.symmetryScore)% symmetry")
+            ]
+            if let lk = s.leftKneeDeg { details.append("L-Knee \(lk)°") }
+            if let rk = s.rightKneeDeg { details.append("R-Knee \(rk)°") }
+            if let le = s.leftElbowDeg { details.append("L-Elbow \(le)°") }
+            if let re = s.rightElbowDeg { details.append("R-Elbow \(re)°") }
+            if let lean = s.torsoLeanDeg { details.append("Torso lean \(lean)°") }
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered Vision AI biomechanical pose HUD (\(details.joined(separator: " · ")))."),
+                actionLabel: String(localized: "Body Pose HUD"),
+                systemImage: "figure.walk.motion",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createSyncedLyricVideo(aspect):
+            let res = try await StudioPrismAppleEngines.createSyncedLyricVideo(files, aspect: aspect, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered Liquid Glass synced lyric video with \(res.lineCount) timed verses (\(Int(res.durationSeconds.rounded()))s, .mp4)."),
+                actionLabel: String(localized: "Synced Lyric Video"),
+                systemImage: "quote.bubble.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .convertToLRCLyrics:
+            guard let target = files.first else { throw StudioPrismEngineError.unsupportedInput }
+            let res = try await StudioPrismAppleEngines.convertToLRCLyrics(target, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Exported \(res.lineCount) timestamped lyric lines to standard .lrc format."),
+                actionLabel: String(localized: "Synced LRC Lyrics"),
+                systemImage: "music.note.list",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .masterOrStyleAudio(preset, targetLUFS):
+            guard let target = files.first(where: { isAudioFile($0) || isVideoFile($0) }) ?? files.first else {
+                throw StudioPrismEngineError.unsupportedInput
+            }
+            let res = try await StudioPrismAppleEngines.masterOrStyleAudio(target, preset: preset, targetLUFS: targetLUFS, onSubProgress: onSubProgress)
+            let m = res.metrics
+            return StudioExecutionResult(
+                summary: String(localized: "Processed '\(m.presetName)': \(String(format: "%.1f", m.inputLUFS)) → \(String(format: "%.1f", m.outputLUFS)) LUFS (peak \(String(format: "%.1f", m.truePeakDB)) dBTP)."),
+                actionLabel: m.presetName,
+                systemImage: "dial.high.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .exportSQLiteStudioReport(format, tableFilter):
+            guard let target = files.first(where: {
+                let e = URL(filePath: $0.filename).pathExtension.lowercased()
+                return e == "sqlite" || e == "sqlite3" || e == "db"
+            }) ?? files.first else { throw StudioPrismEngineError.unsupportedInput }
+            let res = try await StudioPrismAppleEngines.exportSQLiteStudioReport(target, outputFormat: format, tableNameFilter: tableFilter, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Exported SQLite snapshot (\(res.tableCount) tables, \(res.totalRows) rows) as .\(format.lowercased())."),
+                actionLabel: String(localized: "SQLite Explorer"),
+                systemImage: "cylinder.split.1x2.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .extractColorSwatchASE(swatchCount):
+            guard let target = files.first(where: { isImageFile($0) }) ?? files.first else {
+                throw StudioPrismEngineError.unsupportedInput
+            }
+            let res = try await StudioPrismAppleEngines.extractColorSwatchASE(target, swatchCount: swatchCount, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted \(res.swatches.count)-color Adobe Swatch palette '\(res.paletteTitle)' (.ase)."),
+                actionLabel: String(localized: "Adobe Swatch Palette"),
+                systemImage: "swatchpalette.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -11222,7 +11738,7 @@ final class StudioWorkspaceModel {
     private nonisolated static let supportedTextExtensions: Set<String> = [
         "txt", "md", "markdown", "srt", "vtt", "json", "csv", "tsv", "xml", "log",
         "yaml", "yml", "html", "htm", "css", "js", "jsx", "ts", "tsx", "swift", "py", "sh", "sql", "ini", "toml",
-        "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "gpx", "geojson", "kml"
+        "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "gpx", "geojson", "kml", "lrc"
     ]
 
     nonisolated static func isTextDocumentURL(_ url: URL) -> Bool {
@@ -11801,6 +12317,14 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createDepthParallaxVideo(motionStyle: String)
     case generateFontSpecimenStudio
     case synthesizeMultiDocumentResearchMatrix
+    case generateHapticPatternAHAP(preset: String)
+    case createDynamicAppearanceWallpaperHEIC
+    case analyzeBodyPoseBiomechanics(style: String)
+    case createSyncedLyricVideo(aspect: String)
+    case convertToLRCLyrics
+    case masterOrStyleAudio(preset: String, targetLUFS: Double)
+    case exportSQLiteStudioReport(format: String, tableFilter: String?)
+    case extractColorSwatchASE(swatchCount: Int)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -12070,6 +12594,14 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createDepthParallaxVideo: String(localized: "Lifting Vision depth layers & rendering 2.5D motion video (.mp4)…")
         case .generateFontSpecimenStudio: String(localized: "Inspecting CoreText metrics & building interactive Type Specimen…")
         case .synthesizeMultiDocumentResearchMatrix: String(localized: "Cross-referencing documents with NLEmbedding & FoundationModels…")
+        case .generateHapticPatternAHAP: String(localized: "Analyzing spectral flux & bass transients into CoreHaptics (.ahap)…")
+        case .createDynamicAppearanceWallpaperHEIC: String(localized: "Synthesizing & packaging dynamic Light/Dark HEIC wallpaper…")
+        case .analyzeBodyPoseBiomechanics: String(localized: "Detecting 19-joint Vision body pose & rendering angle HUD…")
+        case .createSyncedLyricVideo: String(localized: "Rendering Liquid Glass synced lyric video (.mp4)…")
+        case .convertToLRCLyrics: String(localized: "Formatting timestamped synced lyrics (.lrc)…")
+        case .masterOrStyleAudio: String(localized: "Running offline AVAudioEngine EQ, reverb & true-peak limiter…")
+        case .exportSQLiteStudioReport: String(localized: "Inspecting SQLite3 schema & exporting structured rows…")
+        case .extractColorSwatchASE: String(localized: "Clustering colors & encoding binary Adobe Swatch (.ase)…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -12344,6 +12876,22 @@ nonisolated enum StudioResolvedAction: Sendable {
             "textformat"
         case .synthesizeMultiDocumentResearchMatrix:
             "doc.text.magnifyingglass"
+        case .generateHapticPatternAHAP:
+            "iphone.radiowaves.left.and.right"
+        case .createDynamicAppearanceWallpaperHEIC:
+            "sun.horizon.fill"
+        case .analyzeBodyPoseBiomechanics:
+            "figure.walk.motion"
+        case .createSyncedLyricVideo:
+            "quote.bubble.fill"
+        case .convertToLRCLyrics:
+            "music.note.list"
+        case .masterOrStyleAudio:
+            "dial.high.fill"
+        case .exportSQLiteStudioReport:
+            "cylinder.split.1x2.fill"
+        case .extractColorSwatchASE:
+            "swatchpalette.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -12929,6 +13477,82 @@ enum StudioNaturalLanguageRouter {
         // Multi-Document NLEmbedding + FoundationModels Cited Research Matrix (.html)
         if fileCount >= 2 && (lower.contains("research matrix") || lower.contains("citation matrix") || lower.contains("cross-check") || lower.contains("conflict brief") || lower.contains("교차 검증") || lower.contains("교차 분석") || lower.contains("리서치 매트릭스") || lower.contains("모순 분석") || lower.contains("クロスチェック") || lower.contains("交叉验证") || lower.contains("交叉驗證")) {
             return .synthesizeMultiDocumentResearchMatrix
+        }
+
+        // Audio -> CoreHaptics Tactile Pattern (.ahap)
+        if (hasAudio || hasVideos) && (lower.contains("ahap") || lower.contains("haptic") || lower.contains("corehaptics") || lower.contains("tactile") || lower.contains("진동 패턴") || lower.contains("햅틱") || lower.contains("触覚") || lower.contains("触感") || lower.contains("觸感") || lower.contains("haptisch") || lower.contains("haptique") || lower.contains("háptic")) {
+            let preset: String = {
+                if lower.contains("bass") || lower.contains("drop") || lower.contains("베이스") { return "bassDrop" }
+                if lower.contains("crisp") || lower.contains("sharp") || lower.contains("ui") || lower.contains("또렷") { return "crispUI" }
+                if lower.contains("cinema") || lower.contains("rumble") || lower.contains("시네마") { return "cinema" }
+                return "balanced"
+            }()
+            return .generateHapticPatternAHAP(preset: preset)
+        }
+
+        // macOS Dynamic Light/Dark Appearance Wallpaper (.heic)
+        if hasImages && (lower.contains("dynamic wallpaper") || lower.contains("appearance wallpaper") || (lower.contains("light") && lower.contains("dark") && lower.contains("wallpaper")) || lower.contains("다이나믹 배경") || lower.contains("다이내믹 배경") || lower.contains("라이트/다크 배경") || lower.contains("ダイナミック壁紙") || lower.contains("动态壁纸") || lower.contains("動態桌布")) {
+            return .createDynamicAppearanceWallpaperHEIC
+        }
+
+        // Vision AI Human Body Pose & Biomechanics HUD (.png / .mp4)
+        if (hasImages || hasVideos) && (lower.contains("body pose") || lower.contains("full-body pose") || lower.contains("biomechanic") || lower.contains("skeleton") || lower.contains("joint angle") || lower.contains("pose hud") || lower.contains("자세 분석") || lower.contains("스켈레톤") || lower.contains("관절 각도") || lower.contains("폼 체크") || lower.contains("姿勢分析") || lower.contains("姿态分析") || lower.contains("姿態分析")) {
+            let style = lower.contains("clinic") ? "clinical" : (lower.contains("minimal") || lower.contains("white") ? "minimal" : "neon")
+            return .analyzeBodyPoseBiomechanics(style: style)
+        }
+
+        // Apple Music-Style Synced Lyric Video (.mp4)
+        if fileCount > 0 && (lower.contains("lyric video") || lower.contains("kinetic lyric") || (lower.contains("synced lyric") && lower.contains("video")) || lower.contains("가사 영상") || lower.contains("리릭 비디오") || lower.contains("歌詞動画") || lower.contains("歌词视频") || lower.contains("歌詞影片")) {
+            let aspect = (lower.contains("16:9") || lower.contains("widescreen") || lower.contains("landscape") || lower.contains("가로")) ? "landscape" : "portrait"
+            return .createSyncedLyricVideo(aspect: aspect)
+        }
+
+        // Synced LRC Lyrics Export (.lrc)
+        if fileCount > 0 && (lower.contains(".lrc") || lower.contains("lrc lyric") || lower.contains("synced lrc") || lower.contains("싱크 가사") || lower.contains("lrc 변환") || lower.contains("가사 파일")) {
+            return .convertToLRCLyrics
+        }
+
+        // AVAudioEngine Offline Mastering & Mood Styles (.m4a)
+        if (hasAudio || hasVideos) && (lower.contains("lo-fi") || lower.contains("lofi") || lower.contains("slowed") || lower.contains("nightcore") || lower.contains("broadcast radio") || lower.contains("studio master") || lower.contains("true-peak limiter") || (lower.contains("master") && (lower.contains("lufs") || lower.contains("track") || lower.contains("eq") || lower.contains("audio"))) || lower.contains("로파이") || lower.contains("슬로우") || lower.contains("나이트코어") || lower.contains("마스터링") || lower.contains("マスタリング") || lower.contains("母带")) {
+            let preset: String = {
+                if lower.contains("lo-fi") || lower.contains("lofi") || lower.contains("vinyl") || lower.contains("로파이") { return "lofi" }
+                if lower.contains("slowed") || lower.contains("슬로우") { return "slowed" }
+                if lower.contains("nightcore") || lower.contains("나이트코어") { return "nightcore" }
+                if lower.contains("broadcast") || lower.contains("radio") || lower.contains("방송") { return "broadcast" }
+                return "master"
+            }()
+            var lufs = -14.0
+            if let regex = try? NSRegularExpression(pattern: #"-(\d{1,2})\s*(?:lufs|db)?"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)),
+               let r = Range(m.range(at: 1), in: lower),
+               let v = Double(lower[r]), v >= 6 && v <= 24 {
+                lufs = -v
+            }
+            return .masterOrStyleAudio(preset: preset, targetLUFS: lufs)
+        }
+
+        // SQLite Database On-Device Explorer / CSV / JSON Export
+        if fileCount > 0 && (lower.contains("sqlite") || ((lower.contains("database") || lower.contains(".db") || lower.contains("데이터베이스")) && (lower.contains("table") || lower.contains("schema") || lower.contains("explor") || lower.contains("csv") || lower.contains("json") || lower.contains("html") || lower.contains("테이블") || lower.contains("스키마")))) {
+            let fmt = lower.contains("csv") ? "csv" : (lower.contains("json") ? "json" : "html")
+            var tableFilter: String?
+            if let regex = try? NSRegularExpression(pattern: #"['\"]([A-Za-z0-9_]+)['\"]"#),
+               let m = regex.firstMatch(in: prompt, range: NSRange(location: 0, length: (prompt as NSString).length)),
+               let r = Range(m.range(at: 1), in: prompt) {
+                tableFilter = String(prompt[r])
+            }
+            return .exportSQLiteStudioReport(format: fmt, tableFilter: tableFilter)
+        }
+
+        // Binary Adobe Swatch Exchange (.ase) Color Palette Extractor
+        if hasImages && (lower.contains(".ase") || lower.contains("adobe swatch") || lower.contains("swatch palette") || lower.contains("스와치") || lower.contains("スウォッチ") || lower.contains("色板") || lower.range(of: #"\base\b"#, options: .regularExpression) != nil) {
+            var count = 8
+            if let regex = try? NSRegularExpression(pattern: #"\b(\d{1,2})\s*(?:-?\s*color|swatch|색|컬러)"#, options: .caseInsensitive),
+               let m = regex.firstMatch(in: lower, range: NSRange(location: 0, length: (lower as NSString).length)),
+               let r = Range(m.range(at: 1), in: lower),
+               let v = Int(lower[r]), v >= 4 && v <= 16 {
+                count = v
+            }
+            return .extractColorSwatchASE(swatchCount: count)
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

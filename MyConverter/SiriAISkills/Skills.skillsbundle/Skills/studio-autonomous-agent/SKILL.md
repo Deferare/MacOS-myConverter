@@ -93,6 +93,20 @@ Use `CreateFontSpecimenIntent` when the user asks Siri to inspect a `.ttf`/`.otf
 
 Use `SynthesizeResearchMatrixIntent` when the user asks Siri to cross-check multiple PDFs, documents, or scans on-device with Apple `NLEmbedding` and `FoundationModels` into a cited Research Matrix highlighting consensus and contradictions (`.html`).
 
+Use `GenerateHapticPatternIntent` when the user asks Siri to convert an audio track or beat into an Apple CoreHaptics tactile vibration pattern (`.ahap`) via Accelerate vDSP spectral-flux onset detection.
+
+Use `CreateDynamicWallpaperIntent` when the user asks Siri to build a native macOS Light/Dark appearance-switching dynamic wallpaper (`.heic`) from two photos or by synthesizing a twilight Dark variant from one photo.
+
+Use `AnalyzeBodyPoseHUDIntent` when the user asks Siri to detect 19-joint human body pose and joint angles with Apple Vision onto a photo (`.png`) or video (`.mp4`).
+
+Use `CreateSyncedLyricVideoIntent` when the user asks Siri to render an Apple Music-style Liquid Glass synced lyric video (`.mp4`) from audio and `.lrc`/`.srt`/`.vtt` lyrics (with automatic on-device speech transcription fallback).
+
+Use `MasterOrStyleAudioIntent` when the user asks Siri to master audio to target LUFS (e.g. -14 LUFS) or transform it into Lo-Fi Vinyl, Slowed+Reverb, Nightcore, or Broadcast Radio (`.m4a`) via offline `AVAudioEngine` DSP.
+
+Use `ExploreSQLiteDatabaseIntent` when the user asks Siri to inspect a `.sqlite`/`.db` database on-device into an interactive HTML Explorer, CSV table, or structured JSON.
+
+Use `ExtractColorSwatchASEIntent` when the user asks Siri to extract an AI-named binary Adobe Swatch Exchange (`.ase`) color palette from an image.
+
 ## Capabilities Routed Automatically by Studio
 - **Two-Stage Autonomous Planning, Deep File Probing, Streaming & Map-Reduce**: Before executing, Studio probes attached media/PDF/text metadata (dimensions, duration, FPS, codecs, HDR/alpha, PDF page count & lock status, CSV/JSON/SRT headers), runs a lightweight on-device `@Generable` capability planner that surfaces its live execution plan, and caps active tools to stay within Apple's 4,096-token on-device context window. For long PDFs, lecture recordings, or large documents exceeding a single window, `analyzeFullDocument` automatically runs on-device `NaturalLanguage` + `FoundationModels` Map-Reduce chunking and streams the synthesized answer token-by-token. For dates, names, organizations, places, emails, phone numbers, and URLs, `extractStructuredEntities` uses Apple's `NaturalLanguage.NLTagger` and `NSDataDetector` deterministically before generating Calendar `.ics` invites or Contact `.vcf` cards. Follow-up prompts can also automatically chain onto the previous turn's generated output files without manual re-attachment.
 - **Siri Onscreen Awareness, Interactive Snippets, Spotlight Indexing, Voice Commands & Image Playground**: Studio exposes open and generated files as `StudioWorkspaceFileEntity` (`IndexedEntity`, `Transferable`, `NSUserActivity.appEntityIdentifier`), returns interactive `StudioResultSnippetIntent` cards with one-tap Open Studio and Reveal in Finder actions, indexes pinned `StudioRecipeEntity` workflows in CoreSpotlight, and integrates live on-device Speech voice commands, Apple Intelligence prompt enhancement, Image Playground, and Writing Tools directly in the Studio workspace.

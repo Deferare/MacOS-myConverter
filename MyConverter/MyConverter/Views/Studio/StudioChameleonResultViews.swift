@@ -18,6 +18,7 @@ struct StudioChameleonAuraOverlay: View {
     let secondaryTint: Color
     let cornerRadius: CGFloat
     var shimmerTrigger: UUID? = nil
+    var pointerLocation: UnitPoint? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -50,6 +51,22 @@ struct StudioChameleonAuraOverlay: View {
                     startRadius: 10,
                     endRadius: 280
                 )
+
+                // Whisper-subtle optical caustic glint following the pointer on Liquid Glass
+                if !reduceMotion, let loc = pointerLocation {
+                    RadialGradient(
+                        colors: [
+                            Color.white.opacity(isDark ? 0.11 : 0.24),
+                            primaryTint.opacity(isDark ? 0.10 : 0.06),
+                            .clear
+                        ],
+                        center: loc,
+                        startRadius: 4,
+                        endRadius: 190
+                    )
+                    .blendMode(.plusLighter)
+                    .transition(.opacity)
+                }
 
                 // One-shot prismatic Liquid Glass reveal sheen when a new result materializes
                 if !reduceMotion && shimmerOpacity > 0.005 {

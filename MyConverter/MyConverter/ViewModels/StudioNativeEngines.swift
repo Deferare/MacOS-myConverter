@@ -14922,6 +14922,26 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var detectedCameraLensSummary: String? = nil
     var isMultiDocumentResearchCorpus: Bool = false
     var hasBeforeAfterPhotoPair: Bool = false
+    var hasLightDarkWallpaperPair: Bool = false
+    var hasDynamicHEICWallpaper: Bool = false
+    var hasFullBodyPoseInImage: Bool = false
+    var detectedBodyPoseJointCount: Int = 0
+    var hasFullBodyPoseInVideo: Bool = false
+    var isBlurryOrSoftPhoto: Bool = false
+    var isHighAestheticPhoto: Bool = false
+    var detectedBarcodePayloadHint: String? = nil
+    var isHapticFriendlyAudio: Bool = false
+    var audioTransientImpactScore: Double = 0
+    var hasAHAPFile: Bool = false
+    var detectedAHAPEventCount: Int = 0
+    var hasSQLiteFile: Bool = false
+    var detectedSQLiteTableCount: Int = 0
+    var detectedSQLitePrimaryTable: String? = nil
+    var detectedSQLiteTotalRows: Int = 0
+    var hasLRCFile: Bool = false
+    var detectedLRCLineCount: Int = 0
+    var hasColorPaletteFile: Bool = false
+    var detectedPaletteSwatchCount: Int = 0
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
@@ -14954,6 +14974,7 @@ nonisolated enum StudioAttachmentSignalProber {
         var seenLandscapeImage = false
         var seenPortraitImage = false
         var imageAspectRatios: [Double] = []
+        var imageLuminances: [Double] = []
         var documentBaseStems: [String] = []
         var seenAllExts = Set<String>()
         let exifDateFormatter: DateFormatter = {
@@ -14987,6 +15008,38 @@ nonisolated enum StudioAttachmentSignalProber {
                    let fontProfile = StudioQuantumAppleEngines.probeFontFileProfile(url: url) {
                     signals.detectedFontFamilyName = fontProfile.familyName
                     signals.detectedFontGlyphCount = fontProfile.glyphCount
+                }
+            }
+            if ext == "ahap" {
+                signals.hasAHAPFile = true
+                if let ahap = StudioParsedAHAPPattern.parse(url: url) {
+                    signals.detectedAHAPEventCount = max(signals.detectedAHAPEventCount, ahap.events.count)
+                }
+            }
+            if ext == "sqlite" || ext == "sqlite3" || ext == "db" {
+                signals.hasSQLiteFile = true
+                if signals.detectedSQLiteTableCount == 0,
+                   let dbInfo = StudioParsedSQLiteDatabase.inspect(url: url, maxSampleRows: 0, maxTables: 16) {
+                    signals.detectedSQLiteTableCount = dbInfo.tables.count
+                    signals.detectedSQLiteTotalRows = dbInfo.totalRowCount
+                    signals.detectedSQLitePrimaryTable = dbInfo.tables.max(by: { $0.rowCount < $1.rowCount })?.name ?? dbInfo.tables.first?.name
+                }
+            }
+            if ext == "lrc" {
+                signals.hasLRCFile = true
+                if let lrc = StudioParsedLRCFile.parse(url: url) {
+                    signals.detectedLRCLineCount = max(signals.detectedLRCLineCount, lrc.lines.count)
+                }
+            }
+            if ext == "ase" || ext == "gpl" {
+                signals.hasColorPaletteFile = true
+                if let pal = StudioParsedColorPalette.parse(url: url) {
+                    signals.detectedPaletteSwatchCount = max(signals.detectedPaletteSwatchCount, pal.swatches.count)
+                }
+            }
+            if (ext == "heic" || ext == "heics" || ext == "heif") && !signals.hasDynamicHEICWallpaper {
+                if StudioPrismAppleEngines.inspectDynamicHEIC(url: url, maxPixelSize: 64) != nil {
+                    signals.hasDynamicHEICWallpaper = true
                 }
             }
             if ext == "pdf" || StudioWorkspaceModel.isTextDocumentURL(url) {
@@ -15050,7 +15103,7 @@ nonisolated enum StudioAttachmentSignalProber {
                         return nil
                     }
                     let frameCount = CGImageSourceGetCount(source)
-                    if frameCount > 1 {
+                    if frameCount > 1 && !(signals.hasDynamicHEICWallpaper && frameCount == 2) {
                         signals.hasAnimatedImage = true
                         signals.animatedFrameCount = max(signals.animatedFrameCount, frameCount)
                     }
@@ -15161,10 +15214,25 @@ nonisolated enum StudioAttachmentSignalProber {
                         let deg = abs(obs.angle.converted(to: .degrees).value)
                         return (deg >= 2.2 && deg <= 25.0) ? deg : 0
                     }()
+                    async let prismProbe = StudioPrismAppleEngines.probeImageAestheticsAndPose(cgImage: cgImage)
 
-                    let (hasFaces, hasBarcodes, hasDoc, hasText, sceneLabel, tiltDeg) = await (
-                        facesProbe, barcodesProbe, documentProbe, textProbe, sceneProbe, horizonProbe
+                    let (hasFaces, hasBarcodes, hasDoc, hasText, sceneLabel, tiltDeg, prism) = await (
+                        facesProbe, barcodesProbe, documentProbe, textProbe, sceneProbe, horizonProbe, prismProbe
                     )
+                    imageLuminances.append(prism.averageLuminance)
+                    if prism.hasFullBodyPose {
+                        signals.hasFullBodyPoseInImage = true
+                        signals.detectedBodyPoseJointCount = max(signals.detectedBodyPoseJointCount, prism.detectedJointCount)
+                    }
+                    if prism.isBlurryOrSoft && !signals.hasScreenshotLikeImage {
+                        signals.isBlurryOrSoftPhoto = true
+                    }
+                    if let aesScore = prism.aestheticsScore, aesScore >= 0.42 && !signals.hasScreenshotLikeImage && !hasDoc {
+                        signals.isHighAestheticPhoto = true
+                    }
+                    if signals.detectedBarcodePayloadHint == nil, let hint = prism.barcodePayloadHint {
+                        signals.detectedBarcodePayloadHint = hint
+                    }
                     if hasFaces { signals.hasFacesInImage = true }
                     if hasBarcodes { signals.hasBarcodeInImage = true }
                     if hasDoc { signals.hasDocumentInImage = true }
@@ -15241,7 +15309,12 @@ nonisolated enum StudioAttachmentSignalProber {
                     visualProbedVideoCount += 1
                     async let vVisualProbe = StudioNextGenAppleEngines.probeVideoVisualAndGPSSignals(url: url)
                     async let staticScreenProbe = StudioUltraAppleEngines.probeIsStaticScreenOrSlideVideo(url: url)
-                    let (vVisual, isStaticScreen) = await (vVisualProbe, staticScreenProbe)
+                    async let vPoseProbe = StudioPrismAppleEngines.probeVideoBodyPose(url: url)
+                    let (vVisual, isStaticScreen, vPose) = await (vVisualProbe, staticScreenProbe, vPoseProbe)
+                    if vPose.hasFullBodyPose {
+                        signals.hasFullBodyPoseInVideo = true
+                        signals.detectedBodyPoseJointCount = max(signals.detectedBodyPoseJointCount, vPose.jointCount)
+                    }
                     if vVisual.hasTalkingFace { signals.videoHasTalkingFace = true }
                     if vVisual.hasOnScreenText { signals.videoHasOnScreenText = true }
                     if let vScene = vVisual.sceneLabel, signals.detectedVideoSceneLabel == nil {
@@ -15272,7 +15345,12 @@ nonisolated enum StudioAttachmentSignalProber {
                     async let spectralProbe = StudioNextGenAppleEngines.probeAudioSpectralProfile(url: url)
                     async let beatProbe = StudioUltraAppleEngines.probeAudioBeatProfile(url: url)
                     async let musicProbe = StudioQuantumAppleEngines.probeAudioMusicologyAndStemProfile(url: url)
-                    let (spectral, beat, music) = await (spectralProbe, beatProbe, musicProbe)
+                    async let hapticProbe = StudioPrismAppleEngines.probeAudioTransientHapticProfile(url: url)
+                    let (spectral, beat, music, haptic) = await (spectralProbe, beatProbe, musicProbe, hapticProbe)
+                    if haptic.isHapticFriendly {
+                        signals.isHapticFriendlyAudio = true
+                        signals.audioTransientImpactScore = max(signals.audioTransientImpactScore, haptic.transientImpactScore)
+                    }
                     if spectral.isLikelyMusicOrInstrumental { signals.isLikelyMusicOrInstrumental = true }
                     if spectral.hasMultiSpeakerDynamics { signals.hasMultiSpeakerOrInterviewAudio = true }
                     if beat.estimatedBPM > 0 { signals.estimatedAudioBPM = beat.estimatedBPM }
@@ -15346,6 +15424,13 @@ nonisolated enum StudioAttachmentSignalProber {
         }
         if imageAspectRatios.count == 2 && abs(imageAspectRatios[0] - imageAspectRatios[1]) <= 0.14 {
             signals.hasBeforeAfterPhotoPair = true
+        }
+        if imageLuminances.count == 2 {
+            let bright = max(imageLuminances[0], imageLuminances[1])
+            let dark = min(imageLuminances[0], imageLuminances[1])
+            if bright - dark >= 0.16 && bright >= 0.45 && dark <= 0.46 {
+                signals.hasLightDarkWallpaperPair = true
+            }
         }
         if documentBaseStems.count >= 2 {
             signals.isMultiDocumentResearchCorpus = true
@@ -15476,6 +15561,22 @@ nonisolated enum StudioAttachmentSignalProber {
         if let lens = signals.detectedCameraLensSummary { detectedHints.append("camera lens telemetry: \(lens)") }
         if signals.isMultiDocumentResearchCorpus { detectedHints.append("multi-document corpus (\(documentBaseStems.count) docs; ideal for cited cross-document Research Matrix & conflict synthesis)") }
         if signals.hasBeforeAfterPhotoPair { detectedHints.append("matching 2-photo pair ideal for Vision-aligned Before/After wipe reveal video (.mp4) or color grade transfer") }
+        if signals.hasLightDarkWallpaperPair { detectedHints.append("bright+dark 2-photo pair ideal for macOS Light/Dark Dynamic Appearance Wallpaper (.heic)") }
+        if signals.hasDynamicHEICWallpaper { detectedHints.append("multi-frame dynamic Light/Dark HEIC wallpaper attached") }
+        if signals.hasFullBodyPoseInImage || signals.hasFullBodyPoseInVideo {
+            detectedHints.append("human body pose detected (\(signals.detectedBodyPoseJointCount) joints; ideal for Vision AI biomechanical skeleton & angle HUD overlay)")
+        }
+        if signals.isBlurryOrSoftPhoto { detectedHints.append("soft/slightly blurry image focus (prioritize sharpen/upscale enhancement)") }
+        if signals.isHighAestheticPhoto { detectedHints.append("high-aesthetic composition photo (ideal for Dynamic Wallpaper .heic, 3D LUT .cube, Adobe Swatch .ase, or depth parallax)") }
+        if let bcHint = signals.detectedBarcodePayloadHint { detectedHints.append("decoded QR/barcode preview: \(bcHint)") }
+        if signals.isHapticFriendlyAudio { detectedHints.append("punchy percussive/sub-bass audio ideal for Apple CoreHaptics tactile pattern (.ahap)") }
+        if signals.hasAHAPFile { detectedHints.append("Apple CoreHaptics .ahap pattern attached (\(signals.detectedAHAPEventCount) events)") }
+        if signals.hasSQLiteFile {
+            let tblHint = signals.detectedSQLitePrimaryTable.map { "'\($0)'" } ?? "tables"
+            detectedHints.append("SQLite database attached (\(signals.detectedSQLiteTableCount) tables including \(tblHint), \(signals.detectedSQLiteTotalRows) rows; ideal for interactive HTML explorer, CSV, or JSON export)")
+        }
+        if signals.hasLRCFile { detectedHints.append("synced LRC lyrics attached (\(signals.detectedLRCLineCount) timed lines; ideal for Apple Music-style Liquid Glass lyric video .mp4)") }
+        if signals.hasColorPaletteFile { detectedHints.append("color swatch palette attached (\(signals.detectedPaletteSwatchCount) swatches)") }
         if !signals.attachedExtensions.isEmpty { detectedHints.append("current formats: \(signals.attachedExtensions.joined(separator: ", "))") }
         if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }
         if !detectedHints.isEmpty {
