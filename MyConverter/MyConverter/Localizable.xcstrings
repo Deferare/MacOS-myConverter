@@ -122,6 +122,70 @@
     "\"Apply black and white filter to video in Studio\"" : {
 
     },
+    "\"Apply cinematic depth bokeh in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Wende kinoreifes Tiefen-Bokeh im Studio an“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Apply cinematic depth bokeh in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Aplica desenfoque bokeh cinematográfico en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Applique un flou bokeh cinématique dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Applica bokeh cinematografico in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「スタジオでシネマティックボケを適用して」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 시네마틱 심도 보케 적용해 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Aplique bokeh cinematográfico no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在工作室应用电影级景深虚化”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在工作室套用電影級景深虛化」"
+          }
+        }
+      }
+    },
     "\"Apply duotone filter in Studio\"" : {
 
     },
@@ -431,6 +495,70 @@
     },
     "\"Create Instagram carousel in Studio\"" : {
 
+    },
+    "\"Create interactive study sheet in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Erstelle ein interaktives Lernblatt im Studio“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create interactive study sheet in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea una guía de estudio interactiva en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Crée une fiche de révision interactive dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea una scheda di studio interattiva in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「スタジオでインタラクティブ学習ガイドを作成して」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 인터랙티브 학습 가이드 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Crie um guia de estudo interativo no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在工作室创建交互式学习指南”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在工作室建立互動式學習指南」"
+          }
+        }
+      }
     },
     "\"Create invoice PDF in Studio\"" : {
 
@@ -830,6 +958,70 @@
     },
     "\"Generate QR code in Studio\"" : {
 
+    },
+    "\"Generate smart video thumbnail pack in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Erstelle ein smartes Video-Thumbnail-Paket im Studio“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Generate smart video thumbnail pack in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Genera un paquete inteligente de miniaturas de video en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Génère un pack intelligent de miniatures vidéo dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Genera un pacchetto intelligente di miniature video in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「スタジオでスマート動画サムネイルパックを作成して」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 스마트 동영상 썸네일 팩 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Gere um pacote inteligente de miniaturas de vídeo no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在工作室生成智能视频缩略图包”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在工作室產生智慧影片縮圖包」"
+          }
+        }
+      }
     },
     "\"Generate SRT from audio in Studio\"" : {
 
@@ -4058,6 +4250,7 @@
       }
     },
     "Add a CONFIDENTIAL watermark to every page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8084,6 +8277,70 @@
     "Applied 35mm vintage film look with grain and vignette to %lld photo(s)." : {
 
     },
+    "Applied cinematic depth bokeh to %lld photo(s)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kinoreifes Tiefen-Bokeh auf %lld Foto(s) angewendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applied cinematic depth bokeh to %lld photo(s)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se aplicó bokeh de profundidad cinematográfico a %lld foto(s)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bokeh cinématique appliqué à %lld photo(s)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bokeh di profondità cinematografico applicato a %lld foto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld枚の写真にシネマティックボケを適用しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 %lld장에 시네마틱 심도 보케를 적용했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bokeh de profundidade cinematográfico aplicado a %lld foto(s)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %lld 张照片应用电影级景深虚化。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已為 %lld 張照片套用電影級景深虛化。"
+          }
+        }
+      }
+    },
     "Applied diagonal repeating proof watermark to %lld image(s)." : {
 
     },
@@ -8577,6 +8834,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "套用雜誌感雙色調藝術調色"
+          }
+        }
+      }
+    },
+    "Apply Cinematic Depth Bokeh" : {
+
+    },
+    "Apply cinematic depth bokeh to ${inputFiles}" : {
+
+    },
+    "Apply cinematic portrait bokeh depth blur with Vision" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kinoreife Porträt-Bokeh-Tiefenschärfe mit Vision anwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply cinematic portrait bokeh depth blur with Vision"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar desenfoque bokeh cinematográfico con Vision"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appliquer un flou bokeh cinématique de portrait avec Vision"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applica sfocatura bokeh cinematografica con Vision"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visionでシネマティックなポートレートボケ背景ぼかしを適用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision으로 시네마틱 인물 보케 심도 블러 적용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar desfoque bokeh cinematográfico de retrato com Vision"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 Vision 应用电影级人像景深虚化"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 Vision 套用電影級人像景深虛化"
           }
         }
       }
@@ -13721,6 +14048,9 @@
         }
       }
     },
+    "Bokeh Blur Radius" : {
+
+    },
     "Boomerang" : {
       "localizations" : {
         "de" : {
@@ -14276,6 +14606,70 @@
         }
       }
     },
+    "Building interactive flashcards & quiz with Apple Intelligence…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktive Lernkarten & Quiz werden mit Apple Intelligence erstellt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Building interactive flashcards & quiz with Apple Intelligence…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando tarjetas interactivas y cuestionario con Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Création des fiches interactives et du quiz avec Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creazione di flashcard interattive e quiz con Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligenceでインタラクティブ単語帳＆クイズを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence로 인터랙티브 플래시카드와 퀴즈를 생성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criando flashcards interativos e quiz com a Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple 智能生成交互式闪卡与测验…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 建立互動式學習卡與測驗…"
+          }
+        }
+      }
+    },
     "Building PDF document…" : {
       "localizations" : {
         "de" : {
@@ -14504,6 +14898,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "專為高速本機媒體轉換打造"
+          }
+        }
+      }
+    },
+    "Built interactive study guide '%@' with %lld flashcards and %lld quiz questions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktiver Lernleitfaden „%1$@“ mit %2$lld Lernkarten und %3$lld Quizfragen erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built interactive study guide '%@' with %lld flashcards and %lld quiz questions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se creó la guía interactiva «%1$@» con %2$lld tarjetas y %3$lld preguntas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guide interactif « %1$@ » créé avec %2$lld fiches et %3$lld questions."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creata guida interattiva «%1$@» con %2$lld flashcard e %3$lld domande."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語帳%2$lld枚・クイズ%3$lld問のインタラクティブ学習ガイド「%1$@」を作成しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플래시카드 %2$lld개와 퀴즈 %3$lld문항으로 인터랙티브 학습 가이드 '%1$@'을(를) 완성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guia interativo '%1$@' criado com %2$lld flashcards e %3$lld perguntas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已生成包含 %2$lld 张闪卡和 %3$lld 道测验题的交互式学习指南“%1$@”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已建立包含 %2$lld 張學習卡與 %3$lld 題測驗的互動式學習指南「%1$@」。"
           }
         }
       }
@@ -15371,6 +15829,12 @@
             "value" : "Kalenderereignis"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar Event"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15392,7 +15856,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カレンダーイベント"
+            "value" : "カレンダー予定"
           }
         },
         "ko" : {
@@ -15404,7 +15868,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Evento do calendário"
+            "value" : "Evento de calendário"
           }
         },
         "zh-Hans" : {
@@ -15416,7 +15880,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "行事曆行程"
+            "value" : "行事曆事件"
           }
         }
       }
@@ -17919,6 +18383,70 @@
         }
       }
     },
+    "Cinematic Depth Focus" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kinoreifer Tiefenfokus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinematic Depth Focus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enfoque de profundidad cinematográfico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise au point cinématique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuoco profondità cinematografico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シネマティック深度フォーカス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시네마틱 심도 포커스"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foco de profundidade cinematográfico"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电影级景深对焦"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電影級景深對焦"
+          }
+        }
+      }
+    },
     "Circular Avatar" : {
       "localizations" : {
         "de" : {
@@ -18850,6 +19378,70 @@
     },
     "Collapse execution details" : {
 
+    },
+    "Collapse preview" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau verkleinern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapse preview"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraer vista previa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réduire l’aperçu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimi anteprima"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレビューを縮小"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미리보기 접기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recolher pré-visualização"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起预览"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收合預覽"
+          }
+        }
+      }
     },
     "color grade" : {
 
@@ -28531,6 +29123,70 @@
     "Copy email address" : {
 
     },
+    "Copy event details" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ereignisdetails kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy event details"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar detalles del evento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier les détails de l’événement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia dettagli evento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "予定の詳細をコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일정 정보 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar detalhes do evento"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制日程详情"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製事件詳情"
+          }
+        }
+      }
+    },
     "Copy Event Details" : {
       "localizations" : {
         "de" : {
@@ -29006,6 +29662,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "複製主旨"
+          }
+        }
+      }
+    },
+    "Copy Tasks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgaben kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Tasks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar tareas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier les tâches"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia attività"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タスクをコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "할 일 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar tarefas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制待办"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製待辦"
           }
         }
       }
@@ -31559,6 +32279,12 @@
 
     },
     "Create GIF from Video" : {
+
+    },
+    "Create Interactive Study Sheet & Quiz" : {
+
+    },
+    "Create interactive study sheet from ${inputFiles}" : {
 
     },
     "Create meeting notes from ${inputFile}" : {
@@ -36370,6 +37096,9 @@
         }
       }
     },
+    "Draft a ready-to-send email summary of this file" : {
+
+    },
     "Draft share email from ${inputFiles}" : {
 
     },
@@ -38039,6 +38768,70 @@
     },
     "Expand live preview" : {
 
+    },
+    "Expand preview" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau vergrößern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expand preview"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliar vista previa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrandir l’aperçu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espandi anteprima"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレビューを拡大"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미리보기 펼치기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expandir pré-visualização"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开预览"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開預覽"
+          }
+        }
+      }
     },
     "expense" : {
 
@@ -40331,6 +41124,12 @@
         }
       }
     },
+    "Extract smart calendar event from ${inputFiles}" : {
+
+    },
+    "Extract Smart Calendar Event with Apple Intelligence" : {
+
+    },
     "Extract Structured Data (JSON) with Studio" : {
 
     },
@@ -41410,6 +42209,70 @@
         }
       }
     },
+    "Extracted calendar event '%@' (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenderereignis „%@“ (%@) extrahiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracted calendar event '%@' (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se extrajo el evento de calendario «%@» (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Événement de calendrier « %@ » (%@) extrait."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evento calendario «%@» (%@) estratto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カレンダー予定「%@」（%@）を抽出しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더 일정 '%@'(%@)을(를) 추출했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evento de calendário '%@' (%@) extraído."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已提取日历日程“%@”（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已擷取行事曆事件「%@」（%@）。"
+          }
+        }
+      }
+    },
     "Extracted Frame Image" : {
 
     },
@@ -41675,6 +42538,70 @@
     },
     "Extracting audio…" : {
 
+    },
+    "Extracting calendar event with Apple Intelligence…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenderereignis wird mit Apple Intelligence extrahiert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting calendar event with Apple Intelligence…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrayendo evento de calendario con Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction de l’événement de calendrier avec Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrazione evento calendario con Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligenceでカレンダー予定を抽出中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence로 캘린더 일정을 추출하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraindo evento de calendário com a Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple 智能提取日历日程…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 擷取行事曆事件…"
+          }
+        }
+      }
     },
     "Extracting dominant color palette…" : {
       "localizations" : {
@@ -44892,6 +45819,70 @@
     "flashcards" : {
 
     },
+    "Flashcards" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lernkarten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcards"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarjetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiches"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcard"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語帳"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플래시카드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcards"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "闪卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "學習卡"
+          }
+        }
+      }
+    },
     "Flashcards PDF" : {
       "localizations" : {
         "de" : {
@@ -45940,6 +46931,9 @@
     "gb" : {
 
     },
+    "Generate ${count} smart thumbnails from ${inputFile}" : {
+
+    },
     "Generate ${style} artwork of ${concept}" : {
 
     },
@@ -46457,6 +47451,9 @@
           }
         }
       }
+    },
+    "Generate Smart Video Thumbnail Pack" : {
+
     },
     "Generate SRT Subtitles" : {
 
@@ -51006,6 +52003,70 @@
     "Instruction" : {
 
     },
+    "Interactive Study Guide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktiver Lernleitfaden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interactive Study Guide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guía de estudio interactiva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guide d’étude interactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guida di studio interattiva"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブ学習ガイド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 학습 가이드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guia de estudo interativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交互式学习指南"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "互動式學習指南"
+          }
+        }
+      }
+    },
     "Intro Title Video" : {
       "localizations" : {
         "de" : {
@@ -51063,6 +52124,9 @@
           }
         }
       }
+    },
+    "Invitation image, ticket screenshot, PDF, text document, or audio/video note." : {
+
     },
     "invite" : {
 
@@ -51251,6 +52315,9 @@
 
     },
     "isolate" : {
+
+    },
+    "Isolates the foreground subject with Apple Vision Instance Mask and applies optical shallow-depth-of-field bokeh blur to the background." : {
 
     },
     "Issuer" : {
@@ -51724,6 +52791,70 @@
         }
       }
     },
+    "Key Point %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kernpunkt %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key Point %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto clave %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point clé %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto chiave %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重要ポイント %lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핵심 포인트 %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponto-chave %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核心要点 %lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核心重點 %lld"
+          }
+        }
+      }
+    },
     "Key Risks & Clauses" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52000,6 +53131,9 @@
 
     },
     "lecture" : {
+
+    },
+    "Lecture PDF, note photo, text document, or audio/video recording." : {
 
     },
     "Length of the highlight clip in seconds (3 to 30, default 10)." : {
@@ -64370,6 +65504,9 @@
     "Photos of receipts, contracts, whiteboards, or book pages to turn into crisp scans." : {
 
     },
+    "Photos to apply cinematic portrait bokeh depth focus to." : {
+
+    },
     "Photos to evaluate with Vision." : {
 
     },
@@ -64585,6 +65722,70 @@
     },
     "Pick top ${topCount} best photos from ${photos}" : {
 
+    },
+    "Pick top 3 sharpest hero thumbnails with Vision AI" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top 3 schärfste Titel-Thumbnails mit Vision AI auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick top 3 sharpest hero thumbnails with Vision AI"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir las 3 miniaturas más nítidas con Vision AI"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner les 3 miniatures les plus nettes avec Vision AI"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli le 3 miniature più nitide con Vision AI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AIで最も鮮明なサムネイル上位3枚を抽出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AI로 가장 선명한 대표 썸네일 3장 추출"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher as 3 miniaturas mais nítidas com Vision AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 Vision AI 挑选最清晰的前 3 张精选缩略图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 Vision AI 挑選最清晰的前 3 張精選縮圖"
+          }
+        }
+      }
     },
     "Picture-in-Picture" : {
       "localizations" : {
@@ -67386,6 +68587,70 @@
         }
       }
     },
+    "Quick Check" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellcheck"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick Check"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobación rápida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification rapide"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica rapida"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認クイズ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "셀프 퀴즈"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificação rápida"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快速自测"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快速測驗"
+          }
+        }
+      }
+    },
     "Quick Look" : {
       "localizations" : {
         "de" : {
@@ -68094,6 +69359,9 @@
 
     },
     "Reads a table from one or more photos, screenshots, or scanned PDFs using Vision spatial OCR and saves it as a structured CSV spreadsheet." : {
+
+    },
+    "Reads an invitation poster, ticket screenshot, PDF itinerary, email, or voice note on-device with Vision and Apple Intelligence and creates a ready-to-import Apple Calendar (.ics) event." : {
 
     },
     "Reads and extracts visible text (OCR with automatic language detection) from an image, screenshot, or a frame of a video file using the on-device Vision framework." : {
@@ -72528,6 +73796,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在算繪漸層海報卡片…"
+          }
+        }
+      }
+    },
+    "Rendering optical depth bokeh with Vision AI…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optisches Tiefen-Bokeh wird mit Vision AI gerendert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering optical depth bokeh with Vision AI…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando bokeh de profundidad óptica con Vision AI…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu du bokeh de profondeur optique avec Vision AI…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendering del bokeh di profondità ottica con Vision AI…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AIで光学ボケ深度をレンダリング中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AI로 광학 심도 보케를 렌더링하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizando bokeh de profundidade óptica com Vision AI…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision AI 渲染光学景深虚化…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision AI 算繪光學景深虛化…"
           }
         }
       }
@@ -78298,6 +79630,9 @@
     "Scores photo aesthetics (0-100), face capture quality, horizon tilt, and resolution on-device using Vision." : {
 
     },
+    "Scores video frames on-device using Apple Vision face detection, attention saliency, and edge sharpness to export the top 3 hero thumbnails." : {
+
+    },
     "Scores video frames on-device using Vision Image Aesthetics to find the sharpest visual moment and exports a trimmed highlight MP4 clip." : {
 
     },
@@ -78471,6 +79806,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Vision 美學評估照片…"
+          }
+        }
+      }
+    },
+    "Scoring sharpest video hero frames with Vision AI…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schärfste Video-Frames werden mit Vision AI bewertet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scoring sharpest video hero frames with Vision AI…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evaluando los fotogramas más nítidos del video con Vision AI…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Évaluation des images vidéo les plus nettes avec Vision AI…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valutazione dei fotogrammi video più nitidi con Vision AI…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AIで最も鮮明な動画フレームを評価中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AI로 가장 선명한 동영상 대표 프레임을 분석하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaliando os quadros de vídeo mais nítidos com Vision AI…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision AI 评估最清晰的视频精选帧…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision AI 評估最清晰的影片精選影格…"
           }
         }
       }
@@ -79474,6 +80873,70 @@
     },
     "selectable text pdf" : {
 
+    },
+    "Selected %lld sharpest hero thumbnail(s) using Vision AI." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld schärfste Titel-Thumbnail(s) mit Vision AI ausgewählt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected %lld sharpest hero thumbnail(s) using Vision AI."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se seleccionaron %lld miniaturas principales más nítidas con Vision AI."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld miniature(s) principale(s) la/les plus nette(s) sélectionnée(s) avec Vision AI."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selezionate %lld miniature principali più nitide con Vision AI."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AIで最も鮮明な代表サムネイルを%lld枚厳選しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision AI로 가장 선명한 대표 썸네일 %lld장을 선별했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionadas %lld miniaturas principais mais nítidas com Vision AI."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用 Vision AI 精选出 %lld 张最清晰的缩略图。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用 Vision AI 精選出 %lld 張最清晰的縮圖。"
+          }
+        }
+      }
     },
     "Selected audio encoder is not available for this format." : {
       "localizations" : {
@@ -82781,6 +84244,70 @@
     },
     "smart thumbnail" : {
 
+    },
+    "Smart Thumbnail Pack" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smartes Thumbnail-Paket"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smart Thumbnail Pack"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete inteligente de miniaturas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pack intelligent de miniatures"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto miniature smart"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートサムネイルパック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스마트 썸네일 팩"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote inteligente de miniaturas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "智能缩略图包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "智慧縮圖包"
+          }
+        }
+      }
     },
     "Smart-crop around the main subject to 1:1 square" : {
       "localizations" : {
@@ -87282,6 +88809,9 @@
     "study guide" : {
 
     },
+    "Study Material" : {
+
+    },
     "Study topic (e.g. '12 essential Japanese travel phrases' or 'Key exam flashcards from this lecture')." : {
 
     },
@@ -89107,6 +90637,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點按複製值"
+          }
+        }
+      }
+    },
+    "Tap to flip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippen zum Umdrehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to flip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para voltear"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez pour retourner"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca per girare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップしてめくる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탭하여 뒤집기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque para virar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点翻转"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一下翻面"
           }
         }
       }
@@ -90975,6 +92569,9 @@
       }
     },
     "thumbnail" : {
+
+    },
+    "Thumbnail Count" : {
 
     },
     "Thumbnail Format" : {
@@ -96056,6 +97653,70 @@
         }
       }
     },
+    "Turn this into an interactive flashcard & quiz study guide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In einen interaktiven Lernkarten- & Quiz-Leitfaden umwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this into an interactive flashcard & quiz study guide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir en una guía interactiva de tarjetas y cuestionario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer en guide d’étude interactif avec fiches et quiz"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma in una guida di studio interattiva con flashcard e quiz"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブな単語帳＆クイズ学習ガイドに変換"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 플래시카드 & 퀴즈 학습 가이드로 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar em um guia interativo de flashcards e quiz"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将其转换为交互式闪卡与自测学习指南"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將其轉換為互動式學習卡與測驗指南"
+          }
+        }
+      }
+    },
     "Turn this PDF into a %lld-slide 16:9 presentation deck" : {
       "localizations" : {
         "de" : {
@@ -96243,6 +97904,9 @@
       }
     },
     "Turns a PDF, lecture recording, whiteboard photo, or note into a structured AI study guide with key concepts and review Q&A flashcards." : {
+
+    },
+    "Turns lecture PDFs, note photos, or recordings into an interactive HTML study guide with flip flashcards and clickable self-check quizzes using Apple Intelligence." : {
 
     },
     "Two or more PDFs, document photos, or text files to compare." : {
@@ -97938,6 +99602,9 @@
       }
     },
     "Video File" : {
+
+    },
+    "Video file to extract top AI-scored hero thumbnails from." : {
 
     },
     "Video Files" : {

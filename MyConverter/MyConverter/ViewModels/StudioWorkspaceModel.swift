@@ -1705,9 +1705,13 @@ final class StudioWorkspaceModel {
                     add("v1-mute", String(localized: "Remove audio track (mute video)"), String(localized: "\"Mute video in Studio\""), .privacy, priority: 72)
                     add("v1-sound", String(localized: "Classify sound events with Apple SoundAnalysis"), String(localized: "\"Classify audio sounds with Studio\""), .privacy, priority: 66)
                 } else {
-                    add("v1-thumb", String(localized: "Pick the sharpest thumbnail frame with Vision AI"), String(localized: "\"Extract best video thumbnail with MyConverter\""), .intelligence, priority: 90)
+                    add("v1-thumb-pack", String(localized: "Pick top 3 sharpest hero thumbnails with Vision AI"), String(localized: "\"Generate smart video thumbnail pack in Studio\""), .intelligence, priority: 94)
+                    add("v1-thumb", String(localized: "Pick the sharpest thumbnail frame with Vision AI"), String(localized: "\"Extract best video thumbnail with MyConverter\""), .intelligence, priority: 88)
                 }
-                add("v1-storyboard", String(localized: "Build a 6-frame storyboard contact sheet"), String(localized: "\"Create video storyboard in Studio\""), .creative, priority: hasAudTrack ? 70 : 88)
+                if hasAudTrack {
+                    add("v1-thumb-pack", String(localized: "Pick top 3 sharpest hero thumbnails with Vision AI"), String(localized: "\"Generate smart video thumbnail pack in Studio\""), .creative, priority: 89)
+                }
+                add("v1-storyboard", String(localized: "Build a 6-frame storyboard contact sheet"), String(localized: "\"Create video storyboard in Studio\""), .creative, priority: hasAudTrack ? 70 : 86)
                 return selectDiverseSuggestions(from: pool)
             } else if vCount == 2 {
                 add("v2-merge", String(localized: "Merge these 2 videos into one seamless MP4"), String(localized: "\"Merge video clips with MyConverter\""), .workflow, priority: 95)
@@ -1814,12 +1818,14 @@ final class StudioWorkspaceModel {
                 }
                 add("i1-privacy", String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"), String(localized: "\"Make photos privacy-safe with Studio\""), .privacy, priority: 89)
                 add("i1-separate-subjects", String(localized: "Separate each foreground subject into individual transparent PNGs"), String(localized: "\"Separate photo subjects with Vision in Studio\""), .intelligence, priority: signals.hasMultipleSubjectsInImage ? 98 : 86)
+                add("i1-depth-bokeh", String(localized: "Apply cinematic portrait bokeh depth blur with Vision"), String(localized: "\"Apply cinematic depth bokeh in Studio\""), .creative, priority: signals.hasFacesInImage ? 97 : 86)
                 add("i1-studio-backdrop", String(localized: "Place subject onto a studio-lit gradient backdrop"), String(localized: "\"Apply studio lighting backdrop in Studio\""), .creative, priority: signals.hasFacesInImage ? 96 : 87)
                 add("i1-color-pop", String(localized: "Keep subject in vivid color with a monochrome background"), String(localized: "\"Apply selective color pop in Studio\""), .creative, priority: signals.hasFacesInImage ? 93 : 85)
                 add("i1-social-pack", String(localized: "Generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9)"), String(localized: "\"Create social media crop pack in Studio\""), .creative, priority: signals.hasFacesInImage ? 94 : 88)
                 if signals.hasDocumentInImage || signals.hasTableInImage || signals.detectedFilenameIntent == "receipt" {
                     add("i1-doc-json", String(localized: "Extract structured fields and items into clean JSON"), String(localized: "\"Extract structured JSON data with Studio\""), .intelligence, priority: 99)
                     add("i1-clean-scan", String(localized: "Remove shadows and enhance into a crisp clean scan"), String(localized: "\"Enhance clean document scan in Studio\""), .workflow, priority: 98)
+                    add("i1-study-html", String(localized: "Turn this into an interactive flashcard & quiz study guide"), String(localized: "\"Create interactive study sheet in Studio\""), .creative, priority: 90)
                 } else {
                     add("i1-clean-scan", String(localized: "Remove shadows and enhance into a crisp clean scan"), String(localized: "\"Enhance clean document scan in Studio\""), .workflow, priority: 81)
                 }
@@ -1903,7 +1909,11 @@ final class StudioWorkspaceModel {
                     add("p1-contract-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: 97)
                 }
                 if topicSet.contains("study") || topicSet.contains("lecture") || topicSet.contains("research") {
-                    add("p1-topic-flashcards", String(localized: "Create printable Q&A study flashcards from this PDF"), String(localized: "\"Create flashcards PDF with Studio\""), .creative, priority: 98)
+                    add("p1-topic-study-html", String(localized: "Turn this into an interactive flashcard & quiz study guide"), String(localized: "\"Create interactive study sheet in Studio\""), .creative, priority: 99)
+                    add("p1-topic-flashcards", String(localized: "Create printable Q&A study flashcards from this PDF"), String(localized: "\"Create flashcards PDF with Studio\""), .creative, priority: 95)
+                }
+                if topicSet.contains("event") || topicSet.contains("travel") {
+                    add("p1-topic-ics", String(localized: "Extract event details into an Apple Calendar (.ics) invite"), String(localized: "\"Extract calendar event with Studio\""), .workflow, priority: 98)
                 }
                 if topicSet.contains("invoice") || topicSet.contains("receipt") || topicSet.contains("finance") {
                     add("p1-topic-markdown", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 97)
@@ -2413,8 +2423,18 @@ final class StudioWorkspaceModel {
         if s.hasSensitivePIIInDocument && (id.contains("redact") || id.contains("privacy")) {
             boost += 7
         }
-        if s.maxPDFPages >= 4 && (id.contains("slides") || id.contains("handout") || id.contains("flashcards")) {
-            boost += 4
+        if s.maxPDFPages >= 4 && (id.contains("slides") || id.contains("handout") || id.contains("flashcards") || id.contains("study")) {
+            boost += 5
+        }
+        if s.hasFacesInImage && (id.contains("depth-bokeh") || id.contains("studio-backdrop") || id.contains("color-pop")) {
+            boost += 6
+        }
+        let topicSet = Set(s.semanticTopicTags)
+        if (s.detectedFilenameIntent == "eventPoster" || topicSet.contains("event") || topicSet.contains("travel")) && id.contains("calendar") {
+            boost += 7
+        }
+        if (topicSet.contains("study") || topicSet.contains("lecture") || topicSet.contains("research")) && id.contains("study") {
+            boost += 7
         }
         if s.csvRowCount > 0 && (id.contains("chart") || id.contains("pie") || id.contains("line")) {
             boost += 5
@@ -3428,7 +3448,24 @@ final class StudioWorkspaceModel {
         "tradur": ["translate", "language"],
         "remov": ["remove", "background", "silence", "trim"],
         "legenda": ["subtitle", "srt", "burn"],
-        "traduz": ["translate", "language"]
+        "traduz": ["translate", "language"],
+        "캘린더": ["calendar", "ics", "event", "invite"],
+        "일정": ["calendar", "ics", "event", "schedule"],
+        "보케": ["bokeh", "depth", "portrait", "blur"],
+        "아웃포커싱": ["bokeh", "depth", "portrait", "blur"],
+        "퀴즈": ["quiz", "study", "flashcard", "html"],
+        "플래시카드": ["flashcard", "study", "quiz", "html"],
+        "썸네일팩": ["thumbnail", "pack", "video", "hero"],
+        "カレンダー": ["calendar", "ics", "event"],
+        "ボケ": ["bokeh", "depth", "portrait"],
+        "クイズ": ["quiz", "study", "flashcard"],
+        "日历": ["calendar", "ics", "event"],
+        "虚化": ["bokeh", "depth", "portrait"],
+        "测验": ["quiz", "study", "flashcard"],
+        "calend": ["calendar", "ics", "event"],
+        "kalender": ["calendar", "ics", "event"],
+        "bokeh": ["bokeh", "depth", "portrait", "blur"],
+        "quiz": ["quiz", "study", "flashcard", "html"]
     ]
 
     private struct IndexedSearchableSuggestion {
@@ -4074,7 +4111,39 @@ final class StudioWorkspaceModel {
     }
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
-        // Newly added Apple-framework Studio capabilities (Vision 26 Documents, Structured JSON, Media Chapters, Studio Backdrop, Color Pop, AI Doc Comparison, Document Risk Audit, Apple Translation, ImagePlayground, Content Tagging)
+        // Newly added Apple-framework Studio capabilities (Calendar ICS Extractor, Smart Video Thumbnail Pack, Interactive Study Sheet HTML, Cinematic Depth Bokeh, Vision 26 Documents, Structured JSON, Media Chapters, Studio Backdrop, Color Pop, AI Doc Comparison, Document Risk Audit, Apple Translation, ImagePlayground, Content Tagging)
+        StudioSearchableSuggestion(
+            id: "cat-calendar-ics",
+            prompt: String(localized: "Extract event details into an Apple Calendar (.ics) invite"),
+            siriHint: String(localized: "\"Extract calendar event with Studio\""),
+            keywords: ["calendar", "ics", "event", "invite", "schedule", "date", "ticket", "poster", "appointment", "캘린더", "일정", "일정추출", "초대장", "티켓", "カレンダー", "予定", "日历", "日程", "行事曆", "kalender", "calendario", "calendrier"],
+            requirement: .anyFile,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-video-thumb-pack",
+            prompt: String(localized: "Pick top 3 sharpest hero thumbnails with Vision AI"),
+            siriHint: String(localized: "\"Generate smart video thumbnail pack in Studio\""),
+            keywords: ["thumbnail", "thumbnails", "pack", "top 3", "hero", "frame", "cover", "youtube", "vision", "썸네일", "썸네일팩", "대표이미지", "표지", "サムネイル", "封面", "缩略图", "縮圖", "miniatur", "miniatura", "miniature"],
+            requirement: .video,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-study-sheet-html",
+            prompt: String(localized: "Turn this into an interactive flashcard & quiz study guide"),
+            siriHint: String(localized: "\"Create interactive study sheet in Studio\""),
+            keywords: ["study", "guide", "flashcard", "flashcards", "quiz", "interactive", "html", "lecture", "exam", "학습", "스터디", "플래시카드", "퀴즈", "요약노트", "試験", "クイズ", "単語帳", "学习", "测验", "測驗", "lern", "cuestionario", "révision"],
+            requirement: .anyFile,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-depth-bokeh",
+            prompt: String(localized: "Apply cinematic portrait bokeh depth blur with Vision"),
+            siriHint: String(localized: "\"Apply cinematic depth bokeh in Studio\""),
+            keywords: ["bokeh", "depth", "portrait", "cinematic", "blur", "background", "lens", "dslr", "아웃포커싱", "보케", "배경흐림", "인물모드", "심도", "ボケ", "背景ぼかし", "背景虚化", "景深", "tiefenschärfe", "desenfoque", "flou"],
+            requirement: .image,
+            category: .creative
+        ),
         StudioSearchableSuggestion(
             id: "cat-doc-compare-ai",
             prompt: String(localized: "Compare these documents and highlight key differences with AI"),
@@ -6150,15 +6219,26 @@ final class StudioWorkspaceModel {
             let ext = first.fileExtension.lowercased()
             if ext == "pdf" {
                 return [
+                    String(localized: "Turn this into an interactive flashcard & quiz study guide"),
                     String(localized: "Compress this PDF to a smaller file size"),
-                    String(localized: "Convert this PDF into eye-friendly Dark Mode"),
-                    String(localized: "Add a CONFIDENTIAL watermark to every page")
+                    String(localized: "Convert this PDF into eye-friendly Dark Mode")
+                ]
+            }
+            if ext == "ics" {
+                return [
+                    String(localized: "Draft a ready-to-send email summary of this file")
+                ]
+            }
+            if ext == "html" {
+                return [
+                    String(localized: "Save this as a clean PDF report"),
+                    String(localized: "Draft a ready-to-send email summary of this file")
                 ]
             }
             if ["mp4", "mov", "m4v", "mkv", "webm"].contains(ext) {
                 return [
+                    String(localized: "Pick top 3 sharpest hero thumbnails with Vision AI"),
                     String(localized: "Generate subtitles and burn them onto the video"),
-                    String(localized: "Pick the sharpest thumbnail frame with Vision AI"),
                     String(localized: "Compress this video under 10 MB for sharing")
                 ]
             }
@@ -7982,6 +8062,51 @@ final class StudioWorkspaceModel {
                 systemImage: "doc.viewfinder.fill",
                 textOutput: nil,
                 outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case .extractCalendarEventFromContent:
+            let res = try await StudioModernAppleEngines.extractCalendarEventFromContent(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: res.summary,
+                actionLabel: String(localized: "Calendar Event"),
+                systemImage: "calendar.badge.plus",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateSmartVideoThumbnailPack(count):
+            let videoFile = files.first(where: { isVideoFile($0) }) ?? files[0]
+            let outputs = try await StudioModernAppleEngines.generateSmartVideoThumbnailPack(videoFile, count: count, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Selected \(outputs.count) sharpest hero thumbnail(s) using Vision AI."),
+                actionLabel: String(localized: "Smart Thumbnail Pack"),
+                systemImage: "photo.stack.fill",
+                textOutput: nil,
+                outputFiles: outputs,
+                completedAt: .now
+            )
+
+        case .generateInteractiveStudySheetHTML:
+            let res = try await StudioModernAppleEngines.generateInteractiveStudySheetHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Built interactive study guide '\(res.title)' with \(res.cardCount) flashcards and \(res.quizCount) quiz questions."),
+                actionLabel: String(localized: "Interactive Study Guide"),
+                systemImage: "graduationcap.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .applyCinematicDepthFocus(blurRadius):
+            let outputs = try await StudioModernAppleEngines.applyCinematicDepthFocus(files, blurRadius: blurRadius)
+            return StudioExecutionResult(
+                summary: String(localized: "Applied cinematic depth bokeh to \(outputs.count) photo(s)."),
+                actionLabel: String(localized: "Cinematic Depth Focus"),
+                systemImage: "camera.aperture",
+                textOutput: nil,
+                outputFiles: outputs,
                 completedAt: .now
             )
 
@@ -10085,6 +10210,10 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateSocialCropPack
     case draftShareMessage(toneHint: String?)
     case enhanceCleanDocumentScan(monochrome: Bool)
+    case extractCalendarEventFromContent
+    case generateSmartVideoThumbnailPack(count: Int)
+    case generateInteractiveStudySheetHTML
+    case applyCinematicDepthFocus(blurRadius: Double)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -10318,6 +10447,10 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateSocialCropPack: String(localized: "Framing social crop pack with Vision Saliency…")
         case .draftShareMessage: String(localized: "Drafting ready-to-send message with Apple Intelligence…")
         case .enhanceCleanDocumentScan: String(localized: "Rectifying and enhancing document scan with Vision…")
+        case .extractCalendarEventFromContent: String(localized: "Extracting calendar event with Apple Intelligence…")
+        case .generateSmartVideoThumbnailPack: String(localized: "Scoring sharpest video hero frames with Vision AI…")
+        case .generateInteractiveStudySheetHTML: String(localized: "Building interactive flashcards & quiz with Apple Intelligence…")
+        case .applyCinematicDepthFocus: String(localized: "Rendering optical depth bokeh with Vision AI…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -10520,6 +10653,14 @@ nonisolated enum StudioResolvedAction: Sendable {
             "envelope.badge.fill"
         case .enhanceCleanDocumentScan:
             "doc.viewfinder.fill"
+        case .extractCalendarEventFromContent:
+            "calendar.badge.plus"
+        case .generateSmartVideoThumbnailPack:
+            "photo.stack.fill"
+        case .generateInteractiveStudySheetHTML:
+            "graduationcap.fill"
+        case .applyCinematicDepthFocus:
+            "camera.aperture"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -10911,6 +11052,26 @@ enum StudioNaturalLanguageRouter {
         // Vision 26 + FoundationModels Ready-to-Send Email / Share Draft
         if lower.contains("email summary") || lower.contains("share draft") || lower.contains("draft an email") || lower.contains("draft a ready-to-send") || lower.contains("이메일 초안") || lower.contains("메일 초안") || lower.contains("공유 메시지") || lower.contains("전달 메일") || lower.contains("メール下書き") || lower.contains("邮件草稿") || lower.contains("郵件草稿") {
             return .draftShareMessage(toneHint: nil)
+        }
+
+        // Vision 26 / Speech + FoundationModels Calendar Event (.ics) Extractor
+        if lower.contains(".ics") || lower.contains("calendar event") || lower.contains("calendar invite") || lower.contains("apple calendar") || lower.contains("캘린더") || lower.contains("일정 추출") || lower.contains("일정으로") || lower.contains("カレンダー") || lower.contains("日历") || lower.contains("行事曆") {
+            return .extractCalendarEventFromContent
+        }
+
+        // Vision + AVFoundation Smart Top-3 Video Thumbnail Pack
+        if hasVideos && (lower.contains("top 3") || lower.contains("thumbnail pack") || lower.contains("hero thumbnail") || lower.contains("썸네일 팩") || lower.contains("썸네일 3") || lower.contains("대표 썸네일") || lower.contains("サムネイル3") || lower.contains("缩略图包")) {
+            return .generateSmartVideoThumbnailPack(count: 3)
+        }
+
+        // Vision 26 / Speech + FoundationModels Interactive Study Guide & Quiz (.html)
+        if lower.contains("interactive") && (lower.contains("study") || lower.contains("flashcard") || lower.contains("quiz")) || lower.contains("study guide") || lower.contains("인터랙티브") || lower.contains("학습 가이드") || lower.contains("퀴즈") || lower.contains("플래시카드") || lower.contains("クイズ") || lower.contains("测验") || lower.contains("測驗") {
+            return .generateInteractiveStudySheetHTML
+        }
+
+        // Vision Foreground Instance Mask + CoreImage Cinematic Depth Bokeh
+        if hasImages && (lower.contains("bokeh") || lower.contains("depth blur") || lower.contains("portrait depth") || lower.contains("보케") || lower.contains("아웃포커싱") || lower.contains("심도") || lower.contains("ボケ") || lower.contains("背景虚化") || lower.contains("景深")) {
+            return .applyCinematicDepthFocus(blurRadius: 18.0)
         }
 
         // Image Playground Style Remix

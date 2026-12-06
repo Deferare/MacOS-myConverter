@@ -4697,6 +4697,219 @@ extension EnhanceDocumentScanIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension EnhanceDocumentScanIntent: LongRunningIntent {}
 
+// MARK: - 158. Extract Calendar Event (.ics) from Poster, Ticket, PDF, or Voice Note
+
+struct ExtractSmartCalendarEventIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Smart Calendar Event with Apple Intelligence"
+    static let description = IntentDescription(
+        "Reads an invitation poster, ticket screenshot, PDF itinerary, email, or voice note on-device with Vision and Apple Intelligence and creates a ready-to-import Apple Calendar (.ics) event.",
+        categoryName: "Studio AI"
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Files",
+        description: "Invitation image, ticket screenshot, PDF, text document, or audio/video note.",
+        supportedContentTypes: [.image, .pdf, .plainText, .text, .audio, .movie]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract smart calendar event from \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Extracting calendar event with Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.extractCalendarEventFromContent(inputFiles)
+        let intentOutput = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .calendarEvent)
+        progress.completedUnitCount = 100
+
+        return .result(
+            value: intentOutput,
+            dialog: IntentDialog(stringLiteral: res.summary),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Calendar Event"),
+                detail: res.summary,
+                badges: ["Apple Intelligence", "ICS"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractSmartCalendarEventIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractSmartCalendarEventIntent: LongRunningIntent {}
+
+// MARK: - 159. Smart Video Thumbnail Pack (Top 3 Vision-Scored Hero Frames)
+
+struct GenerateSmartVideoThumbnailPackIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Generate Smart Video Thumbnail Pack"
+    static let description = IntentDescription(
+        "Scores video frames on-device using Apple Vision face detection, attention saliency, and edge sharpness to export the top 3 hero thumbnails.",
+        categoryName: "Studio AI"
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Video",
+        description: "Video file to extract top AI-scored hero thumbnails from.",
+        supportedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]
+    )
+    var inputFile: IntentFile
+
+    @Parameter(title: "Thumbnail Count", default: 3)
+    var count: Int
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Generate \(\.$count) smart thumbnails from \(\.$inputFile)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 15
+        progress.localizedDescription = String(localized: "Scoring sharpest video hero frames with Vision AI…")
+
+        let outputs = try await StudioModernAppleEngines.generateSmartVideoThumbnailPack(inputFile, count: count)
+        let intentOutputs = outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .jpeg) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Selected \(outputs.count) sharpest hero thumbnail(s) using Vision AI.")
+        return .result(
+            value: intentOutputs,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Smart Thumbnail Pack"),
+                detail: detail,
+                badges: ["Vision AI", "\(outputs.count) JPG"],
+                outputFileCount: outputs.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateSmartVideoThumbnailPackIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateSmartVideoThumbnailPackIntent: LongRunningIntent {}
+
+// MARK: - 160. Interactive Study Sheet & Quiz (.html)
+
+struct GenerateInteractiveStudySheetIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Interactive Study Sheet & Quiz"
+    static let description = IntentDescription(
+        "Turns lecture PDFs, note photos, or recordings into an interactive HTML study guide with flip flashcards and clickable self-check quizzes using Apple Intelligence.",
+        categoryName: "Studio AI"
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Study Material",
+        description: "Lecture PDF, note photo, text document, or audio/video recording.",
+        supportedContentTypes: [.pdf, .image, .plainText, .text, .audio, .movie]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create interactive study sheet from \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one study file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Building interactive flashcards & quiz with Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.generateInteractiveStudySheetHTML(inputFiles)
+        let intentOutput = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Built interactive study guide '\(res.title)' with \(res.cardCount) flashcards and \(res.quizCount) quiz questions.")
+        return .result(
+            value: intentOutput,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Interactive Study Guide"),
+                detail: detail,
+                badges: ["Apple Intelligence", "HTML"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateInteractiveStudySheetIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateInteractiveStudySheetIntent: LongRunningIntent {}
+
+// MARK: - 161. Cinematic Depth Bokeh Portrait
+
+struct ApplyCinematicDepthFocusIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Apply Cinematic Depth Bokeh"
+    static let description = IntentDescription(
+        "Isolates the foreground subject with Apple Vision Instance Mask and applies optical shallow-depth-of-field bokeh blur to the background.",
+        categoryName: "Studio AI"
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "Photos to apply cinematic portrait bokeh depth focus to.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Bokeh Blur Radius", default: 18.0)
+    var blurRadius: Double
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Apply cinematic depth bokeh to \(\.$inputFiles)") {
+            \.$blurRadius
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Rendering optical depth bokeh with Vision AI…")
+
+        let outputs = try await StudioModernAppleEngines.applyCinematicDepthFocus(inputFiles, blurRadius: blurRadius)
+        let intentOutputs = outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .jpeg) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Applied cinematic depth bokeh to \(outputs.count) photo(s).")
+        return .result(
+            value: intentOutputs,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Cinematic Depth Focus"),
+                detail: detail,
+                badges: ["Vision Mask", "CoreImage", "\(outputs.count) JPG"],
+                outputFileCount: outputs.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ApplyCinematicDepthFocusIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ApplyCinematicDepthFocusIntent: LongRunningIntent {}
+
+
 
 
 

@@ -159,6 +159,39 @@ fileprivate struct GenerableShareDraft {
     @Guide(description: "Suggested polite closing / call-to-action sentence.")
     var callToAction: String
 }
+
+@Generable(description: "Calendar event details extracted from an invitation, poster, ticket, itinerary, email, or meeting note.")
+fileprivate struct GenerableCalendarEvent {
+    @Guide(description: "Concise calendar event title.")
+    var title: String
+
+    @Guide(description: "Event start date and time in ISO-8601 format YYYY-MM-DD'T'HH:mm (e.g., 2026-05-14T14:30) or YYYY-MM-DD for all-day events.")
+    var startISO: String
+
+    @Guide(description: "Event duration in minutes (e.g., 60 for 1 hour, 90 for 1.5 hours, or 0 for all-day).")
+    var durationMinutes: Int
+
+    @Guide(description: "Physical venue, address, or meeting link if present.")
+    var location: String?
+
+    @Guide(description: "Concise notes, agenda, confirmation number, or preparation details.")
+    var notes: String?
+}
+
+@Generable(description: "Interactive study sheet with flip flashcards and multiple-choice self-quiz questions derived from lecture notes, PDFs, or recordings.")
+fileprivate struct GenerableInteractiveStudySheet {
+    @Guide(description: "Clear study guide title.")
+    var title: String
+
+    @Guide(description: "2-sentence executive summary of the core material.")
+    var summary: String
+
+    @Guide(description: "4 to 6 key concept flashcards formatted strictly as 'Term :: Concise Explanation'.")
+    var flashcards: [String]
+
+    @Guide(description: "3 to 5 self-check quiz items formatted strictly as 'Question | Option A | Option B | Option C | CorrectIndex(0-2)'.")
+    var quizQuestions: [String]
+}
 #endif
 
 nonisolated enum StudioModernAppleEngines {
@@ -1933,6 +1966,602 @@ nonisolated enum StudioModernAppleEngines {
             throw StudioAdvancedEngineError.imageProcessingFailed
         }
         return (outputs, rectifiedCount)
+    }
+
+    // MARK: - 158. Vision 26 / Speech + FoundationModels Calendar Event (.ics) Extractor
+
+    /// Reads any invitation poster, ticket screenshot, PDF itinerary, email, or voice note on-device
+    /// and extracts a ready-to-import Apple Calendar `.ics` file (renders in the Liquid Glass Calendar Card).
+    static func extractCalendarEventFromContent(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, summary: String) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        let ext = URL(filePath: firstFile.filename).pathExtension.lowercased()
+        let stem = safeStem(from: firstFile.filename, fallback: "Event")
+        onSubProgress?(0.20)
+
+        let sourceText: String
+        if ext == "pdf" {
+            let raw = (try? await StudioAdvancedEngines.extractPDFText(firstFile, startPage: 1, endPage: 4)) ?? ""
+            sourceText = raw.trimmingCharacters(in: .whitespacesAndNewlines).count >= 24
+                ? raw
+                : ((try? await convertDocumentToMarkdown([firstFile]).markdown) ?? "")
+        } else if StudioWorkspaceModel.isImageFile(firstFile) {
+            sourceText = (try? await convertDocumentToMarkdown(files).markdown) ?? ""
+        } else if StudioWorkspaceModel.isAudioFile(firstFile) || StudioWorkspaceModel.isVideoFile(firstFile) {
+            let srtIntent = GenerateVideoSubtitlesIntent()
+            srtIntent.inputFile = firstFile
+            if let srtRes = try? await srtIntent.perform(), let srtFile = srtRes.value {
+                sourceText = (try? StudioAdvancedEngines.readTextFile(srtFile)) ?? ""
+            } else {
+                sourceText = ""
+            }
+        } else {
+            sourceText = try StudioAdvancedEngines.readTextFile(firstFile)
+        }
+
+        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        onSubProgress?(0.55)
+
+        var eventTitle = stem
+        var startDate: Date?
+        var durationMinutes = 60
+        var isAllDay = false
+        var location = ""
+        var notes = ""
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let todayISO = ISO8601DateFormatter.string(from: .now, timeZone: .current, formatOptions: [.withFullDate])
+            let instructions = """
+            Extract the primary calendar event (meeting, appointment, flight, concert, deadline, or reservation) from the provided content.
+            Today's local date is \(todayISO). Write title and notes in '\(appLang)'.
+            Return startISO strictly as YYYY-MM-DD'T'HH:mm (or YYYY-MM-DD if no time is specified).
+            """
+            let session = LanguageModelSession(instructions: instructions)
+            if let resp = try? await session.respond(
+                to: String(trimmed.prefix(2_800)),
+                generating: GenerableCalendarEvent.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                let cleanTitle = c.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !cleanTitle.isEmpty { eventTitle = cleanTitle }
+                location = c.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                notes = c.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                durationMinutes = max(0, min(c.durationMinutes, 720))
+
+                let isoStr = c.startISO.trimmingCharacters(in: .whitespacesAndNewlines)
+                let dfDateTime = DateFormatter()
+                dfDateTime.locale = Locale(identifier: "en_US_POSIX")
+                dfDateTime.timeZone = .current
+                dfDateTime.dateFormat = "yyyy-MM-dd'T'HH:mm"
+                if let parsed = dfDateTime.date(from: String(isoStr.prefix(16))) {
+                    startDate = parsed
+                    if durationMinutes == 0 { durationMinutes = 60 }
+                } else {
+                    dfDateTime.dateFormat = "yyyy-MM-dd"
+                    if let parsedDay = dfDateTime.date(from: String(isoStr.prefix(10))) {
+                        startDate = parsedDay
+                        isAllDay = true
+                    }
+                }
+            }
+        }
+        #endif
+
+        // Deterministic NSDataDetector fallback for dates & addresses
+        if startDate == nil {
+            if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) {
+                let ns = trimmed as NSString
+                if let match = detector.firstMatch(in: trimmed, range: NSRange(location: 0, length: min(ns.length, 6_000))),
+                   let detectedDate = match.date {
+                    startDate = detectedDate
+                    if match.duration > 0 {
+                        durationMinutes = max(15, Int(match.duration / 60.0))
+                    }
+                }
+            }
+        }
+        if location.isEmpty,
+           let addrDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.address.rawValue) {
+            let ns = trimmed as NSString
+            if let addrMatch = addrDetector.firstMatch(in: trimmed, range: NSRange(location: 0, length: min(ns.length, 6_000))) {
+                location = ns.substring(with: addrMatch.range).replacingOccurrences(of: "\n", with: ", ")
+            }
+        }
+
+        let resolvedStart = startDate ?? Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
+        let resolvedEnd = isAllDay
+            ? (Calendar.current.date(byAdding: .day, value: 1, to: resolvedStart) ?? resolvedStart)
+            : (Calendar.current.date(byAdding: .minute, value: max(15, durationMinutes), to: resolvedStart) ?? resolvedStart.addingTimeInterval(3600))
+
+        if notes.isEmpty {
+            notes = String(trimmed.prefix(240)).replacingOccurrences(of: "\n", with: " ")
+        }
+
+        func escapeICS(_ value: String) -> String {
+            value
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: ";", with: "\\;")
+                .replacingOccurrences(of: ",", with: "\\,")
+                .replacingOccurrences(of: "\n", with: "\\n")
+        }
+
+        let utcFormatter = DateFormatter()
+        utcFormatter.locale = Locale(identifier: "en_US_POSIX")
+        utcFormatter.timeZone = TimeZone(secondsFromGMT: 0)
+        utcFormatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+
+        let dayFormatter = DateFormatter()
+        dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dayFormatter.timeZone = .current
+        dayFormatter.dateFormat = "yyyyMMdd"
+
+        var icsLines: [String] = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//MyConverter Studio//Apple Intelligence//EN",
+            "CALSCALE:GREGORIAN",
+            "BEGIN:VEVENT",
+            "UID:\(UUID().uuidString)@myconverter.studio",
+            "DTSTAMP:\(utcFormatter.string(from: .now))",
+            "SUMMARY:\(escapeICS(eventTitle))"
+        ]
+        if isAllDay {
+            icsLines.append("DTSTART;VALUE=DATE:\(dayFormatter.string(from: resolvedStart))")
+            icsLines.append("DTEND;VALUE=DATE:\(dayFormatter.string(from: resolvedEnd))")
+        } else {
+            icsLines.append("DTSTART:\(utcFormatter.string(from: resolvedStart))")
+            icsLines.append("DTEND:\(utcFormatter.string(from: resolvedEnd))")
+        }
+        if !location.isEmpty {
+            icsLines.append("LOCATION:\(escapeICS(location))")
+        }
+        if !notes.isEmpty {
+            icsLines.append("DESCRIPTION:\(escapeICS(notes))")
+        }
+        icsLines.append("END:VEVENT")
+        icsLines.append("END:VCALENDAR")
+
+        let icsContent = icsLines.joined(separator: "\r\n") + "\r\n"
+        let outputFile = try StudioAdvancedEngines.saveTextDocument(
+            title: "\(stem)_event",
+            content: icsContent,
+            fileExtension: "ics"
+        )
+        onSubProgress?(1.0)
+        let dateDisplay = DateFormatter.localizedString(from: resolvedStart, dateStyle: .medium, timeStyle: isAllDay ? .none : .short)
+        let summaryText = String(localized: "Extracted calendar event '\(eventTitle)' (\(dateDisplay)).")
+        return (outputFile, eventTitle, summaryText)
+    }
+
+    // MARK: - 159. AVFoundation + Vision Saliency & Face Smart Video Thumbnail Pack (Top 3 Hero Frames)
+
+    /// Samples candidate frames across a video, scores each frame on-device with Vision face detection,
+    /// attention saliency, and edge sharpness, then applies subtle cinematic clarity grading to export
+    /// the top 3 distinct hero thumbnails as a ready-to-compare gallery pack.
+    static func generateSmartVideoThumbnailPack(
+        _ file: IntentFile,
+        count: Int = 3,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> [StudioOutputFile] {
+        let src = try materialize(file, fallbackExtension: "mp4")
+        defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+        let outputDir = try studioOutputDirectory()
+        let stem = safeStem(from: file.filename, fallback: "Thumbnail")
+        let targetCount = max(1, min(count, 4))
+
+        return try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+            let asset = AVURLAsset(url: src.url)
+            let duration = try await asset.load(.duration)
+            let totalSec = max(duration.seconds, 0.5)
+
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 1920, height: 1080)
+            generator.requestedTimeToleranceBefore = CMTime(seconds: 0.25, preferredTimescale: 600)
+            generator.requestedTimeToleranceAfter = CMTime(seconds: 0.25, preferredTimescale: 600)
+
+            let sampleCount = totalSec < 4.0 ? 6 : 12
+            let ciContext = CIContext()
+            var scoredCandidates: [(timeSec: Double, score: Double, image: CGImage)] = []
+
+            for idx in 0..<sampleCount {
+                try Task.checkCancellation()
+                let frac = 0.06 + 0.88 * (Double(idx) / Double(max(sampleCount - 1, 1)))
+                let tSec = totalSec * frac
+                let cmTime = CMTime(seconds: tSec, preferredTimescale: 600)
+                guard let cg = try? await generator.image(at: cmTime).image else { continue }
+
+                // Score with Vision face detection + attention saliency + edge sharpness
+                var score: Double = 0.0
+                let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+                let faceReq = VNDetectFaceRectanglesRequest()
+                let saliencyReq = VNGenerateAttentionBasedSaliencyImageRequest()
+                try? handler.perform([faceReq, saliencyReq])
+
+                if let faces = faceReq.results, !faces.isEmpty {
+                    let faceArea = faces.reduce(0.0) { $0 + Double($1.boundingBox.width * $1.boundingBox.height) }
+                    score += 3.2 + min(faceArea * 12.0, 2.5)
+                }
+                if let salient = saliencyReq.results?.first?.salientObjects, !salient.isEmpty {
+                    let avgConf = salient.reduce(0.0) { $0 + Double($1.confidence) } / Double(salient.count)
+                    score += avgConf * 2.0
+                }
+
+                // Edge sharpness & non-dark exposure bonus via CoreImage
+                let ci = CIImage(cgImage: cg)
+                if let edges = CIFilter(name: "CIEdges"),
+                   let areaAvg = CIFilter(name: "CIAreaAverage") {
+                    edges.setValue(ci, forKey: kCIInputImageKey)
+                    edges.setValue(1.5, forKey: kCIInputIntensityKey)
+                    if let edgeOut = edges.outputImage {
+                        areaAvg.setValue(edgeOut, forKey: kCIInputImageKey)
+                        areaAvg.setValue(CIVector(cgRect: edgeOut.extent), forKey: kCIInputExtentKey)
+                        if let avgImg = areaAvg.outputImage {
+                            var px = [UInt8](repeating: 0, count: 4)
+                            ciContext.render(avgImg, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+                            let edgeEnergy = Double(Int(px[0]) + Int(px[1]) + Int(px[2])) / (3.0 * 255.0)
+                            score += edgeEnergy * 4.5
+                        }
+                    }
+                }
+                if let lumaAvg = CIFilter(name: "CIAreaAverage") {
+                    lumaAvg.setValue(ci, forKey: kCIInputImageKey)
+                    lumaAvg.setValue(CIVector(cgRect: ci.extent), forKey: kCIInputExtentKey)
+                    if let avgImg = lumaAvg.outputImage {
+                        var px = [UInt8](repeating: 0, count: 4)
+                        ciContext.render(avgImg, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+                        let luma = (0.299 * Double(px[0]) + 0.587 * Double(px[1]) + 0.114 * Double(px[2])) / 255.0
+                        if luma < 0.08 || luma > 0.94 { score -= 2.5 }
+                    }
+                }
+
+                scoredCandidates.append((tSec, score, cg))
+                onSubProgress?(0.15 + 0.65 * (Double(idx + 1) / Double(sampleCount)))
+            }
+
+            guard !scoredCandidates.isEmpty else {
+                throw StudioAdvancedEngineError.imageProcessingFailed
+            }
+
+            // Pick top-scoring frames spaced apart in time so the 3 picks are visually distinct
+            let sorted = scoredCandidates.sorted { $0.score > $1.score }
+            let minSpacing = max(totalSec / Double(targetCount + 2), 0.6)
+            var selected: [(timeSec: Double, score: Double, image: CGImage)] = []
+            for cand in sorted {
+                if selected.allSatisfy({ abs($0.timeSec - cand.timeSec) >= minSpacing }) {
+                    selected.append(cand)
+                    if selected.count >= targetCount { break }
+                }
+            }
+            if selected.count < targetCount {
+                for cand in sorted where !selected.contains(where: { abs($0.timeSec - cand.timeSec) < 0.01 }) {
+                    selected.append(cand)
+                    if selected.count >= targetCount { break }
+                }
+            }
+            selected.sort { $0.timeSec < $1.timeSec }
+
+            var outputs: [StudioOutputFile] = []
+            for (idx, pick) in selected.enumerated() {
+                var workingCI = CIImage(cgImage: pick.image)
+                if let vibrance = CIFilter(name: "CIVibrance") {
+                    vibrance.setValue(workingCI, forKey: kCIInputImageKey)
+                    vibrance.setValue(0.18, forKey: "inputAmount")
+                    workingCI = vibrance.outputImage ?? workingCI
+                }
+                if let sharpen = CIFilter(name: "CIUnsharpMask") {
+                    sharpen.setValue(workingCI, forKey: kCIInputImageKey)
+                    sharpen.setValue(1.4, forKey: kCIInputRadiusKey)
+                    sharpen.setValue(0.42, forKey: kCIInputIntensityKey)
+                    workingCI = sharpen.outputImage ?? workingCI
+                }
+                let finalCG = ciContext.createCGImage(workingCI, from: workingCI.extent) ?? pick.image
+                let tsTag = String(format: "%02dm%02ds", Int(pick.timeSec) / 60, Int(pick.timeSec) % 60)
+                let destURL = outputDir.appending(
+                    path: "\(stem)_thumb\(idx + 1)_\(tsTag)_\(UUID().uuidString.prefix(4)).jpg",
+                    directoryHint: .notDirectory
+                )
+                if writeCGImage(finalCG, to: destURL, utType: .jpeg) {
+                    outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_thumb\(idx + 1)_\(tsTag).jpg"))
+                }
+            }
+            onSubProgress?(1.0)
+            guard !outputs.isEmpty else { throw StudioAdvancedEngineError.imageProcessingFailed }
+            return outputs
+        }
+    }
+
+    // MARK: - 160. Vision 26 / Speech + FoundationModels Interactive Study Sheet & Quiz (.html)
+
+    /// Converts any lecture PDF, notes photo, audio/video lecture, or document into a self-contained
+    /// interactive HTML study guide with flip-to-reveal flashcards and clickable self-quiz grading
+    /// that renders live inside Studio's sandboxed WKWebView Liquid Glass card.
+    static func generateInteractiveStudySheetHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, cardCount: Int, quizCount: Int) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        let ext = URL(filePath: firstFile.filename).pathExtension.lowercased()
+        let stem = safeStem(from: firstFile.filename, fallback: "StudyGuide")
+        onSubProgress?(0.18)
+
+        let sourceText: String
+        if ext == "pdf" {
+            let raw = (try? await StudioAdvancedEngines.extractPDFText(firstFile, startPage: 1, endPage: 8)) ?? ""
+            sourceText = raw.trimmingCharacters(in: .whitespacesAndNewlines).count >= 40
+                ? raw
+                : ((try? await convertDocumentToMarkdown([firstFile]).markdown) ?? "")
+        } else if StudioWorkspaceModel.isImageFile(firstFile) {
+            sourceText = (try? await convertDocumentToMarkdown(files).markdown) ?? ""
+        } else if StudioWorkspaceModel.isAudioFile(firstFile) || StudioWorkspaceModel.isVideoFile(firstFile) {
+            let srtIntent = GenerateVideoSubtitlesIntent()
+            srtIntent.inputFile = firstFile
+            if let srtRes = try? await srtIntent.perform(), let srtFile = srtRes.value {
+                sourceText = (try? StudioAdvancedEngines.readTextFile(srtFile)) ?? ""
+            } else {
+                sourceText = ""
+            }
+        } else {
+            sourceText = try StudioAdvancedEngines.readTextFile(firstFile)
+        }
+
+        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        onSubProgress?(0.52)
+
+        var title = stem
+        var summary = ""
+        var flashcards: [(term: String, def: String)] = []
+        var quizzes: [(q: String, options: [String], answerIdx: Int)] = []
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let instructions = """
+            Create an engaging, accurate interactive study sheet from the provided content.
+            Write all text naturally in '\(appLang)'. Ground every card and quiz strictly in the source material.
+            """
+            let session = LanguageModelSession(instructions: instructions)
+            if let resp = try? await session.respond(
+                to: String(trimmed.prefix(3_200)),
+                generating: GenerableInteractiveStudySheet.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                if !c.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { title = c.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+                summary = c.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+                for raw in c.flashcards {
+                    let parts = raw.components(separatedBy: "::")
+                    if parts.count >= 2 {
+                        let t = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
+                        let d = parts.dropFirst().joined(separator: "::").trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !t.isEmpty && !d.isEmpty { flashcards.append((t, d)) }
+                    }
+                }
+                for raw in c.quizQuestions {
+                    let parts = raw.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    if parts.count >= 5 {
+                        let q = parts[0]
+                        let opts = Array(parts[1...3])
+                        let ans = max(0, min(2, Int(parts[4].filter(\.isNumber)) ?? 0))
+                        if !q.isEmpty && opts.allSatisfy({ !$0.isEmpty }) {
+                            quizzes.append((q, opts, ans))
+                        }
+                    }
+                }
+            }
+        }
+        #endif
+
+        if flashcards.isEmpty {
+            let tokenizer = NLTokenizer(unit: .sentence)
+            tokenizer.string = trimmed
+            var sentences: [String] = []
+            tokenizer.enumerateTokens(in: trimmed.startIndex..<trimmed.endIndex) { range, _ in
+                let s = String(trimmed[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if s.count >= 18 { sentences.append(s) }
+                return sentences.count < 6
+            }
+            if summary.isEmpty { summary = sentences.first ?? String(trimmed.prefix(200)) }
+            for (i, s) in sentences.prefix(5).enumerated() {
+                flashcards.append((String(localized: "Key Point \(i + 1)"), s))
+            }
+        }
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+
+        let flashcardLabel = esc(String(localized: "Flashcards"))
+        let tapHintLabel = esc(String(localized: "Tap to flip"))
+        let quizLabel = esc(String(localized: "Quick Check"))
+
+        let cardsHTML = flashcards.enumerated().map { idx, card in
+            """
+            <div class="card" onclick="this.classList.toggle('flipped')">
+              <div class="card-label">\(idx + 1) · \(tapHintLabel)</div>
+              <div class="front">\(esc(card.term))</div>
+              <div class="back">\(esc(card.def))</div>
+            </div>
+            """
+        }.joined(separator: "\n")
+
+        let quizHTML = quizzes.enumerated().map { qIdx, quiz in
+            let optsHTML = quiz.options.enumerated().map { oIdx, opt in
+                "<button class=\"opt\" onclick=\"grade(this,\(oIdx == quiz.answerIdx ? "true" : "false"))\">\(esc(opt))</button>"
+            }.joined(separator: "\n")
+            return """
+            <div class="quiz-item">
+              <div class="q-title">Q\(qIdx + 1). \(esc(quiz.q))</div>
+              <div class="opts">\(optsHTML)</div>
+            </div>
+            """
+        }.joined(separator: "\n")
+
+        let html = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>\(esc(title))</title>
+        <style>
+          :root { color-scheme: light dark; --bg: #f5f5f7; --card: rgba(255,255,255,0.82); --border: rgba(0,0,0,0.08); --text: #1d1d1f; --sub: #6e6e73; --accent: #007aff; --ok: #34c759; --bad: #ff3b30; }
+          @media (prefers-color-scheme: dark) { :root { --bg: #111216; --card: rgba(34,36,42,0.84); --border: rgba(255,255,255,0.12); --text: #f5f5f7; --sub: #a1a1a6; --accent: #0a84ff; } }
+          * { box-sizing: border-box; }
+          body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+          h1 { font-size: 18px; margin: 0 0 6px; letter-spacing: -0.02em; }
+          .summary { font-size: 13px; color: var(--sub); margin: 0 0 16px; }
+          h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sub); margin: 16px 0 8px; }
+          .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+          .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; cursor: pointer; transition: transform .18s ease, border-color .18s ease; backdrop-filter: blur(14px); }
+          .card:active { transform: scale(0.98); }
+          .card-label { font-size: 10px; font-weight: 600; color: var(--accent); margin-bottom: 6px; }
+          .front { font-size: 14px; font-weight: 600; }
+          .back { display: none; font-size: 13px; color: var(--sub); margin-top: 6px; }
+          .card.flipped { border-color: var(--accent); }
+          .card.flipped .back { display: block; }
+          .quiz-item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+          .q-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+          .opts { display: flex; flex-direction: column; gap: 6px; }
+          .opt { text-align: left; font-size: 12.5px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; transition: all .15s ease; }
+          .opt.correct { background: rgba(52,199,89,0.18); border-color: var(--ok); font-weight: 600; }
+          .opt.wrong { background: rgba(255,59,48,0.15); border-color: var(--bad); }
+        </style>
+        </head>
+        <body>
+          <h1>\(esc(title))</h1>
+          <p class="summary">\(esc(summary))</p>
+          <h2>\(flashcardLabel) (\(flashcards.count))</h2>
+          <div class="grid">\(cardsHTML)</div>
+          \(quizzes.isEmpty ? "" : "<h2>\(quizLabel) (\(quizzes.count))</h2>\(quizHTML)")
+          <script>
+            function grade(btn, ok) {
+              btn.parentElement.querySelectorAll('.opt').forEach(b => b.classList.remove('correct','wrong'));
+              btn.classList.add(ok ? 'correct' : 'wrong');
+            }
+          </script>
+        </body>
+        </html>
+        """
+
+        let outputFile = try StudioAdvancedEngines.saveTextDocument(
+            title: "\(stem)_study",
+            content: html,
+            fileExtension: "html"
+        )
+        onSubProgress?(1.0)
+        return (outputFile, title, flashcards.count, quizzes.count)
+    }
+
+    // MARK: - 161. Vision Foreground Instance Mask + CoreImage Cinematic Depth Bokeh Portrait
+
+    /// Isolates foreground subject(s) with Apple Vision (`VNGenerateForegroundInstanceMaskRequest`)
+    /// and renders an optical shallow-depth-of-field bokeh backdrop with subtle warm rim clarity
+    /// and vignette — unlocking the interactive Before/After Liquid Glass Comparison Slider.
+    static func applyCinematicDepthFocus(
+        _ files: [IntentFile],
+        blurRadius: Double = 18.0
+    ) async throws -> [StudioOutputFile] {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        var outputs: [StudioOutputFile] = []
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            let baseCI = CIImage(cgImage: cgImage)
+            let extent = baseCI.extent
+            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            let maskRequest = VNGenerateForegroundInstanceMaskRequest()
+            try? handler.perform([maskRequest])
+            guard let observation = maskRequest.results?.first,
+                  !observation.allInstances.isEmpty,
+                  let maskBuffer = try? observation.generateScaledMaskForImage(forInstances: observation.allInstances, from: handler) else {
+                continue
+            }
+
+            let maskCI = CIImage(cvPixelBuffer: maskBuffer).cropped(to: extent)
+            let scaledRadius = max(8.0, min(blurRadius, 42.0)) * max(1.0, min(extent.width, extent.height) / 1000.0)
+
+            // Optical bokeh disc blur + subtle depth vignette on background
+            var bokehBG = baseCI
+            if let discBlur = CIFilter(name: "CIDiscBlur") {
+                discBlur.setValue(baseCI.clampedToExtent(), forKey: kCIInputImageKey)
+                discBlur.setValue(scaledRadius, forKey: kCIInputRadiusKey)
+                bokehBG = discBlur.outputImage?.cropped(to: extent) ?? baseCI
+            } else if let gauss = CIFilter(name: "CIGaussianBlur") {
+                gauss.setValue(baseCI.clampedToExtent(), forKey: kCIInputImageKey)
+                gauss.setValue(scaledRadius, forKey: kCIInputRadiusKey)
+                bokehBG = gauss.outputImage?.cropped(to: extent) ?? baseCI
+            }
+            if let vignette = CIFilter(name: "CIVignette") {
+                vignette.setValue(bokehBG, forKey: kCIInputImageKey)
+                vignette.setValue(0.65, forKey: kCIInputIntensityKey)
+                vignette.setValue(1.9, forKey: kCIInputRadiusKey)
+                bokehBG = vignette.outputImage?.cropped(to: extent) ?? bokehBG
+            }
+
+            // Crisp subject micro-contrast & gentle vibrance
+            var crispSubject = baseCI
+            if let vibrance = CIFilter(name: "CIVibrance") {
+                vibrance.setValue(baseCI, forKey: kCIInputImageKey)
+                vibrance.setValue(0.16, forKey: "inputAmount")
+                crispSubject = vibrance.outputImage?.cropped(to: extent) ?? baseCI
+            }
+            if let sharpen = CIFilter(name: "CIUnsharpMask") {
+                sharpen.setValue(crispSubject, forKey: kCIInputImageKey)
+                sharpen.setValue(1.2, forKey: kCIInputRadiusKey)
+                sharpen.setValue(0.35, forKey: kCIInputIntensityKey)
+                crispSubject = sharpen.outputImage?.cropped(to: extent) ?? crispSubject
+            }
+
+            guard let blend = CIFilter(name: "CIBlendWithMask") else { continue }
+            blend.setValue(crispSubject, forKey: kCIInputImageKey)
+            blend.setValue(bokehBG, forKey: kCIInputBackgroundImageKey)
+            blend.setValue(maskCI, forKey: kCIInputMaskImageKey)
+            guard let finalCI = blend.outputImage?.cropped(to: extent),
+                  let finalCG = ciContext.createCGImage(finalCI, from: extent) else { continue }
+
+            let stem = safeStem(from: file.filename, fallback: "DepthPortrait")
+            let destURL = outputDir.appending(
+                path: "\(stem)_bokeh_\(UUID().uuidString.prefix(5)).jpg",
+                directoryHint: .notDirectory
+            )
+            if writeCGImage(finalCG, to: destURL, utType: .jpeg) {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_bokeh.jpg"))
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return outputs
     }
 
     // MARK: - Lightweight Local File Helpers

@@ -855,7 +855,24 @@ struct StudioSmartTextVisualStrip: View {
     let onCopyTag: (String) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copiedTag: String?
+    @State private var checkedChecklistIndices: Set<Int> = []
+
+    private var parsedChecklistItems: [String] {
+        var items: [String] = []
+        for rawLine in textOutput.components(separatedBy: .newlines) {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.hasPrefix("- [ ] ") || trimmed.hasPrefix("- [x] ") || trimmed.hasPrefix("- [X] ") {
+                let body = String(trimmed.dropFirst(6)).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !body.isEmpty {
+                    items.append(body)
+                    if items.count >= 8 { break }
+                }
+            }
+        }
+        return items
+    }
 
     private struct SpectrumMetrics {
         let lufsText: String?
@@ -1033,47 +1050,120 @@ struct StudioSmartTextVisualStrip: View {
                     .padding(.vertical, 2)
                 }
             }
-        } else if let audit = parsedAuditOrDiff {
-            ScrollView(.horizontal, showsIndicators: false) {
-                GlassEffectContainer(spacing: 6) {
-                    HStack(spacing: 6) {
-                        if let level = audit.riskLevel {
-                            HStack(spacing: 5) {
-                                Circle().fill(audit.riskColor).frame(width: 6, height: 6)
-                                Text(level)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.primary)
+        } else if parsedAuditOrDiff != nil || !parsedChecklistItems.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                if let audit = parsedAuditOrDiff {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        GlassEffectContainer(spacing: 6) {
+                            HStack(spacing: 6) {
+                                if let level = audit.riskLevel {
+                                    HStack(spacing: 5) {
+                                        Circle().fill(audit.riskColor).frame(width: 6, height: 6)
+                                        Text(level)
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .glassEffect(.regular, in: Capsule())
+                                }
+                                if let r = audit.riskCount {
+                                    Label("\(r) risks", systemImage: "exclamationmark.triangle.fill")
+                                        .font(.caption2.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(r > 0 ? .orange : .green)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .glassEffect(.regular, in: Capsule())
+                                }
+                                if let a = audit.actionCount {
+                                    Label("\(a) actions", systemImage: "checklist")
+                                        .font(.caption2.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(accentColor)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .glassEffect(.regular, in: Capsule())
+                                }
+                                if let d = audit.diffCount {
+                                    Label("\(d) differences", systemImage: "arrow.left.arrow.right")
+                                        .font(.caption2.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(accentColor)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .glassEffect(.regular, in: Capsule())
+                                }
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .glassEffect(.regular, in: Capsule())
-                        }
-                        if let r = audit.riskCount {
-                            Label("\(r) risks", systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption2.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(r > 0 ? .orange : .green)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .glassEffect(.regular, in: Capsule())
-                        }
-                        if let a = audit.actionCount {
-                            Label("\(a) actions", systemImage: "checklist")
-                                .font(.caption2.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(accentColor)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .glassEffect(.regular, in: Capsule())
-                        }
-                        if let d = audit.diffCount {
-                            Label("\(d) differences", systemImage: "arrow.left.arrow.right")
-                                .font(.caption2.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(accentColor)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .glassEffect(.regular, in: Capsule())
+                            .padding(.vertical, 2)
                         }
                     }
-                    .padding(.vertical, 2)
+                }
+                if !parsedChecklistItems.isEmpty {
+                    let items = parsedChecklistItems
+                    let doneCount = checkedChecklistIndices.intersection(Set(0..<items.count)).count
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Label("\(doneCount)/\(items.count)", systemImage: "checklist.checked")
+                                .font(.caption2.weight(.bold).monospacedDigit())
+                                .foregroundStyle(doneCount == items.count ? .green : accentColor)
+                            Spacer()
+                            Button {
+                                let remaining = items.enumerated()
+                                    .filter { !checkedChecklistIndices.contains($0.offset) }
+                                    .map { "- [ ] \($0.element)" }
+                                let payload = remaining.isEmpty
+                                    ? items.map { "- [x] \($0)" }.joined(separator: "\n")
+                                    : remaining.joined(separator: "\n")
+                                onCopyTag(payload)
+                                copiedTag = "__tasks__"
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .seconds(1.4))
+                                    if copiedTag == "__tasks__" { copiedTag = nil }
+                                }
+                            } label: {
+                                Label(
+                                    copiedTag == "__tasks__" ? String(localized: "Copied") : String(localized: "Copy Tasks"),
+                                    systemImage: copiedTag == "__tasks__" ? "checkmark" : "doc.on.doc"
+                                )
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(copiedTag == "__tasks__" ? .green : .secondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3.5)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                        }
+                        ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
+                            let isChecked = checkedChecklistIndices.contains(idx)
+                            Button {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.78)) {
+                                    if isChecked {
+                                        checkedChecklistIndices.remove(idx)
+                                    } else {
+                                        checkedChecklistIndices.insert(idx)
+                                    }
+                                }
+                            } label: {
+                                HStack(alignment: .top, spacing: 8) {
+                                    Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(isChecked ? .green : accentColor)
+                                        .padding(.top, 1)
+                                    Text(item)
+                                        .font(.caption)
+                                        .strikethrough(isChecked)
+                                        .foregroundStyle(isChecked ? .secondary : .primary)
+                                        .multilineTextAlignment(.leading)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(
+                                    Color.primary.opacity(isChecked ? (colorScheme == .dark ? 0.04 : 0.02) : (colorScheme == .dark ? 0.08 : 0.04)),
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                )
+                            }
+                            .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.005, pressedScale: 0.985))
+                        }
+                    }
                 }
             }
         } else if let spec = parsedSpectrum {
@@ -1357,9 +1447,11 @@ struct StudioMultiImageShowcaseCarousel: View {
                         Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.035)
                     }
 
-                    if isSideBySideCompare && files.count == 2 {
+                    if isSideBySideCompare && files.count >= 2 {
+                        let compareIndices: [Int] = selectedIndex == 0 ? [0, 1] : [0, min(selectedIndex, files.count - 1)]
                         HStack(spacing: 6) {
-                            ForEach(Array(files.prefix(2).enumerated()), id: \.element.id) { idx, item in
+                            ForEach(compareIndices, id: \.self) { idx in
+                                let item = files[idx]
                                 Button {
                                     onPreview(item)
                                 } label: {
@@ -1436,7 +1528,7 @@ struct StudioMultiImageShowcaseCarousel: View {
                 .overlay(alignment: .topTrailing) {
                     GlassEffectContainer(spacing: 6) {
                         HStack(spacing: 6) {
-                            if files.count == 2 {
+                            if files.count >= 2 {
                                 Button {
                                     withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
                                         isSideBySideCompare.toggle()

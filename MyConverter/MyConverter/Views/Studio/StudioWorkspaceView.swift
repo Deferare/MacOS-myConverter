@@ -3581,6 +3581,8 @@ private struct StudioBeforeAfterImageStage: View {
     @Binding var splitFraction: CGFloat
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isDragging = false
 
     var body: some View {
         GeometryReader { geo in
@@ -3629,8 +3631,21 @@ private struct StudioBeforeAfterImageStage: View {
                     .foregroundStyle(.primary)
                     .frame(width: 32, height: 32)
                     .glassEffect(.regular.interactive(), in: Circle())
-                    .shadow(color: .black.opacity(0.24), radius: 6, y: 2)
+                    .scaleEffect(isDragging ? 1.12 : 1.0)
+                    .shadow(color: .black.opacity(isDragging ? 0.34 : 0.24), radius: isDragging ? 9 : 6, y: 2)
                     .position(x: dividerX, y: height / 2)
+                    .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: isDragging)
+
+                if isDragging {
+                    Text("\(Int((clamped * 100).rounded()))%")
+                        .font(.system(size: 10, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .glassEffect(.regular, in: Capsule())
+                        .position(x: min(max(dividerX, 34), width - 34), y: max(22, height / 2 - 32))
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
             }
             .overlay(alignment: .topLeading) {
                 Text("Before")
@@ -3661,7 +3676,13 @@ private struct StudioBeforeAfterImageStage: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        if !isDragging { isDragging = true }
                         splitFraction = min(max(value.location.x / width, 0.06), 0.94)
+                    }
+                    .onEnded { _ in
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.78)) {
+                            isDragging = false
+                        }
                     }
             )
         }
@@ -3734,6 +3755,8 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var prefersCSVChart = false
     @State private var prefersJSONTree = true
     @State private var prefersWebPreview = true
+    @State private var isWebPreviewExpanded = false
+    @State private var copiedCalendarDetails = false
     @State private var subtitleSearchQuery = ""
     @State private var copiedCueIndex: Int? = nil
     @State private var csvSortColumnIndex: Int?
@@ -5269,6 +5292,26 @@ private struct StudioSingleOutputHeroCard: View {
                 }
 
                 Spacer(minLength: 4)
+
+                Button {
+                    let parts = [structuredPreview.title, structuredPreview.subtitle, structuredPreview.detail]
+                        .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                    onCopyRawText(parts.isEmpty ? file.filename : parts.joined(separator: " · "))
+                    copiedCalendarDetails = true
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(1.4))
+                        copiedCalendarDetails = false
+                    }
+                } label: {
+                    Image(systemName: copiedCalendarDetails ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(copiedCalendarDetails ? .green : .secondary)
+                        .frame(width: 28, height: 28)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                }
+                .buttonStyle(TactileGlassButtonStyle())
+                .help(String(localized: "Copy event details"))
             }
             .padding(14)
             .background {
@@ -5799,6 +5842,22 @@ private struct StudioSingleOutputHeroCard: View {
                             .glassEffect(.regular.interactive(), in: Capsule())
                     }
                     .buttonStyle(.plain)
+
+                    if prefersWebPreview {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                isWebPreviewExpanded.toggle()
+                            }
+                        } label: {
+                            Image(systemName: isWebPreviewExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(isWebPreviewExpanded ? category.accentColor : .secondary)
+                                .frame(width: 24, height: 24)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(isWebPreviewExpanded ? String(localized: "Collapse preview") : String(localized: "Expand preview"))
+                    }
                 }
 
                 Button(action: onOpenWithSystemApp) {
@@ -5815,7 +5874,7 @@ private struct StudioSingleOutputHeroCard: View {
             if prefersWebPreview, let html = structuredPreview.fullTextPreview, !html.isEmpty {
                 StudioLiveHTMLWebView(htmlContent: html, baseURL: file.url.deletingLastPathComponent())
                     .frame(maxWidth: .infinity)
-                    .frame(height: isCompact ? 188 : 224)
+                    .frame(height: isWebPreviewExpanded ? (isCompact ? 320 : 400) : (isCompact ? 188 : 224))
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
