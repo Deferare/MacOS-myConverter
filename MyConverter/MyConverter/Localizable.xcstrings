@@ -125,6 +125,9 @@
     "\"Apply duotone filter in Studio\"" : {
 
     },
+    "\"Apply selective color pop in Studio\"" : {
+
+    },
     "\"Apply sepia filter in Studio\"" : {
 
     },
@@ -141,6 +144,9 @@
 
     },
     "\"Apply warm tone filter in Studio\"" : {
+
+    },
+    "\"Audit document risks with Studio\"" : {
 
     },
     "\"Auto-level and enhance photos with Studio\"" : {
@@ -167,6 +173,70 @@
     "\"Capture video frame at 5 seconds in Studio\"" : {
 
     },
+    "\"Chain follow-up in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Folgeschritt in Studio verketten“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Chain follow-up in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Encadenar paso siguiente en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Enchaîner la suite dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Concatena passaggio successivo in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioで次の処理を実行」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 이어서 작업해 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Encadear próxima etapa no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中继续下一步处理”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中繼續下一步處理」"
+          }
+        }
+      }
+    },
     "\"Change audio speed in Studio\"" : {
 
     },
@@ -191,7 +261,7 @@
     "\"Combine this video and audio in Studio\"" : {
 
     },
-    "\"Compare PDFs in Studio\"" : {
+    "\"Compare documents with Studio AI\"" : {
 
     },
     "\"Compare text documents in Studio\"" : {
@@ -434,6 +504,70 @@
     "\"Create social carousel with Studio\"" : {
 
     },
+    "\"Create social media crop pack in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Social-Media-Zuschnittpaket in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create social media crop pack in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear paquete de recortes sociales en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer un pack de recadrages sociaux dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea pacchetto ritagli social in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「StudioでSNSクロップパックを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 소셜 크롭 팩 만들어 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Criar pacote de cortes sociais no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建社媒裁剪套装”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立社群裁切套組」"
+          }
+        }
+      }
+    },
     "\"Create split-screen video in Studio\"" : {
 
     },
@@ -479,8 +613,136 @@
     "\"Detect video scenes with Studio\"" : {
 
     },
+    "\"Draft share email from file in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Teilen-E-Mail aus Datei in Studio entwerfen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Draft share email from file in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Redactar correo de envío desde archivo en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Rédiger un e-mail de partage dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Scrivi bozza e-mail dal file in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioでファイルから共有メールを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 이 파일 공유 이메일 초안 써 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Redigir e-mail de compartilhamento no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中根据文件起草分享邮件”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中根據檔案起草分享郵件」"
+          }
+        }
+      }
+    },
     "\"Encode image as Base64 in Studio\"" : {
 
+    },
+    "\"Enhance clean document scan in Studio\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Dokumentenscan in Studio verbessern“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Enhance clean document scan in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Mejorar escaneo de documento en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Améliorer le scan de document dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Migliora scansione documento in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioでドキュメントスキャンを補正」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 문서 스캔 깔끔하게 보정해 줘\""
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Aprimorar digitalização de documento no Studio\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中增强文档扫描”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中增強文件掃描」"
+          }
+        }
+      }
     },
     "\"Enhance voice clarity in Studio\"" : {
 
@@ -914,6 +1176,9 @@
     "{%lld}" : {
 
     },
+    "#%lld" : {
+
+    },
     "%@" : {
 
     },
@@ -1286,6 +1551,9 @@
     "%lld / 100" : {
 
     },
+    "%lld actions" : {
+
+    },
     "%lld converted file(s) ready." : {
 
     },
@@ -1346,6 +1614,9 @@
           }
         }
       }
+    },
+    "%lld differences" : {
+
     },
     "%lld file(s) are queued and ready to convert." : {
 
@@ -1861,6 +2132,9 @@
           }
         }
       }
+    },
+    "%lld risks" : {
+
     },
     "%lld steps" : {
       "localizations" : {
@@ -2550,6 +2824,16 @@
         }
       }
     },
+    "~%lldm · %lldw" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "~%1$lldm · %2$lldw"
+          }
+        }
+      }
+    },
     "${action} in MyConverter" : {
 
     },
@@ -2961,6 +3245,9 @@
     "4:3 (Classic)" : {
 
     },
+    "4:5" : {
+
+    },
     "4:5 (Instagram Portrait)" : {
 
     },
@@ -3249,6 +3536,136 @@
     },
     "action items" : {
 
+    },
+    "Action Items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgaben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action Items"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elementos de acción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions à entreprendre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azioni da intraprendere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクション項目"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실행 항목"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Itens de Ação"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待办事项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待辦事項"
+          }
+        }
+      }
+    },
+    "Actions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maßnahmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクション"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조치"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ações"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行動"
+          }
+        }
+      }
     },
     "add" : {
 
@@ -5300,6 +5717,71 @@
         }
       }
     },
+    "AI Document Comparison" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Dokumentvergleich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Document Comparison"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparación de documentos IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparaison de documents IA"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronto documenti IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI文書比較"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 문서 비교"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparação de Documentos IA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 文档对比"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 文件比對"
+          }
+        }
+      }
+    },
     "AI Highlight Clip" : {
       "localizations" : {
         "de" : {
@@ -5354,6 +5836,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 精華片段"
+          }
+        }
+      }
+    },
+    "AI Share Draft" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-E-Mail-Entwurf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Share Draft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrador IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brouillon IA"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bozza IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI共有下書き"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 공유 초안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rascunho de IA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 分享草稿"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 分享草稿"
           }
         }
       }
@@ -7544,6 +8090,9 @@
     "Applied portrait bokeh background blur to %lld photo(s)." : {
 
     },
+    "Applied selective color pop to %lld photo(s)." : {
+
+    },
     "Applied studio lighting backdrop to %lld photo(s) using Vision Instance Mask." : {
 
     },
@@ -8035,6 +8584,12 @@
     "Apply Conversion Preset" : {
 
     },
+    "Apply selective color pop to ${inputFiles}" : {
+
+    },
+    "Apply Selective Color Pop to Photos" : {
+
+    },
     "Apply Studio Lighting Backdrop" : {
 
     },
@@ -8504,6 +9059,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在為照片套用隱私護盾…"
+          }
+        }
+      }
+    },
+    "Applying selective color pop with Vision…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selektiver Farbakzent wird mit Vision angewendet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applying selective color pop with Vision…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando color selectivo con Vision…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application de la couleur sélective avec Vision…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applicazione colore selettivo con Vision…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visionでカラーポップを適用中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision으로 피사체 컬러 팝을 적용하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicando destaque de cor seletiva com Vision…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 应用局部留色效果…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 套用局部留色效果…"
           }
         }
       }
@@ -10057,6 +10677,12 @@
     "Audit ${inputFiles} for privacy & metadata risks" : {
 
     },
+    "Audit ${inputFiles} for risks and action items" : {
+
+    },
+    "Audit Document Risks & Action Items" : {
+
+    },
     "Audit Files for Privacy & Metadata Risks in Studio" : {
       "localizations" : {
         "de" : {
@@ -10111,6 +10737,146 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Studio 中稽核檔案的隱私與中繼資料風險"
+          }
+        }
+      }
+    },
+    "Audit this document for key risks, deadlines, and action items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument auf Risiken, Fristen und Aufgaben prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit this document for key risks, deadlines, and action items"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditar este documento para detectar riesgos, plazos y acciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditer ce document pour les risques, échéances et actions clés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizza questo documento per rischi, scadenze e azioni chiave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この文書の主要リスク・期限・アクション項目をチェック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 문서의 핵심 리스크, 기한, 실행 항목을 검토해줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditar este documento para riscos, prazos e ações principais"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "审查此文档的核心风险、截止日期和待办事项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "審查此文件的核心風險、截止日期與待辦事項"
+          }
+        }
+      }
+    },
+    "Audited document: %lld risk(s) and %lld action item(s) saved to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Audited document: %1$lld risk(s) and %2$lld action item(s) saved to %3$@."
+          }
+        }
+      }
+    },
+    "Auditing document risks and obligations with Apple Intelligence…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument wird mit Apple Intelligence auf Risiken geprüft…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditing document risks and obligations with Apple Intelligence…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditando riesgos y obligaciones con Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit des risques et obligations avec Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica di rischi e obblighi con Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligenceで文書のリスクと義務を監査中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence로 문서 리스크와 핵심 조항을 검토하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditando riscos e obrigações com Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 审查文档风险与条款…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 審查文件風險與條款…"
           }
         }
       }
@@ -10172,6 +10938,9 @@
           }
         }
       }
+    },
+    "Audits contracts, proposals, or policies on-device using Vision 26 and Apple Intelligence to highlight key risks, deadlines, terms, and concrete action items." : {
+
     },
     "Auto" : {
       "localizations" : {
@@ -12581,6 +13350,9 @@
           }
         }
       }
+    },
+    "binarize" : {
+
     },
     "Bit Rate" : {
       "localizations" : {
@@ -17522,6 +18294,73 @@
         }
       }
     },
+    "Clean Document Scan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauberer Dokumentenscan"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean Document Scan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaneo limpio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan de document net"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scansione pulita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリーン書類スキャン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클린 문서 스캔"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digitalização Limpa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清晰文档扫描"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清晰文件掃描"
+          }
+        }
+      }
+    },
+    "clean scan" : {
+
+    },
     "Clean Script" : {
       "localizations" : {
         "de" : {
@@ -18130,6 +18969,9 @@
           }
         }
       }
+    },
+    "color pop" : {
+
     },
     "combine" : {
 
@@ -18851,6 +19693,9 @@
     "Compare ${firstFile} with ${secondFile}" : {
 
     },
+    "Compare ${inputFiles} with Studio AI" : {
+
+    },
     "Compare before and after" : {
       "localizations" : {
         "de" : {
@@ -18908,6 +19753,9 @@
           }
         }
       }
+    },
+    "Compare Documents with Studio AI" : {
+
     },
     "Compare Media Files" : {
 
@@ -19040,6 +19888,71 @@
         }
       }
     },
+    "Compare these documents and highlight key differences with AI" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokumente mit KI vergleichen und Hauptunterschiede hervorheben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare these documents and highlight key differences with AI"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparar estos documentos y resaltar las diferencias clave con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparer ces documents et souligner les différences clés avec l'IA"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronta questi documenti ed evidenzia le differenze chiave con l'IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの文書をAIで比較し、主な違いを整理"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 문서들을 AI로 비교하고 핵심 차이점을 정리해줘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparar estes documentos e destacar as principais diferenças com IA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 AI 对比这些文档并列出核心差异"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 AI 比對這些文件並列出核心差異"
+          }
+        }
+      }
+    },
     "Compared %@ and %@ line-by-line." : {
       "localizations" : {
         "en" : {
@@ -19060,8 +19973,83 @@
         }
       }
     },
+    "Compared %lld documents and found %lld key difference(s) in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Compared %1$lld documents and found %2$lld key difference(s) in %3$@."
+          }
+        }
+      }
+    },
     "Compares two media files (such as an original file and a converted file) and reports file size difference, percentage savings, resolution, codec, HDR, and alpha differences." : {
 
+    },
+    "Comparing documents with Vision & Apple Intelligence…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokumente werden mit Vision & Apple Intelligence verglichen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparing documents with Vision & Apple Intelligence…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparando documentos con Vision y Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparaison des documents avec Vision et Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronto documenti con Vision e Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VisionとApple Intelligenceで文書を比較中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision과 Apple Intelligence로 문서를 비교하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparando documentos com Vision e Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 与 Apple Intelligence 对比文档…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 與 Apple Intelligence 比對文件…"
+          }
+        }
+      }
     },
     "Comparing media files…" : {
       "localizations" : {
@@ -26921,6 +27909,134 @@
         }
       }
     },
+    "Copied Body" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text kopiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied Body"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuerpo copiado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corps copié"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corpo copiato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本文をコピー済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "본문 복사됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corpo copiado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制正文"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已複製內文"
+          }
+        }
+      }
+    },
+    "Copied Subject" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betreff kopiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied Subject"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asunto copiado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objet copié"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oggetto copiato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件名をコピー済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목 복사됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assunto copiado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制主题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已複製主旨"
+          }
+        }
+      }
+    },
     "Copies the video files currently queued in MyConverter's Video tab into the Audio tab so you can extract their audio tracks, optionally selecting an audio format and starting extraction immediately." : {
 
     },
@@ -27045,6 +28161,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拷貝 PDF 中的所有文字"
+          }
+        }
+      }
+    },
+    "Copy Body" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Body"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar cuerpo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le corps"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia corpo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本文をコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "본문 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar corpo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制正文"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製內文"
           }
         }
       }
@@ -27765,6 +28945,70 @@
     },
     "Copy Studio Summary" : {
 
+    },
+    "Copy Subject" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betreff kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Subject"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar asunto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier l'objet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia oggetto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件名をコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar assunto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制主题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製主旨"
+          }
+        }
+      }
     },
     "Copy Text" : {
       "localizations" : {
@@ -28904,6 +30148,9 @@
       }
     },
     "Create ${awardTitle} certificate for ${recipientName}" : {
+
+    },
+    "Create 1:1, 4:5, 9:16, and 16:9 social crop pack from ${inputFiles}" : {
 
     },
     "Create a %lld-second iPhone ringtone (.m4r)" : {
@@ -30522,6 +31769,9 @@
 
     },
     "Create Social Carousel with Studio" : {
+
+    },
+    "Create Social Media Crop Pack" : {
 
     },
     "Create Study Flashcards PDF with Studio" : {
@@ -32626,7 +33876,75 @@
     "Date" : {
 
     },
+    "Dates & Terms" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termine & Bedingungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dates & Terms"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechas y condiciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dates et conditions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date e condizioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "期限と条件"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주요 일정 및 조건"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datas e Termos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期与条款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期與條款"
+          }
+        }
+      }
+    },
     "dead air" : {
+
+    },
+    "deadlines" : {
 
     },
     "deck" : {
@@ -33980,6 +35298,9 @@
     "Detects and timestamps 300+ on-device sound events (speech, music, applause, laughter, instruments, nature, etc.) in an audio or video file using on-device SoundAnalysis." : {
 
     },
+    "Detects document boundaries with Apple Vision, rectifies perspective, removes shadows, and sharpens text into a print-ready clean scan." : {
+
+    },
     "Detects multiple foreground subjects in a photo using Apple Vision Instance Mask and exports each subject as its own transparent PNG cutout." : {
 
     },
@@ -34542,7 +35863,16 @@
         }
       }
     },
+    "Document Comparison" : {
+
+    },
     "Document Name" : {
+
+    },
+    "Document or Photo" : {
+
+    },
+    "Document Photos" : {
 
     },
     "Document Privacy Redact" : {
@@ -34599,6 +35929,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文件隱私遮蔽"
+          }
+        }
+      }
+    },
+    "Document Risk Audit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument-Risikoprüfung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document Risk Audit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditoría de riesgos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit des risques"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit rischi documento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文書リスク監査"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문서 리스크 검토"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditoria de Riscos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文档风险审查"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件風險審查"
           }
         }
       }
@@ -34660,6 +36055,9 @@
           }
         }
       }
+    },
+    "documents" : {
+
     },
     "Documents" : {
 
@@ -34901,6 +36299,146 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將影片縮小為輕量級 720p MP4"
+          }
+        }
+      }
+    },
+    "draft" : {
+
+    },
+    "Draft a ready-to-send email summary for sharing this file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versandfertige E-Mail-Zusammenfassung zum Teilen dieser Datei entwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft a ready-to-send email summary for sharing this file"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactar un resumen por correo listo para enviar al compartir este archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédiger un e-mail de résumé prêt à envoyer pour partager ce fichier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrivi una bozza e-mail pronta all'invio per condividere questo file"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このファイルを共有するための送信可能なメール要約を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 파일을 공유할 때 바로 보낼 수 있는 이메일 요약 초안 작성"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redigir um resumo de e-mail pronto para enviar ao compartilhar este arquivo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起草一封可直接发送的文件分享摘要邮件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起草一封可直接寄送的檔案分享摘要郵件"
+          }
+        }
+      }
+    },
+    "Draft share email from ${inputFiles}" : {
+
+    },
+    "Draft Share Email or Message from File" : {
+
+    },
+    "Drafted ready-to-send message: %@" : {
+
+    },
+    "Drafting ready-to-send message with Apple Intelligence…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versandfertige Nachricht wird mit Apple Intelligence entworfen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drafting ready-to-send message with Apple Intelligence…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactando mensaje listo para enviar con Apple Intelligence…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédaction du message avec Apple Intelligence…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrittura del messaggio con Apple Intelligence…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligenceで送信可能なメッセージを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence로 공유 메시지 초안 작성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redigindo mensagem pronta para envio com Apple Intelligence…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 起草分享消息…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Apple Intelligence 起草分享訊息…"
           }
         }
       }
@@ -35976,6 +37514,12 @@
     "enhance" : {
 
     },
+    "Enhance Clean Document Scan" : {
+
+    },
+    "Enhance clean document scan of ${inputFiles}" : {
+
+    },
     "enhance image" : {
 
     },
@@ -36231,6 +37775,16 @@
     },
     "Enhance Voice Clarity with Studio" : {
 
+    },
+    "Enhanced %lld clean document scan(s) (%lld perspective-rectified)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enhanced %1$lld clean document scan(s) (%2$lld perspective-rectified)."
+          }
+        }
+      }
     },
     "Enhanced %lld image(s) for crisp document readability." : {
 
@@ -39174,6 +40728,7 @@
 
     },
     "Extract text from all PDFs and compare key points" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42246,6 +43801,70 @@
         }
       }
     },
+    "Filter archive files…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivdateien filtern…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter archive files…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar archivos del ZIP…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrer les fichiers de l'archive…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtra file dell'archivio…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーカイブ内のファイルを絞り込み…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "압축 파일 내 항목 검색…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar arquivos do pacote…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "筛选压缩包文件…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "篩選壓縮檔項目…"
+          }
+        }
+      }
+    },
     "Filter cues…" : {
       "localizations" : {
         "de" : {
@@ -42300,6 +43919,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "篩選字幕…"
+          }
+        }
+      }
+    },
+    "Filter JSON keys or values…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON-Schlüssel oder -Werte filtern…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter JSON keys or values…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar claves o valores JSON…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrer les clés ou valeurs JSON…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtra chiavi o valori JSON…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSONのキーまたは値を絞り込み…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON 키 또는 값 필터링…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar chaves ou valores JSON…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "筛选 JSON 键或值…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "篩選 JSON 鍵或值…"
           }
         }
       }
@@ -44122,6 +45806,70 @@
         }
       }
     },
+    "Framing social crop pack with Vision Saliency…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Social-Media-Zuschnitte werden mit Vision Saliency erstellt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Framing social crop pack with Vision Saliency…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encuadrando recortes sociales con Vision Saliency…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadrage du pack social avec Vision Saliency…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inquadratura del pacchetto social con Vision Saliency…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision SaliencyでSNSクロップパックを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision Saliency로 소셜 비율별 크롭 팩 생성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquadrando pacote social com Vision Saliency…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision Saliency 智能裁剪社媒套装…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision Saliency 智慧裁切社群套組…"
+          }
+        }
+      }
+    },
     "French" : {
       "localizations" : {
         "de" : {
@@ -44194,6 +45942,70 @@
     },
     "Generate ${style} artwork of ${concept}" : {
 
+    },
+    "Generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4-Formate-Social-Media-Zuschnittpaket erstellen (1:1, 4:5, 9:16, 16:9)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un paquete de recortes sociales en 4 formatos (1:1, 4:5, 9:16, 16:9)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Générer un pack de recadrages sociaux en 4 formats (1:1, 4:5, 9:16, 16:9)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un pacchetto di ritagli social in 4 formati (1:1, 4:5, 9:16, 16:9)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4つのSNS比率（1:1、4:5、9:16、16:9）のクロップパックを作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4가지 소셜 비율(1:1, 4:5, 9:16, 16:9) 맞춤 크롭 팩 생성"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar pacote de cortes sociais em 4 proporções (1:1, 4:5, 9:16, 16:9)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成 4 种社媒比例裁剪套装（1:1、4:5、9:16、16:9）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "產生 4 種社群比例裁切套組（1:1、4:5、9:16、16:9）"
+          }
+        }
+      }
     },
     "Generate a crisp Code 128 barcode PNG" : {
       "localizations" : {
@@ -45047,6 +46859,9 @@
 
     },
     "Generated %@ with Apple Intelligence." : {
+
+    },
+    "Generated %lld smart-framed social crop(s) (1:1, 4:5, 9:16, 16:9)." : {
 
     },
     "Generated %lld SRT subtitle cue(s) for %@." : {
@@ -46614,6 +48429,71 @@
     "Hide details" : {
 
     },
+    "Hide page grid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenraster ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide page grid"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar cuadrícula de páginas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer la grille des pages"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi griglia pagine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページグリッドを隠す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지 그리드 숨기기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar grade de páginas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏页面网格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏頁面網格"
+          }
+        }
+      }
+    },
     "Hide step timeline" : {
 
     },
@@ -46735,6 +48615,9 @@
           }
         }
       }
+    },
+    "High-Contrast Black & White" : {
+
     },
     "highlight" : {
 
@@ -49640,6 +51523,271 @@
     },
     "Keep both original and translated lines together in SRT subtitles." : {
 
+    },
+    "Keep subject in vivid color with a monochrome background" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motiv farbig hervorheben und Hintergrund in Schwarzweiß umwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep subject in vivid color with a monochrome background"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantener el sujeto a color con fondo monocromático"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder le sujet en couleur vive sur un fond monochrome"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantieni il soggetto a colori vivaci su sfondo monocromatico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被写体だけ鮮やかなカラーのまま背景をモノクロに"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피사체만 선명한 컬러로 남기고 배경을 흑백으로 변환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter o assunto em cor viva com fundo monocromático"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留主体鲜明色彩，将背景转为黑白"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留主體鮮明色彩，將背景轉為黑白"
+          }
+        }
+      }
+    },
+    "Keeps foreground subjects in vivid full color while turning the background into crisp monochrome noir using Apple Vision Instance Mask and Metal CoreImage." : {
+
+    },
+    "Kept foreground subject in color over a monochrome backdrop for %lld photo(s)." : {
+
+    },
+    "Key Differences" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wichtige Unterschiede"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key Differences"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diferencias clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Différences clés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Differenze principali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主な違い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주요 차이점"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Principais diferenças"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要差异"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要差異"
+          }
+        }
+      }
+    },
+    "Key Highlights" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wichtige Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key Highlights"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puntos clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points clés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punti chiave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主なポイント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핵심 요약"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Principais destaques"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核心要点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核心重點"
+          }
+        }
+      }
+    },
+    "Key Risks & Clauses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wichtige Risiken & Klauseln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key Risks & Clauses"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riesgos y cláusulas clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risques et clauses clés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rischi e clausole chiave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主なリスクと条項"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주요 리스크 및 조항"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Principais Riscos e Cláusulas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核心风险与条款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核心風險與條款"
+          }
+        }
+      }
     },
     "Key Takeaways" : {
       "localizations" : {
@@ -54119,6 +56267,9 @@
         }
       }
     },
+    "message" : {
+
+    },
     "metadata" : {
 
     },
@@ -54689,6 +56840,9 @@
           }
         }
       }
+    },
+    "monochrome background" : {
+
     },
     "mood" : {
 
@@ -56968,6 +59122,71 @@
         }
       }
     },
+    "No matching fields" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passenden Felder"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching fields"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin campos coincidentes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun champ correspondant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun campo corrispondente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致する項目がありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일치하는 항목 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum campo correspondente"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无匹配字段"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無相符欄位"
+          }
+        }
+      }
+    },
     "No matching keywords found." : {
       "localizations" : {
         "de" : {
@@ -59179,6 +61398,9 @@
     "One or more photos to auto-level and enhance." : {
 
     },
+    "One or more photos to crop into 1:1, 4:5, 9:16, and 16:9 social formats." : {
+
+    },
     "One or more photos to date-stamp." : {
 
     },
@@ -60167,6 +62389,9 @@
 
     },
     "Optional timestamp in seconds when reading text from a video. Leave empty to inspect near the start." : {
+
+    },
+    "Optional tone such as polite, concise, or casual." : {
 
     },
     "Optional video encoder (Auto, H.265 GPU, H.264 GPU, ProRes GPU, AV1 CPU, or VP9 CPU)." : {
@@ -61624,6 +63849,12 @@
     "pdf 형광펜" : {
 
     },
+    "PDF, document photo, or text file to audit for risks and action items." : {
+
+    },
+    "PDF, document photo, recording, or text file to summarize into a shareable email draft." : {
+
+    },
     "PDF, lecture audio/video, photo of notes/whiteboard, or text file." : {
 
     },
@@ -62136,7 +64367,13 @@
     "Photos of documents, receipts, screenshots, or scanned PDFs to convert to Markdown." : {
 
     },
+    "Photos of receipts, contracts, whiteboards, or book pages to turn into crisp scans." : {
+
+    },
     "Photos to evaluate with Vision." : {
+
+    },
+    "Photos to keep the subject in color with a monochrome background." : {
 
     },
     "Photos, screenshots, or scanned PDFs containing a table." : {
@@ -63075,6 +65312,7 @@
       }
     },
     "Play video inline · hover filmstrip to scrub preview" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -65843,6 +68081,12 @@
     "reading time" : {
 
     },
+    "Reads 2 or more PDFs, document photos, or text files with Vision 26 and generates a structured comparison and differences report using on-device Apple Intelligence." : {
+
+    },
+    "Reads a PDF, document photo, audio/video recording, or text file on-device and drafts a ready-to-send email or share message using Apple Intelligence." : {
+
+    },
     "Reads a PDF, screenshot, audio/video recording, or text file on-device and speaks a crisp AI summary aloud." : {
 
     },
@@ -65952,6 +68196,71 @@
     "recommend" : {
 
     },
+    "Recommendations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfehlungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommendations"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommandations"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccomandazioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推奨事項"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "권장 사항"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendações"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建議"
+          }
+        }
+      }
+    },
     "Reconstructed structured Markdown document (%lld table(s), %lld list(s))." : {
       "localizations" : {
         "en" : {
@@ -66022,6 +68331,70 @@
     },
     "Recording or Document" : {
 
+    },
+    "Rectifying and enhancing document scan with Vision…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokumentenscan wird mit Vision begradigt und verbessert…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rectifying and enhancing document scan with Vision…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigiendo y mejorando el escaneo con Vision…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redressement et amélioration du scan avec Vision…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raddrizzamento e miglioramento scansione con Vision…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visionで書類スキャンを補正・鮮明化中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision으로 문서 스캔 왜곡 보정 및 선명화 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigindo e aprimorando a digitalização com Vision…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 矫正并增强文档扫描…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 校正並增強文件掃描…"
+          }
+        }
+      }
     },
     "redact" : {
 
@@ -68546,6 +70919,70 @@
     "Remove Saved Recipe" : {
 
     },
+    "Remove shadows and enhance into a crisp clean scan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schatten entfernen und zu einem klaren, sauberen Scan verbessern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove shadows and enhance into a crisp clean scan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar sombras y mejorar como un escaneo nítido y limpio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les ombres et améliorer en un scan net et propre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi le ombre e migliora in una scansione nitida e pulita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影を除去してくっきり綺麗なドキュメントスキャンに補正"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그림자를 없애고 선명한 문서 스캔본으로 깔끔하게 보정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover sombras e aprimorar para uma digitalização nítida"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除阴影并增强为清晰干净的文档扫描件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去除陰影並增強為清晰乾淨的文件掃描檔"
+          }
+        }
+      }
+    },
     "remove silence" : {
 
     },
@@ -70781,6 +73218,9 @@
         }
       }
     },
+    "reply" : {
+
+    },
     "Reports the current output format, encoder, resolution, frame rate, quality, and audio settings configured in the open MyConverter window." : {
 
     },
@@ -71855,6 +74295,139 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鈴聲"
+          }
+        }
+      }
+    },
+    "risk" : {
+
+    },
+    "Risk Level" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risikostufe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risk Level"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nivel de riesgo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niveau de risque"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livello di rischio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスクレベル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위험도"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nível de risco"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "风险等级"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "風險等級"
+          }
+        }
+      }
+    },
+    "Risks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risiken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riesgos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risques"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rischi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리스크"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riscos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "风险"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "風險"
           }
         }
       }
@@ -77396,6 +79969,74 @@
         }
       }
     },
+    "selective color" : {
+
+    },
+    "Selective Color Pop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selektiver Farbakzent"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selective Color Pop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color selectivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleur sélective"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colore selettivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カラーポップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컬러 팝 (배경 흑백)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaque de Cor Seletiva"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "局部留色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "局部留色"
+          }
+        }
+      }
+    },
     "Selects the destination folder for converted files." : {
       "localizations" : {
         "de" : {
@@ -78587,6 +81228,71 @@
     "Show Output Folder" : {
 
     },
+    "Show page thumbnails" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenminiaturen anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show page thumbnails"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar miniaturas de páginas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les miniatures des pages"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra miniature pagine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページサムネイルを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지 썸네일 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar miniaturas das páginas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示页面缩略图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示頁面縮圖"
+          }
+        }
+      }
+    },
     "Show sortable table" : {
       "localizations" : {
         "de" : {
@@ -78710,6 +81416,9 @@
 
     },
     "Shrink live preview" : {
+
+    },
+    "Side-by-side compare" : {
 
     },
     "Side-by-Side Compare" : {
@@ -78964,6 +81673,74 @@
           }
         }
       }
+    },
+    "Similarities" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinsamkeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Similarities"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Similitudes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Similitudes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somiglianze"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共通点"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공통점"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semelhanças"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共同点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共同點"
+          }
+        }
+      }
+    },
+    "Single view" : {
+
     },
     "Siri: %@" : {
       "localizations" : {
@@ -80464,6 +83241,73 @@
           }
         }
       }
+    },
+    "Social Crop Pack" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Social-Zuschnittpaket"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Social Crop Pack"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete social"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pack recadrage social"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto social"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SNSクロップパック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소셜 크롭 팩"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote de Cortes Sociais"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社媒裁剪套装"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "社群裁切套組"
+          }
+        }
+      }
+    },
+    "social pack" : {
+
     },
     "Soft Blur" : {
       "localizations" : {
@@ -84502,6 +87346,70 @@
     "subject" : {
 
     },
+    "Subject" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betreff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subject"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asunto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oggetto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件名"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assunto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主旨"
+          }
+        }
+      }
+    },
     "subjects" : {
 
     },
@@ -85231,6 +88139,9 @@
       }
     },
     "summary" : {
+
+    },
+    "Summary: %@" : {
 
     },
     "super resolution" : {
@@ -88512,6 +91423,9 @@
 
     },
     "Tone" : {
+
+    },
+    "Tone Hint" : {
 
     },
     "top" : {
@@ -93331,6 +96245,9 @@
     "Turns a PDF, lecture recording, whiteboard photo, or note into a structured AI study guide with key concepts and review Q&A flashcards." : {
 
     },
+    "Two or more PDFs, document photos, or text files to compare." : {
+
+    },
     "Two or more video clips to join sequentially in order." : {
 
     },
@@ -94573,6 +97490,9 @@
 
     },
     "Uses Apple Vision Document Recognition to reconstruct headings, tables, lists, and paragraphs from photos or scanned PDFs into a clean Markdown file." : {
+
+    },
+    "Uses Apple Vision face detection and attention saliency with Metal CoreImage to generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9) from a single photo." : {
 
     },
     "Uses on-device AI to suggest the most useful MyConverter Studio workflows for the provided files." : {
@@ -97463,6 +100383,9 @@
     "Which converter tab to open (Video, Image, or Audio)." : {
 
     },
+    "whiteboard" : {
+
+    },
     "whitespace" : {
 
     },
@@ -97813,7 +100736,13 @@
     "검색 가능한 pdf" : {
 
     },
+    "계약서 검토" : {
+
+    },
     "고화질" : {
+
+    },
+    "공유 메시지" : {
 
     },
     "구간" : {
@@ -97826,6 +100755,9 @@
 
     },
     "그림생성" : {
+
+    },
+    "그림자 제거" : {
 
     },
     "글자" : {
@@ -97849,6 +100781,9 @@
     "라우드니스" : {
 
     },
+    "리스크" : {
+
+    },
     "마스킹" : {
 
     },
@@ -97856,6 +100791,9 @@
 
     },
     "말 없는 구간" : {
+
+    },
+    "메일 작성" : {
 
     },
     "메타데이터" : {
@@ -97876,6 +100814,12 @@
     "묶기" : {
 
     },
+    "문서 비교" : {
+
+    },
+    "문서 스캔" : {
+
+    },
     "문서구조" : {
 
     },
@@ -97892,6 +100836,9 @@
 
     },
     "배경 제거" : {
+
+    },
+    "배경 흑백" : {
 
     },
     "배속" : {
@@ -97915,7 +100862,13 @@
     "분석" : {
 
     },
+    "비교" : {
+
+    },
     "비슷한 사진" : {
+
+    },
+    "비율별 크롭" : {
 
     },
     "사진 선별" : {
@@ -97937,6 +100890,9 @@
 
     },
     "소리 분석" : {
+
+    },
+    "소셜 팩" : {
 
     },
     "수평맞추기" : {
@@ -97999,6 +100955,9 @@
     "영수증" : {
 
     },
+    "영수증 보정" : {
+
+    },
     "오디오 분석" : {
 
     },
@@ -98032,6 +100991,9 @@
     "음향 분류" : {
 
     },
+    "이메일 초안" : {
+
+    },
     "이미지 엑셀" : {
 
     },
@@ -98042,6 +101004,9 @@
 
     },
     "이중자막" : {
+
+    },
+    "인스타" : {
 
     },
     "일러스트" : {
@@ -98095,6 +101060,9 @@
     "조명 배경" : {
 
     },
+    "주의사항" : {
+
+    },
     "주제분류" : {
 
     },
@@ -98102,6 +101070,9 @@
 
     },
     "중복 사진" : {
+
+    },
+    "차이점" : {
 
     },
     "챕터" : {
@@ -98114,6 +101085,9 @@
 
     },
     "카메라" : {
+
+    },
+    "컬러 팝" : {
 
     },
     "키워드" : {
@@ -98165,6 +101139,9 @@
 
     },
     "피사체" : {
+
+    },
+    "피사체 강조" : {
 
     },
     "필름" : {

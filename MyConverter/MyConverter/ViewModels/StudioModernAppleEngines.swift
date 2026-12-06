@@ -105,6 +105,60 @@ fileprivate struct GenerableMediaChaptersBrief {
     @Guide(description: "Up to 6 concrete key takeaways or action items.")
     var highlights: [String]
 }
+
+@Generable(description: "Structured multi-document comparison report highlighting differences, similarities, and recommendations.")
+fileprivate struct GenerableDocumentComparison {
+    @Guide(description: "Concise comparison headline.")
+    var headline: String
+
+    @Guide(description: "2 sentence executive verdict summarizing how the documents differ.")
+    var verdict: String
+
+    @Guide(description: "Up to 8 concrete differences formatted as 'Topic: Doc A vs Doc B'.")
+    var keyDifferences: [String]
+
+    @Guide(description: "Up to 5 shared terms, agreements, or similarities.")
+    var similarities: [String]
+
+    @Guide(description: "Up to 4 practical recommendations or next steps.")
+    var recommendations: [String]
+}
+
+@Generable(description: "Structured document risk audit, deadlines, obligations, and action checklist.")
+fileprivate struct GenerableDocumentAudit {
+    @Guide(description: "Document kind and title (e.g., Service Agreement, Lease Contract, Policy Update).")
+    var documentTitle: String
+
+    @Guide(description: "Overall risk level: Low, Medium, or High.")
+    var riskLevel: String
+
+    @Guide(description: "2 sentence executive overview.")
+    var overview: String
+
+    @Guide(description: "Up to 6 potential risks, caveats, or clauses needing attention.")
+    var risks: [String]
+
+    @Guide(description: "Up to 6 important dates, deadlines, or numeric terms.")
+    var keyDatesAndTerms: [String]
+
+    @Guide(description: "Up to 6 concrete next action items.")
+    var actionItems: [String]
+}
+
+@Generable(description: "Ready-to-send professional email or share message drafted from an attached file.")
+fileprivate struct GenerableShareDraft {
+    @Guide(description: "Clear, concise email subject line (max 12 words).")
+    var subject: String
+
+    @Guide(description: "Concise 2 to 4 sentence email or message body ready to send.")
+    var body: String
+
+    @Guide(description: "Up to 5 short bulleted key points or highlights to attach in the message.")
+    var keyPoints: [String]
+
+    @Guide(description: "Suggested polite closing / call-to-action sentence.")
+    var callToAction: String
+}
 #endif
 
 nonisolated enum StudioModernAppleEngines {
@@ -1290,6 +1344,595 @@ nonisolated enum StudioModernAppleEngines {
             throw StudioAdvancedEngineError.imageProcessingFailed
         }
         return outputs
+    }
+
+    // MARK: - 152. Vision 26 + FoundationModels Multi-Document Smart Comparison & Diff Report
+
+    /// Extracts text from 2+ PDFs, document photos, screenshots, or text files using Vision 26
+    /// `RecognizeDocumentsRequest` / PDFKit and synthesizes a structured comparison & diff report
+    /// with on-device `FoundationModels` `@Generable`.
+    static func compareDocumentsWithAI(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, markdown: String, diffCount: Int) {
+        guard files.count >= 2 else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+
+        var extractedDocs: [(name: String, text: String)] = []
+        let targetFiles = Array(files.prefix(4))
+        for (idx, file) in targetFiles.enumerated() {
+            try Task.checkCancellation()
+            let ext = URL(filePath: file.filename).pathExtension.lowercased()
+            let text: String
+            if ext == "pdf" {
+                let raw = (try? await StudioAdvancedEngines.extractPDFText(file, startPage: 1, endPage: 5)) ?? ""
+                if raw.trimmingCharacters(in: .whitespacesAndNewlines).count >= 40 {
+                    text = raw
+                } else {
+                    text = (try? await convertDocumentToMarkdown([file]).markdown) ?? ""
+                }
+            } else if StudioWorkspaceModel.isImageFile(file) {
+                text = (try? await convertDocumentToMarkdown([file]).markdown) ?? ""
+            } else {
+                text = (try? StudioAdvancedEngines.readTextFile(file)) ?? ""
+            }
+            let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleaned.isEmpty {
+                extractedDocs.append((file.filename, cleaned))
+            }
+            onSubProgress?(0.15 + 0.45 * (Double(idx + 1) / Double(targetFiles.count)))
+        }
+
+        guard extractedDocs.count >= 2 else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+
+        var sections: [String] = []
+        var diffCount = 0
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let perDocBudget = max(700, 2_800 / extractedDocs.count)
+            let corpus = extractedDocs.enumerated().map { idx, doc in
+                "=== Document \(idx + 1): \(doc.name) ===\n\(String(doc.text.prefix(perDocBudget)))"
+            }.joined(separator: "\n\n")
+
+            let instructions = """
+            Compare the provided documents carefully and highlight every concrete difference in numbers, dates, terms, scope, or clauses.
+            Write all output naturally in '\(appLang)'. Be concise, factual, and scannable.
+            """
+            let session = LanguageModelSession(instructions: instructions)
+            if let resp = try? await session.respond(
+                to: corpus,
+                generating: GenerableDocumentComparison.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                let diffs = c.keyDifferences.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                let sims = c.similarities.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                let recs = c.recommendations.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                diffCount = diffs.count
+
+                sections.append("# \(c.headline)")
+                sections.append("**\(String(localized: "Documents"))**: \(extractedDocs.map(\.name).joined(separator: " vs "))")
+                if !c.verdict.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sections.append(c.verdict.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                if !diffs.isEmpty {
+                    sections.append("## \(String(localized: "Key Differences")) (\(diffs.count))\n" + diffs.map { "- \($0)" }.joined(separator: "\n"))
+                }
+                if !sims.isEmpty {
+                    sections.append("## \(String(localized: "Similarities"))\n" + sims.map { "- \($0)" }.joined(separator: "\n"))
+                }
+                if !recs.isEmpty {
+                    sections.append("## \(String(localized: "Recommendations"))\n" + recs.map { "- \($0)" }.joined(separator: "\n"))
+                }
+            }
+        }
+        #endif
+
+        if sections.isEmpty {
+            let linesA = Set(extractedDocs[0].text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count >= 4 })
+            let linesB = Set(extractedDocs[1].text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count >= 4 })
+            let onlyA = Array(linesA.subtracting(linesB)).prefix(8)
+            let onlyB = Array(linesB.subtracting(linesA)).prefix(8)
+            diffCount = onlyA.count + onlyB.count
+            sections.append("# \(String(localized: "Document Comparison"))")
+            sections.append("**\(String(localized: "Documents"))**: \(extractedDocs[0].name) vs \(extractedDocs[1].name)")
+            if !onlyA.isEmpty {
+                sections.append("## Only in \(extractedDocs[0].name)\n" + onlyA.map { "- \($0)" }.joined(separator: "\n"))
+            }
+            if !onlyB.isEmpty {
+                sections.append("## Only in \(extractedDocs[1].name)\n" + onlyB.map { "- \($0)" }.joined(separator: "\n"))
+            }
+        }
+
+        let finalMD = sections.joined(separator: "\n\n")
+        let stem = safeStem(from: extractedDocs[0].name, fallback: "Comparison")
+        let outputFile = try StudioAdvancedEngines.saveTextDocument(
+            title: "\(stem)_comparison",
+            content: finalMD,
+            fileExtension: "md"
+        )
+        onSubProgress?(1.0)
+        return (outputFile, finalMD, max(diffCount, 1))
+    }
+
+    // MARK: - 153. Vision Instance Mask + CoreImage Selective Color Pop (Subject in Color, B&W Backdrop)
+
+    /// Separates foreground subject(s) via `VNGenerateForegroundInstanceMaskRequest` and blends
+    /// the vivid full-color subject over a crisp monochrome noir background with subtle vignette.
+    static func applySelectiveColorPop(
+        _ files: [IntentFile]
+    ) async throws -> [StudioOutputFile] {
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        var outputs: [StudioOutputFile] = []
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "png")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            let baseCI = CIImage(cgImage: cgImage)
+            let extent = baseCI.extent
+            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            let maskRequest = VNGenerateForegroundInstanceMaskRequest()
+            try? handler.perform([maskRequest])
+            guard let observation = maskRequest.results?.first,
+                  !observation.allInstances.isEmpty,
+                  let maskBuffer = try? observation.generateScaledMaskForImage(forInstances: observation.allInstances, from: handler) else {
+                continue
+            }
+
+            let maskCI = CIImage(cvPixelBuffer: maskBuffer).cropped(to: extent)
+            var monoBG = baseCI
+            if let noir = CIFilter(name: "CIPhotoEffectNoir") {
+                noir.setValue(baseCI, forKey: kCIInputImageKey)
+                monoBG = noir.outputImage?.cropped(to: extent) ?? baseCI
+            }
+            if let vignette = CIFilter(name: "CIVignette") {
+                vignette.setValue(monoBG, forKey: kCIInputImageKey)
+                vignette.setValue(0.85, forKey: kCIInputIntensityKey)
+                vignette.setValue(1.8, forKey: kCIInputRadiusKey)
+                monoBG = vignette.outputImage?.cropped(to: extent) ?? monoBG
+            }
+
+            var vividSubject = baseCI
+            if let vibrance = CIFilter(name: "CIVibrance") {
+                vibrance.setValue(baseCI, forKey: kCIInputImageKey)
+                vibrance.setValue(0.28, forKey: "inputAmount")
+                vividSubject = vibrance.outputImage?.cropped(to: extent) ?? baseCI
+            }
+
+            guard let blend = CIFilter(name: "CIBlendWithMask") else { continue }
+            blend.setValue(vividSubject, forKey: kCIInputImageKey)
+            blend.setValue(monoBG, forKey: kCIInputBackgroundImageKey)
+            blend.setValue(maskCI, forKey: kCIInputMaskImageKey)
+            guard let finalCI = blend.outputImage?.cropped(to: extent),
+                  let finalCG = ciContext.createCGImage(finalCI, from: extent) else { continue }
+
+            let stem = safeStem(from: file.filename, fallback: "ColorPop")
+            let destURL = outputDir.appending(
+                path: "\(stem)_colorpop_\(UUID().uuidString.prefix(6)).jpg",
+                directoryHint: .notDirectory
+            )
+            if writeCGImage(finalCG, to: destURL, utType: .jpeg) {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_colorpop.jpg"))
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return outputs
+    }
+
+    // MARK: - 154. Vision 26 + FoundationModels Document Risk Audit & Action Plan
+
+    /// Audits a contract, agreement, proposal, or policy (PDF, photo, or text) on-device to extract
+    /// risk level, key deadlines/terms, red-flag clauses, and concrete next action items.
+    static func auditDocumentRisksAndActions(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, markdown: String, riskCount: Int, actionCount: Int) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        let ext = URL(filePath: firstFile.filename).pathExtension.lowercased()
+        let stem = safeStem(from: firstFile.filename, fallback: "DocumentAudit")
+        onSubProgress?(0.20)
+
+        let sourceText: String
+        if ext == "pdf" {
+            let raw = (try? await StudioAdvancedEngines.extractPDFText(firstFile, startPage: 1, endPage: 8)) ?? ""
+            if raw.trimmingCharacters(in: .whitespacesAndNewlines).count >= 40 {
+                sourceText = raw
+            } else {
+                sourceText = (try? await convertDocumentToMarkdown([firstFile]).markdown) ?? ""
+            }
+        } else if StudioWorkspaceModel.isImageFile(firstFile) {
+            sourceText = (try? await convertDocumentToMarkdown(files).markdown) ?? ""
+        } else {
+            sourceText = try StudioAdvancedEngines.readTextFile(firstFile)
+        }
+
+        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        onSubProgress?(0.55)
+
+        var sections: [String] = []
+        var riskCount = 0
+        var actionCount = 0
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let instructions = """
+            Audit the provided document carefully for key clauses, deadlines, obligations, potential risks, and next action items.
+            Write all fields naturally in '\(appLang)'. Keep each item crisp, factual, and grounded strictly in the text.
+            """
+            let session = LanguageModelSession(instructions: instructions)
+            if let resp = try? await session.respond(
+                to: String(trimmed.prefix(3_200)),
+                generating: GenerableDocumentAudit.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                let risks = c.risks.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                let terms = c.keyDatesAndTerms.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                let actions = c.actionItems.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                riskCount = risks.count
+                actionCount = actions.count
+
+                sections.append("# \(c.documentTitle)")
+                sections.append("**\(String(localized: "Risk Level"))**: \(c.riskLevel) · **\(String(localized: "Risks"))**: \(riskCount) · **\(String(localized: "Actions"))**: \(actionCount)")
+                if !c.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sections.append(c.overview.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                if !risks.isEmpty {
+                    sections.append("## \(String(localized: "Key Risks & Clauses"))\n" + risks.map { "- \($0)" }.joined(separator: "\n"))
+                }
+                if !terms.isEmpty {
+                    sections.append("## \(String(localized: "Dates & Terms"))\n" + terms.map { "- \($0)" }.joined(separator: "\n"))
+                }
+                if !actions.isEmpty {
+                    sections.append("## \(String(localized: "Action Items"))\n" + actions.map { "- [ ] \($0)" }.joined(separator: "\n"))
+                }
+            }
+        }
+        #endif
+
+        if sections.isEmpty {
+            // Deterministic NSDataDetector fallback for dates/amounts/obligations
+            var detectedDates: [String] = []
+            if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) {
+                let ns = trimmed as NSString
+                let formatter = DateFormatter()
+                formatter.dateStyle = .medium
+                for m in detector.matches(in: trimmed, range: NSRange(location: 0, length: min(ns.length, 8_000))).prefix(6) {
+                    if let d = m.date { detectedDates.append(formatter.string(from: d)) }
+                }
+            }
+            sections.append("# \(stem)")
+            if !detectedDates.isEmpty {
+                sections.append("## \(String(localized: "Dates & Terms"))\n" + detectedDates.map { "- \($0)" }.joined(separator: "\n"))
+            }
+            actionCount = max(1, detectedDates.count)
+            sections.append(String(trimmed.prefix(900)))
+        }
+
+        let finalMD = sections.joined(separator: "\n\n")
+        let outputFile = try StudioAdvancedEngines.saveTextDocument(
+            title: "\(stem)_audit",
+            content: finalMD,
+            fileExtension: "md"
+        )
+        onSubProgress?(1.0)
+        return (outputFile, finalMD, riskCount, actionCount)
+    }
+
+    // MARK: - 155. Vision Saliency & Face-Aware Multi-Aspect Social Crop Pack (1:1, 4:5, 9:16, 16:9)
+
+    /// Uses Apple Vision (`VNDetectFaceRectanglesRequest` + `VNGenerateAttentionBasedSaliencyImageRequest`)
+    /// and Metal CoreImage to generate a ready-to-post 4-aspect social kit (`1:1`, `4:5`, `9:16`, `16:9`)
+    /// from a single photo while keeping faces and main subjects cleanly framed in every ratio.
+    static func generateSocialCropPack(
+        _ files: [IntentFile]
+    ) async throws -> [StudioOutputFile] {
+        guard let firstFile = files.first else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        var outputs: [StudioOutputFile] = []
+
+        let targetRatios: [(label: String, ratio: CGFloat)] = [
+            ("1x1", 1.0),
+            ("4x5", 4.0 / 5.0),
+            ("9x16", 9.0 / 16.0),
+            ("16x9", 16.0 / 9.0)
+        ]
+
+        for file in files.prefix(3) {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            let baseCI = CIImage(cgImage: cgImage)
+            let extent = baseCI.extent
+            guard extent.width >= 32, extent.height >= 32 else { continue }
+
+            // Find focal point in CoreImage coordinates (origin bottom-left): faces first, then Vision Saliency
+            var focalX = extent.midX
+            var focalY = extent.midY
+            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            let faceReq = VNDetectFaceRectanglesRequest()
+            let saliencyReq = VNGenerateAttentionBasedSaliencyImageRequest()
+            try? handler.perform([faceReq, saliencyReq])
+
+            if let faces = faceReq.results, !faces.isEmpty {
+                let union = faces.reduce(faces[0].boundingBox) { $0.union($1.boundingBox) }
+                focalX = extent.minX + union.midX * extent.width
+                // Slight upward headroom bias for portraits
+                focalY = extent.minY + min(0.95, union.midY + union.height * 0.12) * extent.height
+            } else if let salient = saliencyReq.results?.first?.salientObjects, !salient.isEmpty {
+                let union = salient.reduce(salient[0].boundingBox) { $0.union($1.boundingBox) }
+                focalX = extent.minX + union.midX * extent.width
+                focalY = extent.minY + union.midY * extent.height
+            }
+
+            let stem = safeStem(from: file.filename, fallback: "SocialPack")
+            for spec in targetRatios {
+                try Task.checkCancellation()
+                let sourceAspect = extent.width / extent.height
+                let cropW: CGFloat
+                let cropH: CGFloat
+                if sourceAspect > spec.ratio {
+                    cropH = extent.height
+                    cropW = cropH * spec.ratio
+                } else {
+                    cropW = extent.width
+                    cropH = cropW / spec.ratio
+                }
+                let originX = max(extent.minX, min(extent.maxX - cropW, focalX - cropW / 2.0))
+                let originY = max(extent.minY, min(extent.maxY - cropH, focalY - cropH / 2.0))
+                let cropRect = CGRect(x: originX, y: originY, width: cropW, height: cropH).integral
+                guard cropRect.width >= 16, cropRect.height >= 16 else { continue }
+
+                let cropped = baseCI.cropped(to: cropRect)
+                guard let renderedCG = ciContext.createCGImage(cropped, from: cropRect) else { continue }
+                let destURL = outputDir.appending(
+                    path: "\(stem)_\(spec.label)_\(UUID().uuidString.prefix(5)).jpg",
+                    directoryHint: .notDirectory
+                )
+                if writeCGImage(renderedCG, to: destURL, utType: .jpeg) {
+                    outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_\(spec.label).jpg"))
+                }
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return outputs
+    }
+
+    // MARK: - 156. Vision 26 + NaturalLanguage + FoundationModels Smart Share / Email Draft from File
+
+    /// Reads any attached PDF, document photo, audio/video recording, or text file on-device and
+    /// drafts a ready-to-send email or share message (Subject + Body + Key Highlights) in the active
+    /// app language using on-device `FoundationModels` `@Generable`.
+    static func draftReplyOrShareMessage(
+        _ files: [IntentFile],
+        toneHint: String? = nil,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, markdown: String, subject: String) {
+        guard let firstFile = files.first else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        let ext = URL(filePath: firstFile.filename).pathExtension.lowercased()
+        let stem = safeStem(from: firstFile.filename, fallback: "ShareDraft")
+        onSubProgress?(0.20)
+
+        let sourceText: String
+        if ext == "pdf" {
+            let raw = (try? await StudioAdvancedEngines.extractPDFText(firstFile, startPage: 1, endPage: 6)) ?? ""
+            if raw.trimmingCharacters(in: .whitespacesAndNewlines).count >= 40 {
+                sourceText = raw
+            } else {
+                sourceText = (try? await convertDocumentToMarkdown([firstFile]).markdown) ?? ""
+            }
+        } else if StudioWorkspaceModel.isImageFile(firstFile) {
+            sourceText = (try? await convertDocumentToMarkdown(files).markdown) ?? ""
+        } else if StudioWorkspaceModel.isAudioFile(firstFile) || StudioWorkspaceModel.isVideoFile(firstFile) {
+            let srtIntent = GenerateVideoSubtitlesIntent()
+            srtIntent.inputFile = firstFile
+            if let srtRes = try? await srtIntent.perform(), let srtFile = srtRes.value {
+                sourceText = (try? StudioAdvancedEngines.readTextFile(srtFile)) ?? ""
+            } else {
+                sourceText = ""
+            }
+        } else {
+            sourceText = try StudioAdvancedEngines.readTextFile(firstFile)
+        }
+
+        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw StudioModernAppleEngineError.emptyDocument
+        }
+        onSubProgress?(0.55)
+
+        var subject = String(localized: "Summary: \(firstFile.filename)")
+        var sections: [String] = []
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let toneClause = (toneHint?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+                ? "Tone/context requested by user: \(toneHint!)."
+                : "Use a clear, polite, ready-to-send professional tone."
+            let instructions = """
+            Draft a concise, ready-to-send email or share message summarizing the attached file for a colleague or recipient.
+            \(toneClause)
+            Write all fields naturally in '\(appLang)'. Ground every fact strictly in the provided content.
+            """
+            let session = LanguageModelSession(instructions: instructions)
+            if let resp = try? await session.respond(
+                to: "File: \(firstFile.filename)\n\n\(String(trimmed.prefix(3_000)))",
+                generating: GenerableShareDraft.self,
+                options: GenerationOptions(samplingMode: .greedy)
+            ) {
+                let c = resp.content
+                let cleanSubject = c.subject.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !cleanSubject.isEmpty { subject = cleanSubject }
+                let cleanBody = c.body.trimmingCharacters(in: .whitespacesAndNewlines)
+                let cleanPoints = c.keyPoints.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                let cleanCTA = c.callToAction.trimmingCharacters(in: .whitespacesAndNewlines)
+
+                sections.append("**\(String(localized: "Subject"))**: \(subject)")
+                if !cleanBody.isEmpty { sections.append(cleanBody) }
+                if !cleanPoints.isEmpty {
+                    sections.append("## \(String(localized: "Key Highlights"))\n" + cleanPoints.map { "- \($0)" }.joined(separator: "\n"))
+                }
+                if !cleanCTA.isEmpty { sections.append(cleanCTA) }
+            }
+        }
+        #endif
+
+        if sections.isEmpty {
+            // Deterministic NaturalLanguage sentence-extraction fallback
+            let tokenizer = NLTokenizer(unit: .sentence)
+            tokenizer.string = trimmed
+            var sentences: [String] = []
+            tokenizer.enumerateTokens(in: trimmed.startIndex..<trimmed.endIndex) { range, _ in
+                let s = String(trimmed[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if s.count >= 12 { sentences.append(s) }
+                return sentences.count < 4
+            }
+            sections.append("**\(String(localized: "Subject"))**: \(subject)")
+            sections.append(sentences.isEmpty ? String(trimmed.prefix(400)) : sentences.joined(separator: " "))
+        }
+
+        let finalMD = sections.joined(separator: "\n\n")
+        let outputFile = try StudioAdvancedEngines.saveTextDocument(
+            title: "\(stem)_draft",
+            content: finalMD,
+            fileExtension: "md"
+        )
+        onSubProgress?(1.0)
+        return (outputFile, finalMD, subject)
+    }
+
+    // MARK: - 157. Vision Document Segmentation + Metal CoreImage Clean Scan & Binarization Enhancer
+
+    /// Detects document bounds with Apple Vision (`VNDetectDocumentSegmentationRequest`), rectifies
+    /// perspective with `CIPerspectiveCorrection`, and enhances contrast/sharpness on GPU to turn
+    /// shadowed receipts, whiteboards, or book pages into crisp, print-ready scans.
+    static func enhanceCleanDocumentScan(
+        _ files: [IntentFile],
+        monochrome: Bool = false
+    ) async throws -> (outputs: [StudioOutputFile], rectifiedCount: Int) {
+        guard !files.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one document photo")
+        }
+        let outputDir = try studioOutputDirectory()
+        let ciContext = CIContext()
+        var outputs: [StudioOutputFile] = []
+        var rectifiedCount = 0
+
+        for file in files {
+            try Task.checkCancellation()
+            let src = try materialize(file, fallbackExtension: "jpg")
+            defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let loadedCG: CGImage? = SecurityScopedResourceAccess.withAccess(to: src.url) {
+                loadOrientedCGImage(from: src.url, context: ciContext)
+            }
+            guard let cgImage = loadedCG else { continue }
+
+            var workingCI = CIImage(cgImage: cgImage)
+            let extent = workingCI.extent
+
+            // 1. Attempt Vision Document Segmentation for perspective rectification
+            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            let docReq = VNDetectDocumentSegmentationRequest()
+            try? handler.perform([docReq])
+            if let rectObs = docReq.results?.first,
+               rectObs.boundingBox.width > 0.25,
+               rectObs.boundingBox.height > 0.25,
+               let persp = CIFilter(name: "CIPerspectiveCorrection") {
+                func toCIVec(_ pt: CGPoint) -> CIVector {
+                    CIVector(x: extent.minX + pt.x * extent.width, y: extent.minY + pt.y * extent.height)
+                }
+                persp.setValue(workingCI, forKey: kCIInputImageKey)
+                persp.setValue(toCIVec(rectObs.topLeft), forKey: "inputTopLeft")
+                persp.setValue(toCIVec(rectObs.topRight), forKey: "inputTopRight")
+                persp.setValue(toCIVec(rectObs.bottomLeft), forKey: "inputBottomLeft")
+                persp.setValue(toCIVec(rectObs.bottomRight), forKey: "inputBottomRight")
+                if let corrected = persp.outputImage, corrected.extent.width >= 64, corrected.extent.height >= 64 {
+                    workingCI = corrected
+                    rectifiedCount += 1
+                }
+            }
+
+            // 2. Lift shadows & whiten paper background while preserving crisp ink
+            if let highlightShadow = CIFilter(name: "CIHighlightShadowAdjust") {
+                highlightShadow.setValue(workingCI, forKey: kCIInputImageKey)
+                highlightShadow.setValue(0.85, forKey: "inputHighlightAmount")
+                highlightShadow.setValue(0.45, forKey: "inputShadowAmount")
+                workingCI = highlightShadow.outputImage ?? workingCI
+            }
+            if let exposure = CIFilter(name: "CIExposureAdjust") {
+                exposure.setValue(workingCI, forKey: kCIInputImageKey)
+                exposure.setValue(0.32, forKey: kCIInputEVKey)
+                workingCI = exposure.outputImage ?? workingCI
+            }
+            if let colorControls = CIFilter(name: "CIColorControls") {
+                colorControls.setValue(workingCI, forKey: kCIInputImageKey)
+                colorControls.setValue(monochrome ? 0.0 : 1.08, forKey: kCIInputSaturationKey)
+                colorControls.setValue(monochrome ? 1.55 : 1.28, forKey: kCIInputContrastKey)
+                colorControls.setValue(monochrome ? 0.14 : 0.06, forKey: kCIInputBrightnessKey)
+                workingCI = colorControls.outputImage ?? workingCI
+            }
+            if let unsharp = CIFilter(name: "CIUnsharpMask") {
+                unsharp.setValue(workingCI, forKey: kCIInputImageKey)
+                unsharp.setValue(1.8, forKey: kCIInputRadiusKey)
+                unsharp.setValue(0.75, forKey: kCIInputIntensityKey)
+                workingCI = unsharp.outputImage ?? workingCI
+            }
+
+            let finalExtent = workingCI.extent
+            guard let finalCG = ciContext.createCGImage(workingCI, from: finalExtent) else { continue }
+            let stem = safeStem(from: file.filename, fallback: "CleanScan")
+            let suffix = monochrome ? "scan_bw" : "scan_clean"
+            let destURL = outputDir.appending(
+                path: "\(stem)_\(suffix)_\(UUID().uuidString.prefix(5)).jpg",
+                directoryHint: .notDirectory
+            )
+            if writeCGImage(finalCG, to: destURL, utType: .jpeg) {
+                outputs.append(makeOutputFile(url: destURL, filename: "\(stem)_\(suffix).jpg"))
+            }
+        }
+
+        guard !outputs.isEmpty else {
+            throw StudioAdvancedEngineError.imageProcessingFailed
+        }
+        return (outputs, rectifiedCount)
     }
 
     // MARK: - Lightweight Local File Helpers

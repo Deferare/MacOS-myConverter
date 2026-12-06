@@ -1352,7 +1352,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "socialCropPack", "cleanDocumentScan", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1434,6 +1434,12 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .separateImageSubjects
         case "studioBackdrop":
             action = .applyStudioPortraitBackdrop(style: arguments.mockupTheme ?? arguments.backgroundColorHex ?? "studioGray")
+        case "colorPop":
+            action = .applySelectiveColorPop
+        case "socialCropPack":
+            action = .generateSocialCropPack
+        case "cleanDocumentScan":
+            action = .enhanceCleanDocumentScan(monochrome: arguments.filterStyle == "mono")
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1978,7 +1984,7 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "convertToMarkdown", "extractStructuredJSON", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "convertToMarkdown", "extractStructuredJSON", "compareDocuments", "auditDocument", "draftShareMessage", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -2061,6 +2067,12 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .convertDocumentToMarkdown
         case "extractStructuredJSON":
             action = .extractStructuredDocumentJSON
+        case "compareDocuments":
+            action = .compareDocumentsWithAI
+        case "auditDocument":
+            action = .auditDocumentRisksAndActions
+        case "draftShareMessage":
+            action = .draftShareMessage(toneHint: arguments.watermarkText)
         case "translateDocument":
             action = .translateFileWithAppleTranslation(
                 targetLanguage: arguments.watermarkText ?? "ko",
@@ -2091,7 +2103,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2132,6 +2144,12 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             )
         case "tagContent":
             return try await context.executeAction(.tagContentWithAppleIntelligence)
+        case "compareDocuments":
+            return try await context.executeAction(.compareDocumentsWithAI)
+        case "auditDocument":
+            return try await context.executeAction(.auditDocumentRisksAndActions)
+        case "draftShareMessage":
+            return try await context.executeAction(.draftShareMessage(toneHint: arguments.searchQuery))
         case "analyzeData":
             return try await context.executeAction(
                 .analyzeStructuredData(

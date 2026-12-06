@@ -4369,6 +4369,335 @@ extension ApplyStudioPortraitBackdropIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension ApplyStudioPortraitBackdropIntent: LongRunningIntent {}
 
+// MARK: - Vision 26 + Apple Intelligence Multi-Document Comparison & Diff Intent
+
+struct CompareDocumentsWithAIIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Compare Documents with Studio AI"
+    static let description = IntentDescription(
+        "Reads 2 or more PDFs, document photos, or text files with Vision 26 and generates a structured comparison and differences report using on-device Apple Intelligence.",
+        categoryName: "Studio",
+        searchKeywords: ["compare", "diff", "documents", "pdf", "contract", "비교", "차이점", "문서 비교"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Documents or Photos",
+        description: "Two or more PDFs, document photos, or text files to compare.",
+        supportedContentTypes: [.pdf, .image, .plainText, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Compare \(\.$inputFiles) with Studio AI")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard inputFiles.count >= 2 else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least two documents to compare")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Comparing documents with Vision & Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.compareDocumentsWithAI(inputFiles)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .plainText)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Compared \(inputFiles.count) documents and found \(res.diffCount) key difference(s) in \(res.output.filename).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "AI Document Comparison"),
+                detail: detail,
+                badges: ["Apple Intelligence", "\(res.diffCount) diffs", "MD"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CompareDocumentsWithAIIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CompareDocumentsWithAIIntent: LongRunningIntent {}
+
+// MARK: - Vision Instance Mask + CoreImage Selective Color Pop Intent
+
+struct ApplySelectiveColorPopIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Apply Selective Color Pop to Photos"
+    static let description = IntentDescription(
+        "Keeps foreground subjects in vivid full color while turning the background into crisp monochrome noir using Apple Vision Instance Mask and Metal CoreImage.",
+        categoryName: "Studio",
+        searchKeywords: ["color pop", "selective color", "monochrome background", "portrait", "컬러 팝", "배경 흑백", "피사체 강조"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "Photos to keep the subject in color with a monochrome background.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Apply selective color pop to \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Applying selective color pop with Vision…")
+
+        let outputs = try await StudioModernAppleEngines.applySelectiveColorPop(inputFiles)
+        let intentOutputs = outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .jpeg) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Applied selective color pop to \(outputs.count) photo(s).")
+        return .result(
+            value: intentOutputs,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Selective Color Pop"),
+                detail: detail,
+                badges: ["Vision Mask", "CoreImage", "\(outputs.count) JPG"],
+                outputFileCount: outputs.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ApplySelectiveColorPopIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ApplySelectiveColorPopIntent: LongRunningIntent {}
+
+// MARK: - Vision 26 + Apple Intelligence Document Risk Audit & Action Plan Intent
+
+struct AuditDocumentRisksIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Audit Document Risks & Action Items"
+    static let description = IntentDescription(
+        "Audits contracts, proposals, or policies on-device using Vision 26 and Apple Intelligence to highlight key risks, deadlines, terms, and concrete action items.",
+        categoryName: "Studio",
+        searchKeywords: ["audit", "risk", "contract", "review", "action items", "deadlines", "리스크", "계약서 검토", "주의사항"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Document or Photo",
+        description: "PDF, document photo, or text file to audit for risks and action items.",
+        supportedContentTypes: [.pdf, .image, .plainText, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Audit \(\.$inputFiles) for risks and action items")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one document")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Auditing document risks and obligations with Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.auditDocumentRisksAndActions(inputFiles)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .plainText)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Audited document: \(res.riskCount) risk(s) and \(res.actionCount) action item(s) saved to \(res.output.filename).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Document Risk Audit"),
+                detail: detail,
+                badges: ["Apple Intelligence", "\(res.riskCount) risks", "\(res.actionCount) actions"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AuditDocumentRisksIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AuditDocumentRisksIntent: LongRunningIntent {}
+
+// MARK: - Vision Saliency & Face-Aware Multi-Aspect Social Crop Pack Intent
+
+struct GenerateSocialCropPackIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Social Media Crop Pack"
+    static let description = IntentDescription(
+        "Uses Apple Vision face detection and attention saliency with Metal CoreImage to generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9) from a single photo.",
+        categoryName: "Studio",
+        searchKeywords: ["social pack", "instagram", "crop", "aspect ratio", "1:1", "4:5", "9:16", "16:9", "소셜 팩", "비율별 크롭", "인스타"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photos",
+        description: "One or more photos to crop into 1:1, 4:5, 9:16, and 16:9 social formats.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create 1:1, 4:5, 9:16, and 16:9 social crop pack from \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Framing social crop pack with Vision Saliency…")
+
+        let outputs = try await StudioModernAppleEngines.generateSocialCropPack(inputFiles)
+        let intentOutputs = outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .jpeg) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Generated \(outputs.count) smart-framed social crop(s) (1:1, 4:5, 9:16, 16:9).")
+        return .result(
+            value: intentOutputs,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Social Crop Pack"),
+                detail: detail,
+                badges: ["Vision Saliency", "4 Ratios", "\(outputs.count) JPG"],
+                outputFileCount: outputs.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateSocialCropPackIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateSocialCropPackIntent: LongRunningIntent {}
+
+// MARK: - Vision 26 + Apple Intelligence Smart Share / Email Draft Intent
+
+struct DraftShareMessageIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Draft Share Email or Message from File"
+    static let description = IntentDescription(
+        "Reads a PDF, document photo, audio/video recording, or text file on-device and drafts a ready-to-send email or share message using Apple Intelligence.",
+        categoryName: "Studio",
+        searchKeywords: ["email", "draft", "message", "share", "reply", "이메일 초안", "공유 메시지", "메일 작성"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Files",
+        description: "PDF, document photo, recording, or text file to summarize into a shareable email draft.",
+        supportedContentTypes: [.pdf, .image, .audio, .movie, .plainText, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "Tone Hint", description: "Optional tone such as polite, concise, or casual.")
+    var toneHint: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Draft share email from \(\.$inputFiles)") {
+            \.$toneHint
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Drafting ready-to-send message with Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.draftReplyOrShareMessage(inputFiles, toneHint: toneHint)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .plainText)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Drafted ready-to-send message: \(res.subject)")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "AI Share Draft"),
+                detail: detail,
+                badges: ["Apple Intelligence", "MD"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension DraftShareMessageIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension DraftShareMessageIntent: LongRunningIntent {}
+
+// MARK: - Vision Document Segmentation + CoreImage Clean Scan Enhancer Intent
+
+struct EnhanceDocumentScanIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Enhance Clean Document Scan"
+    static let description = IntentDescription(
+        "Detects document boundaries with Apple Vision, rectifies perspective, removes shadows, and sharpens text into a print-ready clean scan.",
+        categoryName: "Studio",
+        searchKeywords: ["scan", "document", "receipt", "whiteboard", "clean scan", "binarize", "문서 스캔", "영수증 보정", "그림자 제거"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Document Photos",
+        description: "Photos of receipts, contracts, whiteboards, or book pages to turn into crisp scans.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    @Parameter(title: "High-Contrast Black & White", default: false)
+    var monochrome: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Enhance clean document scan of \(\.$inputFiles)") {
+            \.$monochrome
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one document photo")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Rectifying and enhancing document scan with Vision…")
+
+        let res = try await StudioModernAppleEngines.enhanceCleanDocumentScan(inputFiles, monochrome: monochrome)
+        let intentOutputs = res.outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .jpeg) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Enhanced \(res.outputs.count) clean document scan(s) (\(res.rectifiedCount) perspective-rectified).")
+        return .result(
+            value: intentOutputs,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Clean Document Scan"),
+                detail: detail,
+                badges: ["Vision Scan", "CoreImage", "\(res.outputs.count) JPG"],
+                outputFileCount: res.outputs.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension EnhanceDocumentScanIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension EnhanceDocumentScanIntent: LongRunningIntent {}
+
+
 
 
 

@@ -1288,7 +1288,7 @@ struct StudioWorkspaceView: View {
             }
         }
         .padding(.horizontal, isCompact ? 4 : 8)
-        .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84), value: model.displayedSuggestions)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: suggestions.map(\.id))
     }
 
     // MARK: - Error Glass Card
@@ -3725,6 +3725,7 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var pdfIsLandscape: Bool = false
     @State private var pdfHasSelectableText = false
     @State private var isShowingPDFSearch = false
+    @State private var isShowingPDFGrid = false
     @State private var pdfSearchQuery = ""
     @State private var pdfMatchedPageIndices: [Int] = []
     @State private var copiedPDFPageFeedback = false
@@ -3739,6 +3740,7 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var csvSortAscending: Bool = true
     @State private var copiedContactField: String?
     @State private var isZIPContentsExpanded = false
+    @State private var zipSearchQuery = ""
     @State private var structuredPreview = StudioStructuredFilePreview()
     @State private var isPreviewHovered = false
     @State private var audioController = StudioInlineAudioPlayerController()
@@ -3791,6 +3793,7 @@ private struct StudioSingleOutputHeroCard: View {
             pdfIsLandscape = false
             pdfHasSelectableText = false
             isShowingPDFSearch = false
+            isShowingPDFGrid = false
             pdfSearchQuery = ""
             pdfMatchedPageIndices = []
             copiedPDFPageFeedback = false
@@ -3918,8 +3921,16 @@ private struct StudioSingleOutputHeroCard: View {
     }
 
     private func startInlineVideo() {
+        startInlineVideo(at: nil)
+    }
+
+    private func startInlineVideo(at seekSeconds: Double?) {
         let player = AVPlayer(url: file.url)
         player.isMuted = isInlineVideoMuted
+        if let seekSeconds, seekSeconds > 0.05 {
+            let target = CMTime(seconds: seekSeconds, preferredTimescale: 600)
+            player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        }
         inlineVideoPlayer = player
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.20)) {
             isPlayingVideoInline = true
@@ -4506,30 +4517,35 @@ private struct StudioSingleOutputHeroCard: View {
                 }
                 let displayVideoFrame = scrubbedFrame?.image ?? heroThumbnail
 
-                Button(action: startInlineVideo) {
-                    ZStack {
-                        if let displayVideoFrame {
-                            Image(decorative: displayVideoFrame, scale: displayScale)
-                                .resizable()
-                                .scaledToFill()
-                        } else {
-                            LinearGradient(
-                                colors: [
-                                    Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07),
-                                    Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.03)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        }
-
+                ZStack {
+                    if let displayVideoFrame {
+                        Image(decorative: displayVideoFrame, scale: displayScale)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                            .clipped()
+                            .allowsHitTesting(false)
+                    } else {
                         LinearGradient(
-                            colors: [.clear, .black.opacity(0.42)],
-                            startPoint: .center,
-                            endPoint: .bottom
+                            colors: [
+                                Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07),
+                                Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.03)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         )
+                        .allowsHitTesting(false)
+                    }
 
-                        if scrubbedFrame == nil {
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.42)],
+                        startPoint: .center,
+                        endPoint: .bottom
+                    )
+                    .allowsHitTesting(false)
+
+                    if scrubbedFrame == nil {
+                        Button(action: startInlineVideo) {
                             Image(systemName: "play.fill")
                                 .font(.system(size: 20, weight: .bold))
                                 .foregroundStyle(.white)
@@ -4539,10 +4555,12 @@ private struct StudioSingleOutputHeroCard: View {
                                 .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
                                 .scaleEffect(isPreviewHovered ? 1.07 : 1.0)
                         }
+                        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.04, pressedScale: 0.94))
+                        .help("Play video inline")
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.004, pressedScale: 0.99))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
                 .overlay(alignment: .topLeading) {
                     let videoSpecLine: String = {
                         var parts: [String] = [file.fileExtension]
@@ -4561,6 +4579,7 @@ private struct StudioSingleOutputHeroCard: View {
                         .padding(.vertical, 4)
                         .glassEffect(.regular, in: Capsule())
                         .padding(10)
+                        .allowsHitTesting(false)
                 }
                 .overlay(alignment: .bottom) {
                     if videoFilmstrip.count >= 3 {
@@ -4570,7 +4589,8 @@ private struct StudioSingleOutputHeroCard: View {
                                 Image(decorative: frame.image, scale: displayScale)
                                     .resizable()
                                     .scaledToFill()
-                                    .frame(height: 24)
+                                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 24, maxHeight: 24)
+                                    .clipped()
                                     .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                                     .overlay {
                                         RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -4586,7 +4606,7 @@ private struct StudioSingleOutputHeroCard: View {
                                     .onTapGesture {
                                         if scrubbedFilmstripIndex == frame.id {
                                             scrubbedFilmstripIndex = nil
-                                            startInlineVideo()
+                                            startInlineVideo(at: frame.seconds)
                                         } else {
                                             scrubbedFilmstripIndex = frame.id
                                         }
@@ -4599,12 +4619,13 @@ private struct StudioSingleOutputHeroCard: View {
                         .padding(.bottom, 8)
                     }
                 }
-                .help("Play video inline · hover filmstrip to scrub preview")
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: isCompact ? 194 : 232)
+        .clipped()
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
             guard isInlineVideoLooping,
                   let player = inlineVideoPlayer,
@@ -5075,12 +5096,47 @@ private struct StudioSingleOutputHeroCard: View {
                                 .buttonStyle(.plain)
                                 .help("Find text inside PDF")
                             }
+
+                            if totalPages >= 2 {
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.84)) {
+                                        isShowingPDFGrid.toggle()
+                                    }
+                                } label: {
+                                    Image(systemName: isShowingPDFGrid ? "rectangle.portrait" : "square.grid.2x2")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(isShowingPDFGrid ? Color.white : Color.secondary)
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .frame(width: 22, height: 22)
+                                        .background {
+                                            if isShowingPDFGrid {
+                                                Circle().fill(category.accentColor)
+                                            }
+                                        }
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .help(isShowingPDFGrid ? "Hide page grid" : "Show page thumbnails")
+                            }
                         }
                     }
                 }
             }
 
-            if totalPages >= 2 {
+            if totalPages >= 2 && isShowingPDFGrid {
+                StudioPDFThumbnailGridView(
+                    pdfURL: file.url,
+                    pageCount: totalPages,
+                    selectedIndex: $pdfPageIndex,
+                    accentColor: category.accentColor,
+                    onDismissGrid: {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.84)) {
+                            isShowingPDFGrid = false
+                        }
+                    }
+                )
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            } else if totalPages >= 2 {
                 StudioPDFPageThumbRail(
                     pageCount: totalPages,
                     selectedIndex: $pdfPageIndex,
@@ -5350,9 +5406,10 @@ private struct StudioSingleOutputHeroCard: View {
         let extLower = file.fileExtension.lowercased()
         let isMarkdownDoc = ["md", "markdown"].contains(extLower)
         let hasTableData = !structuredPreview.tableHeaders.isEmpty && !structuredPreview.tableRows.isEmpty
-        let csvChartSeries = hasTableData
-            ? StudioCSVChartSeries.extract(headers: structuredPreview.tableHeaders, rows: structuredPreview.tableRows)
-            : nil
+        let csvAllChartSeries = hasTableData
+            ? StudioCSVChartSeries.extractAll(headers: structuredPreview.tableHeaders, rows: structuredPreview.tableRows)
+            : []
+        let csvChartSeries = csvAllChartSeries.first
         let hasJSONTree = extLower == "json" && !structuredPreview.jsonNodes.isEmpty
         let hasSubtitles = !structuredPreview.subtitleCues.isEmpty
         let canExpandText = (structuredPreview.fullTextPreview?.count ?? 0) > 220
@@ -5423,6 +5480,15 @@ private struct StudioSingleOutputHeroCard: View {
                 }
 
                 if isMarkdownDoc {
+                    if let fullText = structuredPreview.fullTextPreview {
+                        let wordCount = fullText.split { $0.isWhitespace || $0.isNewline }.count
+                        let mins = max(1, Int((Double(wordCount) / 200.0).rounded()))
+                        if wordCount >= 25 {
+                            Text("~\(mins)m · \(wordCount)w")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
                     Button {
                         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
                             prefersRenderedMarkdown.toggle()
@@ -5464,6 +5530,7 @@ private struct StudioSingleOutputHeroCard: View {
                 if prefersCSVChart, let series = csvChartSeries {
                     StudioCSVSwiftChartView(
                         series: series,
+                        allSeries: csvAllChartSeries,
                         accentColor: category.accentColor,
                         secondaryColor: category.secondaryAccentColor
                     )
@@ -5550,19 +5617,12 @@ private struct StudioSingleOutputHeroCard: View {
                     .transition(.opacity)
                 }
             } else if hasJSONTree && prefersJSONTree {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(structuredPreview.jsonNodes) { node in
-                            StudioJSONTreeRowView(
-                                node: node,
-                                accentColor: category.accentColor,
-                                onCopyValue: onCopyRawText
-                            )
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: isTextFileExpanded ? 260 : 168)
+                StudioJSONInspectorView(
+                    nodes: structuredPreview.jsonNodes,
+                    accentColor: category.accentColor,
+                    maxHeight: isTextFileExpanded ? 260 : 168,
+                    onCopyValue: onCopyRawText
+                )
             } else if hasSubtitles && !isTextFileExpanded {
                 let query = subtitleSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 let filteredCues = query.isEmpty
@@ -5889,8 +5949,38 @@ private struct StudioSingleOutputHeroCard: View {
                 LiquidGlassHairlineDivider()
                     .opacity(0.65)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    ForEach(Array(structuredPreview.zipEntries.prefix(10).enumerated()), id: \.offset) { _, entry in
+                let filteredZIP: [(name: String, size: Int64)] = {
+                    let q = zipSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !q.isEmpty else { return structuredPreview.zipEntries }
+                    return structuredPreview.zipEntries.filter { $0.name.localizedCaseInsensitiveContains(q) }
+                }()
+
+                VStack(alignment: .leading, spacing: 6) {
+                    if structuredPreview.zipEntries.count >= 8 {
+                        HStack(spacing: 6) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                            TextField("Filter archive files…", text: $zipSearchQuery)
+                                .textFieldStyle(.plain)
+                                .font(.caption)
+                            if !zipSearchQuery.isEmpty {
+                                Button {
+                                    zipSearchQuery = ""
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .glassEffect(.regular, in: Capsule())
+                    }
+
+                    ForEach(Array(filteredZIP.prefix(12).enumerated()), id: \.offset) { _, entry in
                         let entryCat = StudioOutputFileCategory.classify(url: URL(filePath: entry.name))
                         HStack(spacing: 8) {
                             Image(systemName: entryCat.symbolName)
@@ -5910,8 +6000,8 @@ private struct StudioSingleOutputHeroCard: View {
                             }
                         }
                     }
-                    if structuredPreview.zipEntries.count > 10 {
-                        Text("+\(structuredPreview.zipEntries.count - 10) more items")
+                    if filteredZIP.count > 12 {
+                        Text("+\(filteredZIP.count - 12) more items")
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                             .padding(.top, 2)

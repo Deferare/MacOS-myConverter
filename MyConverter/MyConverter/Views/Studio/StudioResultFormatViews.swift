@@ -256,14 +256,19 @@ struct StudioCSVChartPoint: Identifiable {
     let value: Double
 }
 
-struct StudioCSVChartSeries {
+struct StudioCSVChartSeries: Identifiable {
+    var id: String { metricName }
     let metricName: String
     let points: [StudioCSVChartPoint]
 
     static func extract(headers: [String], rows: [[String]]) -> StudioCSVChartSeries? {
-        guard headers.count >= 2, rows.count >= 2 else { return nil }
+        extractAll(headers: headers, rows: rows).first
+    }
+
+    static func extractAll(headers: [String], rows: [[String]]) -> [StudioCSVChartSeries] {
+        guard headers.count >= 2, rows.count >= 2 else { return [] }
         var labelCol = 0
-        var numericCol: Int? = nil
+        var numericCols: [Int] = []
 
         for colIdx in 0..<headers.count {
             let numericCount = rows.prefix(12).compactMap { row -> Double? in
@@ -271,25 +276,29 @@ struct StudioCSVChartSeries {
                 return parseNumeric(row[colIdx])
             }.count
             if numericCount >= max(2, Int(Double(min(rows.count, 12)) * 0.7)) {
-                numericCol = colIdx
-                break
-            } else {
+                numericCols.append(colIdx)
+            } else if numericCols.isEmpty {
                 labelCol = colIdx
             }
         }
-        guard let valCol = numericCol, valCol != labelCol else { return nil }
+        guard !numericCols.isEmpty else { return [] }
 
-        var pts: [StudioCSVChartPoint] = []
-        for (idx, row) in rows.prefix(10).enumerated() {
-            guard labelCol < row.count, valCol < row.count,
-                  let val = parseNumeric(row[valCol]) else { continue }
-            let rawLabel = row[labelCol].trimmingCharacters(in: .whitespacesAndNewlines)
-            let label = rawLabel.isEmpty ? "#\(idx + 1)" : String(rawLabel.prefix(14))
-            pts.append(StudioCSVChartPoint(id: idx, label: label, value: val))
+        var allSeries: [StudioCSVChartSeries] = []
+        for valCol in numericCols.prefix(6) where valCol != labelCol {
+            var pts: [StudioCSVChartPoint] = []
+            for (idx, row) in rows.prefix(10).enumerated() {
+                guard labelCol < row.count, valCol < row.count,
+                      let val = parseNumeric(row[valCol]) else { continue }
+                let rawLabel = row[labelCol].trimmingCharacters(in: .whitespacesAndNewlines)
+                let label = rawLabel.isEmpty ? "#\(idx + 1)" : String(rawLabel.prefix(14))
+                pts.append(StudioCSVChartPoint(id: idx, label: label, value: val))
+            }
+            if pts.count >= 2 {
+                let metric = headers[valCol].trimmingCharacters(in: .whitespacesAndNewlines)
+                allSeries.append(StudioCSVChartSeries(metricName: metric.isEmpty ? "Value \(valCol + 1)" : metric, points: pts))
+            }
         }
-        guard pts.count >= 2 else { return nil }
-        let metric = headers[valCol].trimmingCharacters(in: .whitespacesAndNewlines)
-        return StudioCSVChartSeries(metricName: metric.isEmpty ? "Value" : metric, points: pts)
+        return allSeries
     }
 
     private static func parseNumeric(_ raw: String) -> Double? {
@@ -307,23 +316,65 @@ struct StudioCSVChartSeries {
 
 struct StudioCSVSwiftChartView: View {
     let series: StudioCSVChartSeries
+    var allSeries: [StudioCSVChartSeries] = []
     let accentColor: Color
     let secondaryColor: Color
 
     @State private var selectedLabel: String?
+    @State private var selectedSeriesIndex: Int = 0
     @State private var chartMode: Int = 0 // 0: Bar, 1: Line, 2: Area
+
+    private var availableSeries: [StudioCSVChartSeries] {
+        allSeries.isEmpty ? [series] : allSeries
+    }
+
+    private var activeSeries: StudioCSVChartSeries {
+        let safe = max(0, min(selectedSeriesIndex, availableSeries.count - 1))
+        return availableSeries[safe]
+    }
 
     private var selectedPoint: StudioCSVChartPoint? {
         guard let selectedLabel else { return nil }
-        return series.points.first(where: { $0.label == selectedLabel })
+        return activeSeries.points.first(where: { $0.label == selectedLabel })
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text(series.metricName)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                if availableSeries.count >= 2 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        GlassEffectContainer(spacing: 4) {
+                            HStack(spacing: 4) {
+                                ForEach(Array(availableSeries.enumerated()), id: \.offset) { idx, item in
+                                    let isSelected = idx == selectedSeriesIndex
+                                    Button {
+                                        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                                            selectedSeriesIndex = idx
+                                            selectedLabel = nil
+                                        }
+                                    } label: {
+                                        Text(item.metricName)
+                                            .font(.caption2.weight(isSelected ? .bold : .medium))
+                                            .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background {
+                                                if isSelected {
+                                                    Capsule().fill(accentColor)
+                                                }
+                                            }
+                                            .glassEffect(isSelected ? .identity : .regular.interactive(), in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(activeSeries.metricName)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
 
                 Spacer(minLength: 4)
 
@@ -349,11 +400,11 @@ struct StudioCSVSwiftChartView: View {
                 }
             }
 
-            Chart(series.points) { point in
+            Chart(activeSeries.points) { point in
                 if chartMode == 0 {
                     BarMark(
                         x: .value("Category", point.label),
-                        y: .value(series.metricName, point.value)
+                        y: .value(activeSeries.metricName, point.value)
                     )
                     .foregroundStyle(
                         LinearGradient(
@@ -369,7 +420,7 @@ struct StudioCSVSwiftChartView: View {
                     if chartMode == 2 {
                         AreaMark(
                             x: .value("Category", point.label),
-                            y: .value(series.metricName, point.value)
+                            y: .value(activeSeries.metricName, point.value)
                         )
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(
@@ -382,7 +433,7 @@ struct StudioCSVSwiftChartView: View {
                     }
                     LineMark(
                         x: .value("Category", point.label),
-                        y: .value(series.metricName, point.value)
+                        y: .value(activeSeries.metricName, point.value)
                     )
                     .interpolationMethod(.catmullRom)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
@@ -638,6 +689,91 @@ struct StudioJSONTreeRowView: View {
     }
 }
 
+/// Searchable Liquid Glass JSON Tree container with live key/value filtering for structured outputs.
+struct StudioJSONInspectorView: View {
+    let nodes: [StudioJSONNode]
+    let accentColor: Color
+    let maxHeight: CGFloat
+    let onCopyValue: (String) -> Void
+
+    @State private var filterQuery = ""
+
+    private var filteredNodes: [StudioJSONNode] {
+        let q = filterQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return nodes }
+        return nodes.compactMap { Self.filterNode($0, query: q) }
+    }
+
+    private static func filterNode(_ node: StudioJSONNode, query: String) -> StudioJSONNode? {
+        if node.key.lowercased().contains(query) { return node }
+        switch node.kind {
+        case .object(let children):
+            let matched = children.compactMap { filterNode($0, query: query) }
+            return matched.isEmpty ? nil : StudioJSONNode(id: node.id, key: node.key, kind: .object(matched))
+        case .array(let items):
+            let matched = items.compactMap { filterNode($0, query: query) }
+            return matched.isEmpty ? nil : StudioJSONNode(id: node.id, key: node.key, kind: .array(matched))
+        case .string(let s):
+            return s.lowercased().contains(query) ? node : nil
+        case .number(let n):
+            return n.lowercased().contains(query) ? node : nil
+        case .bool(let b):
+            return (b ? "true" : "false").contains(query) ? node : nil
+        case .null:
+            return "null".contains(query) ? node : nil
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if nodes.count >= 6 {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    TextField("Filter JSON keys or values…", text: $filterQuery)
+                        .textFieldStyle(.plain)
+                        .font(.caption)
+                    if !filterQuery.isEmpty {
+                        Button {
+                            filterQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .glassEffect(.regular, in: Capsule())
+            }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    if filteredNodes.isEmpty {
+                        Text("No matching fields")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                            .padding(.vertical, 8)
+                    } else {
+                        ForEach(filteredNodes) { node in
+                            StudioJSONTreeRowView(
+                                node: node,
+                                accentColor: accentColor,
+                                onCopyValue: onCopyValue
+                            )
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: maxHeight)
+        }
+    }
+}
+
 // MARK: - 5. Live Sandboxed WebKit HTML Preview (macOS + iOS/iPadOS)
 
 #if os(macOS)
@@ -805,8 +941,142 @@ struct StudioSmartTextVisualStrip: View {
         }.prefix(8).map { $0 }
     }
 
+    private struct AuditBadges {
+        let riskLevel: String?
+        let riskColor: Color
+        let riskCount: Int?
+        let actionCount: Int?
+        let diffCount: Int?
+    }
+
+    private var parsedAuditOrDiff: AuditBadges? {
+        let ns = textOutput as NSString
+        let fullRange = NSRange(location: 0, length: ns.length)
+        func firstGroup(_ pattern: String) -> String? {
+            guard let rx = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+                  let m = rx.firstMatch(in: textOutput, range: fullRange),
+                  let r = Range(m.range(at: 1), in: textOutput) else { return nil }
+            return String(textOutput[r]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let level = firstGroup(#"\*\*(?:Risk Level|위험도|リスクレベル|风险等级|風險等級|Risikostufe|Nivel de riesgo|Niveau de risque|Livello di rischio|Nível de risco)\*\*:\s*([\p{L}]+)"#)
+        let risks = firstGroup(#"\*\*(?:Risks|리스크|リスク|风险|風險|Risiken|Riesgos|Risques|Rischi|Riscos)\*\*:\s*(\d+)"#).flatMap(Int.init)
+        let actions = firstGroup(#"\*\*(?:Actions|조치|アクション|行动|行動|Maßnahmen|Acciones|Azioni|Ações)\*\*:\s*(\d+)"#).flatMap(Int.init)
+        let diffs = firstGroup(#"##\s+(?:Key Differences|주요 차이점|主な違い|主要差异|主要差異|Wichtige Unterschiede|Diferencias clave|Différences clés|Differenze principali|Principais diferenças)\s*\((\d+)\)"#).flatMap(Int.init)
+        guard level != nil || risks != nil || actions != nil || diffs != nil else { return nil }
+        let lowerLevel = (level ?? "").lowercased()
+        let color: Color = (lowerLevel.contains("high") || lowerLevel.contains("높")) ? .red : ((lowerLevel.contains("med") || lowerLevel.contains("중")) ? .orange : .green)
+        return AuditBadges(riskLevel: level, riskColor: color, riskCount: risks, actionCount: actions, diffCount: diffs)
+    }
+
+    private var parsedEmailDraft: (subject: String, body: String)? {
+        let lines = textOutput.components(separatedBy: .newlines)
+        guard let firstLine = lines.first?.trimmingCharacters(in: .whitespacesAndNewlines), !firstLine.isEmpty else {
+            return nil
+        }
+        let stripped = firstLine.replacingOccurrences(of: "**", with: "")
+        let prefixes = ["Subject:", "제목:", "件名:", "主题:", "主旨:", "Betreff:", "Asunto:", "Objet:", "Oggetto:", "Assunto:"]
+        let lowerStripped = stripped.lowercased()
+        guard let matchedPrefix = prefixes.first(where: { lowerStripped.hasPrefix($0.lowercased()) }) else {
+            return nil
+        }
+        let subject = String(stripped.dropFirst(matchedPrefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = lines.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !subject.isEmpty, !body.isEmpty else { return nil }
+        return (subject, body)
+    }
+
     var body: some View {
-        if let spec = parsedSpectrum {
+        if let draft = parsedEmailDraft {
+            ScrollView(.horizontal, showsIndicators: false) {
+                GlassEffectContainer(spacing: 6) {
+                    HStack(spacing: 6) {
+                        Button {
+                            onCopyTag(draft.subject)
+                            copiedTag = "__subject__"
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(1.5))
+                                if copiedTag == "__subject__" { copiedTag = nil }
+                            }
+                        } label: {
+                            Label(
+                                copiedTag == "__subject__" ? String(localized: "Copied Subject") : String(localized: "Copy Subject"),
+                                systemImage: copiedTag == "__subject__" ? "checkmark" : "envelope"
+                            )
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(copiedTag == "__subject__" ? .green : accentColor)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                        Button {
+                            onCopyTag(draft.body)
+                            copiedTag = "__body__"
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(1.5))
+                                if copiedTag == "__body__" { copiedTag = nil }
+                            }
+                        } label: {
+                            Label(
+                                copiedTag == "__body__" ? String(localized: "Copied Body") : String(localized: "Copy Body"),
+                                systemImage: copiedTag == "__body__" ? "checkmark" : "doc.on.doc"
+                            )
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(copiedTag == "__body__" ? .green : .primary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        } else if let audit = parsedAuditOrDiff {
+            ScrollView(.horizontal, showsIndicators: false) {
+                GlassEffectContainer(spacing: 6) {
+                    HStack(spacing: 6) {
+                        if let level = audit.riskLevel {
+                            HStack(spacing: 5) {
+                                Circle().fill(audit.riskColor).frame(width: 6, height: 6)
+                                Text(level)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .glassEffect(.regular, in: Capsule())
+                        }
+                        if let r = audit.riskCount {
+                            Label("\(r) risks", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(r > 0 ? .orange : .green)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .glassEffect(.regular, in: Capsule())
+                        }
+                        if let a = audit.actionCount {
+                            Label("\(a) actions", systemImage: "checklist")
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(accentColor)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .glassEffect(.regular, in: Capsule())
+                        }
+                        if let d = audit.diffCount {
+                            Label("\(d) differences", systemImage: "arrow.left.arrow.right")
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(accentColor)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .glassEffect(.regular, in: Capsule())
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        } else if let spec = parsedSpectrum {
             VStack(alignment: .leading, spacing: 8) {
                 if spec.lufsText != nil || spec.peakText != nil {
                     HStack(spacing: 6) {
@@ -1038,6 +1308,20 @@ struct StudioMultiImageShowcaseCarousel: View {
     @State private var activeHasAlpha = false
     @State private var alphaBackdrop = 0
     @State private var copiedCurrent = false
+    @State private var isSideBySideCompare = false
+
+    private var activeAspectBadge: String? {
+        guard let img = activeHeroImage, img.width > 0, img.height > 0 else { return nil }
+        let ratio = Double(img.width) / Double(img.height)
+        let known: [(String, Double)] = [
+            ("1:1", 1.0), ("4:5", 0.8), ("9:16", 9.0 / 16.0), ("16:9", 16.0 / 9.0),
+            ("4:3", 4.0 / 3.0), ("3:4", 0.75), ("3:2", 1.5), ("2:3", 2.0 / 3.0)
+        ]
+        if let match = known.first(where: { abs($0.1 - ratio) < 0.035 }) {
+            return match.0
+        }
+        return "\(img.width)×\(img.height)"
+    }
 
     private var currentFile: StudioOutputFile? {
         guard !files.isEmpty else { return nil }
@@ -1073,22 +1357,50 @@ struct StudioMultiImageShowcaseCarousel: View {
                         Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.035)
                     }
 
-                    Button {
-                        onPreview(file)
-                    } label: {
-                        if let activeHeroImage {
-                            Image(decorative: activeHeroImage, scale: displayScale)
-                                .resizable()
-                                .scaledToFit()
-                                .padding(activeHasAlpha ? 10 : 0)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        } else {
-                            Image(systemName: "photo.fill")
-                                .font(.system(size: 32, weight: .medium))
-                                .foregroundStyle(accentColor.opacity(0.7))
+                    if isSideBySideCompare && files.count == 2 {
+                        HStack(spacing: 6) {
+                            ForEach(Array(files.prefix(2).enumerated()), id: \.element.id) { idx, item in
+                                Button {
+                                    onPreview(item)
+                                } label: {
+                                    StudioMiniOutputThumb(
+                                        url: item.url,
+                                        size: CGSize(width: 240, height: 220),
+                                        accentColor: accentColor
+                                    )
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .overlay(alignment: .bottomLeading) {
+                                        Text("#\(idx + 1)")
+                                            .font(.system(size: 9, weight: .bold).monospacedDigit())
+                                            .foregroundStyle(.primary)
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2)
+                                            .glassEffect(.regular, in: Capsule())
+                                            .padding(6)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
+                        .padding(6)
+                    } else {
+                        Button {
+                            onPreview(file)
+                        } label: {
+                            if let activeHeroImage {
+                                Image(decorative: activeHeroImage, scale: displayScale)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .padding(activeHasAlpha ? 10 : 0)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                Image(systemName: "photo.fill")
+                                    .font(.system(size: 32, weight: .medium))
+                                    .foregroundStyle(accentColor.opacity(0.7))
+                            }
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: isCompact ? 196 : 232)
@@ -1098,20 +1410,47 @@ struct StudioMultiImageShowcaseCarousel: View {
                         .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 1)
                 }
                 .overlay(alignment: .bottomLeading) {
-                    Text("\(selectedIndex + 1) / \(files.count) · \(file.filename)")
-                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    if !isSideBySideCompare {
+                        HStack(spacing: 5) {
+                            if let ratio = activeAspectBadge {
+                                Text(ratio)
+                                    .font(.system(size: 9.5, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(accentColor)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
+                            }
+                            Text("\(selectedIndex + 1) / \(files.count) · \(file.filename)")
+                                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .glassEffect(.regular, in: Capsule())
                         .padding(10)
-                        .frame(maxWidth: isCompact ? 220 : 320, alignment: .leading)
+                        .frame(maxWidth: isCompact ? 240 : 340, alignment: .leading)
+                    }
                 }
                 .overlay(alignment: .topTrailing) {
                     GlassEffectContainer(spacing: 6) {
                         HStack(spacing: 6) {
+                            if files.count == 2 {
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
+                                        isSideBySideCompare.toggle()
+                                    }
+                                } label: {
+                                    Image(systemName: isSideBySideCompare ? "rectangle" : "rectangle.split.2x1")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(isSideBySideCompare ? accentColor : .primary)
+                                        .frame(width: 28, height: 28)
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help(isSideBySideCompare ? "Single view" : "Side-by-side compare")
+                            }
                             if activeHasAlpha {
                                 Button {
                                     alphaBackdrop = (alphaBackdrop + 1) % 3
@@ -1156,6 +1495,40 @@ struct StudioMultiImageShowcaseCarousel: View {
                         }
                     }
                     .padding(10)
+                }
+                .overlay(alignment: .leading) {
+                    if files.count >= 2 && selectedIndex > 0 {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.84)) {
+                                selectedIndex -= 1
+                            }
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 28, height: 28)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .padding(.leading, 10)
+                    }
+                }
+                .overlay(alignment: .trailing) {
+                    if files.count >= 2 && selectedIndex + 1 < files.count {
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.84)) {
+                                selectedIndex += 1
+                            }
+                        } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 28, height: 28)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .padding(.trailing, 10)
+                    }
                 }
                 .gesture(
                     DragGesture(minimumDistance: 24)
@@ -1410,31 +1783,133 @@ struct StudioMultiAudioPlayerBar: View {
                 }
             }
 
-            GeometryReader { geo in
-                let w = max(geo.size.width, 1)
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.10))
-                        .frame(height: 4)
-                    Capsule()
-                        .fill(accentColor)
-                        .frame(width: max(4, w * progress), height: 4)
+            HStack(spacing: 8) {
+                Text(Self.formatClock(currentTime))
+                    .font(.system(size: 10, weight: .medium, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.secondary)
+
+                GeometryReader { geo in
+                    let w = max(geo.size.width, 1)
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                            .frame(height: 4)
+                        Capsule()
+                            .fill(accentColor)
+                            .frame(width: max(4, w * progress), height: 4)
+                    }
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { val in
+                                onSeekFraction(min(max(val.location.x / w, 0), 1))
+                            }
+                    )
                 }
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { val in
-                            onSeekFraction(min(max(val.location.x / w, 0), 1))
-                        }
-                )
+                .frame(height: 14)
+
+                Text(Self.formatClock(duration))
+                    .font(.system(size: 10, weight: .medium, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.tertiary)
             }
-            .frame(height: 14)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background {
             LiquidGlassControlSurface(cornerRadius: 14, accentTint: accentColor)
+        }
+    }
+
+    private static func formatClock(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded(.down)))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+// MARK: - 11. Interactive Liquid Glass PDF Multi-Page Thumbnail Grid
+
+struct StudioPDFThumbnailGridView: View {
+    let pdfURL: URL
+    let pageCount: Int
+    @Binding var selectedIndex: Int
+    let accentColor: Color
+    let onDismissGrid: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
+    @State private var thumbs: [Int: CGImage] = [:]
+
+    private var visibleCount: Int { min(pageCount, 12) }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8)], spacing: 8) {
+            ForEach(0..<visibleCount, id: \.self) { idx in
+                let isSelected = idx == selectedIndex
+                Button {
+                    selectedIndex = idx
+                    onDismissGrid()
+                } label: {
+                    VStack(spacing: 4) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05))
+                            if let img = thumbs[idx] {
+                                Image(decorative: img, scale: displayScale)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .padding(3)
+                            } else {
+                                Text("\(idx + 1)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                        .frame(height: 82)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(isSelected ? accentColor : Color.primary.opacity(0.10), lineWidth: isSelected ? 2 : 0.75)
+                        }
+
+                        Text("\(idx + 1)")
+                            .font(.system(size: 10, weight: isSelected ? .bold : .medium).monospacedDigit())
+                            .foregroundStyle(isSelected ? accentColor : .secondary)
+                    }
+                }
+                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.04, pressedScale: 0.96))
+            }
+        }
+        .padding(.top, 4)
+        .task(id: pdfURL) {
+            let url = pdfURL
+            let limit = visibleCount
+            let rendered: [Int: CGImage] = await Task.detached(priority: .utility) {
+                guard let doc = PDFDocument(url: url) else { return [:] }
+                var map: [Int: CGImage] = [:]
+                for i in 0..<min(doc.pageCount, limit) {
+                    if Task.isCancelled { break }
+                    guard let page = doc.page(at: i) else { continue }
+                    let bounds = page.bounds(for: .mediaBox)
+                    guard bounds.width > 0, bounds.height > 0 else { continue }
+                    let scale: CGFloat = 150.0 / max(bounds.width, bounds.height)
+                    let w = max(1, Int((bounds.width * scale).rounded()))
+                    let h = max(1, Int((bounds.height * scale).rounded()))
+                    guard let ctx = CGContext(
+                        data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpaceCreateDeviceRGB(),
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                    ) else { continue }
+                    ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+                    ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                    ctx.scaleBy(x: CGFloat(w) / bounds.width, y: CGFloat(h) / bounds.height)
+                    ctx.translateBy(x: -bounds.minX, y: -bounds.minY)
+                    page.draw(with: .mediaBox, to: ctx)
+                    if let cg = ctx.makeImage() { map[i] = cg }
+                }
+                return map
+            }.value
+            thumbs = rendered
         }
     }
 }
