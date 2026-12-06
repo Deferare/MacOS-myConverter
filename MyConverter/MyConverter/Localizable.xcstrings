@@ -439,6 +439,71 @@
     "\"Create 2-up handout PDF in Studio\"" : {
 
     },
+    "\"Create 3D AR spatial model in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„3D-AR-Raummodell in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create 3D AR spatial model in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear modelo espacial 3D de RA en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer un modèle spatial 3D RA dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea modello spaziale 3D AR in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioで3D AR空間モデルを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Studio에서 3D AR 공간 모델 만들기”"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Criar modelo espacial 3D AR no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建 3D AR 空间模型”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立 3D AR 空間模型」"
+          }
+        }
+      }
+    },
     "\"Create 3D spatial photo card in Studio\"" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -672,8 +737,138 @@
     "\"Create circular avatar PNG in Studio\"" : {
 
     },
+    "\"Create code architecture blueprint in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Code-Architektur-Blaupause in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create code architecture blueprint in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear plano de arquitectura de código en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer un plan d’architecture de code dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea blueprint di architettura del codice in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioでコードアーキテクチャ設計図を作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Studio에서 코드 아키텍처 청사진 만들기”"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Criar diagrama de arquitetura de código no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建代码架构蓝图”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立程式碼架構藍圖」"
+          }
+        }
+      }
+    },
     "\"Create comparison matrix in Studio\"" : {
 
+    },
+    "\"Create contact card in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Kontaktkarte in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create contact card in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear tarjeta de contacto en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer une fiche de contact dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea scheda contatto in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioで連絡先カードを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Studio에서 연락처 카드 만들기”"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Criar cartão de contato no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建联系人名片”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立聯絡人名片」"
+          }
+        }
+      }
     },
     "\"Create data chart in Studio\"" : {
 
@@ -741,6 +936,71 @@
     },
     "\"Create flashcards PDF with Studio\"" : {
 
+    },
+    "\"Create GPS route map in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„GPS-Routenkarte in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create GPS route map in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear mapa de ruta GPS en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer une carte d’itinéraire GPS dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea mappa percorso GPS in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「StudioでGPSルートマップを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Studio에서 GPS 경로 지도 만들기”"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Criar mapa de rota GPS no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建 GPS 路线地图”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立 GPS 路線地圖」"
+          }
+        }
+      }
     },
     "\"Create ID photo sheet in Studio\"" : {
 
@@ -1265,6 +1525,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在 Studio 中製作旅遊照片日誌」"
+          }
+        }
+      }
+    },
+    "\"Create two-host AI podcast in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„KI-Podcast mit zwei Moderatoren in Studio erstellen“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create two-host AI podcast in Studio\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crear pódcast de IA con dos presentadores en Studio»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Créer un podcast IA à deux animateurs dans Studio »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Crea podcast AI a due voci in Studio»"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Studioで2人対談AIポッドキャストを作成」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Studio에서 두 명 대화형 AI 팟캐스트 만들기”"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Criar podcast de IA com dois apresentadores no Studio”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“在 Studio 中创建双人 AI 播客”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「在 Studio 中建立雙人 AI 播客」"
           }
         }
       }
@@ -1991,6 +2316,19 @@
 
     },
     "%@" : {
+
+    },
+    "%@ · 3D · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · 3D · %2$lld"
+          }
+        }
+      }
+    },
+    "%@ · 3D AR" : {
 
     },
     "%@ · Attached in Studio" : {
@@ -3069,6 +3407,71 @@
         }
       }
     },
+    "%lld stops" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Stopps"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld stops"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld paradas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld étapes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld tappe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld地点"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 지점"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld paradas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个站点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個站點"
+          }
+        }
+      }
+    },
     "%lld Studio files" : {
 
     },
@@ -3901,6 +4304,71 @@
     "1 page" : {
 
     },
+    "1 stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Stopp"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 stop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 parada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 étape"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 tappa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1地点"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1개 지점"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 parada"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个站点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個站點"
+          }
+        }
+      }
+    },
     "1:1" : {
 
     },
@@ -4053,6 +4521,74 @@
         }
       }
     },
+    "3D AR Spatial Model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-AR-Raummodell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D AR Spatial Model"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo espacial 3D RA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle spatial 3D RA"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modello spaziale 3D AR"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D AR空間モデル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D AR 공간 모델"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo espacial 3D AR"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D AR 空间模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D AR 空間模型"
+          }
+        }
+      }
+    },
+    "3d model" : {
+
+    },
     "3d photo" : {
 
     },
@@ -4124,7 +4660,16 @@
     "3D Tilt" : {
 
     },
+    "3d 모델" : {
+
+    },
     "3d 카드" : {
+
+    },
+    "3dモデル" : {
+
+    },
+    "3d模型" : {
 
     },
     "4:3 (Classic)" : {
@@ -6790,6 +7335,9 @@
           }
         }
       }
+    },
+    "ai podcast" : {
+
     },
     "AI Share Draft" : {
       "localizations" : {
@@ -10413,6 +10961,12 @@
         }
       }
     },
+    "ar" : {
+
+    },
+    "ar 모델" : {
+
+    },
     "archive" : {
 
     },
@@ -10927,6 +11481,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請附加檔案，或嘗試要求產生 QR 碼、海報卡片或 Markdown/PDF 文件。"
+          }
+        }
+      }
+    },
+    "Attach a supported file to run this Studio workflow." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge eine unterstützte Datei hinzu, um diesen Studio-Workflow auszuführen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attach a supported file to run this Studio workflow."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjunta un archivo compatible para ejecutar este flujo de Studio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joignez un fichier compatible pour lancer ce flux Studio."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allega un file supportato per eseguire questo flusso Studio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このStudioワークフローを実行するには対応ファイルを添付してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Studio 워크플로우를 실행하려면 지원되는 파일을 첨부해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anexe um arquivo compatível para executar este fluxo do Studio."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请附加受支持的文件以运行此 Studio 工作流。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請附加受支援的檔案以執行此 Studio 工作流程。"
           }
         }
       }
@@ -12853,6 +13472,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在自動校正水平線並增強色彩與清晰度…"
+          }
+        }
+      }
+    },
+    "Auto-orbit 3D model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Modell automatisch drehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-orbit 3D model"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Girar modelo 3D automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faire pivoter le modèle 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruota modello 3D automaticamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3Dモデルを自動回転"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 모델 자동 회전"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Girar modelo 3D automaticamente"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动旋转 3D 模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動旋轉 3D 模型"
           }
         }
       }
@@ -14987,6 +15671,9 @@
         }
       }
     },
+    "blueprint" : {
+
+    },
     "blur faces" : {
 
     },
@@ -15616,6 +16303,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "產生 %lld 影格分鏡表縮圖合集"
+          }
+        }
+      }
+    },
+    "build a 3D AR model (.usdz)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein 3D-AR-Modell (.usdz) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "build a 3D AR model (.usdz)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "crear un modelo 3D RA (.usdz)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "créer un modèle 3D RA (.usdz)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "creare un modello 3D AR (.usdz)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D ARモデル（.usdz）を作成する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D AR 모델(.usdz)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "criar um modelo 3D AR (.usdz)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成 3D AR 模型（.usdz）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立 3D AR 模型（.usdz）"
           }
         }
       }
@@ -21490,6 +22242,74 @@
     "Clusters near-duplicate or burst photos on-device using Vision FeaturePrint visual similarity and returns the best keeper photo from each group." : {
 
     },
+    "code architecture" : {
+
+    },
+    "Code Architecture Blueprint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code-Architektur-Plan"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code Architecture Blueprint"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plano de arquitectura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan d’architecture du code"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blueprint architettura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードアーキテクチャ図"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 아키텍처 청사진"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquitetura de código"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "代码架构蓝图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "程式碼架構藍圖"
+          }
+        }
+      }
+    },
     "codec" : {
 
     },
@@ -24930,6 +25750,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "計算此壓縮檔的 SHA-256 雜湊值"
+          }
+        }
+      }
+    },
+    "Compute SHA-256 checksum for this file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SHA-256-Prüfsumme für diese Datei berechnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compute SHA-256 checksum for this file"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcular suma de comprobación SHA-256 de este archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculer la somme de contrôle SHA-256 de ce fichier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcola il checksum SHA-256 per questo file"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このファイルのSHA-256チェックサムを計算"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 파일의 SHA-256 체크섬 계산하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcular checksum SHA-256 deste arquivo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计算此文件的 SHA-256 校验和"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計算此檔案的 SHA-256 校驗和"
           }
         }
       }
@@ -32277,6 +33162,71 @@
         }
       }
     },
+    "Could not export the 3D spatial USDZ model." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das 3D-Raummodell (.usdz) konnte nicht exportiert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not export the 3D spatial USDZ model."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo exportar el modelo espacial 3D USDZ."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’exporter le modèle spatial 3D USDZ."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile esportare il modello spaziale 3D USDZ."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D空間USDZモデルを書き出せませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 공간 USDZ 모델을 내보낼 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível exportar o modelo espacial 3D USDZ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导出 3D 空间 USDZ 模型。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法匯出 3D 空間 USDZ 模型。"
+          }
+        }
+      }
+    },
     "Could not export the processed file." : {
       "localizations" : {
         "de" : {
@@ -32938,6 +33888,71 @@
     "Could not read detailed metadata for %@." : {
 
     },
+    "Could not synthesize the two-host AI podcast audio." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Audio für den KI-Podcast konnte nicht synthetisiert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not synthesize the two-host AI podcast audio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo sintetizar el audio del pódcast de IA."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de synthétiser l’audio du podcast IA."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile sintetizzare l’audio del podcast AI."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2人対談AIポッドキャストの音声を合成できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2인 AI 팟캐스트 오디오를 합성할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível sintetizar o áudio do podcast de IA."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法合成双人 AI 播客音频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法合成雙人 AI 播客音訊。"
+          }
+        }
+      }
+    },
     "Could not translate this file on-device. Download the language pack in Settings or enable Apple Intelligence." : {
       "localizations" : {
         "de" : {
@@ -33057,11 +34072,144 @@
         }
       }
     },
+    "Crafted interactive 3D AR spatial model '%@' (.usdz)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives 3D-AR-Raummodell „%@“ (.usdz) erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crafted interactive 3D AR spatial model '%@' (.usdz)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo espacial 3D RA interactivo «%@» (.usdz) creado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle spatial 3D RA interactif « %@ » (.usdz) créé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modello spaziale 3D AR interattivo «%@» (.usdz) creato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブな3D AR空間モデル「%@」（.usdz）を作成しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 3D AR 공간 모델 ‘%@’(.usdz)를 완성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo espacial 3D AR interativo “%@” (.usdz) criado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已创建交互式 3D AR 空间模型“%@”（.usdz）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已建立互動式 3D AR 空間模型「%@」（.usdz）。"
+          }
+        }
+      }
+    },
     "Create ${awardTitle} certificate for ${recipientName}" : {
 
     },
     "Create 1:1, 4:5, 9:16, and 16:9 social crop pack from ${inputFiles}" : {
 
+    },
+    "Create 3D AR model (.usdz) from ${inputFile}" : {
+
+    },
+    "Create 3D AR Spatial Model (.usdz)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-AR-Raummodell (.usdz) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create 3D AR Spatial Model (.usdz)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear modelo espacial 3D RA (.usdz)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un modèle spatial 3D RA (.usdz)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea modello spaziale 3D AR (.usdz)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D AR空間モデル（.usdz）を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D AR 공간 모델(.usdz) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar modelo espacial 3D AR (.usdz)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建 3D AR 空间模型（.usdz）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立 3D AR 空間模型（.usdz）"
+          }
+        }
+      }
     },
     "Create 3D spatial card from ${inputFile}" : {
 
@@ -34422,6 +35570,71 @@
     "Create Checklist PDF with Studio" : {
 
     },
+    "Create Code Architecture Blueprint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code-Architektur-Plan erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Code Architecture Blueprint"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear plano de arquitectura de código"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un plan d’architecture de code"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea blueprint di architettura del codice"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードアーキテクチャ設計図を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 아키텍처 청사진 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar diagrama de arquitetura de código"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建代码架构蓝图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立程式碼架構藍圖"
+          }
+        }
+      }
+    },
     "Create Collage" : {
       "localizations" : {
         "de" : {
@@ -34554,6 +35767,74 @@
 
     },
     "Create GIF from Video" : {
+
+    },
+    "Create GPS Route Map (.gpx)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS-Routenkarte (.gpx) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create GPS Route Map (.gpx)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear mapa de ruta GPS (.gpx)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une carte d’itinéraire GPS (.gpx)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea mappa percorso GPS (.gpx)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPSルートマップ（.gpx）を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS 경로 지도(.gpx) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar mapa de rota GPS (.gpx)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建 GPS 路线地图（.gpx）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立 GPS 路線地圖（.gpx）"
+          }
+        }
+      }
+    },
+    "Create GPS route map (.gpx) from ${inputFiles}" : {
 
     },
     "Create Interactive Data Dashboard" : {
@@ -35002,6 +36283,74 @@
 
     },
     "Create travel photo journal from ${inputFiles}" : {
+
+    },
+    "Create Two-Host AI Podcast (.m4a)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Podcast mit zwei Moderatoren (.m4a) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Two-Host AI Podcast (.m4a)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear pódcast de IA con dos presentadores (.m4a)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un podcast IA à deux animateurs (.m4a)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea podcast AI a due voci (.m4a)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2人対談AIポッドキャスト（.m4a）を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2인 AI 팟캐스트(.m4a) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar podcast de IA com dois apresentadores (.m4a)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建双人 AI 播客（.m4a）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立雙人 AI 播客（.m4a）"
+          }
+        }
+      }
+    },
+    "Create two-host AI podcast from ${inputFile}" : {
 
     },
     "Create Voiceover (.m4a)" : {
@@ -39133,6 +40482,9 @@
     "diagram" : {
 
     },
+    "dialogue" : {
+
+    },
     "Die-Cut Sticker" : {
       "localizations" : {
         "de" : {
@@ -40139,6 +41491,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Apple Intelligence 起草分享訊息…"
+          }
+        }
+      }
+    },
+    "Drag to orbit 360°" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen für 360°-Drehung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to orbit 360°"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra para girar 360°"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glisser pour pivoter à 360°"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina per ruotare a 360°"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドラッグして360°回転"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "드래그하여 360° 회전"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arraste para girar 360°"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖动即可 360° 旋转"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖曳即可 360° 旋轉"
           }
         }
       }
@@ -41954,6 +43371,71 @@
     "export" : {
 
     },
+    "export a GPS route map (.gpx)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eine GPS-Routenkarte (.gpx) exportieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "export a GPS route map (.gpx)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "exportar un mapa de ruta GPS (.gpx)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "exporter une carte d’itinéraire GPS (.gpx)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esportare una mappa percorso GPS (.gpx)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPSルートマップ（.gpx）を書き出す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS 경로 지도(.gpx)로 내보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "exportar um mapa de rota GPS (.gpx)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出 GPS 路线地图（.gpx）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出 GPS 路線地圖（.gpx）"
+          }
+        }
+      }
+    },
     "export as MP3" : {
       "localizations" : {
         "de" : {
@@ -43134,6 +44616,71 @@
         }
       }
     },
+    "Extract contact details into an Apple Contacts (.vcf) card" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontaktdaten in eine Apple-Kontakte-Visitenkarte (.vcf) extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract contact details into an Apple Contacts (.vcf) card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer los datos de contacto en una tarjeta de Contactos (.vcf)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire les coordonnées dans une fiche Contacts Apple (.vcf)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai i dettagli di contatto in una scheda Contatti Apple (.vcf)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連絡先情報をApple連絡先カード（.vcf）として抽出する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연락처 정보를 Apple 연락처(.vcf) 카드로 추출하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair detalhes de contato em um cartão de Contatos da Apple (.vcf)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将联系信息提取为 Apple 通讯录名片（.vcf）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將聯絡資訊擷取為 Apple 聯絡人名片（.vcf）"
+          }
+        }
+      }
+    },
     "Extract dates and schedules into an Apple Calendar (.ics) invite" : {
       "localizations" : {
         "de" : {
@@ -43188,6 +44735,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擷取日期與行程並產生 Apple 行事曆 (.ics) 邀請"
+          }
+        }
+      }
+    },
+    "Extract embedded GPS coordinates into an interactive route map (.gpx)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingebettete GPS-Koordinaten als interaktive Routenkarte (.gpx) exportieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract embedded GPS coordinates into an interactive route map (.gpx)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer coordenadas GPS incrustadas en un mapa de ruta interactivo (.gpx)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire les coordonnées GPS intégrées en carte d’itinéraire (.gpx)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai le coordinate GPS incorporate in una mappa percorso (.gpx)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "埋め込まれたGPS座標をインタラクティブなルートマップ（.gpx）に書き出す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내장된 GPS 좌표를 인터랙티브 경로 지도(.gpx)로 추출하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair coordenadas GPS incorporadas em um mapa de rota interativo (.gpx)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将嵌入的 GPS 坐标提取为交互式路线地图（.gpx）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將嵌入的 GPS 座標擷取為互動式路線地圖（.gpx）"
           }
         }
       }
@@ -45975,6 +47587,71 @@
         }
       }
     },
+    "Extracting GPS coordinates & plotting Apple Maps route (.gpx)…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS-Koordinaten werden ausgelesen & Apple-Karten-Route (.gpx) erstellt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting GPS coordinates & plotting Apple Maps route (.gpx)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrayendo coordenadas GPS y trazando ruta de Mapas (.gpx)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction des coordonnées GPS et tracé de l’itinéraire Plans (.gpx)…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrazione coordinate GPS e tracciamento percorso Mappe (.gpx)…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS座標を抽出しマップルート（.gpx）を作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS 좌표를 추출하고 Apple 지도 경로(.gpx)를 생성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraindo coordenadas GPS e traçando rota no Mapas (.gpx)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在提取 GPS 坐标并绘制地图路线（.gpx）…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在擷取 GPS 座標並繪製地圖路線（.gpx）…"
+          }
+        }
+      }
+    },
     "Extracting PDF pages…" : {
       "localizations" : {
         "de" : {
@@ -46696,6 +48373,9 @@
 
     },
     "Extracts evenly spaced PNG frames from an animated GIF, WebP, or APNG using native ImageIO." : {
+
+    },
+    "Extracts EXIF and QuickTime GPS coordinates from photos or videos into a standards-compliant .gpx route file with distance, elevation, and AI stop titles." : {
 
     },
     "Extracts key concepts and relationships from a PDF, document, image, or recording using Vision, NaturalLanguage, and FoundationModels into an interactive SVG Knowledge Graph (.html)." : {
@@ -52368,6 +54048,9 @@
         }
       }
     },
+    "Geotagged Photos or Videos" : {
+
+    },
     "German" : {
       "localizations" : {
         "de" : {
@@ -52594,6 +54277,83 @@
 
     },
     "gps journal" : {
+
+    },
+    "gps route" : {
+
+    },
+    "GPS Route Atlas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS-Routenatlas"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS Route Atlas"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atlas de ruta GPS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atlas d’itinéraire GPS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atlante percorso GPS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPSルートアトラス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS 경로 지도"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atlas de rota GPS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS 路线图集"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS 路線圖集"
+          }
+        }
+      }
+    },
+    "gps 경로" : {
+
+    },
+    "gps路线" : {
+
+    },
+    "gpx" : {
 
     },
     "Grab Frame" : {
@@ -59274,6 +61034,74 @@
         }
       }
     },
+    "Map code architecture from ${inputFiles}" : {
+
+    },
+    "map into a code architecture blueprint (.html)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "als Code-Architektur-Plan (.html) visualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "map into a code architecture blueprint (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mapear en un plano de arquitectura de código (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cartographier en plan d’architecture de code (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mappare in un blueprint di architettura del codice (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードアーキテクチャ設計図（.html）に可視化する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 아키텍처 청사진(.html)으로 시각화하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mapear em um diagrama de arquitetura de código (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映射为代码架构蓝图（.html）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映射為程式碼架構藍圖（.html）"
+          }
+        }
+      }
+    },
     "Map key concepts into an interactive knowledge graph (.html)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -59339,12 +61167,337 @@
         }
       }
     },
+    "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto-GPS-Koordinaten als interaktive Apple-Karten-Route (.gpx) abbilden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trazar las coordenadas GPS de las fotos en una ruta interactiva (.gpx)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartographier les coordonnées GPS des photos en itinéraire Plans (.gpx)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappa le coordinate GPS delle foto in un percorso Mappe (.gpx)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真のGPS座標をインタラクティブなマップルート（.gpx）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진의 GPS 좌표를 인터랙티브 Apple 지도 경로(.gpx)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapear as coordenadas GPS das fotos em uma rota interativa (.gpx)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将照片 GPS 坐标绘制为交互式地图路线（.gpx）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將照片 GPS 座標繪製為互動式地圖路線（.gpx）"
+          }
+        }
+      }
+    },
+    "Map this code into an interactive architecture blueprint (.html)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Code in eine interaktive Architektur-Blaupause (.html) abbilden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map this code into an interactive architecture blueprint (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapear este código en un plano interactivo de arquitectura (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartographier ce code en plan d’architecture interactif (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappa questo codice in un blueprint di architettura interattivo (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコードをインタラクティブなアーキテクチャ設計図（.html）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 코드를 인터랙티브 아키텍처 청사진(.html)으로 시각화하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapear este código em um diagrama interativo de arquitetura (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此代码映射为交互式架构蓝图（.html）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此程式碼映射為互動式架構藍圖（.html）"
+          }
+        }
+      }
+    },
+    "Mapped '%@' (%lld symbols, %lld imports)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ analysiert (%lld Symbole, %lld Importe)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapped '%@' (%lld symbols, %lld imports)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» mapeado (%lld símbolos, %lld importaciones)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » cartographié (%lld symboles, %lld imports)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» mappato (%lld simboli, %lld importazioni)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」（%lldシンボル、%lldインポート）を可視化しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’의 아키텍처(%lld개 심볼, %lld개 임포트)를 시각화했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” mapeado (%lld símbolos, %lld importações)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已映射“%@”（%lld 个符号，%lld 个导入）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已映射「%@」（%lld 個符號，%lld 個匯入）。"
+          }
+        }
+      }
+    },
+    "Mapped '%@' across %lld GPS stop(s) (%@ km)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ über %lld GPS-Stopp(s) (%@ km) kartiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapped '%@' across %lld GPS stop(s) (%@ km)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» trazado con %lld parada(s) GPS (%@ km)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » cartographié sur %lld étape(s) GPS (%@ km)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» mappato su %lld tappa/e GPS (%@ km)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を%lldか所のGPS地点（%@ km）でマッピングしました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’의 GPS 지점 %lld곳(%@ km)을 지도로 구성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” mapeado em %lld parada(s) GPS (%@ km)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已将“%@”绘制为 %lld 个 GPS 站点（%@ km）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已將「%@」繪製為 %lld 個 GPS 站點（%@ km）。"
+          }
+        }
+      }
+    },
     "Mapped '%@' with %lld concepts and %lld links." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Mapped '%1$@' with %2$lld concepts and %3$lld links."
+          }
+        }
+      }
+    },
+    "Mapping code symbols & building interactive architecture blueprint…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code-Symbole werden analysiert & Architektur-Plan erstellt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapping code symbols & building interactive architecture blueprint…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapeando símbolos del código y generando plano interactivo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse des symboles du code et création du plan d’architecture…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi dei simboli del codice e creazione del blueprint…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードシンボルを解析してアーキテクチャ設計図を構築中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 심볼을 분석하고 인터랙티브 아키텍처 청사진을 구성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapeando símbolos do código e criando o diagrama interativo…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在解析代码符号并构建交互式架构蓝图…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在解析程式碼符號並建構互動式架構藍圖…"
           }
         }
       }
@@ -61523,6 +63676,9 @@
           }
         }
       }
+    },
+    "mermaid" : {
+
     },
     "message" : {
 
@@ -64371,6 +66527,71 @@
         }
       }
     },
+    "No GPS location coordinates were found in the attached photos or videos." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den angehängten Fotos oder Videos wurden keine GPS-Koordinaten gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No GPS location coordinates were found in the attached photos or videos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron coordenadas GPS en las fotos o videos adjuntos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune coordonnée GPS trouvée dans les photos ou vidéos jointes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna coordinata GPS trovata nelle foto o nei video allegati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添付された写真や動画にGPS位置情報が見つかりませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첨부된 사진이나 동영상에서 GPS 위치 좌표를 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma coordenada GPS foi encontrada nas fotos ou vídeos anexados."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未在附加的照片或视频中找到 GPS 位置坐标。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在附加的照片或影片中找不到 GPS 位置座標。"
+          }
+        }
+      }
+    },
     "No idle queues to clear (%@ is currently converting)." : {
 
     },
@@ -65030,6 +67251,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此來源檔案中找不到可讀取的音訊軌。"
+          }
+        }
+      }
+    },
+    "No readable source code or technical specification was found." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde kein lesbarer Quellcode gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No readable source code or technical specification was found."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró código fuente o especificación técnica legible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun code source ou document technique lisible trouvé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun codice sorgente o specifica tecnica leggibile trovato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取り可能なソースコードや技術仕様が見つかりませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽을 수 있는 소스 코드나 기술 문서를 찾을 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum código-fonte ou especificação técnica legível foi encontrado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到可读的源代码或技术规范。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到可讀取的原始碼或技術規格。"
           }
         }
       }
@@ -66772,6 +69058,9 @@
     "One or more photos or images to remove the background from." : {
 
     },
+    "One or more photos or videos containing GPS metadata." : {
+
+    },
     "One or more photos to anonymize and scrub before sharing." : {
 
     },
@@ -66800,6 +69089,9 @@
 
     },
     "One or more receipt photos or invoice PDF files." : {
+
+    },
+    "One or more source code files (Swift, Python, TypeScript, JS, Go, Rust, SQL, etc.)." : {
 
     },
     "One or more specific files currently loaded in MyConverter to remove from the queue." : {
@@ -66914,6 +69206,71 @@
     "Open ${target} in MyConverter" : {
 
     },
+    "Open 3D model in Quick Look / AR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Modell in Vorschau / AR öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open 3D model in Quick Look / AR"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir modelo 3D en Vista rápida / RA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le modèle 3D dans Aperçu / RA"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri modello 3D in Visualizzazione rapida / AR"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3Dモデルをクイックルック / ARで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 모델을 훑어보기 / AR로 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir modelo 3D no Visualização Rápida / AR"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在快速查看 / AR 中打开 3D 模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在快速查看 / AR 中開啟 3D 模型"
+          }
+        }
+      }
+    },
     "Open Converter Tab" : {
 
     },
@@ -66974,6 +69331,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在瀏覽器中開啟"
+          }
+        }
+      }
+    },
+    "Open in Maps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Karten öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Maps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en Mapas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans Plans"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri in Mappe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マップで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도에서 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir no Mapas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在地图中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在地圖中開啟"
           }
         }
       }
@@ -68454,6 +70876,9 @@
     "parallax" : {
 
     },
+    "Parses source code symbols, imports, and dependencies on-device with Apple Intelligence into an interactive Liquid Glass architecture blueprint webpage (.html)." : {
+
+    },
     "Parsing document layout & tables with Vision…" : {
       "localizations" : {
         "de" : {
@@ -68642,6 +71067,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暫停"
+          }
+        }
+      }
+    },
+    "Pause 3D orbit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Drehung pausieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause 3D orbit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar rotación 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre la rotation 3D en pause"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in pausa rotazione 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D自動回転を一時停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 자동 회전 일시정지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar rotação 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停 3D 旋转"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫停 3D 旋轉"
           }
         }
       }
@@ -69262,6 +71752,9 @@
     "PDF, text document, image, or audio/video file to map into a knowledge graph." : {
 
     },
+    "PDF, text document, photo, or recording to turn into a two-host AI podcast." : {
+
+    },
     "PDF, text file, document photo, or recording to turn into a spoken audio briefing." : {
 
     },
@@ -69705,6 +72198,71 @@
         }
       }
     },
+    "Photo Journey Route (%lld Stops)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto-Reiseroute (%lld Stopps)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Journey Route (%lld Stops)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruta fotográfica (%lld paradas)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parcours photo (%lld étapes)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percorso fotografico (%lld tappe)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォト旅ルート（%lld地点）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포토 여행 경로 (%lld곳)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota fotográfica (%lld paradas)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片旅程路线（%lld 个站点）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片旅程路線（%lld 個站點）"
+          }
+        }
+      }
+    },
     "Photo Library" : {
       "localizations" : {
         "de" : {
@@ -69890,6 +72448,9 @@
           }
         }
       }
+    },
+    "Photo to sculpt into a 3D AR spatial diorama (.usdz)." : {
+
     },
     "Photo, logo, or design screenshot to extract a brand color system from." : {
 
@@ -70446,6 +73007,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已釘選"
+          }
+        }
+      }
+    },
+    "Pinned Photo Location" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto-Standort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned Photo Location"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ubicación de la foto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lieu de la photo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posizione foto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真の撮影地"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 위치 핀"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local da foto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片位置标记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片位置標記"
           }
         }
       }
@@ -71240,6 +73866,71 @@
     },
     "podcast clip" : {
 
+    },
+    "Podcast Dialogue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast-Dialog"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast Dialogue"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diálogo del pódcast"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dialogue du podcast"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dialogo del podcast"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポッドキャスト対談"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팟캐스트 대담"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diálogo do podcast"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播客对话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播客對話"
+          }
+        }
+      }
     },
     "podcast show notes" : {
 
@@ -72421,6 +75112,71 @@
         }
       }
     },
+    "Produced two-host AI podcast '%@' (%lld dialogue turns)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Dialog-Podcast „%@“ erstellt (%lld Gesprächsbeiträge)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produced two-host AI podcast '%@' (%lld dialogue turns)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pódcast de IA «%@» producido (%lld intervenciones)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast IA à deux voix « %@ » créé (%lld échanges)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast AI a due voci «%@» prodotto (%lld battute)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2人対談AIポッドキャスト「%@」（%lldターン）を生成しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2인 AI 팟캐스트 ‘%@’(%lld개 대화 턴)를 완성했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast de IA “%@” produzido (%lld falas)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已制作双人 AI 播客“%@”（共 %lld 轮对话）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已製作雙人 AI 播客「%@」（共 %lld 輪對話）。"
+          }
+        }
+      }
+    },
     "Product Photos" : {
 
     },
@@ -73254,6 +76010,136 @@
         }
       }
     },
+    "Quick Look 3D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Vorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick Look 3D"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista rápida 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizzazione 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3Dクイックルック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 훑어보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualização 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 快速查看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 快速查看"
+          }
+        }
+      }
+    },
+    "Quick Look 3D / AR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D / AR-Vorschau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick Look 3D / AR"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista rápida 3D / RA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu 3D / RA"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anteprima 3D / AR"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D / ARクイックルック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D / AR 훑어보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualização 3D / AR"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D / AR 快速查看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D / AR 快速查看"
+          }
+        }
+      }
+    },
     "Quick Look preview" : {
       "localizations" : {
         "de" : {
@@ -74012,6 +76898,71 @@
     },
     "Receipts or Invoices" : {
 
+    },
+    "Recenter route" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route zentrieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recenter route"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centrar ruta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recentrer l’itinéraire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricentra percorso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルートを中央に表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "경로 중심으로 맞춤"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centralizar rota"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新居中路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新置中路線"
+          }
+        }
+      }
     },
     "recipe" : {
 
@@ -79379,6 +82330,71 @@
     "Reset ${mediaKind} settings in MyConverter" : {
 
     },
+    "Reset 3D camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-Kamera zurücksetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset 3D camera"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer cámara 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser la caméra 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristina fotocamera 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3Dカメラをリセット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 카메라 초기화"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redefinir câmera 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置 3D 视角"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重設 3D 視角"
+          }
+        }
+      }
+    },
     "Reset Conversion Settings" : {
 
     },
@@ -82058,6 +85074,71 @@
         }
       }
     },
+    "Save 3D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save 3D"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar 3D"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer 3D"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva 3D"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3Dを保存"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 저장"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar 3D"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储 3D"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存 3D"
+          }
+        }
+      }
+    },
     "Save AIFF" : {
       "localizations" : {
         "de" : {
@@ -82527,6 +85608,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 GIF"
+          }
+        }
+      }
+    },
+    "Save GPX" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save GPX"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar GPX"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer GPX"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva GPX"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPXを保存"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX 저장"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar GPX"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储 GPX"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存 GPX"
           }
         }
       }
@@ -83230,6 +86376,71 @@
         }
       }
     },
+    "Save Route" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Route"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar ruta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva percorso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルートを保存"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "경로 저장"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar rota"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存路線"
+          }
+        }
+      }
+    },
     "Save selected image" : {
       "localizations" : {
         "de" : {
@@ -83586,6 +86797,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存至照片"
+          }
+        }
+      }
+    },
+    "Save USDZ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USDZ sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save USDZ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar USDZ"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer USDZ"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva USDZ"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USDZを保存"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USDZ 저장"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar USDZ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储 USDZ"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存 USDZ"
           }
         }
       }
@@ -84749,6 +88025,71 @@
     "screenshots" : {
 
     },
+    "Scripting & recording two-host AI podcast dialogue (.m4a)…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Podcast-Dialog mit zwei Stimmen (.m4a) wird aufgenommen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scripting & recording two-host AI podcast dialogue (.m4a)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribiendo y grabando diálogo del pódcast de IA (.m4a)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écriture et enregistrement du podcast IA à deux voix (.m4a)…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrittura e registrazione del podcast AI a due voci (.m4a)…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2人のAIホストによる対談ポッドキャスト（.m4a）を収録中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2인 AI 팟캐스트 대본 작성 및 음성 녹음 중(.m4a)…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escrevendo e gravando o diálogo do podcast de IA (.m4a)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在撰写并录制双人 AI 播客对话（.m4a）…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在撰寫並錄製雙人 AI 播客對話（.m4a）…"
+          }
+        }
+      }
+    },
     "Scrub GPS & EXIF metadata from all %lld photos" : {
       "localizations" : {
         "de" : {
@@ -85309,6 +88650,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在清除隱藏的 PDF 中繼資料…"
+          }
+        }
+      }
+    },
+    "Sculpting 3D AR spatial diorama (.usdz) with Vision & SceneKit…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D-AR-Raumdiorama (.usdz) wird mit Vision & SceneKit erstellt…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sculpting 3D AR spatial diorama (.usdz) with Vision & SceneKit…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando diorama espacial 3D RA (.usdz) con Vision y SceneKit…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Création du diorama spatial 3D RA (.usdz) avec Vision et SceneKit…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creazione diorama spaziale 3D AR (.usdz) con Vision e SceneKit…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VisionとSceneKitで3D AR空間ジオラマ（.usdz）を生成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision과 SceneKit으로 3D AR 공간 디오라마(.usdz) 제작 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criando diorama espacial 3D AR (.usdz) com Vision e SceneKit…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 与 SceneKit 构建 3D AR 空间模型（.usdz）…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 與 SceneKit 建構 3D AR 空間模型（.usdz）…"
           }
         }
       }
@@ -86539,6 +89945,9 @@
 
     },
     "Separates the foreground subject on-device with Apple Vision and builds an interactive 3D spatial depth parallax Liquid Glass card (.html)." : {
+
+    },
+    "Separates the foreground subject on-device with Apple Vision and sculpts a physically-based 3D AR spatial diorama (.usdz) ready for Quick Look AR on iPhone, iPad, and Mac." : {
 
     },
     "Separating foreground subject & crafting 3D spatial parallax card…" : {
@@ -90474,6 +93883,9 @@
         }
       }
     },
+    "Source Code File(s)" : {
+
+    },
     "Source Files" : {
 
     },
@@ -90608,6 +94020,9 @@
           }
         }
       }
+    },
+    "spatial diorama" : {
+
     },
     "spectrum" : {
 
@@ -94579,6 +97994,71 @@
         }
       }
     },
+    "Summarize the key architecture and logic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wichtige Architektur und Logik zusammenfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summarize the key architecture and logic"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumir la arquitectura y lógica principales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumer l’architecture et la logique clés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riassumi architettura e logica principali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要なアーキテクチャとロジックを要約する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핵심 아키텍처와 로직 요약하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumir a arquitetura e lógica principais"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总结核心架构与逻辑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要核心架構與邏輯"
+          }
+        }
+      }
+    },
     "Summarize the key points of this PDF" : {
       "localizations" : {
         "de" : {
@@ -95131,6 +98611,71 @@
         }
       }
     },
+    "Switch map style" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartenstil wechseln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch map style"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar estilo de mapa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer le style de carte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia stile mappa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マップスタイルを切り替え"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지도 스타일 전환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar estilo do mapa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换地图样式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換地圖樣式"
+          }
+        }
+      }
+    },
     "Switch output layout" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -95186,6 +98731,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切換結果版面"
+          }
+        }
+      }
+    },
+    "Switch studio lighting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studiobeleuchtung wechseln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch studio lighting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar iluminación de estudio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer l’éclairage studio"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia illuminazione studio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタジオ照明を切り替え"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스튜디오 조명 전환"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternar iluminação de estúdio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换影棚灯光"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換攝影棚燈光"
           }
         }
       }
@@ -100891,6 +104501,9 @@
     "travel journal" : {
 
     },
+    "travel map" : {
+
+    },
     "Travel Photo Journal" : {
       "localizations" : {
         "de" : {
@@ -102135,6 +105748,71 @@
     "True to export the meeting notes as a clean paginated PDF report (false saves Markdown)." : {
 
     },
+    "turn into a two-host AI podcast (.m4a)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in einen KI-Dialog-Podcast (.m4a) verwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "turn into a two-host AI podcast (.m4a)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "convertir en pódcast de IA con dos voces (.m4a)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transformer en podcast IA à deux voix (.m4a)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trasformare in podcast AI a due voci (.m4a)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2人対談AIポッドキャスト（.m4a）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2인 AI 팟캐스트(.m4a)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transformar em podcast de IA com dois apresentadores (.m4a)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "制作成双人 AI 播客（.m4a）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "製作成雙人 AI 播客（.m4a）"
+          }
+        }
+      }
+    },
     "Turn the standout quote into an animated audiogram video" : {
       "localizations" : {
         "de" : {
@@ -102886,6 +106564,71 @@
         }
       }
     },
+    "Turn this document into a two-host AI podcast discussion (.m4a)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Dokument in einen KI-Podcast mit zwei Moderatoren (.m4a) verwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this document into a two-host AI podcast discussion (.m4a)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir este documento en un pódcast de IA con dos presentadores (.m4a)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer ce document en podcast IA à deux animateurs (.m4a)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma questo documento in un podcast AI a due voci (.m4a)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この書類を2人のAIホストによる対談ポッドキャスト（.m4a）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 문서를 두 명이 대화하는 AI 팟캐스트(.m4a)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar este documento em um podcast de IA com dois apresentadores (.m4a)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此文档制作成双人对话式 AI 播客（.m4a）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此文件製作成雙人對話式 AI 播客（.m4a）"
+          }
+        }
+      }
+    },
     "Turn this into a %lld-slide 16:9 presentation deck" : {
       "localizations" : {
         "de" : {
@@ -103502,6 +107245,71 @@
         }
       }
     },
+    "Turn this photo into an interactive 3D AR model (.usdz)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Foto in ein interaktives 3D-AR-Modell (.usdz) verwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this photo into an interactive 3D AR model (.usdz)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir esta foto en un modelo 3D de RA interactivo (.usdz)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer cette photo en modèle 3D RA interactif (.usdz)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma questa foto in un modello 3D AR interattivo (.usdz)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真をインタラクティブな3D ARモデル（.usdz）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사진을 인터랙티브 3D AR 모델(.usdz)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar esta foto em um modelo 3D AR interativo (.usdz)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将这张照片制作成交互式 3D AR 模型（.usdz）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將這張照片製作成互動式 3D AR 模型（.usdz）"
+          }
+        }
+      }
+    },
     "Turn this photo into an interactive 3D spatial depth card (.html)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -103567,7 +107375,75 @@
         }
       }
     },
+    "Turn this recording into a two-host AI podcast discussion (.m4a)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Aufnahme in einen KI-Podcast mit zwei Moderatoren (.m4a) verwandeln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this recording into a two-host AI podcast discussion (.m4a)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir esta grabación en un pódcast de IA con dos presentadores (.m4a)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformer cet enregistrement en podcast IA à deux animateurs (.m4a)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma questa registrazione in un podcast AI a due voci (.m4a)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この録音を2人のAIホストによる対談ポッドキャスト（.m4a）にする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 녹음을 두 명이 대화하는 AI 팟캐스트(.m4a)로 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformar esta gravação em um podcast de IA com dois apresentadores (.m4a)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将此录音制作成双人对话式 AI 播客（.m4a）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將此錄音製作成雙人對話式 AI 播客（.m4a）"
+          }
+        }
+      }
+    },
     "Turns a PDF, lecture recording, whiteboard photo, or note into a structured AI study guide with key concepts and review Q&A flashcards." : {
+
+    },
+    "Turns any PDF, document, image, or recording into a natural two-host conversational AI podcast (.m4a) with contrasting neural voices and a timestamped transcript." : {
 
     },
     "Turns any PDF, document, image, or transcript into a natural spoken-word AI executive audio briefing (.m4a) synthesized on-device." : {
@@ -103580,6 +107456,74 @@
 
     },
     "Two or more video clips to join sequentially in order." : {
+
+    },
+    "Two-Host AI Podcast" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Dialog-Podcast"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two-Host AI Podcast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pódcast de IA a dos voces"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast IA à deux voix"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast AI a due voci"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2人対談AIポッドキャスト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2인 AI 팟캐스트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast de IA com 2 vozes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双人 AI 播客"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雙人 AI 播客"
+          }
+        }
+      }
+    },
+    "two-host podcast" : {
 
     },
     "typography" : {
@@ -104882,6 +108826,9 @@
         }
       }
     },
+    "usdz" : {
+
+    },
     "Use as Input" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -106139,6 +110086,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢視內建開放原始碼致謝與授權全文。"
+          }
+        }
+      }
+    },
+    "View in AR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In AR ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View in AR"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver en RA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir en RA"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visualizza in AR"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ARで見る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AR로 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver em AR"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 AR 中查看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 AR 中檢視"
           }
         }
       }
@@ -108489,6 +112501,9 @@
     "검색 가능한 pdf" : {
 
     },
+    "경로 지도" : {
+
+    },
     "경비 CSV" : {
 
     },
@@ -108496,6 +112511,9 @@
 
     },
     "고화질" : {
+
+    },
+    "공간 모델" : {
 
     },
     "공간 사진" : {
@@ -108537,10 +112555,16 @@
     "누끼" : {
 
     },
+    "대화형 팟캐스트" : {
+
+    },
     "데이터 대시보드" : {
 
     },
     "데이터 추출" : {
+
+    },
+    "두 명 팟캐스트" : {
 
     },
     "라우드니스" : {
@@ -108957,6 +112981,12 @@
     "컬러 팝" : {
 
     },
+    "코드 구조도" : {
+
+    },
+    "코드 아키텍처" : {
+
+    },
     "키워드" : {
 
     },
@@ -109036,6 +113066,21 @@
 
     },
     "후속" : {
+
+    },
+    "アーキテクチャ図" : {
+
+    },
+    "ルートマップ" : {
+
+    },
+    "代码架构" : {
+
+    },
+    "双人播客" : {
+
+    },
+    "対談ポッドキャスト" : {
 
     }
   },

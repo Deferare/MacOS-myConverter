@@ -1399,10 +1399,13 @@ struct StudioWorkspaceView: View {
             return nil
         }()
 
+        let cardCornerRadius: CGFloat = isCompact ? 22 : 26
+        let headerSymbolName: String = primaryCategory?.symbolName ?? result.systemImage
+
         return LiquidGlassSurfaceCard(
             tint: cardAccent,
             secondaryTint: cardSecondaryAccent,
-            cornerRadius: isCompact ? 22 : 26,
+            cornerRadius: cardCornerRadius,
             contentPadding: isCompact ? 16 : 20
         ) {
             VStack(alignment: .leading, spacing: 14) {
@@ -1415,10 +1418,25 @@ struct StudioWorkspaceView: View {
                         }
                     } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.green)
-                                .symbolEffect(.bounce, value: result.id)
+                            ZStack {
+                                Circle()
+                                    .fill(cardAccent.opacity(colorScheme == .dark ? 0.24 : 0.14))
+                                    .frame(width: 22, height: 22)
+                                Image(systemName: headerSymbolName)
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .foregroundStyle(cardAccent)
+                                    .symbolEffect(.bounce, value: result.id)
+                            }
+                            .overlay(alignment: .bottomTrailing) {
+                                Circle()
+                                    .fill(.green)
+                                    .frame(width: 6.5, height: 6.5)
+                                    .overlay {
+                                        Circle()
+                                            .strokeBorder(colorScheme == .dark ? Color.black.opacity(0.6) : Color.white, lineWidth: 1)
+                                    }
+                                    .offset(x: 1, y: 1)
+                            }
 
                             Text(result.actionLabel)
                                 .font(.subheadline.weight(.semibold))
@@ -1790,6 +1808,7 @@ struct StudioWorkspaceView: View {
                         StudioSingleOutputHeroCard(
                             file: singleFile,
                             originalInputImageURL: singleOriginalImageURL,
+                            companionTextOutput: result.textOutput,
                             isCompact: isCompact,
                             inputTotalBytes: sizeSavingsPercent != nil ? result.inputTotalBytes : nil,
                             sizeSavingsPercent: sizeSavingsPercent,
@@ -2196,6 +2215,13 @@ struct StudioWorkspaceView: View {
                     }
                 }
             }
+        }
+        .overlay {
+            StudioChameleonAuraOverlay(
+                primaryTint: cardAccent,
+                secondaryTint: cardSecondaryAccent,
+                cornerRadius: cardCornerRadius
+            )
         }
     }
 
@@ -2846,6 +2872,8 @@ private enum StudioOutputFileCategory: Equatable {
     case video
     case audio(isRingtone: Bool)
     case pdf
+    case model3D
+    case mapRoute
     case calendar
     case contact
     case webpage
@@ -2868,13 +2896,18 @@ private enum StudioOutputFileCategory: Equatable {
             return .audio(isRingtone: false)
         case "pdf":
             return .pdf
+        case "usdz", "usd", "usda", "usdc", "obj", "scn", "dae", "stl":
+            return .model3D
+        case "gpx", "geojson", "kml":
+            return .mapRoute
         case "ics":
             return .calendar
         case "vcf":
             return .contact
         case "html", "htm":
             return .webpage
-        case "txt", "md", "markdown", "srt", "vtt", "csv", "json", "xml", "rtf":
+        case "txt", "md", "markdown", "srt", "vtt", "csv", "tsv", "json", "xml", "rtf",
+             "swift", "py", "js", "jsx", "tsx", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "css", "sql", "sh", "yaml", "yml", "toml":
             return .textData
         case "zip":
             return .archive
@@ -2889,6 +2922,8 @@ private enum StudioOutputFileCategory: Equatable {
         case .video: return Color(red: 0.92, green: 0.40, blue: 0.22)
         case .audio: return Color(red: 0.90, green: 0.27, blue: 0.52)
         case .pdf: return Color(red: 0.88, green: 0.26, blue: 0.26)
+        case .model3D: return Color(red: 0.38, green: 0.44, blue: 0.96)
+        case .mapRoute: return Color(red: 0.12, green: 0.72, blue: 0.56)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -2904,6 +2939,8 @@ private enum StudioOutputFileCategory: Equatable {
         case .video: return StudioWorkspaceView.studioSecondaryTint
         case .audio: return .purple
         case .pdf: return .orange
+        case .model3D: return .cyan
+        case .mapRoute: return .teal
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -2919,6 +2956,8 @@ private enum StudioOutputFileCategory: Equatable {
         case .video: return "film.fill"
         case .audio(let isRingtone): return isRingtone ? "bell.badge.waveform.fill" : "waveform"
         case .pdf: return "doc.richtext.fill"
+        case .model3D: return "arkit"
+        case .mapRoute: return "map.fill"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -2967,6 +3006,10 @@ private enum StudioOutputFileCategory: Equatable {
             }
         case .pdf:
             return String(localized: "Save PDF")
+        case .model3D:
+            return ext == "usdz" ? String(localized: "Save USDZ") : String(localized: "Save 3D")
+        case .mapRoute:
+            return ext == "gpx" ? String(localized: "Save GPX") : String(localized: "Save Route")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -2987,6 +3030,7 @@ private enum StudioOutputFileCategory: Equatable {
         case .calendar: return String(localized: "Add to Calendar")
         case .contact: return String(localized: "Add to Contacts")
         case .webpage: return String(localized: "Open in Browser")
+        case .mapRoute: return String(localized: "Open in Maps")
         default: return nil
         }
     }
@@ -2996,6 +3040,7 @@ private enum StudioOutputFileCategory: Equatable {
         case .calendar: return "calendar.badge.plus"
         case .contact: return "person.crop.circle.badge.plus"
         case .webpage: return "safari"
+        case .mapRoute: return "map.fill"
         default: return nil
         }
     }
@@ -3270,8 +3315,18 @@ private struct StudioAudioWaveformScrubber: View {
                     ForEach(Array(bars.enumerated()), id: \.offset) { idx, amplitude in
                         let isPlayed = idx <= activeCutoff && displayProgress > 0
                         let isHead = idx == activeCutoff && displayProgress > 0
-                        let isNearHead = abs(idx - activeCutoff) == 1 && (isPlaying || isScrubbing) && displayProgress > 0
-                        let heightBoost: CGFloat = isHead ? (isScrubbing ? 1.18 : (isPlaying ? 1.10 : 1.04)) : (isNearHead ? 1.05 : 1.0)
+                        let dist = Double(idx - activeCutoff)
+                        let liquidWaveBoost: CGFloat = {
+                            guard displayProgress > 0 else { return 1.0 }
+                            if isScrubbing {
+                                // Elastic Gaussian liquid surface-tension swell under scrubbing touch/cursor
+                                return CGFloat(1.0 + 0.28 * exp(-(dist * dist) / 3.4))
+                            }
+                            if isPlaying {
+                                return CGFloat(1.0 + 0.13 * exp(-(dist * dist) / 2.2))
+                            }
+                            return isHead ? 1.05 : 1.0
+                        }()
                         Capsule(style: .continuous)
                             .fill(
                                 isHead
@@ -3281,17 +3336,27 @@ private struct StudioAudioWaveformScrubber: View {
                                         : Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.14))
                             )
                             .frame(
-                                width: isHead && isScrubbing ? barWidth + 1.2 : barWidth,
-                                height: max(4, min(height, height * amplitude * heightBoost))
+                                width: isHead && isScrubbing ? barWidth + 1.4 : barWidth,
+                                height: max(4, min(height, height * amplitude * liquidWaveBoost))
                             )
                             .shadow(
-                                color: isHead ? accentColor.opacity(isPlaying || isScrubbing ? 0.55 : 0.35) : .clear,
-                                radius: isHead ? (isScrubbing ? 6 : 4) : 0
+                                color: isHead ? accentColor.opacity(isPlaying || isScrubbing ? 0.58 : 0.35) : .clear,
+                                radius: isHead ? (isScrubbing ? 7 : 4) : 0
                             )
-                            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: isHead)
+                            .animation(reduceMotion ? nil : .spring(response: 0.20, dampingFraction: 0.70), value: activeCutoff)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+
+                if displayProgress > 0.005 {
+                    let beamX = min(max(width * displayProgress, 2), width - 2)
+                    Capsule(style: .continuous)
+                        .fill(Color.white.opacity(colorScheme == .dark ? 0.85 : 0.92))
+                        .frame(width: isScrubbing ? 2.5 : 1.5, height: isScrubbing ? height + 4 : height * 0.86)
+                        .shadow(color: accentColor.opacity(0.65), radius: isScrubbing ? 6 : 3)
+                        .position(x: beamX, y: height * 0.5)
+                        .allowsHitTesting(false)
+                }
 
                 if isScrubbing && duration > 0 {
                     let previewSeconds = scrubFraction * duration
@@ -3652,8 +3717,10 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
                 subtitleCues: cues
             )
 
-        case "txt", "md", "markdown", "xml", "rtf":
+        case "txt", "md", "markdown", "xml", "rtf",
+             "swift", "py", "js", "jsx", "ts", "tsx", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "css", "sql", "sh", "yaml", "yml", "toml":
             let lines = text.components(separatedBy: .newlines)
+            let isSourceCode = !["txt", "md", "markdown", "rtf"].contains(ext)
             let words = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
             let readMins = max(1, Int(ceil(Double(words) / 200.0)))
             let previewLines = lines.prefix(6).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -3662,7 +3729,7 @@ private nonisolated struct StudioStructuredFilePreview: Sendable {
                 fullTextPreview: trimmedFullText.isEmpty ? nil : trimmedFullText,
                 lineCount: lines.count,
                 wordCount: words,
-                badgeDetail: words > 0 ? "\(words) words · \(readMins) min" : nil
+                badgeDetail: isSourceCode ? "\(lines.count) lines" : (words > 0 ? "\(words) words · \(readMins) min" : nil)
             )
 
         default:
@@ -3799,6 +3866,7 @@ private struct StudioBeforeAfterImageStage: View {
 private struct StudioSingleOutputHeroCard: View {
     let file: StudioOutputFile
     let originalInputImageURL: URL?
+    var companionTextOutput: String? = nil
     let isCompact: Bool
     let inputTotalBytes: Int64?
     let sizeSavingsPercent: Int?
@@ -4393,6 +4461,26 @@ private struct StudioSingleOutputHeroCard: View {
             audioHeroStage(isRingtone: isRingtone)
         case .pdf:
             pdfHeroStage
+        case .model3D:
+            StudioInteractive3DModelStage(
+                url: file.url,
+                fileExtension: file.fileExtension,
+                isCompact: isCompact,
+                onPreviewAR: onPreview,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .mapRoute:
+            StudioInteractiveMapRouteStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onOpenExternal: onOpenWithSystemApp,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
         case .calendar:
             calendarHeroStage
         case .contact:
@@ -4779,6 +4867,17 @@ private struct StudioSingleOutputHeroCard: View {
                 )
         }
         #if os(macOS)
+        .rotation3DEffect(
+            .degrees(reduceMotion || isComparingBeforeAfter || isImageZoomed ? 0 : (((imageHoverUnit?.x ?? 0.5) - 0.5) * 3.8)),
+            axis: (x: 0, y: 1, z: 0),
+            perspective: 0.75
+        )
+        .rotation3DEffect(
+            .degrees(reduceMotion || isComparingBeforeAfter || isImageZoomed ? 0 : ((0.5 - (imageHoverUnit?.y ?? 0.5)) * 3.0)),
+            axis: (x: 1, y: 0, z: 0),
+            perspective: 0.75
+        )
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.80), value: imageHoverUnit)
         .onContinuousHover(coordinateSpace: .local) { phase in
             switch phase {
             case .active(let pt):
@@ -5114,6 +5213,20 @@ private struct StudioSingleOutputHeroCard: View {
                 audioController.seek(toFraction: fraction)
             }
             .frame(height: 40)
+
+            // Interactive Podcast Speaker / Chapter Jump Strip (automatically adapts when timed transcript is present)
+            if let companionTextOutput, !companionTextOutput.isEmpty {
+                StudioInteractiveAudioChapterStrip(
+                    companionText: companionTextOutput,
+                    currentTime: audioController.currentTime,
+                    accentColor: category.accentColor
+                ) { targetSec in
+                    audioController.seek(to: targetSec)
+                    if !audioController.isPlaying {
+                        audioController.togglePlayPause()
+                    }
+                }
+            }
 
             // Bottom: uncramped Liquid Glass playback control strip
             HStack(spacing: 8) {
@@ -6181,6 +6294,14 @@ private struct StudioSingleOutputHeroCard: View {
                     }
                 }
                 .frame(maxHeight: isTextFileExpanded ? 260 : 148)
+            } else if ["swift", "py", "js", "jsx", "ts", "tsx", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "css", "sql", "sh", "yaml", "yml", "toml"].contains(extLower),
+                      let fullText = structuredPreview.fullTextPreview {
+                StudioLiquidCodePreviewView(
+                    code: fullText,
+                    fileExtension: file.fileExtension,
+                    accentColor: activeAccentColor,
+                    maxHeight: isTextFileExpanded ? 260 : 164
+                )
             } else if isTextFileExpanded, let fullText = structuredPreview.fullTextPreview {
                 ScrollView {
                     Text(fullText)
@@ -6695,6 +6816,24 @@ private struct StudioSingleOutputHeroCard: View {
                             .buttonStyle(TactileGlassButtonStyle())
                             .help("Make scanned PDF searchable with Vision OCR")
                         }
+
+                    case .model3D:
+                        Button(action: onPreview) {
+                            Group {
+                                #if os(iOS)
+                                Label("View in AR", systemImage: "arkit")
+                                #else
+                                Label("Quick Look 3D", systemImage: "cube.transparent")
+                                #endif
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help("Open 3D model in Quick Look / AR")
 
                     case .archive:
                         Button {

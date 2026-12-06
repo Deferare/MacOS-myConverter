@@ -14890,6 +14890,16 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var hasDesignOrBrandImage: Bool = false
     var hasMultiSpeakerOrInterviewAudio: Bool = false
     var hasForeignLanguageDocument: Bool = false
+    var videoHasTalkingFace: Bool = false
+    var videoHasOnScreenText: Bool = false
+    var detectedVideoSceneLabel: String? = nil
+    var videoHasGPSLocation: Bool = false
+    var isLikelyMusicOrInstrumental: Bool = false
+    var hasDatesOrScheduleInDocument: Bool = false
+    var hasContactDetailsInDocument: Bool = false
+    var isSourceCodeDocument: Bool = false
+    var has3DModelFile: Bool = false
+    var hasGeoRouteFile: Bool = false
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
@@ -14908,8 +14918,13 @@ nonisolated enum StudioAttachmentSignalProber {
 
         async let richSummary = StudioFileContextProber.buildRichContext(for: intentFiles)
         var visionProbedImageCount = 0
+        var visualProbedVideoCount = 0
+        var spectralProbedAudioCount = 0
         var probedAnyVideo = false
         var anyVideoHasAudio = false
+        let codeExtensions: Set<String> = ["swift", "py", "ts", "tsx", "js", "jsx", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "sh", "sql", "css", "yaml", "yml", "toml"]
+        let model3DExtensions: Set<String> = ["usdz", "usd", "usda", "usdc", "obj", "scn", "dae", "stl"]
+        let geoRouteExtensions: Set<String> = ["gpx", "geojson", "kml"]
         var documentSampleForTagging: String? = nil
         var exifCaptureDates: [Date] = []
         var gpsImageCount = 0
@@ -14929,6 +14944,9 @@ nonisolated enum StudioAttachmentSignalProber {
             if Task.isCancelled { break }
             let ext = url.pathExtension.lowercased()
             if !ext.isEmpty { seenAllExts.insert(ext) }
+            if codeExtensions.contains(ext) { signals.isSourceCodeDocument = true }
+            if model3DExtensions.contains(ext) { signals.has3DModelFile = true }
+            if geoRouteExtensions.contains(ext) { signals.hasGeoRouteFile = true }
             if ext == "pdf" || StudioWorkspaceModel.isTextDocumentURL(url) {
                 documentBaseStems.append(url.deletingPathExtension().lastPathComponent.lowercased())
             }
@@ -14970,6 +14988,12 @@ nonisolated enum StudioAttachmentSignalProber {
                             }
                             if !signals.hasSensitivePIIInDocument && containsSensitivePII(in: firstText) {
                                 signals.hasSensitivePIIInDocument = true
+                            }
+                            if !signals.hasDatesOrScheduleInDocument && containsDateOrSchedule(in: firstText) {
+                                signals.hasDatesOrScheduleInDocument = true
+                            }
+                            if !signals.hasContactDetailsInDocument && containsContactDetails(in: firstText) {
+                                signals.hasContactDetailsInDocument = true
                             }
                         }
                     }
@@ -15157,6 +15181,19 @@ nonisolated enum StudioAttachmentSignalProber {
                         signals.hasPortraitVideo = true
                     }
                 }
+                if visualProbedVideoCount < 1 && !Task.isCancelled {
+                    visualProbedVideoCount += 1
+                    let vVisual = await StudioNextGenAppleEngines.probeVideoVisualAndGPSSignals(url: url)
+                    if vVisual.hasTalkingFace { signals.videoHasTalkingFace = true }
+                    if vVisual.hasOnScreenText { signals.videoHasOnScreenText = true }
+                    if let vScene = vVisual.sceneLabel, signals.detectedVideoSceneLabel == nil {
+                        signals.detectedVideoSceneLabel = vScene
+                    }
+                    if vVisual.hasGPSLocation {
+                        signals.videoHasGPSLocation = true
+                        signals.hasActualGPS = true
+                    }
+                }
             } else if StudioWorkspaceModel.isPureAudioURL(url) {
                 let audioDur: Double = await SecurityScopedResourceAccess.withAccess(to: url) {
                     let asset = AVURLAsset(url: url)
@@ -15171,6 +15208,12 @@ nonisolated enum StudioAttachmentSignalProber {
                 if acoustics.hasLongLeadingSilence { signals.hasLongLeadingSilence = true }
                 if acoustics.isMono { signals.isMonoVoiceAudio = true }
                 if acoustics.isLossless { signals.isLosslessAudio = true }
+                if spectralProbedAudioCount < 1 && !Task.isCancelled {
+                    spectralProbedAudioCount += 1
+                    let spectral = await StudioNextGenAppleEngines.probeAudioSpectralProfile(url: url)
+                    if spectral.isLikelyMusicOrInstrumental { signals.isLikelyMusicOrInstrumental = true }
+                    if spectral.hasMultiSpeakerDynamics { signals.hasMultiSpeakerOrInterviewAudio = true }
+                }
             } else if ext == "zip" {
                 SecurityScopedResourceAccess.withAccess(to: url) {
                     if let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
@@ -15194,6 +15237,12 @@ nonisolated enum StudioAttachmentSignalProber {
                         }
                         if !signals.hasSensitivePIIInDocument && containsSensitivePII(in: text) {
                             signals.hasSensitivePIIInDocument = true
+                        }
+                        if !signals.hasDatesOrScheduleInDocument && ext != "csv" && ext != "tsv" && ext != "srt" && ext != "vtt" && containsDateOrSchedule(in: text) {
+                            signals.hasDatesOrScheduleInDocument = true
+                        }
+                        if !signals.hasContactDetailsInDocument && containsContactDetails(in: text) {
+                            signals.hasContactDetailsInDocument = true
                         }
                         if ext == "csv" || ext == "tsv" {
                             let sep: Character = ext == "tsv" ? "\t" : ","
@@ -15323,6 +15372,16 @@ nonisolated enum StudioAttachmentSignalProber {
         if signals.hasTabularDataset { detectedHints.append("structured tabular dataset ideal for interactive HTML data dashboard or charts") }
         if signals.isLongFormDocument { detectedHints.append("long-form document ideal for executive briefing webpage or slide deck") }
         if signals.hasReceiptOrExpenseBatch { detectedHints.append("receipt/invoice financial document ideal for expense ledger CSV extraction") }
+        if signals.videoHasTalkingFace { detectedHints.append("talking-head face detected in video (ideal for 9:16 reframe, jump-cut, and burned captions)") }
+        if signals.videoHasOnScreenText { detectedHints.append("on-screen slides/UI text detected in video (ideal for storyboard, chapters, and summary)") }
+        if let vScene = signals.detectedVideoSceneLabel { detectedHints.append("video visual scene: \(vScene)") }
+        if signals.videoHasGPSLocation { detectedHints.append("GPS location embedded in video metadata (ideal for GPX route export)") }
+        if signals.isLikelyMusicOrInstrumental { detectedHints.append("music/instrumental audio track (avoid speech transcription; prioritize ringtone, mastering, waveform, SoundAnalysis)") }
+        if signals.hasDatesOrScheduleInDocument { detectedHints.append("real calendar dates/times detected in document (ideal for Apple Calendar .ics extraction)") }
+        if signals.hasContactDetailsInDocument { detectedHints.append("contact email & phone details detected (ideal for Apple Contacts .vcf vCard or PII redaction)") }
+        if signals.isSourceCodeDocument { detectedHints.append("source code module attached (ideal for interactive Code Architecture Blueprint .html)") }
+        if signals.has3DModelFile { detectedHints.append("3D model file attached") }
+        if signals.hasGeoRouteFile { detectedHints.append("GPS/GeoJSON route file attached") }
         if !signals.attachedExtensions.isEmpty { detectedHints.append("current formats: \(signals.attachedExtensions.joined(separator: ", "))") }
         if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }
         if !detectedHints.isEmpty {
@@ -15368,6 +15427,30 @@ nonisolated enum StudioAttachmentSignalProber {
         for match in detector.matches(in: sample, options: [], range: range) {
             if match.resultType == .phoneNumber { return true }
             if match.resultType == .link, match.url?.scheme?.lowercased() == "mailto" { return true }
+        }
+        return false
+    }
+
+    private static func containsDateOrSchedule(in text: String) -> Bool {
+        let sample = String(text.prefix(3_000))
+        guard sample.count >= 12 else { return false }
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return false }
+        let range = NSRange(sample.startIndex..<sample.endIndex, in: sample)
+        return detector.firstMatch(in: sample, options: [], range: range) != nil
+    }
+
+    private static func containsContactDetails(in text: String) -> Bool {
+        let sample = String(text.prefix(3_000))
+        guard sample.count >= 12 else { return false }
+        let types: NSTextCheckingResult.CheckingType = [.phoneNumber, .link]
+        guard let detector = try? NSDataDetector(types: types.rawValue) else { return false }
+        let range = NSRange(sample.startIndex..<sample.endIndex, in: sample)
+        var hasPhone = false
+        var hasEmail = false
+        for match in detector.matches(in: sample, options: [], range: range) {
+            if match.resultType == .phoneNumber { hasPhone = true }
+            if match.resultType == .link, match.url?.scheme?.lowercased() == "mailto" { hasEmail = true }
+            if hasPhone && hasEmail { return true }
         }
         return false
     }

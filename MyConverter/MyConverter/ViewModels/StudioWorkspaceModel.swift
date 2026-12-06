@@ -289,7 +289,11 @@ final class StudioWorkspaceModel {
     /// Classifies a prompt into a fine-grained semantic intent bucket for per-media personalization.
     private nonisolated static func inferredIntentKey(from prompt: String) -> String {
         let lower = prompt.lowercased()
-        if lower.contains("travel") && (lower.contains("journal") || lower.contains("map")) || lower.contains("여행 저널") || lower.contains("여행 지도") { return "travelJournal" }
+        if lower.contains("usdz") || lower.contains("ar model") || lower.contains("ar 모델") || lower.contains("3d 모델") || lower.contains("3dモデル") || lower.contains("3d模型") || lower.contains("modèle 3d") || lower.contains("modelo 3d") || lower.contains("3d-modell") { return "spatial3DUSDZ" }
+        if lower.contains("two-host") || lower.contains("2-host") || lower.contains("podcast discussion") || lower.contains("두 명") || lower.contains("대화형 팟캐스트") || lower.contains("対談ポッドキャスト") || lower.contains("双人播客") || lower.contains("雙人播客") || lower.contains("zwei moderatoren") || lower.contains("dos presentadores") || lower.contains("deux animateurs") || lower.contains("due conduttori") || lower.contains("dois apresentadores") { return "twoHostPodcast" }
+        if lower.contains("gpx") || lower.contains("gps route") || lower.contains("geo route") || lower.contains("경로 지도") || lower.contains("gps 경로") || lower.contains("ルートマップ") || lower.contains("gps路线") || lower.contains("gps路線") || lower.contains("gps-route") || lower.contains("ruta gps") || lower.contains("itinéraire gps") || lower.contains("percorso gps") || lower.contains("rota gps") { return "geoRouteGPX" }
+        if lower.contains("architecture blueprint") || lower.contains("code architecture") || lower.contains("코드 아키텍처") || lower.contains("아키텍처 청사진") || lower.contains("アーキテクチャ図") || lower.contains("代码架构") || lower.contains("程式碼架構") || lower.contains("code-architektur") || lower.contains("arquitectura de código") || lower.contains("architecture du code") || lower.contains("architettura del codice") || lower.contains("arquitetura de código") { return "codeArchitecture" }
+        if lower.contains("travel") && (lower.contains("journal") || lower.contains("map")) || lower.contains("여행 저널") || lower.contains("여행 지도") || lower.contains("旅行ジャーナル") || lower.contains("旅行日志") || lower.contains("旅行日誌") { return "travelJournal" }
         if lower.contains("color system") || lower.contains("style guide") || lower.contains("브랜드 컬러") || lower.contains("스타일 가이드") { return "brandColorSystem" }
         if lower.contains("show notes") || lower.contains("쇼노트") || lower.contains("방송 노트") { return "podcastShowNotes" }
         if lower.contains("expense ledger") || lower.contains("지출 장부") || lower.contains("경비 장부") || lower.contains("가계부") { return "expenseLedger" }
@@ -310,13 +314,13 @@ final class StudioWorkspaceModel {
         if lower.contains("margin") || lower.contains("여백") { return "trimMargins" }
         if lower.contains("voice clarity") || lower.contains("음성 선명") || lower.contains("목소리") { return "enhanceVoice" }
         if lower.contains("quality") || lower.contains("aesthetics") || lower.contains("품질") || lower.contains("미적") { return "photoQuality" }
-        if lower.contains("background") || lower.contains("배경") || lower.contains("누끼") { return "removeBg" }
-        if lower.contains("subtitle") || lower.contains("srt") || lower.contains("자막") { return "subtitle" }
-        if lower.contains("reframe") || lower.contains("9:16") || lower.contains("리프레임") || lower.contains("쇼츠") { return "reframe" }
-        if lower.contains("compress") || lower.contains("mb") || lower.contains("압축") || lower.contains("용량") { return "compress" }
-        if lower.contains("privacy") || lower.contains("exif") || lower.contains("gps") || lower.contains("mosaic") || lower.contains("redact") || lower.contains("개인정보") || lower.contains("모자이크") { return "privacy" }
-        if lower.contains("summarize") || lower.contains("요약") || lower.contains("핵심") { return "summarize" }
-        if lower.contains("translate") || lower.contains("번역") { return "translate" }
+        if lower.contains("background") || lower.contains("배경") || lower.contains("누끼") || lower.contains("背景") || lower.contains("hintergrund") || lower.contains("fondo") || lower.contains("arrière-plan") || lower.contains("sfondo") || lower.contains("fundo") { return "removeBg" }
+        if lower.contains("subtitle") || lower.contains("srt") || lower.contains("자막") || lower.contains("字幕") || lower.contains("untertitel") || lower.contains("sous-titr") || lower.contains("subtítul") || lower.contains("sottotitol") || lower.contains("legenda") { return "subtitle" }
+        if lower.contains("reframe") || lower.contains("9:16") || lower.contains("리프레임") || lower.contains("쇼츠") || lower.contains("縦動画") || lower.contains("竖屏") || lower.contains("豎屏") { return "reframe" }
+        if lower.contains("compress") || lower.contains("mb") || lower.contains("압축") || lower.contains("용량") || lower.contains("圧縮") || lower.contains("压缩") || lower.contains("壓縮") || lower.contains("komprim") || lower.contains("comprim") { return "compress" }
+        if lower.contains("privacy") || lower.contains("exif") || lower.contains("gps") || lower.contains("mosaic") || lower.contains("redact") || lower.contains("개인정보") || lower.contains("모자이크") || lower.contains("プライバシー") || lower.contains("隐私") || lower.contains("隱私") || lower.contains("datenschutz") || lower.contains("privacidad") || lower.contains("confidentialité") || lower.contains("privacidade") { return "privacy" }
+        if lower.contains("summarize") || lower.contains("요약") || lower.contains("핵심") || lower.contains("要約") || lower.contains("摘要") || lower.contains("总结") || lower.contains("總結") || lower.contains("zusammenfass") || lower.contains("resum") || lower.contains("résum") || lower.contains("riassum") { return "summarize" }
+        if lower.contains("translate") || lower.contains("번역") || lower.contains("翻訳") || lower.contains("翻译") || lower.contains("翻譯") || lower.contains("übersetz") || lower.contains("traduc") || lower.contains("tradui") || lower.contains("tradur") || lower.contains("traduz") { return "translate" }
         if lower.contains("ocr") || lower.contains("searchable") || lower.contains("텍스트") { return "ocr" }
         if lower.contains("transcribe") || lower.contains("meeting") || lower.contains("전사") || lower.contains("회의") { return "transcribe" }
         if lower.contains("enhance") || lower.contains("upscale") || lower.contains("horizon") || lower.contains("보정") || lower.contains("업스케일") { return "enhance" }
@@ -462,6 +466,7 @@ final class StudioWorkspaceModel {
     private func sanitizeAISuggestions(_ raw: [String], expectedLanguage: NLLanguage? = nil) -> [String] {
         let targetLang = expectedLanguage ?? Self.activeAppNLLanguage
         let hasSilentVideo = hasVideos && !hasAudio && !attachedFileSignals.videoHasAudioTrack
+        let isPureMusicAudio = hasAudio && !hasVideos && attachedFileSignals.isLikelyMusicOrInstrumental
         let fileExtPattern = try? NSRegularExpression(pattern: #"\.(heic|jpeg|jpg|png|mov|mp4|mkv|m4a|mp3|wav|pdf|csv|json|srt|zip)\b"#, options: .caseInsensitive)
         var seen = Set<String>()
         return raw.compactMap { line -> String? in
@@ -474,6 +479,11 @@ final class StudioWorkspaceModel {
             }
             if hasSilentVideo {
                 if lower.contains("transcrib") || lower.contains("mute") || lower.contains("전사") || lower.contains("음소거") || lower.contains("소리 제거") {
+                    return nil
+                }
+            }
+            if isPureMusicAudio {
+                if lower.contains("meeting notes") || lower.contains("회의록") || lower.contains("transcribe speech") || lower.contains("음성 전사") {
                     return nil
                 }
             }
@@ -1760,19 +1770,22 @@ final class StudioWorkspaceModel {
                     }
                 }
                 if signals.hasLandscapeVideo || !signals.hasPortraitVideo {
-                    add("v1-reframe", String(localized: "Reframe to 9:16 vertical with blurred background"), String(localized: "\"Reframe video to 9:16 in Studio\""), .creative, priority: 95)
+                    add("v1-reframe", String(localized: "Reframe to 9:16 vertical with blurred background"), String(localized: "\"Reframe video to 9:16 in Studio\""), .creative, priority: signals.videoHasTalkingFace ? 99 : 95)
                     if hasAudTrack {
-                        add("v1-shorts-chain", String(localized: "Cut silent pauses, reframe 9:16, and burn subtitles"), String(localized: "\"Prepare vertical Shorts video in Studio\""), .workflow, priority: 91)
+                        add("v1-shorts-chain", String(localized: "Cut silent pauses, reframe 9:16, and burn subtitles"), String(localized: "\"Prepare vertical Shorts video in Studio\""), .workflow, priority: signals.videoHasTalkingFace ? 98 : 91)
                     } else {
                         add("v1-reframe-compress", String(localized: "Reframe to 9:16 vertical and compress under 10 MB"), String(localized: "\"Reframe and compress video in Studio\""), .workflow, priority: 91)
                     }
                 } else {
                     add("v1-reframe-169", String(localized: "Reframe to 16:9 widescreen with blurred background"), String(localized: "\"Reframe video to 16:9 in Studio\""), .creative, priority: 90)
                 }
+                if signals.videoHasGPSLocation {
+                    add("v1-geo-gpx", String(localized: "Extract embedded GPS coordinates into an interactive route map (.gpx)"), String(localized: "\"Create GPS route map in Studio\""), .intelligence, priority: 95)
+                }
                 if hasAudTrack {
-                    add("v1-burnsub", String(localized: "Generate subtitles and burn them onto the video"), String(localized: "\"Burn subtitles into video with Studio\""), .intelligence, priority: 90)
+                    add("v1-burnsub", String(localized: "Generate subtitles and burn them onto the video"), String(localized: "\"Burn subtitles into video with Studio\""), .intelligence, priority: signals.videoHasTalkingFace ? 97 : 90)
                     add("v1-bilingual-srt", String(localized: "Create bilingual dual-language SRT subtitles with Apple Translation"), String(localized: "\"Create bilingual subtitles in Studio\""), .intelligence, priority: 89)
-                    add("v1-chapters", String(localized: "Generate timestamped chapters and executive summary brief"), String(localized: "\"Generate media chapters with Studio\""), .intelligence, priority: signals.maxVideoDurationSeconds >= 45 ? 95 : 85)
+                    add("v1-chapters", String(localized: "Generate timestamped chapters and executive summary brief"), String(localized: "\"Generate media chapters with Studio\""), .intelligence, priority: (signals.maxVideoDurationSeconds >= 45 || signals.videoHasOnScreenText) ? 96 : 85)
                     add("v1-sub-compress", String(localized: "Burn subtitles onto the video and compress under 10 MB"), String(localized: "\"Burn subtitles and compress video in Studio\""), .conversion, priority: 86)
                     add("v1-transcribe", String(localized: "Transcribe speech and summarize key points"), String(localized: "\"Summarize video with Studio\""), .intelligence, priority: 84)
                     add("v1-audio", String(localized: "Extract MP3 audio from the video"), String(localized: "\"Extract MP3 audio with MyConverter\""), .conversion, priority: 75)
@@ -1786,7 +1799,7 @@ final class StudioWorkspaceModel {
                     add("v1-thumb-pack", String(localized: "Pick top 3 sharpest hero thumbnails with Vision AI"), String(localized: "\"Generate smart video thumbnail pack in Studio\""), .creative, priority: 89)
                     add("v1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxVideoDurationSeconds >= 20 ? 91 : 80)
                 }
-                add("v1-vision-storyboard", String(localized: "Build an interactive Vision scene storyboard webpage (.html)"), String(localized: "\"Create interactive video storyboard in Studio\""), .creative, priority: signals.maxVideoDurationSeconds >= 12 ? 93 : 84)
+                add("v1-vision-storyboard", String(localized: "Build an interactive Vision scene storyboard webpage (.html)"), String(localized: "\"Create interactive video storyboard in Studio\""), .creative, priority: (signals.videoHasOnScreenText || signals.maxVideoDurationSeconds >= 12) ? 97 : 84)
                 add("v1-storyboard", String(localized: "Build a 6-frame storyboard contact sheet"), String(localized: "\"Create video storyboard in Studio\""), .creative, priority: hasAudTrack ? 70 : 86)
                 return selectDiverseSuggestions(from: pool)
             } else if vCount == 2 {
@@ -1870,7 +1883,8 @@ final class StudioWorkspaceModel {
                     add("i1-nobg", String(localized: "Remove the background as a transparent PNG"), String(localized: "\"Remove image background with MyConverter\""), .intelligence, priority: 94)
                     add("i1-pro-enhance-std", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: signals.isLowLightOrFlatPhoto ? 99 : 92)
                     add("i1-depth-cover", String(localized: "Turn this photo into a depth-layered magazine cover poster"), String(localized: "\"Create depth-layered cover poster in Studio\""), .creative, priority: signals.hasFacesInImage ? 96 : 88)
-                    add("i1-spatial-3d", String(localized: "Turn this photo into an interactive 3D spatial depth card (.html)"), String(localized: "\"Create 3D spatial photo card in Studio\""), .creative, priority: signals.hasFacesInImage ? 98 : 92)
+                    add("i1-spatial-usdz", String(localized: "Turn this photo into an interactive 3D AR model (.usdz)"), String(localized: "\"Create 3D AR spatial model in Studio\""), .creative, priority: signals.hasFacesInImage ? 99 : 95)
+                    add("i1-spatial-3d", String(localized: "Turn this photo into an interactive 3D spatial depth card (.html)"), String(localized: "\"Create 3D spatial photo card in Studio\""), .creative, priority: signals.hasFacesInImage ? 94 : 89)
                     add("i1-product-packshot", String(localized: "Turn this into a studio product packshot with grounded shadow"), String(localized: "\"Create product studio packshot in Studio\""), .workflow, priority: signals.isSquareImage ? 95 : 90)
                     add("i1-bokeh", String(localized: "Blur only the background for portrait depth"), String(localized: "\"Blur photo background in Studio\""), .creative, priority: 87)
                     if signals.hasTextInImage {
@@ -1888,6 +1902,7 @@ final class StudioWorkspaceModel {
                 }
                 if signals.hasActualGPS {
                     add("i1-exif-scrub", String(localized: "Scrub GPS location & EXIF metadata for privacy"), String(localized: "\"Strip image metadata with MyConverter\""), .privacy, priority: 99)
+                    add("i1-geo-gpx", String(localized: "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)"), String(localized: "\"Create GPS route map in Studio\""), .workflow, priority: 96)
                     add("i1-exif-inspect", String(localized: "Inspect camera EXIF, lens, exposure, and GPS details"), String(localized: "\"Inspect photo EXIF metadata in Studio\""), .intelligence, priority: 90)
                     add("i1-film-date", String(localized: "Stamp a retro 35mm film camera date in the corner"), String(localized: "\"Stamp retro film date on photo in Studio\""), .creative, priority: 85)
                 } else if signals.hasImageWithGPSOrEXIF {
@@ -1920,7 +1935,10 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             } else if iCount == 2 {
                 add("i2-beforeafter", String(localized: "Create a side-by-side before & after comparison"), String(localized: "\"Create before and after comparison in Studio\""), .creative, priority: 96)
-                add("i2-travel-journal", String(localized: "Build an interactive travel photo map & journal webpage (.html)"), String(localized: "\"Create travel photo journal in Studio\""), .creative, priority: signals.hasTravelGeoPhotoBatch ? 99 : 84)
+                if signals.hasActualGPS || signals.hasTravelGeoPhotoBatch {
+                    add("i2-geo-gpx", String(localized: "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)"), String(localized: "\"Create GPS route map in Studio\""), .workflow, priority: 99)
+                }
+                add("i2-travel-journal", String(localized: "Build an interactive travel photo map & journal webpage (.html)"), String(localized: "\"Create travel photo journal in Studio\""), .creative, priority: signals.hasTravelGeoPhotoBatch ? 98 : 84)
                 add("i2-pdf", String(localized: "Combine these 2 images into a single PDF"), String(localized: "\"Combine these photos into a PDF with MyConverter\""), .conversion, priority: 92)
                 add("i2-stitch", String(localized: "Stitch these 2 images vertically into one strip"), String(localized: "\"Stitch images vertically in Studio\""), .workflow, priority: 86)
                 add("i2-nobg", String(localized: "Remove backgrounds from both images"), String(localized: "\"Remove image background with MyConverter\""), .intelligence, priority: 88)
@@ -1928,7 +1946,8 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             } else {
                 if signals.hasTravelGeoPhotoBatch {
-                    add("in-travel-journal", String(localized: "Build an interactive travel photo map & journal webpage (.html)"), String(localized: "\"Create travel photo journal in Studio\""), .creative, priority: 100)
+                    add("in-geo-gpx", String(localized: "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)"), String(localized: "\"Create GPS route map in Studio\""), .workflow, priority: 100)
+                    add("in-travel-journal", String(localized: "Build an interactive travel photo map & journal webpage (.html)"), String(localized: "\"Create travel photo journal in Studio\""), .creative, priority: 99)
                 }
                 if signals.hasMixedImageFormats {
                     add("in-unify-webp", String(localized: "Standardize all \(iCount) images to lightweight WebP"), String(localized: "\"Convert images to WebP with MyConverter\""), .conversion, priority: 98)
@@ -1950,29 +1969,39 @@ final class StudioWorkspaceModel {
         // 9. Audio only — duration-aware & intent-aware & category-diverse
         if aCount > 0 {
             if aCount == 1 {
-                if signals.detectedFilenameIntent == "meeting" {
+                if signals.isLikelyMusicOrInstrumental {
+                    add("a1-ringtone-music", String(localized: "Create a 30-second iPhone ringtone (.m4r)"), String(localized: "\"Create iPhone ringtone in Studio\""), .workflow, priority: 99)
+                    add("a1-waveform-music", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 98)
+                    add("a1-loudness-music", String(localized: "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum"), String(localized: "\"Analyze audio loudness and spectrum in Studio\""), .intelligence, priority: 97)
+                    add("a1-sound-highlight-music", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: 94)
+                    add("a1-clean-music", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 92)
+                } else if signals.detectedFilenameIntent == "meeting" {
                     add("a1-meeting-intent", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 100)
+                    add("a1-twohost-podcast", String(localized: "Turn this recording into a two-host AI podcast discussion (.m4a)"), String(localized: "\"Create two-host AI podcast in Studio\""), .creative, priority: 96)
                     add("a1-study-intent", String(localized: "Transcribe recording and build a study guide with quiz"), String(localized: "\"Create study guide from audio in Studio\""), .workflow, priority: 92)
                 } else if signals.maxAudioDurationSeconds >= 45 {
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 98)
+                    add("a1-twohost-podcast", String(localized: "Turn this recording into a two-host AI podcast discussion (.m4a)"), String(localized: "\"Create two-host AI podcast in Studio\""), .creative, priority: 95)
                     add("a1-split", String(localized: "Split this long audio into 3 equal-length parts"), String(localized: "\"Split audio in Studio\""), .workflow, priority: 86)
                 } else {
                     add("a1-ringtone", String(localized: "Create a 30-second iPhone ringtone (.m4r)"), String(localized: "\"Create iPhone ringtone in Studio\""), .workflow, priority: 96)
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 90)
                 }
-                add("a1-voice-clarity", String(localized: "Enhance spoken voice clarity and filter background rumble"), String(localized: "\"Enhance voice clarity in Studio\""), .creative, priority: (signals.isQuietAudio || signals.isMonoVoiceAudio) ? 99 : 95)
+                if !signals.isLikelyMusicOrInstrumental {
+                    add("a1-voice-clarity", String(localized: "Enhance spoken voice clarity and filter background rumble"), String(localized: "\"Enhance voice clarity in Studio\""), .creative, priority: (signals.isQuietAudio || signals.isMonoVoiceAudio) ? 99 : 95)
+                    add("a1-bilingual-srt", String(localized: "Create bilingual dual-language SRT subtitles with Apple Translation"), String(localized: "\"Create bilingual subtitles in Studio\""), .intelligence, priority: signals.isMonoVoiceAudio ? 91 : 85)
+                    add("a1-podcast-shownotes", String(localized: "Build an interactive podcast show notes & transcript webpage (.html)"), String(localized: "\"Create podcast show notes in Studio\""), .intelligence, priority: (signals.hasMultiSpeakerOrInterviewAudio || signals.isLongPodcastOrLectureAudio) ? 99 : 90)
+                    add("a1-audiogram", String(localized: "Turn the standout quote into an animated audiogram video"), String(localized: "\"Create audiogram quote video in Studio\""), .creative, priority: signals.isLongPodcastOrLectureAudio ? 98 : 92)
+                    add("a1-srt", String(localized: "Generate timestamped SRT subtitles from this audio"), String(localized: "\"Generate SRT from audio in Studio\""), .intelligence, priority: 84)
+                }
                 add("a1-loudness-spectrum", String(localized: "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum"), String(localized: "\"Analyze audio loudness and spectrum in Studio\""), .intelligence, priority: signals.isQuietAudio ? 92 : 89)
-                add("a1-bilingual-srt", String(localized: "Create bilingual dual-language SRT subtitles with Apple Translation"), String(localized: "\"Create bilingual subtitles in Studio\""), .intelligence, priority: signals.isMonoVoiceAudio ? 91 : 85)
                 add("a1-podcast", String(localized: "Trim silence, normalize loudness, and export clean MP3"), String(localized: "\"Master podcast audio in Studio\""), .conversion, priority: signals.hasLongLeadingSilence ? 98 : 94)
                 add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: (signals.hasLongLeadingSilence || signals.isQuietAudio) ? 99 : 90)
                 if signals.isLosslessAudio {
                     add("a1-lossless-opt", String(localized: "Convert audio to MP3 or lossless FLAC"), String(localized: "\"Convert audio with MyConverter\""), .conversion, priority: 96)
                 }
-                add("a1-podcast-shownotes", String(localized: "Build an interactive podcast show notes & transcript webpage (.html)"), String(localized: "\"Create podcast show notes in Studio\""), .intelligence, priority: (signals.hasMultiSpeakerOrInterviewAudio || signals.isLongPodcastOrLectureAudio) ? 99 : 90)
                 add("a1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxAudioDurationSeconds >= 20 ? 93 : 82)
-                add("a1-audiogram", String(localized: "Turn the standout quote into an animated audiogram video"), String(localized: "\"Create audiogram quote video in Studio\""), .creative, priority: signals.isLongPodcastOrLectureAudio ? 98 : 92)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
-                add("a1-srt", String(localized: "Generate timestamped SRT subtitles from this audio"), String(localized: "\"Generate SRT from audio in Studio\""), .intelligence, priority: 84)
                 add("a1-speed15", String(localized: "Speed up this audio to 1.5× for faster listening"), String(localized: "\"Change audio speed in Studio\""), .workflow, priority: 82)
                 add("a1-sound", String(localized: "Detect and timestamp sound events with SoundAnalysis"), String(localized: "\"Classify audio sounds with Studio\""), .privacy, priority: 80)
                 add("a1-wf-png", String(localized: "Render a high-res audio waveform artwork PNG"), String(localized: "\"Render audio waveform PNG in Studio\""), .creative, priority: 74)
@@ -2006,8 +2035,11 @@ final class StudioWorkspaceModel {
                     add("p1-topic-study-html", String(localized: "Turn this into an interactive flashcard & quiz study guide"), String(localized: "\"Create interactive study sheet in Studio\""), .creative, priority: 99)
                     add("p1-topic-flashcards", String(localized: "Create printable Q&A study flashcards from this PDF"), String(localized: "\"Create flashcards PDF with Studio\""), .creative, priority: 95)
                 }
-                if topicSet.contains("event") || topicSet.contains("travel") {
-                    add("p1-topic-ics", String(localized: "Extract event details into an Apple Calendar (.ics) invite"), String(localized: "\"Extract calendar event with Studio\""), .workflow, priority: 98)
+                if topicSet.contains("event") || topicSet.contains("travel") || signals.hasDatesOrScheduleInDocument {
+                    add("p1-topic-ics", String(localized: "Extract event details into an Apple Calendar (.ics) invite"), String(localized: "\"Extract calendar event with Studio\""), .workflow, priority: 99)
+                }
+                if signals.hasContactDetailsInDocument {
+                    add("p1-contact-vcard", String(localized: "Extract contact details into an Apple Contacts (.vcf) card"), String(localized: "\"Create contact card in Studio\""), .workflow, priority: 97)
                 }
                 if topicSet.contains("invoice") || topicSet.contains("receipt") || topicSet.contains("finance") {
                     add("p1-topic-markdown", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 97)
@@ -2048,7 +2080,8 @@ final class StudioWorkspaceModel {
                 add("p1-lock", String(localized: "Password-protect this PDF or scrub metadata"), String(localized: "\"Lock PDF in Studio\""), .privacy, priority: 80)
                 add("p1-briefing-html", String(localized: "Turn this into an interactive executive briefing webpage (.html)"), String(localized: "\"Create interactive executive briefing in Studio\""), .creative, priority: signals.maxPDFPages >= 3 ? 96 : 91)
                 add("p1-knowledge-graph", String(localized: "Map key concepts into an interactive knowledge graph (.html)"), String(localized: "\"Create interactive knowledge graph in Studio\""), .intelligence, priority: signals.maxPDFPages >= 3 ? 95 : 89)
-                add("p1-audio-briefing", String(localized: "Turn this document into a playable AI audio briefing (.m4a)"), String(localized: "\"Create AI audio briefing in Studio\""), .workflow, priority: signals.isLongFormDocument ? 97 : 91)
+                add("p1-twohost-podcast", String(localized: "Turn this document into a two-host AI podcast discussion (.m4a)"), String(localized: "\"Create two-host AI podcast in Studio\""), .workflow, priority: signals.isLongFormDocument ? 99 : 94)
+                add("p1-audio-briefing", String(localized: "Turn this document into a playable AI audio briefing (.m4a)"), String(localized: "\"Create AI audio briefing in Studio\""), .workflow, priority: signals.isLongFormDocument ? 95 : 89)
                 add("p1-share-draft", String(localized: "Draft a ready-to-send email summary for sharing this file"), String(localized: "\"Draft share email from file in Studio\""), .intelligence, priority: 93)
                 add("p1-sentiment", String(localized: "Analyze overall tone and sentiment with Apple NaturalLanguage"), String(localized: "\"Analyze document sentiment in Studio\""), .intelligence, priority: 78)
                 add("p1-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .workflow, priority: 76)
@@ -2094,10 +2127,17 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             }
             let targetDocLang = Self.preferredTranslationTargetDisplayName(forDetectedDocLanguage: signals.detectedDocumentLanguage)
+            if signals.isSourceCodeDocument {
+                add("txt-code-arch", String(localized: "Map this code into an interactive architecture blueprint (.html)"), String(localized: "\"Create code architecture blueprint in Studio\""), .creative, priority: 100)
+            }
+            if signals.hasDatesOrScheduleInDocument {
+                add("txt-date-ics", String(localized: "Extract event details into an Apple Calendar (.ics) invite"), String(localized: "\"Extract calendar event with Studio\""), .workflow, priority: 98)
+            }
             add("txt-pdf", String(localized: "Summarize key points and save as a PDF report"), String(localized: "\"Summarize this file in Studio\""), .intelligence, priority: 95)
             add("txt-share-draft", String(localized: "Draft a ready-to-send email summary for sharing this file"), String(localized: "\"Draft share email from file in Studio\""), .intelligence, priority: 92)
             add("txt-knowledge-graph", String(localized: "Map key concepts into an interactive knowledge graph (.html)"), String(localized: "\"Create interactive knowledge graph in Studio\""), .creative, priority: signals.isLongFormDocument ? 95 : 88)
-            add("txt-audio-briefing", String(localized: "Turn this document into a playable AI audio briefing (.m4a)"), String(localized: "\"Create AI audio briefing in Studio\""), .workflow, priority: signals.isLongFormDocument ? 96 : 90)
+            add("txt-twohost-podcast", String(localized: "Turn this document into a two-host AI podcast discussion (.m4a)"), String(localized: "\"Create two-host AI podcast in Studio\""), .workflow, priority: signals.isLongFormDocument ? 98 : 93)
+            add("txt-audio-briefing", String(localized: "Turn this document into a playable AI audio briefing (.m4a)"), String(localized: "\"Create AI audio briefing in Studio\""), .workflow, priority: signals.isLongFormDocument ? 94 : 88)
             add("txt-audit", String(localized: "Audit this document for key risks, deadlines, and action items"), String(localized: "\"Audit document risks with Studio\""), .intelligence, priority: signals.detectedFilenameIntent == "contract" ? 99 : 87)
             add("txt-tags", String(localized: "Extract semantic topics and search tags with Apple Intelligence"), String(localized: "\"Extract topics and tags in Studio\""), .intelligence, priority: 90)
             add("txt-metrics", String(localized: "Analyze word count, reading time, entities, and keywords"), String(localized: "\"Analyze document metrics in Studio\""), .intelligence, priority: 89)
@@ -2565,6 +2605,34 @@ final class StudioWorkspaceModel {
         }
         if s.subtitleCueCount > 0 && (id.contains("sub") || id.contains("sync")) {
             boost += 5
+        }
+        if s.videoHasTalkingFace && (id.contains("reframe") || id.contains("jumpcut") || id.contains("sub")) {
+            boost += 8
+        }
+        if s.videoHasOnScreenText && (id.contains("storyboard") || id.contains("chapters") || id.contains("summary")) {
+            boost += 8
+        }
+        if s.isLikelyMusicOrInstrumental {
+            if id.contains("ringtone") || id.contains("waveform") || id.contains("loudness") || id.contains("sound-highlight") {
+                boost += 9
+            } else if id.contains("notes") || id.contains("transcribe") || id.contains("shownotes") || id.contains("meeting") {
+                boost -= 10
+            }
+        }
+        if s.hasDatesOrScheduleInDocument && (id.contains("calendar") || id.contains("ics")) {
+            boost += 9
+        }
+        if s.hasContactDetailsInDocument && (id.contains("vcard") || id.contains("contact") || id.contains("redact")) {
+            boost += 8
+        }
+        if s.isSourceCodeDocument && (id.contains("code-architecture") || id.contains("knowledge-graph")) {
+            boost += 11
+        }
+        if (s.hasActualGPS || s.videoHasGPSLocation || s.hasTravelGeoPhotoBatch) && id.contains("geo-route") {
+            boost += 10
+        }
+        if s.hasFacesInImage && id.contains("spatial-usdz") {
+            boost += 8
         }
         let affinity = StudioWorkspaceModel.savedCategoryAffinity()[category.rawValue] ?? 0
         if affinity >= 3 {
@@ -3425,6 +3493,11 @@ final class StudioWorkspaceModel {
                     prompt: String(localized: "Transcribe speech and export structured meeting notes PDF"),
                     siriHint: String(localized: "\"Create meeting notes with Studio\"")
                 ))
+                results.append(StudioSuggestionItem(
+                    id: "chain-aud-twohost",
+                    prompt: String(localized: "Turn this recording into a two-host AI podcast discussion (.m4a)"),
+                    siriHint: String(localized: "\"Create two-host AI podcast in Studio\"")
+                ))
             } else if normalizedQuery.contains("정리") || normalizedQuery.contains("무음") || normalizedQuery.contains("볼륨") || normalizedQuery.contains("clean") || normalizedQuery.contains("normalize") {
                 results.append(StudioSuggestionItem(
                     id: "chain-aud-clean-wf",
@@ -3434,7 +3507,56 @@ final class StudioWorkspaceModel {
             }
         }
 
+        // Predictive Markov + multilingual clause-continuation synthesis when user types a chaining connector
+        // (e.g. "배경 제거하고", "summarize and ", "文字起こしして", "komprimieren und ")
+        if hasChainCue {
+            let typedIntent = Self.inferredIntentKey(from: normalizedQuery)
+            if typedIntent != "workflow",
+               let learnedNextIntents = StudioWorkspaceModel.savedIntentTransitions()[typedIntent],
+               let topNext = learnedNextIntents.sorted(by: { $0.value > $1.value }).first?.key,
+               let firstClause = Self.localizedClauseLabel(forIntentKey: typedIntent),
+               let secondClause = Self.localizedClauseLabel(forIntentKey: topNext) {
+                let joined = ListFormatter.localizedString(byJoining: [firstClause, secondClause])
+                let sentence = joined.prefix(1).uppercased() + joined.dropFirst()
+                if !results.contains(where: { $0.prompt.caseInsensitiveCompare(sentence) == .orderedSame }) {
+                    results.insert(
+                        StudioSuggestionItem(
+                            id: "chain-markov-\(typedIntent)-\(topNext)",
+                            prompt: sentence,
+                            siriHint: sentence
+                        ),
+                        at: 0
+                    )
+                }
+            }
+        }
+
         return hasChainCue ? results : Array(results.prefix(2))
+    }
+
+    /// Maps canonical cross-language intent keys to natural localized action clauses for
+    /// real-time predictive multi-step sentence completion across all 10 supported locales.
+    private static func localizedClauseLabel(forIntentKey key: String) -> String? {
+        switch key {
+        case "removeBg": return String(localized: "remove background")
+        case "trimMargins": return String(localized: "auto-trim outer margins")
+        case "enhance": return String(localized: "auto-level and enhance")
+        case "compress": return String(localized: "compress file size")
+        case "privacy": return String(localized: "scrub GPS/EXIF metadata")
+        case "subtitle": return String(localized: "burn synchronized subtitles")
+        case "bilingualSubtitles": return String(localized: "create bilingual dual-language subtitles")
+        case "reframe": return String(localized: "reframe to 9:16 vertical")
+        case "summarize": return String(localized: "summarize key points")
+        case "translate": return String(localized: "translate naturally")
+        case "docToMarkdown": return String(localized: "convert into structured Markdown")
+        case "slides": return String(localized: "build a presentation slide deck")
+        case "twoHostPodcast": return String(localized: "turn into a two-host AI podcast (.m4a)")
+        case "spatial3DUSDZ": return String(localized: "build a 3D AR model (.usdz)")
+        case "geoRouteGPX": return String(localized: "export a GPS route map (.gpx)")
+        case "codeArchitecture": return String(localized: "map into a code architecture blueprint (.html)")
+        case "pdf": return String(localized: "combine into a PDF")
+        default: return nil
+        }
     }
 
     /// Per-token bidirectional QWERTY <-> Korean Dubeolsik keyboard layout recovery
@@ -3447,7 +3569,8 @@ final class StudioWorkspaceModel {
             "pdf", "mp3", "mp4", "m4a", "m4r", "mov", "mkv", "gif", "png", "jpg", "jpeg", "webp", "avif", "heic",
             "wav", "flac", "srt", "vtt", "csv", "json", "zip", "ocr", "qr", "exif", "gps", "4k", "1080", "1080p",
             "720", "720p", "9:16", "16:9", "1:1", "4:5", "4:3", "bg", "wm", "hq", "ig", "yt", "sub", "bw", "pip",
-            "lufs", "md", "html", "ai", "hdr", "fps", "mb", "kb"
+            "lufs", "md", "html", "ai", "hdr", "fps", "mb", "kb",
+            "usdz", "gpx", "ar", "3d", "swift", "py", "ts", "js", "sql", "go", "rs", "css"
         ]
         let parts = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
         var didChange = false
@@ -3706,7 +3829,47 @@ final class StudioWorkspaceModel {
         "知識圖譜": ["knowledge", "graph", "concept", "map"],
         "ブリーフィング": ["audio", "briefing", "spoken", "podcast"],
         "简报": ["audio", "briefing", "spoken", "podcast"],
-        "簡報": ["audio", "briefing", "spoken", "podcast"]
+        "簡報": ["audio", "briefing", "spoken", "podcast"],
+        "usdz": ["usdz", "3d", "ar", "spatial", "model"],
+        "ar": ["usdz", "3d", "ar", "spatial", "model"],
+        "입체모델": ["usdz", "3d", "ar", "spatial", "model"],
+        "3d모델": ["usdz", "3d", "ar", "spatial", "model"],
+        "모델": ["usdz", "3d", "ar", "spatial", "model"],
+        "두명": ["two-host", "podcast", "dialogue", "conversation", "m4a"],
+        "대화": ["two-host", "podcast", "dialogue", "conversation", "m4a"],
+        "대담": ["two-host", "podcast", "dialogue", "conversation", "m4a"],
+        "notebooklm": ["two-host", "podcast", "dialogue", "briefing", "m4a"],
+        "対談": ["two-host", "podcast", "dialogue", "conversation", "m4a"],
+        "双人": ["two-host", "podcast", "dialogue", "conversation", "m4a"],
+        "雙人": ["two-host", "podcast", "dialogue", "conversation", "m4a"],
+        "gpx": ["gpx", "gps", "route", "map", "travel"],
+        "경로": ["gpx", "gps", "route", "map", "travel"],
+        "동선": ["gpx", "gps", "route", "map", "travel"],
+        "ルート": ["gpx", "gps", "route", "map", "travel"],
+        "路线": ["gpx", "gps", "route", "map", "travel"],
+        "路線": ["gpx", "gps", "route", "map", "travel"],
+        "코드": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "구조도": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "아키텍처": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "의존성": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "コード": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "アーキテクチャ": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "代码": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "程式碼": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "asshuku": ["compress", "mb", "mp4", "pdf"],
+        "haikei": ["background", "remove", "transparent", "png"],
+        "jimaku": ["subtitle", "srt", "bilingual", "caption"],
+        "youyaku": ["summarize", "briefing", "podcast"],
+        "honyaku": ["translate", "bilingual"],
+        "architektur": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "route": ["gpx", "gps", "map", "travel"],
+        "ruta": ["gpx", "gps", "map", "travel"],
+        "itinéraire": ["gpx", "gps", "map", "travel"],
+        "percorso": ["gpx", "gps", "map", "travel"],
+        "modèle": ["usdz", "3d", "ar", "spatial"],
+        "modello": ["usdz", "3d", "ar", "spatial"],
+        "riassumere": ["summarize", "briefing", "podcast"],
+        "tradurre": ["translate", "bilingual"]
     ]
 
     private struct IndexedSearchableSuggestion {
@@ -4352,6 +4515,38 @@ final class StudioWorkspaceModel {
     }
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
+        StudioSearchableSuggestion(
+            id: "cat-spatial-usdz-3d",
+            prompt: String(localized: "Turn this photo into an interactive 3D AR model (.usdz)"),
+            siriHint: String(localized: "\"Create 3D AR spatial model in Studio\""),
+            keywords: ["usdz", "3d", "ar", "spatial", "diorama", "sculpture", "model", "quicklook", "vision", "공간", "입체", "3d모델", "ar모델", "증강현실", "액자", "3dモデル", "空間モデル", "3d模型", "3d-modell", "modelo 3d", "modèle 3d", "modello 3d"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-twohost-podcast-m4a",
+            prompt: String(localized: "Turn this document into a two-host AI podcast discussion (.m4a)"),
+            siriHint: String(localized: "\"Create two-host AI podcast in Studio\""),
+            keywords: ["podcast", "two-host", "hosts", "dialogue", "conversation", "notebooklm", "audio", "m4a", "discussion", "팟캐스트", "두명", "대화", "대담", "라디오", "음성요약", "対談ポッドキャスト", "ポッドキャスト", "双人播客", "雙人播客", "dialog-podcast", "podcast conversacional", "podcast à deux", "podcast a due voci"],
+            requirement: .anyFile,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-geo-route-gpx",
+            prompt: String(localized: "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)"),
+            siriHint: String(localized: "\"Create GPS route map in Studio\""),
+            keywords: ["gpx", "gps", "map", "route", "atlas", "waypoints", "travel", "location", "apple maps", "지도", "경로", "여행경로", "위치지도", "gps경로", "ルートマップ", "地図", "路线图", "路線圖", "gps-route", "ruta gps", "itinéraire gps", "percorso gps", "rota gps"],
+            requirement: .anyFile,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-code-architecture-html",
+            prompt: String(localized: "Map this code into an interactive architecture blueprint (.html)"),
+            siriHint: String(localized: "\"Create code architecture blueprint in Studio\""),
+            keywords: ["code", "architecture", "blueprint", "diagram", "mermaid", "dependencies", "symbols", "swift", "python", "typescript", "html", "코드", "아키텍처", "구조도", "청사진", "의존성", "다이어그램", "コード分析", "アーキテクチャ図", "代码架构", "程式碼架構", "code-architektur", "arquitectura de código", "architecture du code", "architettura del codice", "arquitetura de código"],
+            requirement: .text,
+            category: .intelligence
+        ),
         StudioSearchableSuggestion(
             id: "cat-spatial-parallax-3d",
             prompt: String(localized: "Turn this photo into an interactive 3D spatial depth card (.html)"),
@@ -6612,6 +6807,24 @@ final class StudioWorkspaceModel {
                     String(localized: "Compute SHA-256 checksum for this archive")
                 ]
             }
+            if ["usdz", "usd", "obj", "scn"].contains(ext) {
+                return [
+                    String(localized: "Bundle all generated files into a single ZIP archive"),
+                    String(localized: "Compute SHA-256 checksum for this file")
+                ]
+            }
+            if ["gpx", "geojson"].contains(ext) {
+                return [
+                    String(localized: "Draft a ready-to-send email summary of this file"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
+            if ["swift", "py", "ts", "js", "go", "rs", "java", "kt", "sql", "css"].contains(ext) {
+                return [
+                    String(localized: "Map this code into an interactive architecture blueprint (.html)"),
+                    String(localized: "Summarize the key architecture and logic")
+                ]
+            }
             if ["png", "jpg", "jpeg", "webp", "heic"].contains(ext) {
                 if actionLower.contains("background") || ext == "png" {
                     return [
@@ -8621,6 +8834,50 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .generateSpatial3DUSDZ:
+            let res = try await StudioNextGenAppleEngines.generateSpatial3DUSDZ(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Crafted interactive 3D AR spatial model '\(res.title)' (.usdz)."),
+                actionLabel: String(localized: "3D AR Spatial Model"),
+                systemImage: "arkit",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateTwoHostAIPodcast:
+            let res = try await StudioNextGenAppleEngines.generateTwoHostAIPodcast(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Produced two-host AI podcast '\(res.title)' (\(res.turnCount) dialogue turns)."),
+                actionLabel: String(localized: "Two-Host AI Podcast"),
+                systemImage: "person.2.wave.2.fill",
+                textOutput: res.transcriptMarkdown,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateGeospatialRouteGPX:
+            let res = try await StudioNextGenAppleEngines.generateGeospatialRouteGPX(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Mapped '\(res.title)' across \(res.stopCount) GPS stop(s) (\(String(format: "%.1f", res.totalDistanceKM)) km)."),
+                actionLabel: String(localized: "GPS Route Atlas"),
+                systemImage: "map.fill",
+                textOutput: res.summaryMarkdown,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateCodeArchitectureBlueprintHTML:
+            let res = try await StudioNextGenAppleEngines.generateCodeArchitectureBlueprintHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Mapped '\(res.title)' (\(res.symbolCount) symbols, \(res.importCount) imports)."),
+                actionLabel: String(localized: "Code Architecture Blueprint"),
+                systemImage: "cpu.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -10178,7 +10435,8 @@ final class StudioWorkspaceModel {
 
     private nonisolated static let supportedTextExtensions: Set<String> = [
         "txt", "md", "markdown", "srt", "vtt", "json", "csv", "tsv", "xml", "log",
-        "yaml", "yml", "html", "htm", "css", "js", "ts", "swift", "py", "sh", "sql", "ini", "toml"
+        "yaml", "yml", "html", "htm", "css", "js", "jsx", "ts", "tsx", "swift", "py", "sh", "sql", "ini", "toml",
+        "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "gpx", "geojson", "kml"
     ]
 
     nonisolated static func isTextDocumentURL(_ url: URL) -> Bool {
@@ -10740,6 +10998,10 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateSpatialParallaxCardHTML
     case generateInteractiveKnowledgeGraphHTML
     case generateSpokenAudioBriefing
+    case generateSpatial3DUSDZ
+    case generateTwoHostAIPodcast
+    case generateGeospatialRouteGPX
+    case generateCodeArchitectureBlueprintHTML
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -10992,6 +11254,10 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateSpatialParallaxCardHTML: String(localized: "Separating foreground subject & crafting 3D spatial parallax card…")
         case .generateInteractiveKnowledgeGraphHTML: String(localized: "Mapping entities & relationships into an interactive knowledge graph…")
         case .generateSpokenAudioBriefing: String(localized: "Writing briefing script & synthesizing spoken audio (.m4a)…")
+        case .generateSpatial3DUSDZ: String(localized: "Sculpting 3D AR spatial diorama (.usdz) with Vision & SceneKit…")
+        case .generateTwoHostAIPodcast: String(localized: "Scripting & recording two-host AI podcast dialogue (.m4a)…")
+        case .generateGeospatialRouteGPX: String(localized: "Extracting GPS coordinates & plotting Apple Maps route (.gpx)…")
+        case .generateCodeArchitectureBlueprintHTML: String(localized: "Mapping code symbols & building interactive architecture blueprint…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -11232,6 +11498,14 @@ nonisolated enum StudioResolvedAction: Sendable {
             "point.3.connected.trianglepath.dotted"
         case .generateSpokenAudioBriefing:
             "headphones.circle.fill"
+        case .generateSpatial3DUSDZ:
+            "arkit"
+        case .generateTwoHostAIPodcast:
+            "person.2.wave.2.fill"
+        case .generateGeospatialRouteGPX:
+            "map.fill"
+        case .generateCodeArchitectureBlueprintHTML:
+            "cpu.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -11709,9 +11983,29 @@ enum StudioNaturalLanguageRouter {
             return .extractSoundEventHighlightClip(targetSoundHint: soundHint)
         }
 
+        // Vision Foreground Mask + CoreImage + SceneKit -> True 3D AR Spatial Model (.usdz)
+        if hasImages && (lower.contains("usdz") || lower.contains("3d ar") || lower.contains("ar model") || lower.contains("3d model") || lower.contains("3d 모델") || lower.contains("ar 모델") || lower.contains("3d 공간 모델") || lower.contains("3dモデル") || lower.contains("3d模型") || lower.contains("3d-modell") || lower.contains("modelo 3d") || lower.contains("modèle 3d") || lower.contains("modello 3d")) {
+            return .generateSpatial3DUSDZ
+        }
+
         // Vision Foreground Mask + CoreImage + FoundationModels -> Interactive 3D Spatial Depth Parallax Card (.html)
         if hasImages && (lower.contains("spatial depth") || lower.contains("spatial card") || lower.contains("3d spatial") || lower.contains("parallax") || lower.contains("3d 카드") || lower.contains("공간 카드") || lower.contains("입체 카드") || lower.contains("시차 카드") || lower.contains("3d空間") || lower.contains("视差") || lower.contains("視差")) {
             return .generateSpatialParallaxCardHTML
+        }
+
+        // ImageIO EXIF/GPS + AVFoundation ISO6709 + Vision + FoundationModels -> Geospatial Route (.gpx)
+        if (hasImages || hasVideos) && (lower.contains("gpx") || lower.contains("gps route") || lower.contains("apple maps route") || lower.contains("gps 경로") || lower.contains("경로 지도") || lower.contains("여행 경로") || lower.contains("ルートマップ") || lower.contains("gps路线") || lower.contains("gps路線") || lower.contains("gps-route") || lower.contains("ruta gps") || lower.contains("itinéraire gps") || lower.contains("percorso gps") || lower.contains("rota gps")) {
+            return .generateGeospatialRouteGPX
+        }
+
+        // Two-Host AI Podcast Dialogue Studio (.m4a)
+        if fileCount > 0 && (lower.contains("two-host") || lower.contains("2-host") || lower.contains("podcast discussion") || lower.contains("ai podcast") || lower.contains("두 명") || lower.contains("대화형 팟캐스트") || lower.contains("대화 팟캐스트") || lower.contains("対談ポッドキャスト") || lower.contains("双人播客") || lower.contains("雙人播客") || lower.contains("dialog-podcast") || lower.contains("dos presentadores") || lower.contains("deux animateurs") || lower.contains("due conduttori") || lower.contains("dois apresentadores")) {
+            return .generateTwoHostAIPodcast
+        }
+
+        // AST-Lite Parser + FoundationModels -> Interactive Code Architecture Blueprint (.html)
+        if fileCount > 0 && (lower.contains("architecture blueprint") || lower.contains("code architecture") || lower.contains("코드 아키텍처") || lower.contains("아키텍처 청사진") || lower.contains("코드 구조도") || lower.contains("アーキテクチャ図") || lower.contains("代码架构") || lower.contains("程式碼架構") || lower.contains("code-architektur") || lower.contains("arquitectura de código") || lower.contains("architecture du code") || lower.contains("architettura del codice") || lower.contains("arquitetura de código")) {
+            return .generateCodeArchitectureBlueprintHTML
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

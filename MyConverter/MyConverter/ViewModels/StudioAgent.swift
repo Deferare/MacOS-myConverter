@@ -1040,6 +1040,23 @@ enum StudioAgentRunner {
             if hasPDFs { domains.insert(.pdf) }
             if hasImages { domains.insert(.imageEdit) }
         }
+        if lower.contains("usdz") || lower.contains("3d ar") || lower.contains("ar model") || lower.contains("3d 모델") || lower.contains("ar 모델") || lower.contains("3dモデル") || lower.contains("3d模型") {
+            if hasImages { domains.insert(.imageEdit) }
+        }
+        if lower.contains("gpx") || lower.contains("gps route") || lower.contains("경로 지도") || lower.contains("gps 경로") || lower.contains("ルートマップ") {
+            if hasImages { domains.insert(.imageEdit) }
+            if hasVideos { domains.insert(.videoEdit) }
+        }
+        if lower.contains("two-host") || lower.contains("2-host") || lower.contains("podcast discussion") || lower.contains("대화형 팟캐스트") || lower.contains("두 명") || lower.contains("対談ポッドキャスト") || lower.contains("双人播客") {
+            if hasPDFs { domains.insert(.pdf) }
+            if hasTextDocuments { domains.insert(.textData) }
+            if hasAudio { domains.insert(.audioEdit) }
+            if hasImages { domains.insert(.imageEdit) }
+        }
+        if lower.contains("architecture blueprint") || lower.contains("code architecture") || lower.contains("코드 아키텍처") || lower.contains("코드 구조도") || lower.contains("アーキテクチャ図") || lower.contains("代码架构") {
+            if hasTextDocuments { domains.insert(.textData) }
+            if hasPDFs { domains.insert(.pdf) }
+        }
         if lower.contains("배경") || lower.contains("누끼") || lower.contains("모자이크") || lower.contains("얼굴") || lower.contains("blur") || lower.contains("워터마크") || lower.contains("watermark") {
             if hasImages { domains.insert(.imageEdit) }
             if hasPDFs { domains.insert(.pdf) }
@@ -1352,7 +1369,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "knowledgeGraph", "audioBriefing", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1464,10 +1481,16 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .generateUIDesignAuditHTML
         case "spatialParallaxCard":
             action = .generateSpatialParallaxCardHTML
+        case "spatial3DUSDZ":
+            action = .generateSpatial3DUSDZ
+        case "geoRouteGPX":
+            action = .generateGeospatialRouteGPX
         case "knowledgeGraph":
             action = .generateInteractiveKnowledgeGraphHTML
         case "audioBriefing":
             action = .generateSpokenAudioBriefing
+        case "twoHostPodcast":
+            action = .generateTwoHostAIPodcast
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1663,7 +1686,7 @@ private nonisolated struct StudioVideoEditTool: Tool {
     struct Arguments {
         @Guide(description: "Video editing operation.", .anyOf([
             "removeSilence", "compressToTargetMB", "trim", "splitEqualClips", "changeSpeed", "loopVideo", "reverseVideo", "createBoomerang", "applyFilter", "fadeInOut", "addTextOverlay", "burnSubtitles", "overlayLogo", "mute",
-            "rotate", "flipHorizontal", "reframeAspectRatio", "cropAspectRatio", "remux", "createGIF", "mergeClips", "splitScreenCompare", "pictureInPicture", "muxWithAudio", "mixBackgroundMusic"
+            "rotate", "flipHorizontal", "reframeAspectRatio", "cropAspectRatio", "remux", "createGIF", "mergeClips", "splitScreenCompare", "pictureInPicture", "muxWithAudio", "mixBackgroundMusic", "geoRouteGPX"
         ]))
         var operation: String
 
@@ -1795,6 +1818,8 @@ private nonisolated struct StudioVideoEditTool: Tool {
             action = .muxVideoAndAudio
         case "mixBackgroundMusic":
             action = .mixBackgroundMusic(musicVolume: Float(arguments.musicVolume ?? 0.22))
+        case "geoRouteGPX":
+            action = .generateGeospatialRouteGPX
         default:
             action = .smartConvert
         }
@@ -1870,7 +1895,7 @@ private nonisolated struct StudioAudioEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "podcastShowNotes", "podcastPreset"
+            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "podcastShowNotes", "twoHostPodcast", "podcastPreset"
         ]))
         var operation: String
 
@@ -1950,6 +1975,8 @@ private nonisolated struct StudioAudioEditTool: Tool {
             action = .createAudiogramQuoteVideo
         case "podcastShowNotes":
             action = .generateInteractivePodcastShowNotesHTML
+        case "twoHostPodcast":
+            action = .generateTwoHostAIPodcast
         case "classifyAudioSounds":
             action = .classifyAudioSounds
         case "extractSoundHighlight":
@@ -2022,7 +2049,7 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "convertToMarkdown", "extractStructuredJSON", "expenseLedgerCSV", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "interactiveDataDashboard", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "convertToMarkdown", "extractStructuredJSON", "expenseLedgerCSV", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "interactiveDataDashboard", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -2121,6 +2148,10 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .generateInteractiveKnowledgeGraphHTML
         case "audioBriefing":
             action = .generateSpokenAudioBriefing
+        case "twoHostPodcast":
+            action = .generateTwoHostAIPodcast
+        case "codeArchitecture":
+            action = .generateCodeArchitectureBlueprintHTML
         case "expenseLedgerCSV":
             action = .extractExpenseLedgerCSV
         case "interactiveDataDashboard":
@@ -2155,7 +2186,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2212,6 +2243,10 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.generateInteractiveKnowledgeGraphHTML)
         case "audioBriefing":
             return try await context.executeAction(.generateSpokenAudioBriefing)
+        case "twoHostPodcast":
+            return try await context.executeAction(.generateTwoHostAIPodcast)
+        case "codeArchitecture":
+            return try await context.executeAction(.generateCodeArchitectureBlueprintHTML)
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":
@@ -3956,12 +3991,13 @@ extension StudioAgentRunner {
     ) async -> String? {
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, case .available = SystemLanguageModel.default.availability else { return nil }
-        let appLanguage = activeAppLanguageDescriptor()
-        let nativeDirective = nativeOutputLanguageDirective()
+        let targetLangCode = resolvedOutputLanguageCode(forUserText: trimmed)
+        let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
+        let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
         let instructions = """
         You refine a brief or vague user command into one crisp, specific, immediately executable natural-language prompt for MyConverter Studio.
         Rules:
-        - ALWAYS reply strictly in \(appLanguage), regardless of the language of the user's draft.
+        - ALWAYS reply strictly in \(appLanguage), matching the user's active writing language organically.
         - Keep it to 1 natural sentence (under 75 chars for CJK/Korean, under 18 words for European languages), with no quotes, prefixes, or explanations.
         - Tailor it to the attached file types and metadata using real Studio capabilities.
         """

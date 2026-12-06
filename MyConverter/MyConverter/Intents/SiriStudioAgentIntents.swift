@@ -5733,6 +5733,216 @@ extension CreateAudioBriefingIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreateAudioBriefingIntent: LongRunningIntent {}
 
+// MARK: - Create 3D AR Spatial Diorama Intent (.usdz) (Vision + CoreImage + SceneKit + FoundationModels)
+
+struct Create3DSpatialUSDZIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create 3D AR Spatial Model (.usdz)"
+    static let description = IntentDescription(
+        "Separates the foreground subject on-device with Apple Vision and sculpts a physically-based 3D AR spatial diorama (.usdz) ready for Quick Look AR on iPhone, iPad, and Mac.",
+        categoryName: "Studio AI",
+        searchKeywords: ["3d model", "usdz", "ar", "spatial diorama", "3d 모델", "ar 모델", "공간 모델", "3dモデル", "3d模型"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photo",
+        description: "Photo to sculpt into a 3D AR spatial diorama (.usdz).",
+        supportedContentTypes: [.image]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create 3D AR model (.usdz) from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Sculpting 3D AR spatial diorama (.usdz) with Vision & SceneKit…")
+
+        let res = try await StudioNextGenAppleEngines.generateSpatial3DUSDZ([inputFile])
+        let usdzType = UTType(filenameExtension: "usdz") ?? .item
+        let usdzFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: usdzType)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Crafted interactive 3D AR spatial model '\(res.title)' (.usdz).")
+        return .result(
+            value: usdzFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "3D AR Spatial Model"),
+                detail: detail,
+                badges: ["Vision", "SceneKit", "USDZ AR"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension Create3DSpatialUSDZIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension Create3DSpatialUSDZIntent: LongRunningIntent {}
+
+// MARK: - Create Two-Host AI Podcast Dialogue Intent (.m4a) (Vision / PDFKit / Speech + FoundationModels + Dual-Voice AVFoundation)
+
+struct CreateTwoHostPodcastIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Two-Host AI Podcast (.m4a)"
+    static let description = IntentDescription(
+        "Turns any PDF, document, image, or recording into a natural two-host conversational AI podcast (.m4a) with contrasting neural voices and a timestamped transcript.",
+        categoryName: "Studio AI",
+        searchKeywords: ["two-host podcast", "ai podcast", "dialogue", "대화형 팟캐스트", "두 명 팟캐스트", "対談ポッドキャスト", "双人播客"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Document or Media",
+        description: "PDF, text document, photo, or recording to turn into a two-host AI podcast.",
+        supportedContentTypes: [.pdf, .plainText, .image, .audio, .movie, .item]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create two-host AI podcast from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 16
+        progress.localizedDescription = String(localized: "Scripting & recording two-host AI podcast dialogue (.m4a)…")
+
+        let res = try await StudioNextGenAppleEngines.generateTwoHostAIPodcast([inputFile])
+        let audioFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Audio)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Produced two-host AI podcast '\(res.title)' (\(res.turnCount) dialogue turns).")
+        return .result(
+            value: audioFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Two-Host AI Podcast"),
+                detail: detail,
+                badges: ["FoundationModels", "2 Hosts", "M4A"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateTwoHostPodcastIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateTwoHostPodcastIntent: LongRunningIntent {}
+
+// MARK: - Create Geospatial GPS Photo Route Intent (.gpx) (ImageIO EXIF + QuickTime GPS + Vision + FoundationModels)
+
+struct CreateGeoRouteGPXIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create GPS Route Map (.gpx)"
+    static let description = IntentDescription(
+        "Extracts EXIF and QuickTime GPS coordinates from photos or videos into a standards-compliant .gpx route file with distance, elevation, and AI stop titles.",
+        categoryName: "Studio AI",
+        searchKeywords: ["gpx", "gps route", "travel map", "photo map", "gps 경로", "경로 지도", "ルートマップ", "gps路线"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Geotagged Photos or Videos",
+        description: "One or more photos or videos containing GPS metadata.",
+        supportedContentTypes: [.image, .movie, .video, .audiovisualContent]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create GPS route map (.gpx) from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Extracting GPS coordinates & plotting Apple Maps route (.gpx)…")
+
+        let res = try await StudioNextGenAppleEngines.generateGeospatialRouteGPX(inputFiles)
+        let gpxType = UTType(filenameExtension: "gpx") ?? .xml
+        let gpxFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: gpxType)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Mapped '\(res.title)' across \(res.stopCount) GPS stop(s) (\(String(format: "%.1f", res.totalDistanceKM)) km).")
+        return .result(
+            value: gpxFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "GPS Route Atlas"),
+                detail: detail,
+                badges: ["MapKit", "\(res.stopCount) stops", "GPX"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateGeoRouteGPXIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateGeoRouteGPXIntent: LongRunningIntent {}
+
+// MARK: - Create Code Architecture Blueprint Intent (.html) (AST-Lite Parser + FoundationModels)
+
+struct CreateCodeArchitectureMapIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Code Architecture Blueprint"
+    static let description = IntentDescription(
+        "Parses source code symbols, imports, and dependencies on-device with Apple Intelligence into an interactive Liquid Glass architecture blueprint webpage (.html).",
+        categoryName: "Studio AI",
+        searchKeywords: ["code architecture", "blueprint", "mermaid", "코드 아키텍처", "코드 구조도", "アーキテクチャ図", "代码架构"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Source Code File(s)",
+        description: "One or more source code files (Swift, Python, TypeScript, JS, Go, Rust, SQL, etc.).",
+        supportedContentTypes: [.plainText, .sourceCode, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Map code architecture from \(\.$inputFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Mapping code symbols & building interactive architecture blueprint…")
+
+        let res = try await StudioNextGenAppleEngines.generateCodeArchitectureBlueprintHTML(inputFiles)
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Mapped '\(res.title)' (\(res.symbolCount) symbols, \(res.importCount) imports).")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Code Architecture Blueprint"),
+                detail: detail,
+                badges: ["FoundationModels", "\(res.symbolCount) symbols", "HTML"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateCodeArchitectureMapIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateCodeArchitectureMapIntent: LongRunningIntent {}
+
 
 
 
