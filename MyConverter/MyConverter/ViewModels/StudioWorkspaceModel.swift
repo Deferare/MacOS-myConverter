@@ -1,3 +1,4 @@
+import Accelerate
 import AppIntents
 import AVFoundation
 import CoreGraphics
@@ -291,6 +292,18 @@ final class StudioWorkspaceModel {
     private nonisolated static func inferredIntentKey(from prompt: String) -> String {
         let lower = prompt.lowercased()
         if lower.contains("usdz") || lower.contains("ar model") || lower.contains("ar 모델") || lower.contains("3d 모델") || lower.contains("3dモデル") || lower.contains("3d模型") || lower.contains("modèle 3d") || lower.contains("modelo 3d") || lower.contains("3d-modell") { return "spatial3DUSDZ" }
+        if lower.contains("midi") || lower.contains(".mid") || lower.contains("미디") || lower.contains("악보") || lower.contains("멜로디 추출") || lower.contains("ピアノロール") || lower.contains("楽譜") || lower.contains("扒谱") || lower.contains("樂譜") {
+            if lower.contains("render") || lower.contains("audio") || lower.contains(".m4a") || lower.contains("오디오로") || lower.contains("연주") || lower.contains("合成") {
+                return "midiToAudio"
+            }
+            return "audioToMIDI"
+        }
+        if lower.contains("stem") || lower.contains("karaoke") || lower.contains("vocal") && (lower.contains("separat") || lower.contains("remov") || lower.contains("isolat") || lower.contains("extract")) || lower.contains("보컬 분리") || lower.contains("보컬 제거") || lower.contains("반주") || lower.contains("mr 추출") || lower.contains("mr 제거") || lower.contains("カラオケ") || lower.contains("ボーカル分離") || lower.contains("伴奏") || lower.contains("人声分离") || lower.contains("人聲分離") { return "separateStems" }
+        if lower.contains("spatial") && (lower.contains("audio") || lower.contains("8d") || lower.contains("binaural") || lower.contains("3d")) || lower.contains("8d") || lower.contains("공간 음향") || lower.contains("공간음향") || lower.contains("입체 음향") || lower.contains("立体音響") || lower.contains("空间音频") || lower.contains("空間音訊") { return "spatial3DAudio" }
+        if lower.contains("wipe") && (lower.contains("before") || lower.contains("after") || lower.contains("비포") || lower.contains("와이프")) { return "beforeAfterWipe" }
+        if lower.contains("depth-parallax") || lower.contains("parallax video") || lower.contains("2.5d") || lower.contains("bring this photo to life") || lower.contains("입체 영상") || lower.contains("깊이 패럴랙스") || lower.contains("움직이는 사진") || lower.contains("立体動画") || lower.contains("视差视频") || lower.contains("視差影片") { return "depthParallaxVideo" }
+        if lower.contains("specimen") || lower.contains("typeface") || lower.contains("font") && (lower.contains("kit") || lower.contains("glyph") || lower.contains("preview") || lower.contains("inspect")) || lower.contains("폰트 시편") || lower.contains("서체 견본") || lower.contains("フォント見本") || lower.contains("字体样本") || lower.contains("字體樣本") { return "fontSpecimen" }
+        if lower.contains("research matrix") || lower.contains("citation matrix") || lower.contains("conflict") && lower.contains("document") || lower.contains("교차 검증") || lower.contains("교차 분석") || lower.contains("리서치 매트릭스") || lower.contains("모순 분석") || lower.contains("クロスチェック") || lower.contains("交叉验证") || lower.contains("交叉驗證") { return "researchMatrix" }
         if lower.contains(".svg") || lower.contains("vectorize") || lower.contains("scalable svg") || lower.contains("벡터화") || lower.contains("svg 변환") || lower.contains("ベクター") || lower.contains("矢量") || lower.contains("向量") || lower.contains("vektorisier") || lower.contains("vectoriz") || lower.contains("vectoris") || lower.contains("vettorial") { return "vectorizeSVG" }
         if lower.contains(".epub") || lower.contains("epub") || lower.contains("apple books") || lower.contains("ebook") || lower.contains("전자책") || lower.contains("이북") || lower.contains("電子書籍") || lower.contains("电子书") || lower.contains("電子書") || lower.contains("libro electrónico") || lower.contains("livre numérique") { return "publishEPUB" }
         if lower.contains("apply") && (lower.contains("lut") || lower.contains(".cube")) || lower.contains("transfer") && lower.contains("color grade") || lower.contains("lut 적용") || lower.contains("색감 이식") || lower.contains("색감 적용") { return "applyColorLUT" }
@@ -688,6 +701,26 @@ final class StudioWorkspaceModel {
             hints.append("target platform: Pro Color Grading (17x17x17 3D .cube LUT)")
         } else if lower.contains("jira") || lower.contains("linear") || lower.contains("trello") || lower.contains("kanban") || lower.contains("칸반") || lower.contains("스프린트") {
             hints.append("target platform: Project Tracking (interactive Kanban action board .html)")
+        } else if lower.contains("garageband") || lower.contains("logic") || lower.contains("ableton") || lower.contains("midi") || lower.contains("미디") || lower.contains("악보") || lower.contains("楽譜") || lower.contains("扒谱") {
+            hints.append("target platform: DAW / Music Production (editable Standard MIDI .mid score or studio audio synth)")
+        } else if lower.contains("karaoke") || lower.contains("mr") || lower.contains("반주") || lower.contains("보컬") || lower.contains("stem") || lower.contains("カラオケ") || lower.contains("伴奏") {
+            hints.append("target goal: Vocal & Instrumental Stem Separation (.m4a)")
+        } else if lower.contains("8d") || lower.contains("spatial") || lower.contains("binaural") || lower.contains("공간음향") || lower.contains("입체음향") || lower.contains("立体音響") || lower.contains("空间音频") {
+            hints.append("target goal: 3D Spatial Binaural Audio (.m4a)")
+        } else if lower.contains("font") || lower.contains("typeface") || lower.contains("폰트") || lower.contains("서체") || lower.contains("フォント") || lower.contains("字体") {
+            hints.append("target goal: CoreText Interactive Type Specimen & CSS/SwiftUI kit (.html)")
+        }
+        // Negation & constraint awareness across languages
+        if lower.contains("without crop") || lower.contains("no crop") || lower.contains("자르지 말고") || lower.contains("안 자르고") || lower.contains("切らずに") || lower.contains("不裁剪") || lower.contains("ohne zuschnitt") || lower.contains("sin recortar") || lower.contains("sans recadrer") {
+            hints.append("constraint: preserve full frame without cropping (pad/fit)")
+        }
+        if lower.contains("lossless") || lower.contains("무손실") || lower.contains("화질 유지") || lower.contains("無劣化") || lower.contains("无损") || lower.contains("verlustfrei") {
+            hints.append("constraint: lossless / highest fidelity output")
+        }
+        if lower.contains("too dark") || lower.contains("어두워") || lower.contains("어둡") || lower.contains("暗い") || lower.contains("太暗") {
+            hints.append("symptom fix: brighten exposure and pro-enhance clarity")
+        } else if lower.contains("too quiet") || lower.contains("소리 작") || lower.contains("목소리 작") || lower.contains("声が小さい") || lower.contains("声音太小") {
+            hints.append("symptom fix: boost vocal clarity and normalize audio loudness")
         }
         return hints.isEmpty ? nil : hints.joined(separator: "; ")
     }
@@ -1917,6 +1950,7 @@ final class StudioWorkspaceModel {
                     add("i1-nobg", String(localized: "Remove the background as a transparent PNG"), String(localized: "\"Remove image background with MyConverter\""), .intelligence, priority: 94)
                     add("i1-pro-enhance-std", String(localized: "Auto-level horizon and pro-enhance color & clarity"), String(localized: "\"Auto-level and enhance photos with Studio\""), .creative, priority: signals.isLowLightOrFlatPhoto ? 99 : 92)
                     add("i1-depth-cover", String(localized: "Turn this photo into a depth-layered magazine cover poster"), String(localized: "\"Create depth-layered cover poster in Studio\""), .creative, priority: signals.hasFacesInImage ? 96 : 88)
+                    add("i1-depth-parallax-mp4", String(localized: "Bring this photo to life as a 2.5D neural depth-parallax video (.mp4)"), String(localized: "\"Create 2.5D depth-parallax video in Studio\""), .creative, priority: signals.hasFacesInImage ? 100 : 96)
                     add("i1-spatial-usdz", String(localized: "Turn this photo into an interactive 3D AR model (.usdz)"), String(localized: "\"Create 3D AR spatial model in Studio\""), .creative, priority: signals.hasFacesInImage ? 99 : 95)
                     add("i1-spatial-3d", String(localized: "Turn this photo into an interactive 3D spatial depth card (.html)"), String(localized: "\"Create 3D spatial photo card in Studio\""), .creative, priority: signals.hasFacesInImage ? 94 : 89)
                     add("i1-product-packshot", String(localized: "Turn this into a studio product packshot with grounded shadow"), String(localized: "\"Create product studio packshot in Studio\""), .workflow, priority: signals.isSquareImage ? 95 : 90)
@@ -1968,6 +2002,9 @@ final class StudioWorkspaceModel {
                 add("i1-palette", String(localized: "Extract the dominant color palette with HEX codes"), String(localized: "\"Extract color palette in Studio\""), .creative, priority: 72)
                 return selectDiverseSuggestions(from: pool)
             } else if iCount == 2 {
+                if signals.hasBeforeAfterPhotoPair {
+                    add("i2-wipe-video", String(localized: "Create a Vision-aligned Before & After liquid wipe reveal video (.mp4)"), String(localized: "\"Create before and after wipe video in Studio\""), .creative, priority: 100)
+                }
                 add("i2-beforeafter", String(localized: "Create a side-by-side before & after comparison"), String(localized: "\"Create before and after comparison in Studio\""), .creative, priority: 96)
                 add("i2-lut-transfer", String(localized: "Transfer the film color grade from the second photo onto the first"), String(localized: "\"Transfer photo color grade with 3D LUT in Studio\""), .creative, priority: 95)
                 if signals.hasActualGPS || signals.hasTravelGeoPhotoBatch {
@@ -2005,10 +2042,19 @@ final class StudioWorkspaceModel {
         if aCount > 0 {
             if aCount == 1 {
                 if signals.isLikelyMusicOrInstrumental {
-                    if signals.estimatedAudioBPM > 0 {
-                        add("a1-beat-visualizer", String(localized: "Create a \(signals.estimatedAudioBPM) BPM beat-synced spectrum visualizer video (.mp4)"), String(localized: "\"Create beat-synced visualizer video in Studio\""), .creative, priority: 100)
+                    if signals.hasCenterPannedVocals {
+                        add("a1-stem-separate", String(localized: "Separate vocals and karaoke instrumental stems (.m4a)"), String(localized: "\"Separate audio vocals and instrumental in Studio\""), .intelligence, priority: 100)
+                    }
+                    if let key = signals.estimatedMusicalKey {
+                        add("a1-audio-midi", String(localized: "Transcribe melody & chords into editable MIDI (.mid) (\(key))"), String(localized: "\"Transcribe audio to MIDI in Studio\""), .creative, priority: 100)
                     } else {
-                        add("a1-beat-visualizer", String(localized: "Create a beat-synced 32-band FFT music visualizer video (.mp4)"), String(localized: "\"Create beat-synced visualizer video in Studio\""), .creative, priority: 98)
+                        add("a1-audio-midi", String(localized: "Transcribe melody & chords into an editable MIDI score (.mid)"), String(localized: "\"Transcribe audio to MIDI in Studio\""), .creative, priority: 97)
+                    }
+                    add("a1-spatial-8d", String(localized: "Transform into immersive 3D Spatial 8D binaural audio (.m4a)"), String(localized: "\"Render 3D spatial 8D audio in Studio\""), .creative, priority: 98)
+                    if signals.estimatedAudioBPM > 0 {
+                        add("a1-beat-visualizer", String(localized: "Create a \(signals.estimatedAudioBPM) BPM beat-synced spectrum visualizer video (.mp4)"), String(localized: "\"Create beat-synced visualizer video in Studio\""), .creative, priority: 99)
+                    } else {
+                        add("a1-beat-visualizer", String(localized: "Create a beat-synced 32-band FFT music visualizer video (.mp4)"), String(localized: "\"Create beat-synced visualizer video in Studio\""), .creative, priority: 96)
                     }
                     add("a1-ringtone-music", String(localized: "Create a 30-second iPhone ringtone (.m4r)"), String(localized: "\"Create iPhone ringtone in Studio\""), .workflow, priority: 99)
                     add("a1-waveform-music", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 95)
@@ -2047,6 +2093,15 @@ final class StudioWorkspaceModel {
                 }
                 add("a1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxAudioDurationSeconds >= 20 ? 93 : 82)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
+                if !signals.isLikelyMusicOrInstrumental {
+                    if signals.hasCenterPannedVocals {
+                        add("a1-stem-separate", String(localized: "Separate vocals and karaoke instrumental stems (.m4a)"), String(localized: "\"Separate audio vocals and instrumental in Studio\""), .workflow, priority: 95)
+                    }
+                    if signals.isMelodicMusic {
+                        add("a1-audio-midi", String(localized: "Transcribe melody & chords into an editable MIDI score (.mid)"), String(localized: "\"Transcribe audio to MIDI in Studio\""), .creative, priority: 93)
+                    }
+                    add("a1-spatial-8d", String(localized: "Transform into immersive 3D Spatial 8D binaural audio (.m4a)"), String(localized: "\"Render 3D spatial 8D audio in Studio\""), .creative, priority: 86)
+                }
                 add("a1-speed15", String(localized: "Speed up this audio to 1.5× for faster listening"), String(localized: "\"Change audio speed in Studio\""), .workflow, priority: 82)
                 add("a1-sound", String(localized: "Detect and timestamp sound events with SoundAnalysis"), String(localized: "\"Classify audio sounds with Studio\""), .privacy, priority: 80)
                 add("a1-wf-png", String(localized: "Render a high-res audio waveform artwork PNG"), String(localized: "\"Render audio waveform PNG in Studio\""), .creative, priority: 74)
@@ -2135,6 +2190,7 @@ final class StudioWorkspaceModel {
                 add("p1-inspect", String(localized: "Inspect PDF page count, dimensions, and metadata"), String(localized: "\"Inspect PDF structure in Studio\""), .privacy, priority: 72)
                 return selectDiverseSuggestions(from: pool)
             } else {
+                add("pn-research-matrix", String(localized: "Cross-check all \(pCount) PDFs into a cited Research Matrix & conflict brief (.html)"), String(localized: "\"Synthesize multi-document research matrix in Studio\""), .intelligence, priority: 100)
                 add("pn-merge", String(localized: "Merge all \(pCount) PDFs into a single PDF"), String(localized: "\"Merge these PDFs into one\""), .workflow, priority: 96)
                 add("pn-compare", String(localized: "Compare these documents and highlight key differences with AI"), String(localized: "\"Compare documents with Studio AI\""), .intelligence, priority: signals.hasVersionedDocumentPair ? 100 : 97)
                 add("pn-compress", String(localized: "Compress all \(pCount) PDFs to smaller file sizes"), String(localized: "\"Compress PDFs in Studio\""), .conversion, priority: 90)
@@ -2166,6 +2222,7 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             }
             if tCount >= 2 {
+                add("txtn-research-matrix", String(localized: "Cross-check all \(tCount) documents into a cited Research Matrix & conflict brief (.html)"), String(localized: "\"Synthesize multi-document research matrix in Studio\""), .intelligence, priority: 100)
                 add("txtn-compare", String(localized: "Compare these documents and highlight key differences with AI"), String(localized: "\"Compare documents with Studio AI\""), .intelligence, priority: 97)
                 add("txtn-merge", String(localized: "Merge all \(tCount) documents into one Markdown file"), String(localized: "\"Merge text files in Studio\""), .workflow, priority: 92)
                 add("txtn-summary", String(localized: "Summarize all documents into a PDF report"), String(localized: "\"Summarize documents in Studio\""), .conversion, priority: 88)
@@ -2210,6 +2267,25 @@ final class StudioWorkspaceModel {
             return selectDiverseSuggestions(from: pool)
         }
 
+        // 12b. Standard MIDI score (.mid / .midi)
+        if signals.hasMIDIFile {
+            add("midi-render-piano", String(localized: "Render this MIDI score into warm studio piano audio (.m4a)"), String(localized: "\"Render MIDI score to audio in Studio\""), .conversion, priority: 100)
+            add("midi-render-electric", String(localized: "Render this MIDI score with warm electric Rhodes piano (.m4a)"), String(localized: "\"Render MIDI electric piano in Studio\""), .creative, priority: 95)
+            add("midi-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 74)
+            return selectDiverseSuggestions(from: pool)
+        }
+
+        // 12c. CoreText Font file (.ttf / .otf / .ttc)
+        if signals.hasFontFile {
+            if let family = signals.detectedFontFamilyName, !family.isEmpty {
+                add("font-specimen-named", String(localized: "Build an interactive CoreText Type Specimen & CSS kit for \(family) (.html)"), String(localized: "\"Create font type specimen in Studio\""), .creative, priority: 100)
+            } else {
+                add("font-specimen", String(localized: "Build an interactive CoreText Type Specimen & CSS/SwiftUI kit (.html)"), String(localized: "\"Create font type specimen in Studio\""), .creative, priority: 100)
+            }
+            add("font-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 74)
+            return selectDiverseSuggestions(from: pool)
+        }
+
         // 13. Fallback for other file types
         add("other-inspect", String(localized: "Inspect file details, codecs, and metadata"), String(localized: "\"Inspect media batch summary with MyConverter\""), .intelligence, priority: 90)
         add("other-zip", String(localized: "Bundle attached files into a ZIP archive"), String(localized: "\"Create ZIP archive in Studio\""), .workflow, priority: 85)
@@ -2249,6 +2325,8 @@ final class StudioWorkspaceModel {
         case imageAndAudio
         case imageOrPDF
         case audioVideoOrText
+        case midiFile
+        case fontFile
         case fileFreeOrAny
     }
 
@@ -2309,6 +2387,12 @@ final class StudioWorkspaceModel {
             return hasImages || hasPDFs || hasOutImage || hasOutPDF
         case .audioVideoOrText:
             return hasAudio || hasVideos || hasTextDocuments || hasOutAudio || hasOutVideo || hasOutText
+        case .midiFile:
+            let hasOutMIDI = latestResult?.outputFiles.contains { ["mid", "midi"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasMIDIFile || hasOutMIDI
+        case .fontFile:
+            let hasOutFont = latestResult?.outputFiles.contains { ["ttf", "otf", "ttc"].contains($0.fileExtension.lowercased()) } ?? false
+            return attachedFileSignals.hasFontFile || hasOutFont
         case .fileFreeOrAny:
             return true
         }
@@ -2707,6 +2791,30 @@ final class StudioWorkspaceModel {
         }
         if s.isStaticScreenOrSlideVideo && (id.contains("storyboard") || id.contains("chapters") || id.contains("speed")) {
             boost += 7
+        }
+        if (s.isMelodicMusic || s.estimatedMusicalKey != nil) && id.contains("audio-midi") {
+            boost += 12
+        }
+        if s.hasMIDIFile && id.contains("midi-audio") {
+            boost += 14
+        }
+        if s.hasCenterPannedVocals && id.contains("stem-sep") {
+            boost += 13
+        }
+        if (s.isLikelyMusicOrInstrumental || s.isMelodicMusic) && id.contains("spatial-8d") {
+            boost += 10
+        }
+        if (s.hasFacesInImage || !s.hasDocumentInImage && !s.hasScreenshotLikeImage) && id.contains("depth-parallax") {
+            boost += s.hasFacesInImage ? 11 : 6
+        }
+        if s.hasBeforeAfterPhotoPair && id.contains("wipe-reveal") {
+            boost += 12
+        }
+        if s.hasFontFile && id.contains("font-specimen") {
+            boost += 14
+        }
+        if s.isMultiDocumentResearchCorpus && id.contains("research-matrix") {
+            boost += 13
         }
         let affinity = StudioWorkspaceModel.savedCategoryAffinity()[category.rawValue] ?? 0
         if affinity >= 3 {
@@ -3330,6 +3438,8 @@ final class StudioWorkspaceModel {
 
     private static var cachedWordEmbeddings: [NLLanguage: NLEmbedding] = [:]
     private static var cachedSentenceEmbeddings: [NLLanguage: NLEmbedding] = [:]
+    private static var cachedCatalogSentenceVectors: [NLLanguage: [String: [Float]]] = [:]
+    private static var pendingCatalogVectorLanguages = Set<NLLanguage>()
     private static var attemptedEmbeddingLanguages: Set<NLLanguage> = []
     private static var cachedSemanticNeighbors: [String: Set<String>] = [:]
     private static var cachedSentenceDistances: [String: Double] = [:]
@@ -3384,8 +3494,8 @@ final class StudioWorkspaceModel {
     private static var pendingSentenceQueryKeys = Set<String>()
 
     /// Computes or retrieves cached phrase-level cosine distances between the user's descriptive typing
-    /// and eligible catalog prompts off the MainActor so conversational thoughts with zero keyword overlap
-    /// ("확대해도 안 깨지게", "make this read like a book") surface the right Studio workflows organically.
+    /// and EVERY eligible catalog prompt off the MainActor using pre-normalized NLEmbedding sentence vectors
+    /// and Accelerate vDSP SIMD dot products so conversational thoughts across all 150+ workflows match effortlessly.
     private func scheduleSentenceEmbeddingLookupIfNeeded(
         for normalizedQuery: String,
         candidates: [IndexedSearchableSuggestion]
@@ -3396,20 +3506,72 @@ final class StudioWorkspaceModel {
         let queryKey = "\(targetLang.rawValue)|\(normalizedQuery)"
         guard !Self.pendingSentenceQueryKeys.contains(queryKey) else { return }
 
-        // Check if we already cached distances for the top candidate sample
-        let sample = Array(candidates.prefix(40))
-        let missing = sample.filter { Self.cachedSentenceDistances["\(queryKey)|\($0.item.id)"] == nil }
+        // Ensure full-catalog L2-normalized vectors are built once per language in the background
+        if Self.cachedCatalogSentenceVectors[targetLang] == nil && !Self.pendingCatalogVectorLanguages.contains(targetLang) {
+            Self.pendingCatalogVectorLanguages.insert(targetLang)
+            let allPairs = Self.indexedPromptCatalog.map { (id: $0.item.id, prompt: $0.lowerPrompt) }
+            Task.detached(priority: .utility) {
+                var vecMap: [String: [Float]] = [:]
+                vecMap.reserveCapacity(allPairs.count)
+                if let emb = NLEmbedding.sentenceEmbedding(for: targetLang) {
+                    for pair in allPairs {
+                        if let rawVec = emb.vector(for: pair.prompt), !rawVec.isEmpty {
+                            let fVec = rawVec.map(Float.init)
+                            var normSq: Float = 0
+                            vDSP_svesq(fVec, 1, &normSq, vDSP_Length(fVec.count))
+                            let norm = sqrt(normSq)
+                            if norm > 1e-6 {
+                                var inv = 1.0 / norm
+                                var unit = [Float](repeating: 0, count: fVec.count)
+                                vDSP_vsmul(fVec, 1, &inv, &unit, 1, vDSP_Length(fVec.count))
+                                vecMap[pair.id] = unit
+                            }
+                        }
+                    }
+                }
+                let finalMap = vecMap
+                await MainActor.run {
+                    Self.pendingCatalogVectorLanguages.remove(targetLang)
+                    if !finalMap.isEmpty {
+                        Self.cachedCatalogSentenceVectors[targetLang] = finalMap
+                    }
+                }
+            }
+        }
+
+        let missing = candidates.filter { Self.cachedSentenceDistances["\(queryKey)|\($0.item.id)"] == nil }
         guard !missing.isEmpty else { return }
 
         Self.pendingSentenceQueryKeys.insert(queryKey)
-        let pairs = missing.map { (id: $0.item.id, prompt: $0.lowerPrompt) }
+        let precomputedVecs = Self.cachedCatalogSentenceVectors[targetLang]
+        let missingPairs = missing.map { (id: $0.item.id, prompt: $0.lowerPrompt) }
         Task.detached(priority: .utility) { [weak self] in
             var computed: [String: Double] = [:]
             if let emb = NLEmbedding.sentenceEmbedding(for: targetLang) {
-                for pair in pairs {
-                    let dist = emb.distance(between: normalizedQuery, and: pair.prompt, distanceType: .cosine)
-                    if dist.isFinite && dist > 0 && dist < 2.0 {
-                        computed["\(queryKey)|\(pair.id)"] = dist
+                if let precomputedVecs, !precomputedVecs.isEmpty, let qRaw = emb.vector(for: normalizedQuery), !qRaw.isEmpty {
+                    let qFloat = qRaw.map(Float.init)
+                    var qNormSq: Float = 0
+                    vDSP_svesq(qFloat, 1, &qNormSq, vDSP_Length(qFloat.count))
+                    let qNorm = sqrt(qNormSq)
+                    if qNorm > 1e-6 {
+                        var invQ = 1.0 / qNorm
+                        var qUnit = [Float](repeating: 0, count: qFloat.count)
+                        vDSP_vsmul(qFloat, 1, &invQ, &qUnit, 1, vDSP_Length(qFloat.count))
+                        for pair in missingPairs {
+                            if let pUnit = precomputedVecs[pair.id], pUnit.count == qUnit.count {
+                                var dot: Float = 0
+                                vDSP_dotpr(qUnit, 1, pUnit, 1, &dot, vDSP_Length(qUnit.count))
+                                let cosDist = max(0.0, min(2.0, Double(1.0 - dot)))
+                                computed["\(queryKey)|\(pair.id)"] = cosDist
+                            }
+                        }
+                    }
+                } else {
+                    for pair in missingPairs.prefix(64) {
+                        let dist = emb.distance(between: normalizedQuery, and: pair.prompt, distanceType: .cosine)
+                        if dist.isFinite && dist > 0 && dist < 2.0 {
+                            computed["\(queryKey)|\(pair.id)"] = dist
+                        }
                     }
                 }
             }
@@ -3417,7 +3579,7 @@ final class StudioWorkspaceModel {
             await MainActor.run { [weak self] in
                 Self.pendingSentenceQueryKeys.remove(queryKey)
                 guard !finalComputed.isEmpty else { return }
-                if Self.cachedSentenceDistances.count > 1_200 {
+                if Self.cachedSentenceDistances.count > 2_400 {
                     Self.cachedSentenceDistances.removeAll()
                 }
                 for (k, v) in finalComputed {
@@ -3709,6 +3871,14 @@ final class StudioWorkspaceModel {
         case "applyColorLUT": return String(localized: "apply 3D LUT color grading")
         case "beatVisualizer": return String(localized: "render a beat-synced FFT visualizer video (.mp4)")
         case "kanbanBoard": return String(localized: "build an interactive Kanban action board (.html)")
+        case "audioToMIDI": return String(localized: "transcribe melody & chords into editable MIDI (.mid)")
+        case "midiToAudio": return String(localized: "render MIDI score into studio piano audio (.m4a)")
+        case "separateStems": return String(localized: "separate vocals and karaoke instrumental stems (.m4a)")
+        case "spatial3DAudio": return String(localized: "render immersive 3D spatial 8D audio (.m4a)")
+        case "depthParallaxVideo": return String(localized: "animate photo into a 2.5D depth-parallax video (.mp4)")
+        case "beforeAfterWipe": return String(localized: "create a before & after liquid wipe reveal video (.mp4)")
+        case "fontSpecimen": return String(localized: "build an interactive CoreText type specimen (.html)")
+        case "researchMatrix": return String(localized: "cross-check documents into a cited research matrix (.html)")
         case "pdf": return String(localized: "combine into a PDF")
         default: return nil
         }
@@ -3726,7 +3896,8 @@ final class StudioWorkspaceModel {
             "720", "720p", "9:16", "16:9", "1:1", "4:5", "4:3", "bg", "wm", "hq", "ig", "yt", "sub", "bw", "pip",
             "lufs", "md", "html", "ai", "hdr", "fps", "mb", "kb",
             "usdz", "gpx", "ar", "3d", "swift", "py", "ts", "js", "sql", "go", "rs", "css",
-            "svg", "epub", "cube", "lut", "bpm", "fft", "kanban"
+            "svg", "epub", "cube", "lut", "bpm", "fft", "kanban",
+            "midi", "mid", "ttf", "otf", "ttc", "8d", "hrtf", "mr", "stems", "karaoke", "parallax", "font"
         ]
         let parts = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
         var didChange = false
@@ -4004,7 +4175,7 @@ final class StudioWorkspaceModel {
         "ルート": ["gpx", "gps", "route", "map", "travel"],
         "路线": ["gpx", "gps", "route", "map", "travel"],
         "路線": ["gpx", "gps", "route", "map", "travel"],
-        "코드": ["code", "architecture", "blueprint", "diagram", "symbols"],
+        "코드": ["code", "architecture", "blueprint", "diagram", "symbols", "midi", "chords"],
         "구조도": ["code", "architecture", "blueprint", "diagram", "symbols"],
         "아키텍처": ["code", "architecture", "blueprint", "diagram", "symbols"],
         "의존성": ["code", "architecture", "blueprint", "diagram", "symbols"],
@@ -4071,7 +4242,69 @@ final class StudioWorkspaceModel {
         "업무보드": ["kanban", "sprint", "board", "action", "tasks"],
         "カンバン": ["kanban", "sprint", "board", "action", "tasks"],
         "看板": ["kanban", "sprint", "board", "action", "tasks"],
-        "kanban": ["kanban", "sprint", "board", "action", "tasks", "todo", "html"]
+        "kanban": ["kanban", "sprint", "board", "action", "tasks", "todo", "html"],
+        // Quantum 10-language synonyms + Japanese Romaji & Chinese Pinyin phonetics
+        "midi": ["midi", "mid", "melody", "chords", "piano", "score", "garageband", "logic"],
+        "미디": ["midi", "mid", "melody", "chords", "piano", "score"],
+        "악보": ["midi", "mid", "melody", "chords", "piano", "score"],
+        "멜로디": ["midi", "mid", "melody", "chords", "piano"],
+        "코드진행": ["midi", "mid", "chords", "melody", "harmony"],
+        "楽譜": ["midi", "mid", "melody", "chords", "piano", "score"],
+        "扒谱": ["midi", "mid", "melody", "chords", "piano", "score"],
+        "樂譜": ["midi", "mid", "melody", "chords", "piano", "score"],
+        "partitura": ["midi", "mid", "melody", "chords", "score"],
+        "partition": ["midi", "mid", "melody", "chords", "score"],
+        "noten": ["midi", "mid", "melody", "chords", "score"],
+        "karaoke": ["karaoke", "stems", "vocals", "instrumental", "separate", "mr", "acapella"],
+        "반주": ["karaoke", "stems", "vocals", "instrumental", "separate", "mr"],
+        "mr": ["karaoke", "stems", "vocals", "instrumental", "separate"],
+        "보컬": ["vocals", "stems", "karaoke", "instrumental", "separate", "acapella"],
+        "보컬분리": ["vocals", "stems", "karaoke", "instrumental", "separate"],
+        "보컬제거": ["vocals", "stems", "karaoke", "instrumental", "separate"],
+        "아카펠라": ["vocals", "stems", "acapella", "separate"],
+        "カラオケ": ["karaoke", "stems", "vocals", "instrumental", "separate"],
+        "伴奏": ["karaoke", "stems", "vocals", "instrumental", "separate"],
+        "人声": ["vocals", "stems", "karaoke", "instrumental", "separate"],
+        "人聲": ["vocals", "stems", "karaoke", "instrumental", "separate"],
+        "stems": ["stems", "vocals", "instrumental", "karaoke", "separate"],
+        "8d": ["8d", "spatial", "binaural", "hrtf", "3d", "concert", "audio"],
+        "공간음향": ["8d", "spatial", "binaural", "hrtf", "3d", "audio"],
+        "입체음향": ["8d", "spatial", "binaural", "hrtf", "3d", "audio"],
+        "立体音響": ["8d", "spatial", "binaural", "hrtf", "3d", "audio"],
+        "空间音频": ["8d", "spatial", "binaural", "hrtf", "3d", "audio"],
+        "空間音訊": ["8d", "spatial", "binaural", "hrtf", "3d", "audio"],
+        "binaural": ["8d", "spatial", "binaural", "hrtf", "3d", "audio"],
+        "움직이는사진": ["parallax", "2.5d", "depth", "motion", "video", "mp4"],
+        "입체영상": ["parallax", "2.5d", "depth", "motion", "video", "mp4"],
+        "패럴랙스": ["parallax", "2.5d", "depth", "motion", "video", "mp4"],
+        "와이프": ["wipe", "before", "after", "reveal", "comparison", "video"],
+        "폰트": ["font", "typeface", "specimen", "glyph", "ttf", "otf", "css"],
+        "서체": ["font", "typeface", "specimen", "glyph", "ttf", "otf", "css"],
+        "글꼴": ["font", "typeface", "specimen", "glyph", "ttf", "otf", "css"],
+        "フォント": ["font", "typeface", "specimen", "glyph", "ttf", "otf"],
+        "字体": ["font", "typeface", "specimen", "glyph", "ttf", "otf"],
+        "字體": ["font", "typeface", "specimen", "glyph", "ttf", "otf"],
+        "schrift": ["font", "typeface", "specimen", "glyph", "ttf", "otf"],
+        "police": ["font", "typeface", "specimen", "glyph", "ttf", "otf"],
+        "fuente": ["font", "typeface", "specimen", "glyph", "ttf", "otf"],
+        "교차검증": ["research", "matrix", "citation", "conflict", "compare", "synthesis"],
+        "교차분석": ["research", "matrix", "citation", "conflict", "compare", "synthesis"],
+        "모순": ["research", "matrix", "citation", "conflict", "compare"],
+        "交叉验证": ["research", "matrix", "citation", "conflict", "compare"],
+        "交叉驗證": ["research", "matrix", "citation", "conflict", "compare"],
+        // Japanese Romaji & Chinese Pinyin natural typing bridges
+        "gakufu": ["midi", "mid", "melody", "chords", "score"],
+        "kukan": ["8d", "spatial", "binaural", "3d", "audio"],
+        "fonto": ["font", "typeface", "specimen", "glyph"],
+        "hikaku": ["compare", "research", "matrix", "diff"],
+        "rittai": ["parallax", "3d", "usdz", "spatial"],
+        "beijing": ["background", "remove", "transparent", "png"],
+        "yasuo": ["compress", "mb", "mp4", "pdf"],
+        "fanyi": ["translate", "bilingual"],
+        "zimu": ["subtitle", "srt", "caption"],
+        "banzou": ["karaoke", "stems", "vocals", "instrumental"],
+        "ziti": ["font", "typeface", "specimen", "glyph"],
+        "duibi": ["compare", "research", "matrix", "before", "after"]
     ]
 
     private struct IndexedSearchableSuggestion {
@@ -4485,18 +4718,54 @@ final class StudioWorkspaceModel {
         let mediaScope = currentMediaAffinityScope
 
         let eligibleCatalog = Self.indexedPromptCatalog.filter { satisfies($0.requirement) }
-        if normalizedQuery.count >= 5 {
+        if normalizedQuery.count >= 4 {
             scheduleSentenceEmbeddingLookupIfNeeded(for: normalizedQuery, candidates: eligibleCatalog)
         }
+
+        // 10-Language Problem-to-Solution Symptom Graph & Negation/Constraint Intent Signals
+        let wantsNoCrop = normalizedQuery.contains("without crop") || normalizedQuery.contains("no crop")
+            || normalizedQuery.contains("자르지 말고") || normalizedQuery.contains("안 자르")
+            || normalizedQuery.contains("切らずに") || normalizedQuery.contains("不裁剪") || normalizedQuery.contains("不裁切")
+            || normalizedQuery.contains("ohne zuschnitt") || normalizedQuery.contains("sin recortar") || normalizedQuery.contains("sans recadrer")
+        let wantsNoAudio = normalizedQuery.contains("no audio") || normalizedQuery.contains("without audio") || normalizedQuery.contains("without sound")
+            || normalizedQuery.contains("소리 빼") || normalizedQuery.contains("소리 없") || normalizedQuery.contains("음소거")
+            || normalizedQuery.contains("無音") || normalizedQuery.contains("静音") || normalizedQuery.contains("静默")
+        let wantsLossless = normalizedQuery.contains("lossless") || normalizedQuery.contains("무손실") || normalizedQuery.contains("화질 유지")
+            || normalizedQuery.contains("無劣化") || normalizedQuery.contains("无损") || normalizedQuery.contains("無損")
+            || normalizedQuery.contains("verlustfrei") || normalizedQuery.contains("sin pérdida") || normalizedQuery.contains("sans perte")
+        let symptomDark = normalizedQuery.contains("too dark") || normalizedQuery.contains("underexposed") || normalizedQuery.contains("어두") || normalizedQuery.contains("어둡") || normalizedQuery.contains("暗") || normalizedQuery.contains("dunkel") || normalizedQuery.contains("oscuro") || normalizedQuery.contains("sombre")
+        let symptomQuiet = normalizedQuery.contains("too quiet") || normalizedQuery.contains("can't hear") || normalizedQuery.contains("소리 작") || normalizedQuery.contains("소리가 작") || normalizedQuery.contains("목소리 작") || normalizedQuery.contains("声が小さ") || normalizedQuery.contains("声音太小") || normalizedQuery.contains("zu leise")
+        let symptomTooBig = normalizedQuery.contains("too big") || normalizedQuery.contains("too large") || normalizedQuery.contains("용량 커") || normalizedQuery.contains("용량이 커") || normalizedQuery.contains("안 보내") || normalizedQuery.contains("重すぎ") || normalizedQuery.contains("太大") || normalizedQuery.contains("zu groß") || normalizedQuery.contains("trop lourd")
+        let symptomCrooked = normalizedQuery.contains("crooked") || normalizedQuery.contains("tilted") || normalizedQuery.contains("삐뚤") || normalizedQuery.contains("기울") || normalizedQuery.contains("傾") || normalizedQuery.contains("歪") || normalizedQuery.contains("schief")
+        let symptomCantCopy = normalizedQuery.contains("can't copy") || normalizedQuery.contains("unsearchable") || normalizedQuery.contains("안 긁") || normalizedQuery.contains("복사 안") || normalizedQuery.contains("コピーでき") || normalizedQuery.contains("无法复制")
 
         for entry in eligibleCatalog {
             let entryIntent = entry.intentKey
             let exactMarkovBoost = markovNextLower.contains(entry.lowerPrompt) ? 8 : 0
             let intentMarkovBoost = min(7, Int(((markovIntentWeights[entryIntent] ?? 0) * 1.6).rounded()))
             let habitBoost = min(5, Int(((decayedHabits["\(mediaScope):\(entryIntent)"] ?? 0) * 0.6).rounded()))
-            let sentenceBoost = normalizedQuery.count >= 5
+            let sentenceBoost = normalizedQuery.count >= 4
                 ? Self.cachedSentenceSimilarityBoost(for: normalizedQuery, entryID: entry.item.id)
                 : 0
+            var symptomConstraintBoost = 0
+            if wantsNoCrop {
+                if entry.item.id.contains("pad") || entry.lowerPrompt.contains("without cropping") || entry.lowerPrompt.contains("fit") { symptomConstraintBoost += 14 }
+                else if entry.item.id.contains("crop") { symptomConstraintBoost -= 16 }
+            }
+            if wantsNoAudio {
+                if entry.item.id.contains("mute") { symptomConstraintBoost += 16 }
+                else if entry.item.id.contains("transcribe") || entry.item.id.contains("srt") { symptomConstraintBoost -= 14 }
+            }
+            if wantsLossless {
+                if entry.item.id.contains("flac") || entry.item.id.contains("png") || entry.item.id.contains("upscale") { symptomConstraintBoost += 12 }
+                else if entry.item.id.contains("compress") { symptomConstraintBoost -= 10 }
+            }
+            if symptomDark && (entry.item.id.contains("enhance") || entry.item.id.contains("horizon")) { symptomConstraintBoost += 16 }
+            if symptomQuiet && (entry.item.id.contains("voice") || entry.item.id.contains("normalize") || entry.item.id.contains("clean")) { symptomConstraintBoost += 16 }
+            if symptomTooBig && (entry.item.id.contains("compress") || entry.item.id.contains("webp") || entry.item.id.contains("10mb")) { symptomConstraintBoost += 16 }
+            if symptomCrooked && (entry.item.id.contains("horizon") || entry.item.id.contains("enhance") || entry.item.id.contains("scan")) { symptomConstraintBoost += 16 }
+            if symptomCantCopy && (entry.item.id.contains("searchable") || entry.item.id.contains("ocr") || entry.item.id.contains("markdown")) { symptomConstraintBoost += 16 }
+
             let beforeCount = scored.count
             evaluateIndexed(
                 item: entry.item,
@@ -4510,13 +4779,13 @@ final class StudioWorkspaceModel {
                 keywordChosungs: entry.keywordChosungs,
                 foldedAccentTokens: entry.foldedAccentTokens,
                 category: entry.category,
-                contextBoost: exactMarkovBoost + intentMarkovBoost + habitBoost + sentenceBoost
+                contextBoost: exactMarkovBoost + intentMarkovBoost + habitBoost + sentenceBoost + symptomConstraintBoost
             )
-            // Pure conceptual phrase match via NLEmbedding.sentenceEmbedding when zero literal keywords overlapped
-            if scored.count == beforeCount && sentenceBoost >= 11 && !seenPrompts.contains(entry.lowerPrompt) {
+            // Pure conceptual phrase match via NLEmbedding.sentenceEmbedding OR natural symptom match when zero literal keywords overlapped
+            if scored.count == beforeCount && (sentenceBoost >= 11 || symptomConstraintBoost >= 14) && !seenPrompts.contains(entry.lowerPrompt) {
                 let signalBoost = signalRelevanceBoost(for: entry.item.id, keywords: entry.lowerKeywords, category: entry.category)
                 seenPrompts.insert(entry.lowerPrompt)
-                scored.append((entry.item, entry.category, sentenceBoost + exactMarkovBoost + intentMarkovBoost + habitBoost + signalBoost))
+                scored.append((entry.item, entry.category, sentenceBoost + symptomConstraintBoost + exactMarkovBoost + intentMarkovBoost + habitBoost + signalBoost))
             }
         }
 
@@ -6953,6 +7222,71 @@ final class StudioWorkspaceModel {
             keywords: ["carousel", "instagram", "cardnews", "5", "slides", "카드뉴스", "인스타", "캐러셀"],
             requirement: .fileFreeOrAny,
             category: .creative
+        ),
+        // Quantum Apple-Framework Studio Workflows
+        StudioSearchableSuggestion(
+            id: "cat-aud-audio-midi",
+            prompt: String(localized: "Transcribe melody & chords into an editable MIDI score (.mid)"),
+            siriHint: String(localized: "\"Transcribe audio to MIDI in Studio\""),
+            keywords: ["midi", "mid", "melody", "chords", "score", "piano", "garageband", "logic", "미디", "악보", "멜로디", "코드", "피아노롤", "楽譜", "扒谱", "樂譜", "partitura", "partition", "noten"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-midi-audio",
+            prompt: String(localized: "Render this MIDI score into warm studio piano audio (.m4a)"),
+            siriHint: String(localized: "\"Render MIDI score to audio in Studio\""),
+            keywords: ["midi", "mid", "render", "synth", "piano", "audio", "m4a", "미디", "오디오", "피아노", "연주", "合成", "レンダリング"],
+            requirement: .midiFile,
+            category: .conversion
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-stem-sep",
+            prompt: String(localized: "Separate vocals and karaoke instrumental stems (.m4a)"),
+            siriHint: String(localized: "\"Separate audio vocals and instrumental in Studio\""),
+            keywords: ["stems", "vocals", "instrumental", "karaoke", "mr", "acapella", "separate", "remove", "보컬", "분리", "제거", "반주", "노래방", "아카펠라", "カラオケ", "ボーカル分離", "伴奏", "人声分离", "人聲分離", "stems"],
+            requirement: .audioOrVideo,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-aud-spatial-8d",
+            prompt: String(localized: "Transform into immersive 3D Spatial 8D binaural audio (.m4a)"),
+            siriHint: String(localized: "\"Render 3D spatial 8D audio in Studio\""),
+            keywords: ["8d", "spatial", "binaural", "3d", "hrtf", "concert", "hall", "surround", "공간음향", "입체음향", "공간", "立体音響", "空间音频", "空間音訊", "espacial", "raumklang"],
+            requirement: .audioOrVideo,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-depth-parallax",
+            prompt: String(localized: "Bring this photo to life as a 2.5D neural depth-parallax video (.mp4)"),
+            siriHint: String(localized: "\"Create 2.5D depth-parallax video in Studio\""),
+            keywords: ["parallax", "2.5d", "depth", "3d", "motion", "animate", "live", "dolly", "video", "mp4", "움직이는", "입체영상", "패럴랙스", "깊이", "시차", "立体動画", "视差视频", "視差影片"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-img-wipe-reveal",
+            prompt: String(localized: "Create a Vision-aligned Before & After liquid wipe reveal video (.mp4)"),
+            siriHint: String(localized: "\"Create before and after wipe video in Studio\""),
+            keywords: ["wipe", "before", "after", "reveal", "comparison", "video", "mp4", "비포애프터", "와이프", "전후비교", "영상", "比較動画", "对比视频", "對比影片"],
+            requirement: .multipleImages,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-font-specimen",
+            prompt: String(localized: "Build an interactive CoreText Type Specimen & CSS/SwiftUI kit (.html)"),
+            siriHint: String(localized: "\"Create font type specimen in Studio\""),
+            keywords: ["font", "typeface", "specimen", "glyph", "ttf", "otf", "typography", "css", "swiftui", "폰트", "서체", "글꼴", "견본", "フォント", "字体", "字體", "schrift", "police", "fuente"],
+            requirement: .fontFile,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-docs-research-matrix",
+            prompt: String(localized: "Cross-check all documents into a cited Research Matrix & conflict brief (.html)"),
+            siriHint: String(localized: "\"Synthesize multi-document research matrix in Studio\""),
+            keywords: ["research", "matrix", "citation", "cross-check", "conflict", "consensus", "compare", "synthesis", "교차검증", "교차분석", "모순", "인용", "매트릭스", "리서치", "クロスチェック", "交叉验证", "交叉驗證"],
+            requirement: .multipleFiles,
+            category: .intelligence
         )
     ]
 
@@ -7100,6 +7434,19 @@ final class StudioWorkspaceModel {
             if ext == "cube" {
                 return [
                     String(localized: "Compute SHA-256 checksum for this file"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "mid" || ext == "midi" {
+                return [
+                    String(localized: "Render this MIDI score into warm studio piano audio (.m4a)"),
+                    String(localized: "Render this MIDI score with warm electric Rhodes piano (.m4a)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "ttf" || ext == "otf" || ext == "ttc" {
+                return [
+                    String(localized: "Build an interactive CoreText Type Specimen & CSS/SwiftUI kit (.html)"),
                     String(localized: "Bundle all generated files into a single ZIP archive")
                 ]
             }
@@ -9235,6 +9582,88 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .transcribeAudioToMIDI:
+            let res = try await StudioQuantumAppleEngines.transcribeAudioToMIDI(files, onSubProgress: onSubProgress)
+            let chordLine = res.chords.isEmpty ? "" : "\nChords: \(res.chords.joined(separator: " → "))"
+            return StudioExecutionResult(
+                summary: String(localized: "Transcribed \(res.noteCount) MIDI notes in \(res.keyName) (~ \(res.bpm) BPM)."),
+                actionLabel: String(localized: "Audio to MIDI Score"),
+                systemImage: "pianokeys.inverse",
+                textOutput: "Key: \(res.keyName) · Tempo: \(res.bpm) BPM · Notes: \(res.noteCount)\(chordLine)",
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .renderMIDIToAudio(timbre):
+            let res = try await StudioQuantumAppleEngines.renderMIDIToAudio(files, timbre: timbre, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Synthesized studio audio (\(res.noteCount) notes, \(String(format: "%.1fs", res.durationSeconds)))."),
+                actionLabel: String(localized: "MIDI Studio Audio"),
+                systemImage: "music.note",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .separateAudioStems(mode):
+            let res = try await StudioQuantumAppleEngines.separateAudioStems(files, mode: mode, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Separated \(res.modeLabel) via Accelerate vDSP STFT (\(res.outputs.count) stem track(s))."),
+                actionLabel: String(localized: "Vocal & Instrumental Stems"),
+                systemImage: "slider.vertical.3",
+                textOutput: nil,
+                outputFiles: res.outputs,
+                completedAt: .now
+            )
+
+        case let .renderSpatial3DAudio(preset):
+            let res = try await StudioQuantumAppleEngines.renderSpatial3DAudio(files, preset: preset, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Rendered immersive '\(res.presetTitle)' HRTF binaural spatial audio (.m4a)."),
+                actionLabel: String(localized: "Spatial 3D Audio"),
+                systemImage: "airpodsmax",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createDepthParallaxVideo(motionStyle):
+            let res = try await StudioQuantumAppleEngines.createDepthParallaxVideo(files, motionStyle: motionStyle, onSubProgress: onSubProgress)
+            let label = res.isBeforeAfterWipe ? String(localized: "Before/After Wipe Video") : String(localized: "2.5D Depth-Parallax Video")
+            let sum = res.isBeforeAfterWipe
+                ? String(localized: "Rendered Vision-aligned Before & After liquid wipe reveal video (.mp4).")
+                : String(localized: "Rendered 2.5D neural depth-parallax motion video (.mp4) with Vision subject separation.")
+            return StudioExecutionResult(
+                summary: sum,
+                actionLabel: label,
+                systemImage: res.isBeforeAfterWipe ? "rectangle.split.2x1.fill" : "cube.transparent.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateFontSpecimenStudio:
+            let res = try await StudioQuantumAppleEngines.generateFontSpecimenStudio(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Built interactive CoreText Type Specimen for '\(res.familyName)' (\(res.glyphCount) glyphs)."),
+                actionLabel: String(localized: "CoreText Type Specimen"),
+                systemImage: "textformat",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .synthesizeMultiDocumentResearchMatrix:
+            let res = try await StudioQuantumAppleEngines.synthesizeMultiDocumentResearchMatrix(files, userPrompt: originalPrompt, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Cross-checked \(res.documentCount) documents with \(res.findingCount) cited findings."),
+                actionLabel: String(localized: "Cited Research Matrix"),
+                systemImage: "doc.text.magnifyingglass",
+                textOutput: res.summaryText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -11365,6 +11794,13 @@ nonisolated enum StudioResolvedAction: Sendable {
     case applyColorLUT(intensity: Double)
     case createBeatSyncedVisualizerVideo
     case generateInteractiveKanbanHTML
+    case transcribeAudioToMIDI
+    case renderMIDIToAudio(timbre: String)
+    case separateAudioStems(mode: String)
+    case renderSpatial3DAudio(preset: String)
+    case createDepthParallaxVideo(motionStyle: String)
+    case generateFontSpecimenStudio
+    case synthesizeMultiDocumentResearchMatrix
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -11627,6 +12063,13 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .applyColorLUT: String(localized: "Applying 3D color LUT via Metal CoreImage…")
         case .createBeatSyncedVisualizerVideo: String(localized: "Computing 32-band Accelerate FFT spectrum & rendering beat visualizer…")
         case .generateInteractiveKanbanHTML: String(localized: "Structuring action items & decisions into an interactive Kanban board…")
+        case .transcribeAudioToMIDI: String(localized: "Analyzing harmonic pitch & chords via Accelerate FFT into MIDI (.mid)…")
+        case .renderMIDIToAudio: String(localized: "Synthesizing stereo studio piano audio (.m4a) from MIDI score…")
+        case .separateAudioStems: String(localized: "Separating vocal & instrumental stems via Accelerate STFT…")
+        case .renderSpatial3DAudio: String(localized: "Rendering 3D HRTF binaural spatial audio via AVAudioEnvironmentNode…")
+        case .createDepthParallaxVideo: String(localized: "Lifting Vision depth layers & rendering 2.5D motion video (.mp4)…")
+        case .generateFontSpecimenStudio: String(localized: "Inspecting CoreText metrics & building interactive Type Specimen…")
+        case .synthesizeMultiDocumentResearchMatrix: String(localized: "Cross-referencing documents with NLEmbedding & FoundationModels…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -11887,6 +12330,20 @@ nonisolated enum StudioResolvedAction: Sendable {
             "waveform.circle.fill"
         case .generateInteractiveKanbanHTML:
             "rectangle.split.3x1.fill"
+        case .transcribeAudioToMIDI:
+            "pianokeys.inverse"
+        case .renderMIDIToAudio:
+            "music.note"
+        case .separateAudioStems:
+            "slider.vertical.3"
+        case .renderSpatial3DAudio:
+            "airpodsmax"
+        case .createDepthParallaxVideo:
+            "cube.transparent.fill"
+        case .generateFontSpecimenStudio:
+            "textformat"
+        case .synthesizeMultiDocumentResearchMatrix:
+            "doc.text.magnifyingglass"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -12417,6 +12874,61 @@ enum StudioNaturalLanguageRouter {
         // Interactive Kanban Action & Decision Sprint Board (.html)
         if fileCount > 0 && (lower.contains("kanban") || lower.contains("action board") || lower.contains("sprint board") || lower.contains("칸반") || lower.contains("액션 보드") || lower.contains("스프린트 보드") || lower.contains("업무 보드") || lower.contains("カンバン") || lower.contains("看板") || lower.contains("tablero kanban") || lower.contains("tableau kanban")) {
             return .generateInteractiveKanbanHTML
+        }
+
+        // Standard MIDI (.mid) -> Studio Piano / Electric / Synth Audio (.m4a)
+        if fileCount > 0 && (lower.contains("midi") || lower.contains(".mid") || lower.contains("미디")) && (lower.contains("render") || lower.contains("audio") || lower.contains(".m4a") || lower.contains("rhodes") || lower.contains("synth") || lower.contains("오디오") || lower.contains("연주") || lower.contains("合成") || lower.contains("피아노 오디오")) {
+            let timbre = (lower.contains("electric") || lower.contains("rhodes") || lower.contains("일렉"))
+                ? "electric"
+                : ((lower.contains("synth") || lower.contains("신스")) ? "synth" : "piano")
+            return .renderMIDIToAudio(timbre: timbre)
+        }
+
+        // Audio / Video -> Editable Standard MIDI Score (.mid) via Accelerate FFT + Chromagram
+        if (hasAudio || hasVideos) && (lower.contains("midi") || lower.contains(".mid") || lower.contains("미디") || lower.contains("악보") || lower.contains("멜로디 추출") || lower.contains("楽譜") || lower.contains("ピアノロール") || lower.contains("扒谱") || lower.contains("樂譜") || lower.contains("partitura") || lower.contains("partition")) {
+            return .transcribeAudioToMIDI
+        }
+
+        // Accelerate vDSP STFT Vocal & Karaoke Instrumental Stem Separator (.m4a)
+        if (hasAudio || hasVideos) && (lower.contains("stem") || lower.contains("karaoke") || lower.contains("acapella") || (lower.contains("vocal") && (lower.contains("separat") || lower.contains("remov") || lower.contains("isolat") || lower.contains("extract") || lower.contains("only"))) || lower.contains("보컬 분리") || lower.contains("보컬 제거") || lower.contains("보컬 추출") || lower.contains("반주") || lower.contains("mr 추출") || lower.contains("mr 제거") || lower.contains("노래방") || lower.contains("カラオケ") || lower.contains("ボーカル分離") || lower.contains("伴奏") || lower.contains("人声分离") || lower.contains("人聲分離")) {
+            let mode: String
+            if (lower.contains("vocals only") || lower.contains("acapella") || lower.contains("보컬만") || lower.contains("아카펠라")) && !lower.contains("instrumental") && !lower.contains("반주") {
+                mode = "vocals"
+            } else if (lower.contains("remove vocal") || lower.contains("karaoke only") || lower.contains("보컬 제거") || lower.contains("반주만")) && !lower.contains("separat") && !lower.contains("분리") {
+                mode = "instrumental"
+            } else {
+                mode = "both"
+            }
+            return .separateAudioStems(mode: mode)
+        }
+
+        // AVAudioEnvironmentNode 3D Spatial / 8D Binaural Audio (.m4a)
+        if (hasAudio || hasVideos) && (lower.contains("8d") || lower.contains("binaural") || lower.contains("hrtf") || (lower.contains("spatial") && (lower.contains("audio") || lower.contains("sound") || lower.contains("3d"))) || lower.contains("공간 음향") || lower.contains("공간음향") || lower.contains("입체 음향") || lower.contains("입체음향") || lower.contains("立体音響") || lower.contains("空间音频") || lower.contains("空間音訊")) {
+            let preset = (lower.contains("hall") || lower.contains("concert") || lower.contains("콘서트") || lower.contains("공연장"))
+                ? "concertHall"
+                : ((lower.contains("studio") || lower.contains("스튜디오")) ? "studio" : "orbit8d")
+            return .renderSpatial3DAudio(preset: preset)
+        }
+
+        // Vision-Aligned Before/After Liquid Wipe Reveal Video (.mp4)
+        if hasImages && fileCount >= 2 && (lower.contains("wipe") || lower.contains("와이프") || (lower.contains("reveal") && lower.contains("video"))) {
+            return .createDepthParallaxVideo(motionStyle: "beforeAfterWipe")
+        }
+
+        // Vision 2.5D Neural Depth-Parallax Cinema Photo-to-Video (.mp4)
+        if hasImages && (lower.contains("depth-parallax") || lower.contains("parallax video") || lower.contains("2.5d") || lower.contains("bring this photo to life") || lower.contains("dolly zoom") || lower.contains("깊이 패럴랙스") || lower.contains("입체 영상") || lower.contains("움직이는 사진") || lower.contains("立体動画") || lower.contains("视差视频") || lower.contains("視差影片")) {
+            let style = (lower.contains("dolly") || lower.contains("돌리")) ? "dollyZoom" : "orbit"
+            return .createDepthParallaxVideo(motionStyle: style)
+        }
+
+        // CoreText Font Specimen & Typography Studio (.ttf/.otf -> .html)
+        if fileCount > 0 && (lower.contains("type specimen") || lower.contains("font specimen") || lower.contains("coretext") || lower.contains("폰트 시편") || lower.contains("서체 견본") || lower.contains("폰트 견본") || lower.contains("フォント見本") || lower.contains("字体样本") || lower.contains("字體樣本")) {
+            return .generateFontSpecimenStudio
+        }
+
+        // Multi-Document NLEmbedding + FoundationModels Cited Research Matrix (.html)
+        if fileCount >= 2 && (lower.contains("research matrix") || lower.contains("citation matrix") || lower.contains("cross-check") || lower.contains("conflict brief") || lower.contains("교차 검증") || lower.contains("교차 분석") || lower.contains("리서치 매트릭스") || lower.contains("모순 분석") || lower.contains("クロスチェック") || lower.contains("交叉验证") || lower.contains("交叉驗證")) {
+            return .synthesizeMultiDocumentResearchMatrix
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

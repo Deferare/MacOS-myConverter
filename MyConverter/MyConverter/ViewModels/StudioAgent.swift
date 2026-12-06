@@ -1079,6 +1079,21 @@ enum StudioAgentRunner {
             if hasAudio { domains.insert(.audioEdit) }
             if hasImages { domains.insert(.imageEdit) }
         }
+        if lower.contains("midi") || lower.contains(".mid") || lower.contains("미디") || lower.contains("악보") || lower.contains("stem") || lower.contains("karaoke") || lower.contains("보컬") || lower.contains("반주") || lower.contains("8d") || lower.contains("spatial audio") || lower.contains("binaural") || lower.contains("공간음향") || lower.contains("입체음향") || lower.contains("カラオケ") || lower.contains("立体音響") {
+            domains.insert(.audioEdit)
+            if hasVideos { domains.insert(.videoEdit) }
+        }
+        if lower.contains("depth-parallax") || lower.contains("parallax video") || lower.contains("2.5d") || lower.contains("wipe") || lower.contains("움직이는 사진") || lower.contains("입체 영상") || lower.contains("와이프") {
+            if hasImages { domains.insert(.imageEdit) }
+        }
+        if lower.contains("font") || lower.contains("specimen") || lower.contains("typeface") || lower.contains("폰트") || lower.contains("서체") || lower.contains("フォント") || lower.contains("字体") {
+            domains.insert(.textData)
+        }
+        if lower.contains("research matrix") || lower.contains("citation") || lower.contains("cross-check") || lower.contains("교차 검증") || lower.contains("교차 분석") || lower.contains("모순") {
+            if hasPDFs { domains.insert(.pdf) }
+            if hasTextDocuments { domains.insert(.textData) }
+            if hasImages { domains.insert(.imageEdit) }
+        }
         if lower.contains("배경") || lower.contains("누끼") || lower.contains("모자이크") || lower.contains("얼굴") || lower.contains("blur") || lower.contains("워터마크") || lower.contains("watermark") {
             if hasImages { domains.insert(.imageEdit) }
             if hasPDFs { domains.insert(.pdf) }
@@ -1391,7 +1406,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "spatialParallaxCard", "spatial3DUSDZ", "geoRouteGPX", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "vectorizeSVG", "extractColorLUT", "applyColorLUT", "publishEPUB", "kanbanBoard", "depthParallaxVideo", "beforeAfterWipeVideo", "researchMatrix", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1523,6 +1538,12 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .publishEBookEPUB
         case "kanbanBoard":
             action = .generateInteractiveKanbanHTML
+        case "depthParallaxVideo":
+            action = .createDepthParallaxVideo(motionStyle: arguments.mockupTheme ?? "orbit")
+        case "beforeAfterWipeVideo":
+            action = .createDepthParallaxVideo(motionStyle: "beforeAfterWipe")
+        case "researchMatrix":
+            action = .synthesizeMultiDocumentResearchMatrix
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1931,7 +1952,7 @@ private nonisolated struct StudioAudioEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
+            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "createBeatVisualizerVideo", "transcribeAudioToMIDI", "renderMIDIToAudio", "separateAudioStems", "renderSpatial3DAudio", "podcastShowNotes", "twoHostPodcast", "kanbanBoard", "podcastPreset"
         ]))
         var operation: String
 
@@ -2011,6 +2032,14 @@ private nonisolated struct StudioAudioEditTool: Tool {
             action = .createAudiogramQuoteVideo
         case "createBeatVisualizerVideo":
             action = .createBeatSyncedVisualizerVideo
+        case "transcribeAudioToMIDI":
+            action = .transcribeAudioToMIDI
+        case "renderMIDIToAudio":
+            action = .renderMIDIToAudio(timbre: arguments.videoTitle ?? "piano")
+        case "separateAudioStems":
+            action = .separateAudioStems(mode: arguments.videoTitle ?? "both")
+        case "renderSpatial3DAudio":
+            action = .renderSpatial3DAudio(preset: arguments.videoTitle ?? "orbit8d")
         case "podcastShowNotes":
             action = .generateInteractivePodcastShowNotesHTML
         case "twoHostPodcast":
@@ -2089,7 +2118,7 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "convertToMarkdown", "extractStructuredJSON", "expenseLedgerCSV", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "interactiveDataDashboard", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "convertToMarkdown", "extractStructuredJSON", "expenseLedgerCSV", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "researchMatrix", "interactiveDataDashboard", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -2196,6 +2225,8 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .publishEBookEPUB
         case "kanbanBoard":
             action = .generateInteractiveKanbanHTML
+        case "researchMatrix":
+            action = .synthesizeMultiDocumentResearchMatrix
         case "expenseLedgerCSV":
             action = .extractExpenseLedgerCSV
         case "interactiveDataDashboard":
@@ -2230,7 +2261,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2295,6 +2326,10 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.publishEBookEPUB)
         case "kanbanBoard":
             return try await context.executeAction(.generateInteractiveKanbanHTML)
+        case "fontSpecimen":
+            return try await context.executeAction(.generateFontSpecimenStudio)
+        case "researchMatrix":
+            return try await context.executeAction(.synthesizeMultiDocumentResearchMatrix)
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":

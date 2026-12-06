@@ -1358,8 +1358,23 @@ struct StudioWorkspaceView: View {
             if case .image = StudioOutputFileCategory.classify(url: $0.url) { return true }
             return false
         }
-        // 0: Showcase carousel (default for 2...8 images), 1: Grid, 2: List
+        let dualStemPair: (vocals: StudioOutputFile, instrumental: StudioOutputFile)? = {
+            guard result.outputFiles.count == 2 else { return nil }
+            let bothAudio = result.outputFiles.allSatisfy {
+                if case .audio = StudioOutputFileCategory.classify(url: $0.url) { return true }
+                return false
+            }
+            guard bothAudio else { return nil }
+            let vIdx = result.outputFiles.firstIndex { $0.filename.localizedCaseInsensitiveContains("vocal") }
+            let iIdx = result.outputFiles.firstIndex { $0.filename.localizedCaseInsensitiveContains("instrumental") || $0.filename.localizedCaseInsensitiveContains("karaoke") }
+            if let vIdx, let iIdx, vIdx != iIdx {
+                return (result.outputFiles[vIdx], result.outputFiles[iIdx])
+            }
+            return nil
+        }()
+        // 0: Showcase carousel (for 2...8 images) or Live Dual-Stem Mixer (for Vocal+Instrumental stems), 1: Grid, 2: List
         let defaultMultiMode: Int = {
+            if dualStemPair != nil { return 0 }
             if allOutputsAreImages {
                 return result.outputFiles.count <= 8 ? 0 : 1
             }
@@ -1857,7 +1872,21 @@ struct StudioWorkspaceView: View {
                         )
                     } else {
                         VStack(spacing: 12) {
-                            if activeMultiMode == 0 && allOutputsAreImages {
+                            if activeMultiMode == 0, let stems = dualStemPair {
+                                StudioInteractiveAudioStemMixerStage(
+                                    vocalFile: stems.vocals,
+                                    instrumentalFile: stems.instrumental,
+                                    isCompact: isCompact,
+                                    onExportFile: { prepareExport(for: $0) },
+                                    onAccentChanged: { primary, secondary in
+                                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.42)) {
+                                            chameleonResultAccent = primary
+                                            chameleonResultSecondary = secondary
+                                        }
+                                    }
+                                )
+                                .transition(.opacity)
+                            } else if activeMultiMode == 0 && allOutputsAreImages {
                                 StudioMultiImageShowcaseCarousel(
                                     files: result.outputFiles,
                                     isCompact: isCompact,
@@ -1975,9 +2004,15 @@ struct StudioWorkspaceView: View {
                             LiquidGlassHairlineDivider()
 
                             HStack(spacing: 8) {
-                                let modeOptions: [(mode: Int, icon: String, label: String)] = allOutputsAreImages
-                                    ? [(0, "rectangle.on.rectangle", String(localized: "Showcase")), (1, "square.grid.2x2", String(localized: "Grid")), (2, "list.bullet", String(localized: "List"))]
-                                    : [(1, "square.grid.2x2", String(localized: "Grid")), (2, "list.bullet", String(localized: "List"))]
+                                let modeOptions: [(mode: Int, icon: String, label: String)] = {
+                                    if dualStemPair != nil {
+                                        return [(0, "slider.vertical.3", String(localized: "Mixer")), (1, "square.grid.2x2", String(localized: "Grid")), (2, "list.bullet", String(localized: "List"))]
+                                    }
+                                    if allOutputsAreImages {
+                                        return [(0, "rectangle.on.rectangle", String(localized: "Showcase")), (1, "square.grid.2x2", String(localized: "Grid")), (2, "list.bullet", String(localized: "List"))]
+                                    }
+                                    return [(1, "square.grid.2x2", String(localized: "Grid")), (2, "list.bullet", String(localized: "List"))]
+                                }()
                                 GlassEffectContainer(spacing: 2) {
                                     HStack(spacing: 2) {
                                         ForEach(modeOptions, id: \.mode) { opt in
@@ -2928,6 +2963,8 @@ private enum StudioOutputFileCategory: Equatable {
     case vectorSVG
     case ebookEPUB
     case colorLUT
+    case midi
+    case font
     case calendar
     case contact
     case webpage
@@ -2960,6 +2997,10 @@ private enum StudioOutputFileCategory: Equatable {
             return .ebookEPUB
         case "cube":
             return .colorLUT
+        case "mid", "midi":
+            return .midi
+        case "ttf", "otf", "ttc":
+            return .font
         case "ics":
             return .calendar
         case "vcf":
@@ -2987,6 +3028,8 @@ private enum StudioOutputFileCategory: Equatable {
         case .vectorSVG: return Color(red: 0.52, green: 0.34, blue: 0.96)
         case .ebookEPUB: return Color(red: 0.95, green: 0.48, blue: 0.16)
         case .colorLUT: return Color(red: 0.14, green: 0.68, blue: 0.82)
+        case .midi: return Color(red: 0.50, green: 0.34, blue: 0.96)
+        case .font: return Color(red: 0.44, green: 0.36, blue: 0.94)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3007,6 +3050,8 @@ private enum StudioOutputFileCategory: Equatable {
         case .vectorSVG: return .pink
         case .ebookEPUB: return .yellow
         case .colorLUT: return .orange
+        case .midi: return .cyan
+        case .font: return .teal
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3027,6 +3072,8 @@ private enum StudioOutputFileCategory: Equatable {
         case .vectorSVG: return "scribble.variable"
         case .ebookEPUB: return "book.closed.fill"
         case .colorLUT: return "cube.fill"
+        case .midi: return "pianokeys.inverse"
+        case .font: return "textformat"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3085,6 +3132,10 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save EPUB")
         case .colorLUT:
             return String(localized: "Save LUT")
+        case .midi:
+            return String(localized: "Save MIDI")
+        case .font:
+            return String(localized: "Save Font")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -3821,6 +3872,7 @@ private struct StudioBeforeAfterImageStage: View {
     let afterImage: CGImage
     let displayScale: CGFloat
     let hasAlphaPotential: Bool
+    var accentColor: Color = .accentColor
     @Binding var splitFraction: CGFloat
 
     @Environment(\.colorScheme) private var colorScheme
@@ -3871,11 +3923,15 @@ private struct StudioBeforeAfterImageStage: View {
 
                 Image(systemName: "arrow.left.and.right")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(isDragging ? accentColor : .primary)
                     .frame(width: 32, height: 32)
                     .glassEffect(.regular.interactive(), in: Circle())
-                    .scaleEffect(isDragging ? 1.12 : 1.0)
-                    .shadow(color: .black.opacity(isDragging ? 0.34 : 0.24), radius: isDragging ? 9 : 6, y: 2)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(accentColor.opacity(isDragging ? 0.65 : 0.18), lineWidth: isDragging ? 1.4 : 0.75)
+                    }
+                    .scaleEffect(isDragging ? 1.14 : 1.0)
+                    .shadow(color: (isDragging ? accentColor : .black).opacity(isDragging ? 0.42 : 0.24), radius: isDragging ? 11 : 6, y: 2)
                     .position(x: dividerX, y: height / 2)
                     .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: isDragging)
 
@@ -4184,6 +4240,15 @@ private struct StudioSingleOutputHeroCard: View {
             switch cat {
             case .audio:
                 audioController.load(url: targetURL)
+                let acousticProfile = await StudioQuantumAppleEngines.probeAudioMusicologyAndStemProfile(url: targetURL)
+                let warmth = acousticProfile.spectralWarmth
+                let p = warmth > 0.58
+                    ? Color(red: 0.92, green: 0.38, blue: 0.36)
+                    : (warmth < 0.40 ? Color(red: 0.18, green: 0.62, blue: 0.96) : Color(red: 0.90, green: 0.27, blue: 0.54))
+                let s = warmth > 0.58
+                    ? Color(red: 0.96, green: 0.56, blue: 0.22)
+                    : (warmth < 0.40 ? Color(red: 0.52, green: 0.34, blue: 0.96) : Color.purple)
+                applyChameleonAccent(p, secondary: s)
             case .pdf:
                 let pdfMeta: (Int?, CGImage?, Bool, Bool) = await Task.detached(priority: .utility) {
                     guard let doc = PDFDocument(url: targetURL) else { return (nil, nil, false, false) }
@@ -4395,7 +4460,7 @@ private struct StudioSingleOutputHeroCard: View {
 
     private var showsStandaloneFileMeta: Bool {
         switch category {
-        case .pdf, .ebookEPUB, .calendar, .contact, .webpage, .archive, .generic:
+        case .pdf, .ebookEPUB, .font, .calendar, .contact, .webpage, .archive, .generic:
             return false
         default:
             return true
@@ -4592,6 +4657,27 @@ private struct StudioSingleOutputHeroCard: View {
                     applyChameleonAccent(primary, secondary: secondary)
                 }
             )
+        case .midi:
+            StudioInteractiveMIDIStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                secondaryAccentColor: activeSecondaryAccentColor,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .font:
+            StudioInteractiveFontSpecimenStage(
+                url: file.url,
+                filename: file.filename,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
         case .calendar:
             calendarHeroStage
         case .contact:
@@ -4617,6 +4703,7 @@ private struct StudioSingleOutputHeroCard: View {
                     afterImage: afterImg,
                     displayScale: displayScale,
                     hasAlphaPotential: hasAlphaPotential,
+                    accentColor: activeAccentColor,
                     splitFraction: $compareSplitFraction
                 )
             } else {
@@ -5080,7 +5167,7 @@ private struct StudioSingleOutputHeroCard: View {
                                 } label: {
                                     Image(systemName: isInlineVideoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                                         .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(isInlineVideoMuted ? category.accentColor : Color.primary)
+                                        .foregroundStyle(isInlineVideoMuted ? activeAccentColor : Color.primary)
                                         .contentTransition(.symbolEffect(.replace))
                                         .frame(width: 28, height: 28)
                                         .glassEffect(.regular.interactive(), in: Circle())
@@ -5289,14 +5376,14 @@ private struct StudioSingleOutputHeroCard: View {
                 if isRingtone {
                     Image(systemName: "bell.fill")
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(category.accentColor)
+                        .foregroundStyle(activeAccentColor)
                 }
                 Text(isRingtone ? "Ringtone" : file.fileExtension)
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(category.accentColor)
+                    .foregroundStyle(activeAccentColor)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2.5)
-                    .background(category.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
+                    .background(activeAccentColor.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
 
                 if let spec = audioController.audioSpecBadge {
                     Text(spec)
@@ -5318,7 +5405,7 @@ private struct StudioSingleOutputHeroCard: View {
                 bars: audioController.waveformBars,
                 progress: progress,
                 duration: audioController.duration,
-                accentColor: category.accentColor,
+                accentColor: activeAccentColor,
                 isPlaying: audioController.isPlaying
             ) { fraction in
                 audioController.seek(toFraction: fraction)
@@ -5330,7 +5417,7 @@ private struct StudioSingleOutputHeroCard: View {
                 StudioInteractiveAudioChapterStrip(
                     companionText: companionTextOutput,
                     currentTime: audioController.currentTime,
-                    accentColor: category.accentColor
+                    accentColor: activeAccentColor
                 ) { targetSec in
                     audioController.seek(to: targetSec)
                     if !audioController.isPlaying {
@@ -5354,8 +5441,15 @@ private struct StudioSingleOutputHeroCard: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .frame(height: 30)
-                    .background(category.accentColor, in: Capsule())
-                    .shadow(color: category.accentColor.opacity(audioController.isPlaying ? 0.36 : 0.20), radius: 8, y: 2)
+                    .background(
+                        LinearGradient(
+                            colors: [activeAccentColor, activeSecondaryAccentColor],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ),
+                        in: Capsule()
+                    )
+                    .shadow(color: activeAccentColor.opacity(audioController.isPlaying ? 0.36 : 0.20), radius: 8, y: 2)
                 }
                 .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.04, pressedScale: 0.95))
                 .accessibilityLabel(Text(audioController.isPlaying ? "Pause audio" : "Play audio"))
@@ -5403,7 +5497,7 @@ private struct StudioSingleOutputHeroCard: View {
                                 .frame(width: 28, height: 28)
                                 .background {
                                     if audioController.isLooping {
-                                        Circle().fill(category.accentColor)
+                                        Circle().fill(activeAccentColor)
                                     }
                                 }
                                 .glassEffect(.regular.interactive(), in: Circle())
@@ -5422,7 +5516,7 @@ private struct StudioSingleOutputHeroCard: View {
                                 .frame(height: 28)
                                 .background {
                                     if audioController.playbackRate != 1.0 {
-                                        Capsule().fill(category.accentColor)
+                                        Capsule().fill(activeAccentColor)
                                     }
                                 }
                                 .glassEffect(.regular.interactive(), in: Capsule())
@@ -5436,12 +5530,12 @@ private struct StudioSingleOutputHeroCard: View {
         .padding(14)
         .background {
             ZStack {
-                LiquidGlassControlSurface(cornerRadius: 16, accentTint: category.accentColor)
+                LiquidGlassControlSurface(cornerRadius: 16, accentTint: activeAccentColor)
                 if audioController.isPlaying && !reduceMotion {
                     RadialGradient(
                         colors: [
-                            category.accentColor.opacity(colorScheme == .dark ? (0.14 + activeBarEnergy * 0.16) : (0.08 + activeBarEnergy * 0.10)),
-                            category.secondaryAccentColor.opacity(0.04),
+                            activeAccentColor.opacity(colorScheme == .dark ? (0.14 + activeBarEnergy * 0.16) : (0.08 + activeBarEnergy * 0.10)),
+                            activeSecondaryAccentColor.opacity(0.05),
                             .clear
                         ],
                         center: UnitPoint(x: min(max(progress, 0.12), 0.88), y: 0.5),
@@ -5746,7 +5840,7 @@ private struct StudioSingleOutputHeroCard: View {
                                         .frame(width: 22, height: 22)
                                         .background {
                                             if isShowingPDFSearch {
-                                                Circle().fill(category.accentColor)
+                                                Circle().fill(activeAccentColor)
                                             }
                                         }
                                         .glassEffect(.regular.interactive(), in: Circle())
@@ -5768,7 +5862,7 @@ private struct StudioSingleOutputHeroCard: View {
                                         .frame(width: 22, height: 22)
                                         .background {
                                             if isShowingPDFGrid {
-                                                Circle().fill(category.accentColor)
+                                                Circle().fill(activeAccentColor)
                                             }
                                         }
                                         .glassEffect(.regular.interactive(), in: Circle())
@@ -6562,7 +6656,7 @@ private struct StudioSingleOutputHeroCard: View {
         }
         .padding(14)
         .background {
-            LiquidGlassControlSurface(cornerRadius: 16, isHighlighted: isPreviewHovered, accentTint: category.accentColor)
+            LiquidGlassControlSurface(cornerRadius: 16, isHighlighted: isPreviewHovered, accentTint: activeAccentColor)
         }
         #if os(macOS)
         .onHover { isPreviewHovered = $0 }
@@ -6987,6 +7081,34 @@ private struct StudioSingleOutputHeroCard: View {
                         }
                         .buttonStyle(TactileGlassButtonStyle())
                         .help(String(localized: "Copy 3D LUT file contents"))
+
+                    case .midi:
+                        Button {
+                            onRunFollowUp(String(localized: "Render this MIDI score into warm studio piano audio (.m4a)"))
+                        } label: {
+                            Label(String(localized: "Render Audio"), systemImage: "music.note")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Synthesize MIDI into warm studio audio (.m4a)"))
+
+                    case .font:
+                        Button {
+                            onRunFollowUp(String(localized: "Build an interactive CoreText Type Specimen & CSS/SwiftUI kit (.html)"))
+                        } label: {
+                            Label(String(localized: "Specimen HTML"), systemImage: "textformat")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+                        .help(String(localized: "Generate interactive HTML Type Specimen"))
 
                     case .archive:
                         Button {
@@ -7954,7 +8076,7 @@ struct StudioExportFileDocument: FileDocument {
             .plainText, .utf8PlainText,
             .data, .item
         ]
-        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "md", "m4r", "json", "csv", "html", "ics", "vcf", "svg", "epub", "cube", "usdz", "gpx"] {
+        for ext in ["mkv", "webm", "avif", "flac", "opus", "srt", "md", "m4r", "json", "csv", "html", "ics", "vcf", "svg", "epub", "cube", "usdz", "gpx", "mid", "midi", "ttf", "otf", "ttc"] {
             if let ut = UTType(filenameExtension: ext), !types.contains(ut) {
                 types.append(ut)
             }

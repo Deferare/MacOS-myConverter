@@ -14909,6 +14909,19 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var estimatedAudioBPM: Int = 0
     var isStaticScreenOrSlideVideo: Bool = false
     var hasMeetingTranscriptSignals: Bool = false
+    var hasMIDIFile: Bool = false
+    var detectedMIDINoteCount: Int = 0
+    var detectedMIDIBPM: Int = 0
+    var hasFontFile: Bool = false
+    var detectedFontFamilyName: String? = nil
+    var detectedFontGlyphCount: Int = 0
+    var estimatedMusicalKey: String? = nil
+    var isMelodicMusic: Bool = false
+    var hasCenterPannedVocals: Bool = false
+    var audioSpectralWarmth: Double = 0.5
+    var detectedCameraLensSummary: String? = nil
+    var isMultiDocumentResearchCorpus: Bool = false
+    var hasBeforeAfterPhotoPair: Bool = false
     var attachedExtensions: [String] = []
     var richContextSummary: String = ""
 }
@@ -14940,6 +14953,7 @@ nonisolated enum StudioAttachmentSignalProber {
         var seenImageExts = Set<String>()
         var seenLandscapeImage = false
         var seenPortraitImage = false
+        var imageAspectRatios: [Double] = []
         var documentBaseStems: [String] = []
         var seenAllExts = Set<String>()
         let exifDateFormatter: DateFormatter = {
@@ -14959,6 +14973,22 @@ nonisolated enum StudioAttachmentSignalProber {
             if ext == "svg" { signals.hasSVGFile = true }
             if ext == "cube" { signals.hasColorLUTFile = true }
             if ext == "epub" { signals.hasEPUBFile = true }
+            if ext == "mid" || ext == "midi" {
+                signals.hasMIDIFile = true
+                if let midiProfile = StudioQuantumAppleEngines.probeMIDIFileProfile(url: url) {
+                    signals.detectedMIDINoteCount = max(signals.detectedMIDINoteCount, midiProfile.noteCount)
+                    signals.detectedMIDIBPM = midiProfile.bpm
+                    if signals.estimatedMusicalKey == nil { signals.estimatedMusicalKey = midiProfile.keySignature }
+                }
+            }
+            if ext == "ttf" || ext == "otf" || ext == "ttc" {
+                signals.hasFontFile = true
+                if signals.detectedFontFamilyName == nil,
+                   let fontProfile = StudioQuantumAppleEngines.probeFontFileProfile(url: url) {
+                    signals.detectedFontFamilyName = fontProfile.familyName
+                    signals.detectedFontGlyphCount = fontProfile.glyphCount
+                }
+            }
             if ext == "pdf" || StudioWorkspaceModel.isTextDocumentURL(url) {
                 documentBaseStems.append(url.deletingPathExtension().lastPathComponent.lowercased())
             }
@@ -15042,6 +15072,10 @@ nonisolated enum StudioAttachmentSignalProber {
                         }
                         if ratio >= 1.15 { seenLandscapeImage = true }
                         else if ratio <= 0.87 { seenPortraitImage = true }
+                        imageAspectRatios.append(ratio)
+                    }
+                    if signals.detectedCameraLensSummary == nil {
+                        signals.detectedCameraLensSummary = StudioQuantumAppleEngines.probeCameraLensSummary(props: props)
                     }
                     let nameLower = url.lastPathComponent.lowercased()
                     if nameLower.contains("screenshot") || nameLower.contains("스크린샷") || nameLower.contains("화면") || nameLower.contains("capture") {
@@ -15237,10 +15271,15 @@ nonisolated enum StudioAttachmentSignalProber {
                     spectralProbedAudioCount += 1
                     async let spectralProbe = StudioNextGenAppleEngines.probeAudioSpectralProfile(url: url)
                     async let beatProbe = StudioUltraAppleEngines.probeAudioBeatProfile(url: url)
-                    let (spectral, beat) = await (spectralProbe, beatProbe)
+                    async let musicProbe = StudioQuantumAppleEngines.probeAudioMusicologyAndStemProfile(url: url)
+                    let (spectral, beat, music) = await (spectralProbe, beatProbe, musicProbe)
                     if spectral.isLikelyMusicOrInstrumental { signals.isLikelyMusicOrInstrumental = true }
                     if spectral.hasMultiSpeakerDynamics { signals.hasMultiSpeakerOrInterviewAudio = true }
                     if beat.estimatedBPM > 0 { signals.estimatedAudioBPM = beat.estimatedBPM }
+                    if let key = music.estimatedMusicalKey { signals.estimatedMusicalKey = key }
+                    if music.isMelodicMusic { signals.isMelodicMusic = true }
+                    if music.hasCenterPannedVocals { signals.hasCenterPannedVocals = true }
+                    signals.audioSpectralWarmth = music.spectralWarmth
                 }
             } else if ext == "zip" {
                 SecurityScopedResourceAccess.withAccess(to: url) {
@@ -15305,7 +15344,11 @@ nonisolated enum StudioAttachmentSignalProber {
         if seenLandscapeImage && seenPortraitImage {
             signals.hasMixedImageOrientations = true
         }
+        if imageAspectRatios.count == 2 && abs(imageAspectRatios[0] - imageAspectRatios[1]) <= 0.14 {
+            signals.hasBeforeAfterPhotoPair = true
+        }
         if documentBaseStems.count >= 2 {
+            signals.isMultiDocumentResearchCorpus = true
             let versionMarkers = ["v1", "v2", "v3", "draft", "final", "old", "new", "rev", "수정", "최종", "초안", "변경", "改訂", "最終", "草稿"]
             let normalizedStems = documentBaseStems.map { stem -> String in
                 stem.replacingOccurrences(of: #"[ _-]*(v\d+|draft|final|old|new|rev\d*|수정|최종|초안|변경|\d+)$"#, with: "", options: .regularExpression)
@@ -15422,6 +15465,17 @@ nonisolated enum StudioAttachmentSignalProber {
         if signals.estimatedAudioBPM > 0 { detectedHints.append("detected rhythmic tempo ~\(signals.estimatedAudioBPM) BPM (ideal for Accelerate FFT beat-synced kinetic visualizer .mp4)") }
         if signals.isStaticScreenOrSlideVideo { detectedHints.append("static presentation/screen-recording motion profile (ideal for chapters, storyboard, and 2x speed-up)") }
         if signals.hasMeetingTranscriptSignals { detectedHints.append("structured meeting/action-item transcript detected (ideal for interactive Kanban action board .html or two-host podcast)") }
+        if signals.hasMIDIFile { detectedHints.append("Standard MIDI score attached (\(signals.detectedMIDINoteCount) notes, ~\(signals.detectedMIDIBPM) BPM; ideal for studio audio synthesis .m4a)") }
+        if signals.hasFontFile {
+            let fontLabel = signals.detectedFontFamilyName ?? "font"
+            detectedHints.append("typeface file '\(fontLabel)' (\(signals.detectedFontGlyphCount) glyphs; ideal for CoreText interactive Type Specimen .html)")
+        }
+        if let key = signals.estimatedMusicalKey { detectedHints.append("detected musical key \(key) (ideal for Audio-to-MIDI .mid transcription)") }
+        if signals.hasCenterPannedVocals { detectedHints.append("stereo mix with center-panned vocals detected (ideal for Accelerate STFT Vocal & Karaoke stem separation)") }
+        if signals.isMelodicMusic { detectedHints.append("harmonic melodic audio ideal for MIDI score transcription (.mid) or 3D spatial 8D audio") }
+        if let lens = signals.detectedCameraLensSummary { detectedHints.append("camera lens telemetry: \(lens)") }
+        if signals.isMultiDocumentResearchCorpus { detectedHints.append("multi-document corpus (\(documentBaseStems.count) docs; ideal for cited cross-document Research Matrix & conflict synthesis)") }
+        if signals.hasBeforeAfterPhotoPair { detectedHints.append("matching 2-photo pair ideal for Vision-aligned Before/After wipe reveal video (.mp4) or color grade transfer") }
         if !signals.attachedExtensions.isEmpty { detectedHints.append("current formats: \(signals.attachedExtensions.joined(separator: ", "))") }
         if let lang = signals.detectedDocumentLanguage { detectedHints.append("document language: \(lang)") }
         if !detectedHints.isEmpty {

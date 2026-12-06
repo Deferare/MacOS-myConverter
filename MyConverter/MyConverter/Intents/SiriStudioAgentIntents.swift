@@ -6276,6 +6276,407 @@ extension CreateKanbanActionBoardIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreateKanbanActionBoardIntent: LongRunningIntent {}
 
+// MARK: - Transcribe Audio to Editable MIDI Score Intent (.mid)
+
+struct TranscribeAudioToMIDIIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Transcribe Audio to MIDI Score"
+    static let description = IntentDescription(
+        "Analyzes harmonic pitch, tempo, and chord progression via Accelerate vDSP FFT to transcribe audio into an editable Standard MIDI score (.mid).",
+        categoryName: "Studio AI",
+        searchKeywords: ["midi", "audio to midi", "melody", "chords", "미디", "악보", "楽譜", "扒谱"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio or Video",
+        description: "Music recording, instrument riff, or vocal humming to transcribe into MIDI.",
+        supportedContentTypes: [.audio, .movie, .video, .audiovisualContent]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Transcribe \(\.$inputFile) into editable MIDI (.mid)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Analyzing harmonic pitch & chords via Accelerate FFT into MIDI (.mid)…")
+
+        let res = try await StudioQuantumAppleEngines.transcribeAudioToMIDI([inputFile])
+        let midiType = UTType(filenameExtension: "mid") ?? .data
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: midiType)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Transcribed \(res.noteCount) MIDI notes in \(res.keyName) (~ \(res.bpm) BPM).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Audio to MIDI Score"),
+                detail: detail,
+                badges: [res.keyName, "\(res.bpm) BPM", "MID"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension TranscribeAudioToMIDIIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension TranscribeAudioToMIDIIntent: LongRunningIntent {}
+
+// MARK: - Render MIDI Score to Studio Audio Intent (.m4a)
+
+struct RenderMIDIToAudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Render MIDI Score to Studio Audio"
+    static let description = IntentDescription(
+        "Synthesizes a Standard MIDI (.mid) score into warm stereo felt-piano, electric Rhodes, or synth studio audio (.m4a) on-device.",
+        categoryName: "Studio AI",
+        searchKeywords: ["midi to audio", "render midi", "piano synth", "미디 오디오", "MIDI変換"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "MIDI File",
+        description: "Standard MIDI (.mid) file to synthesize.",
+        supportedContentTypes: [.midi, .data, .item]
+    )
+    var inputFile: IntentFile
+
+    @Parameter(
+        title: "Timbre",
+        description: "Instrument timbre: piano, electric, or synth.",
+        default: "piano"
+    )
+    var timbre: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Render \(\.$inputFile) to \(\.$timbre) studio audio (.m4a)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Synthesizing stereo studio piano audio (.m4a) from MIDI score…")
+
+        let res = try await StudioQuantumAppleEngines.renderMIDIToAudio([inputFile], timbre: timbre)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Audio)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Synthesized studio audio (\(res.noteCount) notes, \(String(format: "%.1fs", res.durationSeconds))).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "MIDI Studio Audio"),
+                detail: detail,
+                badges: ["Accelerate Synth", "\(res.noteCount) notes", "M4A"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RenderMIDIToAudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RenderMIDIToAudioIntent: LongRunningIntent {}
+
+// MARK: - Separate Vocal & Karaoke Instrumental Stems Intent (.m4a)
+
+struct SeparateAudioStemsIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Separate Vocal and Instrumental Stems"
+    static let description = IntentDescription(
+        "Runs Accelerate vDSP STFT Mid/Side spectral separation on-device to split audio into phase-locked Vocals and Karaoke Instrumental stems (.m4a).",
+        categoryName: "Studio AI",
+        searchKeywords: ["stems", "karaoke", "vocal remover", "acapella", "보컬 분리", "보컬 제거", "반주", "カラオケ", "人声分离"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio or Video",
+        description: "Music track or video to separate into Vocals and Instrumental stems.",
+        supportedContentTypes: [.audio, .movie, .video, .audiovisualContent]
+    )
+    var inputFile: IntentFile
+
+    @Parameter(
+        title: "Stem Mode",
+        description: "Output stems: both, vocals, or instrumental.",
+        default: "both"
+    )
+    var mode: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Separate \(\.$mode) stems from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Separating vocal & instrumental stems via Accelerate STFT…")
+
+        let res = try await StudioQuantumAppleEngines.separateAudioStems([inputFile], mode: mode)
+        let outFiles = res.outputs.map { IntentFile(fileURL: $0.url, filename: $0.filename, type: .mpeg4Audio) }
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Separated \(res.modeLabel) via Accelerate vDSP STFT (\(res.outputs.count) stem track(s)).")
+        return .result(
+            value: outFiles,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Vocal & Instrumental Stems"),
+                detail: detail,
+                badges: ["Accelerate STFT", res.modeLabel, "M4A"],
+                outputFileCount: outFiles.count
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension SeparateAudioStemsIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension SeparateAudioStemsIntent: LongRunningIntent {}
+
+// MARK: - Render 3D Spatial / 8D Binaural Audio Intent (.m4a)
+
+struct RenderSpatial3DAudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Render 3D Spatial 8D Binaural Audio"
+    static let description = IntentDescription(
+        "Spatializes audio offline using Apple AVAudioEngine and AVAudioEnvironmentNode HQ HRTF binaural acoustics (.m4a).",
+        categoryName: "Studio AI",
+        searchKeywords: ["8d audio", "spatial audio", "binaural", "hrtf", "공간음향", "입체음향", "立体音響", "空间音频"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio or Video",
+        description: "Audio track or video clip to spatialize into 3D binaural audio.",
+        supportedContentTypes: [.audio, .movie, .video, .audiovisualContent]
+    )
+    var inputFile: IntentFile
+
+    @Parameter(
+        title: "Acoustic Space",
+        description: "Spatial preset: orbit8d, concertHall, or studio.",
+        default: "orbit8d"
+    )
+    var preset: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Render \(\.$preset) 3D spatial audio from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Rendering 3D HRTF binaural spatial audio via AVAudioEnvironmentNode…")
+
+        let res = try await StudioQuantumAppleEngines.renderSpatial3DAudio([inputFile], preset: preset)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Audio)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Rendered immersive '\(res.presetTitle)' HRTF binaural spatial audio (.m4a).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Spatial 3D Audio"),
+                detail: detail,
+                badges: ["HRTF HQ", res.presetTitle, "M4A"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RenderSpatial3DAudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RenderSpatial3DAudioIntent: LongRunningIntent {}
+
+// MARK: - Create 2.5D Neural Depth-Parallax Video Intent (.mp4)
+
+struct CreateDepthParallaxVideoIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create 2.5D Depth-Parallax Video"
+    static let description = IntentDescription(
+        "Lifts foreground subjects via Apple Vision and renders a smooth 2.5D neural depth-parallax cinema video (or Before/After wipe reveal from 2 photos) on Metal GPU (.mp4).",
+        categoryName: "Studio AI",
+        searchKeywords: ["depth parallax", "2.5d video", "animate photo", "wipe reveal", "입체 영상", "움직이는 사진", "立体動画", "视差视频"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Photo(s)",
+        description: "One photo for 2.5D depth-parallax motion, or two photos for a Vision-aligned Before/After wipe reveal.",
+        supportedContentTypes: [.image]
+    )
+    var inputFiles: [IntentFile]
+
+    @Parameter(
+        title: "Motion Style",
+        description: "Camera motion style: orbit, dollyZoom, or beforeAfterWipe.",
+        default: "orbit"
+    )
+    var motionStyle: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Animate \(\.$inputFiles) as 2.5D \(\.$motionStyle) video (.mp4)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Lifting Vision depth layers & rendering 2.5D motion video (.mp4)…")
+
+        let res = try await StudioQuantumAppleEngines.createDepthParallaxVideo(inputFiles, motionStyle: motionStyle)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .mpeg4Movie)
+        progress.completedUnitCount = 100
+
+        let detail = res.isBeforeAfterWipe
+            ? String(localized: "Rendered Vision-aligned Before & After liquid wipe reveal video (.mp4).")
+            : String(localized: "Rendered 2.5D neural depth-parallax motion video (.mp4) with Vision subject separation.")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: res.isBeforeAfterWipe ? String(localized: "Before/After Wipe Video") : String(localized: "2.5D Depth-Parallax Video"),
+                detail: detail,
+                badges: ["Vision Mask", "Metal GPU", "MP4"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateDepthParallaxVideoIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateDepthParallaxVideoIntent: LongRunningIntent {}
+
+// MARK: - CoreText Interactive Font Specimen Intent (.html)
+
+struct CreateFontSpecimenIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create CoreText Font Specimen"
+    static let description = IntentDescription(
+        "Inspects any .ttf/.otf font file with Apple CoreText and generates an interactive Liquid Glass Type Specimen with live playground, metrics, glyph map, and CSS/SwiftUI tokens (.html).",
+        categoryName: "Studio AI",
+        searchKeywords: ["font specimen", "typeface", "coretext", "glyphs", "폰트 시편", "서체 견본", "フォント見本", "字体样本"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Font File",
+        description: "TrueType (.ttf) or OpenType (.otf) typeface file.",
+        supportedContentTypes: [.font, .data, .item]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create interactive CoreText type specimen from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 22
+        progress.localizedDescription = String(localized: "Inspecting CoreText metrics & building interactive Type Specimen…")
+
+        let res = try await StudioQuantumAppleEngines.generateFontSpecimenStudio([inputFile])
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Built interactive CoreText Type Specimen for '\(res.familyName)' (\(res.glyphCount) glyphs).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "CoreText Type Specimen"),
+                detail: detail,
+                badges: ["CoreText", "\(res.glyphCount) glyphs", "HTML"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateFontSpecimenIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateFontSpecimenIntent: LongRunningIntent {}
+
+// MARK: - Multi-Document Cited Research Matrix Intent (.html)
+
+struct SynthesizeResearchMatrixIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Synthesize Cited Research Matrix"
+    static let description = IntentDescription(
+        "Cross-references multiple PDFs, documents, notes, or scans on-device with Apple NaturalLanguage embeddings and FoundationModels to map consensus, contradictions, and cited comparisons (.html).",
+        categoryName: "Studio AI",
+        searchKeywords: ["research matrix", "cross-check", "citations", "conflicts", "교차 검증", "리서치 매트릭스", "クロスチェック", "交叉验证"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Documents",
+        description: "Two or more PDFs, notes, text files, or scanned document images to cross-check.",
+        supportedContentTypes: [.pdf, .plainText, .image, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    @Parameter(
+        title: "Research Focus",
+        description: "Optional question or topic to focus the cross-document synthesis."
+    )
+    var focusPrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Cross-check \(\.$inputFiles) into a cited Research Matrix")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Cross-referencing documents with NLEmbedding & FoundationModels…")
+
+        let res = try await StudioQuantumAppleEngines.synthesizeMultiDocumentResearchMatrix(inputFiles, userPrompt: focusPrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Cross-checked \(res.documentCount) documents with \(res.findingCount) cited findings.")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Cited Research Matrix"),
+                detail: detail,
+                badges: ["NLEmbedding", "\(res.documentCount) docs", "HTML"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension SynthesizeResearchMatrixIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension SynthesizeResearchMatrixIntent: LongRunningIntent {}
+
 
 
 

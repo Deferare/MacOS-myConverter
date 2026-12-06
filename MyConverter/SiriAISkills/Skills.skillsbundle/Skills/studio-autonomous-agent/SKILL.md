@@ -79,6 +79,20 @@ Use `DetectVideoScenesWithStudioIntent` when the user asks Siri to detect visual
 
 Use `ExtractTableToCSVWithStudioIntent` when the user asks Siri to extract a table from a photo, screenshot, or scanned PDF using Vision spatial OCR directly into a downloadable `.csv` spreadsheet.
 
+Use `TranscribeAudioToMIDIIntent` when the user asks Siri to transcribe a music recording, instrument riff, or vocal melody into an editable Standard MIDI score (`.mid`) via Accelerate vDSP FFT and chromagram key/chord analysis.
+
+Use `RenderMIDIToAudioIntent` when the user asks Siri to synthesize a Standard MIDI (`.mid`) score into warm stereo felt-piano, electric Rhodes, or synth studio audio (`.m4a`).
+
+Use `SeparateAudioStemsIntent` when the user asks Siri to split an audio track into phase-locked Vocals and Karaoke Instrumental stems (`.m4a`) on-device using Accelerate STFT Mid/Side spectral separation.
+
+Use `RenderSpatial3DAudioIntent` when the user asks Siri to transform an audio track into immersive 3D Spatial 8D binaural or Concert Hall audio (`.m4a`) via Apple `AVAudioEnvironmentNode` HRTF offline rendering.
+
+Use `CreateDepthParallaxVideoIntent` when the user asks Siri to animate a still photo into a 2.5D neural depth-parallax motion video (`.mp4`) via Vision subject lifting + Metal GPU, or to render a Vision-aligned Before/After liquid wipe reveal video from two photos.
+
+Use `CreateFontSpecimenIntent` when the user asks Siri to inspect a `.ttf`/`.otf` typeface file with Apple CoreText and generate an interactive Liquid Glass Type Specimen with live playground, metrics, glyph map, and CSS/SwiftUI tokens (`.html`).
+
+Use `SynthesizeResearchMatrixIntent` when the user asks Siri to cross-check multiple PDFs, documents, or scans on-device with Apple `NLEmbedding` and `FoundationModels` into a cited Research Matrix highlighting consensus and contradictions (`.html`).
+
 ## Capabilities Routed Automatically by Studio
 - **Two-Stage Autonomous Planning, Deep File Probing, Streaming & Map-Reduce**: Before executing, Studio probes attached media/PDF/text metadata (dimensions, duration, FPS, codecs, HDR/alpha, PDF page count & lock status, CSV/JSON/SRT headers), runs a lightweight on-device `@Generable` capability planner that surfaces its live execution plan, and caps active tools to stay within Apple's 4,096-token on-device context window. For long PDFs, lecture recordings, or large documents exceeding a single window, `analyzeFullDocument` automatically runs on-device `NaturalLanguage` + `FoundationModels` Map-Reduce chunking and streams the synthesized answer token-by-token. For dates, names, organizations, places, emails, phone numbers, and URLs, `extractStructuredEntities` uses Apple's `NaturalLanguage.NLTagger` and `NSDataDetector` deterministically before generating Calendar `.ics` invites or Contact `.vcf` cards. Follow-up prompts can also automatically chain onto the previous turn's generated output files without manual re-attachment.
 - **Siri Onscreen Awareness, Interactive Snippets, Spotlight Indexing, Voice Commands & Image Playground**: Studio exposes open and generated files as `StudioWorkspaceFileEntity` (`IndexedEntity`, `Transferable`, `NSUserActivity.appEntityIdentifier`), returns interactive `StudioResultSnippetIntent` cards with one-tap Open Studio and Reveal in Finder actions, indexes pinned `StudioRecipeEntity` workflows in CoreSpotlight, and integrates live on-device Speech voice commands, Apple Intelligence prompt enhancement, Image Playground, and Writing Tools directly in the Studio workspace.

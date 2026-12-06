@@ -330,4 +330,25 @@ extension CreateBeatVisualizerVideoIntent: ToolIntent {}
 
 @available(iOS 27.3, macOS 27.3, *)
 extension CreateKanbanActionBoardIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension TranscribeAudioToMIDIIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RenderMIDIToAudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension SeparateAudioStemsIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension RenderSpatial3DAudioIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateDepthParallaxVideoIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension CreateFontSpecimenIntent: ToolIntent {}
+
+@available(iOS 27.3, macOS 27.3, *)
+extension SynthesizeResearchMatrixIntent: ToolIntent {}
 #endif
