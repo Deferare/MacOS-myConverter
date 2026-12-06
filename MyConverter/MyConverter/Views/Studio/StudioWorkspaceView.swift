@@ -666,21 +666,46 @@ struct StudioWorkspaceView: View {
         }
     }
 
+    private var executionPhasePrimaryTint: Color {
+        switch model.executionPhase {
+        case .understanding: Color(red: 0.44, green: 0.36, blue: 0.98)
+        case .planning: Color(red: 0.16, green: 0.56, blue: 0.98)
+        case .inspecting: Color(red: 0.08, green: 0.72, blue: 0.78)
+        case .executing: Self.studioPrimaryTint
+        case .synthesizing: Color(red: 0.94, green: 0.38, blue: 0.52)
+        case .completed: .green
+        }
+    }
+
+    private var executionPhaseSecondaryTint: Color {
+        switch model.executionPhase {
+        case .understanding: .cyan
+        case .planning: .teal
+        case .inspecting: .mint
+        case .executing: Self.studioSecondaryTint
+        case .synthesizing: .orange
+        case .completed: .mint
+        }
+    }
+
     private var executionActivityGlassCard: some View {
         let nodes = currentExecutionStepNodes
         let percentage = model.executionProgressPercentage
         let isCompletedBeat = model.executionPhase == .completed
+        let phasePrimary = executionPhasePrimaryTint
+        let phaseSecondary = executionPhaseSecondaryTint
         let headlineText = model.statusMessage ?? model.executionPhase.displayTitle
         let currentStepNumber = min(model.liveStepTrace.count + 1, max(model.estimatedTotalSteps, 1))
         let selectedNode: StudioExecutionStepNode? = selectedStepIndex.flatMap { idx in
             nodes.first(where: { $0.id == idx })
         }
         let intermediateURLs = model.liveIntermediateOutputURLs
+        let cardCornerRadius: CGFloat = isCompact ? 22 : 24
 
         return LiquidGlassSurfaceCard(
-            tint: isCompletedBeat ? .green : Self.studioPrimaryTint,
-            secondaryTint: isCompletedBeat ? .mint : Self.studioSecondaryTint,
-            cornerRadius: isCompact ? 22 : 24,
+            tint: phasePrimary,
+            secondaryTint: phaseSecondary,
+            cornerRadius: cardCornerRadius,
             contentPadding: isCompact ? 15 : 18,
             tracksPointerCatchlight: true
         ) {
@@ -728,7 +753,7 @@ struct StudioWorkspaceView: View {
 
                             Text("\(percentage)%")
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(isCompletedBeat ? Color.green : activeTint)
+                                .foregroundStyle(phasePrimary)
                                 .contentTransition(.numericText(countsDown: false))
                                 .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
                         }
@@ -757,25 +782,22 @@ struct StudioWorkspaceView: View {
                     .accessibilityLabel(Text(isStepTraceExpanded ? "Hide details" : "Show details"))
                 }
 
-                ProgressView(value: model.executionProgress, total: 1.0)
-                    .progressViewStyle(
-                        ExactLinearProgressViewStyle(
-                            tint: isCompletedBeat ? .green : Self.studioPrimaryTint,
-                            secondaryTint: isCompletedBeat ? .mint : Self.studioSecondaryTint,
-                            trackColor: Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08)
-                        )
-                    )
-                    .frame(height: 6)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: model.executionProgress)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                            isStepTraceExpanded.toggle()
-                            if isStepTraceExpanded {
-                                selectedStepIndex = nil
-                            }
+                StudioLiquidProgressRail(
+                    progress: model.executionProgress,
+                    primaryTint: phasePrimary,
+                    secondaryTint: phaseSecondary,
+                    isCompleted: isCompletedBeat
+                )
+                .frame(height: 8)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                        isStepTraceExpanded.toggle()
+                        if isStepTraceExpanded {
+                            selectedStepIndex = nil
                         }
                     }
+                }
 
                 if !isStepTraceExpanded && nodes.count >= 2 {
                     ScrollViewReader { scrollProxy in
@@ -933,16 +955,32 @@ struct StudioWorkspaceView: View {
                 }
             }
         }
+        .overlay {
+            StudioChameleonAuraOverlay(
+                primaryTint: phasePrimary,
+                secondaryTint: phaseSecondary,
+                cornerRadius: cardCornerRadius
+            )
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: model.executionPhase)
     }
 
     private var studioLiveStatusIcon: some View {
         let isCompletedBeat = model.executionPhase == .completed
-        return Image(systemName: model.activeStepSymbol)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(isCompletedBeat ? Color.green : activeTint)
-            .contentTransition(.symbolEffect(.replace))
-            .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
-            .frame(width: 24, height: 24)
+        let phaseTint = executionPhasePrimaryTint
+        return ZStack {
+            Circle()
+                .fill(phaseTint.opacity(colorScheme == .dark ? 0.20 : 0.12))
+                .frame(width: 32, height: 32)
+                .glassEffect(.regular.tint(phaseTint.opacity(colorScheme == .dark ? 0.22 : 0.14)), in: Circle())
+
+            Image(systemName: model.activeStepSymbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(phaseTint)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
+        }
+        .frame(width: 32, height: 32)
     }
 
     private func executionStepPill(_ node: StudioExecutionStepNode, isSelected: Bool) -> some View {
@@ -3013,6 +3051,11 @@ private enum StudioOutputFileCategory: Equatable {
     case iccProfile
     case latexDoc
     case rssFeed
+    case subtitle
+    case excalidraw
+    case configSpec
+    case gcode
+    case designTokens
     case calendar
     case contact
     case webpage
@@ -3099,14 +3142,27 @@ private enum StudioOutputFileCategory: Equatable {
             return .latexDoc
         case "rss", "atom":
             return .rssFeed
+        case "srt", "vtt", "sbv":
+            return .subtitle
+        case "excalidraw":
+            return .excalidraw
+        case "yaml", "yml", "toml":
+            return .configSpec
+        case "gcode", "gco", "nc":
+            return .gcode
+        case "json":
+            if url.lastPathComponent.lowercased().hasSuffix(".tokens.json") {
+                return .designTokens
+            }
+            return .textData
         case "ics":
             return .calendar
         case "vcf":
             return .contact
         case "html", "htm":
             return .webpage
-        case "txt", "md", "markdown", "srt", "vtt", "csv", "tsv", "json", "xml", "rtf",
-             "swift", "py", "js", "jsx", "tsx", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "css", "sql", "sh", "yaml", "yml", "toml":
+        case "txt", "md", "markdown", "csv", "tsv", "xml", "rtf",
+             "swift", "py", "js", "jsx", "tsx", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "css", "sql", "sh":
             return .textData
         case "zip":
             return .archive
@@ -3153,6 +3209,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .iccProfile: return Color(red: 0.14, green: 0.72, blue: 0.88)
         case .latexDoc: return Color(red: 0.24, green: 0.36, blue: 0.88)
         case .rssFeed: return Color(red: 0.96, green: 0.48, blue: 0.14)
+        case .subtitle: return Color(red: 0.96, green: 0.48, blue: 0.16)
+        case .excalidraw: return Color(red: 0.42, green: 0.36, blue: 0.96)
+        case .configSpec: return Color(red: 0.08, green: 0.64, blue: 0.94)
+        case .gcode: return Color(red: 0.08, green: 0.78, blue: 0.94)
+        case .designTokens: return Color(red: 0.88, green: 0.30, blue: 0.62)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3200,6 +3261,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .iccProfile: return .pink
         case .latexDoc: return .teal
         case .rssFeed: return .purple
+        case .subtitle: return .teal
+        case .excalidraw: return .cyan
+        case .configSpec: return .mint
+        case .gcode: return .blue
+        case .designTokens: return .indigo
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3247,6 +3313,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .iccProfile: return "scope"
         case .latexDoc: return "function"
         case .rssFeed: return "dot.radiowaves.up.forward"
+        case .subtitle: return "captions.bubble.fill"
+        case .excalidraw: return "scribble.variable"
+        case .configSpec: return "slider.horizontal.below.square.filled.and.square"
+        case .gcode: return "cube.transparent.fill"
+        case .designTokens: return "paintpalette.fill"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3359,6 +3430,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save LaTeX")
         case .rssFeed:
             return ext == "atom" ? String(localized: "Save Atom") : String(localized: "Save RSS")
+        case .subtitle:
+            return ext == "vtt" ? String(localized: "Save VTT") : String(localized: "Save SRT")
+        case .excalidraw:
+            return String(localized: "Save Sketch")
+        case .configSpec:
+            return ext == "toml" ? String(localized: "Save TOML") : String(localized: "Save YAML")
+        case .gcode:
+            return String(localized: "Save G-Code")
+        case .designTokens:
+            return String(localized: "Save Tokens")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -5168,6 +5249,55 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .rssFeed:
             StudioInteractiveRSSFeedStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .subtitle:
+            StudioInteractiveSubtitleStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .excalidraw:
+            StudioInteractiveExcalidrawStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .configSpec:
+            StudioInteractiveConfigSpecStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .gcode:
+            StudioInteractiveGCodeStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .designTokens:
+            StudioInteractiveDesignTokensStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -8000,6 +8130,71 @@ private struct StudioSingleOutputHeroCard: View {
                             onRunFollowUp(String(localized: "Convert this RSS / Atom feed into a clean Markdown reader digest"))
                         } label: {
                             Label(String(localized: "To Markdown"), systemImage: "doc.plaintext")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .subtitle:
+                        Button {
+                            onRunFollowUp(String(localized: "Create bilingual dual-language subtitles from this subtitle file"))
+                        } label: {
+                            Label(String(localized: "Bilingual"), systemImage: "globe")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .excalidraw:
+                        Button {
+                            onRunFollowUp(String(localized: "Render this Excalidraw diagram to a crisp PNG image"))
+                        } label: {
+                            Label(String(localized: "Export PNG"), systemImage: "photo")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .configSpec:
+                        Button {
+                            onRunFollowUp(String(localized: "Sanitize and redact API keys and secrets in this config offline"))
+                        } label: {
+                            Label(String(localized: "Redact Secrets"), systemImage: "lock.shield")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .gcode:
+                        Button {
+                            onRunFollowUp(String(localized: "Audit this G-Code toolpath for filament usage, temperatures, and print time"))
+                        } label: {
+                            Label(String(localized: "Audit Print"), systemImage: "checkmark.seal")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .designTokens:
+                        Button {
+                            onRunFollowUp(String(localized: "Export these W3C Design Tokens as SwiftUI theme code"))
+                        } label: {
+                            Label(String(localized: "SwiftUI Code"), systemImage: "swift")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .padding(.horizontal, 12)

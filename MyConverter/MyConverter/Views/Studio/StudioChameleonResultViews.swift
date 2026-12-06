@@ -74,14 +74,14 @@ struct StudioChameleonAuraOverlay: View {
                 if !reduceMotion && shimmerOpacity > 0.005 {
                     LinearGradient(
                         stops: [
-                            .init(color: .clear, location: max(0, shimmerPhase - 0.18)),
-                            .init(color: primaryTint.opacity(isDark ? 0.16 : 0.10), location: max(0, min(1, shimmerPhase - 0.06))),
-                            .init(color: Color.white.opacity(isDark ? 0.20 : 0.42), location: max(0, min(1, shimmerPhase))),
-                            .init(color: secondaryTint.opacity(isDark ? 0.14 : 0.08), location: max(0, min(1, shimmerPhase + 0.06))),
-                            .init(color: .clear, location: min(1, shimmerPhase + 0.18))
+                            .init(color: .clear, location: 0.0),
+                            .init(color: primaryTint.opacity(isDark ? 0.16 : 0.10), location: 0.34),
+                            .init(color: Color.white.opacity(isDark ? 0.20 : 0.42), location: 0.50),
+                            .init(color: secondaryTint.opacity(isDark ? 0.14 : 0.08), location: 0.66),
+                            .init(color: .clear, location: 1.0)
                         ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+                        startPoint: UnitPoint(x: shimmerPhase - 0.22, y: shimmerPhase - 0.22),
+                        endPoint: UnitPoint(x: shimmerPhase + 0.22, y: shimmerPhase + 0.22)
                     )
                     .opacity(shimmerOpacity)
                     .blendMode(.plusLighter)

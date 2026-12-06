@@ -701,11 +701,11 @@ nonisolated struct StudioParsedColorPalette: Sendable {
         var out = Data([0x41, 0x53, 0x45, 0x46]) // "ASEF"
         func appendU16(_ v: UInt16, to d: inout Data) {
             var be = v.bigEndian
-            d.append(UnsafeBufferPointer(start: &be, count: 1))
+            withUnsafeBytes(of: &be) { d.append(contentsOf: $0) }
         }
         func appendU32(_ v: UInt32, to d: inout Data) {
             var be = v.bigEndian
-            d.append(UnsafeBufferPointer(start: &be, count: 1))
+            withUnsafeBytes(of: &be) { d.append(contentsOf: $0) }
         }
         func appendF32(_ v: Float, to d: inout Data) {
             appendU32(v.bitPattern, to: &d)
@@ -2253,7 +2253,7 @@ nonisolated enum StudioPrismAppleEngines {
         try engine.start()
         defer { engine.stop() }
 
-        player.scheduleFile(inputFile, at: nil, completionHandler: nil)
+        scheduleAudioFileForOfflineRender(player, file: inputFile)
         player.play()
 
         let tailSec = reverbWet > 20 ? 1.8 : 0.35
@@ -2370,6 +2370,10 @@ nonisolated enum StudioPrismAppleEngines {
             truePeakDB: (peakDB * 10).rounded() / 10
         )
         return (makeOutputFile(url: outURL, filename: outName), metrics)
+    }
+
+    private static func scheduleAudioFileForOfflineRender(_ player: AVAudioPlayerNode, file: AVAudioFile) {
+        player.scheduleFile(file, at: nil, completionHandler: nil)
     }
 
     private static func configureMasteringEQ(_ eq: AVAudioUnitEQ, mode: String) {

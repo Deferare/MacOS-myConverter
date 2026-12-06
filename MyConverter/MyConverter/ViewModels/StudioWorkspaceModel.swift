@@ -12109,6 +12109,86 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrEnhanceSubtitles(mode, targetFormat, targetLanguage, shiftSeconds, promptTopic):
+            let res = try await StudioSolsticeAppleEngines.createOrEnhanceSubtitles(
+                files.compactMap(\.fileURL),
+                mode: mode,
+                targetFormat: targetFormat,
+                targetLanguage: targetLanguage,
+                shiftSeconds: shiftSeconds,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Subtitle & SDH Studio"),
+                systemImage: "captions.bubble.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrConvertExcalidrawDiagram(targetFormat, promptTopic):
+            let res = try await StudioSolsticeAppleEngines.createOrConvertExcalidrawDiagram(
+                files.compactMap(\.fileURL),
+                targetFormat: targetFormat,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Excalidraw Sketch"),
+                systemImage: "scribble.variable",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectConfigSpec(mode, targetFormat, promptTopic):
+            let res = try await StudioSolsticeAppleEngines.createOrInspectConfigSpec(
+                files.compactMap(\.fileURL),
+                mode: mode,
+                targetFormat: targetFormat,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: mode.lowercased() == "openapi"
+                    ? String(localized: "OpenAPI 3.1 Studio")
+                    : String(localized: "Config & Spec Lab"),
+                systemImage: "slider.horizontal.below.square.filled.and.square",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .analyzeOrGenerateGCode(promptTopic):
+            let res = try await StudioSolsticeAppleEngines.analyzeOrGenerateGCode(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "G-Code Toolpath Lab"),
+                systemImage: "cube.transparent.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .extractOrGenerateDesignTokens(targetFormat, promptTopic):
+            let res = try await StudioSolsticeAppleEngines.extractOrGenerateDesignTokens(
+                files.compactMap(\.fileURL),
+                targetFormat: targetFormat,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Design Tokens Studio"),
+                systemImage: "paintpalette.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -14283,6 +14363,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateOrConvertLaTeX(targetFormat: String, titleHint: String?, promptTopic: String?)
     case buildOrParseRSSFeed(targetFormat: String, titleHint: String?, authorHint: String?, promptTopic: String?)
     case sculptImageTo3DSTL(mode: String, widthMM: Double, maxDepthMM: Double, isolateSubject: Bool)
+    case createOrEnhanceSubtitles(mode: String, targetFormat: String, targetLanguage: String?, shiftSeconds: Double, promptTopic: String?)
+    case createOrConvertExcalidrawDiagram(targetFormat: String, promptTopic: String?)
+    case createOrInspectConfigSpec(mode: String, targetFormat: String, promptTopic: String?)
+    case analyzeOrGenerateGCode(promptTopic: String?)
+    case extractOrGenerateDesignTokens(targetFormat: String, promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -14434,7 +14519,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .extractOrConvertBibliography,
              .inspectOrConvertICCProfile,
              .generateOrConvertLaTeX,
-             .buildOrParseRSSFeed:
+             .buildOrParseRSSFeed,
+             .createOrEnhanceSubtitles,
+             .createOrConvertExcalidrawDiagram,
+             .createOrInspectConfigSpec,
+             .analyzeOrGenerateGCode,
+             .extractOrGenerateDesignTokens:
             return false
         default:
             return true
@@ -14599,6 +14689,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateOrConvertLaTeX: String(localized: "Compiling scientific LaTeX document (.tex)…")
         case .buildOrParseRSSFeed: String(localized: "Building / parsing RSS 2.0 & Atom feed…")
         case .sculptImageTo3DSTL: String(localized: "Sculpting watertight 3D-printable STL relief mesh…")
+        case .createOrEnhanceSubtitles: String(localized: "Crafting bilingual & SoundAnalysis SDH captions…")
+        case .createOrConvertExcalidrawDiagram: String(localized: "Sketching interactive Excalidraw architecture board…")
+        case .createOrInspectConfigSpec: String(localized: "Analyzing OpenAPI 3.1 & zero-trust config spec…")
+        case .analyzeOrGenerateGCode: String(localized: "Simulating 3D printer G-Code layer toolpaths…")
+        case .extractOrGenerateDesignTokens: String(localized: "Extracting W3C Design Tokens & WCAG contrast…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -14943,6 +15038,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "dot.radiowaves.up.forward"
         case .sculptImageTo3DSTL:
             "cube.transparent.fill"
+        case .createOrEnhanceSubtitles:
+            "captions.bubble.fill"
+        case .createOrConvertExcalidrawDiagram:
+            "scribble.variable"
+        case .createOrInspectConfigSpec:
+            "slider.horizontal.below.square.filled.and.square"
+        case .analyzeOrGenerateGCode:
+            "cube.transparent.fill"
+        case .extractOrGenerateDesignTokens:
+            "paintpalette.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -15055,6 +15160,18 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains(".rss") || lower.contains("rss feed") || lower.contains("podcast feed") || lower.contains("팟캐스트 피드") {
             return .buildOrParseRSSFeed(targetFormat: "rss", titleHint: nil, authorHint: nil, promptTopic: prompt)
+        }
+        if lower.contains("excalidraw") || lower.contains("화이트보드 다이어그램") || lower.contains("아키텍처 스케치") || lower.contains("whiteboard sketch") {
+            return .createOrConvertExcalidrawDiagram(targetFormat: "excalidraw", promptTopic: prompt)
+        }
+        if lower.contains("openapi") || lower.contains("swagger") || lower.contains("api 명세") || lower.contains("api 스펙") {
+            return .createOrInspectConfigSpec(mode: "openapi", targetFormat: "yaml", promptTopic: prompt)
+        }
+        if lower.contains(".gcode") || lower.contains("gcode") || lower.contains("g-code") || lower.contains("툴패스") {
+            return .analyzeOrGenerateGCode(promptTopic: prompt)
+        }
+        if lower.contains("design token") || lower.contains("tokens.json") || lower.contains("디자인 토큰") || lower.contains("w3c 토큰") {
+            return .extractOrGenerateDesignTokens(targetFormat: "tokens", promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")
@@ -15908,6 +16025,38 @@ enum StudioNaturalLanguageRouter {
             let mode = (lower.contains("litho") || lower.contains("리소페인") || lower.contains("invert")) ? "lithophane" : "relief"
             let isolate = lower.contains("subject") || lower.contains("cutout") || lower.contains("누끼") || lower.contains("피사체")
             return .sculptImageTo3DSTL(mode: mode, widthMM: 80.0, maxDepthMM: 4.2, isolateSubject: isolate)
+        }
+
+        // Bilingual & SoundAnalysis SDH Subtitle Studio (.srt / .vtt)
+        if fileCount > 0 && (lower.contains("bilingual") || lower.contains("이중 자막") || lower.contains("sdh") || lower.contains("효과음 자막") || lower.contains("dual-language subtitle") || lower.contains("webvtt")) {
+            let mode = (lower.contains("bilingual") || lower.contains("이중") || lower.contains("dual")) ? "bilingual" : "sdh"
+            let fmt = lower.contains("vtt") ? "vtt" : "srt"
+            let targetLang: String? = lower.contains("korean") || lower.contains("한국어") ? "Korean" : (lower.contains("japanese") || lower.contains("일본어") ? "Japanese" : (lower.contains("english") || lower.contains("영어") ? "English" : nil))
+            return .createOrEnhanceSubtitles(mode: mode, targetFormat: fmt, targetLanguage: targetLang, shiftSeconds: 0, promptTopic: prompt)
+        }
+
+        // Excalidraw Whiteboard & Architecture Sketch Studio (.excalidraw)
+        if fileCount > 0 && (lower.contains("excalidraw") || lower.contains("화이트보드") || lower.contains("아키텍처 스케치") || lower.contains("whiteboard sketch")) {
+            let targetFmt = lower.contains("png") ? "png" : "excalidraw"
+            return .createOrConvertExcalidrawDiagram(targetFormat: targetFmt, promptTopic: prompt)
+        }
+
+        // OpenAPI 3.1 & Zero-Trust Config Sanitizer Studio (.yaml / .toml)
+        if fileCount > 0 && (lower.contains("openapi") || lower.contains("swagger") || lower.contains("api 명세") || (lower.contains("sanitize") && (lower.contains("config") || lower.contains("yaml") || lower.contains("toml") || lower.contains("secret"))) || lower.contains("비밀키 마스킹") || lower.contains("시크릿 제거")) {
+            let mode = (lower.contains("openapi") || lower.contains("swagger") || lower.contains("api")) ? "openapi" : "sanitize"
+            let fmt = lower.contains("toml") ? "toml" : (lower.contains("json") ? "json" : "yaml")
+            return .createOrInspectConfigSpec(mode: mode, targetFormat: fmt, promptTopic: prompt)
+        }
+
+        // 3D Printer G-Code Toolpath Lab (.gcode)
+        if fileCount > 0 && (lower.contains("gcode") || lower.contains("g-code") || lower.contains("툴패스") || lower.contains("필라멘트")) {
+            return .analyzeOrGenerateGCode(promptTopic: prompt)
+        }
+
+        // W3C Design Tokens & UI Theme Studio (.tokens.json)
+        if fileCount > 0 && (lower.contains("design token") || lower.contains("tokens.json") || lower.contains("디자인 토큰") || (lower.contains("swiftui") && lower.contains("theme")) || lower.contains("w3c 토큰")) {
+            let fmt = lower.contains("swift") ? "swift" : (lower.contains("css") ? "css" : "tokens")
+            return .extractOrGenerateDesignTokens(targetFormat: fmt, promptTopic: prompt)
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

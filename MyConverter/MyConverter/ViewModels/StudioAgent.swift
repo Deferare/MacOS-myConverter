@@ -2376,7 +2376,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2480,25 +2480,35 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             let isRTL = arguments.replaceOrValueColumn?.lowercased().contains("rtl") == true || arguments.replaceOrValueColumn?.lowercased().contains("manga") == true
             return try await context.executeAction(.createOrInspectComicCBZ(titleHint: arguments.searchQuery, isMangaRTL: isRTL))
         case "mermaidDiagramStudio":
-            return try await context.executeAction(.createOrInspectMermaidDiagram(diagramType: arguments.replaceOrValueColumn ?? "flowchart", promptTopic: arguments.purpose ?? arguments.searchQuery))
+            return try await context.executeAction(.createOrInspectMermaidDiagram(diagramType: arguments.replaceOrValueColumn ?? "flowchart", promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "transcodeConfig":
             return try await context.executeAction(.convertStructuredConfig(targetFormat: arguments.replaceOrValueColumn ?? "json"))
         case "presentationPPTXStudio":
-            return try await context.executeAction(.createOrConvertPresentationPPTX(targetFormat: arguments.replaceOrValueColumn ?? "pptx", theme: "midnight", slideCount: 6, titleHint: arguments.searchQuery, promptTopic: arguments.purpose ?? arguments.searchQuery))
+            return try await context.executeAction(.createOrConvertPresentationPPTX(targetFormat: arguments.replaceOrValueColumn ?? "pptx", theme: "midnight", slideCount: 6, titleHint: arguments.searchQuery, promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "chordProLeadSheet":
-            return try await context.executeAction(.generateOrConvertChordPro(targetFormat: arguments.replaceOrValueColumn ?? "cho", transposeSemitones: 0, titleHint: arguments.searchQuery, promptTopic: arguments.purpose ?? arguments.searchQuery))
+            return try await context.executeAction(.generateOrConvertChordPro(targetFormat: arguments.replaceOrValueColumn ?? "cho", transposeSemitones: 0, titleHint: arguments.searchQuery, promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "mindMapOPMLStudio":
-            return try await context.executeAction(.createOrConvertMindMapOPML(targetFormat: arguments.replaceOrValueColumn ?? "opml", titleHint: arguments.searchQuery, promptTopic: arguments.purpose ?? arguments.searchQuery))
+            return try await context.executeAction(.createOrConvertMindMapOPML(targetFormat: arguments.replaceOrValueColumn ?? "opml", titleHint: arguments.searchQuery, promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "bibliographyCitationStudio":
-            return try await context.executeAction(.extractOrConvertBibliography(targetFormat: arguments.replaceOrValueColumn ?? "bib", citationStyle: "apa", promptTopic: arguments.purpose ?? arguments.searchQuery))
+            return try await context.executeAction(.extractOrConvertBibliography(targetFormat: arguments.replaceOrValueColumn ?? "bib", citationStyle: "apa", promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "harNetworkTraceLab":
             return try await context.executeAction(.auditOrSanitizeHARTrace(mode: arguments.replaceOrValueColumn ?? "inspect"))
         case "iccColorProfileLab":
             return try await context.executeAction(.inspectOrConvertICCProfile(mode: arguments.replaceOrValueColumn ?? "extract", targetProfileName: arguments.searchQuery ?? "displayP3"))
         case "latexPaperStudio":
-            return try await context.executeAction(.generateOrConvertLaTeX(targetFormat: arguments.replaceOrValueColumn ?? "tex", titleHint: arguments.searchQuery, promptTopic: arguments.purpose ?? arguments.searchQuery))
+            return try await context.executeAction(.generateOrConvertLaTeX(targetFormat: arguments.replaceOrValueColumn ?? "tex", titleHint: arguments.searchQuery, promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "rssFeedStudio":
-            return try await context.executeAction(.buildOrParseRSSFeed(targetFormat: arguments.replaceOrValueColumn ?? "rss", titleHint: arguments.searchQuery, authorHint: nil, promptTopic: arguments.purpose ?? arguments.searchQuery))
+            return try await context.executeAction(.buildOrParseRSSFeed(targetFormat: arguments.replaceOrValueColumn ?? "rss", titleHint: arguments.searchQuery, authorHint: nil, promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "subtitleSDHOrBilingualStudio":
+            return try await context.executeAction(.createOrEnhanceSubtitles(mode: arguments.replaceOrValueColumn ?? "bilingual", targetFormat: "srt", targetLanguage: arguments.searchQuery, shiftSeconds: 0, promptTopic: arguments.purpose))
+        case "excalidrawSketchStudio":
+            return try await context.executeAction(.createOrConvertExcalidrawDiagram(targetFormat: arguments.replaceOrValueColumn ?? "excalidraw", promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "openAPIOrConfigSanitizeStudio":
+            return try await context.executeAction(.createOrInspectConfigSpec(mode: arguments.replaceOrValueColumn ?? "openapi", targetFormat: "yaml", promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "gcodeToolpathLab":
+            return try await context.executeAction(.analyzeOrGenerateGCode(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "designTokensStudio":
+            return try await context.executeAction(.extractOrGenerateDesignTokens(targetFormat: arguments.replaceOrValueColumn ?? "tokens", promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":

@@ -1708,7 +1708,7 @@ nonisolated enum StudioAuroraAppleEngines {
         var ciImage: CIImage?
         var presetDisplay = String(localized: "Natural P3")
 
-        try await SecurityScopedResourceAccess.withAccess(to: src.url) {
+        SecurityScopedResourceAccess.withAccess(to: src.url) {
             if let rawFilter = CIRAWFilter(imageURL: src.url) {
                 rawFilter.isGamutMappingEnabled = true
                 rawFilter.scaleFactor = 1.0

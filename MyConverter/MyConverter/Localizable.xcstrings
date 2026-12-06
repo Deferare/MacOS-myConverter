@@ -68,6 +68,9 @@
     "-%lld" : {
 
     },
+    "-0.5s" : {
+
+    },
     ":" : {
 
     },
@@ -10624,6 +10627,16 @@
         }
       }
     },
+    "%@ %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld"
+          }
+        }
+      }
+    },
     "%@ → %@" : {
       "localizations" : {
         "en" : {
@@ -11209,6 +11222,9 @@
           }
         }
       }
+    },
+    "%lld cues" : {
+
     },
     "%lld differences" : {
 
@@ -11851,6 +11867,9 @@
         }
       }
     },
+    "%lld keys" : {
+
+    },
     "%lld keys · %lld languages (source: %@)" : {
       "localizations" : {
         "de" : {
@@ -12224,6 +12243,16 @@
         }
       }
     },
+    "%lld nodes · %lld connectors · Excalidraw v2" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld nodes · %2$lld connectors · Excalidraw v2"
+          }
+        }
+      }
+    },
     "%lld nodes · %lld links" : {
       "localizations" : {
         "de" : {
@@ -12498,7 +12527,13 @@
         }
       }
     },
+    "%lld Redacted" : {
+
+    },
     "%lld risks" : {
+
+    },
+    "%lld SDH" : {
 
     },
     "%lld sheets · %lld rows" : {
@@ -12564,6 +12599,9 @@
           }
         }
       }
+    },
+    "%lld sketch elements" : {
+
     },
     "%lld steps" : {
       "localizations" : {
@@ -13104,6 +13142,9 @@
     "%lld%% complete" : {
 
     },
+    "%lld°C" : {
+
+    },
     "%lld×" : {
 
     },
@@ -13128,6 +13169,16 @@
     },
     "%lldpt" : {
 
+    },
+    "%lldpt · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldpt · %2$@"
+          }
+        }
+      }
     },
     "•" : {
 
@@ -13666,7 +13717,13 @@
         }
       }
     },
+    "+0.5s" : {
+
+    },
     "×" : {
+
+    },
+    "~%lld min" : {
 
     },
     "~%lldm · %lldw" : {
@@ -14905,6 +14962,9 @@
 
     },
     "A video, image, or audio file to inspect." : {
+
+    },
+    "Aa %@" : {
 
     },
     "About" : {
@@ -20310,6 +20370,9 @@
           }
         }
       }
+    },
+    "Analyzing OpenAPI 3.1 & zero-trust config spec…" : {
+
     },
     "Analyzing section %lld of %lld with Apple Intelligence…" : {
       "localizations" : {
@@ -26547,6 +26610,9 @@
         }
       }
     },
+    "Audit Print" : {
+
+    },
     "Audit SSL/TLS certificate '%@' (%lld days remaining)" : {
       "localizations" : {
         "de" : {
@@ -26675,6 +26741,9 @@
           }
         }
       }
+    },
+    "Audit this G-Code toolpath for filament usage, temperatures, and print time" : {
+
     },
     "Audit UI design & WCAG color contrast into an interactive spec sheet (.html)" : {
       "extractionState" : "manual",
@@ -29916,6 +29985,9 @@
     "beat visualizer" : {
 
     },
+    "Bed %lld°C" : {
+
+    },
     "before" : {
 
     },
@@ -30298,6 +30370,9 @@
 
     },
     "bilingual" : {
+
+    },
+    "Bilingual" : {
 
     },
     "Bilingual Subtitles" : {
@@ -31252,6 +31327,9 @@
       }
     },
     "blueprint" : {
+
+    },
+    "Blueprint" : {
 
     },
     "blur faces" : {
@@ -46440,6 +46518,9 @@
     "config" : {
 
     },
+    "Config & Spec Lab" : {
+
+    },
     "Config File" : {
       "localizations" : {
         "de" : {
@@ -52906,6 +52987,16 @@
         }
       }
     },
+    "Converted to %@ · %lld lines" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Converted to %1$@ · %2$lld lines"
+          }
+        }
+      }
+    },
     "Converted Video Files" : {
 
     },
@@ -55149,6 +55240,16 @@
         }
       }
     },
+    "Copy cue (%@ – %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy cue (%1$@ – %2$@)"
+          }
+        }
+      }
+    },
     "Copy cURL" : {
       "localizations" : {
         "de" : {
@@ -56128,6 +56229,9 @@
         }
       }
     },
+    "Copy SRT" : {
+
+    },
     "Copy Studio Summary" : {
 
     },
@@ -56635,6 +56739,9 @@
           }
         }
       }
+    },
+    "Copy WebVTT" : {
+
     },
     "copyright" : {
 
@@ -61389,6 +61496,9 @@
         }
       }
     },
+    "Crafting bilingual & SoundAnalysis SDH captions…" : {
+
+    },
     "Create ${awardTitle} certificate for ${recipientName}" : {
 
     },
@@ -63391,6 +63501,9 @@
           }
         }
       }
+    },
+    "Create bilingual dual-language subtitles from this subtitle file" : {
+
     },
     "Create Brand Color System" : {
 
@@ -67215,6 +67328,9 @@
         }
       }
     },
+    "CSS" : {
+
+    },
     "csv" : {
 
     },
@@ -67295,6 +67411,9 @@
 
     },
     "curl" : {
+
+    },
+    "cURL" : {
 
     },
     "current" : {
@@ -69623,6 +69742,9 @@
       }
     },
     "design spec" : {
+
+    },
+    "Design Tokens Studio" : {
 
     },
     "Designed %lld 4:5 social carousel slide PNG(s) in %@ theme." : {
@@ -76699,6 +76821,9 @@
     "exam" : {
 
     },
+    "Excalidraw Sketch" : {
+
+    },
     "excel" : {
 
     },
@@ -78318,6 +78443,9 @@
         }
       }
     },
+    "Export PNG" : {
+
+    },
     "Export safe cURL replay commands (.sh) from this HAR trace" : {
       "localizations" : {
         "de" : {
@@ -78702,6 +78830,9 @@
         }
       }
     },
+    "Export these W3C Design Tokens as SwiftUI theme code" : {
+
+    },
     "Export this Jupyter notebook (.ipynb) to Markdown (.md)" : {
       "localizations" : {
         "de" : {
@@ -78957,6 +79088,12 @@
           }
         }
       }
+    },
+    "Exported %lld color tokens to CSS Variables." : {
+
+    },
+    "Exported %lld color tokens to SwiftUI Theme." : {
+
     },
     "Exported %lld cURL commands from HAR trace." : {
       "localizations" : {
@@ -86054,6 +86191,9 @@
         }
       }
     },
+    "Extracting W3C Design Tokens & WCAG contrast…" : {
+
+    },
     "Extracting WCAG brand color system & design tokens…" : {
       "localizations" : {
         "de" : {
@@ -88568,6 +88708,9 @@
           }
         }
       }
+    },
+    "Filter subtitle cues…" : {
+
     },
     "Filters low-frequency rumble, boosts spoken vocal presence, and normalizes loudness on-device for podcasts, voice memos, and videos." : {
 
@@ -91192,6 +91335,9 @@
           }
         }
       }
+    },
+    "G-Code Toolpath Lab" : {
+
     },
     "gamut" : {
 
@@ -115726,6 +115872,9 @@
     "Number of quantized color layers (3 to 7, default 5)." : {
 
     },
+    "Obsidian" : {
+
+    },
     "Ocean Mist" : {
 
     },
@@ -117476,6 +117625,12 @@
           }
         }
       }
+    },
+    "OpenAPI 3.1 · %lld endpoint(s)" : {
+
+    },
+    "OpenAPI 3.1 Studio" : {
+
     },
     "Opened comic book '%@' (%lld pages)." : {
       "localizations" : {
@@ -128983,6 +129138,9 @@
         }
       }
     },
+    "Redact Secrets" : {
+
+    },
     "Redact Sensitive Info in Documents with Studio" : {
       "localizations" : {
         "de" : {
@@ -129101,6 +129259,9 @@
           }
         }
       }
+    },
+    "Redacted %lld secret(s) · Zero-Trust On-Device" : {
+
     },
     "Redacted %lld sensitive item(s) across %lld document(s)." : {
       "localizations" : {
@@ -133485,6 +133646,9 @@
         }
       }
     },
+    "Render this Excalidraw diagram to a crisp PNG image" : {
+
+    },
     "Render this Markdown document as a clean standalone HTML page" : {
       "localizations" : {
         "de" : {
@@ -133792,6 +133956,9 @@
           }
         }
       }
+    },
+    "Rendered %lld Excalidraw elements to high-res PNG." : {
+
     },
     "Rendered %lld PDF page(s) as %@ images." : {
       "localizations" : {
@@ -136472,6 +136639,9 @@
 
     },
     "Reset Output Folder to Default" : {
+
+    },
+    "Reset time shift" : {
 
     },
     "Reset zoom" : {
@@ -139622,6 +139792,9 @@
         }
       }
     },
+    "Sanitize and redact API keys and secrets in this config offline" : {
+
+    },
     "Sanitize HAR trace offline — redact %lld sensitive auth headers & tokens" : {
       "localizations" : {
         "de" : {
@@ -141630,6 +141803,9 @@
         }
       }
     },
+    "Save G-Code" : {
+
+    },
     "Save GIF" : {
       "localizations" : {
         "de" : {
@@ -143536,6 +143712,9 @@
         }
       }
     },
+    "Save Sketch" : {
+
+    },
     "Save SRT" : {
       "localizations" : {
         "de" : {
@@ -143903,6 +144082,9 @@
         }
       }
     },
+    "Save Tokens" : {
+
+    },
     "Save TOML" : {
       "localizations" : {
         "de" : {
@@ -144153,6 +144335,9 @@
           }
         }
       }
+    },
+    "Save VTT" : {
+
     },
     "Save WAV" : {
       "localizations" : {
@@ -146807,6 +146992,9 @@
           }
         }
       }
+    },
+    "Search keys or values…" : {
+
     },
     "Searchable" : {
 
@@ -150622,6 +150810,9 @@
         }
       }
     },
+    "Simulating 3D printer G-Code layer toolpaths…" : {
+
+    },
     "Single view" : {
 
     },
@@ -150749,6 +150940,9 @@
           }
         }
       }
+    },
+    "Sketching interactive Excalidraw architecture board…" : {
+
     },
     "Skip back 5 seconds" : {
       "localizations" : {
@@ -158065,6 +158259,9 @@
     "Subtitle" : {
 
     },
+    "Subtitle & SDH Studio" : {
+
+    },
     "subtitles" : {
 
     },
@@ -159420,6 +159617,12 @@
 
     },
     "Swatch Count" : {
+
+    },
+    "SwiftUI" : {
+
+    },
+    "SwiftUI Code" : {
 
     },
     "Swipe right if known · left to review" : {
@@ -170302,6 +170505,9 @@
         }
       }
     },
+    "Travel" : {
+
+    },
     "travel journal" : {
 
     },
@@ -174193,6 +174399,9 @@
     "UI 디자인 감사" : {
 
     },
+    "Unable to build or render the Excalidraw diagram." : {
+
+    },
     "Unable to estimate the output size for the current settings." : {
       "localizations" : {
         "de" : {
@@ -174250,6 +174459,18 @@
           }
         }
       }
+    },
+    "Unable to extract or generate W3C Design Tokens." : {
+
+    },
+    "Unable to parse or generate the 3D printer G-Code toolpath." : {
+
+    },
+    "Unable to parse, sanitize, or convert the YAML/TOML/OpenAPI specification." : {
+
+    },
+    "Unable to process or generate subtitles from the provided input." : {
+
     },
     "Unable to read detailed metadata." : {
       "localizations" : {
@@ -179834,6 +180055,9 @@
 
     },
     "vs" : {
+
+    },
+    "W3C Design Tokens · %lld colors · 4 type styles · 5 spacing steps" : {
 
     },
     "Waiting for iCloud download timed out for %@. Please download the file first." : {

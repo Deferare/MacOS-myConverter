@@ -171,7 +171,8 @@ final class StudioLiveHapticsController {
         let state = pulseState
         let src = AVAudioSourceNode(format: fmt) { _, _, frameCount, audioBufferList -> OSStatus in
             let abl = UnsafeMutableAudioBufferListPointer(audioBufferList)
-            guard let buf = abl.first, let ptr = buf.mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+            guard let buf = abl.first, let rawPtr = buf.mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+            nonisolated(unsafe) let ptr = rawPtr
             state.lock.withLock { s in
                 for i in 0..<Int(frameCount) {
                     if s.activeAmplitude < 0.0005 {
