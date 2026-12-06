@@ -211,7 +211,10 @@ final class StudioWorkspaceModel {
     private nonisolated static let recentPromptsStorageKey = "StudioRecentExecutedPromptsV1"
     private nonisolated static let categoryAffinityStorageKey = "StudioCategoryAffinityV1"
     private nonisolated static let intentAffinityStorageKey = "StudioIntentAffinityV1"
+    private nonisolated static let intentAffinityEMAV2StorageKey = "StudioIntentAffinityEMAV2"
+    private nonisolated static let intentTransitionsV2StorageKey = "StudioIntentTransitionsV2"
     private nonisolated static let transitionAffinityStorageKey = "StudioPromptTransitionsV1"
+    private nonisolated static let affinityHalfLifeDays: Double = 14.0
 
     nonisolated static func savedPinnedPrompts() -> [String] {
         UserDefaults.standard.stringArray(forKey: pinnedPromptsStorageKey) ?? []
@@ -229,6 +232,31 @@ final class StudioWorkspaceModel {
         UserDefaults.standard.dictionary(forKey: intentAffinityStorageKey) as? [String: Int] ?? [:]
     }
 
+    /// Time-decayed exponential moving average weights for fine-grained intents (14-day half-life)
+    /// so recent workflows naturally outrank stale habits from weeks ago.
+    nonisolated static func decayedIntentAffinityWeights(now: Date = .now) -> [String: Double] {
+        guard let stored = UserDefaults.standard.dictionary(forKey: intentAffinityEMAV2StorageKey) as? [String: [String: Double]] else {
+            return savedIntentAffinity().mapValues { Double($0) }
+        }
+        let nowTs = now.timeIntervalSince1970
+        var resolved: [String: Double] = [:]
+        for (key, payload) in stored {
+            let weight = payload["w"] ?? 0
+            let updatedTs = payload["t"] ?? nowTs
+            let elapsedDays = max(0, (nowTs - updatedTs) / 86_400.0)
+            let decayed = weight * pow(0.5, elapsedDays / affinityHalfLifeDays)
+            if decayed >= 0.15 {
+                resolved[key] = decayed
+            }
+        }
+        return resolved
+    }
+
+    /// Weighted cross-language intent-to-intent Markov transitions (`prevIntent -> [nextIntent: weight]`).
+    nonisolated static func savedIntentTransitions() -> [String: [String: Double]] {
+        UserDefaults.standard.dictionary(forKey: intentTransitionsV2StorageKey) as? [String: [String: Double]] ?? [:]
+    }
+
     nonisolated static func savedPromptTransitions() -> [String: [String]] {
         UserDefaults.standard.dictionary(forKey: transitionAffinityStorageKey) as? [String: [String]] ?? [:]
     }
@@ -236,6 +264,10 @@ final class StudioWorkspaceModel {
     /// Classifies a prompt into a fine-grained semantic intent bucket for per-media personalization.
     private nonisolated static func inferredIntentKey(from prompt: String) -> String {
         let lower = prompt.lowercased()
+        if lower.contains("bilingual") || lower.contains("이중 자막") || lower.contains("이중자막") || lower.contains("dual subtitle") { return "bilingualSubtitles" }
+        if lower.contains("image playground") || lower.contains("이미지 플레이그라운드") || lower.contains("artwork") || lower.contains("일러스트") || lower.contains("재창작") { return "imagePlayground" }
+        if lower.contains("structured markdown") || lower.contains("구조화 마크다운") || (lower.contains("markdown") && lower.contains("document")) { return "docToMarkdown" }
+        if lower.contains("content tag") || lower.contains("주제 태그") || lower.contains("자동 태그") || lower.contains("semantic tag") || lower.contains("키워드 태그") { return "contentTagging" }
         if lower.contains("separate subject") || lower.contains("개별 분리") || lower.contains("피사체 분리") { return "separateSubjects" }
         if lower.contains("loudness") || lower.contains("lufs") || lower.contains("spectrum") || lower.contains("라우드니스") || lower.contains("스펙트럼") { return "audioSpectrum" }
         if lower.contains("margin") || lower.contains("여백") { return "trimMargins" }
@@ -296,8 +328,9 @@ final class StudioWorkspaceModel {
         }
         UserDefaults.standard.set(affinity, forKey: StudioWorkspaceModel.categoryAffinityStorageKey)
 
-        // Fine-grained per-media intent telemetry with gentle decay
-        let intentKey = "\(mediaScope):\(Self.inferredIntentKey(from: lower))"
+        // Time-decayed EMA intent telemetry (14-day half-life) + legacy mirror
+        let currentIntent = Self.inferredIntentKey(from: lower)
+        let intentKey = "\(mediaScope):\(currentIntent)"
         var intentAffinity = StudioWorkspaceModel.savedIntentAffinity()
         intentAffinity[intentKey, default: 0] += 2
         if (intentAffinity[intentKey] ?? 0) > 20 {
@@ -307,7 +340,13 @@ final class StudioWorkspaceModel {
         }
         UserDefaults.standard.set(intentAffinity, forKey: StudioWorkspaceModel.intentAffinityStorageKey)
 
-        // Markov next-step transition memory: remember A -> B chains for smarter follow-ups
+        let nowTs = Date.now.timeIntervalSince1970
+        var emaWeights = Self.decayedIntentAffinityWeights()
+        emaWeights[intentKey] = min(14.0, (emaWeights[intentKey] ?? 0) + 2.5)
+        let serializedEMA: [String: [String: Double]] = emaWeights.mapValues { ["w": $0, "t": nowTs] }
+        UserDefaults.standard.set(serializedEMA, forKey: StudioWorkspaceModel.intentAffinityEMAV2StorageKey)
+
+        // Markov next-step transition memory (both exact prompt and language-agnostic intent-to-intent graph)
         if let prevAction = previousActionLabel?.trimmingCharacters(in: .whitespacesAndNewlines), !prevAction.isEmpty {
             let prevKey = prevAction.lowercased()
             var transitions = StudioWorkspaceModel.savedPromptTransitions()
@@ -320,6 +359,15 @@ final class StudioWorkspaceModel {
                 transitions = transitions.filter { keepKeys.contains($0.key) }
             }
             UserDefaults.standard.set(transitions, forKey: StudioWorkspaceModel.transitionAffinityStorageKey)
+
+            let prevIntent = Self.inferredIntentKey(from: prevKey)
+            if prevIntent != currentIntent {
+                var intentGraph = StudioWorkspaceModel.savedIntentTransitions()
+                var nextMap = intentGraph[prevIntent] ?? [:]
+                nextMap[currentIntent] = min(10.0, (nextMap[currentIntent] ?? 0) + 1.5)
+                intentGraph[prevIntent] = nextMap
+                UserDefaults.standard.set(intentGraph, forKey: StudioWorkspaceModel.intentTransitionsV2StorageKey)
+            }
         }
     }
 
@@ -443,7 +491,22 @@ final class StudioWorkspaceModel {
                 hasTextDocuments: hasTxt,
                 richFileContext: richMeta.isEmpty ? nil : richMeta,
                 latestResultContext: latestContext,
-                recentPrompts: recentSnapshot
+                recentPrompts: recentSnapshot,
+                onPartial: { [weak self] partialRaw in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.activePromptQuery.lowercased() == normalizedKey, !self.isRunning else { return }
+                        let filteredPartial = self.sanitizeAISuggestions(partialRaw)
+                        guard !filteredPartial.isEmpty else { return }
+                        self.liveTypingQueryKey = normalizedKey
+                        self.aiLiveTypingSuggestions = filteredPartial.enumerated().map { idx, text in
+                            StudioSuggestionItem(
+                                id: "ai-live-\(idx)-\(text.hashValue)",
+                                prompt: text,
+                                siriHint: text
+                            )
+                        }
+                    }
+                }
             )
             let filtered = self.sanitizeAISuggestions(generated)
             guard !Task.isCancelled, self.activePromptQuery.lowercased() == normalizedKey, !filtered.isEmpty else {
@@ -745,7 +808,23 @@ final class StudioWorkspaceModel {
                     hasPDFs: hasPDF,
                     hasTextDocuments: hasTxt,
                     richFileContext: probed.richContextSummary,
-                    recentPrompts: recentSnapshot
+                    recentPrompts: recentSnapshot,
+                    onPartial: { [weak self] partialRaw in
+                        Task { @MainActor [weak self] in
+                            guard let self else { return }
+                            let livePaths = self.attachedURLs.map { $0.standardizedFileURL.path(percentEncoded: false) }
+                            guard livePaths == snapshotPaths else { return }
+                            let filteredPartial = self.sanitizeAISuggestions(partialRaw)
+                            guard !filteredPartial.isEmpty else { return }
+                            self.aiInitialSuggestions = filteredPartial.enumerated().map { idx, text in
+                                StudioSuggestionItem(
+                                    id: "ai-init-\(idx)-\(text.hashValue)",
+                                    prompt: text,
+                                    siriHint: text
+                                )
+                            }
+                        }
+                    }
                 )
                 let filtered = self?.sanitizeAISuggestions(generated) ?? []
                 guard !Task.isCancelled, let self, !filtered.isEmpty else { return }
@@ -1109,29 +1188,38 @@ final class StudioWorkspaceModel {
         return false
     }
 
-    /// Checks whether a pinned recipe prompt is compatible with the currently attached media scope.
+    /// Checks whether a pinned recipe prompt is compatible with the currently attached media scope
+    /// across all 10 supported app languages.
     private func isPinnedPromptCompatibleWithCurrentMedia(_ prompt: String) -> Bool {
         let lower = prompt.lowercased()
         if attachedURLs.isEmpty {
-            return lower.contains("qr") || lower.contains("flashcard") || lower.contains("planner")
-                || lower.contains("invoice") || lower.contains("resume") || lower.contains("mind map")
-                || lower.contains("voiceover") || lower.contains("와이파이") || lower.contains("플래시카드")
-                || lower.contains("체크리스트") || lower.contains("마인드맵")
+            let fileFreeTokens = [
+                "qr", "flashcard", "planner", "invoice", "resume", "mind map", "voiceover", "playground", "illustration", "artwork",
+                "와이파이", "플래시카드", "체크리스트", "마인드맵", "일러스트", "그림",
+                "フラッシュカード", "プランナー", "イラスト", "思维导图", "思維導圖", "插画", "插畫",
+                "karteikarten", "zeitplan", "tarjetas", "planificador", "cartes", "pianificatore", "cartões"
+            ]
+            return fileFreeTokens.contains { lower.contains($0) }
         }
-        if hasVideos && (lower.contains("video") || lower.contains("mp4") || lower.contains("9:16") || lower.contains("subtitle") || lower.contains("gif") || lower.contains("영상") || lower.contains("자막") || lower.contains("쇼츠") || lower.contains("압축")) {
-            return true
+        if hasVideos {
+            let vidTokens = ["video", "mp4", "9:16", "subtitle", "srt", "gif", "bilingual", "영상", "자막", "이중", "쇼츠", "압축", "動画", "ビデオ", "字幕", "视频", "影片", "untertitel", "vidéo", "vídeo"]
+            if vidTokens.contains(where: { lower.contains($0) }) { return true }
         }
-        if hasImages && (lower.contains("image") || lower.contains("photo") || lower.contains("background") || lower.contains("webp") || lower.contains("png") || lower.contains("sticker") || lower.contains("exif") || lower.contains("배경") || lower.contains("사진") || lower.contains("이미지") || lower.contains("모자이크") || lower.contains("보정") || lower.contains("여백")) {
-            return true
+        if hasImages {
+            let imgTokens = ["image", "photo", "background", "webp", "png", "sticker", "exif", "margin", "markdown", "playground", "subject", "배경", "사진", "이미지", "모자이크", "보정", "여백", "피사체", "마크다운", "画像", "写真", "背景", "图片", "照片", "圖片", "bild", "foto", "hintergrund", "fondo", "sfondo", "fundo"]
+            if imgTokens.contains(where: { lower.contains($0) }) { return true }
         }
-        if hasAudio && (lower.contains("audio") || lower.contains("voice") || lower.contains("mp3") || lower.contains("flac") || lower.contains("ringtone") || lower.contains("transcribe") || lower.contains("loudness") || lower.contains("오디오") || lower.contains("음성") || lower.contains("회의") || lower.contains("녹음")) {
-            return true
+        if hasAudio {
+            let audTokens = ["audio", "voice", "mp3", "flac", "ringtone", "transcribe", "loudness", "lufs", "spectrum", "bilingual", "오디오", "음성", "회의", "녹음", "라우드니스", "목소리", "音声", "オーディオ", "音频", "音訊", "stimme", "voix", "voz", "voce"]
+            if audTokens.contains(where: { lower.contains($0) }) { return true }
         }
-        if hasPDFs && (lower.contains("pdf") || lower.contains("ocr") || lower.contains("slide") || lower.contains("summarize") || lower.contains("dark mode") || lower.contains("요약") || lower.contains("번역") || lower.contains("슬라이드") || lower.contains("다크")) {
-            return true
+        if hasPDFs {
+            let pdfTokens = ["pdf", "ocr", "slide", "summarize", "dark mode", "markdown", "translate", "tag", "요약", "번역", "슬라이드", "다크", "마크다운", "태그", "要約", "翻訳", "摘要", "翻译", "翻譯", "zusammenfass", "résum", "resum", "riassum"]
+            if pdfTokens.contains(where: { lower.contains($0) }) { return true }
         }
-        if hasTextDocuments && (lower.contains("csv") || lower.contains("json") || lower.contains("chart") || lower.contains("translate") || lower.contains("summarize") || lower.contains("redact") || lower.contains("번역") || lower.contains("요약") || lower.contains("차트")) {
-            return true
+        if hasTextDocuments {
+            let txtTokens = ["csv", "json", "chart", "translate", "summarize", "redact", "bilingual", "srt", "tag", "markdown", "번역", "요약", "차트", "이중", "태그", "翻訳", "翻译", "翻譯", "자막", "字幕", "traduc", "tradui", "übersetz"]
+            if txtTokens.contains(where: { lower.contains($0) }) { return true }
         }
         return false
     }
@@ -1222,15 +1310,15 @@ final class StudioWorkspaceModel {
         guard !pool.isEmpty else { return [] }
 
         let recentLower = Set(recentExecutedPrompts.prefix(6).map { $0.lowercased() })
-        let intentAffinity = StudioWorkspaceModel.savedIntentAffinity()
+        let decayedIntentWeights = StudioWorkspaceModel.decayedIntentAffinityWeights()
         let mediaScope = currentMediaAffinityScope
 
-        // Group by category, boosting learned per-media intent preferences while demoting immediate repeats
+        // Group by category, boosting time-decayed per-media intent habits while demoting immediate repeats
         var buckets: [StudioSuggestionCategory: [StudioCategorizedSuggestion]] = [:]
         for entry in pool {
             let penalty = recentLower.contains(entry.item.prompt.lowercased()) ? 28 : 0
             let intentKey = "\(mediaScope):\(Self.inferredIntentKey(from: entry.item.prompt))"
-            let habitBoost = min(8, (intentAffinity[intentKey] ?? 0))
+            let habitBoost = min(10, Int((decayedIntentWeights[intentKey] ?? 0).rounded()))
             let adjusted = StudioCategorizedSuggestion(
                 item: entry.item,
                 category: entry.category,
@@ -1288,6 +1376,15 @@ final class StudioWorkspaceModel {
     var dynamicSuggestions: [StudioSuggestionItem] {
         if attachedURLs.isEmpty {
             let fileFreePool: [StudioCategorizedSuggestion] = [
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-image-playground",
+                        prompt: String(localized: "Generate an original illustration with Apple Image Playground"),
+                        siriHint: String(localized: "\"Create artwork with Image Playground in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 96
+                ),
                 StudioCategorizedSuggestion(
                     item: StudioSuggestionItem(
                         id: "ff-wifi-qr",
@@ -1520,6 +1617,7 @@ final class StudioWorkspaceModel {
                 }
                 if hasAudTrack {
                     add("v1-burnsub", String(localized: "Generate subtitles and burn them onto the video"), String(localized: "\"Burn subtitles into video with Studio\""), .intelligence, priority: 90)
+                    add("v1-bilingual-srt", String(localized: "Create bilingual dual-language SRT subtitles with Apple Translation"), String(localized: "\"Create bilingual subtitles in Studio\""), .intelligence, priority: 89)
                     add("v1-sub-compress", String(localized: "Burn subtitles onto the video and compress under 10 MB"), String(localized: "\"Burn subtitles and compress video in Studio\""), .conversion, priority: 86)
                     add("v1-transcribe", String(localized: "Transcribe speech and summarize key points"), String(localized: "\"Summarize video with Studio\""), .intelligence, priority: 84)
                     add("v1-audio", String(localized: "Extract MP3 audio from the video"), String(localized: "\"Extract MP3 audio with MyConverter\""), .conversion, priority: 75)
@@ -1568,7 +1666,11 @@ final class StudioWorkspaceModel {
                 if signals.hasBarcodeInImage {
                     add("i1-barcode", String(localized: "Scan and decode the QR code or barcode"), String(localized: "\"Scan QR code in Studio\""), .intelligence, priority: 99)
                 }
-                if signals.hasDocumentInImage {
+                if signals.hasTableInImage {
+                    add("i1-table-detected", String(localized: "Extract table from this document into a CSV"), String(localized: "\"Extract table to CSV with Studio\""), .intelligence, priority: 100)
+                    add("i1-doc-markdown", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 98)
+                } else if signals.hasDocumentInImage || signals.hasListInImage {
+                    add("i1-doc-markdown", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 98)
                     add("i1-scan-ocr", String(localized: "Auto-scan perspective, extract text, and summarize"), String(localized: "\"Scan and summarize document in Studio\""), .workflow, priority: 99)
                     add("i1-table", String(localized: "Extract table from this document into a CSV"), String(localized: "\"Extract table to CSV with Studio\""), .intelligence, priority: 94)
                 }
@@ -1630,7 +1732,8 @@ final class StudioWorkspaceModel {
                     add("i1-film-date", String(localized: "Stamp a retro 35mm film camera date in the corner"), String(localized: "\"Stamp retro film date on photo in Studio\""), .creative, priority: 85)
                 }
                 add("i1-privacy", String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"), String(localized: "\"Make photos privacy-safe with Studio\""), .privacy, priority: 89)
-                add("i1-separate-subjects", String(localized: "Separate each foreground subject into individual transparent PNGs"), String(localized: "\"Separate photo subjects with Vision in Studio\""), .intelligence, priority: 88)
+                add("i1-separate-subjects", String(localized: "Separate each foreground subject into individual transparent PNGs"), String(localized: "\"Separate photo subjects with Vision in Studio\""), .intelligence, priority: signals.hasMultipleSubjectsInImage ? 98 : 86)
+                add("i1-playground-remix", String(localized: "Remix this photo into an illustration with Image Playground"), String(localized: "\"Create artwork with Image Playground in Studio\""), .creative, priority: 84)
                 add("i1-quality", String(localized: "Score photo aesthetics, composition, and quality with Vision"), String(localized: "\"Analyze photo quality with Vision in Studio\""), .intelligence, priority: 85)
                 add("i1-trim-margins-any", String(localized: "Auto-trim uniform outer margins tightly around content"), String(localized: "\"Auto-trim image margins in Studio\""), .workflow, priority: 83)
                 add("i1-scan", String(localized: "Auto-scan and perspective-straighten this document"), String(localized: "\"Scan document photo in Studio\""), .workflow, priority: 82)
@@ -1670,10 +1773,14 @@ final class StudioWorkspaceModel {
                     add("a1-ringtone", String(localized: "Create a 30-second iPhone ringtone (.m4r)"), String(localized: "\"Create iPhone ringtone in Studio\""), .workflow, priority: 96)
                     add("a1-notes", String(localized: "Transcribe and turn into structured meeting notes"), String(localized: "\"Create meeting notes with Studio\""), .intelligence, priority: 90)
                 }
-                add("a1-voice-clarity", String(localized: "Enhance spoken voice clarity and filter background rumble"), String(localized: "\"Enhance voice clarity in Studio\""), .creative, priority: 96)
-                add("a1-loudness-spectrum", String(localized: "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum"), String(localized: "\"Analyze audio loudness and spectrum in Studio\""), .intelligence, priority: 89)
-                add("a1-podcast", String(localized: "Trim silence, normalize loudness, and export clean MP3"), String(localized: "\"Master podcast audio in Studio\""), .conversion, priority: 94)
-                add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 90)
+                add("a1-voice-clarity", String(localized: "Enhance spoken voice clarity and filter background rumble"), String(localized: "\"Enhance voice clarity in Studio\""), .creative, priority: (signals.isQuietAudio || signals.isMonoVoiceAudio) ? 99 : 95)
+                add("a1-loudness-spectrum", String(localized: "Analyze LUFS loudness, True Peak, and 3-band frequency spectrum"), String(localized: "\"Analyze audio loudness and spectrum in Studio\""), .intelligence, priority: signals.isQuietAudio ? 92 : 89)
+                add("a1-bilingual-srt", String(localized: "Create bilingual dual-language SRT subtitles with Apple Translation"), String(localized: "\"Create bilingual subtitles in Studio\""), .intelligence, priority: signals.isMonoVoiceAudio ? 91 : 85)
+                add("a1-podcast", String(localized: "Trim silence, normalize loudness, and export clean MP3"), String(localized: "\"Master podcast audio in Studio\""), .conversion, priority: signals.hasLongLeadingSilence ? 98 : 94)
+                add("a1-clean", String(localized: "Trim silence and normalize audio loudness"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: (signals.hasLongLeadingSilence || signals.isQuietAudio) ? 99 : 90)
+                if signals.isLosslessAudio {
+                    add("a1-lossless-opt", String(localized: "Convert audio to MP3 or lossless FLAC"), String(localized: "\"Convert audio with MyConverter\""), .conversion, priority: 96)
+                }
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
                 add("a1-srt", String(localized: "Generate timestamped SRT subtitles from this audio"), String(localized: "\"Generate SRT from audio in Studio\""), .intelligence, priority: 84)
                 add("a1-speed15", String(localized: "Speed up this audio to 1.5× for faster listening"), String(localized: "\"Change audio speed in Studio\""), .workflow, priority: 82)
@@ -1699,8 +1806,16 @@ final class StudioWorkspaceModel {
         // 10. PDF document(s) — locked/scanned/page-count/language aware & category-diverse
         if pCount > 0 {
             if pCount == 1 {
-                if signals.detectedFilenameIntent == "contract" {
-                    add("p1-contract-metrics", String(localized: "Analyze word count, reading time, entities, and keywords"), String(localized: "\"Analyze document metrics in Studio\""), .workflow, priority: 97)
+                let topicSet = Set(signals.semanticTopicTags)
+                if signals.detectedFilenameIntent == "contract" || topicSet.contains("contract") || topicSet.contains("legal") {
+                    add("p1-contract-metrics", String(localized: "Analyze word count, reading time, entities, and keywords"), String(localized: "\"Analyze document metrics in Studio\""), .workflow, priority: 98)
+                    add("p1-contract-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: 97)
+                }
+                if topicSet.contains("study") || topicSet.contains("lecture") || topicSet.contains("research") {
+                    add("p1-topic-flashcards", String(localized: "Create printable Q&A study flashcards from this PDF"), String(localized: "\"Create flashcards PDF with Studio\""), .creative, priority: 98)
+                }
+                if topicSet.contains("invoice") || topicSet.contains("receipt") || topicSet.contains("finance") {
+                    add("p1-topic-markdown", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 97)
                 }
                 if signals.hasLockedPDF {
                     add("p1-unlock", String(localized: "Unlock this password-protected PDF"), String(localized: "\"Unlock PDF in Studio\""), .privacy, priority: 99)
@@ -1710,10 +1825,13 @@ final class StudioWorkspaceModel {
                 }
                 if signals.hasScannedPDF {
                     add("p1-searchable", String(localized: "Make this scanned PDF text-searchable with Vision OCR"), String(localized: "\"Make scanned PDF searchable with Studio\""), .intelligence, priority: 99)
+                    add("p1-scan-md", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 96)
                     add("p1-scan-sum", String(localized: "OCR this scanned PDF and summarize key points"), String(localized: "\"OCR and summarize PDF in Studio\""), .workflow, priority: 94)
                     add("p1-table", String(localized: "Extract tables from this scanned PDF into CSV"), String(localized: "\"Extract table to CSV with Studio\""), .workflow, priority: 90)
                 } else {
                     add("p1-summarize", String(localized: "Summarize the key points of this PDF"), String(localized: "\"Summarize this PDF in Studio\""), .intelligence, priority: 96)
+                    add("p1-content-tags", String(localized: "Extract semantic topics and search tags with Apple Intelligence"), String(localized: "\"Extract topics and tags in Studio\""), .intelligence, priority: 84)
+                    add("p1-doc-md", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 83)
                     if let docLang = signals.detectedDocumentLanguage {
                         if docLang.hasPrefix("ko") {
                             add("p1-translate-en", String(localized: "Translate this PDF naturally into English"), String(localized: "\"Translate PDF into English in Studio\""), .intelligence, priority: 92)
@@ -1755,6 +1873,7 @@ final class StudioWorkspaceModel {
                 let targetSubLang = (signals.detectedDocumentLanguage?.hasPrefix("ko") == true)
                     ? String(localized: "Translate these subtitles naturally into English")
                     : String(localized: "Translate these subtitles naturally into Korean")
+                add("sub-bilingual", String(localized: "Create bilingual dual-language SRT subtitles with Apple Translation"), String(localized: "\"Create bilingual subtitles in Studio\""), .intelligence, priority: 99)
                 add("sub-translate", targetSubLang, String(localized: "\"Translate subtitles with Studio\""), .intelligence, priority: 96)
                 add("sub-sync", String(localized: "Shift subtitle timing by +1.0 second to fix sync"), String(localized: "\"Shift subtitle timing in Studio\""), .workflow, priority: 90)
                 add("sub-strip", String(localized: "Strip timestamps into a clean text transcript"), String(localized: "\"Strip subtitle timestamps in Studio\""), .conversion, priority: 88)
@@ -1781,6 +1900,7 @@ final class StudioWorkspaceModel {
                 ? String(localized: "Translate this document naturally into English")
                 : String(localized: "Translate this document naturally into Korean")
             add("txt-pdf", String(localized: "Summarize key points and save as a PDF report"), String(localized: "\"Summarize this file in Studio\""), .intelligence, priority: 95)
+            add("txt-tags", String(localized: "Extract semantic topics and search tags with Apple Intelligence"), String(localized: "\"Extract topics and tags in Studio\""), .intelligence, priority: 90)
             add("txt-metrics", String(localized: "Analyze word count, reading time, entities, and keywords"), String(localized: "\"Analyze document metrics in Studio\""), .intelligence, priority: 89)
             add("txt-translate", targetDocTranslate, String(localized: "\"Translate this file in Studio\""), .conversion, priority: 91)
             add("txt-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .creative, priority: 88)
@@ -1835,6 +1955,8 @@ final class StudioWorkspaceModel {
         case videoAndImage
         case pdfAndImage
         case imageAndAudio
+        case imageOrPDF
+        case audioVideoOrText
         case fileFreeOrAny
     }
 
@@ -1891,6 +2013,10 @@ final class StudioWorkspaceModel {
             return hasPDFs && hasImages
         case .imageAndAudio:
             return hasImages && hasAudio
+        case .imageOrPDF:
+            return hasImages || hasPDFs || hasOutImage || hasOutPDF
+        case .audioVideoOrText:
+            return hasAudio || hasVideos || hasTextDocuments || hasOutAudio || hasOutVideo || hasOutText
         case .fileFreeOrAny:
             return true
         }
@@ -2106,11 +2232,38 @@ final class StudioWorkspaceModel {
         if s.hasFacesInImage && (id.contains("bokeh") || id.contains("privacy") || id.contains("idphoto")) {
             boost += 5
         }
+        if s.hasMultipleSubjectsInImage && id.contains("separate-subjects") {
+            boost += 8
+        }
+        if s.hasTableInImage && (id.contains("table") || id.contains("doc-markdown")) {
+            boost += 8
+        }
+        if s.hasListInImage && id.contains("doc-markdown") {
+            boost += 5
+        }
         if s.hasBarcodeInImage && (id.contains("qr") || id.contains("barcode")) {
             boost += 6
         }
-        if (s.hasDocumentInImage || s.hasTextInImage) && (id.contains("ocr") || id.contains("scan") || id.contains("table")) {
+        if (s.hasDocumentInImage || s.hasTextInImage) && (id.contains("ocr") || id.contains("scan") || id.contains("table") || id.contains("doc-markdown")) {
             boost += 5
+        }
+        if (s.isQuietAudio || s.hasLongLeadingSilence) && (id.contains("voice-clarity") || id.contains("clean") || id.contains("silence") || id.contains("normalize")) {
+            boost += 7
+        }
+        if s.isLosslessAudio && (id.contains("mp3") || id.contains("m4a") || id.contains("compress") || id.contains("convert")) {
+            boost += 5
+        }
+        if !s.semanticTopicTags.isEmpty {
+            let tags = Set(s.semanticTopicTags)
+            if (tags.contains("study") || tags.contains("lecture") || tags.contains("research")) && (id.contains("flashcards") || id.contains("slides") || id.contains("mindmap")) {
+                boost += 6
+            }
+            if (tags.contains("contract") || tags.contains("legal")) && (id.contains("redact") || id.contains("metrics") || id.contains("summarize")) {
+                boost += 6
+            }
+            if (tags.contains("invoice") || tags.contains("receipt") || tags.contains("finance")) && (id.contains("table") || id.contains("doc-markdown") || id.contains("csv")) {
+                boost += 6
+            }
         }
         if s.hasTransparentPNG && (id.contains("sticker") || id.contains("iconset") || id.contains("solid-bg")) {
             boost += 5
@@ -3059,6 +3212,13 @@ final class StudioWorkspaceModel {
         "발표": ["slides", "presentation", "deck", "mockup"],
         "감성": ["film", "polaroid", "vintage", "date", "bokeh"],
         "프로필": ["avatar", "circle", "sticker", "bokeh", "crop"],
+        "이중자막": ["bilingual", "subtitle", "srt", "translate"],
+        "이중": ["bilingual", "subtitle", "srt", "translate"],
+        "마크다운": ["markdown", "document", "structure", "table"],
+        "일러스트": ["playground", "illustration", "artwork", "remix"],
+        "그림": ["playground", "illustration", "artwork", "sketch"],
+        "태그": ["tag", "topic", "keyword", "classify"],
+        "분류": ["tag", "topic", "classify", "cluster"],
         "bg": ["background", "remove", "transparent", "blur"],
         "wm": ["watermark", "stamp", "logo"],
         "hq": ["upscale", "enhance", "sharpen", "denoise"],
@@ -3160,6 +3320,34 @@ final class StudioWorkspaceModel {
             requirement: entry.requirement,
             category: entry.category
         )
+    }
+
+    /// Precomputed BM25-style inverse document frequency (IDF) multiplier per catalog token:
+    /// rare domain tokens (e.g. "lufs", "bilingual", "markdown", "playground", "bokeh") carry up to
+    /// 2.0x weight over ubiquitous verbs ("convert", "make", "변환") for sharper multi-word ranking.
+    private static let catalogTokenIDFMultiplier: [String: Double] = {
+        let totalDocs = Double(max(indexedPromptCatalog.count, 1))
+        var docFreq: [String: Int] = [:]
+        for entry in indexedPromptCatalog {
+            let uniqueTokens = entry.lowerKeywordSet.union(entry.promptWordSet)
+            for tok in uniqueTokens {
+                docFreq[tok, default: 0] += 1
+            }
+        }
+        var weights: [String: Double] = [:]
+        weights.reserveCapacity(docFreq.count)
+        for (tok, df) in docFreq {
+            // Smooth BM25 IDF scaled cleanly into [0.85, 1.95]
+            let idf = log((totalDocs + 1.0) / (Double(df) + 1.0)) + 1.0
+            weights[tok] = min(1.95, max(0.85, idf * 0.42))
+        }
+        return weights
+    }()
+
+    private static func tokenIDFMultiplier(for token: String, lemma: String) -> Double {
+        if let w = catalogTokenIDFMultiplier[token] { return w }
+        if lemma != token, let w = catalogTokenIDFMultiplier[lemma] { return w }
+        return 1.25
     }
 
     private func matchingSuggestions(for rawQuery: String) -> [StudioSuggestionItem] {
@@ -3376,7 +3564,8 @@ final class StudioWorkspaceModel {
                     }
                 }
                 if s > 0 {
-                    totalScore += s
+                    let idfFactor = Self.tokenIDFMultiplier(for: pair.raw, lemma: pair.lemma)
+                    totalScore += Int((Double(s) * idfFactor).rounded())
                     matchedTokens += 1
                 }
             }
@@ -3442,10 +3631,20 @@ final class StudioWorkspaceModel {
             let nextList = StudioWorkspaceModel.savedPromptTransitions()[prevAction] ?? []
             return Set(nextList.map { $0.lowercased() })
         }()
+        let markovIntentWeights: [String: Double] = {
+            guard let prevAction = latestResult?.actionLabel.lowercased() else { return [:] }
+            let prevIntent = Self.inferredIntentKey(from: prevAction)
+            return StudioWorkspaceModel.savedIntentTransitions()[prevIntent] ?? [:]
+        }()
+        let decayedHabits = StudioWorkspaceModel.decayedIntentAffinityWeights()
+        let mediaScope = currentMediaAffinityScope
         let useSentenceEmbedding = pairedTokens.count >= 2 && normalizedQuery.count >= 6
 
         for entry in Self.indexedPromptCatalog where satisfies(entry.requirement) {
-            let markovBoost = markovNextLower.contains(entry.lowerPrompt) ? 8 : 0
+            let entryIntent = Self.inferredIntentKey(from: entry.lowerPrompt)
+            let exactMarkovBoost = markovNextLower.contains(entry.lowerPrompt) ? 8 : 0
+            let intentMarkovBoost = min(7, Int(((markovIntentWeights[entryIntent] ?? 0) * 1.6).rounded()))
+            let habitBoost = min(5, Int(((decayedHabits["\(mediaScope):\(entryIntent)"] ?? 0) * 0.6).rounded()))
             let sentBoost = useSentenceEmbedding
                 ? Self.sentenceSimilarityBoost(query: normalizedQuery, candidatePrompt: entry.lowerPrompt)
                 : 0
@@ -3460,8 +3659,22 @@ final class StudioWorkspaceModel {
                 lowerKeywordSet: entry.lowerKeywordSet,
                 keywordChosungs: entry.keywordChosungs,
                 category: entry.category,
-                contextBoost: markovBoost + sentBoost
+                contextBoost: exactMarkovBoost + intentMarkovBoost + habitBoost + sentBoost
             )
+        }
+
+        // 4. Semantic Zero/Low-Result Fallback: if strict lexical matching yielded < 2 candidates on
+        // a descriptive phrase, rescue top compatible capabilities via on-device NLEmbedding cosine similarity
+        // + probed file signals so typing descriptive intent never flickers to an empty list.
+        if scored.count < 2 && normalizedQuery.count >= 4 {
+            for entry in Self.indexedPromptCatalog where satisfies(entry.requirement) {
+                guard entry.lowerPrompt != normalizedQuery, !seenPrompts.contains(entry.lowerPrompt) else { continue }
+                let sentScore = Self.sentenceSimilarityBoost(query: normalizedQuery, candidatePrompt: entry.lowerPrompt)
+                guard sentScore >= 3 else { continue }
+                let sigBoost = signalRelevanceBoost(for: entry.item.id, keywords: entry.lowerKeywords, category: entry.category)
+                seenPrompts.insert(entry.lowerPrompt)
+                scored.append((entry.item, entry.category, sentScore * 2 + sigBoost))
+            }
         }
 
         scored.sort { lhs, rhs in
@@ -3469,28 +3682,54 @@ final class StudioWorkspaceModel {
             return lhs.item.prompt.count < rhs.item.prompt.count
         }
 
-        // Category-diverse + semantically deduplicated top-5 pick
+        // Maximal Marginal Relevance (MMR) Diversity Re-Ranking:
+        // picks top 5 candidates balancing raw relevance against Jaccard token overlap,
+        // category spread, and intent-bucket uniqueness so every row offers a genuinely distinct workflow.
+        var remaining = scored.map { entry in
+            (
+                item: entry.item,
+                category: entry.category,
+                score: Double(entry.score),
+                tokens: Self.semanticDeduplicationTokens(for: entry.item.prompt),
+                intent: Self.inferredIntentKey(from: entry.item.prompt)
+            )
+        }
         var finalResults: [StudioSuggestionItem] = []
         var usedCategories: [StudioSuggestionCategory: Int] = [:]
+        var usedIntents = Set<String>()
         var selectedTokenSets: [Set<String>] = []
-        var deferred: [(item: StudioSuggestionItem, category: StudioSuggestionCategory, score: Int)] = []
 
-        for entry in scored {
-            guard !Self.isSemanticallyDuplicate(entry.item.prompt, existingTokenSets: selectedTokenSets) else { continue }
-            let countInCat = usedCategories[entry.category, default: 0]
-            if finalResults.isEmpty || countInCat < 2 {
-                finalResults.append(entry.item)
-                usedCategories[entry.category] = countInCat + 1
-                selectedTokenSets.append(Self.semanticDeduplicationTokens(for: entry.item.prompt))
-                if finalResults.count >= 5 { break }
-            } else {
-                deferred.append(entry)
+        while finalResults.count < 5 && !remaining.isEmpty {
+            var bestIdx: Int?
+            var bestMMR = -Double.infinity
+
+            for idx in remaining.indices {
+                let cand = remaining[idx]
+                if Self.isSemanticallyDuplicate(cand.item.prompt, existingTokenSets: selectedTokenSets) {
+                    continue
+                }
+                let maxOverlap: Double = selectedTokenSets.map { existing -> Double in
+                    guard !cand.tokens.isEmpty, !existing.isEmpty else { return 0 }
+                    let inter = Double(cand.tokens.intersection(existing).count)
+                    let union = Double(cand.tokens.union(existing).count)
+                    return union > 0 ? (inter / union) : 0
+                }.max() ?? 0
+
+                let catPenalty = Double(usedCategories[cand.category, default: 0]) * 3.5
+                let intentPenalty = usedIntents.contains(cand.intent) ? 5.0 : 0.0
+                let mmr = cand.score - (maxOverlap * 16.0) - catPenalty - intentPenalty
+                if mmr > bestMMR {
+                    bestMMR = mmr
+                    bestIdx = idx
+                }
             }
-        }
-        for entry in deferred where finalResults.count < 5 {
-            guard !Self.isSemanticallyDuplicate(entry.item.prompt, existingTokenSets: selectedTokenSets) else { continue }
-            finalResults.append(entry.item)
-            selectedTokenSets.append(Self.semanticDeduplicationTokens(for: entry.item.prompt))
+
+            guard let pickIdx = bestIdx else { break }
+            let picked = remaining.remove(at: pickIdx)
+            finalResults.append(picked.item)
+            usedCategories[picked.category, default: 0] += 1
+            usedIntents.insert(picked.intent)
+            selectedTokenSets.append(picked.tokens)
         }
         return finalResults
     }
@@ -3569,11 +3808,21 @@ final class StudioWorkspaceModel {
             if q.contains("9:16") || q.contains("세로") || q.contains("쇼츠") || q.contains("릴스") || q.contains("shorts") || q.contains("reels") || q.contains("縦") || q.contains("竖屏") || q.contains("豎屏") {
                 clauses.append(String(localized: "reframe to 9:16 vertical"))
             }
-            if q.contains("자막") || q.contains("subtitle") || q.contains("caption") || q.contains("字幕") || q.contains("untertitel") || q.contains("sous-titr") || q.contains("subtítul") || q.contains("sottotitol") || q.contains("legenda") {
+            if q.contains("이중") || q.contains("bilingual") || q.contains("dual") {
+                clauses.append(String(localized: "create bilingual dual-language subtitles"))
+            } else if q.contains("자막") || q.contains("subtitle") || q.contains("caption") || q.contains("字幕") || q.contains("untertitel") || q.contains("sous-titr") || q.contains("subtítul") || q.contains("sottotitol") || q.contains("legenda") {
                 clauses.append(String(localized: "burn synchronized subtitles"))
             }
             if q.contains("압축") || q.contains("compress") || q.contains("mb") || q.contains("메가") || q.contains("圧縮") || q.contains("压缩") || q.contains("壓縮") || q.contains("komprim") || q.contains("comprim") {
-                clauses.append(String(localized: "compress under 10 MB"))
+                // Parameter-fused MB extraction (e.g. "자막 15mb" -> "compress under 15 MB")
+                var targetMBStr = "10"
+                if let regex = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?)\s*(?:mb|메가)"#, options: .caseInsensitive),
+                   let match = regex.firstMatch(in: q, range: NSRange(location: 0, length: (q as NSString).length)),
+                   let r = Range(match.range(at: 1), in: q),
+                   let val = Double(q[r]), val >= 1, val <= 4096 {
+                    targetMBStr = val.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(val))" : String(format: "%.1f", val)
+                }
+                clauses.append(String(localized: "compress under \(targetMBStr) MB"))
             }
         } else if satisfies(.audio) {
             if q.contains("목소리") || q.contains("선명") || q.contains("clarity") || q.contains("voice") || q.contains("音声") || q.contains("声") || q.contains("人声") || q.contains("人聲") || q.contains("stimme") || q.contains("voix") || q.contains("voz") || q.contains("voce") {
@@ -3601,7 +3850,21 @@ final class StudioWorkspaceModel {
                 clauses.append(String(localized: "summarize key points"))
             }
             if q.contains("번역") || q.contains("translate") || q.contains("翻訳") || q.contains("翻译") || q.contains("翻譯") || q.contains("übersetz") || q.contains("tradui") || q.contains("traduc") || q.contains("tradur") || q.contains("traduz") {
-                clauses.append(String(localized: "translate naturally"))
+                if q.contains("english") || q.contains("영어") || q.contains("영문") {
+                    clauses.append(String(localized: "translate naturally into English"))
+                } else if q.contains("japanese") || q.contains("일본어") || q.contains("일어") {
+                    clauses.append(String(localized: "translate naturally into Japanese"))
+                } else if q.contains("korean") || q.contains("한국어") || q.contains("한글") {
+                    clauses.append(String(localized: "translate naturally into Korean"))
+                } else {
+                    clauses.append(String(localized: "translate naturally"))
+                }
+            }
+            if q.contains("마크다운") || q.contains("markdown") {
+                clauses.append(String(localized: "convert into structured Markdown"))
+            }
+            if q.contains("태그") || q.contains("tag") || q.contains("키워드") {
+                clauses.append(String(localized: "extract semantic topics and tags"))
             }
             if q.contains("다크") || q.contains("dark") || q.contains("ダーク") || q.contains("深色") || q.contains("dunkel") || q.contains("sombre") || q.contains("oscuro") || q.contains("scuro") || q.contains("escuro") {
                 clauses.append(String(localized: "convert to Dark Mode"))
@@ -3626,7 +3889,47 @@ final class StudioWorkspaceModel {
     }
 
     private static let searchablePromptCatalog: [StudioSearchableSuggestion] = [
-        // Newly added Apple-framework Studio capabilities
+        // Newly added Apple-framework Studio capabilities (Vision 26 Documents, Apple Translation, ImagePlayground, Content Tagging)
+        StudioSearchableSuggestion(
+            id: "cat-doc-markdown",
+            prompt: String(localized: "Convert this document into clean structured Markdown"),
+            siriHint: String(localized: "\"Convert document to structured Markdown in Studio\""),
+            keywords: ["markdown", "md", "document", "structure", "table", "list", "heading", "vision", "ocr", "scan", "receipt", "pdf", "마크다운", "구조화", "문서변환", "문서구조", "표", "스캔", "정리"],
+            requirement: .imageOrPDF,
+            category: .workflow
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-bilingual-srt",
+            prompt: String(localized: "Create bilingual dual-language SRT subtitles with Apple Translation"),
+            siriHint: String(localized: "\"Create bilingual subtitles in Studio\""),
+            keywords: ["bilingual", "dual", "subtitle", "subtitles", "srt", "vtt", "translate", "translation", "apple", "language", "이중자막", "이중", "한영자막", "듀얼자막", "자막번역", "자막", "번역"],
+            requirement: .audioVideoOrText,
+            category: .intelligence
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-playground-create",
+            prompt: String(localized: "Generate an original illustration with Apple Image Playground"),
+            siriHint: String(localized: "\"Create artwork with Image Playground in Studio\""),
+            keywords: ["image", "playground", "illustration", "animation", "sketch", "artwork", "generate", "draw", "ai", "create", "이미지플레이그라운드", "플레이그라운드", "일러스트", "그림", "그려", "애니메이션", "스케치", "이미지생성"],
+            requirement: .fileFreeOrAny,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-playground-remix",
+            prompt: String(localized: "Remix this photo into an illustration with Image Playground"),
+            siriHint: String(localized: "\"Create artwork with Image Playground in Studio\""),
+            keywords: ["playground", "remix", "illustration", "animation", "sketch", "style", "artwork", "redraw", "플레이그라운드", "재창작", "일러스트", "애니메이션", "스케치", "스타일변환"],
+            requirement: .image,
+            category: .creative
+        ),
+        StudioSearchableSuggestion(
+            id: "cat-content-tagging",
+            prompt: String(localized: "Extract semantic topics and search tags with Apple Intelligence"),
+            siriHint: String(localized: "\"Extract topics and tags in Studio\""),
+            keywords: ["tag", "tags", "tagging", "topic", "topics", "keyword", "keywords", "category", "classify", "spotlight", "finder", "hashtag", "태그", "해시태그", "주제", "키워드", "분류", "자동태그"],
+            requirement: .anyFile,
+            category: .intelligence
+        ),
         StudioSearchableSuggestion(
             id: "cat-img-separate-subjects",
             prompt: String(localized: "Separate each foreground subject into individual transparent PNGs"),
@@ -7257,6 +7560,75 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .convertDocumentToMarkdown:
+            let targetFiles = files.filter { isImageFile($0) || isPDFFile($0) }
+            let resolved = targetFiles.isEmpty ? files : targetFiles
+            let res = try await StudioModernAppleEngines.convertDocumentToMarkdown(resolved)
+            var detailParts: [String] = []
+            if res.tableCount > 0 { detailParts.append(String(localized: "\(res.tableCount) table(s)")) }
+            if res.listCount > 0 { detailParts.append(String(localized: "\(res.listCount) list(s)")) }
+            let extra = detailParts.isEmpty ? "" : " (\(detailParts.joined(separator: ", ")))"
+            return StudioExecutionResult(
+                summary: String(localized: "Reconstructed structured Markdown document using Vision Document Recognition\(extra)."),
+                actionLabel: String(localized: "Structured Document → Markdown"),
+                systemImage: "doc.richtext",
+                textOutput: res.markdown,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .translateFileWithAppleTranslation(targetLanguage, bilingualSubtitles):
+            let res = try await StudioModernAppleEngines.translateFileOnDevice(
+                files,
+                targetLanguageCode: targetLanguage,
+                bilingualSubtitles: bilingualSubtitles,
+                onSubProgress: onSubProgress
+            )
+            let engineLabel = res.usedAppleTranslation ? "Apple Translation" : "Apple Intelligence"
+            let actionTitle = bilingualSubtitles
+                ? String(localized: "Bilingual Subtitles (.srt)")
+                : String(localized: "On-Device Translation")
+            let summaryText = bilingualSubtitles
+                ? String(localized: "Created dual-language subtitles (\(res.segmentCount) cues) on-device with \(engineLabel).")
+                : String(localized: "Translated \(res.segmentCount) section(s) on-device with \(engineLabel).")
+            return StudioExecutionResult(
+                summary: summaryText,
+                actionLabel: actionTitle,
+                systemImage: "translate",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateImagePlaygroundArt(concept, style):
+            let refImg = files.first { isImageFile($0) }
+            let out = try await StudioModernAppleEngines.generateImagePlaygroundArt(
+                prompt: concept,
+                style: style,
+                referenceImageFile: refImg
+            )
+            return StudioExecutionResult(
+                summary: refImg != nil
+                    ? String(localized: "Remixed photo with Apple Intelligence Image Playground.")
+                    : String(localized: "Generated artwork on-device with Apple Intelligence Image Playground."),
+                actionLabel: String(localized: "Image Playground"),
+                systemImage: "wand.and.stars",
+                textOutput: nil,
+                outputFiles: [out],
+                completedAt: .now
+            )
+
+        case .tagContentWithAppleIntelligence:
+            let res = try await StudioModernAppleEngines.tagContentWithAppleIntelligence(files)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted \(res.topics.count) topic(s) and \(res.tags.count) tag(s) with Apple Intelligence Content Tagging."),
+                actionLabel: String(localized: "Semantic Content Tagging"),
+                systemImage: "tag.fill",
+                textOutput: res.report,
+                outputFiles: [],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -9344,6 +9716,10 @@ nonisolated enum StudioResolvedAction: Sendable {
     case analyzePhotoQuality
     case separateImageSubjects
     case analyzeAudioSpectrum
+    case convertDocumentToMarkdown
+    case translateFileWithAppleTranslation(targetLanguage: String, bilingualSubtitles: Bool)
+    case generateImagePlaygroundArt(concept: String, style: String)
+    case tagContentWithAppleIntelligence
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -9482,7 +9858,8 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createNotesTemplatePDF,
              .createWeeklyPlannerPDF,
              .createQuoteCardPNG,
-             .createMindMapDiagram:
+             .createMindMapDiagram,
+             .generateImagePlaygroundArt:
             return false
         default:
             return true
@@ -9560,6 +9937,13 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .analyzePhotoQuality: String(localized: "Scoring photo aesthetics and composition with Vision…")
         case .separateImageSubjects: String(localized: "Separating foreground subjects with Vision…")
         case .analyzeAudioSpectrum: String(localized: "Analyzing audio loudness & spectrum with Accelerate…")
+        case .convertDocumentToMarkdown: String(localized: "Parsing document layout & tables with Vision…")
+        case let .translateFileWithAppleTranslation(_, bilingual):
+            bilingual
+                ? String(localized: "Creating bilingual subtitles with Apple Translation…")
+                : String(localized: "Translating on-device with Apple Translation…")
+        case .generateImagePlaygroundArt: String(localized: "Creating artwork with Image Playground…")
+        case .tagContentWithAppleIntelligence: String(localized: "Extracting semantic topics & tags with Apple Intelligence…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -9736,6 +10120,14 @@ nonisolated enum StudioResolvedAction: Sendable {
             "square.on.square.dashed"
         case .analyzeAudioSpectrum:
             "waveform.path.ecg"
+        case .convertDocumentToMarkdown:
+            "doc.richtext"
+        case .translateFileWithAppleTranslation:
+            "translate"
+        case .generateImagePlaygroundArt:
+            "wand.and.stars"
+        case .tagContentWithAppleIntelligence:
+            "tag.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -9812,6 +10204,14 @@ enum StudioNaturalLanguageRouter {
             if let payload, !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return .generateBarcode(content: payload, symbology: "code128")
             }
+        }
+        if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
+            || lower.contains("일러스트 그려") || lower.contains("그림 그려")
+            || lower.contains("generate illustration") || lower.contains("generate artwork") {
+            let style = (lower.contains("anim") || lower.contains("애니") || lower.contains("3d"))
+                ? "animation"
+                : ((lower.contains("sketch") || lower.contains("스케치")) ? "sketch" : "illustration")
+            return .generateImagePlaygroundArt(concept: prompt, style: style)
         }
         return nil
     }
@@ -10047,6 +10447,35 @@ enum StudioNaturalLanguageRouter {
         }
 
         // Subtitles / Speech
+        // Bilingual dual-language subtitles / On-device Apple Translation
+        if lower.contains("bilingual") || lower.contains("이중 자막") || lower.contains("이중자막") || lower.contains("한영 자막") || lower.contains("듀얼 자막") || lower.contains("dual subtitle") {
+            let targetLang = StudioModernAppleEngines.normalizedTargetLanguageCode(from: prompt)
+            return .translateFileWithAppleTranslation(targetLanguage: targetLang, bilingualSubtitles: true)
+        }
+        if lower.contains("apple translation") || lower.contains("신경망 번역") || ((lower.contains("srt") || lower.contains("자막") || lower.contains("subtitle")) && (lower.contains("번역") || lower.contains("translat"))) {
+            let targetLang = StudioModernAppleEngines.normalizedTargetLanguageCode(from: prompt)
+            return .translateFileWithAppleTranslation(targetLanguage: targetLang, bilingualSubtitles: false)
+        }
+
+        // Vision Structured Document -> Markdown
+        if (hasImages || hasPDFs) && (lower.contains("markdown") || lower.contains("마크다운"))
+            && (lower.contains("구조") || lower.contains("문서") || lower.contains("스캔") || lower.contains("변환") || lower.contains("structure") || lower.contains("document") || lower.contains("convert") || lower.contains("table")) {
+            return .convertDocumentToMarkdown
+        }
+
+        // Apple Intelligence Content Tagging
+        if lower.contains("content tag") || lower.contains("자동 태그") || lower.contains("해시태그 추출") || lower.contains("키워드 태그") || lower.contains("주제 태그") || lower.contains("spotlight tag") || lower.contains("semantic tag") {
+            return .tagContentWithAppleIntelligence
+        }
+
+        // Image Playground Style Remix
+        if hasImages && (lower.contains("image playground") || lower.contains("이미지 플레이그라운드") || lower.contains("일러스트로 재창작") || lower.contains("애니메이션 스타일로 재창작") || lower.contains("style remix")) {
+            let style = (lower.contains("anim") || lower.contains("애니") || lower.contains("3d"))
+                ? "animation"
+                : ((lower.contains("sketch") || lower.contains("스케치")) ? "sketch" : "illustration")
+            return .generateImagePlaygroundArt(concept: prompt, style: style)
+        }
+
         if lower.contains("srt") || lower.contains("자막") || lower.contains("subtitle") || lower.contains("caption") {
             return .generateSubtitlesSRT(languageCode: langCode)
         }

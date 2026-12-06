@@ -305,8 +305,16 @@ actor StudioAgentContext {
                 fullExtractedText = fullExtractedText.isEmpty ? addition : (fullExtractedText + "\n\n" + addition)
             }
             // Give the on-device LLM enough extracted text to summarize, translate,
-            // extract action items, or answer user questions accurately.
-            let budget = 2_400
+            // extract action items, or answer user questions accurately — scaling cleanly
+            // with the device's actual FoundationModels contextSize (4,096 on OS 26, larger on OS 27+).
+            let budget: Int = {
+                #if canImport(FoundationModels)
+                let ctxTokens = SystemLanguageModel.default.contextSize
+                if ctxTokens >= 8_192 { return 5_200 }
+                if ctxTokens >= 6_144 { return 3_600 }
+                #endif
+                return 2_400
+            }()
             let snippet = text.count > budget
                 ? String(text.prefix(budget)) + "\n…[truncated: showing first \(budget) of \(text.count) chars. Call `analyzeFullDocument` to run on-device Map-Reduce across all \(text.count) chars without losing later sections, or use processPDF/readAttachedTextFile for specific pages/lines.]"
                 : text
@@ -635,7 +643,9 @@ enum StudioAgentRunner {
         )
         onPhaseChanged(.executing)
 
-        let tools = selectTools(
+        let contextWindowTokens = SystemLanguageModel.default.contextSize
+        let dynamicMaxTools = contextWindowTokens >= 8_192 ? 10 : 8
+        var tools = selectTools(
             for: selectedDomains,
             prompt: prompt,
             context: context,
@@ -646,7 +656,7 @@ enum StudioAgentRunner {
             hasPDFs: effPDFs,
             hasTextDocuments: effTextDocs,
             hasZIPs: effZIPs,
-            maxTools: 8
+            maxTools: dynamicMaxTools
         )
 
         let memoryBlock: String
@@ -723,6 +733,18 @@ enum StudioAgentRunner {
             } catch {
                 // Fall through to full tool-calling session
             }
+        }
+
+        // Pre-flight exact on-device token budget verification (iOS 26.4 / macOS 26.4+)
+        // trims trailing lower-priority fallback tools cleanly before launching the session
+        // so Apple Intelligence never overflows the active context window on complex multi-file prompts.
+        if #available(iOS 26.4, macOS 26.4, *) {
+            tools = await trimToolsToFitContextBudget(
+                tools: tools,
+                instructions: instructions,
+                prompt: prompt,
+                contextSize: contextWindowTokens
+            )
         }
 
         let session = LanguageModelSession(
@@ -997,7 +1019,8 @@ enum StudioAgentRunner {
             || lower.contains("차트") || lower.contains("chart") || lower.contains("그래프") || lower.contains("인포그래픽")
             || lower.contains("타임라인") || lower.contains("timeline") || lower.contains("마인드맵") || lower.contains("mind map")
             || lower.contains("카드뉴스") || lower.contains("carousel") || lower.contains("명언") || lower.contains("quote")
-            || lower.contains("비교표") || lower.contains("matrix") || lower.contains("음성 합성") || lower.contains("tts") || lower.contains("나레이션") || lower.contains("voiceover") {
+            || lower.contains("비교표") || lower.contains("matrix") || lower.contains("음성 합성") || lower.contains("tts") || lower.contains("나레이션") || lower.contains("voiceover")
+            || lower.contains("image playground") || lower.contains("이미지 플레이그라운드") || lower.contains("일러스트") || lower.contains("illustration") || lower.contains("그려") || lower.contains("artwork") || lower.contains("재창작") {
             domains.insert(.visualDesign)
             if hasPDFs { domains.insert(.pdf) }
             if hasTextDocuments { domains.insert(.textData) }
@@ -1052,8 +1075,10 @@ enum StudioAgentRunner {
         if hasTextDocuments && (lower.contains("통계") || lower.contains("평균") || lower.contains("합계") || lower.contains("집계") || lower.contains("분석") || lower.contains("치환") || lower.contains("바꿔") || lower.contains("싱크") || lower.contains("밀어") || lower.contains("당겨") || lower.contains("stats") || lower.contains("sum") || lower.contains("average") || lower.contains("group by") || lower.contains("replace") || lower.contains("sync") || lower.contains("shift")) {
             domains.insert(.textData)
         }
-        if lower.contains("분석") || lower.contains("비교") || lower.contains("체크섬") || lower.contains("sha") || lower.contains("inspect") || lower.contains("호환") || lower.contains("변환") || lower.contains("convert") {
+        if lower.contains("분석") || lower.contains("비교") || lower.contains("체크섬") || lower.contains("sha") || lower.contains("inspect") || lower.contains("호환") || lower.contains("변환") || lower.contains("convert") || lower.contains("태그") || lower.contains("tag") || lower.contains("분류") || lower.contains("이중 자막") || lower.contains("bilingual") {
             domains.insert(.inspectAndConvert)
+            if hasVideos || hasAudio { domains.insert(.speechAndOCR) }
+            if hasTextDocuments { domains.insert(.textData) }
         }
 
         if domains.isEmpty {
@@ -1151,6 +1176,9 @@ enum StudioAgentRunner {
             }
             if lower.contains("나레이션") || lower.contains("음성 합성") || lower.contains("tts") || lower.contains("voiceover") || lower.contains("읽어") {
                 appendTool(StudioVoiceoverTTSTool(context: context))
+            }
+            if lower.contains("image playground") || lower.contains("이미지 플레이그라운드") || lower.contains("일러스트") || lower.contains("illustration") || lower.contains("그려") || lower.contains("artwork") || lower.contains("애니메이션 스타일") || lower.contains("재창작") {
+                appendTool(StudioImagePlaygroundTool(context: context))
             }
             if tools.count == beforeVisual {
                 appendTool(StudioPosterCreatorTool(context: context))
@@ -1277,7 +1305,36 @@ enum StudioAgentRunner {
         if lower.contains("이력서") || lower.contains("resume") || lower.contains("프로필") {
             return StudioResumeProfileTool(context: context)
         }
+        if lower.contains("image playground") || lower.contains("일러스트") || lower.contains("illustration") || lower.contains("그려") || lower.contains("artwork") {
+            return StudioImagePlaygroundTool(context: context)
+        }
         return nil
+    }
+
+    /// Uses Apple FoundationModels' exact `tokenCount(for:)` API (OS 26.4+) to keep
+    /// instructions + tools + prompt comfortably inside the model's context window
+    /// while leaving generous headroom for multi-step tool outputs and replies.
+    @available(iOS 26.4, macOS 26.4, *)
+    private nonisolated static func trimToolsToFitContextBudget(
+        tools: [any Tool],
+        instructions: String,
+        prompt: String,
+        contextSize: Int
+    ) async -> [any Tool] {
+        guard tools.count > 2 else { return tools }
+        let model = SystemLanguageModel.default
+        let maxInputBudget = max(1_800, Int(Double(contextSize) * 0.68))
+        let baseInstructions = (try? await model.tokenCount(for: Instructions(instructions))) ?? 420
+        let promptTokens = (try? await model.tokenCount(for: prompt)) ?? 120
+        var candidate = tools
+        while candidate.count > 2 {
+            let toolTokens = (try? await model.tokenCount(for: candidate)) ?? (candidate.count * 240)
+            if baseInstructions + promptTokens + toolTokens <= maxInputBudget {
+                break
+            }
+            candidate.removeLast()
+        }
+        return candidate
     }
     #endif
 }
@@ -1864,17 +1921,17 @@ private nonisolated struct StudioAudioEditTool: Tool {
 // 6. Speech & Vision OCR Tool
 private nonisolated struct StudioSpeechAndOCRTool: Tool {
     let name = "extractTextOrSpeech"
-    let description = "Extract visible text from an image or video frame using Vision OCR (ocrText), extract a structured table from a photo/screenshot/scanned PDF directly into a downloadable CSV spreadsheet (extractTableToCSV), scan QR codes or barcodes from images (scanBarcodes), transcribe spoken speech from audio/video to text (transcribeSpeech), or generate timestamped SRT subtitles (generateSubtitlesSRT)."
+    let description = "Extract visible text from an image or video frame using Vision OCR (ocrText), parse a document photo/screenshot/scanned PDF into structured Markdown preserving titles, lists, and tables with Vision RecognizeDocumentsRequest (convertToMarkdown), extract a structured table directly into a CSV spreadsheet (extractTableToCSV), scan QR codes or barcodes from images (scanBarcodes), transcribe spoken speech from audio/video to text (transcribeSpeech), generate timestamped SRT subtitles (generateSubtitlesSRT), or generate dual-language bilingual SRT subtitles using SpeechAnalyzer + Apple Translation (createBilingualSubtitles)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Extraction operation.", .anyOf([
-            "ocrText", "extractTableToCSV", "scanBarcodes", "transcribeSpeech", "generateSubtitlesSRT"
+            "ocrText", "convertToMarkdown", "extractTableToCSV", "scanBarcodes", "transcribeSpeech", "generateSubtitlesSRT", "createBilingualSubtitles"
         ]))
         var operation: String
 
-        @Guide(description: "Optional BCP-47 language code (e.g. ko-KR, en-US, ja-JP).")
+        @Guide(description: "Optional BCP-47 language code for transcription or target translation language (e.g. ko, en, ja, zh-Hans, es, fr, de).")
         var languageCode: String?
 
         @Guide(description: "For ocrText on a video: optional timestamp in seconds.")
@@ -1886,12 +1943,19 @@ private nonisolated struct StudioSpeechAndOCRTool: Tool {
         switch arguments.operation {
         case "ocrText":
             action = .extractTextOCR(timestampSeconds: arguments.timestampSeconds)
+        case "convertToMarkdown":
+            action = .convertDocumentToMarkdown
         case "extractTableToCSV":
             action = .extractTableToCSV
         case "scanBarcodes":
             action = .scanBarcodes
         case "generateSubtitlesSRT":
             action = .generateSubtitlesSRT(languageCode: arguments.languageCode)
+        case "createBilingualSubtitles":
+            action = .translateFileWithAppleTranslation(
+                targetLanguage: arguments.languageCode ?? "ko",
+                bilingualSubtitles: true
+            )
         default:
             action = .transcribeSpeech(languageCode: arguments.languageCode)
         }
@@ -1902,13 +1966,13 @@ private nonisolated struct StudioSpeechAndOCRTool: Tool {
 // 7. PDF Document Tool
 private nonisolated struct StudioPDFDocumentTool: Tool {
     let name = "processPDF"
-    let description = "Process attached PDF document(s): convert a scanned PDF into a fully text-searchable & selectable OCR PDF using Apple Vision (makeSearchablePDF), inspect page count, metadata, and embedded table of contents/bookmarks (inspectStructure), highlight all occurrences of specific keywords in yellow across every page (highlightKeywords), render every PDF page to PNG/JPEG images, merge 2+ PDFs, extract a page range, split every page into separate PDFs, reverse page order, rotate all pages 90/180/270 degrees, delete a specific page, stamp a diagonal text watermark on every page, stamp custom top header and/or bottom footer text across every page (addHeaderFooter), prepend a styled gradient vector cover page to the front of the PDF (prependCoverPage: pass cover title in headerText and optional subtitle in footerText), stamp an attached handwritten signature PNG onto a PDF page (signPDF), stamp page numbers ('1 / N') on every page (addPageNumbers), combine 2 pages per landscape sheet for compact handout printing (twoUpHandout), convert to eye-friendly Dark Mode PDF (darkModePDF), scrub/remove hidden author & creator metadata (stripPDFMetadata), password-protect/encrypt with AES-256 (encryptPDF), unlock/decrypt a password-protected PDF (decryptPDF), extract text (with Vision OCR fallback), or compress PDF size."
+    let description = "Process attached PDF document(s): parse layout, headings, lists, and tables into clean structured Markdown using Vision RecognizeDocumentsRequest (convertToMarkdown), translate the full PDF on-device using Apple Translation batch engine (translateDocument: pass target language in watermarkText e.g. 'en', 'ko', 'ja'), convert a scanned PDF into a fully text-searchable & selectable OCR PDF using Apple Vision (makeSearchablePDF), inspect page count, metadata, and embedded table of contents/bookmarks (inspectStructure), highlight all occurrences of specific keywords in yellow across every page (highlightKeywords), render every PDF page to PNG/JPEG images, merge 2+ PDFs, extract a page range, split every page into separate PDFs, reverse page order, rotate all pages 90/180/270 degrees, delete a specific page, stamp a diagonal text watermark on every page, stamp custom top header and/or bottom footer text across every page (addHeaderFooter), prepend a styled gradient vector cover page to the front of the PDF (prependCoverPage: pass cover title in headerText and optional subtitle in footerText), stamp an attached handwritten signature PNG onto a PDF page (signPDF), stamp page numbers ('1 / N') on every page (addPageNumbers), combine 2 pages per landscape sheet for compact handout printing (twoUpHandout), convert to eye-friendly Dark Mode PDF (darkModePDF), scrub/remove hidden author & creator metadata (stripPDFMetadata), password-protect/encrypt with AES-256 (encryptPDF), unlock/decrypt a password-protected PDF (decryptPDF), extract text (with Vision OCR fallback), or compress PDF size."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
+            "convertToMarkdown", "translateDocument", "makeSearchablePDF", "inspectStructure", "highlightKeywords", "pdfToImages", "mergePDFs", "extractPages", "splitPages", "reversePages", "rotatePDF", "removePage", "watermarkPDF", "addHeaderFooter", "prependCoverPage", "signPDF", "addPageNumbers", "twoUpHandout", "darkModePDF", "stripPDFMetadata", "encryptPDF", "decryptPDF", "extractPDFText", "compressPDF"
         ]))
         var operation: String
 
@@ -1987,6 +2051,13 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
             action = .encryptPDF(password: arguments.password ?? "1234")
         case "decryptPDF":
             action = .decryptPDF(password: arguments.password ?? "")
+        case "convertToMarkdown":
+            action = .convertDocumentToMarkdown
+        case "translateDocument":
+            action = .translateFileWithAppleTranslation(
+                targetLanguage: arguments.watermarkText ?? "ko",
+                bilingualSubtitles: false
+            )
         case "makeSearchablePDF":
             action = .makeSearchablePDF
         case "highlightKeywords":
@@ -2006,13 +2077,13 @@ private nonisolated struct StudioPDFDocumentTool: Tool {
 // 7b. Attached Text/Subtitle/Data File Reader, Searcher, Merger & JSON<->CSV Converter Tool
 private nonisolated struct StudioTextFileReadTool: Tool {
     let name = "readAttachedTextFile"
-    let description = "Reads, searches (searchQuery), or paginates (startLine/lineCount) any attached text/code/config/subtitle/CSV/JSON file (readText), computes exact deterministic statistics & group-by sums/averages/counts across entire CSV/TSV/JSON datasets (analyzeData — ideal before createDataChart), analyzes word/sentence counts, reading time, language, named entities, and top keywords using Apple NaturalLanguage (analyzeTextMetrics), redacts emails, phone numbers, card numbers, and IDs for safe sharing (redactSensitiveData), performs full-file find-and-replace (replaceText), shifts SRT/VTT subtitle timestamps by +/- seconds (shiftSubtitleTiming), compares 2 text/code files line-by-line (compareTextFiles), strips subtitle timestamps (stripSubtitleTimestamps), merges 2+ text files (mergeTextFiles), or converts between JSON and CSV."
+    let description = "Reads, searches (searchQuery), or paginates (startLine/lineCount) any attached text/code/config/subtitle/CSV/JSON file (readText), translates an entire subtitle (.srt/.vtt) or text/Markdown document on-device with Apple Translation preserving 100% of timestamps (translateDocument: put target language in searchQuery e.g. 'en'/'ko'/'ja'), creates dual-language bilingual .srt subtitles (createBilingualSubtitles: put target language in searchQuery), extracts semantic topics & Finder/Spotlight tags using Apple Intelligence Content Tagging (tagContent), computes exact deterministic statistics & group-by sums/averages/counts across entire CSV/TSV/JSON datasets (analyzeData — ideal before createDataChart), analyzes word/sentence counts, reading time, language, named entities, and top keywords using Apple NaturalLanguage (analyzeTextMetrics), redacts emails, phone numbers, card numbers, and IDs for safe sharing (redactSensitiveData), performs full-file find-and-replace (replaceText), shifts SRT/VTT subtitle timestamps by +/- seconds (shiftSubtitleTiming), compares 2 text/code files line-by-line (compareTextFiles), strips subtitle timestamps (stripSubtitleTimestamps), merges 2+ text files (mergeTextFiles), or converts between JSON and CSV."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2037,6 +2108,22 @@ private nonisolated struct StudioTextFileReadTool: Tool {
 
     func call(arguments: Arguments) async throws -> String {
         switch arguments.operation {
+        case "translateDocument":
+            return try await context.executeAction(
+                .translateFileWithAppleTranslation(
+                    targetLanguage: arguments.searchQuery ?? "ko",
+                    bilingualSubtitles: false
+                )
+            )
+        case "createBilingualSubtitles":
+            return try await context.executeAction(
+                .translateFileWithAppleTranslation(
+                    targetLanguage: arguments.searchQuery ?? "ko",
+                    bilingualSubtitles: true
+                )
+            )
+        case "tagContent":
+            return try await context.executeAction(.tagContentWithAppleIntelligence)
         case "analyzeData":
             return try await context.executeAction(
                 .analyzeStructuredData(
@@ -3022,16 +3109,41 @@ private nonisolated struct StudioDataChartTool: Tool {
     }
 }
 
+// 9.5. Apple Intelligence Image Playground Generator & Photo Style Remix Tool
+private nonisolated struct StudioImagePlaygroundTool: Tool {
+    let name = "createImagePlaygroundArt"
+    let description = "Generates original on-device artwork (illustration, 3D animation, or sketch style) from a text concept OR remixes an attached photo into a stylized Image Playground creation using Apple's native ImagePlayground framework."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Short visual concept prompt describing what to generate or how to remix the photo (e.g. 'Cozy sunlit coffee shop in autumn', 'Minimalist glass trophy icon').")
+        var concept: String
+
+        @Guide(description: "Visual art style.", .anyOf(["illustration", "animation", "sketch"]))
+        var style: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        try await context.executeAction(
+            .generateImagePlaygroundArt(
+                concept: arguments.concept,
+                style: arguments.style ?? "illustration"
+            )
+        )
+    }
+}
+
 // 10. Media Inspection, Comparison, Photo EXIF & SHA-256 Checksum Tool
 private nonisolated struct StudioMediaInspectTool: Tool {
     let name = "inspectOrCompareMedia"
-    let description = "Inspect codecs, resolution, HDR, duration, and total file size without converting; inspect detailed camera EXIF, lens, exposure, capture time, and GPS coordinates of photos (inspectPhotoEXIF); compare 2 attached media files side-by-side; check format conversion compatibility; or compute SHA-256 cryptographic checksums and detect identical duplicates (computeChecksums)."
+    let description = "Inspect codecs, resolution, HDR, duration, and total file size without converting; inspect detailed camera EXIF, lens, exposure, capture time, and GPS coordinates of photos (inspectPhotoEXIF); extract semantic topics, category, and Finder/Spotlight tags using Apple Intelligence Content Tagging (tagContent); compare 2 attached media files side-by-side; check format conversion compatibility; or compute SHA-256 cryptographic checksums and detect identical duplicates (computeChecksums)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Inspection operation.", .anyOf([
-            "inspectBatch", "inspectPhotoEXIF", "compareFiles", "checkCompatibility", "computeChecksums"
+            "inspectBatch", "inspectPhotoEXIF", "tagContent", "compareFiles", "checkCompatibility", "computeChecksums"
         ]))
         var operation: String
 
@@ -3044,6 +3156,8 @@ private nonisolated struct StudioMediaInspectTool: Tool {
         switch arguments.operation {
         case "inspectPhotoEXIF":
             action = .inspectPhotoEXIF
+        case "tagContent":
+            action = .tagContentWithAppleIntelligence
         case "compareFiles":
             action = .compareFiles
         case "checkCompatibility":
@@ -3238,7 +3352,8 @@ enum StudioMapReduceIntelligence {
         onSubProgress: @escaping @Sendable (Double) -> Void = { _ in },
         onStreamingText: @escaping @Sendable (String) -> Void
     ) async throws -> String {
-        let chunks = semanticChunks(from: fullText, targetChunkSize: 2_200, maxChunks: 10)
+        let targetChunkChars = SystemLanguageModel.default.contextSize >= 8_192 ? 4_200 : 2_200
+        let chunks = semanticChunks(from: fullText, targetChunkSize: targetChunkChars, maxChunks: 10)
         if chunks.count <= 1 {
             onProgress(String(localized: "Synthesizing with Apple Intelligence…"))
             onSubProgress(0.35)
@@ -3512,7 +3627,8 @@ extension StudioAgentRunner {
     }
 
     /// Uses on-device Apple Intelligence (`FoundationModels`) with a 4-category `@Generable`
-    /// schema to structurally guarantee 4 genuinely diverse, signal-aware natural-language workflows.
+    /// streaming schema (`streamResponse(to:generating:)`) so the first tailored prompts arrive
+    /// progressively instead of waiting for all 4 slots to finish.
     nonisolated static func suggestInitialPrompts(
         filenames: [String],
         hasVideos: Bool,
@@ -3521,7 +3637,8 @@ extension StudioAgentRunner {
         hasPDFs: Bool,
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
-        recentPrompts: [String] = []
+        recentPrompts: [String] = [],
+        onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
         guard !filenames.isEmpty, case .available = SystemLanguageModel.default.availability else { return [] }
         let appLanguage = activeAppLanguageDescriptor()
@@ -3530,7 +3647,7 @@ extension StudioAgentRunner {
             ? ""
             : "\nAvoid repeating these recent prompts: " + recentPrompts.prefix(4).joined(separator: " | ")
         let instructions = """
-        You suggest 4 diverse, high-value natural-language workflow commands for MyConverter Studio tailored to the attached file metadata, Vision signals, and audio/video specs.
+        You suggest 4 diverse, high-value natural-language workflow commands for MyConverter Studio tailored to the attached file metadata, Vision signals, audio acoustics, document topics, and video specs.
         Rules:
         - ALWAYS write every suggestion strictly in \(appLanguage). Never copy English phrases from these instructions.
         - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters for CJK/Korean, under 10 words for European languages), with NO icons, bullets, or numbering.
@@ -3543,22 +3660,54 @@ extension StudioAgentRunner {
         Attached file count: \(filenames.count)
         Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), textDocs=\(hasTextDocuments)\(metadataBlock)
         """
-        guard let response = try? await LanguageModelSession(instructions: instructions).respond(
-            to: prompt,
-            generating: GenerableCategorizedInitialPrompts.self,
-            options: GenerationOptions(temperature: 0.6)
-        ) else {
+
+        let session = LanguageModelSession(instructions: instructions)
+        var lastEmittedCount = 0
+        var finalItems: [String] = []
+        do {
+            for try await snapshot in session.streamResponse(
+                to: prompt,
+                generating: GenerableCategorizedInitialPrompts.self,
+                options: GenerationOptions(temperature: 0.6)
+            ) {
+                try Task.checkCancellation()
+                let c = snapshot.content
+                // Only surface slots that are known-complete (once the subsequent field has started arriving)
+                var completedNow: [String] = []
+                if let s1 = c.optimizationOrConversion?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !s1.isEmpty,
+                   c.intelligenceOrLanguage != nil {
+                    completedNow.append(s1)
+                }
+                if let s2 = c.intelligenceOrLanguage?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !s2.isEmpty,
+                   c.creativeOrVisual != nil {
+                    completedNow.append(s2)
+                }
+                if let s3 = c.creativeOrVisual?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !s3.isEmpty,
+                   c.chainedOrPrivacyWorkflow != nil {
+                    completedNow.append(s3)
+                }
+                if completedNow.count > lastEmittedCount {
+                    lastEmittedCount = completedNow.count
+                    onPartial?(completedNow)
+                }
+                var allSeen = Set<String>()
+                finalItems = [c.intelligenceOrLanguage, c.optimizationOrConversion, c.creativeOrVisual, c.chainedOrPrivacyWorkflow]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty && allSeen.insert($0.lowercased()).inserted }
+            }
+        } catch {
+            if !finalItems.isEmpty { return finalItems }
             return []
         }
-        let c = response.content
-        var seen = Set<String>()
-        return [c.intelligenceOrLanguage, c.optimizationOrConversion, c.creativeOrVisual, c.chainedOrPrivacyWorkflow]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        return finalItems
     }
 
-    /// Uses on-device Apple Intelligence (`FoundationModels`) with a 3-slot `@Generable` schema
-    /// while the user is typing to return 1 direct completion + 1 chained expansion + 1 creative/optimized angle.
+    /// Uses on-device Apple Intelligence (`FoundationModels`) with a 3-slot `@Generable` streaming
+    /// schema (`streamResponse(to:generating:)`) while the user is typing so the first direct completion
+    /// appears progressively with minimal latency.
     nonisolated static func suggestLiveCompletions(
         partialQuery: String,
         layoutCorrectedQuery: String? = nil,
@@ -3570,7 +3719,8 @@ extension StudioAgentRunner {
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
-        recentPrompts: [String] = []
+        recentPrompts: [String] = [],
+        onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
         let trimmed = partialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2, case .available = SystemLanguageModel.default.availability else { return [] }
@@ -3599,19 +3749,43 @@ extension StudioAgentRunner {
         Partial input: "\(effectiveInput)"
         Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(resultBlock)\(metadataBlock)
         """
-        guard let response = try? await LanguageModelSession(instructions: instructions).respond(
-            to: query,
-            generating: GenerableLiveCompletions.self,
-            options: GenerationOptions(temperature: 0.35)
-        ) else {
+        let lowerInput = trimmed.lowercased()
+        let session = LanguageModelSession(instructions: instructions)
+        var lastEmittedCount = 0
+        var finalItems: [String] = []
+        do {
+            for try await snapshot in session.streamResponse(
+                to: query,
+                generating: GenerableLiveCompletions.self,
+                options: GenerationOptions(temperature: 0.35)
+            ) {
+                try Task.checkCancellation()
+                let c = snapshot.content
+                var completedNow: [String] = []
+                if let d = c.directCompletion?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !d.isEmpty, d.lowercased() != lowerInput,
+                   c.chainedWorkflowExpansion != nil {
+                    completedNow.append(d)
+                }
+                if let ch = c.chainedWorkflowExpansion?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !ch.isEmpty, ch.lowercased() != lowerInput,
+                   c.creativeAlternative != nil {
+                    completedNow.append(ch)
+                }
+                if completedNow.count > lastEmittedCount {
+                    lastEmittedCount = completedNow.count
+                    onPartial?(completedNow)
+                }
+                var seen = Set<String>()
+                finalItems = [c.directCompletion, c.chainedWorkflowExpansion, c.creativeAlternative]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty && $0.lowercased() != lowerInput && seen.insert($0.lowercased()).inserted }
+            }
+        } catch {
+            if !finalItems.isEmpty { return finalItems }
             return []
         }
-        let lowerInput = trimmed.lowercased()
-        let c = response.content
-        var seen = Set<String>()
-        return [c.directCompletion, c.chainedWorkflowExpansion, c.creativeAlternative]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && $0.lowercased() != lowerInput && seen.insert($0.lowercased()).inserted }
+        return finalItems
     }
 
     @Generable(description: "A single enhanced, concrete natural-language Studio workflow prompt.")
@@ -3678,7 +3852,8 @@ extension StudioAgentRunner {
         hasPDFs: Bool,
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
-        recentPrompts: [String] = []
+        recentPrompts: [String] = [],
+        onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
         []
     }
@@ -3694,7 +3869,8 @@ extension StudioAgentRunner {
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
-        recentPrompts: [String] = []
+        recentPrompts: [String] = [],
+        onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
         []
     }

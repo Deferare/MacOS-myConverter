@@ -12305,6 +12305,13 @@ nonisolated enum StudioAdvancedEngines {
         var allRows: [[String]] = []
         for cgImage in targetImages {
             try Task.checkCancellation()
+            // 1. Primary path: Apple Vision iOS 26 / macOS 26 structured DocumentObservation table parser
+            if let nativeRows = await StudioModernAppleEngines.extractNativeVisionTableRows(from: cgImage),
+               !nativeRows.isEmpty {
+                allRows.append(contentsOf: nativeRows)
+                continue
+            }
+            // 2. Fallback: Spatial OCR row clustering for borderless or sparse tables
             var req = RecognizeTextRequest()
             req.recognitionLevel = .accurate
             req.automaticallyDetectsLanguage = true
@@ -14843,8 +14850,11 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var hasLowResImage: Bool = false
     var isUltraHighResImage: Bool = false
     var hasFacesInImage: Bool = false
+    var hasMultipleSubjectsInImage: Bool = false
     var hasBarcodeInImage: Bool = false
     var hasDocumentInImage: Bool = false
+    var hasTableInImage: Bool = false
+    var hasListInImage: Bool = false
     var hasTextInImage: Bool = false
     var detectedImageSceneLabel: String? = nil
     var isSquareImage: Bool = false
@@ -14857,7 +14867,12 @@ nonisolated struct StudioAttachmentSignals: Sendable, Equatable {
     var hasScannedPDF: Bool = false
     var hasSensitivePIIInDocument: Bool = false
     var maxAudioDurationSeconds: Double = 0
+    var isQuietAudio: Bool = false
+    var hasLongLeadingSilence: Bool = false
+    var isMonoVoiceAudio: Bool = false
+    var isLosslessAudio: Bool = false
     var detectedDocumentLanguage: String? = nil
+    var semanticTopicTags: [String] = []
     var csvRowCount: Int = 0
     var csvColumnCount: Int = 0
     var subtitleCueCount: Int = 0
@@ -14882,6 +14897,7 @@ nonisolated enum StudioAttachmentSignalProber {
         var visionProbedImageCount = 0
         var probedAnyVideo = false
         var anyVideoHasAudio = false
+        var documentSampleForTagging: String? = nil
         var exifCaptureDates: [Date] = []
         let exifDateFormatter: DateFormatter = {
             let df = DateFormatter()
@@ -14923,6 +14939,9 @@ nonisolated enum StudioAttachmentSignalProber {
                         if firstText.count < 16 {
                             signals.hasScannedPDF = true
                         } else {
+                            if documentSampleForTagging == nil && firstText.count >= 40 {
+                                documentSampleForTagging = String(firstText.prefix(900))
+                            }
                             if signals.detectedDocumentLanguage == nil {
                                 signals.detectedDocumentLanguage = detectDominantLanguageCode(from: firstText)
                             }
@@ -15044,6 +15063,22 @@ nonisolated enum StudioAttachmentSignalProber {
                         signals.isTiltedHorizon = true
                         signals.horizonTiltDegrees = max(signals.horizonTiltDegrees, tiltDeg)
                     }
+
+                    // Follow-up targeted iOS 26 / macOS 26 Vision probes (only run when relevant to stay ultra-fast)
+                    if (hasDoc || hasText || signals.hasScreenshotLikeImage) && !signals.hasTableInImage {
+                        let layout = await StudioModernAppleEngines.probeDocumentLayoutSignals(from: cgImage)
+                        if layout.hasTable { signals.hasTableInImage = true }
+                        if layout.hasList { signals.hasListInImage = true }
+                    }
+                    if !signals.hasScreenshotLikeImage && !hasDoc && !signals.hasMultipleSubjectsInImage {
+                        let multiSubject: Bool = {
+                            let req = VNGenerateForegroundInstanceMaskRequest()
+                            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+                            try? handler.perform([req])
+                            return (req.results?.first?.allInstances.count ?? 0) >= 2
+                        }()
+                        if multiSubject { signals.hasMultipleSubjectsInImage = true }
+                    }
                 }
             } else if ContentViewModelSupport.isVideoInputURL(url) {
                 probedAnyVideo = true
@@ -15094,6 +15129,11 @@ nonisolated enum StudioAttachmentSignalProber {
                     return sec.isFinite ? sec : 0
                 }
                 signals.maxAudioDurationSeconds = max(signals.maxAudioDurationSeconds, audioDur)
+                let acoustics = await StudioModernAppleEngines.probeAudioAcoustics(url: url)
+                if acoustics.isQuiet { signals.isQuietAudio = true }
+                if acoustics.hasLongLeadingSilence { signals.hasLongLeadingSilence = true }
+                if acoustics.isMono { signals.isMonoVoiceAudio = true }
+                if acoustics.isLossless { signals.isLosslessAudio = true }
             } else if ext == "zip" {
                 SecurityScopedResourceAccess.withAccess(to: url) {
                     if let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
@@ -15106,6 +15146,9 @@ nonisolated enum StudioAttachmentSignalProber {
                     if let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
                         let sampleData = data.prefix(16_384)
                         let text = StudioAdvancedEngines.decodeTextData(Data(sampleData))
+                        if documentSampleForTagging == nil && text.count >= 40 && ext != "csv" && ext != "tsv" && ext != "json" {
+                            documentSampleForTagging = String(text.prefix(900))
+                        }
                         if signals.detectedDocumentLanguage == nil {
                             signals.detectedDocumentLanguage = detectDominantLanguageCode(from: text)
                         }
@@ -15141,14 +15184,29 @@ nonisolated enum StudioAttachmentSignalProber {
             }
         }
 
+        if let sampleText = documentSampleForTagging, !Task.isCancelled {
+            let inferredTags = await StudioModernAppleEngines.inferLightweightTopicTags(from: sampleText)
+            if !inferredTags.isEmpty {
+                signals.semanticTopicTags = inferredTags
+            }
+        }
+
         var summary = await richSummary
         var detectedHints: [String] = []
         if signals.hasAnimatedImage { detectedHints.append("animated image (\(signals.animatedFrameCount) frames)") }
         if signals.hasBurstPhotoBatch { detectedHints.append("burst/near-duplicate photo set") }
         if signals.hasFacesInImage { detectedHints.append("faces detected in image") }
+        if signals.hasMultipleSubjectsInImage { detectedHints.append("multiple distinct foreground subjects detected") }
         if signals.hasBarcodeInImage { detectedHints.append("QR/barcode detected in image") }
+        if signals.hasTableInImage { detectedHints.append("structured table detected in image") }
+        if signals.hasListInImage { detectedHints.append("structured list detected in image") }
         if signals.hasDocumentInImage { detectedHints.append("document/receipt detected in image") }
         if signals.hasTextInImage { detectedHints.append("readable text detected in image") }
+        if signals.isQuietAudio { detectedHints.append("quiet audio needing normalization/voice boost") }
+        if signals.hasLongLeadingSilence { detectedHints.append("long leading silence in audio") }
+        if signals.isMonoVoiceAudio { detectedHints.append("mono voice recording") }
+        if signals.isLosslessAudio { detectedHints.append("lossless uncompressed audio") }
+        if !signals.semanticTopicTags.isEmpty { detectedHints.append("document topics: \(signals.semanticTopicTags.joined(separator: ", "))") }
         if signals.isTiltedHorizon { detectedHints.append(String(format: "tilted horizon (~%.1f°)", signals.horizonTiltDegrees)) }
         if let scene = signals.detectedImageSceneLabel { detectedHints.append("scene: \(scene)") }
         if signals.hasTransparentPNG { detectedHints.append("transparent PNG") }

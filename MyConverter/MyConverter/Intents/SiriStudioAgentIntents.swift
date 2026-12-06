@@ -3943,6 +3943,256 @@ extension AnalyzeAudioLoudnessWithStudioIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension AnalyzeAudioLoudnessWithStudioIntent: LongRunningIntent {}
 
+// MARK: - Vision Structured Document -> Markdown Intent (RecognizeDocumentsRequest)
+
+struct ConvertDocumentToMarkdownWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Convert Document to Structured Markdown"
+    static let description = IntentDescription(
+        "Uses Apple Vision Document Recognition to reconstruct headings, tables, lists, and paragraphs from photos or scanned PDFs into a clean Markdown file.",
+        categoryName: "Studio",
+        searchKeywords: ["markdown", "document", "table", "ocr", "vision", "scan", "pdf", "마크다운", "문서구조", "표추출", "스캔"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Documents or Photos",
+        description: "Photos of documents, receipts, screenshots, or scanned PDFs to convert to Markdown.",
+        supportedContentTypes: [.image, .pdf, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Convert \(\.$inputFiles) to structured Markdown")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one image or PDF")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Parsing document layout & tables with Vision…")
+
+        let res = try await StudioModernAppleEngines.convertDocumentToMarkdown(inputFiles)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .plainText)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Reconstructed structured Markdown document (\(res.tableCount) table(s), \(res.listCount) list(s)).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Structured Document → Markdown"),
+                detail: detail,
+                badges: ["Vision AI", "MD", res.tableCount > 0 ? "\(res.tableCount) table(s)" : "Document"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ConvertDocumentToMarkdownWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ConvertDocumentToMarkdownWithStudioIntent: LongRunningIntent {}
+
+// MARK: - On-Device Apple Translation Subtitle & Document Translator Intent (Bilingual SRT Supported)
+
+struct TranslateSubtitlesOrDocOnDeviceIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Translate Subtitles or Document On-Device"
+    static let description = IntentDescription(
+        "Translates SRT/VTT subtitles (including dual-language bilingual SRT), Markdown, text, or PDF files on-device using Apple Translation.",
+        categoryName: "Studio",
+        searchKeywords: ["translate", "subtitles", "srt", "bilingual", "dual", "translation", "번역", "자막번역", "이중자막", "한영자막"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "File",
+        description: "SRT/VTT subtitle, Markdown, text, PDF, audio, or video file to translate.",
+        supportedContentTypes: [.plainText, .pdf, .movie, .video, .audio, .image, .item]
+    )
+    var inputFile: IntentFile
+
+    @Parameter(title: "Target Language", description: "Target language name or code (e.g. Korean, English, Japanese, ko, en, ja).", default: "English")
+    var targetLanguage: String
+
+    @Parameter(title: "Bilingual Subtitles", description: "Keep both original and translated lines together in SRT subtitles.", default: false)
+    var bilingualSubtitles: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Translate \(\.$inputFile) into \(\.$targetLanguage)") {
+            \.$bilingualSubtitles
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 10
+        progress.localizedDescription = String(localized: "Translating on-device with Apple Translation…")
+        let intentProgress = progress
+
+        let res = try await StudioModernAppleEngines.translateFileOnDevice(
+            [inputFile],
+            targetLanguageCode: targetLanguage,
+            bilingualSubtitles: bilingualSubtitles,
+            onSubProgress: { frac in
+                Task { @MainActor in
+                    intentProgress.completedUnitCount = max(10, min(95, Int64((frac * 90.0).rounded())))
+                }
+            }
+        )
+        let outType = UTType(filenameExtension: res.output.url.pathExtension) ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: outType)
+        progress.completedUnitCount = 100
+
+        let engineName = res.usedAppleTranslation ? "Apple Translation" : "Apple Intelligence"
+        let detail = bilingualSubtitles
+            ? String(localized: "Created bilingual subtitles (\(res.segmentCount) cues) with \(engineName).")
+            : String(localized: "Translated \(res.segmentCount) segment(s) with \(engineName).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: bilingualSubtitles ? String(localized: "Bilingual Subtitles (.srt)") : String(localized: "On-Device Translation"),
+                detail: detail,
+                badges: [engineName, res.output.fileExtension],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension TranslateSubtitlesOrDocOnDeviceIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension TranslateSubtitlesOrDocOnDeviceIntent: LongRunningIntent {}
+
+// MARK: - Apple Intelligence Image Playground Generator & Photo Style Remix Intent
+
+enum StudioImagePlaygroundStyleChoice: String, AppEnum {
+    case illustration
+    case animation
+    case sketch
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Image Playground Style")
+    static let caseDisplayRepresentations: [StudioImagePlaygroundStyleChoice: DisplayRepresentation] = [
+        .illustration: "Illustration",
+        .animation: "3D Animation",
+        .sketch: "Sketch"
+    ]
+}
+
+struct GenerateImagePlaygroundArtWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Artwork with Image Playground"
+    static let description = IntentDescription(
+        "Generates on-device artwork or remixes a reference photo in Illustration, Animation, or Sketch style using Apple Intelligence Image Playground.",
+        categoryName: "Studio",
+        searchKeywords: ["image playground", "artwork", "illustration", "animation", "sketch", "generate image", "일러스트", "그림생성", "이미지생성"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Concept", description: "Visual description of the artwork to create.")
+    var concept: String
+
+    @Parameter(title: "Style", default: .illustration)
+    var style: StudioImagePlaygroundStyleChoice
+
+    @Parameter(title: "Reference Photo", description: "Optional photo to remix into the selected art style.", supportedContentTypes: [.image])
+    var referencePhoto: IntentFile?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Generate \(\.$style) artwork of \(\.$concept)") {
+            \.$referencePhoto
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Creating artwork with Image Playground…")
+
+        let out = try await StudioModernAppleEngines.generateImagePlaygroundArt(
+            prompt: concept,
+            style: style.rawValue,
+            referenceImageFile: referencePhoto
+        )
+        let outFile = IntentFile(fileURL: out.url, filename: out.filename, type: .png)
+        progress.completedUnitCount = 100
+
+        let detail = referencePhoto != nil
+            ? String(localized: "Remixed photo in \(style.rawValue) style with Image Playground.")
+            : String(localized: "Generated \(style.rawValue) artwork with Image Playground.")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Image Playground"),
+                detail: detail,
+                badges: ["Image Playground", "PNG"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GenerateImagePlaygroundArtWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GenerateImagePlaygroundArtWithStudioIntent: LongRunningIntent {}
+
+// MARK: - Apple Intelligence Content Tagging Intent (`SystemLanguageModel(useCase: .contentTagging)`)
+
+struct TagContentWithStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Topics & Tags with Apple Intelligence"
+    static let description = IntentDescription(
+        "Uses Apple Intelligence's specialized Content Tagging Foundation Model to classify files and extract semantic topics and search keywords on-device.",
+        categoryName: "Studio",
+        searchKeywords: ["tags", "topics", "keywords", "classify", "content tagging", "spotlight", "태그", "키워드", "주제분류"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Files",
+        description: "Documents, PDFs, images, audio, or video files to classify and tag.",
+        supportedContentTypes: [.pdf, .image, .plainText, .audio, .movie, .video, .item]
+    )
+    var inputFiles: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract topics and tags from \(\.$inputFiles)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog & ShowsSnippetIntent {
+        guard !inputFiles.isEmpty else {
+            throw StudioAdvancedEngineError.missingRequiredFile("at least one file")
+        }
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Extracting semantic topics & tags with Apple Intelligence…")
+
+        let res = try await StudioModernAppleEngines.tagContentWithAppleIntelligence(inputFiles)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Extracted \(res.topics.count) topic(s) and \(res.tags.count) tag(s).")
+        return .result(
+            value: res.tags,
+            dialog: IntentDialog(stringLiteral: res.report),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Semantic Content Tagging"),
+                detail: res.report,
+                badges: ["Content Tagging", "\(res.tags.count) tags"],
+                outputFileCount: 0
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension TagContentWithStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension TagContentWithStudioIntent: LongRunningIntent {}
+
 
 
 
