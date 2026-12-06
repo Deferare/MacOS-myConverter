@@ -5412,6 +5412,172 @@ extension CreatePodcastShowNotesIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreatePodcastShowNotesIntent: LongRunningIntent {}
 
+// MARK: - Create Interactive Video Scene Storyboard Intent (Vision FeaturePrint + FoundationModels)
+
+struct CreateInteractiveVideoStoryboardIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Interactive Video Storyboard"
+    static let description = IntentDescription(
+        "Detects visual scene transitions in a video with Vision FeaturePrint and generates an interactive Liquid Glass storyboard webpage with keyframes, timecodes, color dots, and AI shot notes.",
+        categoryName: "Studio AI",
+        searchKeywords: ["video storyboard", "scene breakdown", "shot list", "비디오 스토리보드", "장면 스토리보드", "씬 분석"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Video",
+        description: "Video file to analyze into an interactive scene storyboard.",
+        supportedContentTypes: [.movie, .video, .audiovisualContent]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create interactive storyboard from \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Detecting video scenes with Vision & building interactive storyboard…")
+
+        let res = try await StudioModernAppleEngines.generateInteractiveVideoStoryboardHTML([inputFile])
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Built interactive storyboard '\(res.title)' across \(res.sceneCount) scenes.")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Vision Video Storyboard"),
+                detail: detail,
+                badges: ["Vision", "Apple Intelligence", "\(res.sceneCount) scenes"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateInteractiveVideoStoryboardIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateInteractiveVideoStoryboardIntent: LongRunningIntent {}
+
+// MARK: - Audit UI Design & WCAG Accessibility Screenshot Intent (Vision + WCAG 2.1 + FoundationModels)
+
+struct AuditUIDesignScreenshotIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Audit UI Design Screenshot"
+    static let description = IntentDescription(
+        "Analyzes an app or web UI screenshot on-device with Vision OCR, WCAG 2.1 contrast math, and Apple Intelligence to produce an interactive design audit spec sheet with copyable SwiftUI tokens.",
+        categoryName: "Studio AI",
+        searchKeywords: ["ui audit", "ux audit", "wcag contrast", "design spec", "UI 디자인 감사", "접근성 감사", "스펙 시트"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Screenshot",
+        description: "App or website screenshot image to audit.",
+        supportedContentTypes: [.image]
+    )
+    var inputFile: IntentFile
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Audit UI design of \(\.$inputFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 20
+        progress.localizedDescription = String(localized: "Auditing UI hierarchy & WCAG contrast tokens with Vision…")
+
+        let res = try await StudioModernAppleEngines.generateUIDesignAuditHTML([inputFile])
+        let htmlFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .html)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Audited '\(res.title)' (\(res.aaPassCount)/\(res.tokenCount) WCAG AA+ color tokens).")
+        return .result(
+            value: htmlFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "UI Design Audit"),
+                detail: detail,
+                badges: ["Vision", "WCAG 2.1", "\(res.aaPassCount)/\(res.tokenCount) AA+"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AuditUIDesignScreenshotIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AuditUIDesignScreenshotIntent: LongRunningIntent {}
+
+// MARK: - Extract Sound Event Highlight Clip Intent (SoundAnalysis + AVFoundation)
+
+struct ExtractSoundEventHighlightIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Sound Event Highlight"
+    static let description = IntentDescription(
+        "Analyzes audio or video on-device with Apple SoundAnalysis to detect peak acoustic events (applause, laughter, music, speech) and automatically exports the highlight clip.",
+        categoryName: "Studio AI",
+        searchKeywords: ["sound highlight", "soundanalysis", "audio highlight", "사운드 하이라이트", "음향 하이라이트", "박수 구간"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(
+        title: "Audio or Video",
+        description: "Audio or video file to scan for acoustic highlight moments.",
+        supportedContentTypes: [.audio, .movie, .audiovisualContent]
+    )
+    var inputFile: IntentFile
+
+    @Parameter(
+        title: "Target Sound (Optional)",
+        description: "Optional sound keyword to prioritize such as applause, laughter, music, or speech."
+    )
+    var targetSound: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract sound highlight from \(\.$inputFile)") {
+            \.$targetSound
+        }
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 18
+        progress.localizedDescription = String(localized: "Analyzing sound events with SoundAnalysis & extracting highlight clip…")
+
+        let res = try await StudioModernAppleEngines.extractSoundEventHighlightClip([inputFile], targetSoundHint: targetSound)
+        let outType: UTType = res.output.url.pathExtension.lowercased() == "mp4" ? .mpeg4Movie : .mpeg4Audio
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: outType)
+        progress.completedUnitCount = 100
+
+        let detail = String(localized: "Extracted peak '\(res.topEvent)' highlight clip starting at \(String(format: "%.1fs", res.startSeconds)).")
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: detail),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Sound Event Highlight"),
+                detail: detail,
+                badges: ["SoundAnalysis", res.topEvent],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractSoundEventHighlightIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractSoundEventHighlightIntent: LongRunningIntent {}
+
+
 
 
 

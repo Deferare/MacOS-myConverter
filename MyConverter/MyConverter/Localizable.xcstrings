@@ -213,6 +213,9 @@
     "\"Audit document risks with Studio\"" : {
 
     },
+    "\"Audit UI design screenshot in Studio\"" : {
+
+    },
     "\"Auto-level and enhance photos with Studio\"" : {
 
     },
@@ -740,6 +743,9 @@
         }
       }
     },
+    "\"Create interactive video storyboard in Studio\"" : {
+
+    },
     "\"Create invoice PDF in Studio\"" : {
 
     },
@@ -1263,6 +1269,9 @@
 
     },
     "\"Extract PDF table to CSV in Studio\"" : {
+
+    },
+    "\"Extract sound event highlight clip in Studio\"" : {
 
     },
     "\"Extract structured JSON data with Studio\"" : {
@@ -7112,6 +7121,16 @@
         }
       }
     },
+    "Analyzed %@ layout with %lld detected text elements and %lld surface/accent color tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Analyzed %1$@ layout with %2$lld detected text elements and %3$lld surface/accent color tokens."
+          }
+        }
+      }
+    },
     "Analyzed loudness, peak headroom, and 3-band spectrum for %lld file(s)." : {
 
     },
@@ -7294,6 +7313,12 @@
           }
         }
       }
+    },
+    "Analyzes an app or web UI screenshot on-device with Vision OCR, WCAG 2.1 contrast math, and Apple Intelligence to produce an interactive design audit spec sheet with copyable SwiftUI tokens." : {
+
+    },
+    "Analyzes audio or video on-device with Apple SoundAnalysis to detect peak acoustic events (applause, laughter, music, speech) and automatically exports the highlight clip." : {
+
     },
     "Analyzing audio loudness & frequency spectrum with Accelerate…" : {
 
@@ -7771,6 +7796,71 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Analyzing section %1$lld of %2$lld with Apple Intelligence…"
+          }
+        }
+      }
+    },
+    "Analyzing sound events with SoundAnalysis & extracting highlight clip…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysiere Sound-Events mit SoundAnalysis und extrahiere Highlight-Clip…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing sound events with SoundAnalysis & extracting highlight clip…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizando eventos sonoros con SoundAnalysis y extrayendo el clip destacado…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse des événements sonores avec SoundAnalysis et extraction du clip…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi eventi sonori con SoundAnalysis ed estrazione clip…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoundAnalysisで音イベントを解析しハイライトを抽出中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoundAnalysis로 음향 이벤트를 분석하고 하이라이트 클립을 추출하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisando eventos sonoros com SoundAnalysis e extraindo clipe…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在用 SoundAnalysis 分析声音事件并提取高光片段…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在用 SoundAnalysis 分析聲音事件並擷取精華片段…"
           }
         }
       }
@@ -8397,6 +8487,9 @@
           }
         }
       }
+    },
+    "App or website screenshot image to audit." : {
+
     },
     "applause" : {
 
@@ -11099,6 +11192,9 @@
         }
       }
     },
+    "audio highlight" : {
+
+    },
     "Audio Loudness & Spectrum" : {
 
     },
@@ -11222,6 +11318,9 @@
 
     },
     "Audio or Video File" : {
+
+    },
+    "Audio or video file to scan for acoustic highlight moments." : {
 
     },
     "Audio or video file whose spoken voice should be enhanced." : {
@@ -11618,6 +11717,149 @@
         }
       }
     },
+    "Audit UI design & WCAG color contrast into an interactive spec sheet (.html)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI-Design & WCAG-Farbkontrast in einem interaktiven Spec-Sheet (.html) prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit UI design & WCAG color contrast into an interactive spec sheet (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditar el diseño UI y contraste WCAG en una hoja de especificaciones (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditer le design UI et le contraste WCAG en fiche interactive (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizza il design UI e il contrasto WCAG in una scheda interattiva (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UIスクリーンショットの配色・WCAGコントラストを監査し仕様書(.html)を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 스크린샷의 디자인 계층과 WCAG 색상 대비를 분석해 스펙 시트(.html) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditar o design de UI e o contraste WCAG em uma folha interativa (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "审计 UI 截图的设计层级与 WCAG 色彩对比度并生成规格页 (.html)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稽核 UI 截圖的設計層級與 WCAG 色彩對比並建立規格頁 (.html)"
+          }
+        }
+      }
+    },
+    "Audit UI design of ${inputFile}" : {
+
+    },
+    "Audit UI Design Screenshot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI-Design-Screenshot prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit UI Design Screenshot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditar captura de diseño UI"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditer une capture de design UI"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizza screenshot design UI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UIデザインスクリーンショットを監査"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 디자인 스크린샷 감사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditar captura de design de UI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "审计 UI 设计截图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稽核 UI 設計截圖"
+          }
+        }
+      }
+    },
+    "Audited '%@' (%lld/%lld WCAG AA+ color tokens)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Audited '%1$@' (%2$lld/%3$lld WCAG AA+ color tokens)."
+          }
+        }
+      }
+    },
     "Audited document: %lld risk(s) and %lld action item(s) saved to %@." : {
       "localizations" : {
         "en" : {
@@ -11747,6 +11989,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在裝置端稽核檔案隱私風險…"
+          }
+        }
+      }
+    },
+    "Auditing UI hierarchy & WCAG contrast tokens with Vision…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe UI-Hierarchie & WCAG-Kontrast-Tokens mit Vision…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditing UI hierarchy & WCAG contrast tokens with Vision…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditando jerarquía UI y tokens de contraste WCAG con Vision…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit de la hiérarchie UI et des contrastes WCAG avec Vision…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisi gerarchia UI e token di contrasto WCAG con Vision…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VisionでUI階層とWCAGコントラストを監査中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision으로 UI 계층과 WCAG 색상 대비 토큰을 감사하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditando hierarquia de UI e tokens de contraste WCAG com Vision…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 审计 UI 层级与 WCAG 对比度令牌…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 稽核 UI 層級與 WCAG 對比度權杖…"
           }
         }
       }
@@ -15277,6 +15584,71 @@
         }
       }
     },
+    "Build an interactive Vision scene storyboard webpage (.html)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Vision-Szenen-Storyboard als Webseite (.html) erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build an interactive Vision scene storyboard webpage (.html)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un storyboard interactivo de escenas con Vision (.html)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un storyboard interactif des scènes avec Vision (.html)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea uno storyboard interattivo delle scene con Vision (.html)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visionでシーンを検出しインタラクティブなストーリーボード(.html)を作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision으로 장면을 분석해 인터랙티브 스토리보드 웹페이지(.html) 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar um storyboard interativo de cenas com Vision (.html)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 Vision 检测视频场景并生成交互式分镜网页 (.html)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 Vision 偵測影片場景並建立互動式分鏡網頁 (.html)"
+          }
+        }
+      }
+    },
     "Building 2-up handout PDF…" : {
       "localizations" : {
         "de" : {
@@ -16049,6 +16421,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已產生互動式節目筆記「%@」（%lld 個章節）。"
+          }
+        }
+      }
+    },
+    "Built interactive storyboard '%@' across %lld scenes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Built interactive storyboard '%1$@' across %2$lld scenes."
           }
         }
       }
@@ -20363,6 +20745,16 @@
     "Clear MyConverter Studio workspace" : {
 
     },
+    "Clear primary surface polarity (%@) with %lld/%lld WCAG AA-ready swatches." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clear primary surface polarity (%1$@) with %2$lld/%3$lld WCAG AA-ready swatches."
+          }
+        }
+      }
+    },
     "Cleared %lld file(s) across MyConverter." : {
 
     },
@@ -20502,6 +20894,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "裁切平滑圓角並保留透明背景"
+          }
+        }
+      }
+    },
+    "Clip Window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clip-Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clip Window"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalo del clip"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plage du clip"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervallo clip"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリップ区間"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추출 구간"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trecho do clipe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪辑区间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪輯區間"
           }
         }
       }
@@ -33752,11 +34209,79 @@
         }
       }
     },
+    "Create interactive storyboard from ${inputFile}" : {
+
+    },
     "Create Interactive Study Sheet & Quiz" : {
 
     },
     "Create interactive study sheet from ${inputFiles}" : {
 
+    },
+    "Create Interactive Video Storyboard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interaktives Video-Storyboard erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Interactive Video Storyboard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear storyboard interactivo de video"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un storyboard vidéo interactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea storyboard video interattivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インタラクティブ動画ストーリーボードを作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 비디오 스토리보드 만들기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar storyboard de vídeo interativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建交互式视频分镜板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立互動式影片分鏡表"
+          }
+        }
+      }
     },
     "Create meeting notes from ${inputFile}" : {
 
@@ -36869,6 +37394,9 @@
         }
       }
     },
+    "design spec" : {
+
+    },
     "Designed %lld 4:5 social carousel slide PNG(s) in %@ theme." : {
       "localizations" : {
         "en" : {
@@ -37392,11 +37920,86 @@
     "Detect scenes in ${videoFile}" : {
 
     },
+    "Detect sound events with SoundAnalysis and extract the peak highlight clip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound-Events mit SoundAnalysis erkennen und Highlight-Clip extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detect sound events with SoundAnalysis and extract the peak highlight clip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detectar eventos de sonido con SoundAnalysis y extraer el clip destacado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détecter les événements sonores avec SoundAnalysis et extraire le moment fort"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rileva eventi sonori con SoundAnalysis ed estrai la clip migliore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoundAnalysisで音イベントを検出し、ハイライトクリップを自動抽出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoundAnalysis로 박수·음악·음성 이벤트를 분석해 하이라이트 클립 자동 추출하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detectar eventos sonoros com SoundAnalysis e extrair o clipe de destaque"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 SoundAnalysis 检测声音事件并自动提取高光片段"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 SoundAnalysis 偵測聲音事件並自動擷取精華片段"
+          }
+        }
+      }
+    },
     "detect sounds" : {
 
     },
     "Detect Video Scenes with Studio" : {
 
+    },
+    "Detected %lld distinct visual scenes across %@ using on-device Vision FeaturePrint." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Detected %1$lld distinct visual scenes across %2$@ using on-device Vision FeaturePrint."
+          }
+        }
+      }
     },
     "Detected %lld scene or slide transition(s) in %@." : {
       "localizations" : {
@@ -37414,6 +38017,71 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Detected %1$lld scene/slide transition(s) in %2$@ with Vision FeaturePrint."
+          }
+        }
+      }
+    },
+    "Detected Sound Events" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erkannte Sound-Events"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detected Sound Events"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eventos de sonido detectados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Événements sonores détectés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eventi sonori rilevati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検出されたサウンドイベント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "감지된 사운드 이벤트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eventos sonoros detectados"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检测到的声音事件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偵測到的聲音事件"
           }
         }
       }
@@ -37766,6 +38434,71 @@
         }
       }
     },
+    "Detecting video scenes with Vision & building interactive storyboard…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erkenne Videoszenen mit Vision und erstelle interaktives Storyboard…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detecting video scenes with Vision & building interactive storyboard…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detectando escenas con Vision y creando storyboard interactivo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détection des scènes avec Vision et création du storyboard interactif…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rilevamento scene con Vision e creazione storyboard interattivo…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visionでシーンを検出しストーリーボードを構築中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision으로 비디오 장면을 분석하고 인터랙티브 스토리보드를 구성하는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detectando cenas com Vision e criando storyboard interativo…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 检测视频场景并构建交互式分镜…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用 Vision 偵測影片場景並建立互動式分鏡…"
+          }
+        }
+      }
+    },
     "Detecting video scenes with Vision FeaturePrint…" : {
       "localizations" : {
         "de" : {
@@ -37834,6 +38567,9 @@
 
     },
     "Detects visual scene cuts or lecture slide transitions in a video on-device using Vision FeaturePrint, returning timestamped chapter keyframes." : {
+
+    },
+    "Detects visual scene transitions in a video with Vision FeaturePrint and generates an interactive Liquid Glass storyboard webpage with keyframes, timecodes, color dots, and AI shot notes." : {
 
     },
     "Developer" : {
@@ -43147,6 +43883,74 @@
     "Extract Smart Calendar Event with Apple Intelligence" : {
 
     },
+    "Extract Sound Event Highlight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound-Event-Highlight extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract Sound Event Highlight"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer momento destacado de sonido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire le moment fort sonore"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai highlight evento sonoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サウンドイベント・ハイライトを抽出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사운드 이벤트 하이라이트 추출"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair destaque de evento sonoro"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提取声音事件高光片段"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擷取聲音事件精華片段"
+          }
+        }
+      }
+    },
+    "Extract sound highlight from ${inputFile}" : {
+
+    },
     "Extract Structured Data (JSON) with Studio" : {
 
     },
@@ -44346,6 +45150,16 @@
     },
     "Extracted Frame Images" : {
 
+    },
+    "Extracted peak '%@' highlight clip starting at %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Extracted peak '%1$@' highlight clip starting at %2$@."
+          }
+        }
+      }
     },
     "Extracted selected pages from %@." : {
 
@@ -51521,6 +52335,9 @@
         }
       }
     },
+    "Group secondary controls with consistent spacing and clear touch targets (>= 44pt)." : {
+
+    },
     "H.264 (GPU / AVC)" : {
 
     },
@@ -52129,6 +52946,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在螢光標示 PDF 中的關鍵字…"
+          }
+        }
+      }
+    },
+    "Hold to peek original" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gedrückt halten für Original"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold to peek original"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado para ver el original"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenir pour voir l’original"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuto per vedere l’originale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押しして元画像を確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "길게 눌러 원본 미리보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure para ver o original"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住预览原图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住預覽原圖"
           }
         }
       }
@@ -66073,6 +66955,9 @@
     "Optional reason or course completed for this certificate." : {
 
     },
+    "Optional sound keyword to prioritize such as applause, laughter, music, or speech." : {
+
+    },
     "Optional Source File" : {
 
     },
@@ -66257,6 +67142,12 @@
             "value" : "Original"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -66296,13 +67187,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "原始"
+            "value" : "原图"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "原始"
+            "value" : "原圖"
           }
         }
       }
@@ -67584,6 +68475,71 @@
     },
     "Peak %@" : {
 
+    },
+    "Peak Moment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhepunkt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peak Moment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment fort"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento clou"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピーク瞬間"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하이라이트 구간"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento principal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高光时刻"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精華時刻"
+          }
+        }
+      }
     },
     "Pending" : {
       "localizations" : {
@@ -82596,6 +83552,9 @@
     "Scans photos, PDFs, and text documents completely on-device using Vision, ImageIO, and NSDataDetector to detect embedded GPS coordinates, visible faces, camera EXIF, or personal contact info." : {
 
     },
+    "scene breakdown" : {
+
+    },
     "scene detection" : {
 
     },
@@ -82981,6 +83940,9 @@
       }
     },
     "screenshot" : {
+
+    },
+    "Screenshot" : {
 
     },
     "screenshots" : {
@@ -85554,6 +86516,9 @@
 
     },
     "shorts" : {
+
+    },
+    "shot list" : {
 
     },
     "Show ${mediaKind} output folder in MyConverter" : {
@@ -88452,6 +89417,77 @@
           }
         }
       }
+    },
+    "Sound Event Highlight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound-Event-Highlight"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound Event Highlight"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento destacado de sonido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment fort sonore"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight evento sonoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サウンドイベント・ハイライト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사운드 이벤트 하이라이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaque de evento sonoro"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "声音事件高光片段"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聲音事件精華片段"
+          }
+        }
+      }
+    },
+    "sound highlight" : {
+
+    },
+    "soundanalysis" : {
+
     },
     "SoundAnalysis Report" : {
       "localizations" : {
@@ -94001,6 +95037,9 @@
 
     },
     "Target Size (MB)" : {
+
+    },
+    "Target Sound (Optional)" : {
 
     },
     "Target-Size Compress" : {
@@ -101473,6 +102512,142 @@
     "typography" : {
 
     },
+    "ui audit" : {
+
+    },
+    "UI Design & Accessibility Audit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI-Design- & Barrierefreiheits-Audit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI Design & Accessibility Audit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditoría de diseño UI y accesibilidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit de design UI et d’accessibilité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit design UI e accessibilità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UIデザイン＆アクセシビリティ監査"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 디자인 및 접근성 감사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditoria de design de UI e acessibilidade"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 设计与无障碍审计"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 設計與無障礙稽核"
+          }
+        }
+      }
+    },
+    "UI Design Audit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI-Design-Audit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI Design Audit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditoría de diseño UI"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit de design UI"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit di design UI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UIデザイン監査"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 디자인 감사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditoria de design de UI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 设计审计"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 設計稽核"
+          }
+        }
+      }
+    },
+    "UI 디자인 감사" : {
+
+    },
     "Unable to estimate the output size for the current settings." : {
       "localizations" : {
         "de" : {
@@ -102781,6 +103956,9 @@
     "Uses the on-device Vision framework to isolate the foreground subject and remove the background from one or more photos, returning transparent PNG files." : {
 
     },
+    "ux audit" : {
+
+    },
     "vcard" : {
 
     },
@@ -102788,6 +103966,9 @@
 
     },
     "vdsp" : {
+
+    },
+    "Verify body copy maintains at least 4.5:1 contrast against the primary surface." : {
 
     },
     "Version" : {
@@ -103217,6 +104398,9 @@
     "Video File" : {
 
     },
+    "Video file to analyze into an interactive scene storyboard." : {
+
+    },
     "Video file to extract top AI-scored hero thumbnails from." : {
 
     },
@@ -103390,6 +104574,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片品質"
+          }
+        }
+      }
+    },
+    "Video Scene Storyboard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video-Szenen-Storyboard"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Scene Storyboard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storyboard de escenas de video"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storyboard des scènes vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storyboard scene video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオシーン・ストーリーボード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 장면 스토리보드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storyboard de cenas de vídeo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频场景分镜板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片場景分鏡表"
           }
         }
       }
@@ -103631,6 +104880,9 @@
           }
         }
       }
+    },
+    "video storyboard" : {
+
     },
     "Video Storyboard" : {
       "localizations" : {
@@ -104119,6 +105371,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vision 場景分析"
+          }
+        }
+      }
+    },
+    "Vision Video Storyboard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision-Video-Storyboard"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision Video Storyboard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guion gráfico de video Vision"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storyboard vidéo Vision"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storyboard video Vision"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision ビデオストーリーボード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 비디오 스토리보드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storyboard de vídeo Vision"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 视频分镜板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 影片分鏡表"
           }
         }
       }
@@ -105248,6 +106565,9 @@
     "wcag" : {
 
     },
+    "wcag contrast" : {
+
+    },
     "web" : {
 
     },
@@ -106136,6 +107456,9 @@
     "미학 점수" : {
 
     },
+    "박수 구간" : {
+
+    },
     "받아쓰기" : {
 
     },
@@ -106178,10 +107501,16 @@
     "비교" : {
 
     },
+    "비디오 스토리보드" : {
+
+    },
     "비슷한 사진" : {
 
     },
     "비율별 크롭" : {
+
+    },
+    "사운드 하이라이트" : {
 
     },
     "사진 선별" : {
@@ -106244,6 +107573,9 @@
     "스튜디오 컷" : {
 
     },
+    "스펙 시트" : {
+
+    },
     "스펙트럼" : {
 
     },
@@ -106254,6 +107586,9 @@
 
     },
     "썸네일" : {
+
+    },
+    "씬 분석" : {
 
     },
     "안전공유" : {
@@ -106331,6 +107666,9 @@
     "음향 분류" : {
 
     },
+    "음향 하이라이트" : {
+
+    },
     "이메일 초안" : {
 
     },
@@ -106394,6 +107732,9 @@
     "장면 감지" : {
 
     },
+    "장면 스토리보드" : {
+
+    },
     "장면 전환" : {
 
     },
@@ -106401,6 +107742,9 @@
 
     },
     "점프컷" : {
+
+    },
+    "접근성 감사" : {
 
     },
     "정리" : {

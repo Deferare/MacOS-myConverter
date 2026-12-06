@@ -1385,6 +1385,20 @@ struct StudioWorkspaceView: View {
             return nil
         }()
 
+        let chameleonFormatBadge: String? = {
+            if result.outputFiles.count == 1, let first = result.outputFiles.first, !first.fileExtension.isEmpty {
+                return first.fileExtension.uppercased()
+            }
+            if result.outputFiles.count >= 2 {
+                let exts = Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })
+                if exts.count == 1, let only = exts.first {
+                    return "\(result.outputFiles.count)× \(only)"
+                }
+                return "\(result.outputFiles.count)"
+            }
+            return nil
+        }()
+
         return LiquidGlassSurfaceCard(
             tint: cardAccent,
             secondaryTint: cardSecondaryAccent,
@@ -1392,7 +1406,7 @@ struct StudioWorkspaceView: View {
             contentPadding: isCompact ? 16 : 20
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                // Clean, restrained single-line header
+                // Clean, restrained single-line chameleon header
                 HStack(spacing: 8) {
                     Button {
                         guard !completedNodes.isEmpty else { return }
@@ -1410,6 +1424,16 @@ struct StudioWorkspaceView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
+
+                            if let chameleonFormatBadge {
+                                Text(chameleonFormatBadge)
+                                    .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(cardAccent)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
+                                    .glassEffect(.regular.tint(cardAccent.opacity(colorScheme == .dark ? 0.22 : 0.14)), in: Capsule())
+                                    .contentTransition(.numericText())
+                            }
 
                             if let headerMetaText {
                                 Text("· \(headerMetaText)")
@@ -2751,26 +2775,45 @@ private struct StudioPromptSuggestionRow: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            Text(highlightedPrompt)
-                .font(.subheadline)
-                .foregroundStyle(isHovered ? .primary : .secondary)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .offset(x: (!reduceMotion && isHovered) ? 5 : 0)
-                .background {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(
-                            isHovered
-                                ? accentTint.opacity(colorScheme == .dark ? 0.14 : 0.08)
-                                : Color.clear
-                        )
+        HStack(spacing: 6) {
+            Button(action: action) {
+                Text(highlightedPrompt)
+                    .font(.subheadline)
+                    .foregroundStyle(isHovered ? .primary : .secondary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .offset(x: (!reduceMotion && isHovered) ? 4 : 0)
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.0, pressedScale: 0.985))
+
+            #if os(macOS)
+            if isHovered {
+                Button(action: onInsert) {
+                    Image(systemName: "arrow.up.left")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(accentTint)
+                        .frame(width: 24, height: 24)
+                        .glassEffect(.regular.interactive(), in: Circle())
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.06, pressedScale: 0.92))
+                .padding(.trailing, 8)
+                .help("Insert into Prompt")
+                .accessibilityLabel(Text("Insert into Prompt"))
+                .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            }
+            #endif
         }
-        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.0, pressedScale: 0.985))
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(
+                    isHovered
+                        ? accentTint.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                        : Color.clear
+                )
+        }
         .contextMenu {
             Button(action: action) {
                 Label("Run Now", systemImage: "play.fill")
@@ -2787,7 +2830,7 @@ private struct StudioPromptSuggestionRow: View {
         }
         #if os(macOS)
         .onHover { hovering in
-            withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.78)) {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.78)) {
                 isHovered = hovering
             }
         }
@@ -3794,6 +3837,7 @@ private struct StudioSingleOutputHeroCard: View {
     @State private var imageDominantSwatches: [(hex: String, color: Color)] = []
     @State private var copiedSwatchHex: String?
     @State private var isComparingBeforeAfter = false
+    @State private var isPeekingOriginal = false
     @State private var compareSplitFraction: CGFloat = 0.5
     @State private var inlineVideoPlayer: AVPlayer?
     @State private var isPlayingVideoInline = false
@@ -4306,13 +4350,14 @@ private struct StudioSingleOutputHeroCard: View {
                                 .offset(isImageZoomed ? imagePanOffset : .zero)
                                 .padding(hasAlphaPotential ? 10 : 0)
                                 .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82), value: imageZoomLevel)
-                        } else if let heroThumbnail {
-                            Image(decorative: heroThumbnail, scale: displayScale)
+                        } else if let displayCG = (isPeekingOriginal ? originalImageThumbnail : heroThumbnail) ?? heroThumbnail {
+                            Image(decorative: displayCG, scale: displayScale)
                                 .resizable()
                                 .scaledToFit()
-                                .scaleEffect(min(max(imageZoomLevel * liveMagnification, 0.92), 4.2))
+                                .scaleEffect(min(max(imageZoomLevel * liveMagnification * (isPeekingOriginal ? 0.985 : 1.0), 0.92), 4.2))
                                 .offset(isImageZoomed ? imagePanOffset : .zero)
-                                .padding(hasAlphaPotential ? 10 : 0)
+                                .padding(hasAlphaPotential && !isPeekingOriginal ? 10 : 0)
+                                .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.76), value: isPeekingOriginal)
                                 .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.82), value: imageZoomLevel)
                         } else {
                             Image(systemName: category.symbolName)
@@ -4377,7 +4422,16 @@ private struct StudioSingleOutputHeroCard: View {
         .frame(height: isCompact ? 204 : 244)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(alignment: .topLeading) {
-            if !isComparingBeforeAfter && isImageZoomed {
+            if !isComparingBeforeAfter && isPeekingOriginal {
+                Text("Original")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
+                    .glassEffect(.regular.tint(category.accentColor.opacity(0.22)), in: Capsule())
+                    .padding(10)
+                    .transition(.opacity.combined(with: .scale(scale: 0.88)))
+            } else if !isComparingBeforeAfter && isImageZoomed {
                 Button {
                     withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82)) {
                         imageZoomLevel = 1.0
@@ -4531,6 +4585,38 @@ private struct StudioSingleOutputHeroCard: View {
                         .help("Toggle preview backdrop (Checkerboard / Light / Dark)")
                     }
                     if canCompare {
+                        if !isComparingBeforeAfter {
+                            Image(systemName: "eye.fill")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(isPeekingOriginal ? Color.white : Color.primary)
+                                .frame(width: 28, height: 28)
+                                .background {
+                                    if isPeekingOriginal {
+                                        Circle().fill(category.accentColor)
+                                    }
+                                }
+                                .glassEffect(.regular.interactive(), in: Circle())
+                                .scaleEffect(isPeekingOriginal ? 0.92 : 1.0)
+                                .contentShape(Circle())
+                                .gesture(
+                                    DragGesture(minimumDistance: 0)
+                                        .onChanged { _ in
+                                            if !isPeekingOriginal {
+                                                withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72)) {
+                                                    isPeekingOriginal = true
+                                                }
+                                            }
+                                        }
+                                        .onEnded { _ in
+                                            withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.76)) {
+                                                isPeekingOriginal = false
+                                            }
+                                        }
+                                )
+                                .help("Hold to peek original")
+                                .accessibilityLabel(Text("Hold to peek original"))
+                        }
+
                         Button {
                             withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84)) {
                                 isComparingBeforeAfter.toggle()
@@ -7558,6 +7644,7 @@ private struct StudioQuickFollowUpPill: View {
     let accentTint: Color
     let action: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
@@ -7567,6 +7654,7 @@ private struct StudioQuickFollowUpPill: View {
                 Image(systemName: "arrow.turn.down.right")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(isHovered ? accentTint : .secondary)
+                    .offset(x: (!reduceMotion && isHovered) ? 1.5 : 0)
 
                 Text(title)
                     .font(.caption.weight(.medium))
@@ -7575,12 +7663,17 @@ private struct StudioQuickFollowUpPill: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .glassEffect(.regular.interactive(), in: Capsule())
+            .glassEffect(
+                isHovered
+                    ? .regular.tint(accentTint.opacity(colorScheme == .dark ? 0.22 : 0.14)).interactive()
+                    : .regular.interactive(),
+                in: Capsule()
+            )
         }
-        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.02, pressedScale: 0.96))
+        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.94))
         #if os(macOS)
         .onHover { hovering in
-            withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.80)) {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.68)) {
                 isHovered = hovering
             }
         }

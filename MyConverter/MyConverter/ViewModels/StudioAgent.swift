@@ -1352,7 +1352,7 @@ private nonisolated struct StudioImageEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Image editing or analysis operation to perform.", .anyOf([
-            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
+            "separateSubjects", "studioBackdrop", "colorPop", "cinematicDepthFocus", "depthCoverPoster", "productStudioShot", "socialCropPack", "cleanDocumentScan", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "expenseLedgerCSV", "interactiveDataDashboard", "travelPhotoJournal", "brandColorSystem", "uiDesignAudit", "trimMargins", "analyzePhotoQuality", "upscaleEnhance", "proAutoEnhance", "extractAnimatedFrames", "stampDateOverlay", "findSimilarPhotos", "pickBestPhotos", "straightenHorizon", "removeBackground", "blurBackground", "extractSignature", "coloringPage", "duotone", "pixelArt", "vintageFilm", "comicArt", "tiltShift", "createSticker", "replaceBackgroundColor", "idPhotoSheet", "scanDocument", "redactText", "privacySafePhoto", "adjustColor", "createTitleThumbnail", "addBorderFrame", "createCircularAvatar", "roundedCorners", "createMockupFrame", "polaroidFrame", "base64DataURI", "createIconSet", "splitGrid", "classifyScene", "blurFaces", "extractColorPalette", "applyFilter", "smartCrop", "padToAspectRatio",
             "rotateOrFlip", "resize", "stripMetadata", "watermark", "overlayLogo", "tiledWatermark"
         ]))
         var operation: String
@@ -1460,6 +1460,8 @@ private nonisolated struct StudioImageEditTool: Tool {
             action = .generateTravelPhotoJournalHTML
         case "brandColorSystem":
             action = .generateBrandColorSystemHTML
+        case "uiDesignAudit":
+            action = .generateUIDesignAuditHTML
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
         case "createSticker":
@@ -1803,7 +1805,7 @@ private nonisolated struct StudioVideoVisualTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Visual extraction operation.", .anyOf([
-            "detectScenes", "smartThumbnailPack", "pickBestThumbnail", "extractHighlightClip", "createTitleThumbnail", "captureFrameAtTimestamp", "extractMultipleFrames", "createStoryboard"
+            "detectScenes", "interactiveStoryboard", "smartThumbnailPack", "pickBestThumbnail", "extractHighlightClip", "createTitleThumbnail", "captureFrameAtTimestamp", "extractMultipleFrames", "createStoryboard"
         ]))
         var operation: String
 
@@ -1832,6 +1834,8 @@ private nonisolated struct StudioVideoVisualTool: Tool {
         switch arguments.operation {
         case "detectScenes":
             action = .detectVideoScenes(sensitivity: 0.65, exportKeyframes: true)
+        case "interactiveStoryboard":
+            action = .generateInteractiveVideoStoryboardHTML
         case "smartThumbnailPack":
             action = .generateSmartVideoThumbnailPack(count: max(1, min(arguments.frameCount ?? 3, 4)))
         case "extractHighlightClip":
@@ -1860,7 +1864,7 @@ private nonisolated struct StudioAudioEditTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Audio operation.", .anyOf([
-            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "podcastShowNotes", "podcastPreset"
+            "analyzeAudioSpectrum", "enhanceVoice", "classifyAudioSounds", "extractSoundHighlight", "extractAudio", "createRingtoneM4R", "changeAudioSpeed", "loopAudio", "splitEqualClips", "normalizeLoudness", "trimSilence", "mergeAudio", "crossfadeMergeAudio", "trimAudio", "adjustVolumeOrFade", "renderWaveformPNG", "createWaveformVideo", "createAudiogramQuoteVideo", "podcastShowNotes", "podcastPreset"
         ]))
         var operation: String
 
@@ -1942,6 +1946,8 @@ private nonisolated struct StudioAudioEditTool: Tool {
             action = .generateInteractivePodcastShowNotesHTML
         case "classifyAudioSounds":
             action = .classifyAudioSounds
+        case "extractSoundHighlight":
+            action = .extractSoundEventHighlightClip(targetSoundHint: arguments.videoTitle)
         case "podcastPreset":
             action = .applyPreset(preset: .podcastVoice)
         default:
@@ -3597,19 +3603,67 @@ extension StudioAgentRunner {
     }
 
     /// Resolves the app's active UI localization (respecting per-app language settings on macOS/iOS/iPadOS)
-    /// so all AI suggestions strictly match the app's configured language regardless of input language.
-    private nonisolated static func activeAppLanguageDescriptor() -> String {
-        let code = Bundle.main.preferredLocalizations.first
+    /// so initial AI suggestions match the app's configured language.
+    private nonisolated static func activeAppLanguageCode() -> String {
+        Bundle.main.preferredLocalizations.first
             ?? Locale.preferredLanguages.first
             ?? "en"
+    }
+
+    /// Detects the user's active typing language via `NaturalLanguage.NLLanguageRecognizer` for
+    /// multilingual organic flow (e.g. typing Korean on an English macOS or English on a Korean macOS),
+    /// while cleanly falling back to the app's UI language for short/format-only tokens like `mp4` or `9:16`.
+    private nonisolated static func resolvedOutputLanguageCode(forUserText text: String? = nil) -> String {
+        let appCode = activeAppLanguageCode()
+        guard let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), raw.count >= 2 else {
+            return appCode
+        }
+        // Fast script detection for CJK / Hangul so even 2-character queries switch organically
+        if raw.unicodeScalars.contains(where: { (0xAC00...0xD7A3).contains($0.value) || (0x3131...0x318E).contains($0.value) }) {
+            return "ko"
+        }
+        if raw.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) }) {
+            return "ja"
+        }
+        if raw.unicodeScalars.contains(where: { (0x4E00...0x9FFF).contains($0.value) }) {
+            return appCode.lowercased().hasPrefix("zh-hant") ? "zh-Hant" : "zh-Hans"
+        }
+        // For Latin-script queries, only override app locale when multi-word or clearly non-format prose
+        let words = raw.split(whereSeparator: \.isWhitespace)
+        guard words.count >= 2 || raw.count >= 8 else {
+            return appCode
+        }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(String(raw.prefix(240)))
+        let hypotheses = recognizer.languageHypotheses(withMaximum: 1)
+        if let (lang, conf) = hypotheses.first, conf >= 0.78 {
+            switch lang {
+            case .korean: return "ko"
+            case .english: return "en"
+            case .japanese: return "ja"
+            case .simplifiedChinese: return "zh-Hans"
+            case .traditionalChinese: return "zh-Hant"
+            case .german: return "de"
+            case .spanish: return "es"
+            case .french: return "fr"
+            case .italian: return "it"
+            case .portuguese: return "pt-BR"
+            default: break
+            }
+        }
+        return appCode
+    }
+
+    private nonisolated static func activeAppLanguageDescriptor(forCode overrideCode: String? = nil) -> String {
+        let code = overrideCode ?? activeAppLanguageCode()
         let displayName = Locale(identifier: "en").localizedString(forIdentifier: code) ?? code
         return "\(displayName) (\(code))"
     }
 
     /// Native-language output enforcement line appended directly to the prompt so small on-device
-    /// Foundation Models reliably stay in the active app language instead of copying English examples.
-    private nonisolated static func nativeOutputLanguageDirective() -> String {
-        let code = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").lowercased()
+    /// Foundation Models reliably stay in the target language instead of copying English examples.
+    private nonisolated static func nativeOutputLanguageDirective(forCode overrideCode: String? = nil) -> String {
+        let code = (overrideCode ?? activeAppLanguageCode()).lowercased()
         if code.hasPrefix("ko") { return "출력 언어: 반드시 자연스러운 한국어로만 작성하세요. 영어 문장을 절대 출력하지 마세요." }
         if code.hasPrefix("ja") { return "出力言語: 必ず自然な日本語のみで書いてください。英語の文は絶対に出力しないでください。" }
         if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") {
@@ -3631,14 +3685,15 @@ extension StudioAgentRunner {
         result: StudioExecutionResult
     ) async -> [String] {
         guard case .available = SystemLanguageModel.default.availability else { return [] }
-        let appLanguage = activeAppLanguageDescriptor()
-        let nativeDirective = nativeOutputLanguageDirective()
+        let targetLangCode = resolvedOutputLanguageCode(forUserText: originalPrompt)
+        let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
+        let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
         let hasText = (result.textOutput?.isEmpty == false)
         let outputExts = Array(Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let instructions = """
         You suggest 3 genuinely diverse, immediately actionable natural-language follow-up commands for MyConverter Studio.
         Rules:
-        - ALWAYS write every suggestion strictly in \(appLanguage), regardless of what language the user's original prompt was written in.
+        - ALWAYS write every suggestion strictly in \(appLanguage), matching the user's active workflow language seamlessly.
         - Keep each suggestion to one short, natural sentence (under 45 characters for CJK/Korean, under 9 words for European languages), with no icons, bullets, or numbering.
         - NEVER include raw filenames or file extensions.
         - Make all 3 suggestions meaningfully DIFFERENT from each other and from the original prompt.
@@ -3792,19 +3847,24 @@ extension StudioAgentRunner {
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
+        typingFlowHint: String? = nil,
         recentPrompts: [String] = [],
         onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
         let trimmed = partialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2, case .available = SystemLanguageModel.default.availability else { return [] }
-        let appLanguage = activeAppLanguageDescriptor()
-        let nativeDirective = nativeOutputLanguageDirective()
         let effectiveInput = (layoutCorrectedQuery?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? trimmed
+        let targetLangCode = resolvedOutputLanguageCode(forUserText: effectiveInput)
+        let appLanguage = activeAppLanguageDescriptor(forCode: targetLangCode)
+        let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
         let avoidBlock = recentPrompts.isEmpty
             ? ""
             : "\nRecent prompts (avoid exact repeats): " + recentPrompts.prefix(3).joined(separator: " | ")
         let resultBlock = (latestResultContext?.isEmpty == false)
             ? "\nLatest completed output (user may be chaining a follow-up): \(latestResultContext!)"
+            : ""
+        let flowBlock = (typingFlowHint?.isEmpty == false)
+            ? "\nDetected typing flow & destination intent: \(typingFlowHint!)"
             : ""
         let instructions = """
         You generate 3 complementary, immediately executable natural-language Studio commands from the user's partial input:
@@ -3812,7 +3872,7 @@ extension StudioAgentRunner {
         2) chainedWorkflowExpansion: elevates the user's intent into a high-value 2-step chained workflow.
         3) creativeAlternative: offers a distinct, practical optimization, visual polish, or privacy-safe angle.
         Rules:
-        - ALWAYS write ALL 3 suggestions strictly in \(appLanguage), EVEN IF the user typed their partial input in English, Korean, or another language.
+        - ALWAYS write ALL 3 suggestions strictly in \(appLanguage), matching the user's natural typing language.
         - Keep each to one natural sentence (under 50 chars for CJK/Korean, under 11 words for European languages), with NO icons, bullets, numbering, or quotes.
         - NEVER include raw filenames. Use only real MyConverter Studio capabilities matching the attached file types, latest output, and metadata signals.\(avoidBlock)
         """
@@ -3820,7 +3880,7 @@ extension StudioAgentRunner {
         let query = """
         \(nativeDirective)
         Partial input: "\(effectiveInput)"
-        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(resultBlock)\(metadataBlock)
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(resultBlock)\(flowBlock)\(metadataBlock)
         """
         let lowerInput = trimmed.lowercased()
         let session = LanguageModelSession(instructions: instructions)
@@ -3942,6 +4002,7 @@ extension StudioAgentRunner {
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
+        typingFlowHint: String? = nil,
         recentPrompts: [String] = [],
         onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {

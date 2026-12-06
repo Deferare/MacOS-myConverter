@@ -7,6 +7,9 @@ import Foundation
 import ImageIO
 import NaturalLanguage
 import PDFKit
+#if canImport(SoundAnalysis)
+import SoundAnalysis
+#endif
 import UniformTypeIdentifiers
 import Vision
 #if canImport(FoundationModels)
@@ -312,6 +315,33 @@ fileprivate struct GenerablePodcastShowNotes {
 
     @Guide(description: "3 to 5 crisp actionable key takeaways.")
     var takeaways: [String]
+}
+
+@Generable(description: "Cinematic video scene storyboard title, director overview, and per-shot captions.")
+fileprivate struct GenerableVideoStoryboard {
+    @Guide(description: "Concise, engaging storyboard title (3 to 8 words).")
+    var title: String
+
+    @Guide(description: "1 to 2 sentence visual narrative overview summarizing the video's pacing and arc.")
+    var overview: String
+
+    @Guide(description: "Short 1-sentence shot caption for each detected scene in chronological order.")
+    var shotCaptions: [String]
+}
+
+@Generable(description: "UI/UX screenshot design and WCAG accessibility audit summary with strengths and polish tips.")
+fileprivate struct GenerableUIDesignAudit {
+    @Guide(description: "Concise screen or interface title (3 to 7 words).")
+    var screenTitle: String
+
+    @Guide(description: "1 to 2 sentence visual hierarchy and readability assessment.")
+    var summary: String
+
+    @Guide(description: "2 to 4 concrete visual or UX strengths observed in the layout.")
+    var strengths: [String]
+
+    @Guide(description: "3 to 5 specific, actionable design or accessibility polish recommendations.")
+    var recommendations: [String]
 }
 #endif
 
@@ -4885,6 +4915,522 @@ nonisolated enum StudioModernAppleEngines {
             if picked.count >= limit { break }
         }
         return picked
+    }
+
+    // MARK: - 171. AVFoundation + Vision FeaturePrint + FoundationModels Interactive Video Scene Storyboard (.html)
+
+    /// Detects distinct visual scenes in a video using Vision `VNGenerateImageFeaturePrintRequest`,
+    /// extracts each scene's keyframe, dominant color palette, and Vision scene label, then builds
+    /// a self-contained Liquid Glass Interactive Video Scene Storyboard webpage (.html).
+    static func generateInteractiveVideoStoryboardHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, sceneCount: Int) {
+        guard let first = files.first else { throw StudioModernAppleEngineError.emptyDocument }
+        let mat = try materialize(first, fallbackExtension: "mp4")
+        defer { if mat.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: mat.url) } }
+        let stem = safeStem(from: first.filename, fallback: "Storyboard")
+        onSubProgress?(0.08)
+
+        struct SceneShot {
+            let timestampSec: Double
+            let timecode: String
+            let dataURI: String
+            let sceneTag: String
+            let accentHex: String
+        }
+
+        let (totalDuration, shots): (Double, [SceneShot]) = try await SecurityScopedResourceAccess.withAccess(to: mat.url) {
+            let asset = AVURLAsset(url: mat.url)
+            let dur = max((try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0, 0.5)
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 960, height: 540)
+            generator.requestedTimeToleranceBefore = CMTime(seconds: 0.2, preferredTimescale: 600)
+            generator.requestedTimeToleranceAfter = CMTime(seconds: 0.2, preferredTimescale: 600)
+
+            let probeCount = min(18, max(6, Int((dur / 3.0).rounded())))
+            var lastFeaturePrint: VNFeaturePrintObservation?
+            var picked: [SceneShot] = []
+
+            for idx in 0..<probeCount {
+                try Task.checkCancellation()
+                let frac = 0.04 + 0.92 * (Double(idx) / Double(max(probeCount - 1, 1)))
+                let tSec = dur * frac
+                let cmTime = CMTime(seconds: tSec, preferredTimescale: 600)
+                guard let cg = try? await generator.image(at: cmTime).image else { continue }
+
+                let fpReq = VNGenerateImageFeaturePrintRequest()
+                let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+                try? handler.perform([fpReq])
+                let currentFP = fpReq.results?.first
+
+                var isDistinct = picked.isEmpty
+                if !isDistinct, let prev = lastFeaturePrint, let cur = currentFP {
+                    var dist: Float = 0
+                    if (try? prev.computeDistance(&dist, to: cur)) != nil {
+                        isDistinct = dist >= 0.48
+                    }
+                }
+                if !isDistinct && idx == probeCount - 1 && picked.count < 3 {
+                    isDistinct = true
+                }
+                guard isDistinct else { continue }
+                lastFeaturePrint = currentFP
+
+                var tag = "Scene \(picked.count + 1)"
+                let clsReq = VNClassifyImageRequest()
+                if (try? handler.perform([clsReq])) != nil,
+                   let top = clsReq.results?.first(where: { $0.confidence >= 0.32 }) {
+                    tag = top.identifier.replacingOccurrences(of: "_", with: " ").capitalized
+                }
+
+                let hex = extractDominantHexPalette(from: cg, limit: 1).first?.hex ?? "#F26B3D"
+                let jpegData = NSMutableData()
+                if let dest = CGImageDestinationCreateWithData(jpegData as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, cg, [kCGImageDestinationLossyCompressionQuality: 0.78] as CFDictionary)
+                    CGImageDestinationFinalize(dest)
+                }
+                guard jpegData.length > 0 else { continue }
+                let uri = "data:image/jpeg;base64," + (jpegData as Data).base64EncodedString()
+                let mins = Int(tSec) / 60
+                let secs = Int(tSec) % 60
+                let tc = String(format: "%02d:%02d", mins, secs)
+                picked.append(SceneShot(timestampSec: tSec, timecode: tc, dataURI: uri, sceneTag: tag, accentHex: hex))
+                onSubProgress?(0.12 + 0.52 * Double(idx + 1) / Double(probeCount))
+                if picked.count >= 8 { break }
+            }
+            return (dur, picked)
+        }
+
+        guard !shots.isEmpty else { throw StudioModernAppleEngineError.emptyDocument }
+
+        var boardTitle = String(localized: "Video Scene Storyboard")
+        var overview = String(localized: "Detected \(shots.count) distinct visual scenes across \(String(format: "%.1fs", totalDuration)) using on-device Vision FeaturePrint.")
+        var captions = shots.map { "\($0.timecode) · \($0.sceneTag)" }
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let shotList = shots.enumerated().map { i, s in
+                "Shot \(i + 1) [\(s.timecode)]: visual=\(s.sceneTag), color=\(s.accentHex)"
+            }.joined(separator: "\n")
+            let prompt = """
+            Write strictly in \(appLang). Create a crisp director's storyboard title, visual pacing overview, and 1-sentence caption for each of these \(shots.count) video shots:
+            File: \(first.filename) (duration \(String(format: "%.1fs", totalDuration)))
+            \(shotList)
+            """
+            if let resp = try? await LanguageModelSession(
+                instructions: "You are a film editor crafting concise video storyboard descriptions in \(appLang)."
+            ).respond(to: prompt, generating: GenerableVideoStoryboard.self) {
+                let c = resp.content
+                if !c.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { boardTitle = c.title }
+                if !c.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { overview = c.overview }
+                for i in 0..<min(c.shotCaptions.count, captions.count) {
+                    let cap = c.shotCaptions[i].trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !cap.isEmpty { captions[i] = cap }
+                }
+            }
+        }
+        #endif
+        onSubProgress?(0.88)
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+
+        let primaryHex = shots.first?.accentHex ?? "#F26B3D"
+        let secondaryHex = shots.count > 1 ? shots[1].accentHex : "#EC4899"
+        let shotListPlain = shots.enumerated().map { i, s in "\(s.timecode) — \(captions[i])" }.joined(separator: "\n")
+        let cardsHTML = shots.enumerated().map { idx, s in
+            """
+            <article class="glass shot">
+              <div class="thumb-wrap">
+                <img src="\(s.dataURI)" alt="Shot \(idx + 1)" loading="lazy"/>
+                <span class="tc-badge">\(s.timecode)</span>
+                <span class="dot" style="background:\(s.accentHex)" title="\(s.accentHex)"></span>
+              </div>
+              <div class="shot-body">
+                <div class="shot-meta"><span>Shot \(idx + 1)</span><span>\(esc(s.sceneTag))</span></div>
+                <p class="cap">\(esc(captions[idx]))</p>
+              </div>
+            </article>
+            """
+        }.joined(separator: "\n")
+
+        let html = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width,initial-scale=1"/>
+        <meta name="theme-color" content="\(primaryHex)"/>
+        <title>\(esc(boardTitle))</title>
+        <style>
+          :root { --accent: \(primaryHex); --secondary: \(secondaryHex); --bg: #0b0d13; --fg: #f5f6fb; --muted: #9da4b8; --glass: rgba(255,255,255,.07); --border: rgba(255,255,255,.14); }
+          @media (prefers-color-scheme: light) { :root { --bg: #f5f6fa; --fg: #111827; --muted: #525c70; --glass: rgba(255,255,255,.80); --border: rgba(17,24,39,.10); } }
+          * { box-sizing: border-box; }
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; background: radial-gradient(circle at 12% 10%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 46%), radial-gradient(circle at 88% 85%, color-mix(in srgb, var(--secondary) 18%, transparent), transparent 46%), var(--bg); color: var(--fg); padding: 22px 16px 48px; }
+          .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+          .glass { background: var(--glass); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--border); border-radius: 20px; }
+          .hero { padding: 22px; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+          .kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+          h1 { margin: 0 0 6px; font-size: clamp(21px, 3.6vw, 30px); letter-spacing: -.02em; }
+          .overview { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 640px; }
+          .copy-btn { border: 1px solid var(--border); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--fg); border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
+          .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+          .shot { overflow: hidden; transition: transform .22s ease; }
+          .shot:hover { transform: translateY(-2px); }
+          .thumb-wrap { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: rgba(0,0,0,.22); }
+          .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+          .tc-badge { position: absolute; bottom: 8px; left: 8px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.62); color: #fff; backdrop-filter: blur(8px); }
+          .dot { position: absolute; bottom: 8px; right: 8px; width: 14px; height: 14px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.8); }
+          .shot-body { padding: 12px 14px 14px; }
+          .shot-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+          .cap { margin: 0; font-size: 13.5px; line-height: 1.45; }
+        </style>
+        </head>
+        <body>
+          <main class="wrap">
+            <header class="glass hero">
+              <div>
+                <div class="kicker">Vision Storyboard · \(shots.count) Scenes · \(String(format: "%.1fs", totalDuration))</div>
+                <h1>\(esc(boardTitle))</h1>
+                <p class="overview">\(esc(overview))</p>
+              </div>
+              <button class="copy-btn" onclick="copyShots(this)">Copy Shot List</button>
+            </header>
+            <section class="grid">\(cardsHTML)</section>
+          </main>
+          <textarea id="rawShots" style="display:none">\(esc(shotListPlain))</textarea>
+          <script>function copyShots(btn){const t=document.getElementById('rawShots').value;navigator.clipboard&&navigator.clipboard.writeText(t);btn.textContent='Copied';setTimeout(()=>btn.textContent='Copy Shot List',1200);}</script>
+        </body>
+        </html>
+        """
+
+        let dir = try studioOutputDirectory()
+        let destURL = dir.appending(path: "\(stem)_storyboard_\(UUID().uuidString.prefix(5)).html", directoryHint: .notDirectory)
+        try Data(html.utf8).write(to: destURL, options: .atomic)
+        onSubProgress?(1.0)
+        return (makeOutputFile(url: destURL, filename: "\(stem)_storyboard.html"), boardTitle, shots.count)
+    }
+
+    // MARK: - 172. Vision + WCAG 2.1 + FoundationModels UI / Screenshot Design Audit Spec Sheet (.html)
+
+    /// Analyzes any app or web UI screenshot on-device: extracts real UI copy & visual density via Vision,
+    /// samples exact color tokens with WCAG 2.1 contrast ratios, and synthesizes an interactive Liquid Glass
+    /// Design & Accessibility Audit Spec Sheet (.html) with one-click copyable SwiftUI & CSS tokens.
+    static func generateUIDesignAuditHTML(
+        _ files: [IntentFile],
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, title: String, aaPassCount: Int, tokenCount: Int) {
+        guard let first = files.first else { throw StudioModernAppleEngineError.emptyDocument }
+        let mat = try materialize(first, fallbackExtension: "png")
+        defer { if mat.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: mat.url) } }
+        let stem = safeStem(from: first.filename, fallback: "UIDesignAudit")
+        onSubProgress?(0.12)
+
+        let extracted: (palette: [(hex: String, r: Int, g: Int, b: Int)], dims: String, thumbURI: String?, ocrLines: [String]) = await SecurityScopedResourceAccess.withAccess(to: mat.url) {
+            let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+            guard let cg = loadOrientedCGImage(from: mat.url, context: ciContext) else {
+                return ([], "", nil, [])
+            }
+            let dims = "\(cg.width) × \(cg.height) px"
+            let palette = extractDominantHexPalette(from: cg, limit: 6)
+            var textReq = RecognizeTextRequest()
+            textReq.recognitionLevel = .accurate
+            textReq.automaticallyDetectsLanguage = true
+            let ocrLines = ((try? await textReq.perform(on: cg)) ?? [])
+                .compactMap { $0.topCandidates(1).first?.string.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+
+            var uri: String?
+            if let src = CGImageSourceCreateWithURL(mat.url as CFURL, nil),
+               let thumb = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 640,
+                kCGImageSourceCreateThumbnailWithTransform: true
+               ] as CFDictionary) {
+                let jpeg = NSMutableData()
+                if let dest = CGImageDestinationCreateWithData(jpeg as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, thumb, [kCGImageDestinationLossyCompressionQuality: 0.80] as CFDictionary)
+                    CGImageDestinationFinalize(dest)
+                }
+                if jpeg.length > 0 {
+                    uri = "data:image/jpeg;base64," + (jpeg as Data).base64EncodedString()
+                }
+            }
+            return (palette, dims, uri, ocrLines)
+        }
+
+        guard !extracted.palette.isEmpty else { throw StudioModernAppleEngineError.emptyDocument }
+        onSubProgress?(0.48)
+
+        func relLum(r: Int, g: Int, b: Int) -> Double {
+            func c(_ v: Int) -> Double {
+                let n = Double(v) / 255.0
+                return n <= 0.03928 ? n / 12.92 : pow((n + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b)
+        }
+        func contrast(_ l1: Double, _ l2: Double) -> Double {
+            (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+        }
+
+        let swatches = extracted.palette
+        let surface = swatches[0]
+        let surfaceLum = relLum(r: surface.r, g: surface.g, b: surface.b)
+        var aaPassCount = 0
+        for sw in swatches {
+            let l = relLum(r: sw.r, g: sw.g, b: sw.b)
+            if max(contrast(l, 1.0), contrast(l, 0.015)) >= 4.5 { aaPassCount += 1 }
+        }
+
+        var screenTitle = String(localized: "UI Design & Accessibility Audit")
+        var summary = String(localized: "Analyzed \(extracted.dims) layout with \(extracted.ocrLines.count) detected text elements and \(swatches.count) surface/accent color tokens.")
+        var strengths = [String(localized: "Clear primary surface polarity (\(surface.hex)) with \(aaPassCount)/\(swatches.count) WCAG AA-ready swatches.")]
+        var recs = [
+            String(localized: "Verify body copy maintains at least 4.5:1 contrast against the primary surface."),
+            String(localized: "Group secondary controls with consistent spacing and clear touch targets (>= 44pt).")
+        ]
+
+        #if canImport(FoundationModels)
+        if case .available = SystemLanguageModel.default.availability {
+            let appLang = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            let sampleCopy = extracted.ocrLines.prefix(24).joined(separator: " | ")
+            let hexSummary = swatches.map(\.hex).joined(separator: ", ")
+            let prompt = """
+            Write strictly in \(appLang). Audit this UI screenshot for visual hierarchy, clarity, and accessibility.
+            Resolution: \(extracted.dims)
+            Dominant colors: \(hexSummary) (primary surface luminance \(String(format: "%.2f", surfaceLum)), WCAG AA-ready swatches: \(aaPassCount)/\(swatches.count))
+            Visible UI text (\(extracted.ocrLines.count) elements): \(String(sampleCopy.prefix(1400)))
+            """
+            if let resp = try? await LanguageModelSession(
+                instructions: "You are a Staff Apple UI/UX Designer performing a concise, actionable screenshot audit in \(appLang)."
+            ).respond(to: prompt, generating: GenerableUIDesignAudit.self) {
+                let c = resp.content
+                if !c.screenTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { screenTitle = c.screenTitle }
+                if !c.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { summary = c.summary }
+                let cleanS = c.strengths.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                if !cleanS.isEmpty { strengths = cleanS }
+                let cleanR = c.recommendations.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                if !cleanR.isEmpty { recs = cleanR }
+            }
+        }
+        #endif
+        onSubProgress?(0.86)
+
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+
+        let accentHex = swatches.dropFirst().first?.hex ?? swatches[0].hex
+        let tokenRowsHTML = swatches.enumerated().map { idx, sw in
+            let l = relLum(r: sw.r, g: sw.g, b: sw.b)
+            let vsSurface = contrast(l, surfaceLum)
+            let bestStd = max(contrast(l, 1.0), contrast(l, 0.015))
+            let badge = bestStd >= 7.0 ? "AAA" : (bestStd >= 4.5 ? "AA" : "Large")
+            let swiftCode = String(format: "Color(red: %.3f, green: %.3f, blue: %.3f)", Double(sw.r)/255.0, Double(sw.g)/255.0, Double(sw.b)/255.0)
+            return """
+            <div class="tok">
+              <span class="sw" style="background:\(sw.hex)"></span>
+              <div class="tok-info">
+                <strong>\(sw.hex)</strong>
+                <span>\(idx == 0 ? "Surface" : "Token \(idx)") · \(String(format: "%.1f:1", vsSurface)) vs surface</span>
+              </div>
+              <span class="badge \(badge == "Large" ? "warn" : "ok")">WCAG \(badge)</span>
+              <button class="cp" onclick="cp('\(swiftCode)',this)">SwiftUI</button>
+            </div>
+            """
+        }.joined(separator: "\n")
+
+        let thumbHTML = extracted.thumbURI.map { "<img class=\"shot\" src=\"\($0)\" alt=\"UI Screenshot\"/>" } ?? ""
+        let html = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width,initial-scale=1"/>
+        <meta name="theme-color" content="\(accentHex)"/>
+        <title>\(esc(screenTitle))</title>
+        <style>
+          :root { --accent: \(accentHex); --bg: #0c0f16; --fg: #f4f6fb; --muted: #9aa3b6; --glass: rgba(255,255,255,.07); --border: rgba(255,255,255,.14); }
+          @media (prefers-color-scheme: light) { :root { --bg: #f5f7fb; --fg: #111827; --muted: #525c70; --glass: rgba(255,255,255,.82); --border: rgba(17,24,39,.10); } }
+          * { box-sizing: border-box; }
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; background: radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 46%), var(--bg); color: var(--fg); padding: 22px 16px 48px; }
+          .wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+          .glass { background: var(--glass); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--border); border-radius: 20px; padding: 20px; }
+          .hero { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+          .shot { width: 120px; max-height: 160px; object-fit: cover; border-radius: 14px; border: 1px solid var(--border); }
+          .kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+          h1 { margin: 0 0 6px; font-size: clamp(20px, 3.5vw, 28px); letter-spacing: -.02em; }
+          .sub { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+          .tok { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+          .tok:last-child { border-bottom: 0; }
+          .sw { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border); flex-shrink: 0; }
+          .tok-info { flex: 1; display: flex; flex-direction: column; font-size: 12px; }
+          .tok-info span { color: var(--muted); }
+          .badge { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+          .badge.ok { background: rgba(52,199,89,.18); color: #34c759; }
+          .badge.warn { background: rgba(255,159,10,.18); color: #ff9f0a; }
+          .cp { border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
+          ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; line-height: 1.5; }
+          .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+        </style>
+        </head>
+        <body>
+          <main class="wrap">
+            <header class="glass hero">
+              \(thumbHTML)
+              <div style="flex:1;min-width:220px">
+                <div class="kicker">UI Design Audit · \(esc(extracted.dims)) · \(extracted.ocrLines.count) Text Nodes</div>
+                <h1>\(esc(screenTitle))</h1>
+                <p class="sub">\(esc(summary))</p>
+              </div>
+            </header>
+            <section class="glass">
+              <div class="kicker">Color & WCAG 2.1 Contrast Tokens (\(aaPassCount)/\(swatches.count) AA+)</div>
+              \(tokenRowsHTML)
+            </section>
+            <div class="cols">
+              <section class="glass"><div class="kicker">Strengths</div><ul>\(strengths.map { "<li>\(esc($0))</li>" }.joined())</ul></section>
+              <section class="glass"><div class="kicker">Polish Recommendations</div><ul>\(recs.map { "<li>\(esc($0))</li>" }.joined())</ul></section>
+            </div>
+          </main>
+          <script>function cp(t,b){navigator.clipboard&&navigator.clipboard.writeText(t);const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,950);}</script>
+        </body>
+        </html>
+        """
+
+        let dir = try studioOutputDirectory()
+        let destURL = dir.appending(path: "\(stem)_ui_audit_\(UUID().uuidString.prefix(5)).html", directoryHint: .notDirectory)
+        try Data(html.utf8).write(to: destURL, options: .atomic)
+        onSubProgress?(1.0)
+        return (makeOutputFile(url: destURL, filename: "\(stem)_ui_audit.html"), screenTitle, aaPassCount, swatches.count)
+    }
+
+    // MARK: - 173. SoundAnalysis + AVFoundation Smart Acoustic Event Highlight Clipper
+
+    /// Analyzes audio or video on-device with Apple `SoundAnalysis` (`SNClassifySoundRequest`),
+    /// pinpoints the peak acoustic highlight moment (or a requested sound like applause/music/laughter/speech),
+    /// exports that highlight clip via `AVAssetExportSession`, and returns a timestamped Sound Event Map.
+    static func extractSoundEventHighlightClip(
+        _ files: [IntentFile],
+        targetSoundHint: String? = nil,
+        clipDurationSeconds: Double = 12.0,
+        onSubProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> (output: StudioOutputFile, report: String, topEvent: String, startSeconds: Double) {
+        guard let first = files.first else { throw StudioModernAppleEngineError.emptyDocument }
+        let mat = try materialize(first, fallbackExtension: "m4a")
+        defer { if mat.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: mat.url) } }
+        let stem = safeStem(from: first.filename, fallback: "SoundHighlight")
+        let isVideo = StudioWorkspaceModel.isVideoFile(first)
+        onSubProgress?(0.12)
+
+        #if canImport(SoundAnalysis)
+        final class SoundEventCollector: NSObject, SNResultsObserving, @unchecked Sendable {
+            var events: [(label: String, timeSec: Double, confidence: Double)] = []
+            func request(_ request: SNRequest, didProduce result: SNResult) {
+                guard let cls = result as? SNClassificationResult,
+                      let top = cls.classifications.first,
+                      top.confidence >= 0.42 else { return }
+                let label = top.identifier.replacingOccurrences(of: "_", with: " ")
+                if label.lowercased() == "silence" { return }
+                let tSec = max(0, CMTimeGetSeconds(cls.timeRange.start))
+                events.append((label, tSec, top.confidence))
+            }
+        }
+        #endif
+
+        let (totalDuration, detectedEvents): (Double, [(label: String, timeSec: Double, confidence: Double)]) = await SecurityScopedResourceAccess.withAccess(to: mat.url) {
+            let asset = AVURLAsset(url: mat.url)
+            let dur = max((try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0, 1.0)
+            #if canImport(SoundAnalysis)
+            if let analyzer = try? SNAudioFileAnalyzer(url: mat.url),
+               let req = try? SNClassifySoundRequest(classifierIdentifier: .version1) {
+                req.windowDuration = CMTime(seconds: 1.5, preferredTimescale: 600)
+                req.overlapFactor = 0.5
+                let collector = SoundEventCollector()
+                if (try? analyzer.add(req, withObserver: collector)) != nil {
+                    await analyzer.analyze()
+                    return (dur, collector.events)
+                }
+            }
+            #endif
+            return (dur, [])
+        }
+        onSubProgress?(0.55)
+
+        let hintLower = targetSoundHint?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        let matchingEvents: [(label: String, timeSec: Double, confidence: Double)] = {
+            if !hintLower.isEmpty {
+                let filtered = detectedEvents.filter { $0.label.lowercased().contains(hintLower) }
+                if !filtered.isEmpty { return filtered }
+            }
+            return detectedEvents
+        }()
+
+        let bestEvent = matchingEvents.max(by: { $0.confidence < $1.confidence })
+        let safeClipDur = max(3.0, min(clipDurationSeconds, totalDuration))
+        let centerTime = bestEvent?.timeSec ?? (totalDuration * 0.35)
+        let startSec = max(0, min(centerTime - safeClipDur * 0.35, max(0, totalDuration - safeClipDur)))
+        let topLabel = bestEvent?.label.capitalized ?? String(localized: "Peak Moment")
+
+        let dir = try studioOutputDirectory()
+        let outExt = isVideo ? "mp4" : "m4a"
+        let destURL = dir.appending(path: "\(stem)_highlight_\(UUID().uuidString.prefix(5)).\(outExt)", directoryHint: .notDirectory)
+
+        let exportedOK: Bool = await SecurityScopedResourceAccess.withAccess(to: mat.url) {
+            let asset = AVURLAsset(url: mat.url)
+            let preset = isVideo ? AVAssetExportPresetHighestQuality : AVAssetExportPresetAppleM4A
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: preset) else { return false }
+            exporter.timeRange = CMTimeRange(
+                start: CMTime(seconds: startSec, preferredTimescale: 600),
+                duration: CMTime(seconds: safeClipDur, preferredTimescale: 600)
+            )
+            do {
+                try await exporter.export(to: destURL, as: isVideo ? .mp4 : .m4a)
+                return FileManager.default.fileExists(atPath: destURL.path(percentEncoded: false))
+            } catch {
+                return false
+            }
+        }
+        guard exportedOK else { throw StudioAdvancedEngineError.exportFailed }
+        onSubProgress?(1.0)
+
+        var summaryLines: [String] = [
+            "# \(String(localized: "Sound Event Highlight")) — \(topLabel)",
+            "**\(String(localized: "Clip Window"))**: \(String(format: "%.1fs – %.1fs", startSec, startSec + safeClipDur))"
+        ]
+        if !detectedEvents.isEmpty {
+            var grouped: [String: (count: Int, peakConf: Double, firstSec: Double)] = [:]
+            for ev in detectedEvents {
+                var g = grouped[ev.label] ?? (0, 0, ev.timeSec)
+                g.count += 1
+                g.peakConf = max(g.peakConf, ev.confidence)
+                g.firstSec = min(g.firstSec, ev.timeSec)
+                grouped[ev.label] = g
+            }
+            let topList = grouped.sorted { $0.value.count > $1.value.count }.prefix(6)
+            summaryLines.append("## \(String(localized: "Detected Sound Events"))")
+            for (label, info) in topList {
+                let tc = String(format: "%02d:%02d", Int(info.firstSec) / 60, Int(info.firstSec) % 60)
+                summaryLines.append("- **\(label.capitalized)** (\(tc) · \(Int((info.peakConf * 100).rounded()))%)")
+            }
+        }
+
+        return (
+            makeOutputFile(url: destURL, filename: "\(stem)_highlight.\(outExt)"),
+            summaryLines.joined(separator: "\n"),
+            topLabel,
+            startSec
+        )
     }
 
     // MARK: - Lightweight Local File Helpers

@@ -557,6 +557,8 @@ final class StudioWorkspaceModel {
         let endsAtWordBoundary = promptText.last?.isWhitespace == true || query.count >= 6
         let debounceMs = endsAtWordBoundary ? 210 : 330
 
+        let flowHint = Self.inferTypingFlowHint(for: query)
+
         liveSuggestionTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(debounceMs))
             guard !Task.isCancelled, let self else { return }
@@ -573,6 +575,7 @@ final class StudioWorkspaceModel {
                 hasTextDocuments: hasTxt,
                 richFileContext: richMeta.isEmpty ? nil : richMeta,
                 latestResultContext: latestContext,
+                typingFlowHint: flowHint,
                 recentPrompts: recentSnapshot,
                 onPartial: { [weak self] partialRaw in
                     Task { @MainActor [weak self] in
@@ -608,6 +611,32 @@ final class StudioWorkspaceModel {
             self.liveTypingQueryKey = normalizedKey
             self.aiLiveTypingSuggestions = items
         }
+    }
+
+    /// Analyzes the user's live typing stream across 10 languages to detect multi-step chain
+    /// momentum (e.g. '하고', '그리고', 'then', '->', 'それから', '然后') and target platform
+    /// destinations (Instagram/Reels, YouTube/Shorts, Discord, Slack, Notion, Email) so
+    /// FoundationModels tailors live completions organically.
+    private static func inferTypingFlowHint(for query: String) -> String? {
+        let lower = query.lowercased()
+        var hints: [String] = []
+        let chainConnectors = [
+            "하고", "그리고", "다음에", "후에", "해서", "한 뒤", "then", "and then", "->", "→",
+            "それから", "そして", "然后", "接著", "dann", "puis", "luego", "e poi", "e depois"
+        ]
+        if chainConnectors.contains(where: { lower.contains($0) }) {
+            hints.append("multi-step chained workflow requested")
+        }
+        if lower.contains("insta") || lower.contains("reels") || lower.contains("인스타") || lower.contains("릴스") {
+            hints.append("target platform: Instagram / Reels (9:16 or 4:5)")
+        } else if lower.contains("youtube") || lower.contains("shorts") || lower.contains("유튜브") || lower.contains("쇼츠") {
+            hints.append("target platform: YouTube / Shorts")
+        } else if lower.contains("discord") || lower.contains("디스코드") || lower.contains("카톡") || lower.contains("kakao") {
+            hints.append("target platform: Messenger / Discord (under 10 MB compact share)")
+        } else if lower.contains("slack") || lower.contains("notion") || lower.contains("슬랙") || lower.contains("노션") || lower.contains("email") || lower.contains("메일") {
+            hints.append("target platform: Work share (Markdown / PDF / compact WebP / briefing)")
+        }
+        return hints.isEmpty ? nil : hints.joined(separator: "; ")
     }
 
     func isPromptPinned(_ prompt: String) -> Bool {
@@ -1727,7 +1756,9 @@ final class StudioWorkspaceModel {
                 }
                 if hasAudTrack {
                     add("v1-thumb-pack", String(localized: "Pick top 3 sharpest hero thumbnails with Vision AI"), String(localized: "\"Generate smart video thumbnail pack in Studio\""), .creative, priority: 89)
+                    add("v1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxVideoDurationSeconds >= 20 ? 91 : 80)
                 }
+                add("v1-vision-storyboard", String(localized: "Build an interactive Vision scene storyboard webpage (.html)"), String(localized: "\"Create interactive video storyboard in Studio\""), .creative, priority: signals.maxVideoDurationSeconds >= 12 ? 93 : 84)
                 add("v1-storyboard", String(localized: "Build a 6-frame storyboard contact sheet"), String(localized: "\"Create video storyboard in Studio\""), .creative, priority: hasAudTrack ? 70 : 86)
                 return selectDiverseSuggestions(from: pool)
             } else if vCount == 2 {
@@ -1778,6 +1809,7 @@ final class StudioWorkspaceModel {
                 }
                 if signals.hasTextInImage && !signals.hasDocumentInImage {
                     add("i1-ocr-text", String(localized: "Extract all visible text and summarize it"), String(localized: "\"Extract text from this image with MyConverter\""), .intelligence, priority: 97)
+                    add("i1-ui-audit", String(localized: "Audit UI design & WCAG color contrast into an interactive spec sheet (.html)"), String(localized: "\"Audit UI design screenshot in Studio\""), .intelligence, priority: 96)
                 }
                 if signals.hasFacesInImage {
                     add("i1-bokeh", String(localized: "Blur only the background for portrait depth"), String(localized: "\"Blur photo background in Studio\""), .creative, priority: 98)
@@ -1908,6 +1940,7 @@ final class StudioWorkspaceModel {
                     add("a1-lossless-opt", String(localized: "Convert audio to MP3 or lossless FLAC"), String(localized: "\"Convert audio with MyConverter\""), .conversion, priority: 96)
                 }
                 add("a1-podcast-shownotes", String(localized: "Build an interactive podcast show notes & transcript webpage (.html)"), String(localized: "\"Create podcast show notes in Studio\""), .intelligence, priority: (signals.hasMultiSpeakerOrInterviewAudio || signals.isLongPodcastOrLectureAudio) ? 99 : 90)
+                add("a1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxAudioDurationSeconds >= 20 ? 93 : 82)
                 add("a1-audiogram", String(localized: "Turn the standout quote into an animated audiogram video"), String(localized: "\"Create audiogram quote video in Studio\""), .creative, priority: signals.isLongPodcastOrLectureAudio ? 98 : 92)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
                 add("a1-srt", String(localized: "Generate timestamped SRT subtitles from this audio"), String(localized: "\"Generate SRT from audio in Studio\""), .intelligence, priority: 84)
@@ -8444,6 +8477,39 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case .generateInteractiveVideoStoryboardHTML:
+            let res = try await StudioModernAppleEngines.generateInteractiveVideoStoryboardHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Built interactive storyboard '\(res.title)' across \(res.sceneCount) scenes."),
+                actionLabel: String(localized: "Vision Video Storyboard"),
+                systemImage: "film.stack.fill",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .generateUIDesignAuditHTML:
+            let res = try await StudioModernAppleEngines.generateUIDesignAuditHTML(files, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Audited '\(res.title)' (\(res.aaPassCount)/\(res.tokenCount) WCAG AA+ color tokens)."),
+                actionLabel: String(localized: "UI Design Audit"),
+                systemImage: "slider.horizontal.2.rectangle.and.arrow.trianglehead.2.clockwise.rotate.90",
+                textOutput: nil,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case .extractSoundEventHighlightClip(let targetSoundHint):
+            let res = try await StudioModernAppleEngines.extractSoundEventHighlightClip(files, targetSoundHint: targetSoundHint, onSubProgress: onSubProgress)
+            return StudioExecutionResult(
+                summary: String(localized: "Extracted peak '\(res.topEvent)' highlight clip starting at \(String(format: "%.1fs", res.startSeconds))."),
+                actionLabel: String(localized: "Sound Event Highlight"),
+                systemImage: "waveform.badge.magnifyingglass",
+                textOutput: res.report,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -10557,6 +10623,9 @@ nonisolated enum StudioResolvedAction: Sendable {
     case generateTravelPhotoJournalHTML
     case generateBrandColorSystemHTML
     case generateInteractivePodcastShowNotesHTML
+    case generateInteractiveVideoStoryboardHTML
+    case generateUIDesignAuditHTML
+    case extractSoundEventHighlightClip(targetSoundHint: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -10803,6 +10872,9 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .generateTravelPhotoJournalHTML: String(localized: "Mapping GPS & EXIF moments into an interactive travel photo journal…")
         case .generateBrandColorSystemHTML: String(localized: "Extracting WCAG brand color system & design tokens…")
         case .generateInteractivePodcastShowNotesHTML: String(localized: "Building interactive podcast show notes & searchable transcript…")
+        case .generateInteractiveVideoStoryboardHTML: String(localized: "Detecting video scenes with Vision & building interactive storyboard…")
+        case .generateUIDesignAuditHTML: String(localized: "Auditing UI hierarchy & WCAG contrast tokens with Vision…")
+        case .extractSoundEventHighlightClip: String(localized: "Analyzing sound events with SoundAnalysis & extracting highlight clip…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -11031,6 +11103,12 @@ nonisolated enum StudioResolvedAction: Sendable {
             "paintpalette.fill"
         case .generateInteractivePodcastShowNotesHTML:
             "mic.badge.waveform.fill"
+        case .generateInteractiveVideoStoryboardHTML:
+            "film.stack.fill"
+        case .generateUIDesignAuditHTML:
+            "paintbrush.pointed.fill"
+        case .extractSoundEventHighlightClip:
+            "waveform.badge.magnifyingglass"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -11488,6 +11566,24 @@ enum StudioNaturalLanguageRouter {
         // Speech + FoundationModels Interactive Podcast Show Notes (.html)
         if (hasAudio || hasVideos) && (lower.contains("show notes") || lower.contains("shownotes") || lower.contains("쇼노트") || lower.contains("방송 노트") || lower.contains("ショーノート") || lower.contains("节目笔记") || lower.contains("節目筆記")) {
             return .generateInteractivePodcastShowNotesHTML
+        }
+
+        // Vision FeaturePrint + FoundationModels Interactive Video Scene Storyboard (.html)
+        if hasVideos && (lower.contains("interactive storyboard") || lower.contains("scene storyboard") || lower.contains("비전 스토리보드") || lower.contains("인터랙티브 스토리보드") || lower.contains("장면 스토리보드") || lower.contains("씬 스토리보드") || lower.contains("ストーリーボード") || lower.contains("分镜")) {
+            return .generateInteractiveVideoStoryboardHTML
+        }
+
+        // Vision + WCAG 2.1 + FoundationModels UI / Screenshot Design Audit (.html)
+        if hasImages && (lower.contains("ui audit") || lower.contains("ux audit") || lower.contains("design audit") || lower.contains("wcag") || lower.contains("ui 디자인 감사") || lower.contains("디자인 감사") || lower.contains("접근성 감사") || lower.contains("스펙 시트") || lower.contains("デザイン監査") || lower.contains("设计审计")) {
+            return .generateUIDesignAuditHTML
+        }
+
+        // SoundAnalysis + AVFoundation Acoustic Event Highlight Clipper
+        if (hasAudio || hasVideos) && (lower.contains("sound event highlight") || lower.contains("soundanalysis") || lower.contains("peak highlight clip") || lower.contains("사운드 이벤트 하이라이트") || lower.contains("음향 하이라이트") || lower.contains("박수 구간") || lower.contains("웃음 구간") || lower.contains("サウンドハイライト")) {
+            let soundHint: String? = lower.contains("applause") || lower.contains("박수") ? "applause"
+                : (lower.contains("laughter") || lower.contains("웃음") ? "laughter"
+                : (lower.contains("music") || lower.contains("음악") ? "music" : nil))
+            return .extractSoundEventHighlightClip(targetSoundHint: soundHint)
         }
 
         // Image Playground Style Remix
