@@ -298,8 +298,9 @@ final class StudioWorkspaceModel {
     }
 
     func cycleSuggestions() {
+        let previousSuggestions = aiInitialSuggestions.map(\.prompt)
         suggestionRotationSeed &+= 1
-        refreshFileSignalsAndSuggestions()
+        refreshFileSignalsAndSuggestions(avoiding: previousSuggestions)
     }
 
     /// Debounced on-device Apple Intelligence (`FoundationModels`) live completion while typing.
@@ -633,7 +634,7 @@ final class StudioWorkspaceModel {
     /// Probes real metadata & Vision signals (orientation, duration, file size, EXIF/GPS, faces,
     /// QR/barcodes, documents, scanned/locked PDF, document language) and feeds them into both
     /// instant categorized suggestions and on-device Apple Intelligence.
-    private func refreshFileSignalsAndSuggestions() {
+    private func refreshFileSignalsAndSuggestions(avoiding extraAvoidPrompts: [String] = []) {
         signalProbeTask?.cancel()
         initialSuggestionTask?.cancel()
         liveSuggestionTask?.cancel()
@@ -641,10 +642,10 @@ final class StudioWorkspaceModel {
         aiLiveTypingSuggestions = []
         aiLiveTypingCache.removeAll()
         liveTypingQueryKey = ""
+        let combinedAvoidPrompts = extraAvoidPrompts + recentExecutedPrompts
         guard !attachedURLs.isEmpty else {
             attachedFileSignals = StudioAttachmentSignals()
             guard SmartPresetAssistant.availability == .available else { return }
-            let recentSnapshot = recentExecutedPrompts
             initialSuggestionTask = Task { [weak self] in
                 let generated = await StudioAgentRunner.suggestInitialPrompts(
                     filenames: [],
@@ -655,7 +656,7 @@ final class StudioWorkspaceModel {
                     hasZIPs: false,
                     hasTextDocuments: false,
                     richFileContext: nil,
-                    recentPrompts: recentSnapshot,
+                    recentPrompts: combinedAvoidPrompts,
                     onPartial: { [weak self] partialRaw in
                         Task { @MainActor [weak self] in
                             guard let self, self.attachedURLs.isEmpty else { return }
@@ -693,7 +694,7 @@ final class StudioWorkspaceModel {
         let hasPDF = hasPDFs
         let hasZIP = hasZIPs
         let hasTxt = hasTextDocuments
-        let recentSnapshot = recentExecutedPrompts
+        let recentSnapshot = combinedAvoidPrompts
 
         signalProbeTask = Task { [weak self] in
             let probed = await StudioAttachmentSignalProber.probe(urls: urlsSnapshot)

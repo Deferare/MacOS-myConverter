@@ -145,15 +145,20 @@ struct StudioInteractivePhaseRibbon: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                .padding(.horizontal, 9)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035), in: Capsule())
+                .glassEffect(.regular.tint(primaryTint.opacity(colorScheme == .dark ? 0.12 : 0.06)), in: Capsule())
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         #if os(iOS)
         .sensoryFeedback(.selection, trigger: inspectedStageIndex)
         #endif
+        .onChange(of: activeIndex) { _, _ in
+            if inspectedStageIndex != nil {
+                inspectedStageIndex = nil
+            }
+        }
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.80), value: activeIndex)
         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80), value: inspectedStageIndex)
     }

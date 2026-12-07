@@ -12770,7 +12770,10 @@ nonisolated extension StudioAdvancedEngines {
             let sourceIsImage = imageSourceExtensions.contains(cleanSourceExt)
 
             if let dur = request.durationSeconds, dur > 0.05 {
-                args += ["-t", String(format: "%.3f", dur)]
+                let effectiveDur = targetExt == "m4r" ? min(dur, 30.0) : dur
+                args += ["-t", String(format: "%.3f", effectiveDur)]
+            } else if targetExt == "m4r", let srcDur = resolvedTargetDuration, srcDur > 30.0 {
+                args += ["-t", "30.000"]
             }
 
             if useFilterComplex && !trimmedFC.isEmpty {
@@ -12931,6 +12934,8 @@ nonisolated extension StudioAdvancedEngines {
                         normalizedVF = combinedVF
                     }
                     args += ["-vf", normalizedVF]
+                } else if !useFilterComplex && sourceIsImage && !itemIsStaticImage && targetExt != "gif" && targetExt != "apng" {
+                    args += ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
                 }
                 if !gifFilterHandledFPS, let fps = request.frameRate, fps >= 1, fps <= 120 {
                     args += ["-r", String(format: "%.3g", fps)]
@@ -13002,7 +13007,11 @@ nonisolated extension StudioAdvancedEngines {
                     args += ["-profile:v", "main10"]
                 }
 
-                if resolvedVC == "hevc_videotoolbox" && ["mp4", "mov", "m4v"].contains(targetExt) {
+                let isHEVCOutput = resolvedVC == "hevc_videotoolbox"
+                    || (resolvedVC == "copy" && (sourceVideoCodec?.lowercased().contains("hevc") == true
+                        || sourceVideoCodec?.lowercased().contains("h265") == true
+                        || sourceVideoCodec?.lowercased().contains("hvc") == true))
+                if isHEVCOutput && ["mp4", "mov", "m4v"].contains(targetExt) {
                     args += ["-tag:v", "hvc1"]
                 }
 
@@ -13423,13 +13432,17 @@ nonisolated extension StudioAdvancedEngines {
                     sourceProperties = nil
                 }
 
-                guard let destination = CGImageDestinationCreateWithURL(
-                    destURL as CFURL,
-                    destTypeID,
-                    1,
-                    nil
-                ) else {
-                    throw ConversionError.ffmpegFailed(-1, "ImageIO \(targetExt.uppercased()) destination is unavailable on this device.")
+                func finalizeImageIO(image: CGImage, options: [CFString: Any]) -> Bool {
+                    guard let destination = CGImageDestinationCreateWithURL(
+                        destURL as CFURL,
+                        destTypeID,
+                        1,
+                        nil
+                    ) else {
+                        return false
+                    }
+                    CGImageDestinationAddImage(destination, image, options as CFDictionary)
+                    return CGImageDestinationFinalize(destination)
                 }
                 var destOptions: [CFString: Any] = [
                     kCGImageDestinationLossyCompressionQuality: compressionQuality
@@ -13448,8 +13461,24 @@ nonisolated extension StudioAdvancedEngines {
                         destOptions[k] = v
                     }
                 }
-                CGImageDestinationAddImage(destination, cgImage, destOptions as CFDictionary)
-                guard CGImageDestinationFinalize(destination) else {
+                var finalized = finalizeImageIO(image: cgImage, options: destOptions)
+                if !finalized && sourceProperties != nil {
+                    // Retry cleanly with orientation baked and minimal options if exotic RAW/TIFF metadata failed.
+                    try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                    let exifOrientation = (sourceProperties?[kCGImagePropertyOrientation] as? NSNumber)?.int32Value ?? 1
+                    let fallbackImage: CGImage
+                    if exifOrientation != 1 {
+                        let orientedCI = CIImage(cgImage: cgImage).oriented(forExifOrientation: exifOrientation)
+                        fallbackImage = CIContext().createCGImage(orientedCI, from: orientedCI.extent) ?? cgImage
+                    } else {
+                        fallbackImage = cgImage
+                    }
+                    finalized = finalizeImageIO(
+                        image: fallbackImage,
+                        options: [kCGImageDestinationLossyCompressionQuality: compressionQuality]
+                    )
+                }
+                guard finalized else {
                     try? OutputPathUtilities.removeFileIfExists(at: destURL)
                     throw ConversionError.ffmpegFailed(-1, "ImageIO failed to finalize \(targetExt.uppercased()) output.")
                 }

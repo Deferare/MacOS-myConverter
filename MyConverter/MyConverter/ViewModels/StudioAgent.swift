@@ -1677,6 +1677,11 @@ private extension SessionPropertyValues {
     @SessionPropertyEntry
     nonisolated var studioToolkitSwapCount: Int = 0
 
+    /// Tracks `manageWorkspaceFiles` subset/reorder switches separately so selecting
+    /// target files never burns a media execution slot or drops `.required` before processing.
+    @SessionPropertyEntry
+    nonisolated var studioWorkspaceSwitchCount: Int = 0
+
     /// Strict 2-slot LRU queue of dynamically mounted `StudioMediaDomain`s updated
     /// natively by `StudioActivateToolkitTool` via `@SessionProperty`.
     @SessionPropertyEntry
@@ -1738,12 +1743,14 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
 
     private let toolCallCount = SessionProperty(\.studioToolCallCount)
     private let toolkitSwapCount = SessionProperty(\.studioToolkitSwapCount)
+    private let workspaceSwitchCount = SessionProperty(\.studioWorkspaceSwitchCount)
     private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
     private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
     private let awaitingMountedToolExecution = SessionProperty(\.studioAwaitingMountedToolExecution)
     private let liveMediaKinds = SessionProperty(\.studioLiveMediaKinds)
     private let liveFileCount = SessionProperty(\.studioLiveFileCount)
     private let maxToolkitSwaps = 6
+    private let maxWorkspaceSwitches = 4
 
     private var liveSupportsTranscode: Bool {
         effectiveFileCount > 0 && (
@@ -1937,7 +1944,8 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     var body: some LanguageModelSession.DynamicProfile {
         if clarificationAsked.wrappedValue
             || toolCallCount.wrappedValue >= maxToolCalls
-            || toolkitSwapCount.wrappedValue >= maxToolkitSwaps {
+            || toolkitSwapCount.wrappedValue >= maxToolkitSwaps
+            || workspaceSwitchCount.wrappedValue >= maxWorkspaceSwitches {
             Profile {
                 Instructions(finalizeInstructionsText)
             }
@@ -1976,6 +1984,11 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 if toolCall.toolName == "activateMediaToolkit" {
                     toolkitSwapCount.wrappedValue += 1
                     awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+                } else if toolCall.toolName == "manageWorkspaceFiles" {
+                    workspaceSwitchCount.wrappedValue += 1
+                    let state = await context.currentWorkspaceState()
+                    liveMediaKinds.wrappedValue = state.kinds
+                    liveFileCount.wrappedValue = state.fileCount
                 } else {
                     toolCallCount.wrappedValue += 1
                     awaitingMountedToolExecution.wrappedValue = false
@@ -2011,6 +2024,11 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 if toolCall.toolName == "activateMediaToolkit" {
                     toolkitSwapCount.wrappedValue += 1
                     awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+                } else if toolCall.toolName == "manageWorkspaceFiles" {
+                    workspaceSwitchCount.wrappedValue += 1
+                    let state = await context.currentWorkspaceState()
+                    liveMediaKinds.wrappedValue = state.kinds
+                    liveFileCount.wrappedValue = state.fileCount
                 } else {
                     toolCallCount.wrappedValue += 1
                     awaitingMountedToolExecution.wrappedValue = false
@@ -3888,12 +3906,12 @@ extension StudioAgentRunner {
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
         let hasText = (result.textOutput?.isEmpty == false)
         let outputExts = Array(Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
-        let outHasVideo = result.outputFiles.contains { ["mp4", "mov", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "gif", "apng"].contains($0.fileExtension.lowercased()) }
-        let outHasAudio = result.outputFiles.contains { ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3", "mid", "midi"].contains($0.fileExtension.lowercased()) }
-        let outHasImage = result.outputFiles.contains { ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2"].contains($0.fileExtension.lowercased()) }
+        let outHasVideo = result.outputFiles.contains { ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "gif", "apng"].contains($0.fileExtension.lowercased()) }
+        let outHasAudio = result.outputFiles.contains { ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3", "mid", "midi"].contains($0.fileExtension.lowercased()) }
+        let outHasImage = result.outputFiles.contains { ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw"].contains($0.fileExtension.lowercased()) }
         let outHasPDF = result.outputFiles.contains { $0.fileExtension.lowercased() == "pdf" }
         let outHasZIP = result.outputFiles.contains { $0.fileExtension.lowercased() == "zip" }
-        let outHasText = hasText || result.outputFiles.contains { ["txt", "md", "srt", "vtt", "ass", "json", "csv", "yaml", "yml", "xml", "html", "docx", "xlsx", "pptx", "epub"].contains($0.fileExtension.lowercased()) }
+        let outHasText = hasText || result.outputFiles.contains { ["txt", "md", "markdown", "srt", "vtt", "ass", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xml", "html", "htm", "docx", "xlsx", "pptx", "epub"].contains($0.fileExtension.lowercased()) }
         let caps = StudioCapabilityRegistry.capabilitiesSummary(
             hasVideos: outHasVideo,
             hasImages: outHasImage,

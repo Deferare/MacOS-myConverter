@@ -2262,13 +2262,13 @@ struct StudioWorkspaceView: View {
                                         .lineLimit(1)
                                 }
 
-                                if let saved = sizeSavingsPercent, saved > 0 {
-                                    Text("↓ \(saved)%")
-                                        .font(.caption2.weight(.semibold).monospacedDigit())
+                                if let saved = sizeSavingsPercent, saved > 0, isCompact {
+                                    Text("−\(saved)%")
+                                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
                                         .foregroundStyle(.green)
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 2.5)
-                                        .background(Color.green.opacity(0.13), in: Capsule())
+                                        .glassEffect(.regular.tint(Color.green.opacity(colorScheme == .dark ? 0.20 : 0.12)), in: Capsule())
                                 }
 
                                 Spacer(minLength: 6)
@@ -6586,7 +6586,7 @@ private struct StudioSingleOutputHeroCard: View {
                     .padding(10)
                 } else {
                     let badgeText: String = {
-                        var parts: [String] = [file.fileExtension]
+                        var parts: [String] = [file.fileExtension.uppercased()]
                         if let dims = metadata?.dimensionsText, !dims.isEmpty {
                             parts.append(dims)
                         }
@@ -7029,7 +7029,7 @@ private struct StudioSingleOutputHeroCard: View {
                 .clipped()
                 .overlay(alignment: .topLeading) {
                     let videoSpecLine: String = {
-                        var parts: [String] = [file.fileExtension]
+                        var parts: [String] = [file.fileExtension.uppercased()]
                         if let dims = metadata?.dimensionsText, !dims.isEmpty {
                             parts.append(dims)
                         }
@@ -7047,10 +7047,13 @@ private struct StudioSingleOutputHeroCard: View {
                         Text(scrubbedFrame.map { StudioInlineAudioPlayerController.formatClock($0.seconds) } ?? videoSpecLine)
                             .font(.system(size: 10, weight: .bold).monospacedDigit())
                             .foregroundStyle(.primary)
+                            .contentTransition(.numericText())
                     }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .glassEffect(.regular.tint(scrubbedFrame != nil ? activeAccentColor.opacity(colorScheme == .dark ? 0.22 : 0.14) : .clear), in: Capsule())
+                    .scaleEffect(scrubbedFrame != nil && !reduceMotion ? 1.04 : 1.0)
+                    .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.78), value: scrubbedFilmstripIndex)
                     .padding(10)
                     .allowsHitTesting(false)
                 }
@@ -7157,12 +7160,12 @@ private struct StudioSingleOutputHeroCard: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(activeAccentColor)
                 }
-                Text(isRingtone ? "Ringtone" : file.fileExtension)
+                Text(isRingtone ? "Ringtone" : file.fileExtension.uppercased())
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(activeAccentColor)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2.5)
-                    .background(activeAccentColor.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
+                    .glassEffect(.regular.tint(activeAccentColor.opacity(colorScheme == .dark ? 0.22 : 0.12)), in: Capsule())
 
                 if let spec = audioController.audioSpecBadge {
                     Text(spec)

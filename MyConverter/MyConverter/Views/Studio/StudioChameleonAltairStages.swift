@@ -74,6 +74,7 @@ struct StudioAltairLiquidProgressRail: View {
     @State private var hoveredMilestoneIndex: Int? = nil
     @State private var isPressed = false
     @State private var shimmerPhase: CGFloat = -0.35
+    @State private var railWidth: CGFloat = 0
 
     private var clampedProgress: CGFloat {
         let p = progress.isFinite ? min(max(progress, 0.03), 1.0) : 0.08
@@ -192,11 +193,14 @@ struct StudioAltairLiquidProgressRail: View {
                         }
                         .overlay {
                             Circle()
-                                .strokeBorder(Color.white.opacity(0.88), lineWidth: 1)
+                                .strokeBorder(Color.white.opacity(isInteracting ? 0.96 : 0.88), lineWidth: isInteracting ? 1.2 : 1)
                         }
                         .frame(width: isPressed ? 16.5 : (isHovered ? 14.5 : 13), height: isPressed ? 16.5 : (isHovered ? 14.5 : 13))
-                        .shadow(color: activeTint.opacity(0.45), radius: isInteracting ? 6.5 : 5, y: 1)
+                        .shadow(color: activeTint.opacity(isInteracting ? 0.62 : 0.45), radius: isInteracting ? 8 : 5, y: 1)
                         .position(x: min(max(fillWidth - 4, 7), width - 7), y: 12)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
+                    if abs(newWidth - railWidth) > 1 { railWidth = newWidth }
                 }
                 .frame(height: 24)
                 .contentShape(Rectangle())
@@ -256,8 +260,10 @@ struct StudioAltairLiquidProgressRail: View {
             }
             .frame(height: 24)
             .overlay(alignment: .topLeading) {
-                // Non-layout-shifting floating Liquid Glass milestone peek tooltip
+                // Non-layout-shifting floating Liquid Glass milestone peek tooltip tracking the active bead
                 if let idx = peekMilestoneIndex, idx < milestones.count {
+                    let pos = CGFloat(idx + 1) / CGFloat(max(milestones.count, 1))
+                    let targetX = railWidth > 0 ? min(max(railWidth * pos - 72, 0), max(0, railWidth - 180)) : 0
                     HStack(spacing: 6) {
                         Image(systemName: "sparkle")
                             .font(.system(size: 9, weight: .bold))
@@ -270,9 +276,10 @@ struct StudioAltairLiquidProgressRail: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 3.5)
                     .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.24 : 0.14)), in: Capsule())
-                    .offset(y: -26)
+                    .offset(x: targetX, y: -26)
                     .allowsHitTesting(false)
-                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottomLeading)))
+                    .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.80), value: idx)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
                 }
             }
             .zIndex(2)

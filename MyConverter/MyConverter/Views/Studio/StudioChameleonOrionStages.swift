@@ -43,6 +43,7 @@ struct StudioInteractiveProgressOrb: View {
     @State private var haloRotation: Double = 0
     @State private var rippleScale: CGFloat = 0.85
     @State private var rippleOpacity: Double = 0.0
+    @State private var isHovered = false
 
     var body: some View {
         let clamped = min(max(isCompleted ? 1.0 : progress, 0.06), 1.0)
@@ -112,6 +113,14 @@ struct StudioInteractiveProgressOrb: View {
                 .symbolEffect(.pulse, options: .repeating, isActive: !isCompleted && !reduceMotion)
         }
         .frame(width: 38, height: 38)
+        .scaleEffect(reduceMotion ? 1.0 : (isCompleted ? 1.06 : (isHovered ? 1.05 : 1.0)))
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
+        .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.65), value: isCompleted)
+        #if os(macOS)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        #endif
         .onAppear {
             guard !reduceMotion && !isCompleted else { return }
             withAnimation(.linear(duration: 3.0).repeatForever(autoreverses: false)) {
