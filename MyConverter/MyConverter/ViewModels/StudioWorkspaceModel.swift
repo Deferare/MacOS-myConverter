@@ -1905,6 +1905,51 @@ final class StudioWorkspaceModel {
                     ),
                     category: .workflow,
                     priority: 87
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-vega-bestshot",
+                        prompt: String(localized: "Rank burst photos & check lens smudge with Vision 26 (.bestshot.json)"),
+                        siriHint: String(localized: "\"Rank best shot burst photos in Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 96
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-vega-soundradar",
+                        prompt: String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"),
+                        siriHint: String(localized: "\"Run sound event radar in Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 94
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-vega-privacyshield",
+                        prompt: String(localized: "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)"),
+                        siriHint: String(localized: "\"Run privacy shield audit in Studio\"")
+                    ),
+                    category: .privacy,
+                    priority: 92
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-vega-pacedirector",
+                        prompt: String(localized: "Audit video 3s hook score, scene cuts & pacing rhythm (.pacedirector.json)"),
+                        siriHint: String(localized: "\"Analyze video hook and pacing in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 90
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-vega-semanticatlas",
+                        prompt: String(localized: "Map documents into an interactive NLEmbedding semantic atlas (.semanticatlas.json)"),
+                        siriHint: String(localized: "\"Build semantic document atlas in Studio\"")
+                    ),
+                    category: .workflow,
+                    priority: 88
                 )
             ]
             return selectDiverseSuggestions(from: fileFreePool, limit: 4)
@@ -2086,6 +2131,9 @@ final class StudioWorkspaceModel {
                     add("v1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxVideoDurationSeconds >= 20 ? 91 : 80)
                 }
                 add("v1-vision-storyboard", String(localized: "Build an interactive Vision scene storyboard webpage (.html)"), String(localized: "\"Create interactive video storyboard in Studio\""), .creative, priority: (signals.videoHasOnScreenText || signals.isStaticScreenOrSlideVideo || signals.maxVideoDurationSeconds >= 12) ? 98 : 84)
+                add("v1-vega-pacedirector", String(localized: "Audit video 3s hook score, scene cuts & pacing rhythm (.pacedirector.json)"), String(localized: "\"Analyze video hook and pacing in Studio\""), .intelligence, priority: 98)
+                add("v1-vega-soundradar", String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"), String(localized: "\"Run sound event radar in Studio\""), .creative, priority: 93)
+                add("v1-vega-privacyshield", String(localized: "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)"), String(localized: "\"Run privacy shield audit in Studio\""), .privacy, priority: 89)
                 if !signals.isStaticScreenOrSlideVideo {
                     add("v1-film-lut", String(localized: "Extract this video's cinematic color DNA as a 3D LUT (.cube)"), String(localized: "\"Extract 3D color LUT in Studio\""), .creative, priority: signals.isHDRVideo ? 96 : 91)
                 }
@@ -2131,6 +2179,8 @@ final class StudioWorkspaceModel {
                 add("i1-nova-soundscape", String(localized: "Turn this photo's mood into a live ambient soundscape (.soundscape.json)"), String(localized: "\"Create ambient soundscape from photo in Studio\""), .creative, priority: 93)
                 add("i1-nova-iconkit", String(localized: "Lift subject into a Liquid Glass App Icon Kit (.iconkit.json)"), String(localized: "\"Create Liquid Glass app icon kit in Studio\""), .creative, priority: 91)
                 add("i1-orion-photocoach", String(localized: "Critique photo composition, Vision saliency & edit recipe (.photocoach.json)"), String(localized: "\"Run photo composition coach in Studio\""), .intelligence, priority: 96)
+                add("i1-vega-bestshot", String(localized: "Inspect sharpness, face quality & Vision 26 lens smudge (.bestshot.json)"), String(localized: "\"Rank best shot burst photos in Studio\""), .intelligence, priority: 95)
+                add("i1-vega-privacyshield", String(localized: "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)"), String(localized: "\"Run privacy shield audit in Studio\""), .privacy, priority: signals.hasActualGPS ? 100 : 92)
                 add("i1-aether-contrast", String(localized: "Audit UI color contrast & colorblindness legibility (.a11y.json)"), String(localized: "\"Audit WCAG color contrast in Studio\""), .intelligence, priority: 86)
                 if signals.hasBarcodeInImage {
                     add("i1-barcode", String(localized: "Scan and decode the QR code or barcode"), String(localized: "\"Scan QR code in Studio\""), .intelligence, priority: 99)
@@ -2280,6 +2330,7 @@ final class StudioWorkspaceModel {
                     add("i2-wipe-video", String(localized: "Create a Vision-aligned Before & After liquid wipe reveal video (.mp4)"), String(localized: "\"Create before and after wipe video in Studio\""), .creative, priority: 100)
                 }
                 add("i2-beforeafter", String(localized: "Create a side-by-side before & after comparison"), String(localized: "\"Create before and after comparison in Studio\""), .creative, priority: 96)
+                add("i2-vega-bestshot", String(localized: "Rank burst photos & check lens smudge with Vision 26 (.bestshot.json)"), String(localized: "\"Rank best shot burst photos in Studio\""), .intelligence, priority: 99)
                 add("i2-lut-transfer", String(localized: "Transfer the film color grade from the second photo onto the first"), String(localized: "\"Transfer photo color grade with 3D LUT in Studio\""), .creative, priority: 95)
                 if signals.hasActualGPS || signals.hasTravelGeoPhotoBatch {
                     add("i2-geo-gpx", String(localized: "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)"), String(localized: "\"Create GPS route map in Studio\""), .workflow, priority: 99)
@@ -2308,6 +2359,7 @@ final class StudioWorkspaceModel {
                 }
                 add("in-pdf", String(localized: "Combine all \(iCount) images into a single PDF"), String(localized: "\"Combine these photos into a PDF with MyConverter\""), .conversion, priority: 95)
                 add("in-best", String(localized: "Pick the best photos and remove similar duplicates"), String(localized: "\"Pick best photos in Studio\""), .intelligence, priority: signals.hasBurstPhotoBatch ? 99 : 94)
+                add("in-vega-bestshot", String(localized: "Rank all \(iCount) photos & check lens smudge with Vision 26 (.bestshot.json)"), String(localized: "\"Rank best shot burst photos in Studio\""), .intelligence, priority: 100)
                 add("in-collage", String(localized: "Make a photo collage from all \(iCount) images"), String(localized: "\"Make a photo collage in Studio\""), .creative, priority: signals.hasMixedImageOrientations ? 95 : 90)
                 add("in-slideshow", String(localized: "Turn these \(iCount) photos into a slideshow video"), String(localized: "\"Create a photo slideshow video in Studio\""), .creative, priority: 84)
                 add("in-contactsheet", String(localized: "Create a printable 2×2 contact sheet PDF"), String(localized: "\"Create photo contact sheet PDF in Studio\""), .workflow, priority: 82)
@@ -2380,6 +2432,7 @@ final class StudioWorkspaceModel {
                     add("a1-spectrogram", String(localized: "Render a forensic FFT acoustic spectrogram & cutoff audit (.png)"), String(localized: "\"Analyze audio spectrogram in Studio\""), .intelligence, priority: 87)
                 }
                 add("a1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxAudioDurationSeconds >= 20 ? 93 : 82)
+                add("a1-vega-soundradar", String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"), String(localized: "\"Run sound event radar in Studio\""), .intelligence, priority: 98)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
                 if !signals.isLikelyMusicOrInstrumental {
                     if signals.hasCenterPannedVocals {
@@ -2490,9 +2543,12 @@ final class StudioWorkspaceModel {
                 add("p1-sentiment", String(localized: "Analyze overall tone and sentiment with Apple NaturalLanguage"), String(localized: "\"Analyze document sentiment in Studio\""), .intelligence, priority: 78)
                 add("p1-mindmap", String(localized: "Visualize the key concepts as a mind map PNG"), String(localized: "\"Create mind map with Studio\""), .workflow, priority: 76)
                 add("p1-inspect", String(localized: "Inspect PDF page count, dimensions, and metadata"), String(localized: "\"Inspect PDF structure in Studio\""), .privacy, priority: 72)
+                add("p1-vega-privacyshield", String(localized: "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)"), String(localized: "\"Run privacy shield audit in Studio\""), .privacy, priority: signals.hasSensitivePIIInDocument ? 100 : 94)
+                add("p1-vega-semanticatlas", String(localized: "Map PDF sections into an NLEmbedding semantic atlas (.semanticatlas.json)"), String(localized: "\"Build semantic document atlas in Studio\""), .intelligence, priority: signals.maxPDFPages >= 3 ? 97 : 86)
                 return selectDiverseSuggestions(from: pool)
             } else {
                 add("pn-research-matrix", String(localized: "Cross-check all \(pCount) PDFs into a cited Research Matrix & conflict brief (.html)"), String(localized: "\"Synthesize multi-document research matrix in Studio\""), .intelligence, priority: 100)
+                add("pn-vega-semanticatlas", String(localized: "Map all \(pCount) PDFs into an NLEmbedding semantic atlas (.semanticatlas.json)"), String(localized: "\"Build semantic document atlas in Studio\""), .intelligence, priority: 100)
                 add("pn-merge", String(localized: "Merge all \(pCount) PDFs into a single PDF"), String(localized: "\"Merge these PDFs into one\""), .workflow, priority: 96)
                 add("pn-compare", String(localized: "Compare these documents and highlight key differences with AI"), String(localized: "\"Compare documents with Studio AI\""), .intelligence, priority: signals.hasVersionedDocumentPair ? 100 : 97)
                 add("pn-compress", String(localized: "Compress all \(pCount) PDFs to smaller file sizes"), String(localized: "\"Compress PDFs in Studio\""), .conversion, priority: 90)
@@ -2564,6 +2620,7 @@ final class StudioWorkspaceModel {
             if tCount >= 2 {
                 add("txtn-diff-patch", String(localized: "Generate a POSIX unified diff patch (.diff) comparing these files"), String(localized: "\"Generate unified diff patch in Studio\""), .workflow, priority: (signals.hasVersionedDocumentPair || signals.isSourceCodeDocument) ? 100 : 96)
                 add("txtn-research-matrix", String(localized: "Cross-check all \(tCount) documents into a cited Research Matrix & conflict brief (.html)"), String(localized: "\"Synthesize multi-document research matrix in Studio\""), .intelligence, priority: 100)
+                add("txtn-vega-semanticatlas", String(localized: "Map all \(tCount) documents into an NLEmbedding semantic atlas (.semanticatlas.json)"), String(localized: "\"Build semantic document atlas in Studio\""), .intelligence, priority: 100)
                 add("txtn-compare", String(localized: "Compare these documents and highlight key differences with AI"), String(localized: "\"Compare documents with Studio AI\""), .intelligence, priority: 97)
                 add("txtn-merge", String(localized: "Merge all \(tCount) documents into one Markdown file"), String(localized: "\"Merge text files in Studio\""), .workflow, priority: 92)
                 add("txtn-summary", String(localized: "Summarize all documents into a PDF report"), String(localized: "\"Summarize documents in Studio\""), .conversion, priority: 88)
@@ -9299,6 +9356,36 @@ final class StudioWorkspaceModel {
                     String(localized: "Save this as a clean PDF report")
                 ]
             }
+            if lowerFilename.hasSuffix(".bestshot.json") {
+                return [
+                    String(localized: "Critique photo composition, Vision saliency & edit recipe (.photocoach.json)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".soundradar.json") {
+                return [
+                    String(localized: "Profile audio loudness & build an adaptive 5-band Vocal EQ (.vocaliq.json)"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
+            if lowerFilename.hasSuffix(".privacyshield.json") {
+                return [
+                    String(localized: "Save this as a clean PDF report"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".pacedirector.json") {
+                return [
+                    String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
+            if lowerFilename.hasSuffix(".semanticatlas.json") {
+                return [
+                    String(localized: "Turn notes into an interactive meeting action hub (.actionhub.json)"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
             if ext == "sql" {
                 return [
                     String(localized: "Bundle all generated files into a single ZIP archive"),
@@ -12772,6 +12859,76 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrInspectBestShot(promptTopic):
+            let res = try await StudioVegaAppleEngines.createOrInspectBestShot(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Best-Shot Curator"),
+                systemImage: "crown.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectSoundRadar(promptTopic):
+            let res = try await StudioVegaAppleEngines.createOrInspectSoundRadar(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Sound Event Radar"),
+                systemImage: "waveform.badge.magnifyingglass",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectPrivacyShield(promptTopic):
+            let res = try await StudioVegaAppleEngines.createOrInspectPrivacyShield(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Privacy Shield"),
+                systemImage: "lock.shield.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectPaceDirector(promptTopic):
+            let res = try await StudioVegaAppleEngines.createOrInspectPaceDirector(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Pace Director"),
+                systemImage: "film.stack.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectSemanticAtlas(promptTopic):
+            let res = try await StudioVegaAppleEngines.createOrInspectSemanticAtlas(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Semantic Atlas"),
+                systemImage: "point.3.connected.trianglepath.dotted",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -14976,6 +15133,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectStyleLab(promptTopic: String?)
     case createOrInspectDecisionMatrix(promptTopic: String?)
     case createOrInspectActionHub(promptTopic: String?)
+    case createOrInspectBestShot(promptTopic: String?)
+    case createOrInspectSoundRadar(promptTopic: String?)
+    case createOrInspectPrivacyShield(promptTopic: String?)
+    case createOrInspectPaceDirector(promptTopic: String?)
+    case createOrInspectSemanticAtlas(promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -15157,7 +15319,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createOrInspectVocalIQ,
              .createOrInspectStyleLab,
              .createOrInspectDecisionMatrix,
-             .createOrInspectActionHub:
+             .createOrInspectActionHub,
+             .createOrInspectBestShot,
+             .createOrInspectSoundRadar,
+             .createOrInspectPrivacyShield,
+             .createOrInspectPaceDirector,
+             .createOrInspectSemanticAtlas:
             return false
         default:
             return true
@@ -15352,6 +15519,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectStyleLab: String(localized: "Analyzing NaturalLanguage cadence & morphing tones…")
         case .createOrInspectDecisionMatrix: String(localized: "Synthesizing weighted trade-off decision matrix…")
         case .createOrInspectActionHub: String(localized: "Extracting meeting decisions, owners & follow-ups…")
+        case .createOrInspectBestShot: String(localized: "Scoring burst sharpness, faces & Vision 26 lens smudge…")
+        case .createOrInspectSoundRadar: String(localized: "Classifying 300+ sound events with SoundAnalysis…")
+        case .createOrInspectPrivacyShield: String(localized: "Auditing EXIF GPS, PII & metadata forensics…")
+        case .createOrInspectPaceDirector: String(localized: "Analyzing video 3s hook, cuts & pacing rhythm…")
+        case .createOrInspectSemanticAtlas: String(localized: "Computing NLEmbedding semantic document similarity…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -15756,6 +15928,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "scale.3d"
         case .createOrInspectActionHub:
             "checklist"
+        case .createOrInspectBestShot:
+            "crown.fill"
+        case .createOrInspectSoundRadar:
+            "waveform.badge.magnifyingglass"
+        case .createOrInspectPrivacyShield:
+            "lock.shield.fill"
+        case .createOrInspectPaceDirector:
+            "film.stack.fill"
+        case .createOrInspectSemanticAtlas:
+            "point.3.connected.trianglepath.dotted"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -15935,6 +16117,9 @@ enum StudioNaturalLanguageRouter {
         if lower.contains("timeline") || lower.contains("타임라인") || lower.contains("연대기") || lower.contains("로드맵") || lower.contains("gantt") || lower.contains(".timeline.json") {
             return .createOrInspectTimeline(promptTopic: prompt)
         }
+        if lower.contains("privacy shield") || lower.contains("privacy scan") || lower.contains("privacy x-ray") || lower.contains("privacy audit") || lower.contains("metadata forensics") || lower.contains("exif forensics") || lower.contains("프라이버시 쉴드") || lower.contains("개인정보 스캔") || lower.contains("보안 감사") || lower.contains("메타데이터 포렌식") || lower.contains(".privacyshield.json") {
+            return .createOrInspectPrivacyShield(promptTopic: prompt)
+        }
         if lower.contains("clause") || lower.contains("x-ray") || lower.contains("xray") || lower.contains("독소 조항") || lower.contains("계약서 분석") || lower.contains("약관 분석") || lower.contains(".xray.json") {
             return .createOrInspectClauseXRay(promptTopic: prompt)
         }
@@ -15955,6 +16140,18 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("action hub") || lower.contains("meeting action") || lower.contains("미팅 액션") || lower.contains("회의 액션") || lower.contains("회의록 액션") || lower.contains(".actionhub.json") {
             return .createOrInspectActionHub(promptTopic: prompt)
+        }
+        if lower.contains("best shot") || lower.contains("bestshot") || lower.contains("burst curator") || lower.contains("lens smudge") || lower.contains("lens doctor") || lower.contains("연사 선별") || lower.contains("베스트 샷") || lower.contains("베스트샷") || lower.contains("렌즈 얼룩") || lower.contains("잘 나온 사진") || lower.contains(".bestshot.json") {
+            return .createOrInspectBestShot(promptTopic: prompt)
+        }
+        if lower.contains("sound radar") || lower.contains("soundradar") || lower.contains("acoustic radar") || lower.contains("sound timeline") || lower.contains("사운드 레이더") || lower.contains("소리 타임라인") || lower.contains("음향 이벤트") || lower.contains(".soundradar.json") {
+            return .createOrInspectSoundRadar(promptTopic: prompt)
+        }
+        if lower.contains("pace director") || lower.contains("pacedirector") || lower.contains("video hook") || lower.contains("hook score") || lower.contains("pacing rhythm") || lower.contains("retention audit") || lower.contains("영상 훅") || lower.contains("페이싱 분석") || lower.contains("첫 3초") || lower.contains("편집 리듬") || lower.contains(".pacedirector.json") {
+            return .createOrInspectPaceDirector(promptTopic: prompt)
+        }
+        if lower.contains("semantic atlas") || lower.contains("semanticatlas") || lower.contains("doc atlas") || lower.contains("similarity map") || lower.contains("semantic cluster") || lower.contains("의미 지도") || lower.contains("시맨틱 아틀라스") || lower.contains("문서 유사도") || lower.contains("문서 클러스터") || lower.contains(".semanticatlas.json") {
+            return .createOrInspectSemanticAtlas(promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")

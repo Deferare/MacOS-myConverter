@@ -28,9 +28,6 @@ struct StudioWorkspaceView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    #if os(iOS) && !targetEnvironment(macCatalyst)
-    @AppStorage("StudioSiriTipVisibleV1") private var isSiriTipVisible = true
-    #endif
     @FocusState private var isPromptFocused: Bool
     @State private var containerSize: CGSize = .zero
     @State private var isDropTargeted = false
@@ -368,12 +365,6 @@ struct StudioWorkspaceView: View {
             .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
                 handleFileDrop(providers: providers)
             }
-
-            #if os(iOS) && !targetEnvironment(macCatalyst)
-            SiriTipView(intent: RunStudioAgentIntent(), isVisible: $isSiriTipVisible)
-                .siriTipViewStyle(.automatic)
-                .frame(maxWidth: emptyDropCardMaxWidth)
-            #endif
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: emptyStageMinHeight, alignment: .center)
@@ -773,8 +764,14 @@ struct StudioWorkspaceView: View {
                             Spacer(minLength: 6)
 
                             Text("\(percentage)%")
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(phasePrimary)
+                                .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
+                                .padding(.horizontal, 8.5)
+                                .padding(.vertical, 3.5)
+                                .glassEffect(
+                                    .regular.tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.20 : 0.11)),
+                                    in: Capsule()
+                                )
                                 .contentTransition(.numericText(countsDown: false))
                                 .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
                         }
@@ -822,9 +819,10 @@ struct StudioWorkspaceView: View {
                     }
                 }
 
-                StudioInteractiveLiquidProgressLens(
+                StudioVegaLiquidProgressRail(
                     progress: model.executionProgress,
                     phase: model.executionPhase,
+                    statusMessage: model.statusMessage,
                     primaryTint: phasePrimary,
                     secondaryTint: phaseSecondary,
                     isCompleted: isCompletedBeat
@@ -1009,7 +1007,6 @@ struct StudioWorkspaceView: View {
                 pointerLocation: executionCardPointerLocation
             )
         }
-        #if os(macOS)
         .background {
             GeometryReader { geo in
                 Color.clear
@@ -1027,7 +1024,6 @@ struct StudioWorkspaceView: View {
                     }
             }
         }
-        #endif
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: model.executionPhase)
     }
 
@@ -1499,8 +1495,13 @@ struct StudioWorkspaceView: View {
         }()
 
         let chameleonFormatBadge: String? = {
-            if result.outputFiles.count == 1, let first = result.outputFiles.first, !first.fileExtension.isEmpty {
-                return first.fileExtension.uppercased()
+            if result.outputFiles.count == 1, let first = result.outputFiles.first {
+                if let semantic = primaryCategory?.adaptiveBadgeLabel {
+                    return semantic
+                }
+                if !first.fileExtension.isEmpty {
+                    return first.fileExtension.uppercased()
+                }
             }
             if result.outputFiles.count >= 2 {
                 let exts = Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })
@@ -1510,6 +1511,10 @@ struct StudioWorkspaceView: View {
                 return "\(result.outputFiles.count)"
             }
             return nil
+        }()
+        let headerSavingsPercent: Int? = {
+            guard let delta = result.sizeDeltaPercentage, delta <= -5 else { return nil }
+            return abs(delta)
         }()
 
         let cardCornerRadius: CGFloat = isCompact ? 22 : 26
@@ -1566,6 +1571,16 @@ struct StudioWorkspaceView: View {
                                     .contentTransition(.numericText())
                             }
 
+                            if let headerSavingsPercent, !isCompact {
+                                Text("−\(headerSavingsPercent)%")
+                                    .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(.green)
+                                    .padding(.horizontal, 6.5)
+                                    .padding(.vertical, 2.5)
+                                    .glassEffect(.regular.tint(Color.green.opacity(colorScheme == .dark ? 0.20 : 0.12)), in: Capsule())
+                                    .contentTransition(.numericText())
+                            }
+
                             if let headerMetaText {
                                 Text("· \(headerMetaText)")
                                     .font(.caption.monospacedDigit())
@@ -1609,74 +1624,79 @@ struct StudioWorkspaceView: View {
 
                     Spacer(minLength: 6)
 
-                    if model.resultHistory.count >= 2, let currentIndex = historyIndex {
-                        HStack(spacing: 2) {
+                    GlassEffectContainer(spacing: 6) {
+                        HStack(spacing: 6) {
+                            if model.resultHistory.count >= 2, let currentIndex = historyIndex {
+                                HStack(spacing: 2) {
+                                    Button {
+                                        let prev = (currentIndex - 1 + model.resultHistory.count) % model.resultHistory.count
+                                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                            model.selectResultFromHistory(model.resultHistory[prev])
+                                        }
+                                    } label: {
+                                        Image(systemName: "chevron.left")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 20, height: 22)
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Text("\(currentIndex + 1)/\(model.resultHistory.count)")
+                                        .font(.caption2.weight(.medium).monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                        .contentTransition(.numericText())
+
+                                    Button {
+                                        let next = (currentIndex + 1) % model.resultHistory.count
+                                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                            model.selectResultFromHistory(model.resultHistory[next])
+                                        }
+                                    } label: {
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 20, height: 22)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.horizontal, 4)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                            }
+
+                            if let activePrompt = model.lastExecutedPrompt, !activePrompt.isEmpty {
+                                let pinned = model.isPromptPinned(activePrompt)
+                                Button {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80)) {
+                                        model.togglePinPrompt(activePrompt)
+                                    }
+                                } label: {
+                                    Image(systemName: pinned ? "bookmark.fill" : "bookmark")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(pinned ? cardAccent : .secondary)
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .frame(width: 26, height: 26)
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help(pinned ? "Remove saved recipe" : "Save prompt as recipe")
+                                .accessibilityLabel(Text(pinned ? "Remove saved recipe" : "Save prompt as recipe"))
+                            }
+
                             Button {
-                                let prev = (currentIndex - 1 + model.resultHistory.count) % model.resultHistory.count
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                                    model.selectResultFromHistory(model.resultHistory[prev])
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                    model.dismissResult()
                                 }
                             } label: {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 9, weight: .bold))
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(.secondary)
-                                    .frame(width: 20, height: 22)
+                                    .frame(width: 26, height: 26)
+                                    .glassEffect(.regular.interactive(), in: Circle())
                             }
-                            .buttonStyle(.plain)
-
-                            Text("\(currentIndex + 1)/\(model.resultHistory.count)")
-                                .font(.caption2.weight(.medium).monospacedDigit())
-                                .foregroundStyle(.secondary)
-
-                            Button {
-                                let next = (currentIndex + 1) % model.resultHistory.count
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                                    model.selectResultFromHistory(model.resultHistory[next])
-                                }
-                            } label: {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 20, height: 22)
-                            }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .accessibilityLabel(Text("Dismiss result"))
                         }
-                        .padding(.horizontal, 4)
-                        .glassEffect(.regular.interactive(), in: Capsule())
                     }
-
-                    if let activePrompt = model.lastExecutedPrompt, !activePrompt.isEmpty {
-                        let pinned = model.isPromptPinned(activePrompt)
-                        Button {
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.80)) {
-                                model.togglePinPrompt(activePrompt)
-                            }
-                        } label: {
-                            Image(systemName: pinned ? "bookmark.fill" : "bookmark")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(pinned ? cardAccent : .secondary)
-                                .contentTransition(.symbolEffect(.replace))
-                                .frame(width: 26, height: 26)
-                                .glassEffect(.regular.interactive(), in: Circle())
-                        }
-                        .buttonStyle(TactileGlassButtonStyle())
-                        .help(pinned ? "Remove saved recipe" : "Save prompt as recipe")
-                        .accessibilityLabel(Text(pinned ? "Remove saved recipe" : "Save prompt as recipe"))
-                    }
-
-                    Button {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                            model.dismissResult()
-                        }
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 26, height: 26)
-                            .glassEffect(.regular.interactive(), in: Circle())
-                    }
-                    .buttonStyle(TactileGlassButtonStyle())
-                    .accessibilityLabel(Text("Dismiss result"))
                 }
 
                 if result.outputFiles.isEmpty && (result.textOutput ?? "").isEmpty && !result.summary.isEmpty {
@@ -1959,7 +1979,9 @@ struct StudioWorkspaceView: View {
                             },
                             onRunFollowUp: { followUpPrompt in
                                 withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                                    model.useOutputAsInput([singleFile.url])
+                                    if !singleFile.filename.lowercased().hasSuffix(".privacyshield.json") {
+                                        model.useOutputAsInput([singleFile.url])
+                                    }
                                     model.runFollowUpPrompt(followUpPrompt)
                                 }
                             },
@@ -2367,7 +2389,6 @@ struct StudioWorkspaceView: View {
                 pointerLocation: resultCardPointerLocation
             )
         }
-        #if os(macOS)
         .background {
             GeometryReader { geo in
                 Color.clear
@@ -2385,7 +2406,6 @@ struct StudioWorkspaceView: View {
                     }
             }
         }
-        #endif
     }
 
     // MARK: - Helpers
@@ -3140,6 +3160,11 @@ private enum StudioOutputFileCategory: Equatable {
     case styleLab
     case decisionMatrix
     case actionHub
+    case bestShot
+    case soundRadar
+    case privacyShield
+    case paceDirector
+    case semanticAtlas
     case calendar
     case contact
     case webpage
@@ -3307,6 +3332,21 @@ private enum StudioOutputFileCategory: Equatable {
             if lowerName.hasSuffix(".actionhub.json") {
                 return .actionHub
             }
+            if lowerName.hasSuffix(".bestshot.json") {
+                return .bestShot
+            }
+            if lowerName.hasSuffix(".soundradar.json") {
+                return .soundRadar
+            }
+            if lowerName.hasSuffix(".privacyshield.json") {
+                return .privacyShield
+            }
+            if lowerName.hasSuffix(".pacedirector.json") {
+                return .paceDirector
+            }
+            if lowerName.hasSuffix(".semanticatlas.json") {
+                return .semanticAtlas
+            }
             return .textData
         case "ics":
             return .calendar
@@ -3392,6 +3432,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .styleLab: return Color(red: 0.55, green: 0.36, blue: 0.96)
         case .decisionMatrix: return Color(red: 0.23, green: 0.51, blue: 0.96)
         case .actionHub: return Color(red: 0.06, green: 0.73, blue: 0.51)
+        case .bestShot: return Color(red: 0.96, green: 0.62, blue: 0.04)
+        case .soundRadar: return Color(red: 0.02, green: 0.71, blue: 0.83)
+        case .privacyShield: return Color(red: 0.06, green: 0.73, blue: 0.51)
+        case .paceDirector: return Color(red: 0.96, green: 0.25, blue: 0.37)
+        case .semanticAtlas: return Color(red: 0.39, green: 0.40, blue: 0.95)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3469,6 +3514,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .styleLab: return .pink
         case .decisionMatrix: return .green
         case .actionHub: return .blue
+        case .bestShot: return .pink
+        case .soundRadar: return .purple
+        case .privacyShield: return .cyan
+        case .paceDirector: return .purple
+        case .semanticAtlas: return .cyan
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3546,12 +3596,47 @@ private enum StudioOutputFileCategory: Equatable {
         case .styleLab: return "text.quote"
         case .decisionMatrix: return "scale.3d"
         case .actionHub: return "checklist"
+        case .bestShot: return "crown.fill"
+        case .soundRadar: return "waveform.badge.magnifyingglass"
+        case .privacyShield: return "lock.shield.fill"
+        case .paceDirector: return "film.stack.fill"
+        case .semanticAtlas: return "point.3.connected.trianglepath.dotted"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
         case .textData: return "doc.text.fill"
         case .archive: return "doc.zipper"
         case .generic: return "doc.fill"
+        }
+    }
+
+    var adaptiveBadgeLabel: String? {
+        switch self {
+        case .bestShot: "BEST SHOT"
+        case .soundRadar: "RADAR"
+        case .privacyShield: "SHIELD"
+        case .paceDirector: "PACING"
+        case .semanticAtlas: "ATLAS"
+        case .photoCoach: "COACH"
+        case .vocalIQ: "VOCAL IQ"
+        case .styleLab: "STYLE"
+        case .decisionMatrix: "MATRIX"
+        case .actionHub: "ACTIONS"
+        case .soundscape: "SOUNDSCAPE"
+        case .appIconKit: "ICON KIT"
+        case .timeline: "TIMELINE"
+        case .clauseXRay: "X-RAY"
+        case .kineticPoster: "KINETIC"
+        case .parallaxCard: "PARALLAX"
+        case .receiptLedger: "RECEIPT"
+        case .beatGrid: "BEAT GRID"
+        case .contrastLab: "A11Y"
+        case .meshGradient: "MESH"
+        case .regexLab: "REGEX"
+        case .cronSchedule: "CRON"
+        case .lottie: "LOTTIE"
+        case .designTokens: "TOKENS"
+        default: nil
         }
     }
 
@@ -3718,6 +3803,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save Matrix")
         case .actionHub:
             return String(localized: "Save Hub")
+        case .bestShot:
+            return String(localized: "Save Picks")
+        case .soundRadar:
+            return String(localized: "Save Radar")
+        case .privacyShield:
+            return String(localized: "Save Audit")
+        case .paceDirector:
+            return String(localized: "Save Brief")
+        case .semanticAtlas:
+            return String(localized: "Save Atlas")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -5826,6 +5921,58 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .actionHub:
             StudioInteractiveActionHubStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .bestShot:
+            StudioInteractiveBestShotStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .soundRadar:
+            StudioInteractiveSoundRadarStage(
+                url: file.url,
+                companionAudioURL: companionAudioURL,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .privacyShield:
+            StudioInteractivePrivacyShieldStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onRunFollowUp: onRunFollowUp,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .paceDirector:
+            StudioInteractivePaceDirectorStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .semanticAtlas:
+            StudioInteractiveSemanticAtlasStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,

@@ -71,6 +71,9 @@
     "-0.5s" : {
 
     },
+    "—" : {
+
+    },
     ":" : {
 
     },
@@ -153,6 +156,9 @@
           }
         }
       }
+    },
+    "· CUT" : {
+
     },
     "\"Add audio fade in and out in Studio\"" : {
 
@@ -467,6 +473,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在 Studio 中分析影片姿態」"
+          }
+        }
+      }
+    },
+    "\"Analyze video hook and pacing in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Analyze video hook and pacing in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 영상 훅과 페이싱 분석해 줘\""
           }
         }
       }
@@ -1050,6 +1072,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在 Studio 中建立 RSS Podcast 摘要」"
+          }
+        }
+      }
+    },
+    "\"Build semantic document atlas in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Build semantic document atlas in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 시맨틱 문서 아틀라스 만들어 줘\""
           }
         }
       }
@@ -9107,6 +9145,22 @@
         }
       }
     },
+    "\"Rank best shot burst photos in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Rank best shot burst photos in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 연사 베스트 샷 골라 줘\""
+          }
+        }
+      }
+    },
     "\"Recover RAW highlights in Studio\"" : {
       "localizations" : {
         "de" : {
@@ -9464,6 +9518,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"스튜디오에서 사진 구도 코치 실행해 줘\""
+          }
+        }
+      }
+    },
+    "\"Run privacy shield audit in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Run privacy shield audit in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 프라이버시 쉴드 스캔해 줘\""
+          }
+        }
+      }
+    },
+    "\"Run sound event radar in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Run sound event radar in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 사운드 이벤트 레이더 실행해 줘\""
           }
         }
       }
@@ -10892,6 +10978,16 @@
     "#%lld" : {
 
     },
+    "#%lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "#%1$lld · %2$@"
+          }
+        }
+      }
+    },
     "%@" : {
 
     },
@@ -10905,12 +11001,32 @@
         }
       }
     },
+    "%@ – %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · %3$@"
           }
         }
       }
@@ -13681,6 +13797,16 @@
         }
       }
     },
+    "%lldw · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldw · %2$@"
+          }
+        }
+      }
+    },
     "•" : {
 
     },
@@ -14248,6 +14374,9 @@
           }
         }
       }
+    },
+    "−%lld%%" : {
+
     },
     "∞" : {
 
@@ -15247,6 +15376,22 @@
     },
     "3d模型" : {
 
+    },
+    "3s Hook" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3s Hook"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3초 훅"
+          }
+        }
+      }
     },
     "4:3 (Classic)" : {
 
@@ -19074,6 +19219,22 @@
     "ambient" : {
 
     },
+    "Ambient" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambient"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "환경음"
+          }
+        }
+      }
+    },
     "Ambient Soundscape" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19759,6 +19920,9 @@
         }
       }
     },
+    "Analyze hook and pacing rhythm of ${videoFile}" : {
+
+    },
     "Analyze loudness and spectrum of ${inputFiles}" : {
 
     },
@@ -19956,6 +20120,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分析此資料並將前列數值視覺化為長條圖 PNG"
+          }
+        }
+      }
+    },
+    "Analyze Video Hook & Pacing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyze Video Hook & Pacing"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상 훅 & 페이싱 분석"
           }
         }
       }
@@ -21334,6 +21514,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在分析頻譜通量產生 CoreHaptics（.ahap）…"
+          }
+        }
+      }
+    },
+    "Analyzing video 3s hook, cuts & pacing rhythm…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing video 3s hook, cuts & pacing rhythm…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상 첫 3초 훅·컷 전환·페이싱 리듬 분석 중…"
           }
         }
       }
@@ -27351,6 +27547,9 @@
     "Audit Print" : {
 
     },
+    "Audit privacy metadata and PII in ${targetFile}" : {
+
+    },
     "Audit SSL/TLS certificate '%@' (%lld days remaining)" : {
       "localizations" : {
         "de" : {
@@ -27628,6 +27827,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稽核 UI 設計截圖"
+          }
+        }
+      }
+    },
+    "Audit video 3s hook score, scene cuts & pacing rhythm (.pacedirector.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit video 3s hook score, scene cuts & pacing rhythm (.pacedirector.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상 첫 3초 훅 점수·컷 전환·페이싱 리듬 분석 (.pacedirector.json)"
           }
         }
       }
@@ -28117,6 +28332,22 @@
         }
       }
     },
+    "Auditing EXIF GPS, PII & metadata forensics…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auditing EXIF GPS, PII & metadata forensics…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EXIF GPS·개인정보·메타데이터 포렌식 감사 중…"
+          }
+        }
+      }
+    },
     "Auditing files on-device for privacy risks…" : {
       "localizations" : {
         "de" : {
@@ -28370,6 +28601,22 @@
     },
     "Audits contracts, proposals, or policies on-device using Vision 26 and Apple Intelligence to highlight key risks, deadlines, terms, and concrete action items." : {
 
+    },
+    "Audits first-3-second hook strength, scene cuts, audio energy, and best cover frame (.pacedirector.json)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audits first-3-second hook strength, scene cuts, audio energy, and best cover frame (.pacedirector.json)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첫 3초 훅 강도, 장면 컷 전환, 오디오 에너지, 베스트 썸네일 프레임을 분석합니다(.pacedirector.json)."
+          }
+        }
+      }
     },
     "Audits HTTP Archive (.har) latency waterfalls and redacts sensitive cookies, Bearer tokens, auth headers, and API keys offline — or exports safe cURL replay scripts." : {
 
@@ -29933,6 +30180,22 @@
         }
       }
     },
+    "Avg Cut" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avg Cut"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평균 컷"
+          }
+        }
+      }
+    },
     "avif" : {
 
     },
@@ -31130,11 +31393,30 @@
         }
       }
     },
+    "best shot" : {
+
+    },
     "best thumbnail" : {
 
     },
     "Best Thumbnail Image" : {
 
+    },
+    "Best-Shot Curator" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Best-Shot Curator"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "베스트 샷 큐레이터"
+          }
+        }
+      }
     },
     "bezier" : {
 
@@ -32754,6 +33036,22 @@
     },
     "brief" : {
 
+    },
+    "Brief" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brief"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요약"
+          }
+        }
+      }
     },
     "briefing html" : {
 
@@ -34711,6 +35009,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立或解析 RSS / Atom 摘要 (.rss)"
+          }
+        }
+      }
+    },
+    "Build Semantic Document Atlas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build Semantic Document Atlas"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시맨틱 문서 아틀라스 만들기"
           }
         }
       }
@@ -37197,6 +37511,9 @@
       }
     },
     "Burns synchronized SRT/VTT subtitles directly onto a video on GPU (automatically generating on-device speech subtitles first if no subtitle file is provided)." : {
+
+    },
+    "burst" : {
 
     },
     "burst cleanup" : {
@@ -40604,6 +40921,22 @@
     "Classified on-device sound events in %@ with SoundAnalysis." : {
 
     },
+    "Classifies 300+ acoustic sound events onto an interactive timeline (.soundradar.json) using Apple SoundAnalysis." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classifies 300+ acoustic sound events onto an interactive timeline (.soundradar.json) using Apple SoundAnalysis."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple SoundAnalysis로 300여 종의 음향 이벤트를 인터랙티브 타임라인에 매핑합니다(.soundradar.json)."
+          }
+        }
+      }
+    },
     "classify" : {
 
     },
@@ -40679,6 +41012,22 @@
     },
     "Classify sounds in ${mediaFile}" : {
 
+    },
+    "Classifying 300+ sound events with SoundAnalysis…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classifying 300+ sound events with SoundAnalysis…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoundAnalysis로 300+ 소리 이벤트 분류 중…"
+          }
+        }
+      }
     },
     "Classifying sound events with Apple SoundAnalysis…" : {
       "localizations" : {
@@ -40954,6 +41303,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "降噪與標準化"
+          }
+        }
+      }
+    },
+    "Clean & Scrub Copy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean & Scrub Copy"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원탭 정리 사본 만들기"
           }
         }
       }
@@ -41514,6 +41879,9 @@
         }
       }
     },
+    "cluster" : {
+
+    },
     "Clustering colors & encoding binary Adobe Swatch (.ase)…" : {
       "localizations" : {
         "de" : {
@@ -41632,6 +42000,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Vision FeaturePrint 分群相似照片…"
+          }
+        }
+      }
+    },
+    "clusters" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "clusters"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클러스터"
           }
         }
       }
@@ -47114,6 +47498,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在計算 FFT 頻譜圖…"
+          }
+        }
+      }
+    },
+    "Computing NLEmbedding semantic document similarity…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computing NLEmbedding semantic document similarity…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NLEmbedding으로 문서 의미 유사도 계산 중…"
           }
         }
       }
@@ -55935,6 +56335,38 @@
         }
       }
     },
+    "Copy Atlas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Atlas"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아틀라스 복사"
+          }
+        }
+      }
+    },
+    "Copy Audit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Audit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "감사 복사"
+          }
+        }
+      }
+    },
     "Copy Body" : {
       "localizations" : {
         "de" : {
@@ -55995,6 +56427,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "複製內文"
+          }
+        }
+      }
+    },
+    "Copy Brief" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Brief"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "브리프 복사"
           }
         }
       }
@@ -57105,6 +57553,22 @@
     },
     "Copy phone number" : {
 
+    },
+    "Copy Picks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Picks"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선별 복사"
+          }
+        }
+      }
     },
     "Copy plain lyrics" : {
       "localizations" : {
@@ -65778,6 +66242,22 @@
     "Create Social Media Crop Pack" : {
 
     },
+    "Create Sound Event Radar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Sound Event Radar"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사운드 이벤트 레이더 만들기"
+          }
+        }
+      }
+    },
     "Create Study Flashcards PDF with Studio" : {
 
     },
@@ -68634,6 +69114,22 @@
     "cube" : {
 
     },
+    "Cull" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cull"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제외"
+          }
+        }
+      }
+    },
     "curl" : {
 
     },
@@ -69146,6 +69642,22 @@
     },
     "cutout" : {
 
+    },
+    "cuts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cuts"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컷"
+          }
+        }
+      }
     },
     "Cuts out a product from a casual photo via Vision Instance Mask and places it onto a clean studio sweep backdrop with a grounded elliptical contact shadow." : {
 
@@ -76075,6 +76587,22 @@
         }
       }
     },
+    "Embedded GPS hidden · Tap eye to peek" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embedded GPS hidden · Tap eye to peek"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내장 GPS 숨김 · 눈 아이콘을 탭해 확인"
+          }
+        }
+      }
+    },
     "Embedded invisible SHA-256 provenance seal into '%@' (visually lossless PNG)." : {
       "localizations" : {
         "de" : {
@@ -76280,6 +76808,9 @@
           }
         }
       }
+    },
+    "embeddings" : {
+
     },
     "Embeds or verifies a visually lossless, SHA-256 hashed 3x majority-voted LSB copyright provenance watermark inside a PNG image." : {
       "localizations" : {
@@ -78182,6 +78713,22 @@
         }
       }
     },
+    "events" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "events"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이벤트"
+          }
+        }
+      }
+    },
     "exam" : {
 
     },
@@ -78391,6 +78938,22 @@
     },
     "exif date rename" : {
 
+    },
+    "EXIF GPS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EXIF GPS"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EXIF GPS"
+          }
+        }
+      }
     },
     "EXP" : {
 
@@ -87838,6 +88401,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在裝置端利用 Vision 與 FoundationModels 擷取門票、登機證、優惠券或行程資訊及條碼，產生含 SHA-1 清單的 PassKit（.pkpass）套件。"
+          }
+        }
+      }
+    },
+    "Face" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인물"
           }
         }
       }
@@ -97978,6 +98557,22 @@
         }
       }
     },
+    "Hooks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hooks"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "훅 아이디어"
+          }
+        }
+      }
+    },
     "Horizontal Stitch" : {
       "localizations" : {
         "de" : {
@@ -100697,6 +101292,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢查解析度、HDR、編解碼器與檔案大小"
+          }
+        }
+      }
+    },
+    "Inspect sharpness, face quality & Vision 26 lens smudge (.bestshot.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspect sharpness, face quality & Vision 26 lens smudge (.bestshot.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선명도·얼굴 품질·Vision 26 렌즈 얼룩 정밀 검사 (.bestshot.json)"
           }
         }
       }
@@ -103452,6 +104063,22 @@
         }
       }
     },
+    "Keep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관"
+          }
+        }
+      }
+    },
     "Keep both original and translated lines together in SRT subtitles." : {
 
     },
@@ -103522,6 +104149,22 @@
     },
     "Keeps foreground subjects in vivid full color while turning the background into crisp monochrome noir using Apple Vision Instance Mask and Metal CoreImage." : {
 
+    },
+    "Kept %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kept %lld of %lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld장 중 %1$lld장 보관"
+          }
+        }
+      }
     },
     "Kept foreground subject in color over a monochrome backdrop for %lld photo(s)." : {
 
@@ -104369,6 +105012,25 @@
 
     },
     "lens" : {
+
+    },
+    "Lens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lens"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "렌즈"
+          }
+        }
+      }
+    },
+    "lens smudge" : {
 
     },
     "Less" : {
@@ -105347,6 +106009,22 @@
         }
       }
     },
+    "Loaded Best-Shot Curator: %lld photo(s), %lld top pick(s)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loaded Best-Shot Curator: %lld photo(s), %lld top pick(s)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "베스트 샷 큐레이터 로드됨: %1$lld장 분석, %2$lld장 추천."
+          }
+        }
+      }
+    },
     "Loaded ChordPro lead sheet “%@” in key of %@ (%lld unique chords)." : {
       "localizations" : {
         "en" : {
@@ -105633,6 +106311,70 @@
         }
       }
     },
+    "Loaded Pace Director: Hook %lld/100 · Pacing %lld/100." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loaded Pace Director: Hook %lld/100 · Pacing %lld/100."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이스 디렉터 로드됨: 훅 %1$lld/100 · 페이싱 %2$lld/100."
+          }
+        }
+      }
+    },
+    "Loaded Privacy Shield: safety score %lld/100 (%lld finding(s))." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loaded Privacy Shield: safety score %lld/100 (%lld finding(s))."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프라이버시 쉴드 로드됨: 안전 점수 %1$lld/100 (%2$lld건 감지)."
+          }
+        }
+      }
+    },
+    "Loaded Semantic Atlas: %lld nodes across %lld cluster(s)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loaded Semantic Atlas: %lld nodes across %lld cluster(s)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시맨틱 아틀라스 로드됨: %2$lld개 클러스터 · %1$lld개 노드."
+          }
+        }
+      }
+    },
+    "Loaded Sound Radar: %lld acoustic event(s) mapped." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loaded Sound Radar: %lld acoustic event(s) mapped."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사운드 레이더 로드됨: %lld개 음향 이벤트 매핑."
+          }
+        }
+      }
+    },
     "Loaded Word document '%@' (%lld words, %lld paragraphs)." : {
       "localizations" : {
         "de" : {
@@ -105766,6 +106508,22 @@
     },
     "location" : {
 
+    },
+    "Location" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치"
+          }
+        }
+      }
     },
     "Lock PDF" : {
       "localizations" : {
@@ -107806,8 +108564,72 @@
         }
       }
     },
+    "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "300+ 소리 이벤트를 사운드 레이더 타임라인으로 매핑 (.soundradar.json)"
+          }
+        }
+      }
+    },
+    "Map all %lld documents into an NLEmbedding semantic atlas (.semanticatlas.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map all %lld documents into an NLEmbedding semantic atlas (.semanticatlas.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문서 %lld개를 NLEmbedding 의미 지도로 매핑 (.semanticatlas.json)"
+          }
+        }
+      }
+    },
+    "Map all %lld PDFs into an NLEmbedding semantic atlas (.semanticatlas.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map all %lld PDFs into an NLEmbedding semantic atlas (.semanticatlas.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF %lld개를 NLEmbedding 의미 지도로 매핑 (.semanticatlas.json)"
+          }
+        }
+      }
+    },
     "Map code architecture from ${inputFiles}" : {
 
+    },
+    "Map documents into an interactive NLEmbedding semantic atlas (.semanticatlas.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map documents into an interactive NLEmbedding semantic atlas (.semanticatlas.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NLEmbedding으로 문서를 인터랙티브 의미 지도로 매핑 (.semanticatlas.json)"
+          }
+        }
+      }
     },
     "map into a code architecture blueprint (.html)" : {
       "extractionState" : "manual",
@@ -107939,6 +108761,22 @@
         }
       }
     },
+    "Map PDF sections into an NLEmbedding semantic atlas (.semanticatlas.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map PDF sections into an NLEmbedding semantic atlas (.semanticatlas.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF 섹션을 NLEmbedding 의미 지도로 매핑 (.semanticatlas.json)"
+          }
+        }
+      }
+    },
     "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -108003,6 +108841,12 @@
           }
         }
       }
+    },
+    "Map semantic similarity across ${documents}" : {
+
+    },
+    "Map sound events in ${mediaFile}" : {
+
     },
     "Map this code into an interactive architecture blueprint (.html)" : {
       "extractionState" : "manual",
@@ -108397,6 +109241,22 @@
         }
       }
     },
+    "Maps documents into an interactive NLEmbedding similarity constellation and cluster digest (.semanticatlas.json)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maps documents into an interactive NLEmbedding similarity constellation and cluster digest (.semanticatlas.json)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NLEmbedding 유사도 별자리 지도와 클러스터 요약을 생성합니다(.semanticatlas.json)."
+          }
+        }
+      }
+    },
     "margin" : {
 
     },
@@ -108540,8 +109400,40 @@
     "Markdown" : {
 
     },
+    "Markers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markers"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마커"
+          }
+        }
+      }
+    },
     "mask" : {
 
+    },
+    "Mask sensitive values" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mask sensitive values"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "민감 정보 가리기"
+          }
+        }
+      }
     },
     "master" : {
 
@@ -108939,6 +109831,22 @@
     "Mastering Goal" : {
 
     },
+    "Match #1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Match #1"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1위 유사"
+          }
+        }
+      }
+    },
     "Material" : {
 
     },
@@ -109014,6 +109922,22 @@
     },
     "matrix" : {
 
+    },
+    "Matrix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matrix"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "매트릭스"
+          }
+        }
+      }
     },
     "Maximum desired output file size per video in megabytes (e.g. 8, 10, 25, 50)." : {
 
@@ -111300,6 +112224,22 @@
     "metadata" : {
 
     },
+    "Metadata" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadata"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메타데이터"
+          }
+        }
+      }
+    },
     "Metal" : {
 
     },
@@ -112856,6 +113796,22 @@
     },
     "multiple" : {
 
+    },
+    "Music" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음악"
+          }
+        }
+      }
     },
     "music detection" : {
 
@@ -120973,6 +121929,41 @@
     "p3" : {
 
     },
+    "Pace Director" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace Director"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이스 디렉터"
+          }
+        }
+      }
+    },
+    "pacing" : {
+
+    },
+    "Pacing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacing"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이싱"
+          }
+        }
+      }
+    },
     "Package ZIP" : {
       "localizations" : {
         "de" : {
@@ -127088,6 +128079,9 @@
         }
       }
     },
+    "privacy shield" : {
+
+    },
     "Privacy Shield" : {
       "localizations" : {
         "de" : {
@@ -130118,6 +131112,57 @@
     },
     "rain" : {
 
+    },
+    "Rank all %lld photos & check lens smudge with Vision 26 (.bestshot.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank all %lld photos & check lens smudge with Vision 26 (.bestshot.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 %lld장 베스트 샷 순위 & Vision 26 렌즈 얼룩 검사 (.bestshot.json)"
+          }
+        }
+      }
+    },
+    "Rank best shots and check lens smudge for ${photos}" : {
+
+    },
+    "Rank Best-Shot Burst Photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank Best-Shot Burst Photos"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연사 베스트 샷 순위 매기기"
+          }
+        }
+      }
+    },
+    "Rank burst photos & check lens smudge with Vision 26 (.bestshot.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank burst photos & check lens smudge with Vision 26 (.bestshot.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 26으로 연사 베스트 샷 선별 & 렌즈 얼룩 검사 (.bestshot.json)"
+          }
+        }
+      }
     },
     "rank photos" : {
 
@@ -139256,6 +140301,22 @@
         }
       }
     },
+    "Reveal detected values" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reveal detected values"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "감지된 값 보기"
+          }
+        }
+      }
+    },
     "Reveal in Finder" : {
       "localizations" : {
         "de" : {
@@ -139765,6 +140826,22 @@
     },
     "RGB" : {
 
+    },
+    "Rhythm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rhythm"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리듬"
+          }
+        }
+      }
     },
     "Right-to-Left Manga Mode" : {
       "localizations" : {
@@ -141071,6 +142148,22 @@
     "Run" : {
 
     },
+    "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS·EXIF·개인정보 프라이버시 쉴드 포렌식 스캔 (.privacyshield.json)"
+          }
+        }
+      }
+    },
     "Run a WCAG 2.1 color contrast & colorblindness audit (.a11y.json)" : {
       "localizations" : {
         "en" : {
@@ -141200,6 +142293,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사진 구도 코치 실행"
+          }
+        }
+      }
+    },
+    "Run Privacy Shield Audit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Privacy Shield Audit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프라이버시 쉴드 감사 실행"
           }
         }
       }
@@ -142802,6 +143911,22 @@
         }
       }
     },
+    "Save Atlas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Atlas"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아틀라스 저장"
+          }
+        }
+      }
+    },
     "Save Atom" : {
       "localizations" : {
         "de" : {
@@ -143074,6 +144199,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 BibTeX"
+          }
+        }
+      }
+    },
+    "Save Brief" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Brief"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "브리프 저장"
           }
         }
       }
@@ -145493,6 +146634,22 @@
         }
       }
     },
+    "Save Picks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Picks"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선별 저장"
+          }
+        }
+      }
+    },
     "Save Plist" : {
       "localizations" : {
         "de" : {
@@ -145717,6 +146874,22 @@
     },
     "Save Proto" : {
 
+    },
+    "Save Radar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Radar"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "레이더 저장"
+          }
+        }
+      }
     },
     "Save Receipt" : {
       "localizations" : {
@@ -147768,6 +148941,22 @@
     "Scans a business card photo or contact screenshot on-device using Vision OCR and on-device AI, returning an import-ready Contacts (.vcf) card." : {
 
     },
+    "Scans files for hidden GPS coordinates, EXIF serials, faces, barcodes, and PII (.privacyshield.json) on-device." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scans files for hidden GPS coordinates, EXIF serials, faces, barcodes, and PII (.privacyshield.json) on-device."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 속 숨겨진 GPS 좌표, EXIF 시리얼, 얼굴, 바코드 및 개인정보를 온디바이스로 스캔합니다(.privacyshield.json)."
+          }
+        }
+      }
+    },
     "Scans photos, PDFs, and text documents completely on-device using Vision, ImageIO, and NSDataDetector to detect embedded GPS coordinates, visible faces, camera EXIF, or personal contact info." : {
 
     },
@@ -147923,6 +149112,22 @@
     "Scores a batch of photos on-device using Vision Image Aesthetics and Face Capture Quality, returning the top-ranked shots and score breakdown." : {
 
     },
+    "Scores aesthetics, vDSP sharpness, face capture quality, Vision 26 lens smudge, and duplicate similarity (.bestshot.json)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores aesthetics, vDSP sharpness, face capture quality, Vision 26 lens smudge, and duplicate similarity (.bestshot.json)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미학, vDSP 선명도, 얼굴 품질, Vision 26 렌즈 얼룩 및 유사 중복도를 분석합니다(.bestshot.json)."
+          }
+        }
+      }
+    },
     "Scores overall and paragraph-level sentiment and emotional tone on-device using NaturalLanguage." : {
 
     },
@@ -147937,6 +149142,22 @@
     },
     "Scores video frames on-device using Vision Image Aesthetics to find the sharpest visual moment and exports a trimmed highlight MP4 clip." : {
 
+    },
+    "Scoring burst sharpness, faces & Vision 26 lens smudge…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scoring burst sharpness, faces & Vision 26 lens smudge…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 26으로 연사 선명도·얼굴·렌즈 얼룩 분석 중…"
+          }
+        }
+      }
     },
     "Scoring frames with Vision Aesthetics…" : {
       "localizations" : {
@@ -148324,6 +149545,22 @@
         }
       }
     },
+    "Scrub all GPS & EXIF metadata from this image" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrub all GPS & EXIF metadata from this image"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 이미지의 모든 GPS 및 EXIF 메타데이터 제거"
+          }
+        }
+      }
+    },
     "Scrub GPS & EXIF metadata from all %lld photos" : {
       "localizations" : {
         "de" : {
@@ -148448,6 +149685,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除兩張照片的 GPS 與 EXIF 中繼資料"
+          }
+        }
+      }
+    },
+    "Scrub GPS & EXIF metadata from this photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrub GPS & EXIF metadata from this photo"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사진의 GPS 및 EXIF 메타데이터 제거"
           }
         }
       }
@@ -148768,6 +150021,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除全部 %lld 個 PDF 的隱藏中繼資料"
+          }
+        }
+      }
+    },
+    "Scrub hidden metadata from this PDF" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrub hidden metadata from this PDF"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 PDF의 숨겨진 메타데이터 제거"
           }
         }
       }
@@ -149426,6 +150695,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在裝置端使用 CryptoKit AES-256-GCM（PBKDF2-HMAC-SHA256，20 萬次疊代）將檔案封存至零知識加密 .myvault 容器，或解鎖現有的 .myvault。"
+          }
+        }
+      }
+    },
+    "Search concepts…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search concepts…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개념·키워드 검색…"
           }
         }
       }
@@ -150569,6 +151854,25 @@
         }
       }
     },
+    "semantic atlas" : {
+
+    },
+    "Semantic Atlas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semantic Atlas"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시맨틱 아틀라스"
+          }
+        }
+      }
+    },
     "Semantic Content Tagging" : {
       "localizations" : {
         "de" : {
@@ -151373,6 +152677,9 @@
     "Settings updated." : {
 
     },
+    "SHA · %@" : {
+
+    },
     "SHA %@…" : {
 
     },
@@ -151809,6 +153116,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "銳化精細細節與清晰邊緣"
+          }
+        }
+      }
+    },
+    "Sharpness" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharpness"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선명도"
           }
         }
       }
@@ -153210,6 +154533,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "絲滑 ND 長曝光"
+          }
+        }
+      }
+    },
+    "similar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "similar"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유사"
           }
         }
       }
@@ -154999,6 +156338,22 @@
     "Smart-renamed %lld file(s) using capture date and on-device Vision AI content." : {
 
     },
+    "Smudge!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smudge!"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "얼룩!"
+          }
+        }
+      }
+    },
     "snapshots" : {
 
     },
@@ -155776,7 +157131,26 @@
         }
       }
     },
+    "Sound Event Radar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound Event Radar"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사운드 이벤트 레이더"
+          }
+        }
+      }
+    },
     "sound highlight" : {
+
+    },
+    "sound radar" : {
 
     },
     "soundanalysis" : {
@@ -159654,6 +161028,22 @@
     },
     "strip gps" : {
 
+    },
+    "Strip metadata and re-wrap this media cleanly" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strip metadata and re-wrap this media cleanly"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 미디어의 메타데이터를 제거하고 깔끔하게 다시 저장"
+          }
+        }
+      }
     },
     "Strip metadata from ${inputFiles} as ${outputFormat}" : {
 
@@ -177220,6 +178610,22 @@
     "UI 디자인 감사" : {
 
     },
+    "Unable to analyze burst photos and lens clarity." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to analyze burst photos and lens clarity."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연사 사진과 렌즈 청결도를 분석할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to analyze or parse the contract clause X-Ray." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -177285,6 +178691,22 @@
         }
       }
     },
+    "Unable to analyze video hook and pacing rhythm." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to analyze video hook and pacing rhythm."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상 훅과 페이싱 리듬을 분석할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to analyze writing tone and readability." : {
       "localizations" : {
         "en" : {
@@ -177303,6 +178725,38 @@
     },
     "Unable to build or render the Excalidraw diagram." : {
 
+    },
+    "Unable to classify acoustic sound events." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to classify acoustic sound events."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음향 소리 이벤트를 분류할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Unable to complete privacy and metadata scan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to complete privacy and metadata scan."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프라이버시 및 메타데이터 스캔을 완료할 수 없습니다."
+          }
+        }
+      }
     },
     "Unable to create or parse the Lottie vector animation." : {
 
@@ -177419,6 +178873,22 @@
     },
     "Unable to generate or inspect the Apple Metal shader." : {
 
+    },
+    "Unable to map semantic document similarity." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to map semantic document similarity."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문서 의미 유사도를 매핑할 수 없습니다."
+          }
+        }
+      }
     },
     "Unable to parse or generate the 3D printer G-Code toolpath." : {
 
@@ -180706,6 +182176,9 @@
         }
       }
     },
+    "video hook" : {
+
+    },
     "Video or Photo Burst" : {
       "localizations" : {
         "de" : {
@@ -181779,6 +183252,22 @@
     },
     "visual" : {
 
+    },
+    "Visual" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visual"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시각"
+          }
+        }
+      }
     },
     "Visual description of the artwork to create." : {
 
@@ -182902,6 +184391,22 @@
     "voice" : {
 
     },
+    "Voice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성"
+          }
+        }
+      }
+    },
     "Voice Band" : {
       "localizations" : {
         "de" : {
@@ -183218,6 +184723,22 @@
     },
     "vs" : {
 
+    },
+    "vs #1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vs #1"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1위 비교"
+          }
+        }
+      }
     },
     "W3C Design Tokens · %lld colors · 4 type styles · 5 spacing steps" : {
 
@@ -184945,6 +186466,9 @@
     "개인정보" : {
 
     },
+    "개인정보 스캔" : {
+
+    },
     "검색 가능한 pdf" : {
 
     },
@@ -185059,6 +186583,9 @@
     "레이텍" : {
 
     },
+    "렌즈 얼룩" : {
+
+    },
     "로드맵" : {
 
     },
@@ -185116,6 +186643,9 @@
     "메타데이터" : {
 
     },
+    "메타데이터 감사" : {
+
+    },
     "메타데이터 삭제" : {
 
     },
@@ -185147,6 +186677,9 @@
 
     },
     "문서 스캔" : {
+
+    },
+    "문서 유사도" : {
 
     },
     "문서구조" : {
@@ -185275,6 +186808,9 @@
     "빛궤적" : {
 
     },
+    "사운드 레이더" : {
+
+    },
     "사운드 하이라이트" : {
 
     },
@@ -185330,6 +186866,9 @@
 
     },
     "소리 분석" : {
+
+    },
+    "소리 타임라인" : {
 
     },
     "소셜 팩" : {
@@ -185407,6 +186946,9 @@
     "슬로우 모션" : {
 
     },
+    "시맨틱 아틀라스" : {
+
+    },
     "시차 카드" : {
 
     },
@@ -185476,10 +187018,16 @@
     "연대기" : {
 
     },
+    "연사 선별" : {
+
+    },
     "연사 정리" : {
 
     },
     "영상 챕터" : {
+
+    },
+    "영상 훅" : {
 
     },
     "영수증" : {
@@ -185551,10 +187099,16 @@
     "음향 분류" : {
 
     },
+    "음향 이벤트" : {
+
+    },
     "음향 프로파일" : {
 
     },
     "음향 하이라이트" : {
+
+    },
+    "의미 지도" : {
 
     },
     "의사결정 매트릭스" : {
@@ -185821,6 +187375,12 @@
     "패치" : {
 
     },
+    "페이싱 분석" : {
+
+    },
+    "편집 리듬" : {
+
+    },
     "포토 저널" : {
 
     },
@@ -185837,6 +187397,9 @@
 
     },
     "프라이버시" : {
+
+    },
+    "프라이버시 쉴드" : {
 
     },
     "프레임" : {

@@ -9213,6 +9213,248 @@ extension CreateMeetingActionHubIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension CreateMeetingActionHubIntent: LongRunningIntent {}
 
+// MARK: - Studio Vega Apple AI Intents
+
+struct CurateBestShotBurstIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Rank Best-Shot Burst Photos"
+    static let description = IntentDescription(
+        "Scores aesthetics, vDSP sharpness, face capture quality, Vision 26 lens smudge, and duplicate similarity (.bestshot.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["best shot", "burst", "lens smudge", "베스트 샷", "연사 선별", "렌즈 얼룩"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photos", supportedContentTypes: [.image])
+    var photos: [IntentFile]?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Rank best shots and check lens smudge for \(\.$photos)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Scoring burst sharpness, faces & Vision 26 lens smudge…")
+
+        let urls = (photos ?? []).compactMap(\.fileURL)
+        let res = try await StudioVegaAppleEngines.createOrInspectBestShot(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Best-Shot Curator"),
+                detail: res.summaryText,
+                badges: ["Vision 26", "Lens Doctor"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CurateBestShotBurstIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CurateBestShotBurstIntent: LongRunningIntent {}
+
+struct CreateSoundEventRadarIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Sound Event Radar"
+    static let description = IntentDescription(
+        "Classifies 300+ acoustic sound events onto an interactive timeline (.soundradar.json) using Apple SoundAnalysis.",
+        categoryName: "Studio AI",
+        searchKeywords: ["sound radar", "sound analysis", "audio events", "사운드 레이더", "소리 타임라인", "음향 이벤트"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video", supportedContentTypes: [.audio, .movie])
+    var mediaFile: IntentFile?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Map sound events in \(\.$mediaFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Classifying 300+ sound events with SoundAnalysis…")
+
+        let urls = [mediaFile?.fileURL].compactMap { $0 }
+        let res = try await StudioVegaAppleEngines.createOrInspectSoundRadar(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Sound Event Radar"),
+                detail: res.summaryText,
+                badges: ["SoundAnalysis", "Timeline"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateSoundEventRadarIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateSoundEventRadarIntent: LongRunningIntent {}
+
+struct RunPrivacyShieldAuditIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Run Privacy Shield Audit"
+    static let description = IntentDescription(
+        "Scans files for hidden GPS coordinates, EXIF serials, faces, barcodes, and PII (.privacyshield.json) on-device.",
+        categoryName: "Studio AI",
+        searchKeywords: ["privacy shield", "exif", "gps", "pii", "프라이버시 쉴드", "개인정보 스캔", "메타데이터 감사"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "File", supportedContentTypes: [.item])
+    var targetFile: IntentFile?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Audit privacy metadata and PII in \(\.$targetFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Auditing EXIF GPS, PII & metadata forensics…")
+
+        let urls = [targetFile?.fileURL].compactMap { $0 }
+        let res = try await StudioVegaAppleEngines.createOrInspectPrivacyShield(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Privacy Shield"),
+                detail: res.summaryText,
+                badges: ["ImageIO", "CryptoKit"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RunPrivacyShieldAuditIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RunPrivacyShieldAuditIntent: LongRunningIntent {}
+
+struct AnalyzeVideoHookPacingIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Video Hook & Pacing"
+    static let description = IntentDescription(
+        "Audits first-3-second hook strength, scene cuts, audio energy, and best cover frame (.pacedirector.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["video hook", "pacing", "shorts", "reels", "영상 훅", "페이싱 분석", "편집 리듬"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Video", supportedContentTypes: [.movie])
+    var videoFile: IntentFile?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze hook and pacing rhythm of \(\.$videoFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Analyzing video 3s hook, cuts & pacing rhythm…")
+
+        let urls = [videoFile?.fileURL].compactMap { $0 }
+        let res = try await StudioVegaAppleEngines.createOrInspectPaceDirector(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Pace Director"),
+                detail: res.summaryText,
+                badges: ["AVFoundation", "Vision"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzeVideoHookPacingIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzeVideoHookPacingIntent: LongRunningIntent {}
+
+struct BuildSemanticDocAtlasIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Build Semantic Document Atlas"
+    static let description = IntentDescription(
+        "Maps documents into an interactive NLEmbedding similarity constellation and cluster digest (.semanticatlas.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["semantic atlas", "embeddings", "cluster", "시맨틱 아틀라스", "문서 유사도", "의미 지도"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Documents", supportedContentTypes: [.pdf, .plainText, .image])
+    var documents: [IntentFile]?
+
+    @Parameter(title: "Topic")
+    var topicNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Map semantic similarity across \(\.$documents)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Computing NLEmbedding semantic document similarity…")
+
+        let urls = (documents ?? []).compactMap(\.fileURL)
+        let res = try await StudioVegaAppleEngines.createOrInspectSemanticAtlas(urls, promptTopic: topicNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Semantic Atlas"),
+                detail: res.summaryText,
+                badges: ["NLEmbedding", "Clusters"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BuildSemanticDocAtlasIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BuildSemanticDocAtlasIntent: LongRunningIntent {}
+
 
 
 
