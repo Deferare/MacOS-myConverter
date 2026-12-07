@@ -769,14 +769,41 @@ final class StudioWorkspaceModel {
     }
 
     func selectResultFromHistory(_ result: StudioExecutionResult) {
+        followUpTask?.cancel()
         latestResult = result
         aiFollowUpPrompts = []
+        aiLiveTypingCache.removeAll()
+        aiLiveTypingSuggestions = []
+        liveTypingQueryKey = ""
+
+        guard result.clarification == nil, SmartPresetAssistant.availability == .available else {
+            return
+        }
+        let selectedID = result.id
+        let prompt = result.sourcePrompt ?? lastExecutedPrompt ?? ""
+        let expectedFollowUpLang = Self.resolvedTypingNLLanguage(for: prompt)
+        let attachedExtsSnapshot = attachedURLs.map(\.pathExtension).filter { !$0.isEmpty }
+        followUpTask = Task { [weak self] in
+            let suggested = await StudioAgentRunner.suggestFollowUpPrompts(
+                originalPrompt: prompt,
+                result: result,
+                attachedExtensions: attachedExtsSnapshot
+            )
+            let filtered = self?.sanitizeAISuggestions(suggested, expectedLanguage: expectedFollowUpLang) ?? []
+            guard !Task.isCancelled, let self, self.latestResult?.id == selectedID, !filtered.isEmpty else {
+                return
+            }
+            self.aiFollowUpPrompts = filtered
+        }
     }
 
     func dismissResult() {
         followUpTask?.cancel()
         latestResult = nil
         aiFollowUpPrompts = []
+        aiLiveTypingCache.removeAll()
+        aiLiveTypingSuggestions = []
+        liveTypingQueryKey = ""
         errorMessage = nil
         livePlanSummary = nil
         liveReasoningWhisper = nil

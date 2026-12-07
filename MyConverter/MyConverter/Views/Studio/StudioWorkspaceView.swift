@@ -789,17 +789,34 @@ struct StudioWorkspaceView: View {
 
                             GlassEffectContainer(spacing: 6) {
                                 HStack(spacing: 6) {
-                                    Text("\(percentage)%")
-                                        .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
-                                        .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
-                                        .padding(.horizontal, 9)
-                                        .padding(.vertical, 4)
-                                        .glassEffect(
-                                            .regular.tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.22 : 0.12)),
-                                            in: Capsule()
-                                        )
-                                        .contentTransition(.numericText(countsDown: false))
-                                        .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
+                                    HStack(spacing: 5) {
+                                        Circle()
+                                            .fill(isCompletedBeat ? Color.green : phasePrimary)
+                                            .frame(width: 5.5, height: 5.5)
+                                            .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
+                                        Text("\(percentage)%")
+                                            .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+                                            .foregroundStyle(isCompletedBeat ? Color.green : phasePrimary)
+                                            .contentTransition(.numericText(countsDown: false))
+                                    }
+                                    .padding(.horizontal, 9.5)
+                                    .padding(.vertical, 4)
+                                    .glassEffect(
+                                        .regular.tint((isCompletedBeat ? Color.green : phasePrimary).opacity(colorScheme == .dark ? 0.22 : 0.12)),
+                                        in: Capsule()
+                                    )
+                                    .overlay {
+                                        Capsule()
+                                            .strokeBorder(
+                                                LinearGradient(
+                                                    colors: [.white.opacity(colorScheme == .dark ? 0.30 : 0.62), .clear],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.65
+                                            )
+                                    }
+                                    .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: percentage)
 
                                     Image(systemName: "chevron.down")
                                         .font(.caption2.weight(.semibold))
@@ -7051,11 +7068,22 @@ private struct StudioSingleOutputHeroCard: View {
                                 .foregroundStyle(.white)
                                 .offset(x: 1.5)
                                 .frame(width: 54, height: 54)
-                                .glassEffect(.regular.interactive(), in: Circle())
-                                .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
-                                .scaleEffect(isPreviewHovered ? 1.07 : 1.0)
+                                .glassEffect(.regular.tint(activeAccentColor.opacity(0.18)).interactive(), in: Circle())
+                                .overlay {
+                                    Circle()
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: [.white.opacity(0.58), activeAccentColor.opacity(0.28), .clear],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            ),
+                                            lineWidth: 1.0
+                                        )
+                                }
+                                .shadow(color: activeAccentColor.opacity(isPreviewHovered ? 0.36 : 0.22), radius: isPreviewHovered ? 16 : 12, y: 4)
+                                .scaleEffect(isPreviewHovered ? 1.08 : 1.0)
                         }
-                        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.04, pressedScale: 0.94))
+                        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.04, pressedScale: 0.92))
                         .help("Play video inline")
                     }
                 }
@@ -7216,7 +7244,7 @@ private struct StudioSingleOutputHeroCard: View {
                     .contentTransition(.numericText())
             }
 
-            // Center: spacious tactile PCM waveform scrubber
+            // Center: spacious tactile PCM waveform scrubber with live acoustic ambient glow
             StudioAudioWaveformScrubber(
                 bars: audioController.waveformBars,
                 progress: progress,
@@ -7227,6 +7255,25 @@ private struct StudioSingleOutputHeroCard: View {
                 audioController.seek(toFraction: fraction)
             }
             .frame(height: 40)
+            .background {
+                if audioController.isPlaying && !reduceMotion {
+                    Capsule(style: .continuous)
+                        .fill(
+                            RadialGradient(
+                                colors: [
+                                    activeAccentColor.opacity((colorScheme == .dark ? 0.22 : 0.12) * max(0.35, activeBarEnergy)),
+                                    activeSecondaryAccentColor.opacity((colorScheme == .dark ? 0.10 : 0.05) * max(0.35, activeBarEnergy)),
+                                    .clear
+                                ],
+                                center: UnitPoint(x: min(max(progress, 0.08), 0.92), y: 0.5),
+                                startRadius: 4,
+                                endRadius: 120
+                            )
+                        )
+                        .allowsHitTesting(false)
+                        .animation(.easeOut(duration: 0.18), value: activeBarEnergy)
+                }
+            }
 
             // Optional toggleable Accelerate vDSP FFT Forensic Spectrogram ribbon
             if showAudioSpectrogram {

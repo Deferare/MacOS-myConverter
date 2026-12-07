@@ -21246,6 +21246,9 @@
         }
       }
     },
+    "Analyzing video frames" : {
+
+    },
     "Analyzing video highlights & KeyFrame with MediaIntelligence…" : {
       "localizations" : {
         "en" : {
@@ -23963,6 +23966,9 @@
           }
         }
       }
+    },
+    "Applying media preset" : {
+
     },
     "Applying Preset" : {
       "localizations" : {
@@ -35655,6 +35661,9 @@
         }
       }
     },
+    "Building PDF template" : {
+
+    },
     "Building photo contact-sheet PDF…" : {
       "localizations" : {
         "de" : {
@@ -45164,6 +45173,9 @@
           }
         }
       }
+    },
+    "Composing media" : {
+
     },
     "Composing photo collage…" : {
       "localizations" : {
@@ -63322,6 +63334,9 @@
     "Crafting bilingual & SoundAnalysis SDH captions…" : {
 
     },
+    "Crafting creative output" : {
+
+    },
     "Crafts an adaptive Light, Dark, Tinted, and Liquid Glass app icon & brand kit (.iconkit.json) using Apple Vision foreground cutout and CoreImage." : {
 
     },
@@ -76698,6 +76713,15 @@
           }
         }
       }
+    },
+    "Editing audio" : {
+
+    },
+    "Editing PDF" : {
+
+    },
+    "Editing video" : {
+
     },
     "Editorial Monochrome" : {
       "localizations" : {
@@ -97075,6 +97099,9 @@
         }
       }
     },
+    "Generating chart or card" : {
+
+    },
     "Generating high-res barcode…" : {
       "localizations" : {
         "de" : {
@@ -98289,6 +98316,9 @@
           }
         }
       }
+    },
+    "Grading color & RAW" : {
+
     },
     "GraphQL Schema Studio" : {
 
@@ -103081,6 +103111,9 @@
           }
         }
       }
+    },
+    "Inspecting media" : {
+
     },
     "Inspecting media files…" : {
       "localizations" : {
@@ -110943,6 +110976,9 @@
 
     },
     "mastering" : {
+
+    },
+    "Mastering audio DSP" : {
 
     },
     "Mastering audio through AVAudioEngine DSP…" : {
@@ -122672,6 +122708,9 @@
         }
       }
     },
+    "Organizing workspace files" : {
+
+    },
     "Original" : {
       "localizations" : {
         "de" : {
@@ -123407,6 +123446,9 @@
           }
         }
       }
+    },
+    "Packaging files" : {
+
     },
     "packing list" : {
 
@@ -129947,6 +129989,12 @@
           }
         }
       }
+    },
+    "Processing document" : {
+
+    },
+    "Processing images" : {
+
     },
     "Processing invisible PNG provenance seal…" : {
       "localizations" : {
@@ -144059,6 +144107,9 @@
         }
       }
     },
+    "Running Apple Vision" : {
+
+    },
     "Running custom FFmpeg pipeline…" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -144118,6 +144169,12 @@
         }
       }
     },
+    "Running Design & Motion Lab" : {
+
+    },
+    "Running Dev & Data Lab" : {
+
+    },
     "Running forensic file X-Ray & SHA-256 audit…" : {
 
     },
@@ -144137,6 +144194,9 @@
           }
         }
       }
+    },
+    "Running Media AI Lab" : {
+
     },
     "Running native hardware-accelerated processing" : {
       "localizations" : {
@@ -144356,6 +144416,9 @@
           }
         }
       }
+    },
+    "Running Studio tool" : {
+
     },
     "Running your request in MyConverter Studio now." : {
 
@@ -159547,6 +159610,9 @@
     "speech" : {
 
     },
+    "Speech & subtitles" : {
+
+    },
     "Speech Diarize" : {
 
     },
@@ -161976,77 +162042,15 @@
     "stems" : {
 
     },
-    "Step %lld · Analyzing video frames" : {
-
-    },
-    "Step %lld · Applying media preset" : {
-
-    },
-    "Step %lld · Building PDF template" : {
-
-    },
-    "Step %lld · Composing media" : {
-
-    },
-    "Step %lld · Crafting creative output" : {
-
-    },
-    "Step %lld · Editing audio" : {
-
-    },
-    "Step %lld · Editing PDF" : {
-
-    },
-    "Step %lld · Editing video" : {
-
-    },
-    "Step %lld · Generating chart or card" : {
-
-    },
-    "Step %lld · Grading color & RAW" : {
-
-    },
-    "Step %lld · Inspecting media" : {
-
-    },
-    "Step %lld · Mastering audio DSP" : {
-
-    },
-    "Step %lld · Organizing workspace files" : {
-
-    },
-    "Step %lld · Packaging files" : {
-
-    },
-    "Step %lld · Processing document" : {
-
-    },
-    "Step %lld · Processing images" : {
-
-    },
-    "Step %lld · Running Apple Vision" : {
-
-    },
-    "Step %lld · Running Design & Motion Lab" : {
-
-    },
-    "Step %lld · Running Dev & Data Lab" : {
-
-    },
-    "Step %lld · Running Media AI Lab" : {
-
-    },
-    "Step %lld · Running Studio tool" : {
-
-    },
-    "Step %lld · Speech & subtitles" : {
-
-    },
-    "Step %lld · Synthesizing research & notes" : {
-
-    },
-    "Step %lld · Transcoding media" : {
-
+    "Step %lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld · %2$@"
+          }
+        }
+      }
     },
     "Step %lld of %lld · %@" : {
       "localizations" : {
@@ -167192,6 +167196,9 @@
 
     },
     "Synthesizing RealityKit MaterialX 3D PBR shader…" : {
+
+    },
+    "Synthesizing research & notes" : {
 
     },
     "Synthesizing smart chapters with Apple Intelligence…" : {
@@ -172389,6 +172396,9 @@
           }
         }
       }
+    },
+    "Transcoding media" : {
+
     },
     "Transcoding structured configuration…" : {
       "localizations" : {

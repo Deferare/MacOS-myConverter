@@ -161,11 +161,14 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         var tools = coreTools.map { tool in
             tool.name == "activateMediaToolkit" ? liveActivate : tool
         }
-        // Respect trimToolsToFitContextBudget on turn 0; only dynamically mount additional
+        // Respect trimToolsToFitContextBudget on turn 0; dynamically mount/unmount
         // core tools once a prior step mutates the workspace (e.g., 0 files -> generated file,
-        // or ZIP/PDF -> multiple images) while staying strictly within maxTier2Tools.
+        // ZIP/PDF -> multiple images, or switching to non-media text/PDF) while staying strictly within maxTier2Tools.
         guard liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil else {
             return tools
+        }
+        if !liveSupportsTranscode {
+            tools.removeAll { $0.name == "transcodeMedia" }
         }
         var seen = Set(tools.map(\.name))
         if liveSupportsTranscode, tools.count < maxTier2Tools, seen.insert("transcodeMedia").inserted {
@@ -294,60 +297,70 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         """
     }
 
-    private func friendlyToolCallWhisper(toolName: String, stepNumber: Int) -> String {
+    private func friendlyToolStepName(toolName: String) -> String {
         switch toolName {
         case "activateMediaToolkit":
             return String(localized: "Selecting Apple native toolkit…")
         case "transcodeMedia":
-            return String(localized: "Step \(stepNumber) · Transcoding media")
+            return String(localized: "Transcoding media")
         case "inspectOrCompareMedia":
-            return String(localized: "Step \(stepNumber) · Inspecting media")
+            return String(localized: "Inspecting media")
         case "manageWorkspaceFiles":
-            return String(localized: "Step \(stepNumber) · Organizing workspace files")
+            return String(localized: "Organizing workspace files")
         case "askUserClarification":
             return String(localized: "Preparing quick options…")
         case "editVideoTimeline", "styleAndMixVideo":
-            return String(localized: "Step \(stepNumber) · Editing video")
+            return String(localized: "Editing video")
         case "extractVideoVisuals":
-            return String(localized: "Step \(stepNumber) · Analyzing video frames")
+            return String(localized: "Analyzing video frames")
         case "transformImages", "styleImages":
-            return String(localized: "Step \(stepNumber) · Processing images")
+            return String(localized: "Processing images")
         case "proColorAndRAW":
-            return String(localized: "Step \(stepNumber) · Grading color & RAW")
+            return String(localized: "Grading color & RAW")
         case "visionMedia":
-            return String(localized: "Step \(stepNumber) · Running Apple Vision")
+            return String(localized: "Running Apple Vision")
         case "editAudio":
-            return String(localized: "Step \(stepNumber) · Editing audio")
+            return String(localized: "Editing audio")
         case "proAudioDSP":
-            return String(localized: "Step \(stepNumber) · Mastering audio DSP")
+            return String(localized: "Mastering audio DSP")
         case "composeImages":
-            return String(localized: "Step \(stepNumber) · Composing media")
+            return String(localized: "Composing media")
         case "editPDF":
-            return String(localized: "Step \(stepNumber) · Editing PDF")
+            return String(localized: "Editing PDF")
         case "processDocuments":
-            return String(localized: "Step \(stepNumber) · Processing document")
+            return String(localized: "Processing document")
         case "speechAndSubtitles":
-            return String(localized: "Step \(stepNumber) · Speech & subtitles")
+            return String(localized: "Speech & subtitles")
         case "creativeStudio":
-            return String(localized: "Step \(stepNumber) · Crafting creative output")
+            return String(localized: "Crafting creative output")
         case "bundleFilesAsZIP", "renameFiles":
-            return String(localized: "Step \(stepNumber) · Packaging files")
+            return String(localized: "Packaging files")
         case "convertMedia":
-            return String(localized: "Step \(stepNumber) · Applying media preset")
+            return String(localized: "Applying media preset")
         case "mediaAILab":
-            return String(localized: "Step \(stepNumber) · Running Media AI Lab")
+            return String(localized: "Running Media AI Lab")
         case "designAndMotionLab":
-            return String(localized: "Step \(stepNumber) · Running Design & Motion Lab")
+            return String(localized: "Running Design & Motion Lab")
         case "devAndDataLab":
-            return String(localized: "Step \(stepNumber) · Running Dev & Data Lab")
+            return String(localized: "Running Dev & Data Lab")
         case "knowledgeAndResearchLab":
-            return String(localized: "Step \(stepNumber) · Synthesizing research & notes")
+            return String(localized: "Synthesizing research & notes")
         case "chartsAndCards":
-            return String(localized: "Step \(stepNumber) · Generating chart or card")
+            return String(localized: "Generating chart or card")
         case "pdfTemplates":
-            return String(localized: "Step \(stepNumber) · Building PDF template")
+            return String(localized: "Building PDF template")
         default:
-            return String(localized: "Step \(stepNumber) · Running Studio tool")
+            return String(localized: "Running Studio tool")
+        }
+    }
+
+    private func friendlyToolCallWhisper(toolName: String, stepNumber: Int) -> String {
+        let stepName = friendlyToolStepName(toolName: toolName)
+        switch toolName {
+        case "activateMediaToolkit", "askUserClarification":
+            return stepName
+        default:
+            return String(localized: "Step \(stepNumber) · \(stepName)")
         }
     }
 
@@ -362,9 +375,14 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         let stepNum = toolCallCount.wrappedValue + 1
         let whisper = friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum)
         onReasoningWhisper(whisper)
-        if toolCall.toolName != "activateMediaToolkit" && toolCall.toolName != "askUserClarification" {
+        // Meta-orchestration tools do not emit onStepCompleted; excluding them prevents ghost steps
+        // in livePlannedSteps and keeps step pills synchronized with liveStepTrace across all locales.
+        let isMetaTool = toolCall.toolName == "activateMediaToolkit"
+            || toolCall.toolName == "askUserClarification"
+            || toolCall.toolName == "manageWorkspaceFiles"
+        if !isMetaTool {
             var labels = plannedStepLabels.wrappedValue
-            let cleanLabel = whisper.replacingOccurrences(of: "Step \(stepNum) · ", with: "")
+            let cleanLabel = friendlyToolStepName(toolName: toolCall.toolName)
             if labels.last != cleanLabel {
                 labels.append(cleanLabel)
                 plannedStepLabels.wrappedValue = labels

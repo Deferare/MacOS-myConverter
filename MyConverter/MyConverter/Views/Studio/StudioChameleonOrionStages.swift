@@ -69,13 +69,31 @@ struct StudioInteractiveProgressOrb: View {
                 .scaleEffect((!reduceMotion && !isCompleted && bloomBreathing) ? 1.12 : 0.96)
                 .opacity((!reduceMotion && !isCompleted && bloomBreathing) ? 1.0 : 0.78)
 
-            // Expanding optical ripple ring on phase change or completion
+            // Expanding dual optical ripple rings on phase change, press, or completion
             if !reduceMotion {
                 Circle()
-                    .strokeBorder(primaryTint.opacity(rippleOpacity), lineWidth: 1.4)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                (isCompleted ? Color.green : primaryTint).opacity(rippleOpacity),
+                                (isCompleted ? Color.mint : secondaryTint).opacity(rippleOpacity * 0.72)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: isCompleted ? 1.8 : 1.4
+                    )
                     .frame(width: 36, height: 36)
                     .scaleEffect(rippleScale)
                     .allowsHitTesting(false)
+
+                if isCompleted {
+                    Circle()
+                        .strokeBorder(Color.mint.opacity(rippleOpacity * 0.55), lineWidth: 1.0)
+                        .frame(width: 36, height: 36)
+                        .scaleEffect(max(0.86, rippleScale * 1.14))
+                        .allowsHitTesting(false)
+                }
             }
 
             // Frosted Liquid Glass core sphere with curved top specular crescent & inner refraction rim

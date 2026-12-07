@@ -74,6 +74,8 @@ struct StudioAltairLiquidProgressRail: View {
     @State private var hoveredMilestoneIndex: Int? = nil
     @State private var hoverFraction: CGFloat? = nil
     @State private var shimmerPhase: CGFloat = -0.35
+    @State private var milestoneWavePhase: CGFloat = -0.25
+    @State private var milestoneWaveOpacity: Double = 0
     @State private var meniscusBreath = false
     @State private var railWidth: CGFloat = 0
 
@@ -178,6 +180,23 @@ struct StudioAltairLiquidProgressRail: View {
                                             endPoint: UnitPoint(x: shimmerPhase + 0.25, y: 0.5)
                                         )
                                     )
+                                    .allowsHitTesting(false)
+                            }
+                            if !reduceMotion && milestoneWaveOpacity > 0.01 {
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                .clear,
+                                                Color.white.opacity(colorScheme == .dark ? 0.72 : 0.92),
+                                                .clear
+                                            ],
+                                            startPoint: UnitPoint(x: milestoneWavePhase - 0.22, y: 0.5),
+                                            endPoint: UnitPoint(x: milestoneWavePhase + 0.22, y: 0.5)
+                                        )
+                                    )
+                                    .opacity(milestoneWaveOpacity)
+                                    .blendMode(.plusLighter)
                                     .allowsHitTesting(false)
                             }
                         }
@@ -311,10 +330,16 @@ struct StudioAltairLiquidProgressRail: View {
                     meniscusBreath = true
                 }
             }
+            .onChange(of: milestones.count) { oldCount, newCount in
+                if newCount > oldCount {
+                    triggerMilestoneWave()
+                }
+            }
             .onChange(of: isCompleted) { _, done in
                 if done {
                     shimmerPhase = -0.35
                     meniscusBreath = false
+                    triggerMilestoneWave()
                 }
             }
 
@@ -347,6 +372,21 @@ struct StudioAltairLiquidProgressRail: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(statusMessage ?? phase.displayTitle))
         .accessibilityValue(Text("\(Int((clampedProgress * 100).rounded()))%"))
+    }
+
+    private func triggerMilestoneWave() {
+        guard !reduceMotion else { return }
+        milestoneWavePhase = -0.25
+        milestoneWaveOpacity = 1.0
+        withAnimation(.easeOut(duration: 0.72)) {
+            milestoneWavePhase = 1.25
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(480))
+            withAnimation(.easeOut(duration: 0.28)) {
+                milestoneWaveOpacity = 0
+            }
+        }
     }
 }
 

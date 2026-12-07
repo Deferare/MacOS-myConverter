@@ -167,12 +167,16 @@ struct StudioRegressionTests {
         #expect(agentText.contains("attachedExtensions: [String] = []"))
         #expect(profileText.contains("let maxActiveDomains: Int"))
         #expect(profileText.contains("studioLiveHasTranscodableMedia"))
+        #expect(profileText.contains("friendlyToolStepName(toolName:"))
+        #expect(profileText.contains(#"tools.removeAll { $0.name == "transcodeMedia" }"#))
+        #expect(profileText.contains(#"toolCall.toolName == "manageWorkspaceFiles""#))
         #expect(profileText.contains(".maximumResponseTokens("))
         #expect(profileText.contains("model.capabilities.contains(.toolCalling)"))
         #expect(toolsText.contains("let maxActiveDomains: Int"))
         #expect(registryText.contains("isTranscodableMediaFilename"))
         #expect(workspaceText.contains("let outputClassified = StudioCapabilityRegistry.classifyExtensions(outputExtsRaw)"))
         #expect(workspaceText.contains("attachedExtensions: attachedExtsSnapshot"))
+        #expect(workspaceText.contains("func selectResultFromHistory"))
     }
 
     @Test
