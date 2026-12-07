@@ -13427,7 +13427,10 @@ nonisolated extension StudioAdvancedEngines {
 
                 let cgImage: CGImage
                 let sourceProperties: [CFString: Any]?
-                if StudioWorkspaceModel.isImageFile(file) && trimmedVF.isEmpty && !request.toneMapHDRToSDR {
+                if StudioWorkspaceModel.isImageFile(file)
+                    && trimmedVF.isEmpty
+                    && !request.toneMapHDRToSDR
+                    && (request.startSeconds == nil || (request.startSeconds ?? 0) <= 0.01) {
                     let decodedPair: (CGImage, [CFString: Any]?) = try SecurityScopedResourceAccess.withAccess(to: src.url) {
                         guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
                               let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {

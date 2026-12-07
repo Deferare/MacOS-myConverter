@@ -249,25 +249,7 @@ final class StudioWorkspaceModel {
     }
 
     private static func resolvedTypingNLLanguage(for query: String?) -> NLLanguage {
-        let appLang = activeAppNLLanguage
-        guard let raw = query?.trimmingCharacters(in: .whitespacesAndNewlines), raw.count >= 2 else {
-            return appLang
-        }
-        if raw.unicodeScalars.contains(where: { (0xAC00...0xD7A3).contains($0.value) || (0x3131...0x318E).contains($0.value) }) {
-            return .korean
-        }
-        if raw.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) }) {
-            return .japanese
-        }
-        if raw.unicodeScalars.contains(where: { (0x4E00...0x9FFF).contains($0.value) }) {
-            return appLang == .traditionalChinese ? .traditionalChinese : .simplifiedChinese
-        }
-        let recognizer = NLLanguageRecognizer()
-        recognizer.processString(String(raw.prefix(200)))
-        if let (lang, conf) = recognizer.languageHypotheses(withMaximum: 1).first, conf >= 0.78 {
-            return lang
-        }
-        return appLang
+        StudioAgentRunner.resolvedOutputNLLanguage(forUserText: query)
     }
 
     private static func matchesLanguage(_ text: String, expected: NLLanguage) -> Bool {
@@ -659,6 +641,11 @@ final class StudioWorkspaceModel {
             attachedFileSignals = StudioAttachmentSignals()
             guard SmartPresetAssistant.availability == .available else { return }
             initialSuggestionTask = Task { [weak self] in
+                defer {
+                    if !Task.isCancelled {
+                        self?.initialSuggestionTask = nil
+                    }
+                }
                 let generated = await StudioAgentRunner.suggestInitialPrompts(
                     filenames: [],
                     hasVideos: false,
@@ -718,6 +705,11 @@ final class StudioWorkspaceModel {
             guard SmartPresetAssistant.availability == .available else { return }
             self.initialSuggestionTask?.cancel()
             self.initialSuggestionTask = Task { [weak self] in
+                defer {
+                    if !Task.isCancelled {
+                        self?.initialSuggestionTask = nil
+                    }
+                }
                 let generated = await StudioAgentRunner.suggestInitialPrompts(
                     filenames: filenames,
                     hasVideos: hasVid,
@@ -900,6 +892,7 @@ final class StudioWorkspaceModel {
         activeStepStartedAt = .now
         activeStepSymbol = systemImage
         executionPhase = .executing
+        streamingTextOutput = ""
         statusMessage = label
         advanceProgress(to: start, ceiling: max(start + 0.04, end - 0.025))
     }

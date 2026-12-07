@@ -88,6 +88,11 @@ enum StudioOnDeviceModelProvider {
     }
 
     @available(iOS 27.0, macOS 27.0, *)
+    nonisolated static var supportsToolCalling: Bool {
+        primaryModel.capabilities.contains(.toolCalling)
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
     nonisolated static var isAdvancedOnDeviceVariant: Bool {
         primaryModel.variant == .coreAdvanced3
     }
@@ -235,8 +240,8 @@ enum StudioCapabilityRegistry {
             domain: .imageEdit,
             supportedKinds: [.image],
             minFileCount: 1,
-            agentCatalogSummary: "imageEdit (`transformImages`, `styleImages`): ImageIO/CoreImage/Metal editing — resize/convert (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove or replace background color, extract animated GIF/APNG frames, text/tiled/logo watermark, App Icon set ZIP, social crop pack, circular avatar, rounded corners, grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or retro film date stamp.",
-            suggestionCapabilityLine: "Image Editing (ImageIO/CoreImage/Metal): resize/convert (WebP, PNG, JPEG, HEIC, AVIF), smart crop or pad (1:1, 16:9, 9:16, 4:5), rotate/flip, auto-enhance/filters, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove or replace background, watermark/logo, App Icon set, extract animated frames, social crop pack, avatar/rounded corners/grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or film date stamp."
+            agentCatalogSummary: "imageEdit (`transformImages`, `styleImages`): ImageIO/CoreImage/Metal editing — resize/convert (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, extract transparent handwritten signature PNG, extract animated GIF/APNG frames, text/tiled/logo watermark, App Icon set ZIP, social crop pack, circular avatar, rounded corners, grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or retro film date stamp.",
+            suggestionCapabilityLine: "Image Editing (ImageIO/CoreImage/Metal): resize/convert (WebP, PNG, JPEG, HEIC, AVIF), smart crop or pad (1:1, 16:9, 9:16, 4:5), rotate/flip, auto-enhance/filters, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background, extract transparent signature, watermark/logo, App Icon set, extract animated frames, social crop pack, avatar/rounded corners/grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or film date stamp."
         ),
         StudioToolDescriptor(
             id: "domain-pro-color-raw",
@@ -251,9 +256,9 @@ enum StudioCapabilityRegistry {
             id: "domain-vision-media",
             toolName: "visionMedia",
             domain: .visionMedia,
-            supportedKinds: [.image, .video],
+            supportedKinds: [.image, .video, .pdf, .text],
             minFileCount: 0,
-            agentCatalogSummary: "visionMedia (`visionMedia`): Apple Vision AI — 1-click Privacy Shield (anonymize faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, sensitive text redaction, best-shot curation & similar/duplicate photo clustering, Vision aesthetics & quality report, separate individual foreground subjects to transparent PNGs, QR/barcode scan & QR generation (works even with 0 files), document perspective scan/deskew, image scene classification, and Vision OCR text extraction.",
+            agentCatalogSummary: "visionMedia (`visionMedia`): Apple Vision AI — 1-click Privacy Shield (anonymize faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, sensitive text redaction, best-shot curation & similar/duplicate photo clustering, Vision aesthetics & quality report, separate individual foreground subjects to transparent PNGs, QR/barcode scan & QR generation (works even with 0 files), document perspective scan/deskew, image scene classification, and Vision OCR text extraction (images/videos/PDFs).",
             suggestionCapabilityLine: "Apple Vision AI: 1-click Privacy Shield (blur faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, pick best shots or find similar/duplicate photos, evaluate photo aesthetics/quality, separate individual foreground subjects, scan or generate QR/barcodes, deskew/scan documents, or run Vision OCR."
         ),
         StudioToolDescriptor(
@@ -289,8 +294,8 @@ enum StudioCapabilityRegistry {
             domain: .pdfTools,
             supportedKinds: [.pdf, .image],
             minFileCount: 1,
-            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, strip PDF metadata, convert to Dark Mode PDF, create 2-up landscape handout, and password-encrypt or decrypt PDF.",
-            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, split/extract/rotate/remove pages, add page numbers or watermark, strip metadata, Dark Mode or 2-up handout PDF, or encrypt/decrypt with password."
+            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight keywords across PDF pages (highlightKeywords), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, strip PDF metadata, convert to Dark Mode PDF, create 2-up landscape handout, and password-encrypt or decrypt PDF.",
+            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, inspect PDF structure, highlight keywords, split/extract/rotate/remove pages, add page numbers or watermark, strip metadata, Dark Mode or 2-up handout PDF, or encrypt/decrypt with password."
         ),
         StudioToolDescriptor(
             id: "domain-document-text",
@@ -298,17 +303,17 @@ enum StudioCapabilityRegistry {
             domain: .documentAndText,
             supportedKinds: [.text, .pdf, .image, .video, .audio],
             minFileCount: 0,
-            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), redact sensitive PII in text docs (redactSensitiveDoc), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
-            suggestionCapabilityLine: "Documents, Office & Data: read/search text, redact sensitive PII, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
+            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, find & replace text (findAndReplace), merge text documents (mergeTextDocs), analyze CSV/JSON statistics (analyzeData) or document word/entity metrics (textMetrics), save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), redact sensitive PII in text docs (redactSensitiveDoc), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
+            suggestionCapabilityLine: "Documents, Office & Data: read/search/find-replace/merge text, analyze CSV/JSON stats or document metrics, redact sensitive PII, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
         ),
         StudioToolDescriptor(
             id: "domain-speech-subtitles",
             toolName: "speechAndSubtitles",
             domain: .speechAndSubtitles,
-            supportedKinds: [.video, .audio, .text],
+            supportedKinds: [.video, .audio, .text, .pdf, .image],
             minFileCount: 0,
-            agentCatalogSummary: "speechAndSubtitles (`speechAndSubtitles`): Apple Speech & Translation — on-device speech-to-text transcript, generate SRT subtitles from speech, convert/shift/polish/strip subtitles (SRT/VTT/ASS), translate documents or create bilingual subtitles, synthesize speech audio (TTS, works even with 0 files), spoken audio briefing, audiogram quote video, and media chapters/brief.",
-            suggestionCapabilityLine: "Speech, Subtitles & Translation: transcribe audio/video to text or SRT subtitles, edit/shift/convert subtitles (SRT/VTT/ASS), translate text or create bilingual subtitles, synthesize voice audio (TTS), create spoken briefing/audiogram video, or generate media chapters."
+            agentCatalogSummary: "speechAndSubtitles (`speechAndSubtitles`): Apple Speech & Translation — on-device speech-to-text transcript, generate SRT subtitles from speech, convert/shift/polish/strip subtitles (SRT/VTT/ASS), translate documents/PDFs/images or create bilingual subtitles, synthesize speech audio (TTS, works even with 0 files), spoken audio briefing, audiogram quote video, and media chapters/brief.",
+            suggestionCapabilityLine: "Speech, Subtitles & Translation: transcribe audio/video to text or SRT subtitles, edit/shift/convert subtitles (SRT/VTT/ASS), translate documents/PDFs/images or create bilingual subtitles, synthesize voice audio (TTS), create spoken briefing/audiogram video, or generate media chapters."
         ),
         StudioToolDescriptor(
             id: "domain-creative-3d",
@@ -1111,6 +1116,10 @@ enum StudioAgentError: LocalizedError, Sendable {
 }
 
 enum StudioAgentRunner {
+    /// Shared KV-cache instruction prefix used by both `StudioSessionPrewarmer` and `StudioAgentRunner.run`
+    /// so on-device Apple Silicon prewarming reuses cached prefix tokens on the first prompt.
+    fileprivate nonisolated static let sharedAgentSystemHeader = "You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio."
+
     /// Runs the 100% on-device `FoundationModels` autonomous agent with a 2-Tier
     /// `LanguageModelSession.DynamicProfile`:
     /// - Tier 1 starts lean with core conversion/inspection tools + `activateMediaToolkit`.
@@ -1209,7 +1218,7 @@ enum StudioAgentRunner {
         let coreSystemPrompt: String
         if workingFiles.isEmpty {
             coreSystemPrompt = """
-            You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio.
+            \(Self.sharedAgentSystemHeader)
             Current date: \(currentDateLine)
             Workspace files: none attached.\(memoryBlock)
 
@@ -1220,7 +1229,7 @@ enum StudioAgentRunner {
             """
         } else {
             coreSystemPrompt = """
-            You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio.
+            \(Self.sharedAgentSystemHeader)
             Current date: \(currentDateLine)
             Workspace files (\(workingFiles.count)):
             \(richFileContext)\(planHint)\(memoryBlock)
@@ -2130,8 +2139,10 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
 
     private func handleToolOutput(_ toolCall: Transcript.ToolCall) async {
         if toolCall.toolName == "activateMediaToolkit" {
+            // Count every activateMediaToolkit invocation (including invalid/duplicate ones)
+            // so a confused model can never spin indefinitely before hitting maxToolkitSwaps.
+            toolkitSwapCount.wrappedValue += 1
             if lastToolkitSwapApplied.wrappedValue {
-                toolkitSwapCount.wrappedValue += 1
                 awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
                 lastToolCallFailed.wrappedValue = false
             } else {
@@ -2567,7 +2578,7 @@ private nonisolated struct StudioClarificationTool: Tool {
 // 1a. Image Transform, Resize, Crop & Cleanup Tool (`imageEdit`)
 private nonisolated struct StudioImageTransformTool: Tool {
     let name = "transformImages"
-    let description = "ImageIO/CoreImage/Metal image transform & cleanup: resize/convert format (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove background or replace background with solid hex color, or extract animated GIF/APNG frames."
+    let description = "ImageIO/CoreImage/Metal image transform & cleanup: resize/convert format (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, extract transparent handwritten signature PNG (extractSignature), or extract animated GIF/APNG frames."
     let context: StudioAgentContext
 
     @Generable
@@ -2575,7 +2586,8 @@ private nonisolated struct StudioImageTransformTool: Tool {
         @Guide(description: "Image transform operation.", .anyOf([
             "resize", "smartCrop", "padToAspectRatio", "rotateOrFlip", "applyFilter",
             "proAutoEnhance", "upscaleEnhance", "trimMargins", "straightenHorizon",
-            "stripMetadata", "removeBackground", "replaceBackgroundColor", "extractAnimatedFrames"
+            "stripMetadata", "removeBackground", "blurBackground", "replaceBackgroundColor",
+            "extractSignature", "extractAnimatedFrames"
         ]))
         var operation: String
 
@@ -2653,8 +2665,12 @@ private nonisolated struct StudioImageTransformTool: Tool {
             action = .straightenHorizon
         case "removeBackground":
             action = .removeBackground(cropToSubject: arguments.cropToSubject ?? false)
+        case "blurBackground":
+            action = .blurImageBackground(blurRadius: 18.0)
         case "replaceBackgroundColor":
             action = .replaceImageBackgroundColor(hexColor: arguments.backgroundHex ?? "#FFFFFF")
+        case "extractSignature":
+            action = .extractSignaturePNG
         default:
             let res = StudioAgentParsing.resolution(from: arguments.resolution) ?? .fhd1080p
             let fmt = ImageOutputFormatChoice(rawValue: arguments.outputFormat?.lowercased() ?? "") ?? .webp
@@ -3493,13 +3509,14 @@ private nonisolated struct StudioMediaConvertTool: Tool {
 /// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
 private nonisolated struct StudioPDFToolsTool: Tool {
     let name = "editPDF"
-    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
+    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight comma-separated keywords across pages (highlightKeywords), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
             "mergePDFs", "compressPDF", "renderToImages", "extractText", "ocrText", "makeSearchablePDF",
+            "inspectStructure", "highlightKeywords",
             "extractPages", "modifyPages", "rotatePages", "addPageNumbers", "watermark",
             "stripMetadata", "darkModePDF", "twoUpHandout", "encrypt", "decrypt"
         ]))
@@ -3520,7 +3537,7 @@ private nonisolated struct StudioPDFToolsTool: Tool {
         @Guide(description: "For rotatePages: 90, 180, or 270.")
         var degrees: Int?
 
-        @Guide(description: "For watermark: watermark text. For encrypt/decrypt: PDF password.")
+        @Guide(description: "For watermark: watermark text. For encrypt/decrypt: PDF password. For highlightKeywords: comma-separated terms to highlight.")
         var textOrPassword: String?
     }
 
@@ -3544,6 +3561,14 @@ private nonisolated struct StudioPDFToolsTool: Tool {
             action = .extractPDFText(startPage: arguments.startPage, endPage: arguments.endPage)
         case "makeSearchablePDF":
             action = .makeSearchablePDF
+        case "inspectStructure":
+            action = .inspectPDFStructure
+        case "highlightKeywords":
+            let terms = (arguments.textOrPassword ?? "")
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            action = .highlightPDFKeywords(keywords: terms)
         case "extractPages":
             action = .extractPDFPages(startPage: arguments.startPage, endPage: arguments.endPage, splitIndividually: arguments.splitOrReverse ?? false)
         case "modifyPages":
@@ -3574,32 +3599,33 @@ private nonisolated struct StudioPDFToolsTool: Tool {
 /// Documents, Office (DOCX/XLSX/PPTX), Structured Configs, SQLite & Scan Tool
 private nonisolated struct StudioDocumentAndTextTool: Tool {
     let name = "processDocuments"
-    let description = "Process text, code, Office & data files: read/search text (readText), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
+    let description = "Process text, code, Office & data files: read/search text (readText), find & replace text (findAndReplace: queryOrTitle=find, textContent=replaceWith), merge text files (mergeTextDocs), compute CSV/JSON stats (analyzeData: queryOrTitle=groupColumn, targetFormatOrMode=valueColumn), document word/entity metrics (textMetrics), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Document operation.", .anyOf([
-            "readText", "saveTextFile", "redactSensitiveDoc", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
+            "readText", "findAndReplace", "mergeTextDocs", "analyzeData", "textMetrics",
+            "saveTextFile", "redactSensitiveDoc", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
             "convertStructuredConfig", "extractJSON", "extractExpenseCSV",
             "compareDocuments", "auditRisksAndActions", "publishEPUB",
             "sqliteReport", "vaultEncryptDecrypt", "cleanDocumentScan"
         ]))
         var operation: String
 
-        @Guide(description: "Target format (e.g. md, txt, pdf, html, docx, xlsx, pptx, json, yaml, toml, csv, xml, plist) or vault mode (encrypt/decrypt).")
+        @Guide(description: "Target format (e.g. md, txt, pdf, html, docx, xlsx, pptx, json, yaml, toml, csv, xml, plist), vault mode (encrypt/decrypt), or valueColumn for analyzeData.")
         var targetFormatOrMode: String?
 
-        @Guide(description: "Optional search query, title, table filter, or passphrase.")
+        @Guide(description: "Optional search query, find string (findAndReplace), groupColumn (analyzeData), title, table filter, or passphrase.")
         var queryOrTitle: String?
 
-        @Guide(description: "For saveTextFile: full text/Markdown content to save into the output file.")
+        @Guide(description: "For saveTextFile: full text/Markdown content to save. For findAndReplace: replacement string.")
         var textContent: String?
 
         @Guide(description: "Optional slide count (for PPTX) or start line (for readText).")
         var countOrStartLine: Int?
 
-        @Guide(description: "For cleanDocumentScan: true for monochrome B&W scan.")
+        @Guide(description: "For cleanDocumentScan: true for monochrome B&W scan. For findAndReplace: true for case-sensitive match.")
         var monochrome: Bool?
     }
 
@@ -3629,6 +3655,18 @@ private nonisolated struct StudioDocumentAndTextTool: Tool {
         switch arguments.operation {
         case "readText":
             action = .readTextDocument(searchQuery: arguments.queryOrTitle, startLine: arguments.countOrStartLine, lineCount: nil)
+        case "findAndReplace":
+            let findText = arguments.queryOrTitle ?? ""
+            guard !findText.isEmpty else {
+                return "Specify the text to find in queryOrTitle and replacement text in textContent."
+            }
+            action = .replaceTextInDocument(find: findText, replaceWith: arguments.textContent ?? "", caseSensitive: arguments.monochrome ?? false)
+        case "mergeTextDocs":
+            action = .mergeTextDocuments
+        case "analyzeData":
+            action = .analyzeStructuredData(groupByColumn: arguments.queryOrTitle, valueColumn: arguments.targetFormatOrMode)
+        case "textMetrics":
+            action = .analyzeDocumentTextMetrics
         case "toMarkdown":
             action = .convertDocumentToMarkdown
         case "wordDOCX":
@@ -3821,10 +3859,7 @@ private actor StudioSessionPrewarmer {
     func prewarmIfNeeded() {
         guard case .available = StudioOnDeviceModelProvider.primaryModel.availability else { return }
         if warmSession == nil {
-            let corePrefix = """
-            You are MyConverter Studio's autonomous on-device media & file agent (100% local Apple Silicon).
-            Prefer `transcodeMedia` for FFmpeg/VideoToolbox/AudioToolbox/ImageIO format conversions, or call `activateMediaToolkit(domains: [...])` to mount native Apple tools (AVFoundation, CoreImage, Vision, PDFKit, Speech, Accelerate, Metal).
-            """
+            let corePrefix = StudioAgentRunner.sharedAgentSystemHeader
             if #available(iOS 27.0, macOS 27.0, *) {
                 warmSession = StudioOnDeviceModelProvider.makeSession(
                     model: StudioOnDeviceModelProvider.localLanguageModel,
@@ -3837,7 +3872,7 @@ private actor StudioSessionPrewarmer {
                 )
             }
         }
-        warmSession?.prewarm(promptPrefix: Prompt("Attached files:"))
+        warmSession?.prewarm()
     }
 }
 
@@ -4038,7 +4073,23 @@ extension StudioAgentRunner {
             ?? "en"
     }
 
-    private nonisolated static func resolvedOutputLanguageCode(forUserText text: String? = nil) -> String {
+    private nonisolated static let languageNeutralTechnicalTokens: Set<String> = [
+        "mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "gif", "apng",
+        "mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3", "midi",
+        "png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "bmp", "svg", "raw", "dng", "cr3", "nef", "arw",
+        "pdf", "zip", "srt", "vtt", "ass", "lrc", "json", "yaml", "toml", "csv", "xml", "plist", "html", "md", "txt",
+        "docx", "xlsx", "pptx", "epub", "usdz", "stl", "lut", "cube", "ahap", "icc", "exif", "gps",
+        "h264", "h.264", "hevc", "h265", "h.265", "prores", "vp9", "av1", "alac", "pcm", "hdr", "sdr",
+        "4k", "2k", "1080p", "720p", "480p", "1440p", "24fps", "30fps", "60fps", "120fps", "fps",
+        "lufs", "fft", "dsp", "ocr", "qr", "tts", "bgm", "pip", "ssim", "psnr", "p3", "srgb", "cmyk",
+        "1:1", "16:9", "9:16", "4:5", "4:3", "mb", "kb", "kbps", "hz", "khz", "10bit", "10-bit", "ffmpeg"
+    ]
+
+    /// Single source of truth for resolving suggestion/autocomplete output language across
+    /// both `StudioAgentRunner` and `StudioWorkspaceModel`, treating format/codec tokens
+    /// (e.g. "mp4", "hevc 4k", "gif 60fps") as language-neutral so non-English users
+    /// typing technical tokens keep native-language autocomplete.
+    nonisolated static func resolvedOutputLanguageCode(forUserText text: String? = nil) -> String {
         let appCode = activeAppLanguageCode()
         guard let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), raw.count >= 2 else {
             return appCode
@@ -4053,7 +4104,14 @@ extension StudioAgentRunner {
             return appCode.lowercased().hasPrefix("zh-hant") ? "zh-Hant" : "zh-Hans"
         }
         let words = raw.split(whereSeparator: \.isWhitespace)
-        guard words.count >= 2 || raw.count >= 8 else {
+        let nonTechnicalWords = words.filter { word in
+            let cleaned = word.lowercased().trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+            guard !cleaned.isEmpty else { return false }
+            if cleaned.allSatisfy({ $0.isNumber }) { return false }
+            return !languageNeutralTechnicalTokens.contains(cleaned)
+                && !languageNeutralTechnicalTokens.contains(word.lowercased())
+        }
+        guard !nonTechnicalWords.isEmpty, (nonTechnicalWords.count >= 2 || nonTechnicalWords.joined().count >= 6) else {
             return appCode
         }
         let recognizer = NLLanguageRecognizer()
@@ -4075,6 +4133,20 @@ extension StudioAgentRunner {
             }
         }
         return appCode
+    }
+
+    nonisolated static func resolvedOutputNLLanguage(forUserText text: String? = nil) -> NLLanguage {
+        let code = resolvedOutputLanguageCode(forUserText: text).lowercased()
+        if code.hasPrefix("ko") { return .korean }
+        if code.hasPrefix("ja") { return .japanese }
+        if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") { return .traditionalChinese }
+        if code.hasPrefix("zh") { return .simplifiedChinese }
+        if code.hasPrefix("de") { return .german }
+        if code.hasPrefix("es") { return .spanish }
+        if code.hasPrefix("fr") { return .french }
+        if code.hasPrefix("it") { return .italian }
+        if code.hasPrefix("pt") { return .portuguese }
+        return .english
     }
 
     private nonisolated static func activeAppLanguageDescriptor(forCode overrideCode: String? = nil) -> String {
@@ -4474,6 +4546,15 @@ extension StudioAgentRunner {
 }
 #else
 extension StudioAgentRunner {
+    nonisolated static func resolvedOutputNLLanguage(forUserText text: String? = nil) -> NLLanguage {
+        let code = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").lowercased()
+        if code.hasPrefix("ko") { return .korean }
+        if code.hasPrefix("ja") { return .japanese }
+        if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") { return .traditionalChinese }
+        if code.hasPrefix("zh") { return .simplifiedChinese }
+        return .english
+    }
+
     nonisolated static func suggestFollowUpPrompts(
         originalPrompt: String,
         result: StudioExecutionResult
