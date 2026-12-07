@@ -290,7 +290,7 @@ final class StudioWorkspaceModel {
         liveSuggestionTask?.cancel()
         let query = activePromptQuery
         guard !isRunning, query.count >= 2, SmartPresetAssistant.availability == .available else {
-            if query.isEmpty {
+            if query.count < 2 {
                 aiLiveTypingSuggestions = []
                 liveTypingQueryKey = ""
             }

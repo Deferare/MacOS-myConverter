@@ -12966,7 +12966,7 @@ nonisolated extension StudioAdvancedEngines {
                     ? "libwebp_anim"
                     : sanitizeVideoCodec(request.videoCodec, targetExt: targetExt)
                 let defaultHardwareVC: String? = {
-                    guard rawResolvedVC == nil else { return nil }
+                    guard rawResolvedVC == nil || (rawResolvedVC == "copy" && needsVideoReencode) else { return nil }
                     if itemIsStaticImage {
                         if targetExt == "webp" { return "libwebp" }
                         if targetExt == "avif" { return "libsvtav1" }
@@ -13175,7 +13175,7 @@ nonisolated extension StudioAdvancedEngines {
                 }()
                 let sanitizedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt)
                 let defaultAC: String? = {
-                    guard sanitizedAC == nil else { return nil }
+                    guard sanitizedAC == nil || (sanitizedAC == "copy" && effectiveNeedsAudioReencode) else { return nil }
                     if (autoSubtitleMuxCount > 0 || autoCoverArtAudioOnly || autoCoverArtVideo || singleInputAudioOffsetApplied || canSafelyCopyVideoStream) && canSafelyCopyAudioStream {
                         return "copy"
                     }
@@ -13418,7 +13418,7 @@ nonisolated extension StudioAdvancedEngines {
                supported.contains("public.avif") {
                 return "public.avif" as CFString
             }
-            if allInputsAreImages && trimmedVFForImageIO.isEmpty && !request.toneMapHDRToSDR && request.videoCodec == nil && parsedMetadata.isEmpty && (request.metadataTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) {
+            if allInputsAreImages && trimmedVFForImageIO.isEmpty && !request.toneMapHDRToSDR && request.videoCodec == nil && request.pixelFormat == nil && parsedMetadata.isEmpty && (request.metadataTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) {
                 switch targetExt {
                 case "jpg", "jpeg": return UTType.jpeg.identifier as CFString
                 case "png": return UTType.png.identifier as CFString
@@ -13976,9 +13976,14 @@ nonisolated extension StudioAdvancedEngines {
                     "-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1",
                     "-i", stagedInputURL.path(percentEncoded: false),
                     "-vf", bestCrop,
-                    "-c:v", vc,
-                    "-c:a", ac
+                    "-c:v", vc
                 ]
+                if vc == "h264_videotoolbox" {
+                    encodeArgs += ["-q:v", "68"]
+                } else if vc == "libvpx-vp9" {
+                    encodeArgs += ["-crf", "28", "-b:v", "0"]
+                }
+                encodeArgs += ["-c:a", ac]
                 if ["mp4", "mov"].contains(outExt) {
                     encodeArgs += ["-movflags", "+faststart"]
                 }
@@ -14443,8 +14448,10 @@ nonisolated extension StudioAdvancedEngines {
             return ["libopus", "copy"].contains(mapped) ? mapped : "libopus"
         case "ogg":
             return ["libvorbis", "libopus", "copy"].contains(mapped) ? mapped : "libvorbis"
-        case "m4a", "m4r":
+        case "m4a":
             return ["aac", "aac_at", "alac", "alac_at", "copy"].contains(mapped) ? mapped : "aac"
+        case "m4r", "3gp":
+            return ["aac", "aac_at", "copy"].contains(mapped) ? mapped : "aac"
         case "ts":
             return ["aac", "aac_at", "libmp3lame", "ac3", "eac3", "copy"].contains(mapped) ? mapped : "aac"
         default:

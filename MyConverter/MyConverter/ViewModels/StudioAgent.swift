@@ -240,8 +240,8 @@ enum StudioCapabilityRegistry {
             domain: .imageEdit,
             supportedKinds: [.image],
             minFileCount: 1,
-            agentCatalogSummary: "imageEdit (`transformImages`, `styleImages`): ImageIO/CoreImage/Metal editing — resize/convert (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, extract transparent handwritten signature PNG, extract animated GIF/APNG frames, text/tiled/logo watermark, App Icon set ZIP, social crop pack, circular avatar, rounded corners, grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or retro film date stamp.",
-            suggestionCapabilityLine: "Image Editing (ImageIO/CoreImage/Metal): resize/convert (WebP, PNG, JPEG, HEIC, AVIF), smart crop or pad (1:1, 16:9, 9:16, 4:5), rotate/flip, auto-enhance/filters, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background, extract transparent signature, watermark/logo, App Icon set, extract animated frames, social crop pack, avatar/rounded corners/grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or film date stamp."
+            agentCatalogSummary: "imageEdit (`transformImages`, `styleImages`): ImageIO/CoreImage/Metal editing — resize/convert (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, extract transparent handwritten signature PNG, extract animated GIF/APNG frames, encode image as Base64 Data URI (toBase64DataURI), text/tiled/logo watermark, App Icon set ZIP, social crop pack, circular avatar, rounded corners, grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or retro film date stamp.",
+            suggestionCapabilityLine: "Image Editing (ImageIO/CoreImage/Metal): resize/convert (WebP, PNG, JPEG, HEIC, AVIF), smart crop or pad (1:1, 16:9, 9:16, 4:5), rotate/flip, auto-enhance/filters, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background, extract transparent signature, encode Base64 Data URI, watermark/logo, App Icon set, extract animated frames, social crop pack, avatar/rounded corners/grid split, polaroid/border/mockup frame, ID photo sheet, die-cut stickers, or film date stamp."
         ),
         StudioToolDescriptor(
             id: "domain-pro-color-raw",
@@ -294,8 +294,8 @@ enum StudioCapabilityRegistry {
             domain: .pdfTools,
             supportedKinds: [.pdf, .image],
             minFileCount: 1,
-            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight keywords across PDF pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage), add header/footer text (addHeaderFooter), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, strip PDF metadata, convert to Dark Mode PDF, create 2-up landscape handout, and password-encrypt or decrypt PDF.",
-            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, inspect PDF structure, highlight keywords, stamp a signature image or header/footer, split/extract/rotate/remove pages, add page numbers or watermark, strip metadata, Dark Mode or 2-up handout PDF, or encrypt/decrypt with password."
+            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight keywords across PDF pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage), add header/footer text (addHeaderFooter), prepend a styled cover page (prependCoverPage), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, strip PDF metadata, convert to Dark Mode PDF, create 2-up landscape handout, and password-encrypt or decrypt PDF.",
+            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, inspect PDF structure, highlight keywords, stamp a signature image, header/footer, or cover page, split/extract/rotate/remove pages, add page numbers or watermark, strip metadata, Dark Mode or 2-up handout PDF, or encrypt/decrypt with password."
         ),
         StudioToolDescriptor(
             id: "domain-document-text",
@@ -303,8 +303,8 @@ enum StudioCapabilityRegistry {
             domain: .documentAndText,
             supportedKinds: [.text, .pdf, .image, .video, .audio],
             minFileCount: 0,
-            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, find & replace text (findAndReplace), merge text documents (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), analyze CSV/JSON statistics (analyzeData), document word/entity metrics (textMetrics), or sentiment & tone (sentimentTone), save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), redact sensitive PII in text docs (redactSensitiveDoc), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
-            suggestionCapabilityLine: "Documents, Office & Data: read/search/find-replace/merge text, generate unified .diff patch, analyze CSV/JSON stats, document metrics, or sentiment/tone, redact sensitive PII, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
+            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, synthesize/summarize long extracted text via on-device Map-Reduce (analyzeLongText), find & replace text (findAndReplace), merge text documents (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), analyze CSV/JSON statistics (analyzeData), document word/entity metrics (textMetrics), or sentiment & tone (sentimentTone), save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), redact sensitive PII in text docs (redactSensitiveDoc), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract tables to CSV (extractTableToCSV), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
+            suggestionCapabilityLine: "Documents, Office & Data: read/search/find-replace/merge text, summarize long documents on-device, generate unified .diff patch, analyze CSV/JSON stats, document metrics, or sentiment/tone, redact sensitive PII, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract tables or expenses to CSV/JSON, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
         ),
         StudioToolDescriptor(
             id: "domain-speech-subtitles",
@@ -312,8 +312,8 @@ enum StudioCapabilityRegistry {
             domain: .speechAndSubtitles,
             supportedKinds: [.video, .audio, .text, .pdf, .image],
             minFileCount: 0,
-            agentCatalogSummary: "speechAndSubtitles (`speechAndSubtitles`): Apple Speech & Translation — on-device speech-to-text transcript, generate SRT subtitles from speech, convert/shift/polish/strip subtitles (SRT/VTT/ASS), translate documents/PDFs/images or create bilingual subtitles, synthesize speech audio (TTS, works even with 0 files), spoken audio briefing, audiogram quote video, and media chapters/brief.",
-            suggestionCapabilityLine: "Speech, Subtitles & Translation: transcribe audio/video to text or SRT subtitles, edit/shift/convert subtitles (SRT/VTT/ASS), translate documents/PDFs/images or create bilingual subtitles, synthesize voice audio (TTS), create spoken briefing/audiogram video, or generate media chapters."
+            agentCatalogSummary: "speechAndSubtitles (`speechAndSubtitles`): Apple Speech & Translation — on-device speech-to-text transcript, generate SRT subtitles from speech, convert/shift/polish/strip subtitles (SRT/VTT/ASS), translate documents/PDFs/images or create bilingual subtitles, synthesize speech audio (TTS, works even with 0 files), spoken audio briefing, two-host AI podcast audio (twoHostPodcast), audiogram quote video, and media chapters/brief.",
+            suggestionCapabilityLine: "Speech, Subtitles & Translation: transcribe audio/video to text or SRT subtitles, edit/shift/convert subtitles (SRT/VTT/ASS), translate documents/PDFs/images or create bilingual subtitles, synthesize voice audio (TTS), create spoken briefing, two-host AI podcast, or audiogram video, or generate media chapters."
         ),
         StudioToolDescriptor(
             id: "domain-creative-3d",
@@ -321,8 +321,8 @@ enum StudioCapabilityRegistry {
             domain: .creativeAnd3D,
             supportedKinds: [.image, .video, .audio, .text, .pdf],
             minFileCount: 0,
-            agentCatalogSummary: "creativeAnd3D (`creativeStudio`): Apple native creative & spatial engines — Vision body-pose biomechanics HUD, depth cover poster, 3D USDZ / 3D-printable STL sculpture, Adobe .ase color swatch, invisible image watermark seal, MusicXML score, gradient poster (works even with 0 files), and interactive HTML outputs (briefing, data dashboard, study sheet, travel photo journal, brand color system).",
-            suggestionCapabilityLine: "Creative, 3D & Interactive HTML: generate 3D USDZ or STL relief, Vision body-pose HUD, depth cover/gradient poster, .ase color swatch, invisible image seal, MusicXML score, or interactive HTML briefing/dashboard/study sheet/photo journal."
+            agentCatalogSummary: "creativeAnd3D (`creativeStudio`): Apple native creative & spatial engines — Vision body-pose biomechanics HUD, depth cover poster, 3D USDZ / 3D-printable STL sculpture, Adobe .ase color swatch, invisible image watermark seal, MusicXML score, GPS route GPX map from geotagged photos (gpsRouteGPX), gradient poster or animated intro title video (gradientPoster / introTitleVideo, works even with 0 files or BGM), and interactive HTML outputs (briefing, data dashboard, study sheet, travel photo journal, brand color system).",
+            suggestionCapabilityLine: "Creative, 3D & Interactive HTML: generate 3D USDZ or STL relief, Vision body-pose HUD, depth cover/gradient poster or animated intro title video, GPS route GPX map, .ase color swatch, invisible image seal, MusicXML score, or interactive HTML briefing/dashboard/study sheet/photo journal."
         ),
         StudioToolDescriptor(
             id: "domain-archive-rename",
@@ -860,11 +860,49 @@ actor StudioAgentContext {
                 return 2_200
             }()
             let snippet = text.count > budget
-                ? String(text.prefix(budget)) + "\n…[truncated: showing first \(budget) of \(text.count) chars]"
+                ? String(text.prefix(budget)) + "\n…[truncated: showing first \(budget) of \(text.count) chars — call `processDocuments(operation: \"analyzeLongText\")` to synthesize the full extracted text on-device]"
                 : text
             report += "\nOutput text:\n\(snippet)"
         }
         return report
+    }
+
+    func synthesizeLongExtractedText(
+        instruction: String,
+        title: String,
+        saveAsFile: Bool,
+        fileExtension: String
+    ) async throws -> String {
+        let source = fullExtractedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !source.isEmpty else {
+            return "No extracted text is available yet. Read or extract text from a document, PDF, image, or audio file first."
+        }
+        #if canImport(FoundationModels)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd (EEE)"
+        let dateLine = formatter.string(from: .now)
+        onPhaseChanged(.synthesizing)
+        let synthesized = try await StudioMapReduceIntelligence.analyze(
+            fullText: source,
+            instruction: instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? originalPrompt : instruction,
+            currentDateLine: dateLine,
+            onProgress: onProgress,
+            onSubProgress: onSubProgress,
+            onStreamingText: onStreamingText
+        )
+        guard !synthesized.isEmpty else {
+            return "On-device synthesis returned empty text."
+        }
+        return try await recordTextIntelligence(
+            title: title,
+            content: synthesized,
+            saveAsFile: saveAsFile,
+            fileExtension: fileExtension
+        )
+        #else
+        return "On-device synthesis is unavailable on this OS."
+        #endif
     }
 
     func recordTextIntelligence(
@@ -2648,7 +2686,7 @@ private nonisolated struct StudioClarificationTool: Tool {
 // 1a. Image Transform, Resize, Crop & Cleanup Tool (`imageEdit`)
 private nonisolated struct StudioImageTransformTool: Tool {
     let name = "transformImages"
-    let description = "ImageIO/CoreImage/Metal image transform & cleanup: resize/convert format (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, extract transparent handwritten signature PNG (extractSignature), or extract animated GIF/APNG frames."
+    let description = "ImageIO/CoreImage/Metal image transform & cleanup: resize/convert format (WebP/PNG/JPEG/HEIC/AVIF), smart crop or aspect-fit pad, rotate/flip, filters, pro auto-enhance, 2x/4x Metal upscale, trim margins, straighten horizon, strip EXIF/GPS, remove/blur/replace background color, extract transparent handwritten signature PNG (extractSignature), extract animated GIF/APNG frames, or encode image as Base64 Data URI (toBase64DataURI)."
     let context: StudioAgentContext
 
     @Generable
@@ -2657,7 +2695,7 @@ private nonisolated struct StudioImageTransformTool: Tool {
             "resize", "smartCrop", "padToAspectRatio", "rotateOrFlip", "applyFilter",
             "proAutoEnhance", "upscaleEnhance", "trimMargins", "straightenHorizon",
             "stripMetadata", "removeBackground", "blurBackground", "replaceBackgroundColor",
-            "extractSignature", "extractAnimatedFrames"
+            "extractSignature", "extractAnimatedFrames", "toBase64DataURI"
         ]))
         var operation: String
 
@@ -2741,6 +2779,8 @@ private nonisolated struct StudioImageTransformTool: Tool {
             action = .replaceImageBackgroundColor(hexColor: arguments.backgroundHex ?? "#FFFFFF")
         case "extractSignature":
             action = .extractSignaturePNG
+        case "toBase64DataURI":
+            action = .convertImageToBase64DataURI
         default:
             let res = StudioAgentParsing.resolution(from: arguments.resolution) ?? .fhd1080p
             let fmt = ImageOutputFormatChoice(rawValue: arguments.outputFormat?.lowercased() ?? "") ?? .webp
@@ -3590,14 +3630,14 @@ private nonisolated struct StudioMediaConvertTool: Tool {
 /// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
 private nonisolated struct StudioPDFToolsTool: Tool {
     let name = "editPDF"
-    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight comma-separated keywords across pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage: startPage=optional page, textOrPassword=corner bottomRight/bottomLeft/topRight/topLeft), add header/footer text (addHeaderFooter: textOrPassword='Header|Footer'), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
+    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight comma-separated keywords across pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage: startPage=optional page, textOrPassword=corner bottomRight/bottomLeft/topRight/topLeft), add header/footer text (addHeaderFooter: textOrPassword='Header|Footer'), prepend a styled cover page (prependCoverPage: textOrPassword='Title|Subtitle|Theme'), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
             "mergePDFs", "compressPDF", "renderToImages", "extractText", "ocrText", "makeSearchablePDF",
-            "inspectStructure", "highlightKeywords", "signWithImage", "addHeaderFooter",
+            "inspectStructure", "highlightKeywords", "signWithImage", "addHeaderFooter", "prependCoverPage",
             "extractPages", "modifyPages", "rotatePages", "addPageNumbers", "watermark",
             "stripMetadata", "darkModePDF", "twoUpHandout", "encrypt", "decrypt"
         ]))
@@ -3618,7 +3658,7 @@ private nonisolated struct StudioPDFToolsTool: Tool {
         @Guide(description: "For rotatePages: 90, 180, or 270.")
         var degrees: Int?
 
-        @Guide(description: "For watermark: watermark text. For encrypt/decrypt: PDF password. For highlightKeywords: comma-separated terms. For signWithImage: corner (bottomRight/bottomLeft/topRight/topLeft). For addHeaderFooter: 'Header|Footer'.")
+        @Guide(description: "For watermark: watermark text. For encrypt/decrypt: PDF password. For highlightKeywords: comma-separated terms. For signWithImage: corner (bottomRight/bottomLeft/topRight/topLeft). For addHeaderFooter: 'Header|Footer'. For prependCoverPage: 'Title|Subtitle|Theme'.")
         var textOrPassword: String?
     }
 
@@ -3664,6 +3704,14 @@ private nonisolated struct StudioPDFToolsTool: Tool {
             let header = parts.first.flatMap { $0.isEmpty ? nil : $0 }
             let footer = parts.count > 1 ? (parts[1].isEmpty ? nil : parts[1]) : nil
             action = .addPDFHeaderFooter(headerText: header, footerText: footer)
+        case "prependCoverPage":
+            let raw = arguments.textOrPassword ?? ""
+            let parts = raw.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let title = parts.first.flatMap { $0.isEmpty ? nil : $0 } ?? "Document"
+            let subtitle = parts.count > 1 ? (parts[1].isEmpty ? nil : parts[1]) : nil
+            let theme = parts.count > 2 ? (parts[2].isEmpty ? "midnight" : parts[2]) : "midnight"
+            action = .prependPDFCoverPage(title: title, subtitle: subtitle, theme: theme)
         case "extractPages":
             action = .extractPDFPages(startPage: arguments.startPage, endPage: arguments.endPage, splitIndividually: arguments.splitOrReverse ?? false)
         case "modifyPages":
@@ -3694,15 +3742,15 @@ private nonisolated struct StudioPDFToolsTool: Tool {
 /// Documents, Office (DOCX/XLSX/PPTX), Structured Configs, SQLite & Scan Tool
 private nonisolated struct StudioDocumentAndTextTool: Tool {
     let name = "processDocuments"
-    let description = "Process text, code, Office & data files: read/search text (readText), find & replace text (findAndReplace: queryOrTitle=find, textContent=replaceWith), merge text files (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), compute CSV/JSON stats (analyzeData: queryOrTitle=groupColumn, targetFormatOrMode=valueColumn), document word/entity metrics (textMetrics), analyze sentiment & tone (sentimentTone), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
+    let description = "Process text, code, Office & data files: read/search text (readText), synthesize/summarize long truncated extracted text on-device via Map-Reduce (analyzeLongText: textContent=instruction, targetFormatOrMode=optional md/txt/pdf/html to save), find & replace text (findAndReplace: queryOrTitle=find, textContent=replaceWith), merge text files (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), compute CSV/JSON stats (analyzeData: queryOrTitle=groupColumn, targetFormatOrMode=valueColumn), document word/entity metrics (textMetrics), analyze sentiment & tone (sentimentTone), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract tables to CSV (extractTableToCSV), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Document operation.", .anyOf([
-            "readText", "findAndReplace", "mergeTextDocs", "unifiedDiff", "analyzeData", "textMetrics", "sentimentTone",
+            "readText", "analyzeLongText", "findAndReplace", "mergeTextDocs", "unifiedDiff", "analyzeData", "textMetrics", "sentimentTone",
             "saveTextFile", "redactSensitiveDoc", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
-            "convertStructuredConfig", "extractJSON", "extractExpenseCSV",
+            "convertStructuredConfig", "extractTableToCSV", "extractJSON", "extractExpenseCSV",
             "compareDocuments", "auditRisksAndActions", "publishEPUB",
             "sqliteReport", "vaultEncryptDecrypt", "cleanDocumentScan"
         ]))
@@ -3714,7 +3762,7 @@ private nonisolated struct StudioDocumentAndTextTool: Tool {
         @Guide(description: "Optional search query, find string (findAndReplace), groupColumn (analyzeData), title, table filter, or passphrase.")
         var queryOrTitle: String?
 
-        @Guide(description: "For saveTextFile: full text/Markdown content to save. For findAndReplace: replacement string.")
+        @Guide(description: "For saveTextFile: full text/Markdown content to save. For findAndReplace: replacement string. For analyzeLongText: optional synthesis instruction.")
         var textContent: String?
 
         @Guide(description: "Optional slide count (for PPTX) or start line (for readText).")
@@ -3726,6 +3774,18 @@ private nonisolated struct StudioDocumentAndTextTool: Tool {
 
     func call(arguments: Arguments) async throws -> String {
         let fmt = arguments.targetFormatOrMode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "md"
+        if arguments.operation == "analyzeLongText" {
+            let requestedFmt = arguments.targetFormatOrMode?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let allowedExts: Set<String> = ["md", "txt", "pdf", "html"]
+            let saveFile = requestedFmt.map { allowedExts.contains($0) } ?? false
+            let ext = saveFile ? (requestedFmt ?? "md") : "md"
+            return try await context.synthesizeLongExtractedText(
+                instruction: arguments.textContent ?? context.originalPrompt,
+                title: arguments.queryOrTitle ?? String(localized: "Apple Intelligence"),
+                saveAsFile: saveFile,
+                fileExtension: ext
+            )
+        }
         if arguments.operation == "saveTextFile" {
             let body = arguments.textContent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let resolvedBody: String
@@ -3776,6 +3836,8 @@ private nonisolated struct StudioDocumentAndTextTool: Tool {
             action = .createOrConvertPresentationPPTX(targetFormat: fmt, theme: "modern", slideCount: max(3, min(20, arguments.countOrStartLine ?? 8)), titleHint: arguments.queryOrTitle, promptTopic: context.originalPrompt)
         case "convertStructuredConfig":
             action = .convertStructuredConfig(targetFormat: fmt)
+        case "extractTableToCSV":
+            action = .extractTableToCSV
         case "extractJSON":
             action = .extractStructuredDocumentJSON
         case "extractExpenseCSV":
@@ -3804,14 +3866,14 @@ private nonisolated struct StudioDocumentAndTextTool: Tool {
 /// Apple Speech, Subtitles (SRT/VTT/ASS), On-Device Translation & TTS Tool
 private nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
     let name = "speechAndSubtitles"
-    let description = "On-device Speech & Translation: transcribe audio/video speech to text (transcribeSpeech), generate SRT subtitles from speech (generateSubtitlesSRT), convert/shift/polish/strip subtitles (editSubtitles), translate text or create bilingual subtitles (translate), synthesize speech audio TTS (synthesizeSpeech), spoken audio briefing (spokenBriefing), audiogram quote video (audiogramQuoteVideo), or generate chapters & brief (chaptersAndBrief)."
+    let description = "On-device Speech & Translation: transcribe audio/video speech to text (transcribeSpeech), generate SRT subtitles from speech (generateSubtitlesSRT), convert/shift/polish/strip subtitles (editSubtitles), translate text or create bilingual subtitles (translate), synthesize speech audio TTS (synthesizeSpeech), spoken audio briefing (spokenBriefing), two-host conversational AI podcast audio (twoHostPodcast), audiogram quote video (audiogramQuoteVideo), or generate chapters & brief (chaptersAndBrief)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Speech/subtitle operation.", .anyOf([
             "transcribeSpeech", "generateSubtitlesSRT", "editSubtitles", "translate",
-            "synthesizeSpeech", "spokenBriefing", "audiogramQuoteVideo", "chaptersAndBrief"
+            "synthesizeSpeech", "spokenBriefing", "twoHostPodcast", "audiogramQuoteVideo", "chaptersAndBrief"
         ]))
         var operation: String
 
@@ -3862,6 +3924,8 @@ private nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
             )
         case "spokenBriefing":
             action = .generateSpokenAudioBriefing
+        case "twoHostPodcast":
+            action = .generateTwoHostAIPodcast
         case "audiogramQuoteVideo":
             action = .createAudiogramQuoteVideo
         case "chaptersAndBrief":
@@ -3876,14 +3940,14 @@ private nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
 /// Creative, 3D Spatial (USDZ/STL), Vision Pose HUD, Color Swatch & Interactive HTML Tool
 private nonisolated struct StudioCreativeAnd3DTool: Tool {
     let name = "creativeStudio"
-    let description = "Apple native creative, spatial & publishing engines: 3D USDZ model (spatial3DUSDZ), 3D-printable STL sculpture (sculpt3DSTL), Vision body-pose biomechanics HUD (bodyPoseHUD), depth cover poster (depthCoverPoster), gradient poster (gradientPoster), Adobe .ase color swatch (colorSwatchASE), invisible image seal (invisibleSeal), MusicXML score (musicXMLScore), or interactive HTML (interactiveBriefingHTML, interactiveDashboardHTML, studySheetHTML, travelJournalHTML, brandColorSystemHTML)."
+    let description = "Apple native creative, spatial & publishing engines: 3D USDZ model (spatial3DUSDZ), 3D-printable STL sculpture (sculpt3DSTL), Vision body-pose biomechanics HUD (bodyPoseHUD), depth cover poster (depthCoverPoster), gradient poster (gradientPoster), animated intro title MP4 video with optional BGM (introTitleVideo: titleOrHint=title, subtitleOrMode=subtitle, numericOption=durationSec), GPS route GPX map from geotagged photos (gpsRouteGPX), Adobe .ase color swatch (colorSwatchASE), invisible image seal (invisibleSeal), MusicXML score (musicXMLScore), or interactive HTML (interactiveBriefingHTML, interactiveDashboardHTML, studySheetHTML, travelJournalHTML, brandColorSystemHTML)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Creative operation.", .anyOf([
-            "spatial3DUSDZ", "sculpt3DSTL", "bodyPoseHUD", "depthCoverPoster", "gradientPoster",
-            "colorSwatchASE", "invisibleSeal", "musicXMLScore",
+            "spatial3DUSDZ", "sculpt3DSTL", "bodyPoseHUD", "depthCoverPoster", "gradientPoster", "introTitleVideo",
+            "gpsRouteGPX", "colorSwatchASE", "invisibleSeal", "musicXMLScore",
             "interactiveBriefingHTML", "interactiveDashboardHTML",
             "studySheetHTML", "travelJournalHTML", "brandColorSystemHTML"
         ]))
@@ -3895,7 +3959,7 @@ private nonisolated struct StudioCreativeAnd3DTool: Tool {
         @Guide(description: "Optional subtitle, mode (embed/inspect for seal; relief/lithophane for STL), or aspect ratio.")
         var subtitleOrMode: String?
 
-        @Guide(description: "Optional count (swatch count, transpose semitones, or STL width in mm).")
+        @Guide(description: "Optional count (swatch count, transpose semitones, STL width in mm, or introTitleVideo duration in seconds).")
         var numericOption: Int?
     }
 
@@ -3922,6 +3986,16 @@ private nonisolated struct StudioCreativeAnd3DTool: Tool {
                 aspectRatio: "4:5",
                 theme: "editorial"
             )
+        case "introTitleVideo":
+            action = .createIntroTitleVideo(
+                title: arguments.titleOrHint ?? "Studio Title",
+                subtitle: arguments.subtitleOrMode,
+                aspectRatio: "16:9",
+                theme: "sunset",
+                durationSeconds: Double(max(2, min(arguments.numericOption ?? 5, 20)))
+            )
+        case "gpsRouteGPX":
+            action = .generateGeospatialRouteGPX
         case "colorSwatchASE":
             action = .extractColorSwatchASE(swatchCount: max(3, min(16, arguments.numericOption ?? 8)))
         case "invisibleSeal":
