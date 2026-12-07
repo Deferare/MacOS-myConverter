@@ -450,8 +450,28 @@ struct StudioWorkspaceView: View {
                     .padding(.vertical, isCompact ? 14 : 18)
             }
         }
+        .overlay {
+            if isPromptFocused && !model.isRunning {
+                RoundedRectangle(cornerRadius: isCompact ? 24 : 28, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Self.studioPrimaryTint.opacity(colorScheme == .dark ? 0.55 : 0.42),
+                                Color.white.opacity(colorScheme == .dark ? 0.22 : 0.65),
+                                Self.studioSecondaryTint.opacity(colorScheme == .dark ? 0.48 : 0.34)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.2
+                    )
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
         .scaleEffect(reduceMotion ? 1.0 : (isDropTargeted ? 1.008 : 1.0))
         .animation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.78), value: isDropTargeted)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isPromptFocused)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleFileDrop(providers: providers)
         }
@@ -800,6 +820,14 @@ struct StudioWorkspaceView: View {
                     }
                 }
 
+                if !isStepTraceExpanded && nodes.count < 2 {
+                    StudioExecutionPhaseRibbon(
+                        phase: model.executionPhase,
+                        primaryTint: phasePrimary,
+                        secondaryTint: phaseSecondary
+                    )
+                }
+
                 if !isStepTraceExpanded && nodes.count >= 2 {
                     ScrollViewReader { scrollProxy in
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -1029,11 +1057,11 @@ struct StudioWorkspaceView: View {
             .background {
                 if node.state == .active {
                     Capsule(style: .continuous)
-                        .fill(activeTint.opacity(colorScheme == .dark ? (isSelected ? 0.26 : 0.19) : (isSelected ? 0.16 : 0.11)))
+                        .fill(phaseTint.opacity(colorScheme == .dark ? (isSelected ? 0.28 : 0.20) : (isSelected ? 0.17 : 0.12)))
                         .matchedGeometryEffect(id: "studioMultiStepHighlight", in: executionStageNamespace)
                 } else if isSelected {
                     Capsule(style: .continuous)
-                        .fill(activeTint.opacity(colorScheme == .dark ? 0.24 : 0.14))
+                        .fill(phaseTint.opacity(colorScheme == .dark ? 0.24 : 0.14))
                 } else if node.state == .completed {
                     Capsule(style: .continuous)
                         .fill(Color.green.opacity(colorScheme == .dark ? 0.14 : 0.09))
@@ -1046,8 +1074,8 @@ struct StudioWorkspaceView: View {
                 Capsule(style: .continuous)
                     .strokeBorder(
                         isSelected
-                            ? activeTint.opacity(0.55)
-                            : (node.state == .active ? activeTint.opacity(0.28) : Color.clear),
+                            ? phaseTint.opacity(0.60)
+                            : (node.state == .active ? phaseTint.opacity(0.32) : Color.clear),
                         lineWidth: 1
                     )
             }
@@ -3074,6 +3102,11 @@ private enum StudioOutputFileCategory: Equatable {
     case cadDXF
     case graphql
     case metalShader
+    case meshGradient
+    case httpRequest
+    case regexLab
+    case cronSchedule
+    case protobuf
     case calendar
     case contact
     case webpage
@@ -3176,6 +3209,10 @@ private enum StudioOutputFileCategory: Equatable {
             return .graphql
         case "metal", "glsl", "wgsl":
             return .metalShader
+        case "http", "rest":
+            return .httpRequest
+        case "proto":
+            return .protobuf
         case "json":
             let lowerName = url.lastPathComponent.lowercased()
             if lowerName.hasSuffix(".tokens.json") {
@@ -3183,6 +3220,15 @@ private enum StudioOutputFileCategory: Equatable {
             }
             if lowerName.hasSuffix(".lottie.json") {
                 return .lottie
+            }
+            if lowerName.hasSuffix(".mesh.json") {
+                return .meshGradient
+            }
+            if lowerName.hasSuffix(".regex.json") {
+                return .regexLab
+            }
+            if lowerName.hasSuffix(".cron.json") {
+                return .cronSchedule
             }
             return .textData
         case "ics":
@@ -3249,6 +3295,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .cadDXF: return Color(red: 0.16, green: 0.62, blue: 1.0)
         case .graphql: return Color(red: 0.88, green: 0.24, blue: 0.58)
         case .metalShader: return Color(red: 0.44, green: 0.36, blue: 0.98)
+        case .meshGradient: return Color(red: 0.22, green: 0.72, blue: 0.98)
+        case .httpRequest: return Color(red: 0.08, green: 0.72, blue: 0.52)
+        case .regexLab: return Color(red: 0.56, green: 0.34, blue: 0.98)
+        case .cronSchedule: return Color(red: 0.14, green: 0.68, blue: 0.88)
+        case .protobuf: return Color(red: 0.14, green: 0.56, blue: 0.98)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3306,6 +3357,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .cadDXF: return .teal
         case .graphql: return .indigo
         case .metalShader: return .cyan
+        case .meshGradient: return .pink
+        case .httpRequest: return .cyan
+        case .regexLab: return .cyan
+        case .cronSchedule: return .indigo
+        case .protobuf: return .teal
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3363,6 +3419,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .cadDXF: return "ruler.fill"
         case .graphql: return "point.3.filled.connected.trianglepath.dotted"
         case .metalShader: return "wand.and.rays"
+        case .meshGradient: return "circle.grid.3x3.fill"
+        case .httpRequest: return "arrow.left.arrow.right.circle.fill"
+        case .regexLab: return "text.magnifyingglass"
+        case .cronSchedule: return "clock.arrow.2.circlepath"
+        case .protobuf: return "shippingbox.fill"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3495,6 +3556,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save GraphQL")
         case .metalShader:
             return String(localized: "Save Shader")
+        case .meshGradient:
+            return String(localized: "Save Mesh")
+        case .httpRequest:
+            return String(localized: "Save HTTP")
+        case .regexLab:
+            return String(localized: "Save Regex")
+        case .cronSchedule:
+            return String(localized: "Save Cron")
+        case .protobuf:
+            return String(localized: "Save Proto")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -5403,6 +5474,56 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .metalShader:
             StudioInteractiveShaderStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .meshGradient:
+            StudioInteractiveMeshGradientStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .httpRequest:
+            StudioInteractiveHTTPRequestStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .regexLab:
+            StudioInteractiveRegexLabStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .cronSchedule:
+            StudioInteractiveCronScheduleStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .protobuf:
+            StudioInteractiveProtobufStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,

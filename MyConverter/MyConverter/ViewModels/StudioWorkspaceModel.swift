@@ -12265,6 +12265,77 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrInspectMeshGradient(moodHint, promptTopic):
+            let res = try await StudioLuminaAppleEngines.createOrInspectMeshGradient(
+                files.compactMap(\.fileURL),
+                moodHint: moodHint,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Mesh Gradient Studio"),
+                systemImage: "circle.grid.3x3.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectHTTPCollection(promptTopic):
+            let res = try await StudioLuminaAppleEngines.createOrInspectHTTPCollection(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "HTTP Playground"),
+                systemImage: "arrow.left.arrow.right.circle.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectRegexLab(promptTopic):
+            let res = try await StudioLuminaAppleEngines.createOrInspectRegexLab(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Regex Pattern Lab"),
+                systemImage: "text.magnifyingglass",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectCronSchedule(promptTopic):
+            let res = try await StudioLuminaAppleEngines.createOrInspectCronSchedule(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Cron Schedule Lab"),
+                systemImage: "clock.arrow.2.circlepath",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectProtobufSchema(promptTopic):
+            let res = try await StudioLuminaAppleEngines.createOrInspectProtobufSchema(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Protobuf Schema Studio"),
+                systemImage: "shippingbox.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -14449,6 +14520,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectDXFBlueprint(targetFormat: String, promptTopic: String?)
     case generateOrInspectGraphQLSchema(promptTopic: String?)
     case generateOrInspectMetalShader(styleHint: String?, promptTopic: String?)
+    case createOrInspectMeshGradient(moodHint: String?, promptTopic: String?)
+    case createOrInspectHTTPCollection(promptTopic: String?)
+    case createOrInspectRegexLab(promptTopic: String?)
+    case createOrInspectCronSchedule(promptTopic: String?)
+    case createOrInspectProtobufSchema(promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -14610,7 +14686,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .synthesizeOrInspectMaterialX,
              .createOrInspectDXFBlueprint,
              .generateOrInspectGraphQLSchema,
-             .generateOrInspectMetalShader:
+             .generateOrInspectMetalShader,
+             .createOrInspectMeshGradient,
+             .createOrInspectHTTPCollection,
+             .createOrInspectRegexLab,
+             .createOrInspectCronSchedule,
+             .createOrInspectProtobufSchema:
             return false
         default:
             return true
@@ -14785,6 +14866,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectDXFBlueprint: String(localized: "Drafting precision 2D CAD DXF blueprint…")
         case .generateOrInspectGraphQLSchema: String(localized: "Compiling GraphQL SDL schema & queries…")
         case .generateOrInspectMetalShader: String(localized: "Compiling SwiftUI stitchable Apple Metal shader…")
+        case .createOrInspectMeshGradient: String(localized: "Synthesizing 3×3 SwiftUI MeshGradient palette…")
+        case .createOrInspectHTTPCollection: String(localized: "Building interactive HTTP & cURL playground…")
+        case .createOrInspectRegexLab: String(localized: "Compiling & verifying on-device Regex pattern…")
+        case .createOrInspectCronSchedule: String(localized: "Calculating Cron schedule & next run timeline…")
+        case .createOrInspectProtobufSchema: String(localized: "Synthesizing proto3 Protocol Buffers schema…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -15149,6 +15235,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "point.3.filled.connected.trianglepath.dotted"
         case .generateOrInspectMetalShader:
             "wand.and.rays"
+        case .createOrInspectMeshGradient:
+            "circle.grid.3x3.fill"
+        case .createOrInspectHTTPCollection:
+            "arrow.left.arrow.right.circle.fill"
+        case .createOrInspectRegexLab:
+            "text.magnifyingglass"
+        case .createOrInspectCronSchedule:
+            "clock.arrow.2.circlepath"
+        case .createOrInspectProtobufSchema:
+            "shippingbox.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -15288,6 +15384,21 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("metal shader") || lower.contains(".metal") || lower.contains("메탈 셰이더") || lower.contains("셰이더 만들어") || lower.contains("glsl shader") {
             return .generateOrInspectMetalShader(styleHint: nil, promptTopic: prompt)
+        }
+        if lower.contains("mesh gradient") || lower.contains(".mesh.json") || lower.contains("메시 그라데이션") || lower.contains("메쉬 그라데이션") {
+            return .createOrInspectMeshGradient(moodHint: nil, promptTopic: prompt)
+        }
+        if lower.contains(".http") || lower.contains(".rest") || lower.contains("http request") || lower.contains("api 테스트") || lower.contains("rest client") {
+            return .createOrInspectHTTPCollection(promptTopic: prompt)
+        }
+        if lower.contains("regex") || lower.contains("regular expression") || lower.contains("정규식") || lower.contains("정규표현식") {
+            return .createOrInspectRegexLab(promptTopic: prompt)
+        }
+        if lower.contains("cron") || lower.contains("크론") || lower.contains("crontab") {
+            return .createOrInspectCronSchedule(promptTopic: prompt)
+        }
+        if lower.contains(".proto") || lower.contains("protobuf") || lower.contains("protocol buffer") || lower.contains("프로토버프") || lower.contains("grpc") {
+            return .createOrInspectProtobufSchema(promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")

@@ -10523,6 +10523,16 @@
     "{%lld}" : {
 
     },
+    "/%@/%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "/%1$@/%2$@"
+          }
+        }
+      }
+    },
     "#%@" : {
 
     },
@@ -11694,6 +11704,9 @@
     "%lld formats" : {
 
     },
+    "%lld headers" : {
+
+    },
     "%lld hits · %lld swells" : {
       "localizations" : {
         "de" : {
@@ -12127,6 +12140,9 @@
           }
         }
       }
+    },
+    "%lld live matches" : {
+
     },
     "%lld members" : {
 
@@ -13739,6 +13755,9 @@
     "×" : {
 
     },
+    "= %lld" : {
+
+    },
     "~%lld min" : {
 
     },
@@ -14035,6 +14054,9 @@
         }
       }
     },
+    "1 live match" : {
+
+    },
     "1 page" : {
 
     },
@@ -14265,6 +14287,12 @@
 
     },
     "3.0x (3x Fast)" : {
+
+    },
+    "3×3 MeshGradient · %@ · 9 optical control points" : {
+
+    },
+    "3×3 SwiftUI MeshGradient · %@ · SwiftUI & CSS ready" : {
 
     },
     "3D Animation" : {
@@ -15448,6 +15476,9 @@
           }
         }
       }
+    },
+    "Actions YAML" : {
+
     },
     "add" : {
 
@@ -34276,6 +34307,9 @@
         }
       }
     },
+    "Building interactive HTTP & cURL playground…" : {
+
+    },
     "Building interactive Liquid Glass data dashboard…" : {
       "localizations" : {
         "de" : {
@@ -36406,6 +36440,9 @@
     "CAD Blueprint Lab" : {
 
     },
+    "Calculating Cron schedule & next run timeline…" : {
+
+    },
     "calendar" : {
 
     },
@@ -37903,6 +37940,9 @@
 
     },
     "Carousel topic (e.g. '5 productivity tips for developers' or 'Turn this PDF into a 5-slide Instagram carousel')." : {
+
+    },
+    "Case-insensitive flag" : {
 
     },
     "Category" : {
@@ -43354,6 +43394,9 @@
           }
         }
       }
+    },
+    "Compiling & verifying on-device Regex pattern…" : {
+
     },
     "Compiling 16:9 OpenXML PowerPoint deck (.pptx)…" : {
       "localizations" : {
@@ -61480,6 +61523,9 @@
     "cr3" : {
 
     },
+    "Craft" : {
+
+    },
     "Crafted interactive 3D AR spatial model '%@' (.usdz)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -66489,6 +66535,22 @@
           }
         }
       }
+    },
+    "Cron" : {
+
+    },
+    "Cron `%@` · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cron `%1$@` · %2$@"
+          }
+        }
+      }
+    },
+    "Cron Schedule Lab" : {
+
     },
     "crop" : {
 
@@ -96620,7 +96682,19 @@
     "http" : {
 
     },
+    "HTTP Collection · %lld requests · cURL & Swift ready" : {
+
+    },
+    "HTTP Playground" : {
+
+    },
+    "HTTP Playground · %lld endpoints · cURL & Swift URLSession" : {
+
+    },
     "HUD Style" : {
+
+    },
+    "i" : {
 
     },
     "icc" : {
@@ -103696,6 +103770,9 @@
         }
       }
     },
+    "Live Mesh Preview" : {
+
+    },
     "load" : {
 
     },
@@ -105502,6 +105579,9 @@
           }
         }
       }
+    },
+    "m" : {
+
     },
     "m4a" : {
 
@@ -109532,6 +109612,9 @@
     "mesh" : {
 
     },
+    "Mesh Gradient Studio" : {
+
+    },
     "message" : {
 
     },
@@ -111146,6 +111229,9 @@
           }
         }
       }
+    },
+    "Multiline anchors flag" : {
+
     },
     "multiple" : {
 
@@ -120112,6 +120198,9 @@
     "path" : {
 
     },
+    "Pattern" : {
+
+    },
     "Pause" : {
       "localizations" : {
         "de" : {
@@ -120294,6 +120383,9 @@
       }
     },
     "Pause audio" : {
+
+    },
+    "Pause liquid flow" : {
 
     },
     "pdf" : {
@@ -122449,6 +122541,9 @@
         }
       }
     },
+    "Plan" : {
+
+    },
     "Planning" : {
       "localizations" : {
         "de" : {
@@ -122740,6 +122835,9 @@
       }
     },
     "Play audio" : {
+
+    },
+    "Play liquid flow" : {
 
     },
     "Play synced lyrics" : {
@@ -123630,6 +123728,9 @@
           }
         }
       }
+    },
+    "Polish" : {
+
     },
     "portrait" : {
 
@@ -126265,6 +126366,22 @@
       }
     },
     "Protects photos before sharing by automatically mosaicking faces, redacting emails/phone numbers/IDs with Vision AI, and stripping all GPS & EXIF metadata on-device." : {
+
+    },
+    "Protobuf (%@) · %lld definitions" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Protobuf (%1$@) · %2$lld definitions"
+          }
+        }
+      }
+    },
+    "Protobuf proto3 · %lld messages & RPCs" : {
+
+    },
+    "Protobuf Schema Studio" : {
 
     },
     "provenance" : {
@@ -130465,6 +130582,29 @@
           }
         }
       }
+    },
+    "Regex Lab · %@ · %lld live matches verified" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Regex Lab · %1$@ · %2$lld live matches verified"
+          }
+        }
+      }
+    },
+    "Regex Lab · %@ · %lld sample matches" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Regex Lab · %1$@ · %2$lld sample matches"
+          }
+        }
+      }
+    },
+    "Regex Pattern Lab" : {
+
     },
     "Release to add files" : {
       "extractionState" : "stale",
@@ -141212,6 +141352,9 @@
         }
       }
     },
+    "Save Cron" : {
+
+    },
     "Save CSV" : {
       "localizations" : {
         "de" : {
@@ -142223,6 +142366,9 @@
         }
       }
     },
+    "Save HTTP" : {
+
+    },
     "Save ICC" : {
       "localizations" : {
         "de" : {
@@ -142714,6 +142860,9 @@
           }
         }
       }
+    },
+    "Save Mesh" : {
+
     },
     "Save MIDI" : {
       "localizations" : {
@@ -143451,6 +143600,12 @@
       }
     },
     "Save prompt as recipe" : {
+
+    },
+    "Save Proto" : {
+
+    },
+    "Save Regex" : {
 
     },
     "Save Ringtone" : {
@@ -157098,6 +157253,9 @@
         }
       }
     },
+    "STREAM" : {
+
+    },
     "stream copy" : {
 
     },
@@ -159736,6 +159894,9 @@
     "Swatch Count" : {
 
     },
+    "Swift" : {
+
+    },
     "SwiftUI" : {
 
     },
@@ -161090,6 +161251,9 @@
         }
       }
     },
+    "Synthesizing 3×3 SwiftUI MeshGradient palette…" : {
+
+    },
     "Synthesizing 60fps Lottie vector motion…" : {
 
     },
@@ -161287,6 +161451,9 @@
           }
         }
       }
+    },
+    "Synthesizing proto3 Protocol Buffers schema…" : {
+
     },
     "Synthesizing RealityKit MaterialX 3D PBR shader…" : {
 
@@ -174120,6 +174287,9 @@
         }
       }
     },
+    "Type or paste text to test matches live…" : {
+
+    },
     "Type sample text…" : {
       "localizations" : {
         "de" : {
@@ -174671,7 +174841,25 @@
     "Unable to synthesize or inspect the MaterialX 3D PBR material." : {
 
     },
+    "Unable to synthesize or parse the Cron schedule." : {
+
+    },
     "Unable to synthesize or parse the GraphQL schema." : {
+
+    },
+    "Unable to synthesize or parse the HTTP request collection." : {
+
+    },
+    "Unable to synthesize or parse the Mesh Gradient specification." : {
+
+    },
+    "Unable to synthesize or parse the Protocol Buffers schema." : {
+
+    },
+    "Unable to synthesize or verify the regular expression lab." : {
+
+    },
+    "Understand" : {
 
     },
     "Understanding" : {
@@ -178422,6 +178610,9 @@
       }
     },
     "View Steps" : {
+
+    },
+    "View SwiftUI / CSS code" : {
 
     },
     "Vintage Film" : {
