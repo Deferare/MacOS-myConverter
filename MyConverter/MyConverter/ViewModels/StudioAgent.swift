@@ -54,6 +54,20 @@ enum StudioOnDeviceModelProvider {
         SystemLanguageModel.default
     }
 
+    /// On-device model configured with `.permissiveContentTransformations` guardrails
+    /// for summarizing, translating, or transforming user-supplied media transcripts,
+    /// OCR text, and documents without false-positive refusals. Still 100% local.
+    nonisolated static var permissiveContentModel: SystemLanguageModel {
+        let permissive = SystemLanguageModel(
+            useCase: .general,
+            guardrails: .permissiveContentTransformations
+        )
+        if case .available = permissive.availability {
+            return permissive
+        }
+        return SystemLanguageModel.default
+    }
+
     @available(iOS 27.0, macOS 27.0, *)
     nonisolated static var localLanguageModel: any LanguageModel {
         SystemLanguageModel.default
@@ -96,6 +110,14 @@ enum StudioOnDeviceModelProvider {
         instructions: String
     ) -> LanguageModelSession {
         LanguageModelSession(model: model, instructions: instructions)
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    nonisolated static func makeSession<M: LanguageModel>(
+        model: M,
+        instructions: String
+    ) -> LanguageModelSession {
+        LanguageModelSession(model: model, dynamicInstructions: Instructions(instructions))
     }
 
     nonisolated static func makeSession(
@@ -171,8 +193,8 @@ enum StudioCapabilityRegistry {
             domain: nil,
             supportedKinds: [.video, .audio, .image, .text],
             minFileCount: 1,
-            agentCatalogSummary: "Unified FFmpeg & VideoToolbox converter: any video/audio/image container (MP4, MOV, MKV, WebM, AVI, FLV, WMV, MXF, 3GP, TS, high-quality palette GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, AC3, PNG, JPG, WebP), hardware codecs/profiles (H.264/HEVC VideoToolbox, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1, stream copy), targetSizeMB auto-bitrate, quality/bitrate/FPS/sample-rate/channels/trim, -vf/-af/-filter_complex, -map tracks, subtitle extract/soft-mux, sync delay (-itsoffset), HDR-to-SDR tone-mapping, metadata tags/strip, and cover art.",
-            suggestionCapabilityLine: "Format & FFmpeg/VideoToolbox: convert or remux any video/audio/image container (MP4, MOV, MKV, WebM, AVI, TS, high-quality GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, PNG, JPEG, WebP, HEIC, AVIF), select codecs/profiles (H.264, HEVC, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1), compress under target MB, adjust quality/bitrate/FPS/sample-rate/channels, HDR-to-SDR tone-mapping, extract or soft-mux subtitles (.srt/.vtt/.ass), adjust sync delay, edit/strip metadata, and embed cover art."
+            agentCatalogSummary: "Unified FFmpeg, VideoToolbox & ImageIO converter: any video/audio/image container (MP4, MOV, MKV, WebM, AVI, FLV, WMV, MXF, 3GP, TS, high-quality palette GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, AC3, PNG, JPG, WebP, HEIC, HEIF, AVIF), hardware codecs/profiles (H.264/HEVC VideoToolbox, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1, stream copy), targetSizeMB auto-bitrate (video & audio), quality/bitrate/FPS/sample-rate/channels/trim, -vf/-af/-filter_complex, -map tracks, subtitle extract/soft-mux, sync delay (-itsoffset), HDR-to-SDR tone-mapping, metadata tags/strip, and cover art.",
+            suggestionCapabilityLine: "Format & FFmpeg/VideoToolbox/ImageIO: convert or remux any video/audio/image container (MP4, MOV, MKV, WebM, AVI, TS, high-quality GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, PNG, JPEG, WebP, HEIC, AVIF), select codecs/profiles (H.264, HEVC, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1), compress video or audio under target MB, adjust quality/bitrate/FPS/sample-rate/channels, HDR-to-SDR tone-mapping, extract or soft-mux subtitles (.srt/.vtt/.ass), adjust sync delay, edit/strip metadata, and embed cover art."
         ),
         StudioToolDescriptor(
             id: "core-inspect",
@@ -312,6 +334,20 @@ enum StudioCapabilityRegistry {
         )
     ]
 
+    /// Returns the ordered list of Tier-2 domains relevant to the currently attached files.
+    nonisolated static func relevantDomains(
+        attachedKinds: Set<StudioMediaKind>,
+        fileCount: Int = 1
+    ) -> [StudioMediaDomain] {
+        let effectiveCount = max(1, fileCount)
+        return descriptors.compactMap { desc -> StudioMediaDomain? in
+            guard let domain = desc.domain else { return nil }
+            guard effectiveCount >= desc.minFileCount else { return nil }
+            guard attachedKinds.isEmpty || !desc.supportedKinds.isDisjoint(with: attachedKinds) else { return nil }
+            return domain
+        }
+    }
+
     /// Compact domain menu injected into the agent's Tier-1 instructions so the on-device
     /// model knows every capability it can activate on demand for the currently attached files.
     nonisolated static func domainCatalogForAgent(
@@ -359,51 +395,6 @@ enum StudioCapabilityRegistry {
     }
 }
 
-// MARK: - Synchronous Bridge Between Tool Execution & DynamicProfile State
-
-/// Lock-protected, Sendable state box that lets `StudioActivateToolkitTool` and
-/// `StudioClarificationTool` communicate synchronously with `StudioCodexDynamicProfile`'s
-/// `onToolOutput` hook so `DynamicProfile.body` transitions cleanly on the very next turn.
-/// Maintains a strict 2-slot LRU domain window so multi-domain chains never overflow the
-/// on-device 4K context window.
-nonisolated final class StudioDynamicProfileBridge: @unchecked Sendable {
-    private let lock = NSLock()
-    private var orderedDomains: [StudioMediaDomain] = []
-    private var clarificationRequested: Bool = false
-    private let maxActiveDomainSlots: Int = 2
-
-    nonisolated func activate(
-        _ incoming: [StudioMediaDomain],
-        replaceExisting: Bool = false
-    ) -> Set<StudioMediaDomain> {
-        lock.lock()
-        defer { lock.unlock() }
-        if replaceExisting {
-            orderedDomains.removeAll()
-        }
-        for domain in incoming {
-            orderedDomains.removeAll { $0 == domain }
-            orderedDomains.append(domain)
-        }
-        if orderedDomains.count > maxActiveDomainSlots {
-            orderedDomains = Array(orderedDomains.suffix(maxActiveDomainSlots))
-        }
-        return Set(orderedDomains)
-    }
-
-    nonisolated func markClarificationRequested() {
-        lock.lock()
-        defer { lock.unlock() }
-        clarificationRequested = true
-    }
-
-    nonisolated func snapshot() -> (domains: Set<StudioMediaDomain>, clarificationRequested: Bool) {
-        lock.lock()
-        defer { lock.unlock() }
-        return (Set(orderedDomains), clarificationRequested)
-    }
-}
-
 // MARK: - Studio Agent Context (Shared Across Autonomous Tool Calls)
 
 /// Thread-safe execution context shared by all `FoundationModels.Tool` invocations within
@@ -415,7 +406,6 @@ actor StudioAgentContext {
     private let initialFiles: [IntentFile]
     private let previousOutputFiles: [IntentFile]
     let originalPrompt: String
-    let profileBridge: StudioDynamicProfileBridge
     private(set) var steps: [StudioExecutionResult] = []
     private(set) var stepTrace: [StudioLiveStep] = []
     private(set) var branchCollectedOutputs: [StudioOutputFile] = []
@@ -437,7 +427,6 @@ actor StudioAgentContext {
         previousOutputFiles: [IntentFile] = [],
         usePreviousOutputsInitially: Bool = false,
         originalPrompt: String,
-        profileBridge: StudioDynamicProfileBridge = StudioDynamicProfileBridge(),
         onProgress: @escaping @Sendable (String) -> Void,
         onPhaseChanged: @escaping @Sendable (StudioExecutionPhase) -> Void = { _ in },
         onStepStarted: @escaping @Sendable (String, String) -> Void = { _, _ in },
@@ -449,7 +438,6 @@ actor StudioAgentContext {
         self.previousOutputFiles = previousOutputFiles
         self.currentFiles = (usePreviousOutputsInitially && !previousOutputFiles.isEmpty) ? previousOutputFiles : initialFiles
         self.originalPrompt = originalPrompt
-        self.profileBridge = profileBridge
         self.onProgress = onProgress
         self.onPhaseChanged = onPhaseChanged
         self.onStepStarted = onStepStarted
@@ -799,11 +787,17 @@ actor StudioAgentContext {
             completedAt: .now,
             executedSteps: [label]
         )
-        if let savedSub = savedFiles.first, ["srt", "vtt"].contains(fileExtension.lowercased()) {
-            let type = UTType(filenameExtension: savedSub.url.pathExtension) ?? .plainText
-            let subIntentFile = IntentFile(fileURL: savedSub.url, filename: savedSub.filename, type: type)
-            let preserved = currentFiles.filter { !StudioWorkspaceModel.isTextDocumentFile($0) }
-            currentFiles = [subIntentFile] + preserved
+        if let savedFile = savedFiles.first {
+            let extLower = savedFile.url.pathExtension.lowercased()
+            let type = UTType(filenameExtension: extLower) ?? .plainText
+            let savedIntentFile = IntentFile(fileURL: savedFile.url, filename: savedFile.filename, type: type)
+            if extLower == "pdf" {
+                let preserved = currentFiles.filter { !StudioWorkspaceModel.isPDFFile($0) }
+                currentFiles = [savedIntentFile] + preserved
+            } else {
+                let preserved = currentFiles.filter { !StudioWorkspaceModel.isTextDocumentFile($0) }
+                currentFiles = [savedIntentFile] + preserved
+            }
         }
 
         let elapsed = max(0.05, Date().timeIntervalSince(stepStart))
@@ -826,7 +820,6 @@ actor StudioAgentContext {
     }
 
     func recordClarification(question: String, options: [String]) -> String {
-        profileBridge.markClarificationRequested()
         let cleanQuestion = question.trimmingCharacters(in: .whitespacesAndNewlines)
         var seen = Set<String>()
         let cleanOptions = options
@@ -1039,13 +1032,11 @@ enum StudioAgentRunner {
         let richFileContext = await StudioFileContextProber.buildRichContext(for: workingFiles)
         try Task.checkCancellation()
 
-        let profileBridge = StudioDynamicProfileBridge()
         let context = StudioAgentContext(
             initialFiles: files,
             previousOutputFiles: previousOutputFiles,
             usePreviousOutputsInitially: false,
             originalPrompt: prompt,
-            profileBridge: profileBridge,
             onProgress: onProgress,
             onPhaseChanged: onPhaseChanged,
             onStepStarted: onStepStarted,
@@ -1164,17 +1155,20 @@ enum StudioAgentRunner {
             fileCount: workingFiles.count,
             promptLength: prompt.count
         )
+        let maxTier2Tools = contextWindowTokens >= 8_192 ? 6 : 4
         let codexProfile = StudioCodexDynamicProfile(
             model: StudioOnDeviceModelProvider.localLanguageModel,
             coreSystemPrompt: coreSystemPrompt,
             tier1DomainMenu: domainMenu,
             coreTools: coreTools,
             context: context,
-            profileBridge: profileBridge,
+            attachedKinds: attachedKinds,
+            fileCount: workingFiles.count,
             requireInitialToolCall: requireInitialToolCall,
             maxToolCalls: 8,
+            maxTier2Tools: maxTier2Tools,
             reasoningLevel: reasoningLevel,
-            compactHistoryMaxChars: 360,
+            compactHistoryMaxChars: contextWindowTokens >= 8_192 ? 480 : 320,
             onReasoningWhisper: onReasoningWhisper,
             onPlanReady: onPlanReady
         )
@@ -1271,7 +1265,10 @@ enum StudioAgentRunner {
                         Extracted content:
                         \(clipped)
                         """
-                        let synthSession = StudioOnDeviceModelProvider.makeSession(model: localModel, instructions: synthesisInstructions)
+                        let synthSession = StudioOnDeviceModelProvider.makeSession(
+                            model: StudioOnDeviceModelProvider.permissiveContentModel,
+                            instructions: synthesisInstructions
+                        )
                         let synthOptions = GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
                         var streamedSynth = ""
                         do {
@@ -1308,23 +1305,36 @@ enum StudioAgentRunner {
             let shortNames = workingFiles.prefix(6).map(\.filename).joined(separator: ", ")
             let compactSystemPrompt = """
             You are MyConverter Studio on-device AI. Files (\(workingFiles.count)): \(shortNames).
-            Call `transcodeMedia` for FFmpeg/VideoToolbox conversion, `inspectOrCompareMedia` to inspect, or `activateMediaToolkit(domains: [...])` to mount native Apple tools, then reply with one short sentence in the user's language.
+            Call `transcodeMedia` for FFmpeg/VideoToolbox/ImageIO conversion, `inspectOrCompareMedia` to inspect, or `activateMediaToolkit(domains: [...])` to mount native Apple tools, then reply with one short sentence in the user's language.
             """
-            let compactDomainList = StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", ")
-            let recoveryCoreTools: [any Tool] = [
-                StudioTranscodeMediaTool(context: context),
-                StudioActivateToolkitTool(context: context),
-                StudioMediaInspectTool(context: context)
-            ]
+            let relevantRecoveryDomains = StudioCapabilityRegistry.relevantDomains(
+                attachedKinds: attachedKinds,
+                fileCount: workingFiles.count
+            )
+            let compactDomainList = (relevantRecoveryDomains.isEmpty ? StudioMediaDomain.allCases : relevantRecoveryDomains)
+                .map(\.rawValue)
+                .joined(separator: ", ")
+            var recoveryCoreTools: [any Tool] = []
+            if attachedKinds.isEmpty
+                || attachedKinds.contains(.video)
+                || attachedKinds.contains(.audio)
+                || attachedKinds.contains(.image)
+                || attachedKinds.contains(.text) {
+                recoveryCoreTools.append(StudioTranscodeMediaTool(context: context))
+            }
+            recoveryCoreTools.append(StudioActivateToolkitTool(context: context))
+            recoveryCoreTools.append(StudioMediaInspectTool(context: context))
             let recoveryProfile = StudioCodexDynamicProfile(
                 model: StudioOnDeviceModelProvider.localLanguageModel,
                 coreSystemPrompt: compactSystemPrompt,
                 tier1DomainMenu: "Domains: \(compactDomainList)",
                 coreTools: recoveryCoreTools,
                 context: context,
-                profileBridge: profileBridge,
+                attachedKinds: attachedKinds,
+                fileCount: workingFiles.count,
                 requireInitialToolCall: !workingFiles.isEmpty,
                 maxToolCalls: 4,
+                maxTier2Tools: 3,
                 reasoningLevel: nil,
                 compactHistoryMaxChars: 180,
                 onReasoningWhisper: onReasoningWhisper,
@@ -1377,6 +1387,7 @@ enum StudioAgentRunner {
 
     #if canImport(FoundationModels)
     /// Builds Tier-1 lean core tools that stay comfortably inside the 4,096-token on-device window.
+    @available(iOS 27.0, macOS 27.0, *)
     private nonisolated static func buildCoreTools(
         context: StudioAgentContext,
         fileCount: Int,
@@ -1529,9 +1540,9 @@ enum StudioAgentRunner {
         return .light
     }
 
-    /// Compacts older verbose tool outputs in a `Transcript` history while preserving
-    /// critical `Verified outputs:` / `Active working files` chaining lines verbatim so
-    /// multi-step on-device pipelines stay accurate inside the 4,096-token window.
+    /// Compacts older verbose tool outputs and prunes older reasoning traces in a `Transcript`
+    /// history while preserving critical `Verified outputs:` / `Active working files` chaining lines
+    /// verbatim so multi-step on-device pipelines stay accurate inside the 4,096-token window.
     @available(iOS 27.0, macOS 27.0, *)
     fileprivate nonisolated static func compactTranscriptEntries(
         _ entries: [Transcript.Entry],
@@ -1541,11 +1552,20 @@ enum StudioAgentRunner {
             if case .toolOutput = entries[idx] { return true }
             return false
         }
-        guard toolOutputIndices.count > 2 else { return entries }
-        let protectedIndices = Set(toolOutputIndices.suffix(2))
+        let reasoningIndices = entries.indices.filter { idx in
+            if case .reasoning = entries[idx] { return true }
+            return false
+        }
+        guard toolOutputIndices.count > 2 || reasoningIndices.count > 1 else { return entries }
 
-        return entries.enumerated().map { idx, entry in
-            guard !protectedIndices.contains(idx),
+        let protectedToolOutputs = Set(toolOutputIndices.suffix(2))
+        let latestReasoningIndex = reasoningIndices.last
+
+        return entries.enumerated().compactMap { idx, entry -> Transcript.Entry? in
+            if case .reasoning = entry, idx != latestReasoningIndex {
+                return nil
+            }
+            guard !protectedToolOutputs.contains(idx),
                   case .toolOutput(let output) = entry else {
                 return entry
             }
@@ -1619,8 +1639,8 @@ private nonisolated struct StudioToolCallCountKey: SessionPropertyKey {
 }
 
 @available(iOS 27.0, macOS 27.0, *)
-private nonisolated struct StudioActiveDomainsKey: SessionPropertyKey {
-    static let defaultValue: Set<StudioMediaDomain> = []
+private nonisolated struct StudioActiveDomainQueueKey: SessionPropertyKey {
+    static let defaultValue: [StudioMediaDomain] = []
 }
 
 @available(iOS 27.0, macOS 27.0, *)
@@ -1635,9 +1655,11 @@ private extension SessionPropertyValues {
         set { self[StudioToolCallCountKey.self] = newValue }
     }
 
-    nonisolated var studioActiveDomains: Set<StudioMediaDomain> {
-        get { self[StudioActiveDomainsKey.self] }
-        set { self[StudioActiveDomainsKey.self] = newValue }
+    /// Strict 2-slot LRU queue of dynamically mounted `StudioMediaDomain`s updated
+    /// natively by `StudioActivateToolkitTool` via `@SessionProperty`.
+    nonisolated var studioActiveDomainQueue: [StudioMediaDomain] {
+        get { self[StudioActiveDomainQueueKey.self] }
+        set { self[StudioActiveDomainQueueKey.self] = newValue }
     }
 
     nonisolated var studioClarificationAsked: Bool {
@@ -1647,15 +1669,15 @@ private extension SessionPropertyValues {
 }
 
 /// Declarative macOS 27 `LanguageModelSession.DynamicProfile` orchestrating 3 distinct
-/// on-device execution profiles without keyword hardcoding:
+/// on-device execution profiles without keyword hardcoding or manual lock bridges:
 /// 1. **Core Profile (Tier 1)**: Starts lean with `transcodeMedia`, `inspectOrCompareMedia`,
 ///    `activateMediaToolkit`, `manageWorkspaceFiles`, and `askUserClarification`. Enforces
 ///    `ToolCallingMode.required` on turn 0 when files are attached.
-/// 2. **Domain-Expanded Profile (Tier 2)**: Activated automatically as soon as the model calls
-///    `activateMediaToolkit`, mounting only the requested Apple native media tools alongside
-///    core conversion tools.
-/// 3. **Finalize Profile**: Activated on clarification or `maxToolCalls` with `.disallowed`
-///    to guarantee clean termination.
+/// 2. **Domain-Expanded Profile (Tier 2)**: Activated automatically as soon as `activateMediaToolkit`
+///    updates `@SessionProperty(\.studioActiveDomainQueue)`, mounting only the requested Apple
+///    native media tools alongside core conversion tools within the device's context budget.
+/// 3. **Finalize Profile**: Activated on clarification (`@SessionProperty(\.studioClarificationAsked)`)
+///    or `maxToolCalls` with `.disallowed` to guarantee clean termination.
 @available(iOS 27.0, macOS 27.0, *)
 private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfile {
     let model: any LanguageModel
@@ -1663,9 +1685,11 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     let tier1DomainMenu: String
     let coreTools: [any Tool]
     let context: StudioAgentContext
-    let profileBridge: StudioDynamicProfileBridge
+    let attachedKinds: Set<StudioMediaKind>
+    let fileCount: Int
     let requireInitialToolCall: Bool
     let maxToolCalls: Int
+    let maxTier2Tools: Int
     let reasoningLevel: ContextOptions.ReasoningLevel?
     let compactHistoryMaxChars: Int
 
@@ -1680,7 +1704,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     let onPlanReady: @Sendable (String) -> Void
 
     private let toolCallCount = SessionProperty(\.studioToolCallCount)
-    private let activeDomains = SessionProperty(\.studioActiveDomains)
+    private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
     private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
 
     private var tier1InstructionsText: String {
@@ -1699,9 +1723,10 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         """
     }
 
-    /// Mounts newly activated native domain tools first, then guarantees `activateMediaToolkit` and
-    /// `transcodeMedia` stay available for multi-stage chaining within a 6-tool Tier-2 ceiling.
-    private func buildExpandedTools(for domains: Set<StudioMediaDomain>) -> [any Tool] {
+    /// Mounts newly activated native domain tools first (most recently activated prioritized),
+    /// then guarantees `activateMediaToolkit` and `transcodeMedia` stay available for multi-stage
+    /// chaining within the device's dynamic Tier-2 tool ceiling.
+    private func buildExpandedTools(for orderedDomains: [StudioMediaDomain]) -> [any Tool] {
         var combined: [any Tool] = []
         var seen = Set<String>()
         func add(_ tool: any Tool) {
@@ -1709,16 +1734,17 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 combined.append(tool)
             }
         }
-        // 1. Newly mounted domain tools take top priority
-        for domain in StudioMediaDomain.allCases where domains.contains(domain) {
+        // 1. Newly mounted domain tools take top priority (most recent first)
+        for domain in orderedDomains.reversed() {
             for tool in StudioAgentRunner.buildDomainTools(for: domain, context: context) {
                 add(tool)
             }
         }
-        // 2. Always preserve activateMediaToolkit + transcodeMedia, then fill remaining core slots up to 6
-        let corePriorityOrder = ["transcodeMedia", "activateMediaToolkit", "manageWorkspaceFiles", "inspectOrCompareMedia", "askUserClarification"]
+        // 2. Always preserve activateMediaToolkit + transcodeMedia, then fill remaining core slots up to maxTier2Tools
+        let corePriorityOrder = ["activateMediaToolkit", "transcodeMedia", "manageWorkspaceFiles", "inspectOrCompareMedia", "askUserClarification"]
+        let ceiling = max(maxTier2Tools, combined.count + 1)
         for preferredName in corePriorityOrder {
-            guard combined.count < 6 else { break }
+            guard combined.count < ceiling else { break }
             if let coreTool = coreTools.first(where: { $0.name == preferredName }) {
                 add(coreTool)
             }
@@ -1726,19 +1752,28 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         return combined
     }
 
-    /// Uses compact domain names instead of repeating the full 14-domain Tier-1 menu,
+    /// Uses compact, file-relevant domain names instead of repeating the full Tier-1 menu,
     /// reclaiming ~450-550 tokens inside the 4K on-device context window for Tier-2 tool schemas.
-    private func buildExpandedInstructions(for domains: Set<StudioMediaDomain>) -> String {
-        let activeNames = domains.map(\.rawValue).sorted().joined(separator: ", ")
-        let swappable = StudioMediaDomain.allCases
-            .filter { !domains.contains($0) }
+    private func buildExpandedInstructions(for orderedDomains: [StudioMediaDomain]) -> String {
+        let activeSet = Set(orderedDomains)
+        let activeNames = orderedDomains.map(\.rawValue).joined(separator: ", ")
+        let relevantPool = StudioCapabilityRegistry.relevantDomains(
+            attachedKinds: attachedKinds,
+            fileCount: fileCount
+        )
+        let swappablePool = relevantPool.isEmpty ? StudioMediaDomain.allCases : relevantPool
+        let swappable = swappablePool
+            .filter { !activeSet.contains($0) }
             .map(\.rawValue)
             .joined(separator: ", ")
+        let swapHint = swappable.isEmpty
+            ? ""
+            : " (other domains: \(swappable))"
         return """
         \(coreSystemPrompt)
 
         Active toolkits: \(activeNames).
-        Call the mounted tool(s) now. Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages (other domains: \(swappable)). Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
+        Call the mounted tool(s) now. Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint). Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
         """
     }
 
@@ -1755,10 +1790,10 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
             }
-        } else if !activeDomains.wrappedValue.isEmpty {
+        } else if !activeDomainQueue.wrappedValue.isEmpty {
             Profile {
-                Instructions(buildExpandedInstructions(for: activeDomains.wrappedValue))
-                buildExpandedTools(for: activeDomains.wrappedValue)
+                Instructions(buildExpandedInstructions(for: activeDomainQueue.wrappedValue))
+                buildExpandedTools(for: activeDomainQueue.wrappedValue)
             }
             .model(model)
             .samplingMode(.greedy)
@@ -1780,9 +1815,6 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
             .onToolOutput { _, _ in
                 toolCallCount.wrappedValue += 1
-                let snap = profileBridge.snapshot()
-                activeDomains.wrappedValue = snap.domains
-                clarificationAsked.wrappedValue = snap.clarificationRequested
             }
         } else {
             Profile {
@@ -1812,9 +1844,6 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
             .onToolOutput { _, _ in
                 toolCallCount.wrappedValue += 1
-                let snap = profileBridge.snapshot()
-                activeDomains.wrappedValue = snap.domains
-                clarificationAsked.wrappedValue = snap.clarificationRequested
             }
         }
     }
@@ -1827,10 +1856,14 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
 
 /// Dynamic toolkit loader tool: lets the on-device model mount or swap specialized Apple native
 /// media, document, PDF, speech, and creative tools on demand without keyword hardcoding.
+/// Uses FoundationModels 27 native `@SessionProperty` directly so `DynamicProfile.body`
+/// re-evaluates cleanly without lock bridges.
+@available(iOS 27.0, macOS 27.0, *)
 private nonisolated struct StudioActivateToolkitTool: Tool {
     let name = "activateMediaToolkit"
     let description = "Dynamically mounts 1 or 2 specialized Studio toolkits for the next step (videoEdit, videoVisual, imageEdit, proColorAndRAW, visionMedia, audioEdit, proAudioDSP, mediaCompose, pdfTools, documentAndText, speechAndSubtitles, creativeAnd3D, archiveAndRename, presetsAndBatch). Set replaceExisting=true when switching to a new stage in a multi-domain pipeline."
     let context: StudioAgentContext
+    private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
 
     @Generable
     struct Arguments {
@@ -1856,25 +1889,33 @@ private nonisolated struct StudioActivateToolkitTool: Tool {
             return "No valid domain specified. Choose from: \(StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", "))."
         }
         let capped = Array(parsed.prefix(2))
-        let active = context.profileBridge.activate(capped, replaceExisting: arguments.replaceExisting ?? false)
+        var nextQueue = (arguments.replaceExisting ?? false) ? [] : activeDomainQueue.wrappedValue
+        for domain in capped {
+            nextQueue.removeAll { $0 == domain }
+            nextQueue.append(domain)
+        }
+        if nextQueue.count > 2 {
+            nextQueue = Array(nextQueue.suffix(2))
+        }
+        activeDomainQueue.wrappedValue = nextQueue
         let mountedNames = capped.flatMap { domain in
             StudioAgentRunner.buildDomainTools(for: domain, context: context).map(\.name)
         }
-        return "Activated toolkit domain(s): \(capped.map(\.rawValue).joined(separator: ", ")). Newly mounted tool(s) available now: \(mountedNames.joined(separator: ", ")). Active domain slots (\(active.count)/2): \(active.map(\.rawValue).sorted().joined(separator: ", ")). Call the mounted tool(s) next."
+        return "Activated toolkit domain(s): \(capped.map(\.rawValue).joined(separator: ", ")). Newly mounted tool(s) available now: \(mountedNames.joined(separator: ", ")). Active domain slots (\(nextQueue.count)/2): \(nextQueue.map(\.rawValue).joined(separator: ", ")). Call the mounted tool(s) next."
     }
 }
 
-/// Unified FFmpeg + VideoToolbox Transcoder & Filter-Graph Tool.
+/// Unified FFmpeg + VideoToolbox + ImageIO Transcoder & Filter-Graph Tool.
 /// Consolidates basic conversion and advanced multi-input/-map/HDR/subtitle/metadata pipelines
 /// into one cohesive schema so complex requests complete in a single pass with minimal token cost.
 private nonisolated struct StudioTranscodeMediaTool: Tool {
     let name = "transcodeMedia"
-    let description = "Unified FFmpeg & VideoToolbox converter for any video/audio/image/subtitle format (mp4, mov, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, srt, vtt, ass): codec/profile (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, copy), 10-bit HDR preservation or HDR-to-SDR tone-mapping, quality/bitrate/FPS/sample-rate/channels, trim, -vf/-af/-filter_complex, -map stream selection, soft subtitle muxing, audio/subtitle sync delay, metadata tags/strip, and cover art. Leave unmentioned options nil for Auto."
+    let description = "Unified FFmpeg, VideoToolbox & ImageIO converter for any video/audio/image/subtitle format (mp4, mov, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, srt, vtt, ass): codec/profile (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, copy), 10-bit HDR preservation or HDR-to-SDR tone-mapping, targetSizeMB (video & audio), quality/bitrate/FPS/sample-rate/channels, trim, -vf/-af/-filter_complex, -map stream selection, soft subtitle muxing, audio/subtitle sync delay, metadata tags/strip, and cover art. Leave unmentioned options nil for Auto."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
-        @Guide(description: "Output extension without dot (mp4, mov, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, srt, vtt, ass).")
+        @Guide(description: "Output extension without dot (mp4, mov, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, srt, vtt, ass).")
         var outputExtension: String
 
         @Guide(description: "Optional video codec (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, copy).")
@@ -2074,10 +2115,12 @@ private nonisolated struct StudioWorkspaceFilesTool: Tool {
 }
 
 /// Interactive Clarification Tool
+@available(iOS 27.0, macOS 27.0, *)
 private nonisolated struct StudioClarificationTool: Tool {
     let name = "askUserClarification"
     let description = "Ask the user 1 brief clarifying question with 2 to 4 concrete clickable options ONLY when a critical detail is genuinely ambiguous (such as which attached file to process, target format, aspect ratio, or language) and cannot be safely inferred. Do NOT call for clear requests."
     let context: StudioAgentContext
+    private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
 
     @Generable
     struct Arguments {
@@ -2089,7 +2132,8 @@ private nonisolated struct StudioClarificationTool: Tool {
     }
 
     func call(arguments: Arguments) async throws -> String {
-        await context.recordClarification(
+        clarificationAsked.wrappedValue = true
+        return await context.recordClarification(
             question: arguments.question,
             options: arguments.options
         )
@@ -3377,7 +3421,7 @@ enum StudioMapReduceIntelligence {
             )
         }
 
-        let model = StudioOnDeviceModelProvider.primaryModel
+        let model = StudioOnDeviceModelProvider.permissiveContentModel
         var sectionNotes: [String] = []
         let mapInstructions = """
         You are Apple Intelligence in MyConverter Studio. Current date: \(currentDateLine).
@@ -3394,9 +3438,15 @@ enum StudioMapReduceIntelligence {
             Section \(index + 1)/\(chunks.count):
             \(chunk)
             """
+            let mapOptions: GenerationOptions
+            if #available(iOS 27.0, macOS 27.0, *) {
+                mapOptions = GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
+            } else {
+                mapOptions = GenerationOptions(samplingMode: .greedy)
+            }
             if let resp = try? await mapSession.respond(
                 to: query,
-                options: GenerationOptions(samplingMode: .greedy)
+                options: mapOptions
             ) {
                 let note = resp.content.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !note.isEmpty {
@@ -3437,13 +3487,19 @@ enum StudioMapReduceIntelligence {
         \(text)
         """
         let reduceSession = StudioOnDeviceModelProvider.makeSession(
-            model: StudioOnDeviceModelProvider.primaryModel,
+            model: StudioOnDeviceModelProvider.permissiveContentModel,
             instructions: reduceInstructions
         )
+        let reduceOptions: GenerationOptions
+        if #available(iOS 27.0, macOS 27.0, *) {
+            reduceOptions = GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
+        } else {
+            reduceOptions = GenerationOptions(samplingMode: .greedy)
+        }
         var latest = ""
         for try await snapshot in reduceSession.streamResponse(
             to: query,
-            options: GenerationOptions(samplingMode: .greedy)
+            options: reduceOptions
         ) {
             try Task.checkCancellation()
             latest = snapshot.content
@@ -3613,9 +3669,9 @@ extension StudioAgentRunner {
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
         let hasText = (result.textOutput?.isEmpty == false)
         let outputExts = Array(Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
-        let outHasVideo = result.outputFiles.contains { ["mp4", "mov", "mkv", "webm", "avi", "flv", "wmv", "mxf", "ts", "gif"].contains($0.fileExtension.lowercased()) }
+        let outHasVideo = result.outputFiles.contains { ["mp4", "mov", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "gif", "apng"].contains($0.fileExtension.lowercased()) }
         let outHasAudio = result.outputFiles.contains { ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3", "mid", "midi"].contains($0.fileExtension.lowercased()) }
-        let outHasImage = result.outputFiles.contains { ["png", "jpg", "jpeg", "webp", "heic", "avif", "tiff", "bmp", "svg", "dng"].contains($0.fileExtension.lowercased()) }
+        let outHasImage = result.outputFiles.contains { ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "tif", "bmp", "svg", "dng", "apng"].contains($0.fileExtension.lowercased()) }
         let outHasPDF = result.outputFiles.contains { $0.fileExtension.lowercased() == "pdf" }
         let outHasZIP = result.outputFiles.contains { $0.fileExtension.lowercased() == "zip" }
         let outHasText = hasText || result.outputFiles.contains { ["txt", "md", "srt", "vtt", "ass", "json", "csv", "yaml", "yml", "xml", "html", "docx", "xlsx", "pptx", "epub"].contains($0.fileExtension.lowercased()) }
@@ -3770,7 +3826,7 @@ extension StudioAgentRunner {
                     onPartial?(completedNow)
                 }
                 var allSeen = Set<String>()
-                finalItems = [c.intelligenceOrLanguage, c.optimizationOrConversion, c.creativeOrVisual, c.chainedOrPrivacyWorkflow]
+                finalItems = [c.optimizationOrConversion, c.intelligenceOrLanguage, c.creativeOrVisual, c.chainedOrPrivacyWorkflow]
                     .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .filter { !$0.isEmpty && allSeen.insert($0.lowercased()).inserted }
             }

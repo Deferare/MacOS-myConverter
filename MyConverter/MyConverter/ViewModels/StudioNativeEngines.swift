@@ -12491,7 +12491,7 @@ nonisolated extension StudioAdvancedEngines {
         "mp4", "mov", "mkv", "webm", "gif", "m4v", "ts",
         "avi", "flv", "wmv", "mxf", "3gp", "apng",
         "mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3",
-        "png", "jpg", "jpeg", "webp", "avif", "tiff", "bmp",
+        "png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "bmp",
         "srt", "vtt", "ass"
     ]
 
@@ -12662,7 +12662,13 @@ nonisolated extension StudioAdvancedEngines {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
             .trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        let targetExt = allowedCustomExtensions.contains(cleanExt) ? cleanExt : "mp4"
+        guard allowedCustomExtensions.contains(cleanExt) else {
+            throw ConversionError.ffmpegFailed(
+                -1,
+                "Unsupported output extension '.\(cleanExt)'. Use a supported video, audio, image, or subtitle extension."
+            )
+        }
+        let targetExt = cleanExt
 
         if let vf = request.videoFilter, isUnsafeFilterGraph(vf) {
             throw ConversionError.ffmpegFailed(-1, "Unsupported or unsafe video filter expression.")
@@ -12675,7 +12681,7 @@ nonisolated extension StudioAdvancedEngines {
         }
 
         let audioOnlyExtensions: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3"]
-        let imageOnlyExtensions: Set<String> = ["png", "jpg", "jpeg", "webp", "avif", "tiff", "bmp"]
+        let imageOnlyExtensions: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "bmp"]
         let subtitleOnlyExtensions: Set<String> = ["srt", "vtt", "ass"]
         let isSubtitleExport = subtitleOnlyExtensions.contains(targetExt)
         let isAudioOnlyTarget = audioOnlyExtensions.contains(targetExt)
@@ -12882,6 +12888,14 @@ nonisolated extension StudioAdvancedEngines {
                     if itemIsStaticImage {
                         return targetExt == "webp" ? "libwebp" : nil
                     }
+                    if let profileToken = sanitizeToken(request.videoProfile) {
+                        if ["proxy", "lt", "standard", "422", "hq", "422hq", "4444", "4444xq"].contains(profileToken) {
+                            return "prores_videotoolbox"
+                        }
+                        if profileToken == "main10" {
+                            return "hevc_videotoolbox"
+                        }
+                    }
                     if wantsPreserveAlpha {
                         switch targetExt {
                         case "mov": return "prores_videotoolbox"
@@ -12983,27 +12997,39 @@ nonisolated extension StudioAdvancedEngines {
                 if !useFilterComplex && !trimmedAF.isEmpty {
                     args += ["-af", trimmedAF]
                 }
+                let computedTargetAudioBitrateKbps: Int? = {
+                    guard isAudioOnlyTarget,
+                          request.audioBitrateKbps == nil,
+                          let mb = request.targetSizeMB, mb >= 0.2, mb <= 4_096,
+                          let dur = resolvedTargetDuration, dur > 0.2 else {
+                        return nil
+                    }
+                    let audioKbps = Int(((mb * 8_192.0 * 0.94) / dur).rounded())
+                    return max(32, min(320, audioKbps))
+                }()
+                let effectiveAudioBitrateKbps = request.audioBitrateKbps ?? computedTargetAudioBitrateKbps
+                let effectiveNeedsAudioReencode = needsAudioReencode || effectiveAudioBitrateKbps != nil
                 let sanitizedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt)
                 let defaultAC: String? = {
                     guard sanitizedAC == nil else { return nil }
-                    if (autoSubtitleMuxCount > 0 || autoCoverArtAudioOnly || autoCoverArtVideo || singleInputAudioOffsetApplied) && !needsAudioReencode {
+                    if (autoSubtitleMuxCount > 0 || autoCoverArtAudioOnly || autoCoverArtVideo || singleInputAudioOffsetApplied) && !effectiveNeedsAudioReencode {
                         return "copy"
                     }
                     switch targetExt {
                     case "webm":
-                        return ["webm", "opus", "ogg"].contains(cleanSourceExt) && !needsAudioReencode ? "copy" : "libopus"
+                        return ["webm", "opus", "ogg"].contains(cleanSourceExt) && !effectiveNeedsAudioReencode ? "copy" : "libopus"
                     case "m4a", "m4r":
-                        return ["m4a", "m4r", "aac"].contains(cleanSourceExt) && !needsAudioReencode ? "copy" : "aac"
+                        return ["m4a", "m4r", "aac"].contains(cleanSourceExt) && !effectiveNeedsAudioReencode ? "copy" : "aac"
                     default:
                         return nil
                     }
                 }()
                 if let resolvedAC = sanitizedAC ?? defaultAC {
-                    if !(resolvedAC == "copy" && needsAudioReencode) {
+                    if !(resolvedAC == "copy" && effectiveNeedsAudioReencode) {
                         args += ["-c:a", resolvedAC]
                     }
                 }
-                if let aBitrate = request.audioBitrateKbps, aBitrate >= 32, aBitrate <= 1024 {
+                if let aBitrate = effectiveAudioBitrateKbps, aBitrate >= 32, aBitrate <= 1024 {
                     args += ["-b:a", "\(aBitrate)k"]
                 }
                 if let sr = request.sampleRateHz, [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 96000].contains(sr) {
@@ -13158,6 +13184,105 @@ nonisolated extension StudioAdvancedEngines {
             return [makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)")]
         }
 
+        // Native Apple ImageIO fast-path for HEIC / HEIF static image outputs
+        // (supports direct image conversion and optional FFmpeg -vf filter chaining)
+        if !useMultiInputMode && (targetExt == "heic" || targetExt == "heif") {
+            let trimmedVF = request.videoFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let compressionQuality = CGFloat(max(0.1, min(1.0, Double(request.quality ?? 85) / 100.0)))
+            var heicOutputs: [StudioOutputFile] = []
+            let totalCount = Double(max(1, targetFiles.count))
+
+            for (fileIdx, file) in targetFiles.enumerated() {
+                try Task.checkCancellation()
+                let fileExtLower = URL(filePath: file.filename).pathExtension.lowercased()
+                let fallbackExt = fileExtLower.isEmpty ? "png" : fileExtLower
+                let src = try materialize(file, fallbackExtension: fallbackExt)
+                defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+                let stem = safeStem(from: file.filename, fallback: "studio_out")
+                let destURL = outputDir.appending(
+                    path: "\(stem)_custom_\(UUID().uuidString.prefix(6)).\(targetExt)",
+                    directoryHint: .notDirectory
+                )
+
+                let cgImage: CGImage
+                let sourceProperties: [CFString: Any]?
+                if StudioWorkspaceModel.isImageFile(file) && trimmedVF.isEmpty {
+                    guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
+                          let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
+                        throw ConversionError.ffmpegFailed(-1, "Failed to decode image '\(file.filename)' for HEIC export.")
+                    }
+                    cgImage = decoded
+                    sourceProperties = request.stripMetadata
+                        ? nil
+                        : (CGImageSourceCopyPropertiesAtIndex(imgSource, 0, nil) as? [CFString: Any])
+                } else {
+                    let tempPNG = outputDir.appending(
+                        path: "\(stem)_heic_stage_\(UUID().uuidString.prefix(6)).png",
+                        directoryHint: .notDirectory
+                    )
+                    defer { try? OutputPathUtilities.removeFileIfExists(at: tempPNG) }
+                    try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedInputURL in
+                        var stageArgs = ["-y", "-hide_banner", "-loglevel", "error"]
+                        if let start = request.startSeconds, start > 0 {
+                            stageArgs += ["-ss", String(format: "%.3f", start)]
+                        }
+                        stageArgs += ["-i", stagedInputURL.path(percentEncoded: false)]
+                        if !trimmedVF.isEmpty {
+                            stageArgs += ["-vf", trimmedVF]
+                        }
+                        stageArgs += ["-frames:v", "1", tempPNG.path(percentEncoded: false)]
+                        let stageResult = try await ffmpegContext.runtime.runCommand(
+                            arguments: stageArgs,
+                            outputLineHandler: nil
+                        )
+                        guard stageResult.terminationStatus == 0 else {
+                            throw ConversionError.ffmpegFailed(
+                                stageResult.terminationStatus,
+                                "Failed to render frame for HEIC export."
+                            )
+                        }
+                    }
+                    guard let imgSource = CGImageSourceCreateWithURL(tempPNG as CFURL, nil),
+                          let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
+                        throw ConversionError.ffmpegFailed(-1, "Failed to decode rendered frame for HEIC export.")
+                    }
+                    cgImage = decoded
+                    sourceProperties = nil
+                }
+
+                guard let destination = CGImageDestinationCreateWithURL(
+                    destURL as CFURL,
+                    UTType.heic.identifier as CFString,
+                    1,
+                    nil
+                ) else {
+                    throw ConversionError.ffmpegFailed(-1, "ImageIO HEIC destination is unavailable on this device.")
+                }
+                var destOptions: [CFString: Any] = [
+                    kCGImageDestinationLossyCompressionQuality: compressionQuality
+                ]
+                if let sourceProperties, !request.stripMetadata {
+                    for (k, v) in sourceProperties where k != kCGImageDestinationLossyCompressionQuality {
+                        destOptions[k] = v
+                    }
+                }
+                CGImageDestinationAddImage(destination, cgImage, destOptions as CFDictionary)
+                guard CGImageDestinationFinalize(destination) else {
+                    try? OutputPathUtilities.removeFileIfExists(at: destURL)
+                    throw ConversionError.ffmpegFailed(-1, "ImageIO failed to finalize HEIC output.")
+                }
+
+                heicOutputs.append(makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)"))
+                onSubProgress?(min(1.0, Double(fileIdx + 1) / totalCount))
+            }
+
+            if heicOutputs.isEmpty {
+                throw StudioAdvancedEngineError.exportFailed
+            }
+            return heicOutputs
+        }
+
         // Standard per-file batch execution path
         var outputs: [StudioOutputFile] = []
         let totalCount = Double(max(1, targetFiles.count))
@@ -13272,9 +13397,18 @@ nonisolated extension StudioAdvancedEngines {
 
     private static func probeMediaDurationSeconds(for url: URL) async -> Double? {
         let asset = AVURLAsset(url: url)
-        guard let duration = try? await asset.load(.duration) else { return nil }
-        let sec = CMTimeGetSeconds(duration)
-        return sec.isFinite && sec > 0.1 ? sec : nil
+        if let duration = try? await asset.load(.duration) {
+            let sec = CMTimeGetSeconds(duration)
+            if sec.isFinite && sec > 0.1 {
+                return sec
+            }
+        }
+        // Fallback for non-AVFoundation containers (MKV, WebM, AVI, FLV, WMV, OGG, Opus)
+        let meta = await FileRowMetadataLoader.loadSourceMetadata(for: url)
+        if let sec = meta.durationSeconds, sec.isFinite && sec > 0.1 {
+            return sec
+        }
+        return nil
     }
 
     private static func parseFFmpegProgressSeconds(from line: String) -> Double? {
@@ -13596,7 +13730,7 @@ nonisolated extension StudioAdvancedEngines {
 
     private static func sanitizeVideoProfile(_ raw: String?, videoCodec: String?) -> String? {
         guard let token = sanitizeToken(raw) else { return nil }
-        if videoCodec == "prores_videotoolbox" || ["proxy", "lt", "standard", "422", "hq", "422hq", "4444", "4444xq"].contains(token) {
+        if videoCodec == "prores_videotoolbox" {
             switch token {
             case "proxy", "0": return "0"
             case "lt", "1": return "1"
@@ -13683,7 +13817,7 @@ nonisolated extension StudioAdvancedEngines {
             return "mjpeg"
         case "webp":
             return "libwebp"
-        case "avif", "tiff", "bmp":
+        case "heic", "heif", "avif", "tiff", "bmp":
             return nil
         default:
             return mapped
