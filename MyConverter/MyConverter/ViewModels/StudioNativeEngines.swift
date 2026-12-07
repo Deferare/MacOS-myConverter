@@ -12863,6 +12863,18 @@ nonisolated extension StudioAdvancedEngines {
                     if wantsPreserveHDR10 { return "hevc_videotoolbox" }
                     let wantsLosslessMux = (autoCoverArtVideo || autoSubtitleMuxCount > 0) && !needsVideoReencode
                     guard !wantsLosslessMux else { return nil }
+                    // Pure container change with no video filters/bitrate/quality/FPS overrides:
+                    // preserve original video stream losslessly instead of forcing H.264 re-encoding.
+                    if !needsVideoReencode {
+                        switch targetExt {
+                        case "mp4", "mov", "m4v", "mkv", "ts":
+                            return "copy"
+                        case "webm":
+                            return "libvpx-vp9"
+                        default:
+                            return nil
+                        }
+                    }
                     switch targetExt {
                     case "mp4", "mov", "m4v", "mkv", "ts":
                         return "h264_videotoolbox"
@@ -12891,7 +12903,7 @@ nonisolated extension StudioAdvancedEngines {
                 if let profileArg = sanitizeVideoProfile(request.videoProfile, videoCodec: resolvedVC) {
                     args += ["-profile:v", profileArg]
                 } else if wantsPreserveAlpha && resolvedVC == "prores_videotoolbox" {
-                    args += ["-profile:v", "4444"]
+                    args += ["-profile:v", "4"]
                 } else if wantsPreserveHDR10 && resolvedVC == "hevc_videotoolbox" {
                     args += ["-profile:v", "main10"]
                 }
