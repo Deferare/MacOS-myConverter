@@ -12756,6 +12756,7 @@ nonisolated extension StudioAdvancedEngines {
             useFilterComplex: Bool,
             sourceExt: String,
             sourceVideoCodec: String? = nil,
+            sourceAudioCodec: String? = nil,
             itemIsAnimatedWebP: Bool,
             itemIsStaticImage: Bool,
             autoSubtitleMuxCount: Int = 0,
@@ -13015,7 +13016,7 @@ nonisolated extension StudioAdvancedEngines {
                         // FFmpeg mjpeg qscale is inverted (2 = highest quality, 31 = lowest).
                         let mjpegQ = max(2, min(31, Int((31.0 - (Double(q) / 100.0) * 29.0).rounded())))
                         args += ["-q:v", "\(mjpegQ)"]
-                    } else if vc != "copy" {
+                    } else if !["copy", "gif", "apng", "png", "prores_videotoolbox"].contains(vc) {
                         args += ["-q:v", "\(q)"]
                     }
                 }
@@ -13064,17 +13065,50 @@ nonisolated extension StudioAdvancedEngines {
                 }()
                 let effectiveAudioBitrateKbps = request.audioBitrateKbps ?? computedTargetAudioBitrateKbps ?? autoScaledVideoAudioBitrateKbps
                 let effectiveNeedsAudioReencode = needsAudioReencode || effectiveAudioBitrateKbps != nil
+                let canSafelyCopyAudioStream: Bool = {
+                    guard !effectiveNeedsAudioReencode else { return false }
+                    let acLower = sourceAudioCodec?.lowercased()
+                    switch targetExt {
+                    case "mkv":
+                        return true
+                    case "mp4", "mov", "m4v", "ts":
+                        if let acLower, !acLower.isEmpty {
+                            return acLower.contains("aac") || acLower.contains("mp3") || acLower.contains("alac") || acLower.contains("ac3") || acLower.contains("eac3")
+                        }
+                        return mp4FamilyCopyCompatibleSources.contains(cleanSourceExt)
+                    case "webm":
+                        if let acLower, !acLower.isEmpty {
+                            return acLower.contains("opus") || acLower.contains("vorbis")
+                        }
+                        return ["webm", "opus", "ogg"].contains(cleanSourceExt)
+                    case "m4a", "m4r":
+                        if let acLower, !acLower.isEmpty {
+                            return acLower.contains("aac") || (targetExt == "m4a" && acLower.contains("alac"))
+                        }
+                        return ["m4a", "m4r", "aac"].contains(cleanSourceExt)
+                    case "mp3":
+                        return acLower?.contains("mp3") ?? (cleanSourceExt == "mp3")
+                    case "flac":
+                        return acLower?.contains("flac") ?? (cleanSourceExt == "flac")
+                    case "opus":
+                        return acLower?.contains("opus") ?? (cleanSourceExt == "opus")
+                    default:
+                        return cleanSourceExt == targetExt
+                    }
+                }()
                 let sanitizedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt)
                 let defaultAC: String? = {
                     guard sanitizedAC == nil else { return nil }
-                    if (autoSubtitleMuxCount > 0 || autoCoverArtAudioOnly || autoCoverArtVideo || singleInputAudioOffsetApplied) && !effectiveNeedsAudioReencode {
+                    if (autoSubtitleMuxCount > 0 || autoCoverArtAudioOnly || autoCoverArtVideo || singleInputAudioOffsetApplied || canSafelyCopyVideoStream) && canSafelyCopyAudioStream {
                         return "copy"
                     }
                     switch targetExt {
                     case "webm":
-                        return ["webm", "opus", "ogg"].contains(cleanSourceExt) && !effectiveNeedsAudioReencode ? "copy" : "libopus"
+                        return canSafelyCopyAudioStream ? "copy" : "libopus"
                     case "m4a", "m4r":
-                        return ["m4a", "m4r", "aac"].contains(cleanSourceExt) && !effectiveNeedsAudioReencode ? "copy" : "aac"
+                        return canSafelyCopyAudioStream ? "copy" : "aac"
+                    case "mp4", "mov", "m4v", "ts":
+                        return canSafelyCopyAudioStream ? "copy" : "aac"
                     default:
                         return nil
                     }
@@ -13175,12 +13209,11 @@ nonisolated extension StudioAdvancedEngines {
 
             let subtitleCount = wantsSubtitleMux ? cappedFiles.dropFirst().filter { isSubtitleFile($0) }.count : 0
 
-            let primarySourceVideoCodec: String?
-            if let firstURL = materialized.first?.url {
-                primarySourceVideoCodec = await FileRowMetadataLoader.loadSourceMetadata(for: firstURL).videoCodec
-            } else {
-                primarySourceVideoCodec = nil
-            }
+            let primarySourceMeta = await { () async -> (videoCodec: String?, audioCodec: String?) in
+                guard let firstURL = materialized.first?.url else { return (nil, nil) }
+                let meta = await FileRowMetadataLoader.loadSourceMetadata(for: firstURL)
+                return (meta.videoCodec, meta.audioCodec)
+            }()
 
             let multiInputDuration: Double?
             if let dur = request.durationSeconds, dur > 0.1 {
@@ -13210,7 +13243,8 @@ nonisolated extension StudioAdvancedEngines {
                     to: &args,
                     useFilterComplex: !trimmedFC.isEmpty,
                     sourceExt: primarySourceExt,
-                    sourceVideoCodec: primarySourceVideoCodec,
+                    sourceVideoCodec: primarySourceMeta.videoCodec,
+                    sourceAudioCodec: primarySourceMeta.audioCodec,
                     itemIsAnimatedWebP: isAnimatedWebPTarget,
                     itemIsStaticImage: isStaticImageTarget,
                     autoSubtitleMuxCount: subtitleCount,
@@ -13292,26 +13326,26 @@ nonisolated extension StudioAdvancedEngines {
                 let cgImage: CGImage
                 let sourceProperties: [CFString: Any]?
                 if StudioWorkspaceModel.isImageFile(file) && trimmedVF.isEmpty {
-                    guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
-                          let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
-                        throw ConversionError.ffmpegFailed(-1, "Failed to decode image '\(file.filename)' for \(targetExt.uppercased()) export.")
-                    }
-                    let rawProps = CGImageSourceCopyPropertiesAtIndex(imgSource, 0, nil) as? [CFString: Any]
-                    if request.stripMetadata {
-                        // Bake EXIF orientation into pixels before stripping metadata so portrait photos stay upright.
-                        let exifOrientation = (rawProps?[kCGImagePropertyOrientation] as? NSNumber)?.int32Value ?? 1
-                        if exifOrientation != 1 {
-                            let orientedCI = CIImage(cgImage: decoded).oriented(forExifOrientation: exifOrientation)
-                            let ciContext = CIContext()
-                            cgImage = ciContext.createCGImage(orientedCI, from: orientedCI.extent) ?? decoded
-                        } else {
-                            cgImage = decoded
+                    let decodedPair: (CGImage, [CFString: Any]?) = try SecurityScopedResourceAccess.withAccess(to: src.url) {
+                        guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
+                              let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
+                            throw ConversionError.ffmpegFailed(-1, "Failed to decode image '\(file.filename)' for \(targetExt.uppercased()) export.")
                         }
-                        sourceProperties = nil
-                    } else {
-                        cgImage = decoded
-                        sourceProperties = rawProps
+                        let rawProps = CGImageSourceCopyPropertiesAtIndex(imgSource, 0, nil) as? [CFString: Any]
+                        if request.stripMetadata {
+                            // Bake EXIF orientation into pixels before stripping metadata so portrait photos stay upright.
+                            let exifOrientation = (rawProps?[kCGImagePropertyOrientation] as? NSNumber)?.int32Value ?? 1
+                            if exifOrientation != 1 {
+                                let orientedCI = CIImage(cgImage: decoded).oriented(forExifOrientation: exifOrientation)
+                                let ciContext = CIContext()
+                                return (ciContext.createCGImage(orientedCI, from: orientedCI.extent) ?? decoded, nil)
+                            }
+                            return (decoded, nil)
+                        }
+                        return (decoded, rawProps)
                     }
+                    cgImage = decodedPair.0
+                    sourceProperties = decodedPair.1
                 } else {
                     let tempPNG = outputDir.appending(
                         path: "\(stem)_imageio_stage_\(UUID().uuidString.prefix(6)).png",
@@ -13359,7 +13393,15 @@ nonisolated extension StudioAdvancedEngines {
                     kCGImageDestinationLossyCompressionQuality: compressionQuality
                 ]
                 if let sourceProperties, !request.stripMetadata {
-                    for (k, v) in sourceProperties where k != kCGImageDestinationLossyCompressionQuality {
+                    let excludedKeys: Set<CFString> = [
+                        kCGImageDestinationLossyCompressionQuality,
+                        kCGImagePropertyGIFDictionary,
+                        kCGImagePropertyPNGDictionary,
+                        kCGImagePropertyWebPDictionary,
+                        kCGImagePropertyPixelWidth,
+                        kCGImagePropertyPixelHeight
+                    ]
+                    for (k, v) in sourceProperties where !excludedKeys.contains(k) {
                         destOptions[k] = v
                     }
                 }
@@ -13446,6 +13488,7 @@ nonisolated extension StudioAdvancedEngines {
                     useFilterComplex: false,
                     sourceExt: fileExtLower,
                     sourceVideoCodec: sourceMeta.videoCodec,
+                    sourceAudioCodec: sourceMeta.audioCodec,
                     itemIsAnimatedWebP: fileIsAnimatedWebP,
                     itemIsStaticImage: fileIsStaticImage,
                     singleInputAudioOffsetApplied: applySingleInputAudioOffset,
@@ -13562,9 +13605,13 @@ nonisolated extension StudioAdvancedEngines {
             let sliceFrac = 1.0 / total
 
             try await VideoConversionEngine.withStagedFFmpegInput(for: src.url) { stagedInputURL in
-                // Pass 1: Sample up to 12 seconds with cropdetect
-                let detectArgs = [
-                    "-hide_banner", "-t", "12",
+                // Pass 1: Sample up to 12 seconds with cropdetect (seek slightly past black fade-in intros on longer clips)
+                var detectArgs = ["-hide_banner"]
+                if let dur = expectedDur, dur > 8.0 {
+                    detectArgs += ["-ss", String(format: "%.2f", min(dur * 0.12, 4.0))]
+                }
+                detectArgs += [
+                    "-t", "12",
                     "-i", stagedInputURL.path(percentEncoded: false),
                     "-vf", "cropdetect=24:16:0",
                     "-f", "null", "-"
@@ -13582,8 +13629,13 @@ nonisolated extension StudioAdvancedEngines {
                             .split(whereSeparator: \.isWhitespace)
                             .first
                             .map(String.init) ?? ""
-                        if expr.hasPrefix("crop="), expr.split(separator: ":").count == 4 {
-                            cropCounts[expr, default: 0] += 1
+                        if expr.hasPrefix("crop=") {
+                            let parts = expr.dropFirst(5).split(separator: ":")
+                            if parts.count == 4,
+                               let w = Int(parts[0]), let h = Int(parts[1]),
+                               w >= 64, h >= 64 {
+                                cropCounts[expr, default: 0] += 1
+                            }
                         }
                     }
                 }
@@ -13662,7 +13714,9 @@ nonisolated extension StudioAdvancedEngines {
                     "-y", "-hide_banner", "-loglevel", "error",
                     "-i", stagedInputURL.path(percentEncoded: false),
                     "-c", "copy",
-                    "-map", "0",
+                    "-map", "0:v?",
+                    "-map", "0:a?",
+                    "-map", "0:s?",
                     "-f", "segment",
                     "-segment_time", "\(clampedSec)",
                     "-reset_timestamps", "1",

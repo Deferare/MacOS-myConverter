@@ -87,6 +87,11 @@ enum StudioOnDeviceModelProvider {
         primaryModel.capabilities.contains(.reasoning)
     }
 
+    @available(iOS 27.0, macOS 27.0, *)
+    nonisolated static var isAdvancedOnDeviceVariant: Bool {
+        primaryModel.variant == .coreAdvanced3
+    }
+
     nonisolated static func verifyAvailability() throws {
         switch primaryModel.availability {
         case .available:
@@ -193,8 +198,8 @@ enum StudioCapabilityRegistry {
             domain: nil,
             supportedKinds: [.video, .audio, .image, .text],
             minFileCount: 1,
-            agentCatalogSummary: "Unified FFmpeg, VideoToolbox, AudioToolbox & ImageIO converter: any video/audio/image container (MP4, MOV, MKV, WebM, AVI, FLV, WMV, MXF, 3GP, TS, high-quality/transparent palette GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, AC3, PNG, JPG, WebP, HEIC, HEIF, AVIF), hardware codecs/profiles (H.264/HEVC VideoToolbox, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9/GIF/APNG, VP9, AV1, AudioToolbox AAC/ALAC, stream copy), targetSizeMB auto-bitrate (video & audio), quality/bitrate/FPS/sample-rate/channels/trim, -vf/-af/-filter_complex, -map tracks, subtitle extract/soft-mux, sync delay (-itsoffset), HDR-to-SDR tone-mapping, metadata tags/strip, and cover art.",
-            suggestionCapabilityLine: "Format & FFmpeg/VideoToolbox/ImageIO: convert or remux any video/audio/image container (MP4, MOV, MKV, WebM, AVI, TS, high-quality/transparent GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, PNG, JPEG, WebP, HEIC, AVIF), select codecs/profiles (H.264, HEVC, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1), compress video or audio under target MB, adjust quality/bitrate/FPS/sample-rate/channels, HDR-to-SDR tone-mapping, extract or soft-mux subtitles (.srt/.vtt/.ass), adjust sync delay, edit/strip metadata, and embed cover art."
+            agentCatalogSummary: "Unified FFmpeg, VideoToolbox, AudioToolbox & ImageIO converter: any video/audio/image container (MP4, MOV, M4V, MKV, WebM, AVI, FLV, WMV, MXF, 3GP, TS, high-quality/transparent palette GIF, animated WebP, APNG, MP3, M4A, M4R, AAC, WAV, FLAC, Opus, OGG, AIFF, CAF, AC3, PNG, JPG, WebP, HEIC, HEIF, AVIF, TIFF, BMP), hardware codecs/profiles (H.264/HEVC VideoToolbox, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9/GIF/APNG, VP9, AV1, AudioToolbox AAC/ALAC, lossless video+audio stream copy), targetSizeMB auto-bitrate (video & audio), quality/bitrate/FPS/sample-rate/channels/trim, -vf/-af/-filter_complex, -map tracks, subtitle extract/soft-mux, sync delay (-itsoffset), HDR-to-SDR tone-mapping, metadata tags/strip, and cover art.",
+            suggestionCapabilityLine: "Format & FFmpeg/VideoToolbox/AudioToolbox/ImageIO: convert or losslessly remux any video/audio/image container (MP4, MOV, M4V, MKV, WebM, AVI, TS, high-quality/transparent GIF, animated WebP, APNG, MP3, M4A, M4R, AAC, WAV, FLAC, Opus, OGG, AIFF, CAF, PNG, JPEG, WebP, HEIC, AVIF, TIFF, BMP), select codecs/profiles (H.264, HEVC, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1, AudioToolbox AAC/ALAC), compress video or audio under target MB, adjust quality/bitrate/FPS/sample-rate/channels, HDR-to-SDR tone-mapping, extract or soft-mux subtitles (.srt/.vtt/.ass), adjust sync delay, edit/strip metadata, and embed cover art."
         ),
         StudioToolDescriptor(
             id: "core-inspect",
@@ -1147,7 +1152,8 @@ enum StudioAgentRunner {
             fileCount: workingFiles.count,
             promptLength: prompt.count
         )
-        let maxTier2Tools = contextWindowTokens >= 8_192 ? 6 : 4
+        let hasExpandedOnDeviceBudget = contextWindowTokens >= 8_192 || StudioOnDeviceModelProvider.isAdvancedOnDeviceVariant
+        let maxTier2Tools = hasExpandedOnDeviceBudget ? 6 : 4
         let codexProfile = StudioCodexDynamicProfile(
             model: StudioOnDeviceModelProvider.localLanguageModel,
             coreSystemPrompt: coreSystemPrompt,
@@ -1160,7 +1166,7 @@ enum StudioAgentRunner {
             maxToolCalls: 8,
             maxTier2Tools: maxTier2Tools,
             reasoningLevel: reasoningLevel,
-            compactHistoryMaxChars: contextWindowTokens >= 8_192 ? 480 : 320,
+            compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 480 : 320,
             onReasoningWhisper: onReasoningWhisper,
             onPlanReady: onPlanReady
         )
@@ -1805,10 +1811,18 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         // 2. Always preserve live activateMediaToolkit so multi-stage pipelines can swap domains
         add(makeLiveActivateToolkitTool())
 
-        // 3. Preserve transcodeMedia when files are attached and budget allows
-        if effectiveFileCount > 0,
-           combined.count < maxTier2Tools,
-           let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" }) {
+        // 3. Dynamically mount transcodeMedia whenever the live workspace contains transcodable media
+        // (supports multi-stage pipelines starting from 0 files, PDFs, or ZIPs that later produce images/video/audio).
+        let liveSupportsTranscode = effectiveFileCount > 0 && (
+            effectiveKinds.isEmpty
+                || effectiveKinds.contains(.video)
+                || effectiveKinds.contains(.audio)
+                || effectiveKinds.contains(.image)
+                || effectiveKinds.contains(.text)
+        )
+        if liveSupportsTranscode, combined.count < maxTier2Tools {
+            let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
+                ?? StudioTranscodeMediaTool(context: context)
             add(transcodeTool)
         }
 
@@ -1822,12 +1836,16 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
         }
 
-        // 5. Fill remaining slots up to maxTier2Tools with secondary core tools
+        // 5. Fill remaining slots up to maxTier2Tools with live-aware secondary core tools
         let secondaryCoreOrder = ["manageWorkspaceFiles", "inspectOrCompareMedia", "askUserClarification"]
         for preferredName in secondaryCoreOrder {
             guard combined.count < maxTier2Tools else { break }
             if let coreTool = coreTools.first(where: { $0.name == preferredName }) {
                 add(coreTool)
+            } else if preferredName == "manageWorkspaceFiles", effectiveFileCount >= 2 {
+                add(StudioWorkspaceFilesTool(context: context))
+            } else if preferredName == "inspectOrCompareMedia", effectiveFileCount > 0 {
+                add(StudioMediaInspectTool(context: context))
             }
         }
         return combined
@@ -1876,7 +1894,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode(toolCallCount.wrappedValue == 0 && requireInitialToolCall ? .required : .allowed)
+            .toolCallingMode(toolCallCount.wrappedValue == 0 ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
@@ -2045,12 +2063,12 @@ private nonisolated struct StudioActivateToolkitTool: Tool {
 /// into one cohesive schema so complex requests complete in a single pass with minimal token cost.
 private nonisolated struct StudioTranscodeMediaTool: Tool {
     let name = "transcodeMedia"
-    let description = "Unified FFmpeg, VideoToolbox & ImageIO converter for any video/audio/image/subtitle format (mp4, mov, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, srt, vtt, ass): codec/profile (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, copy), 10-bit HDR preservation or HDR-to-SDR tone-mapping, targetSizeMB (video & audio), quality/bitrate/FPS/sample-rate/channels, trim, -vf/-af/-filter_complex, -map stream selection, soft subtitle muxing, audio/subtitle sync delay, metadata tags/strip, and cover art. Leave unmentioned options nil for Auto."
+    let description = "Unified FFmpeg, VideoToolbox, AudioToolbox & ImageIO converter for any video/audio/image/subtitle format (mp4, mov, m4v, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, aac, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, tiff, bmp, srt, vtt, ass): codec/profile (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, aac_at, alac_at, copy), 10-bit HDR preservation or HDR-to-SDR tone-mapping, targetSizeMB (video & audio), quality/bitrate/FPS/sample-rate/channels, trim, -vf/-af/-filter_complex, -map stream selection, soft subtitle muxing, audio/subtitle sync delay, metadata tags/strip, and cover art. Leave unmentioned options nil for Auto."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
-        @Guide(description: "Output extension without dot (mp4, mov, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, srt, vtt, ass).")
+        @Guide(description: "Output extension without dot (mp4, mov, m4v, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, aac, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, tiff, bmp, srt, vtt, ass).")
         var outputExtension: String
 
         @Guide(description: "Optional video codec (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, copy).")
