@@ -1,8 +1,8 @@
 # MyConverter
 
-A native Apple-platform media converter for **macOS, iPhone, and iPad** with batch video, audio, and image conversion plus an on-device Apple Intelligence **Studio** workspace for multi-step media and document workflows.
+A native Apple-platform media converter for **macOS, iPhone, and iPad** with batch video, audio, and image conversion plus an on-device Apple Intelligence **Studio** workspace for natural-language media conversion and FFmpeg pipelines.
 
-Combining native Apple frameworks (`AVFoundation`, `VideoToolbox`, `ImageIO`, `Vision`, `SoundAnalysis`, `Speech`, `PDFKit`, `FoundationModels`) with an LGPL-compliant `ffmpeg` build, MyConverter delivers hardware-accelerated conversion and broad format coverage—all running locally on your device.
+Combining native Apple frameworks (`AVFoundation`, `VideoToolbox`, `ImageIO`, `Vision`, `SoundAnalysis`, `FoundationModels`) with an LGPL-compliant `ffmpeg` build, MyConverter delivers hardware-accelerated conversion and broad format coverage—all running locally on your device.
 
 ## Key Features
 
@@ -15,11 +15,12 @@ Combining native Apple frameworks (`AVFoundation`, `VideoToolbox`, `ImageIO`, `V
   - Drag and drop (including recursive folder import), macOS Finder "Open With", and keyboard shortcuts
   - iOS/iPadOS Photo Library (`PhotosUI`) and Files integration, continued background conversion, and instant import via Share Extension
 
-### Studio (Apple Intelligence Autonomous Workspace)
-- An on-device `FoundationModels` agent interprets natural-language prompts and chains multiple native tools to complete complex media and document pipelines.
-- **Video & Audio Editing**: Automatic silence removal (jump-cut), target file size (MB) compression, trim/split/merge/speed/reverse/boomerang, 9:16 reframe and crop, subtitle burn-in, logo/text overlays, scene detection and highlight clips, voice enhancement, sound event classification, iPhone ringtone (`.m4r`) export, and waveform videos
-- **Image & Vision AI**: Background removal and portrait bokeh blur, face mosaic and sensitive-text redaction, perspective document scanning, horizon straightening, 2x/4x upscaling, similar-photo grouping and best-shot selection, collages, stitching, slideshows, app icon sets, mockups, and QR/barcode generation
-- **Documents, Text & Visuals**: Vision OCR, speech transcription and `.srt` subtitle generation, PDF merge/split/rotate/watermark/sign/encrypt/decrypt/searchable OCR PDF/Dark Mode PDF, CSV/JSON data analysis, charts, slide decks, checklists, invoices, `.ics`/`.vcf` export, and ZIP archiving/extraction
+### Studio (Apple Intelligence Media & FFmpeg Assistant)
+- Powered by a pure single-session on-device `FoundationModels` agent (`LanguageModelSession.DynamicProfile` + `Tool`) with zero hardcoded keyword routing, live FFmpeg encoding progress (`-progress pipe:1`), automatic output self-verification, FFmpeg spec & size-delta step traces, and interactive clarification pills.
+- **Universal FFmpeg Pipelines**: Lean core conversion (`runCustomFFmpeg`) and advanced pipelines (`runAdvancedFFmpeg`) supporting wide container/codec output (`mp4`, `mov`, `mkv`, `webm`, `avi`, `flv`, `wmv`, `mxf`, `3gp`, `ts`, `gif`, `apng`, `mp3`, `m4a`, `m4r`, `wav`, `flac`, `opus`, `ogg`, `aiff`, `caf`, `ac3`, `srt`, `vtt`, `ass`), ProRes (`Proxy`/`LT`/`422`/`HQ`/`4444`) and H.264/HEVC profiles, multi-input `-filter_complex`, explicit `-map` stream selection, soft subtitle muxing with ISO language tags, `-itsoffset` audio/subtitle sync delay, HDR-to-SDR tone-mapping, container metadata tagging/stripping, and album cover art embedding.
+- **Video & Audio Editing**: 2-pass automatic black-bar letterbox cropping (`cropdetect`), lossless keyframe segment splitting (`-f segment -c copy`), silence jump-cut, target MB compression, trim/split/merge/speed/reverse/boomerang, 9:16 reframe and crop, subtitle burn-in, logo/text overlays, voice enhancement, loudness normalization, iPhone ringtone (`.m4r`) export, and waveform PNG/video rendering.
+- **Image Conversion & Composition**: Format conversion and resizing (`WebP`, `PNG`, `JPEG`, `HEIC`, `AVIF`), smart crop and aspect-fit padding, background removal to transparent PNG, 2x/4x upscaling, auto-enhance/filters, horizon straightening, margin trimming, EXIF/GPS stripping, watermarks, App Icon sets, and multi-image PDF/GIF/collage/slideshow composition.
+- **Media Inspection & Packaging**: Exact FFmpeg stream/track/language/chapter inspection (`inspectStreams`), objective `SSIM`/`PSNR` video quality comparison, photo EXIF/GPS inspection, side-by-side file comparison, SHA-256 checksums, ZIP archive/extract, and batch file renaming.
 - **Smart Presets**: Describe your goal in natural language inside the conversion tabs to configure output options automatically or ask about queued files and compatibility warnings.
 
 ### Siri, Shortcuts (App Intents) & Share Extension
@@ -36,7 +37,7 @@ Localized into **10 languages** via String Catalogs (`Localizable.xcstrings`, `A
 - **Swift**: 6.0
 - **macOS**: 26.0+ (bundled `arm64` FFmpeg for Apple Silicon)
 - **iOS / iPadOS**: 26.0+
-- **Apple Intelligence**: On-device `FoundationModels` powers the Studio autonomous agent and Smart Presets on eligible devices with Apple Intelligence enabled; deterministic fallbacks handle environments where it is unavailable.
+- **Apple Intelligence**: On-device `FoundationModels` (macOS 27 / iOS 27 `DynamicProfile` + `Tool`) powers the Studio media & FFmpeg assistant on eligible devices with Apple Intelligence enabled; Smart Presets in the conversion tabs include deterministic fallbacks where unavailable.
 
 ## Targets
 
