@@ -13018,6 +13018,7 @@ nonisolated extension StudioAdvancedEngines {
                 }
 
                 let isHEVCOutput = resolvedVC == "hevc_videotoolbox"
+                    || resolvedVC == "libx265"
                     || (resolvedVC == "copy" && (sourceVideoCodec?.lowercased().contains("hevc") == true
                         || sourceVideoCodec?.lowercased().contains("h265") == true
                         || sourceVideoCodec?.lowercased().contains("hvc") == true))
@@ -13030,22 +13031,28 @@ nonisolated extension StudioAdvancedEngines {
                 }
 
                 // Skip -q:v when an explicit or targetSizeMB-derived video bitrate is active so VideoToolbox honors -b:v.
-                if effectiveVideoBitrateKbps == nil, let q = request.quality, q >= 1, q <= 100 {
+                // When neither bitrate nor quality is specified for VideoToolbox H.264/HEVC, supply a crisp default -q:v
+                // because FFmpeg's VideoToolbox defaults to a very low (~200 kbps) bitrate otherwise.
+                if effectiveVideoBitrateKbps == nil {
                     let vc = resolvedVC ?? ""
-                    if vc == "libvpx-vp9" || vc == "libsvtav1" {
-                        let crf = max(4, min(51, Int((Double(100 - q) * 0.51).rounded())))
-                        args += ["-crf", "\(crf)"]
-                        if vc == "libvpx-vp9" {
-                            args += ["-b:v", "0"]
+                    if let q = request.quality, q >= 1, q <= 100 {
+                        if vc == "libvpx-vp9" || vc == "libsvtav1" {
+                            let crf = max(4, min(51, Int((Double(100 - q) * 0.51).rounded())))
+                            args += ["-crf", "\(crf)"]
+                            if vc == "libvpx-vp9" {
+                                args += ["-b:v", "0"]
+                            }
+                        } else if vc == "libwebp" || vc == "libwebp_anim" || targetExt == "webp" {
+                            args += ["-quality", "\(q)"]
+                        } else if vc == "mjpeg" || targetExt == "jpg" || targetExt == "jpeg" {
+                            // FFmpeg mjpeg qscale is inverted (2 = highest quality, 31 = lowest).
+                            let mjpegQ = max(2, min(31, Int((31.0 - (Double(q) / 100.0) * 29.0).rounded())))
+                            args += ["-q:v", "\(mjpegQ)"]
+                        } else if !["copy", "gif", "apng", "png", "prores_videotoolbox"].contains(vc) {
+                            args += ["-q:v", "\(q)"]
                         }
-                    } else if vc == "libwebp" || vc == "libwebp_anim" || targetExt == "webp" {
-                        args += ["-quality", "\(q)"]
-                    } else if vc == "mjpeg" || targetExt == "jpg" || targetExt == "jpeg" {
-                        // FFmpeg mjpeg qscale is inverted (2 = highest quality, 31 = lowest).
-                        let mjpegQ = max(2, min(31, Int((31.0 - (Double(q) / 100.0) * 29.0).rounded())))
-                        args += ["-q:v", "\(mjpegQ)"]
-                    } else if !["copy", "gif", "apng", "png", "prores_videotoolbox"].contains(vc) {
-                        args += ["-q:v", "\(q)"]
+                    } else if vc == "h264_videotoolbox" || vc == "hevc_videotoolbox" {
+                        args += ["-q:v", wantsPreserveHDR10 ? "72" : "68"]
                     }
                 }
                 if let vBitrate = effectiveVideoBitrateKbps, vBitrate >= 64, vBitrate <= 100_000 {
@@ -13393,7 +13400,7 @@ nonisolated extension StudioAdvancedEngines {
                supported.contains("public.avif") {
                 return "public.avif" as CFString
             }
-            if allInputsAreImages && trimmedVFForImageIO.isEmpty && !request.toneMapHDRToSDR && request.videoCodec == nil {
+            if allInputsAreImages && trimmedVFForImageIO.isEmpty && !request.toneMapHDRToSDR && request.videoCodec == nil && parsedMetadata.isEmpty && (request.metadataTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) {
                 switch targetExt {
                 case "jpg", "jpeg": return UTType.jpeg.identifier as CFString
                 case "png": return UTType.png.identifier as CFString

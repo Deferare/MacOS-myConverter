@@ -120313,6 +120313,9 @@
         }
       }
     },
+    "On-device safety guardrails blocked this request. Try rephrasing your instruction." : {
+
+    },
     "On-device speech transcription is not available for the requested language on this device." : {
       "localizations" : {
         "de" : {
@@ -168867,6 +168870,9 @@
 
     },
     "The real-world conversion preset to apply." : {
+
+    },
+    "The request or attached files exceeded the on-device model context window. Try fewer files or split into shorter steps." : {
 
     },
     "The requested trim range is not valid for this video." : {

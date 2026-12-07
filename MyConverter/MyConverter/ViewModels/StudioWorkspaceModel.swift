@@ -564,7 +564,7 @@ final class StudioWorkspaceModel {
         syncSpotlightStudioFiles()
     }
 
-    func clearFiles() {
+    func clearFiles(refreshSuggestions: Bool = true) {
         guard !isRunning else { return }
         signalProbeTask?.cancel()
         initialSuggestionTask?.cancel()
@@ -596,7 +596,9 @@ final class StudioWorkspaceModel {
         resetExecutionProgressState()
         hasExecutedInSession = false
         showsSuggestions = true
-        refreshFileSignalsAndSuggestions()
+        if refreshSuggestions {
+            refreshFileSignalsAndSuggestions()
+        }
         syncSpotlightStudioFiles()
         Self.pruneStaleStudioTempFiles()
     }
@@ -755,7 +757,7 @@ final class StudioWorkspaceModel {
     /// Feeds one or more Studio output files right back into the workspace for chained transformations.
     func useOutputAsInput(_ urls: [URL]) {
         guard !isRunning, !urls.isEmpty else { return }
-        clearFiles()
+        clearFiles(refreshSuggestions: false)
         hasExecutedInSession = true
         addFiles(urls)
     }

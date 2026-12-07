@@ -509,6 +509,10 @@ actor StudioAgentContext {
         fullExtractedText
     }
 
+    func executedStepCount() -> Int {
+        steps.count
+    }
+
     func currentWorkspaceState() -> (kinds: Set<StudioMediaKind>, fileCount: Int) {
         var kinds = Set<StudioMediaKind>()
         for file in currentFiles {
@@ -1250,6 +1254,16 @@ enum StudioAgentRunner {
         \(domainMenu)
         """
 
+        let hasExpandedOnDeviceBudget = contextWindowTokens >= 8_192 || StudioOnDeviceModelProvider.isAdvancedOnDeviceVariant
+        let visualAttachments: [(image: CGImage, filename: String)] = StudioOnDeviceModelProvider.supportsVisionInput
+            ? await loadDownscaledVisionAttachments(
+                from: workingFiles,
+                hasImages: hasImages,
+                hasVideos: hasVideos,
+                maxImageAttachments: hasExpandedOnDeviceBudget ? 2 : 1
+            )
+            : []
+
         var coreTools = buildCoreTools(
             context: context,
             fileCount: workingFiles.count,
@@ -1260,19 +1274,17 @@ enum StudioAgentRunner {
             tools: coreTools,
             instructions: tier1Instructions,
             prompt: prompt,
-            contextSize: contextWindowTokens
+            contextSize: contextWindowTokens,
+            visionAttachmentCount: visualAttachments.count
         )
 
-        let visualAttachments: [(image: CGImage, filename: String)] = StudioOnDeviceModelProvider.supportsVisionInput
-            ? await loadDownscaledVisionAttachments(from: workingFiles, hasImages: hasImages, hasVideos: hasVideos)
-            : []
-
-        let requireInitialToolCall = !coreTools.isEmpty && !workingFiles.isEmpty
+        let requireInitialToolCall = !coreTools.isEmpty
+            && !workingFiles.isEmpty
+            && StudioOnDeviceModelProvider.supportsToolCalling
         let reasoningLevel = selectCodexReasoningLevel(
             fileCount: workingFiles.count,
             promptLength: prompt.count
         )
-        let hasExpandedOnDeviceBudget = contextWindowTokens >= 8_192 || StudioOnDeviceModelProvider.isAdvancedOnDeviceVariant
         let maxTier2Tools = hasExpandedOnDeviceBudget ? 6 : 4
         let codexProfile = StudioCodexDynamicProfile(
             model: StudioOnDeviceModelProvider.localLanguageModel,
@@ -1291,7 +1303,7 @@ enum StudioAgentRunner {
             onPlanReady: onPlanReady,
             onPlannedSteps: onPlannedSteps
         )
-        let session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
+        var session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
         let agentOptions = GenerationOptions(samplingMode: .greedy)
 
         do {
@@ -1327,6 +1339,12 @@ enum StudioAgentRunner {
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
+                    // If tool steps already ran before throwing, surface to partial-result synthesis instead of double-running.
+                    guard await context.executedStepCount() == 0 else {
+                        throw error
+                    }
+                    // Retry text-only on a fresh session so preserved failed multimodal transcript entries do not pollute context.
+                    session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
                     let response = try await session.respond(
                         to: prompt,
                         options: agentOptions
@@ -1438,10 +1456,18 @@ enum StudioAgentRunner {
 
             // Compact DynamicProfile recovery session under context-window pressure (zero keyword routing)
             let shortNames = workingFiles.prefix(6).map(\.filename).joined(separator: ", ")
-            let compactSystemPrompt = """
-            You are MyConverter Studio on-device AI. Files (\(workingFiles.count)): \(shortNames).
-            Call `transcodeMedia` for FFmpeg/VideoToolbox/ImageIO conversion, `inspectOrCompareMedia` to inspect, or `activateMediaToolkit(domains: [...])` to mount native Apple tools, then reply with one short sentence in the user's language.
-            """
+            let compactSystemPrompt: String
+            if workingFiles.isEmpty {
+                compactSystemPrompt = """
+                You are MyConverter Studio on-device AI. No files attached.
+                Answer media questions directly in the user's language, or call `activateMediaToolkit(domains: [...])` to generate QR codes, voice TTS, posters, or documents.
+                """
+            } else {
+                compactSystemPrompt = """
+                You are MyConverter Studio on-device AI. Files (\(workingFiles.count)): \(shortNames).
+                Call `transcodeMedia` for FFmpeg/VideoToolbox/ImageIO conversion, `inspectOrCompareMedia` to inspect, or `activateMediaToolkit(domains: [...])` to mount native Apple tools, then reply with one short sentence in the user's language.
+                """
+            }
             let relevantRecoveryDomains = StudioCapabilityRegistry.relevantDomains(
                 attachedKinds: attachedKinds,
                 fileCount: workingFiles.count
@@ -1480,7 +1506,7 @@ enum StudioAgentRunner {
                 context: context,
                 attachedKinds: attachedKinds,
                 fileCount: workingFiles.count,
-                requireInitialToolCall: !workingFiles.isEmpty,
+                requireInitialToolCall: !workingFiles.isEmpty && StudioOnDeviceModelProvider.supportsToolCalling,
                 maxToolCalls: 4,
                 maxTier2Tools: workingFiles.count >= 2 ? 4 : 3,
                 reasoningLevel: nil,
@@ -1514,9 +1540,9 @@ enum StudioAgentRunner {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                throw StudioAgentError.generationFailed(primaryError.localizedDescription)
+                throw friendlyGenerationError(from: primaryError)
             }
-            throw StudioAgentError.generationFailed(primaryError.localizedDescription)
+            throw friendlyGenerationError(from: primaryError)
         }
         #else
         throw StudioAgentError.unsupportedOS
@@ -1612,18 +1638,20 @@ enum StudioAgentRunner {
         }
     }
 
-    /// Loads up to 2 compact downscaled `CGImage` attachments from attached images (512px when
-    /// multiple images are attached, 768px for a single image), OR extracts 1 representative
-    /// video keyframe via `AVAssetImageGenerator` when a video is attached without images so
-    /// visual instructions on videos are also multimodally grounded on-device.
+    /// Loads up to `maxImageAttachments` compact downscaled `CGImage` attachments from attached images
+    /// (512px when constrained or multiple images are attached, 768px for a single image on 8K+ devices),
+    /// OR extracts 1 representative video keyframe via `AVAssetImageGenerator` when a video is attached
+    /// without images so visual instructions on videos are also multimodally grounded on-device.
     private nonisolated static func loadDownscaledVisionAttachments(
         from files: [IntentFile],
         hasImages: Bool,
-        hasVideos: Bool
+        hasVideos: Bool,
+        maxImageAttachments: Int = 2
     ) async -> [(image: CGImage, filename: String)] {
         if hasImages {
-            let imageFiles = files.filter { StudioWorkspaceModel.isImageFile($0) }.prefix(2)
-            let maxPixelSize = imageFiles.count >= 2 ? 512 : 768
+            let limit = max(1, min(maxImageAttachments, 2))
+            let imageFiles = files.filter { StudioWorkspaceModel.isImageFile($0) }.prefix(limit)
+            let maxPixelSize = (limit == 1 || imageFiles.count >= 2) ? 512 : 768
             var loaded: [(image: CGImage, filename: String)] = []
             for target in imageFiles {
                 guard let url = target.fileURL else { continue }
@@ -1767,28 +1795,46 @@ enum StudioAgentRunner {
     }
 
     /// Uses Apple FoundationModels' exact `tokenCount(for:)` API to keep
-    /// instructions + tools + prompt comfortably inside the on-device context window.
+    /// instructions + tools + prompt + vision attachments comfortably inside the on-device context window.
     @available(iOS 26.4, macOS 26.4, *)
     private nonisolated static func trimToolsToFitContextBudget(
         tools: [any Tool],
         instructions: String,
         prompt: String,
-        contextSize: Int
+        contextSize: Int,
+        visionAttachmentCount: Int = 0
     ) async -> [any Tool] {
         guard tools.count > 2 else { return tools }
         let model = StudioOnDeviceModelProvider.primaryModel
         let maxInputBudget = max(1_800, Int(Double(contextSize) * 0.66))
         let baseInstructions = (try? await model.tokenCount(for: Instructions(instructions))) ?? 420
         let promptTokens = (try? await model.tokenCount(for: prompt)) ?? 120
+        let visionTokens = max(0, visionAttachmentCount) * 380
         var candidate = tools
         while candidate.count > 2 {
             let toolTokens = (try? await model.tokenCount(for: candidate)) ?? (candidate.count * 240)
-            if baseInstructions + promptTokens + toolTokens <= maxInputBudget {
+            if baseInstructions + promptTokens + visionTokens + toolTokens <= maxInputBudget {
                 break
             }
             candidate.removeLast()
         }
         return candidate
+    }
+
+    private nonisolated static func friendlyGenerationError(from error: Error) -> StudioAgentError {
+        if let genError = error as? LanguageModelSession.GenerationError {
+            switch genError {
+            case .exceededContextWindowSize:
+                return .generationFailed(String(localized: "The request or attached files exceeded the on-device model context window. Try fewer files or split into shorter steps."))
+            case .guardrailViolation:
+                return .generationFailed(String(localized: "On-device safety guardrails blocked this request. Try rephrasing your instruction."))
+            case .assetsUnavailable:
+                return .modelNotReady
+            default:
+                break
+            }
+        }
+        return .generationFailed(error.localizedDescription)
     }
     #endif
 }
@@ -2155,6 +2201,9 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             let state = await context.currentWorkspaceState()
             liveMediaKinds.wrappedValue = state.kinds
             liveFileCount.wrappedValue = state.fileCount
+        } else if toolCall.toolName == "askUserClarification" {
+            awaitingMountedToolExecution.wrappedValue = false
+            lastToolCallFailed.wrappedValue = false
         } else {
             let wasRecoverableFailure = await context.consumeRecoverableFailureFlag()
             if wasRecoverableFailure {
