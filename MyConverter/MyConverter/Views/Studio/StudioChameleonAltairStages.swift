@@ -99,10 +99,30 @@ struct StudioAltairLiquidProgressRail: View {
                 let railHeight: CGFloat = isPressed ? 7.5 : (isHovered ? 9.5 : 8.5)
 
                 ZStack(alignment: .leading) {
-                    // Base frosted capillary track
+                    // Base frosted capillary track with subtle refractive milestone notches
                     Capsule()
                         .fill(colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.06))
                         .frame(height: railHeight)
+                        .overlay {
+                            if milestones.count >= 2 {
+                                HStack(spacing: 0) {
+                                    ForEach(1..<milestones.count, id: \.self) { idx in
+                                        Spacer()
+                                        let notchFraction = CGFloat(idx) / CGFloat(milestones.count)
+                                        let passed = clampedProgress >= notchFraction
+                                        Circle()
+                                            .fill(
+                                                passed
+                                                    ? Color.white.opacity(colorScheme == .dark ? 0.55 : 0.78)
+                                                    : Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.14)
+                                            )
+                                            .frame(width: 2.5, height: 2.5)
+                                    }
+                                    Spacer()
+                                }
+                                .allowsHitTesting(false)
+                            }
+                        }
                         .overlay {
                             Capsule()
                                 .strokeBorder(

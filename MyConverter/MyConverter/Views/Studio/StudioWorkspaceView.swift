@@ -1565,9 +1565,20 @@ struct StudioWorkspaceView: View {
                                 Text(chameleonFormatBadge)
                                     .font(.system(size: 9.5, weight: .bold, design: .rounded).monospacedDigit())
                                     .foregroundStyle(cardAccent)
-                                    .padding(.horizontal, 7)
+                                    .padding(.horizontal, 7.5)
                                     .padding(.vertical, 2.5)
-                                    .glassEffect(.regular.tint(cardAccent.opacity(colorScheme == .dark ? 0.22 : 0.14)), in: Capsule())
+                                    .glassEffect(.regular.tint(cardAccent.opacity(colorScheme == .dark ? 0.24 : 0.14)), in: Capsule())
+                                    .overlay {
+                                        Capsule()
+                                            .strokeBorder(
+                                                LinearGradient(
+                                                    colors: [.white.opacity(colorScheme == .dark ? 0.28 : 0.55), .clear],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.6
+                                            )
+                                    }
                                     .contentTransition(.numericText())
                             }
 
@@ -1597,7 +1608,7 @@ struct StudioWorkspaceView: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.008, pressedScale: 0.99))
                     .contextMenu {
                         if !completedNodes.isEmpty {
                             Button {

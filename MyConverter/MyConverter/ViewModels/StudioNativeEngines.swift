@@ -13111,11 +13111,16 @@ nonisolated extension StudioAdvancedEngines {
                     switch targetExt {
                     case "mkv":
                         return true
-                    case "mp4", "mov", "m4v", "ts":
+                    case "mov":
+                        if let acLower, !acLower.isEmpty {
+                            return acLower.contains("aac") || acLower.contains("mp3") || acLower.contains("alac") || acLower.contains("ac3") || acLower.contains("eac3") || acLower.contains("pcm")
+                        }
+                        return ["mov", "mp4", "m4v"].contains(cleanSourceExt)
+                    case "mp4", "m4v", "ts":
                         if let acLower, !acLower.isEmpty {
                             return acLower.contains("aac") || acLower.contains("mp3") || acLower.contains("alac") || acLower.contains("ac3") || acLower.contains("eac3")
                         }
-                        return mp4FamilyCopyCompatibleSources.contains(cleanSourceExt)
+                        return ["mp4", "m4v"].contains(cleanSourceExt)
                     case "webm":
                         if let acLower, !acLower.isEmpty {
                             return acLower.contains("opus") || acLower.contains("vorbis")
@@ -13377,7 +13382,8 @@ nonisolated extension StudioAdvancedEngines {
             let compressionQuality = CGFloat(max(0.1, min(1.0, Double(request.quality ?? 85) / 100.0)))
             var heicOutputs: [StudioOutputFile] = []
             let totalCount = Double(max(1, targetFiles.count))
-            let orientationCIContext: CIContext? = request.stripMetadata ? CIContext(options: [.cacheIntermediates: false]) : nil
+            var sharedCIContext: CIContext? = request.stripMetadata ? CIContext(options: [.cacheIntermediates: false]) : nil
+            let orientationCIContext: CIContext? = sharedCIContext
 
             for (fileIdx, file) in targetFiles.enumerated() {
                 try Task.checkCancellation()
@@ -13486,7 +13492,9 @@ nonisolated extension StudioAdvancedEngines {
                         destOptions[k] = v
                     }
                 }
-                var finalized = finalizeImageIO(image: cgImage, options: destOptions)
+                var usedImage = cgImage
+                var usedOptions = destOptions
+                var finalized = finalizeImageIO(image: usedImage, options: usedOptions)
                 if !finalized && sourceProperties != nil {
                     // Retry cleanly with orientation baked and minimal options if exotic RAW/TIFF metadata failed.
                     try? OutputPathUtilities.removeFileIfExists(at: destURL)
@@ -13494,40 +13502,41 @@ nonisolated extension StudioAdvancedEngines {
                     let fallbackImage: CGImage
                     if exifOrientation != 1 {
                         let orientedCI = CIImage(cgImage: cgImage).oriented(forExifOrientation: exifOrientation)
-                        fallbackImage = CIContext().createCGImage(orientedCI, from: orientedCI.extent) ?? cgImage
+                        let ciCtx = sharedCIContext ?? { let c = CIContext(options: [.cacheIntermediates: false]); sharedCIContext = c; return c }()
+                        fallbackImage = ciCtx.createCGImage(orientedCI, from: orientedCI.extent) ?? cgImage
                     } else {
                         fallbackImage = cgImage
                     }
-                    finalized = finalizeImageIO(
-                        image: fallbackImage,
-                        options: [kCGImageDestinationLossyCompressionQuality: compressionQuality]
-                    )
+                    usedImage = fallbackImage
+                    usedOptions = [kCGImageDestinationLossyCompressionQuality: compressionQuality]
+                    finalized = finalizeImageIO(image: usedImage, options: usedOptions)
                 }
                 guard finalized else {
                     try? OutputPathUtilities.removeFileIfExists(at: destURL)
                     throw ConversionError.ffmpegFailed(-1, "ImageIO failed to finalize \(targetExt.uppercased()) output.")
                 }
 
-                // Honor targetSizeMB natively on ImageIO HEIC/AVIF exports with up to 3 fast quality step-downs.
+                // Honor targetSizeMB natively on ImageIO HEIC/AVIF exports with up to 4 fast quality step-downs.
                 if let targetMB = request.targetSizeMB, targetMB >= 0.05, targetMB <= 500 {
                     let targetBytes = Int64((targetMB * 1_048_576.0).rounded())
-                    let currentSize = (try? destURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+                    var currentSize = (try? destURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
                     if currentSize > targetBytes {
-                        let stepQualities: [CGFloat] = [0.72, 0.50, 0.32].filter { $0 < compressionQuality }
+                        let stepQualities: [CGFloat] = [0.72, 0.52, 0.34, 0.20].filter { $0 < compressionQuality }
                         for qStep in stepQualities {
-                            var steppedOptions = destOptions
+                            var steppedOptions = usedOptions
                             steppedOptions[kCGImageDestinationLossyCompressionQuality] = qStep
                             let tmpStepURL = outputDir.appending(
                                 path: "\(stem)_qstep_\(UUID().uuidString.prefix(5)).\(targetExt)",
                                 directoryHint: .notDirectory
                             )
                             if let stepDest = CGImageDestinationCreateWithURL(tmpStepURL as CFURL, destTypeID, 1, nil) {
-                                CGImageDestinationAddImage(stepDest, cgImage, steppedOptions as CFDictionary)
+                                CGImageDestinationAddImage(stepDest, usedImage, steppedOptions as CFDictionary)
                                 if CGImageDestinationFinalize(stepDest) {
                                     let stepSize = (try? tmpStepURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? Int64.max
                                     if stepSize < currentSize {
                                         try? OutputPathUtilities.removeFileIfExists(at: destURL)
                                         try? FileManager.default.moveItem(at: tmpStepURL, to: destURL)
+                                        currentSize = stepSize
                                         if stepSize <= targetBytes { break }
                                     } else {
                                         try? OutputPathUtilities.removeFileIfExists(at: tmpStepURL)

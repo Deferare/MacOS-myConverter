@@ -1241,14 +1241,18 @@ final class StudioWorkspaceModel {
                         Task { @MainActor [weak self] in
                             guard let self, self.activeRunID == runID else { return }
                             self.livePlanSummary = planLine
-                            self.advanceProgress(to: 0.16, ceiling: 0.23, phase: .planning)
+                            if self.liveStepTrace.isEmpty && self.executionPhase == .understanding {
+                                self.advanceProgress(to: 0.16, ceiling: 0.23, phase: .planning)
+                            }
                         }
                     },
                     onPlannedSteps: { [weak self] steps in
                         Task { @MainActor [weak self] in
                             guard let self, self.activeRunID == runID else { return }
                             self.livePlannedSteps = steps
-                            self.advanceProgress(to: 0.18, ceiling: 0.24)
+                            if self.liveStepTrace.isEmpty && self.executionProgress < 0.24 {
+                                self.advanceProgress(to: 0.18, ceiling: 0.24)
+                            }
                         }
                     },
                     onStreamingText: { [weak self] partial in

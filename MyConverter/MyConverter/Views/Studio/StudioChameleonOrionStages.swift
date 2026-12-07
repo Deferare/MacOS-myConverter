@@ -41,6 +41,7 @@ struct StudioInteractiveProgressOrb: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var haloRotation: Double = 0
+    @State private var bloomBreathing = false
     @State private var rippleScale: CGFloat = 0.85
     @State private var rippleOpacity: Double = 0.0
     @State private var isHovered = false
@@ -50,13 +51,13 @@ struct StudioInteractiveProgressOrb: View {
         let clamped = min(max(isCompleted ? 1.0 : progress, 0.06), 1.0)
 
         ZStack {
-            // Soft outer optical bloom
+            // Soft breathing outer optical bloom
             Circle()
                 .fill(
                     RadialGradient(
                         colors: [
-                            primaryTint.opacity(colorScheme == .dark ? 0.36 : 0.22),
-                            secondaryTint.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                            primaryTint.opacity(colorScheme == .dark ? 0.38 : 0.24),
+                            secondaryTint.opacity(colorScheme == .dark ? 0.15 : 0.09),
                             .clear
                         ],
                         center: .center,
@@ -65,6 +66,8 @@ struct StudioInteractiveProgressOrb: View {
                     )
                 )
                 .frame(width: 42, height: 42)
+                .scaleEffect((!reduceMotion && !isCompleted && bloomBreathing) ? 1.12 : 0.96)
+                .opacity((!reduceMotion && !isCompleted && bloomBreathing) ? 1.0 : 0.78)
 
             // Expanding optical ripple ring on phase change or completion
             if !reduceMotion {
@@ -167,6 +170,9 @@ struct StudioInteractiveProgressOrb: View {
             guard !reduceMotion && !isCompleted else { return }
             withAnimation(.linear(duration: 3.0).repeatForever(autoreverses: false)) {
                 haloRotation = 360
+            }
+            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
+                bloomBreathing = true
             }
         }
         .onChange(of: symbolName) { _, _ in

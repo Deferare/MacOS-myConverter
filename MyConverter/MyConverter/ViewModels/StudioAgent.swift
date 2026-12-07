@@ -1793,7 +1793,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     }
 
     private var effectiveFinalizeReasoningLevel: ContextOptions.ReasoningLevel? {
-        model.capabilities.contains(.reasoning) ? .light : nil
+        nil
     }
     let onReasoningWhisper: @Sendable (String) -> Void
     let onPlanReady: @Sendable (String) -> Void
@@ -1850,14 +1850,20 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         var tools = coreTools.map { tool in
             tool.name == "activateMediaToolkit" ? liveActivate : tool
         }
+        // Respect trimToolsToFitContextBudget on turn 0; only dynamically mount additional
+        // core tools once a prior step mutates the workspace (e.g., 0 files -> generated file,
+        // or ZIP/PDF -> multiple images) while staying strictly within maxTier2Tools.
+        guard liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil else {
+            return tools
+        }
         var seen = Set(tools.map(\.name))
-        if liveSupportsTranscode, seen.insert("transcodeMedia").inserted {
+        if liveSupportsTranscode, tools.count < maxTier2Tools, seen.insert("transcodeMedia").inserted {
             tools.append(StudioTranscodeMediaTool(context: context))
         }
-        if effectiveFileCount > 0, seen.insert("inspectOrCompareMedia").inserted {
+        if effectiveFileCount > 0, tools.count < maxTier2Tools, seen.insert("inspectOrCompareMedia").inserted {
             tools.append(StudioMediaInspectTool(context: context))
         }
-        if effectiveFileCount >= 2, seen.insert("manageWorkspaceFiles").inserted {
+        if effectiveFileCount >= 2, tools.count < maxTier2Tools, seen.insert("manageWorkspaceFiles").inserted {
             tools.append(StudioWorkspaceFilesTool(context: context))
         }
         return tools
@@ -2019,6 +2025,51 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         }
     }
 
+    private func handleReasoning(_ reasoning: Transcript.Reasoning) {
+        if let snippet = StudioAgentRunner.extractReasoningSnippet(from: reasoning) {
+            onReasoningWhisper(snippet)
+            onPlanReady(snippet)
+        }
+    }
+
+    private func handleToolCall(_ toolCall: Transcript.ToolCall) {
+        let stepNum = toolCallCount.wrappedValue + 1
+        let whisper = friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum)
+        onReasoningWhisper(whisper)
+        if toolCall.toolName != "activateMediaToolkit" && toolCall.toolName != "askUserClarification" {
+            var labels = plannedStepLabels.wrappedValue
+            let cleanLabel = whisper.replacingOccurrences(of: "Step \(stepNum) · ", with: "")
+            if labels.last != cleanLabel {
+                labels.append(cleanLabel)
+                plannedStepLabels.wrappedValue = labels
+                onPlannedSteps(labels)
+            }
+        }
+    }
+
+    private func handleToolOutput(_ toolCall: Transcript.ToolCall) async {
+        if toolCall.toolName == "activateMediaToolkit" {
+            if lastToolkitSwapApplied.wrappedValue {
+                toolkitSwapCount.wrappedValue += 1
+                awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+            } else {
+                awaitingMountedToolExecution.wrappedValue = false
+            }
+            lastToolkitSwapApplied.wrappedValue = false
+        } else if toolCall.toolName == "manageWorkspaceFiles" {
+            workspaceSwitchCount.wrappedValue += 1
+            let state = await context.currentWorkspaceState()
+            liveMediaKinds.wrappedValue = state.kinds
+            liveFileCount.wrappedValue = state.fileCount
+        } else {
+            toolCallCount.wrappedValue += 1
+            awaitingMountedToolExecution.wrappedValue = false
+            let state = await context.currentWorkspaceState()
+            liveMediaKinds.wrappedValue = state.kinds
+            liveFileCount.wrappedValue = state.fileCount
+        }
+    }
+
     var body: some LanguageModelSession.DynamicProfile {
         if clarificationAsked.wrappedValue
             || toolCallCount.wrappedValue >= maxToolCalls
@@ -2049,46 +2100,13 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
             }
             .onReasoning { reasoning in
-                if let snippet = StudioAgentRunner.extractReasoningSnippet(from: reasoning) {
-                    onReasoningWhisper(snippet)
-                    onPlanReady(snippet)
-                }
+                handleReasoning(reasoning)
             }
             .onToolCall { toolCall in
-                let stepNum = toolCallCount.wrappedValue + 1
-                let whisper = friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum)
-                onReasoningWhisper(whisper)
-                if toolCall.toolName != "activateMediaToolkit" && toolCall.toolName != "askUserClarification" {
-                    var labels = plannedStepLabels.wrappedValue
-                    let cleanLabel = whisper.replacingOccurrences(of: "Step \(stepNum) · ", with: "")
-                    if labels.last != cleanLabel {
-                        labels.append(cleanLabel)
-                        plannedStepLabels.wrappedValue = labels
-                        onPlannedSteps(labels)
-                    }
-                }
+                handleToolCall(toolCall)
             }
             .onToolOutput { toolCall, _ in
-                if toolCall.toolName == "activateMediaToolkit" {
-                    if lastToolkitSwapApplied.wrappedValue {
-                        toolkitSwapCount.wrappedValue += 1
-                        awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
-                    } else {
-                        awaitingMountedToolExecution.wrappedValue = false
-                    }
-                    lastToolkitSwapApplied.wrappedValue = false
-                } else if toolCall.toolName == "manageWorkspaceFiles" {
-                    workspaceSwitchCount.wrappedValue += 1
-                    let state = await context.currentWorkspaceState()
-                    liveMediaKinds.wrappedValue = state.kinds
-                    liveFileCount.wrappedValue = state.fileCount
-                } else {
-                    toolCallCount.wrappedValue += 1
-                    awaitingMountedToolExecution.wrappedValue = false
-                    let state = await context.currentWorkspaceState()
-                    liveMediaKinds.wrappedValue = state.kinds
-                    liveFileCount.wrappedValue = state.fileCount
-                }
+                await handleToolOutput(toolCall)
             }
         } else {
             Profile {
@@ -2104,46 +2122,13 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
             }
             .onReasoning { reasoning in
-                if let snippet = StudioAgentRunner.extractReasoningSnippet(from: reasoning) {
-                    onReasoningWhisper(snippet)
-                    onPlanReady(snippet)
-                }
+                handleReasoning(reasoning)
             }
             .onToolCall { toolCall in
-                let stepNum = toolCallCount.wrappedValue + 1
-                let whisper = friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum)
-                onReasoningWhisper(whisper)
-                if toolCall.toolName != "activateMediaToolkit" && toolCall.toolName != "askUserClarification" {
-                    var labels = plannedStepLabels.wrappedValue
-                    let cleanLabel = whisper.replacingOccurrences(of: "Step \(stepNum) · ", with: "")
-                    if labels.last != cleanLabel {
-                        labels.append(cleanLabel)
-                        plannedStepLabels.wrappedValue = labels
-                        onPlannedSteps(labels)
-                    }
-                }
+                handleToolCall(toolCall)
             }
             .onToolOutput { toolCall, _ in
-                if toolCall.toolName == "activateMediaToolkit" {
-                    if lastToolkitSwapApplied.wrappedValue {
-                        toolkitSwapCount.wrappedValue += 1
-                        awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
-                    } else {
-                        awaitingMountedToolExecution.wrappedValue = false
-                    }
-                    lastToolkitSwapApplied.wrappedValue = false
-                } else if toolCall.toolName == "manageWorkspaceFiles" {
-                    workspaceSwitchCount.wrappedValue += 1
-                    let state = await context.currentWorkspaceState()
-                    liveMediaKinds.wrappedValue = state.kinds
-                    liveFileCount.wrappedValue = state.fileCount
-                } else {
-                    toolCallCount.wrappedValue += 1
-                    awaitingMountedToolExecution.wrappedValue = false
-                    let state = await context.currentWorkspaceState()
-                    liveMediaKinds.wrappedValue = state.kinds
-                    liveFileCount.wrappedValue = state.fileCount
-                }
+                await handleToolOutput(toolCall)
             }
         }
     }
