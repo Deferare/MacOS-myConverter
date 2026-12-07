@@ -9455,6 +9455,248 @@ extension BuildSemanticDocAtlasIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension BuildSemanticDocAtlasIntent: LongRunningIntent {}
 
+// MARK: - Studio Sirius Apple AI Intents
+
+struct RunStudioCodeForgeIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Run Code Forge Sandbox"
+    static let description = IntentDescription(
+        "Synthesizes and executes an offline JavaScriptCore ES6 data transform with self-repair (.codelab.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["code forge", "javascript", "sandbox", "data transform", "코드 포지", "자바스크립트", "샌드박스"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Files", supportedContentTypes: [.text, .commaSeparatedText, .json, .pdf, .data])
+    var files: [IntentFile]?
+
+    @Parameter(title: "Transform Prompt")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Transform \(\.$files) in Code Forge sandbox")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Executing sandboxed JavaScriptCore transform…")
+
+        let urls = (files ?? []).compactMap(\.fileURL)
+        let res = try await StudioSiriusAppleEngines.createOrInspectCodeForge(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Code Forge"),
+                detail: res.summaryText,
+                badges: ["JavaScriptCore", "Offline Sandbox"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RunStudioCodeForgeIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RunStudioCodeForgeIntent: LongRunningIntent {}
+
+struct ProfileDatasetDataScopeIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Profile Dataset with DataScope"
+    static let description = IntentDescription(
+        "Profiles distributions, Pearson correlations, and Z-score/IQR outliers using Apple TabularData (.datascope.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["datascope", "tabulardata", "dataframe", "correlation", "outliers", "데이터스코프", "상관관계", "이상치"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Dataset", supportedContentTypes: [.commaSeparatedText, .tabSeparatedText, .json, .plainText])
+    var datasetFile: IntentFile?
+
+    @Parameter(title: "Focus Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Profile \(\.$datasetFile) with TabularData DataScope")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Profiling DataFrame correlations & outliers with TabularData…")
+
+        let urls = [datasetFile?.fileURL].compactMap { $0 }
+        let res = try await StudioSiriusAppleEngines.createOrInspectDataScope(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "DataScope"),
+                detail: res.summaryText,
+                badges: ["TabularData", "vDSP"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ProfileDatasetDataScopeIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ProfileDatasetDataScopeIntent: LongRunningIntent {}
+
+struct GroupFaceCastIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Group Faces & People Cast"
+    static let description = IntentDescription(
+        "Clusters recurring faces across photos or video frames using MediaIntelligence 27 and Vision (.facecast.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["face cast", "group faces", "people", "mediaintelligence", "페이스 캐스트", "인물 그룹", "얼굴 분류"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photos or Video", supportedContentTypes: [.image, .movie])
+    var mediaFiles: [IntentFile]?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Group faces across \(\.$mediaFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Grouping faces with MediaIntelligence & Vision…")
+
+        let urls = (mediaFiles ?? []).compactMap(\.fileURL)
+        let res = try await StudioSiriusAppleEngines.createOrInspectFaceCast(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Face Cast"),
+                detail: res.summaryText,
+                badges: ["MediaIntelligence 27", "Vision"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension GroupFaceCastIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension GroupFaceCastIntent: LongRunningIntent {}
+
+struct ExtractVideoHighlightsIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Neural Video Highlights"
+    static let description = IntentDescription(
+        "Finds neural highlight clips, excitement energy curve, and hero KeyFrame with MediaIntelligence 27 (.highlights.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["highlight reel", "keyframe", "video highlights", "mediaintelligence", "하이라이트 릴", "대표 키프레임"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Video", supportedContentTypes: [.movie])
+    var videoFile: IntentFile?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract highlights and KeyFrame from \(\.$videoFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Analyzing video highlights & KeyFrame with MediaIntelligence…")
+
+        let urls = [videoFile?.fileURL].compactMap { $0 }
+        let res = try await StudioSiriusAppleEngines.createOrInspectVideoHighlights(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Highlight Reel"),
+                detail: res.summaryText,
+                badges: ["MediaIntelligence 27", "KeyFrame"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractVideoHighlightsIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractVideoHighlightsIntent: LongRunningIntent {}
+
+struct FingerprintAudioShazamKitIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Fingerprint Audio with ShazamKit"
+    static let description = IntentDescription(
+        "Creates ShazamKit acoustic signatures, checks cross-track matches & repeated loops (.audioid.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["shazam", "audio id", "fingerprint", "duplicate audio", "음향 지문", "어쿠스틱 ID", "중복 오디오"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video Files", supportedContentTypes: [.audio, .movie])
+    var mediaFiles: [IntentFile]?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Fingerprint and cross-match \(\.$mediaFiles) with ShazamKit")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Fingerprinting audio tracks with ShazamKit & vDSP…")
+
+        let urls = (mediaFiles ?? []).compactMap(\.fileURL)
+        let res = try await StudioSiriusAppleEngines.createOrInspectAudioID(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Audio ID"),
+                detail: res.summaryText,
+                badges: ["ShazamKit", "vDSP"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension FingerprintAudioShazamKitIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension FingerprintAudioShazamKitIntent: LongRunningIntent {}
+
 
 
 

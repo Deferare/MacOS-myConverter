@@ -160,6 +160,9 @@
     "· CUT" : {
 
     },
+    "› %@" : {
+
+    },
     "\"Add audio fade in and out in Studio\"" : {
 
     },
@@ -5398,6 +5401,22 @@
     "\"Crop video to 9:16 in Studio\"" : {
 
     },
+    "\"Cross-match audio with ShazamKit in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Cross-match audio with ShazamKit in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 ShazamKit 오디오 교차 대조\""
+          }
+        }
+      }
+    },
     "\"Decode binary plist in Studio\"" : {
       "localizations" : {
         "de" : {
@@ -7309,11 +7328,43 @@
     "\"Extract video frames in Studio\"" : {
 
     },
+    "\"Extract video highlights in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Extract video highlights in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 영상 하이라이트 추출\""
+          }
+        }
+      }
+    },
     "\"Extract WAV audio with MyConverter\"" : {
 
     },
     "\"Find duplicate photos in Studio\"" : {
 
+    },
+    "\"Fingerprint audio with ShazamKit in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Fingerprint audio with ShazamKit in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 ShazamKit 오디오 지문 생성\""
+          }
+        }
+      }
     },
     "\"Fit image to %@ in Studio\"" : {
 
@@ -7811,6 +7862,38 @@
     },
     "\"Generate voiceover audio in Studio\"" : {
 
+    },
+    "\"Group faces across photos in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Group faces across photos in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 사진 속 인물 그룹화\""
+          }
+        }
+      }
+    },
+    "\"Group faces in video in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Group faces in video in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 영상 속 얼굴 그룹화\""
+          }
+        }
+      }
     },
     "\"Highlight keywords in PDF with Studio\"" : {
 
@@ -9016,6 +9099,22 @@
     "\"Profile dataset in Studio\"" : {
 
     },
+    "\"Profile dataset with DataScope in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Profile dataset with DataScope in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 DataScope 데이터 프로파일링\""
+          }
+        }
+      }
+    },
     "\"Publish Apple Books eBook in Studio\"" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9502,6 +9601,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"스튜디오에서 계약서 조항 X-Ray 분석해줘\""
+          }
+        }
+      }
+    },
+    "\"Run JavaScriptCore Code Forge in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Run JavaScriptCore Code Forge in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Studio에서 코드 포지 샌드박스 실행\""
           }
         }
       }
@@ -10956,6 +11071,22 @@
     "(%lld)" : {
 
     },
+    "(Empty output)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(Empty output)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(출력 없음)"
+          }
+        }
+      }
+    },
     "[%lld]" : {
 
     },
@@ -11007,6 +11138,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "%@ – %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ – %2$@ · %3$@"
           }
         }
       }
@@ -11101,6 +11242,16 @@
         }
       }
     },
+    "%@ · %lld lines · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld lines · %3$@"
+          }
+        }
+      }
+    },
     "%@ · %lld milestones" : {
       "localizations" : {
         "en" : {
@@ -11137,6 +11288,26 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld/%3$lld · %4$lld BPM"
+          }
+        }
+      }
+    },
+    "%@ · %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld%%"
+          }
+        }
+      }
+    },
+    "%@ · %lldkHz %lldch · Peak %@dB · RMS %@dB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lldkHz %3$lldch · Peak %4$@dB · RMS %5$@dB"
           }
         }
       }
@@ -11196,12 +11367,32 @@
     "%@ · Studio Output" : {
 
     },
+    "%@ @ %@ → %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ @ %2$@ → %3$@"
+          }
+        }
+      }
+    },
     "%@ / %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "%@ & %@ · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ & %2$@ · %3$lld"
           }
         }
       }
@@ -11266,6 +11457,16 @@
         }
       }
     },
+    "%@ ↔ %@ · Pearson r = %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ ↔ %2$@ · Pearson r = %3$@"
+          }
+        }
+      }
+    },
     "%@ ×%lld" : {
       "localizations" : {
         "en" : {
@@ -11275,6 +11476,19 @@
           }
         }
       }
+    },
+    "%@ = %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ = %2$@"
+          }
+        }
+      }
+    },
+    "%@ B" : {
+
     },
     "%@ chars" : {
       "localizations" : {
@@ -13115,6 +13329,16 @@
         }
       }
     },
+    "%lld people · %lld faces · %lld frames · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld people · %2$lld faces · %3$lld frames · %4$@"
+          }
+        }
+      }
+    },
     "%lld queued media files" : {
 
     },
@@ -13136,6 +13360,33 @@
     },
     "%lld SDH" : {
 
+    },
+    "%lld selected · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld selected · %2$@"
+          }
+        }
+      }
+    },
+    "%lld selected · %@s" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld selected · %@s"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 선택됨 · %@초"
+          }
+        }
+      }
     },
     "%lld sheets · %lld rows" : {
       "localizations" : {
@@ -13772,6 +14023,16 @@
         }
       }
     },
+    "%lld×%lld · %lldfps · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld×%2$lld · %3$lldfps · %4$@ · %5$@"
+          }
+        }
+      }
+    },
     "%lld³" : {
 
     },
@@ -14222,6 +14483,9 @@
         }
       }
     },
+    "+ %@" : {
+
+    },
     "+%lld" : {
 
     },
@@ -14374,6 +14638,9 @@
           }
         }
       }
+    },
+    "− %@" : {
+
     },
     "−%lld%%" : {
 
@@ -15413,6 +15680,22 @@
     },
     "4x" : {
 
+    },
+    "8-Band Spectral Fingerprint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8-Band Spectral Fingerprint"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8밴드 스펙트럼 음향 지문"
+          }
+        }
+      }
     },
     "8d audio" : {
 
@@ -18305,6 +18588,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "處理後"
+          }
+        }
+      }
+    },
+    "After: %lld lines" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After: %lld lines"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변경 후: %lld줄"
           }
         }
       }
@@ -21530,6 +21829,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "영상 첫 3초 훅·컷 전환·페이싱 리듬 분석 중…"
+          }
+        }
+      }
+    },
+    "Analyzing video highlights & KeyFrame with MediaIntelligence…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing video highlights & KeyFrame with MediaIntelligence…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MediaIntelligence로 영상 하이라이트 및 키프레임 분석 중…"
           }
         }
       }
@@ -25330,6 +25645,22 @@
     "Assistant Answer" : {
 
     },
+    "At least 2 numeric columns are needed to compute a Pearson correlation matrix." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least 2 numeric columns are needed to compute a Pearson correlation matrix."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피어슨 상관행렬을 계산하려면 수치 열이 2개 이상 필요합니다."
+          }
+        }
+      }
+    },
     "at least one document" : {
       "localizations" : {
         "de" : {
@@ -26560,6 +26891,41 @@
     "audio highlight" : {
 
     },
+    "audio id" : {
+
+    },
+    "Audio ID" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio ID"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어쿠스틱 ID"
+          }
+        }
+      }
+    },
+    "Audio ID Match" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio ID Match"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 지문 대조"
+          }
+        }
+      }
+    },
     "Audio Loudness & Spectrum" : {
 
     },
@@ -26690,6 +27056,22 @@
     },
     "Audio or video file whose spoken voice should be enhanced." : {
 
+    },
+    "Audio or Video Files" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio or Video Files"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 또는 영상 파일"
+          }
+        }
+      }
     },
     "Audio or video files to analyze with Accelerate vDSP." : {
 
@@ -28809,6 +29191,22 @@
     },
     "auto rename" : {
 
+    },
+    "Auto-fixed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-fixed"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동 복구됨"
+          }
+        }
+      }
     },
     "auto-level and enhance" : {
       "localizations" : {
@@ -31091,6 +31489,22 @@
         }
       }
     },
+    "Before: %lld lines" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before: %lld lines"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변경 전: %lld줄"
+          }
+        }
+      }
+    },
     "Before/After Wipe Video" : {
       "localizations" : {
         "de" : {
@@ -31551,6 +31965,9 @@
           }
         }
       }
+    },
+    "Bin" : {
+
     },
     "binarize" : {
 
@@ -41323,6 +41740,22 @@
         }
       }
     },
+    "Clean CSV" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean CSV"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정제 CSV"
+          }
+        }
+      }
+    },
     "Clean Document Scan" : {
       "localizations" : {
         "de" : {
@@ -42087,6 +42520,22 @@
     "Clusters near-duplicate or burst photos on-device using Vision FeaturePrint visual similarity and returns the best keeper photo from each group." : {
 
     },
+    "Clusters recurring faces across photos or video frames using MediaIntelligence 27 and Vision (.facecast.json)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clusters recurring faces across photos or video frames using MediaIntelligence 27 and Vision (.facecast.json)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MediaIntelligence 27 및 Vision으로 사진·영상의 동일 인물을 그룹화합니다 (.facecast.json)."
+          }
+        }
+      }
+    },
     "Coaching Focus" : {
 
     },
@@ -42218,6 +42667,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "程式碼架構藍圖"
+          }
+        }
+      }
+    },
+    "code forge" : {
+
+    },
+    "Code Forge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code Forge"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 포지"
+          }
+        }
+      }
+    },
+    "Code Forge Sandbox" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code Forge Sandbox"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 포지 샌드박스"
           }
         }
       }
@@ -42504,6 +42988,22 @@
     },
     "colorsync" : {
 
+    },
+    "Columns" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Columns"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열 분석"
+          }
+        }
+      }
     },
     "combine" : {
 
@@ -48133,6 +48633,22 @@
     },
     "conflicts" : {
 
+    },
+    "Console (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Console (%lld)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "콘솔 (%lld)"
+          }
+        }
+      }
     },
     "contact" : {
 
@@ -56447,6 +56963,22 @@
         }
       }
     },
+    "Copy Cast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Cast"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캐스트 복사"
+          }
+        }
+      }
+    },
     "Copy Chapters" : {
       "localizations" : {
         "de" : {
@@ -57234,6 +57766,22 @@
         }
       }
     },
+    "Copy JS" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy JS"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JS 복사"
+          }
+        }
+      }
+    },
     "Copy JSON" : {
       "localizations" : {
         "de" : {
@@ -57490,6 +58038,22 @@
         }
       }
     },
+    "Copy Output" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Output"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력 복사"
+          }
+        }
+      }
+    },
     "Copy Page" : {
 
     },
@@ -57636,6 +58200,38 @@
     },
     "Copy Query" : {
 
+    },
+    "Copy Receipt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Receipt"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지문 영수증 복사"
+          }
+        }
+      }
+    },
+    "Copy Report" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Report"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리포트 복사"
+          }
+        }
+      }
     },
     "Copy SDL" : {
 
@@ -58428,6 +59024,9 @@
           }
         }
       }
+    },
+    "correlation" : {
+
     },
     "Could not access the selected folder location." : {
       "localizations" : {
@@ -62784,6 +63383,9 @@
           }
         }
       }
+    },
+    "Count" : {
+
     },
     "coupon" : {
 
@@ -67466,6 +68068,22 @@
     "Creates clean, compile-ready LaTeX (.tex) math and scientific papers from OCR photos, PDFs, Markdown, or a topic — or typesets existing .tex offline to PDF or Markdown." : {
 
     },
+    "Creates ShazamKit acoustic signatures, checks cross-track matches & repeated loops (.audioid.json)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creates ShazamKit acoustic signatures, checks cross-track matches & repeated loops (.audioid.json)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShazamKit 음향 시그니처를 생성하고 교차 일치 및 반복 루프를 감지합니다 (.audioid.json)."
+          }
+        }
+      }
+    },
     "Creating animated GIF…" : {
       "localizations" : {
         "de" : {
@@ -70099,8 +70717,49 @@
         }
       }
     },
+    "data transform" : {
+
+    },
     "database" : {
 
+    },
+    "dataframe" : {
+
+    },
+    "datascope" : {
+
+    },
+    "DataScope" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DataScope"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터스코프"
+          }
+        }
+      }
+    },
+    "Dataset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dataset"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터셋"
+          }
+        }
+      }
     },
     "Dataset Files" : {
 
@@ -72100,6 +72759,22 @@
         }
       }
     },
+    "Detect & group cast faces across video frames (.facecast.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detect & group cast faces across video frames (.facecast.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상 프레임에서 출연 인물 얼굴 감지 및 그룹화 (.facecast.json)"
+          }
+        }
+      }
+    },
     "Detect and timestamp sound events with SoundAnalysis" : {
       "localizations" : {
         "de" : {
@@ -72392,6 +73067,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Detected %1$lld scene/slide transition(s) in %2$@ with Vision FeaturePrint."
+          }
+        }
+      }
+    },
+    "Detected Acoustic Matches & Loops" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detected Acoustic Matches & Loops"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "감지된 음향 일치 및 반복 루프"
           }
         }
       }
@@ -74240,6 +74931,22 @@
     "diff" : {
 
     },
+    "Diff" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diff"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비교"
+          }
+        }
+      }
+    },
     "diploma" : {
 
     },
@@ -75955,6 +76662,9 @@
         }
       }
     },
+    "duplicate audio" : {
+
+    },
     "duplicate photos" : {
 
     },
@@ -77587,10 +78297,16 @@
         }
       }
     },
+    "End" : {
+
+    },
     "End Time (Seconds)" : {
 
     },
     "End time in seconds (e.g. 15.0). Must be greater than Start Time." : {
+
+    },
+    "Energy" : {
 
     },
     "english" : {
@@ -78802,6 +79518,54 @@
         }
       }
     },
+    "Excitement Curve" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excitement Curve"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하이라이트 에너지 곡선"
+          }
+        }
+      }
+    },
+    "Execute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Execute"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실행"
+          }
+        }
+      }
+    },
+    "Executing sandboxed JavaScriptCore transform…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Executing sandboxed JavaScriptCore transform…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "샌드박스 JavaScriptCore 변환 실행 중…"
+          }
+        }
+      }
+    },
     "Execution Plan" : {
       "localizations" : {
         "de" : {
@@ -79082,6 +79846,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "展開預覽"
+          }
+        }
+      }
+    },
+    "Expected %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정상 범위 %@"
           }
         }
       }
@@ -79740,6 +80520,22 @@
     },
     "export" : {
 
+    },
+    "Export .%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export .%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".%@ 내보내기"
+          }
+        }
+      }
     },
     "Export .xcstrings localization coverage audit to CSV" : {
       "localizations" : {
@@ -84072,6 +84868,9 @@
         }
       }
     },
+    "Extract highlights and KeyFrame from ${videoFile}" : {
+
+    },
     "Extract ICC color profile (.icc) & inspect CIE 1931 gamut triangle" : {
       "localizations" : {
         "de" : {
@@ -84510,6 +85309,38 @@
     },
     "Extract Multiple Video Frames" : {
 
+    },
+    "Extract neural highlight reel & hero KeyFrame with MediaIntelligence (.highlights.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract neural highlight reel & hero KeyFrame with MediaIntelligence (.highlights.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MediaIntelligence로 뉴럴 하이라이트 릴 & 대표 키프레임 추출 (.highlights.json)"
+          }
+        }
+      }
+    },
+    "Extract Neural Video Highlights" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract Neural Video Highlights"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "뉴럴 영상 하이라이트 추출"
+          }
+        }
+      }
     },
     "Extract or convert audio to %@" : {
       "localizations" : {
@@ -88479,6 +89310,25 @@
         }
       }
     },
+    "face cast" : {
+
+    },
+    "Face Cast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face Cast"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이스 캐스트"
+          }
+        }
+      }
+    },
     "Face Mosaic" : {
       "localizations" : {
         "de" : {
@@ -90537,6 +91387,22 @@
         }
       }
     },
+    "Filter preview rows…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter preview rows…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미리보기 행 검색…"
+          }
+        }
+      }
+    },
     "Filter references" : {
       "localizations" : {
         "de" : {
@@ -91042,6 +91908,108 @@
     },
     "Finds media files currently loaded in the open MyConverter window by name, format, or media type." : {
 
+    },
+    "Finds neural highlight clips, excitement energy curve, and hero KeyFrame with MediaIntelligence 27 (.highlights.json)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finds neural highlight clips, excitement energy curve, and hero KeyFrame with MediaIntelligence 27 (.highlights.json)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MediaIntelligence 27로 핵심 하이라이트 구간, 에너지 곡선, 대표 키프레임을 추출합니다 (.highlights.json)."
+          }
+        }
+      }
+    },
+    "fingerprint" : {
+
+    },
+    "Fingerprint & cross-match audio tracks with ShazamKit (.audioid.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fingerprint & cross-match audio tracks with ShazamKit (.audioid.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShazamKit으로 오디오 트랙 지문 생성 및 교차 대조 (.audioid.json)"
+          }
+        }
+      }
+    },
+    "Fingerprint & cross-match both tracks with ShazamKit (.audioid.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fingerprint & cross-match both tracks with ShazamKit (.audioid.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShazamKit으로 두 트랙 음향 지문 교차 대조 (.audioid.json)"
+          }
+        }
+      }
+    },
+    "Fingerprint & find duplicate segments across all %lld tracks (.audioid.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fingerprint & find duplicate segments across all %lld tracks (.audioid.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "트랙 %lld개 전체의 ShazamKit 음향 지문 생성 및 중복 구간 탐색 (.audioid.json)"
+          }
+        }
+      }
+    },
+    "Fingerprint and cross-match ${mediaFiles} with ShazamKit" : {
+
+    },
+    "Fingerprint Audio with ShazamKit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fingerprint Audio with ShazamKit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShazamKit 오디오 음향 지문 생성"
+          }
+        }
+      }
+    },
+    "Fingerprinting audio tracks with ShazamKit & vDSP…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fingerprinting audio tracks with ShazamKit & vDSP…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShazamKit 및 vDSP로 오디오 음향 지문 생성 중…"
+          }
+        }
+      }
     },
     "Finish or cancel the active conversion before importing shared files." : {
       "extractionState" : "manual",
@@ -92074,6 +93042,22 @@
     },
     "focus" : {
 
+    },
+    "Focus Notes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus Notes"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "분석 초점"
+          }
+        }
+      }
     },
     "folder" : {
 
@@ -94833,6 +95817,22 @@
         }
       }
     },
+    "Generate ShazamKit acoustic fingerprint & detect loops (.audioid.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate ShazamKit acoustic fingerprint & detect loops (.audioid.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShazamKit 음향 지문 생성 및 반복 루프 감지 (.audioid.json)"
+          }
+        }
+      }
+    },
     "Generate Smart Video Thumbnail Pack" : {
 
     },
@@ -97471,8 +98471,94 @@
         }
       }
     },
+    "group faces" : {
+
+    },
+    "Group Faces & Cast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group Faces & Cast"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "얼굴·인물 그룹화"
+          }
+        }
+      }
+    },
+    "Group Faces & People Cast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group Faces & People Cast"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "얼굴 및 인물 캐스트 그룹화"
+          }
+        }
+      }
+    },
+    "Group faces & people cast across all %lld photos (.facecast.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group faces & people cast across all %lld photos (.facecast.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 %lld장 전체의 인물 얼굴 그룹화 및 캐스트 생성 (.facecast.json)"
+          }
+        }
+      }
+    },
+    "Group faces & people cast across photos (.facecast.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group faces & people cast across photos (.facecast.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 속 인물 얼굴 자동 그룹화 및 캐스트 생성 (.facecast.json)"
+          }
+        }
+      }
+    },
+    "Group faces across ${mediaFiles}" : {
+
+    },
     "Group secondary controls with consistent spacing and clear touch targets (>= 44pt)." : {
 
+    },
+    "Grouping faces with MediaIntelligence & Vision…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grouping faces with MediaIntelligence & Vision…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MediaIntelligence 및 Vision으로 인물 얼굴 그룹화 중…"
+          }
+        }
+      }
     },
     "guitar" : {
 
@@ -98233,6 +99319,25 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PDF 螢光標示"
+          }
+        }
+      }
+    },
+    "highlight reel" : {
+
+    },
+    "Highlight Reel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight Reel"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하이라이트 릴"
           }
         }
       }
@@ -100111,6 +101216,22 @@
     },
     "inspect" : {
 
+    },
+    "Inspect" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspect"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "분석"
+          }
+        }
+      }
     },
     "Inspect '%@' Apple Wallet pass, fields & barcode (.pkpass)" : {
       "localizations" : {
@@ -103722,6 +104843,28 @@
         }
       }
     },
+    "javascript" : {
+
+    },
+    "JavaScriptCore ES6 · Offline Sandbox" : {
+
+    },
+    "JavaScriptCore is unavailable on this platform." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JavaScriptCore is unavailable on this platform."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 플랫폼에서는 JavaScriptCore를 사용할 수 없습니다."
+          }
+        }
+      }
+    },
     "join" : {
 
     },
@@ -104682,6 +105825,12 @@
           }
         }
       }
+    },
+    "keyframe" : {
+
+    },
+    "KeyFrame · %@" : {
+
     },
     "keyframes" : {
 
@@ -109939,6 +111088,9 @@
         }
       }
     },
+    "Max" : {
+
+    },
     "Maximum desired output file size per video in megabytes (e.g. 8, 10, 25, 50)." : {
 
     },
@@ -110283,6 +111435,9 @@
       }
     },
     "Media Type" : {
+
+    },
+    "mediaintelligence" : {
 
     },
     "Medium (75%)" : {
@@ -112516,6 +113671,9 @@
       }
     },
     "mime" : {
+
+    },
+    "Min" : {
 
     },
     "mind map" : {
@@ -117363,6 +118521,22 @@
     "No spoken speech was detected in this video to generate subtitles." : {
 
     },
+    "No statistical Z-score or IQR anomalies detected." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No statistical Z-score or IQR anomalies detected."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "통계적 Z-점수 또는 IQR 이상치가 감지되지 않았습니다."
+          }
+        }
+      }
+    },
     "No timed lyrics or speech could be extracted for the lyric video." : {
       "localizations" : {
         "de" : {
@@ -119885,6 +121059,22 @@
         }
       }
     },
+    "Open an offline JavaScriptCore Code Forge data sandbox (.codelab.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open an offline JavaScriptCore Code Forge data sandbox (.codelab.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오프라인 JavaScriptCore 코드 포지 데이터 샌드박스 열기 (.codelab.json)"
+          }
+        }
+      }
+    },
     "Open Converter Tab" : {
 
     },
@@ -121578,11 +122768,46 @@
         }
       }
     },
+    "outliers" : {
+
+    },
+    "Outliers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outliers"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이상치"
+          }
+        }
+      }
+    },
     "outline" : {
 
     },
     "output" : {
 
+    },
+    "Output" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출력"
+          }
+        }
+      }
     },
     "Output File Count" : {
 
@@ -123747,6 +124972,9 @@
         }
       }
     },
+    "people" : {
+
+    },
     "Per person (%lld)" : {
       "localizations" : {
         "en" : {
@@ -124462,6 +125690,22 @@
     },
     "Photos of receipts, contracts, whiteboards, or book pages to turn into crisp scans." : {
 
+    },
+    "Photos or Video" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos or Video"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 또는 영상"
+          }
+        }
+      }
     },
     "Photos to apply cinematic portrait bokeh depth focus to." : {
 
@@ -128916,6 +130160,9 @@
         }
       }
     },
+    "Profile ${datasetFile} with TabularData DataScope" : {
+
+    },
     "Profile audio loudness & 5-band Vocal EQ for ${mediaFile}" : {
 
     },
@@ -129009,6 +130256,38 @@
         }
       }
     },
+    "Profile Dataset with DataScope" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile Dataset with DataScope"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DataScope로 데이터셋 프로파일링"
+          }
+        }
+      }
+    },
+    "Profile distributions, correlations & outliers with TabularData (.datascope.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile distributions, correlations & outliers with TabularData (.datascope.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TabularData로 분포·상관관계·이상치 정밀 프로파일링 (.datascope.json)"
+          }
+        }
+      }
+    },
     "Profile PDF" : {
       "localizations" : {
         "de" : {
@@ -129069,6 +130348,38 @@
     },
     "Profiles CSV, JSON, or table images deterministically and builds a self-contained offline Liquid Glass interactive HTML data dashboard with KPIs, charts, and searchable table." : {
 
+    },
+    "Profiles distributions, Pearson correlations, and Z-score/IQR outliers using Apple TabularData (.datascope.json)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiles distributions, Pearson correlations, and Z-score/IQR outliers using Apple TabularData (.datascope.json)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TabularData로 분포, 피어슨 상관관계, Z-점수/IQR 이상치를 분석합니다 (.datascope.json)."
+          }
+        }
+      }
+    },
+    "Profiling DataFrame correlations & outliers with TabularData…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiling DataFrame correlations & outliers with TabularData…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TabularData로 DataFrame 상관관계 및 이상치 분석 중…"
+          }
+        }
+      }
     },
     "progress" : {
 
@@ -130201,6 +131512,22 @@
         }
       }
     },
+    "Quality %lld/100" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quality %lld/100"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품질 %lld/100"
+          }
+        }
+      }
+    },
     "Question" : {
 
     },
@@ -131110,6 +132437,9 @@
     "quote video" : {
 
     },
+    "R%lld" : {
+
+    },
     "rain" : {
 
     },
@@ -131125,6 +132455,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "사진 %lld장 베스트 샷 순위 & Vision 26 렌즈 얼룩 검사 (.bestshot.json)"
+          }
+        }
+      }
+    },
+    "Rank Best Shots" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank Best Shots"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "베스트 샷 선별"
           }
         }
       }
@@ -142200,6 +143546,22 @@
     "Run clause risk X-Ray on ${documentFile}" : {
 
     },
+    "Run Code Forge Sandbox" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Code Forge Sandbox"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 포지 샌드박스 실행"
+          }
+        }
+      }
+    },
     "Run Command in Open Studio" : {
 
     },
@@ -142572,6 +143934,22 @@
         }
       }
     },
+    "Running JavaScriptCore sandbox…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running JavaScriptCore sandbox…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JavaScriptCore 샌드박스 실행 중…"
+          }
+        }
+      }
+    },
     "Running native hardware-accelerated processing" : {
       "localizations" : {
         "en" : {
@@ -142794,6 +144172,22 @@
     "Running your request in MyConverter Studio now." : {
 
     },
+    "Running…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실행 중…"
+          }
+        }
+      }
+    },
     "Runs a natural-language AI instruction directly on the files currently attached in the open MyConverter Studio workspace." : {
 
     },
@@ -143009,6 +144403,25 @@
     },
     "Samples multiple frames across a video and uses on-device Vision Image Aesthetics scoring to automatically select and export the sharpest, best-composed thumbnail." : {
 
+    },
+    "sandbox" : {
+
+    },
+    "Sandbox execution was cancelled." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sandbox execution was cancelled."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "샌드박스 실행이 취소되었습니다."
+          }
+        }
+      }
     },
     "sanitize" : {
 
@@ -143393,6 +144806,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 .md"
+          }
+        }
+      }
+    },
+    "Save .shazamsignature" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save .shazamsignature"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".shazamsignature 저장"
           }
         }
       }
@@ -144215,6 +145644,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "브리프 저장"
+          }
+        }
+      }
+    },
+    "Save Cast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Cast"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캐스트 저장"
           }
         }
       }
@@ -145605,6 +147050,22 @@
         }
       }
     },
+    "Save ID" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save ID"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지문 저장"
+          }
+        }
+      }
+    },
     "Save Image" : {
       "localizations" : {
         "de" : {
@@ -146903,6 +148364,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "영수증 저장"
+          }
+        }
+      }
+    },
+    "Save Reel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Reel"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "릴 저장"
           }
         }
       }
@@ -149480,6 +150957,38 @@
     "screenshots" : {
 
     },
+    "Script" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Script"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트"
+          }
+        }
+      }
+    },
+    "Script exceeded the sandbox time limit (%@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Script exceeded the sandbox time limit (%@)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트가 샌드박스 제한 시간(%@)을 초과했습니다."
+          }
+        }
+      }
+    },
     "Scripting & recording two-host AI podcast dialogue (.m4a)…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -149544,6 +151053,9 @@
           }
         }
       }
+    },
+    "Scrub" : {
+
     },
     "Scrub all GPS & EXIF metadata from this image" : {
       "localizations" : {
@@ -153136,6 +154648,9 @@
         }
       }
     },
+    "shazam" : {
+
+    },
     "sheet music" : {
 
     },
@@ -154210,6 +155725,9 @@
           }
         }
       }
+    },
+    "SIG %@" : {
+
     },
     "sign" : {
 
@@ -161372,6 +162890,22 @@
     "stroboscopic" : {
 
     },
+    "Strongest: %@ ↔ %@ (r = %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strongest: %@ ↔ %@ (r = %@)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최강 상관관계: %@ ↔ %@ (r = %@)"
+          }
+        }
+      }
+    },
     "structured data" : {
 
     },
@@ -164967,6 +166501,22 @@
     "Synthesizes an OPML 2.0 hierarchical mind map compatible with MindNode & XMind from documents or a topic, or converts .opml to Markdown or Mermaid." : {
 
     },
+    "Synthesizes and executes an offline JavaScriptCore ES6 data transform with self-repair (.codelab.json)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthesizes and executes an offline JavaScriptCore ES6 data transform with self-repair (.codelab.json)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오프라인 JavaScriptCore ES6 데이터 변환 스크립트를 생성·자가 복구 실행합니다 (.codelab.json)."
+          }
+        }
+      }
+    },
     "Synthesizes or infers relational SQL DDL tables with primary/foreign keys and SwiftData @Model generation (.sql)." : {
 
     },
@@ -165705,6 +167255,9 @@
       }
     },
     "tabs" : {
+
+    },
+    "tabulardata" : {
 
     },
     "tactile" : {
@@ -168494,6 +170047,9 @@
       }
     },
     "Timbre" : {
+
+    },
+    "Time" : {
 
     },
     "timelapse" : {
@@ -172551,6 +174107,9 @@
         }
       }
     },
+    "Transform ${files} in Code Forge sandbox" : {
+
+    },
     "Transform into dreamy Slowed + Reverb audio (.m4a)" : {
       "localizations" : {
         "de" : {
@@ -172739,6 +174298,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轉換為沉浸式 3D 空間 8D 雙耳音訊（.m4a）"
+          }
+        }
+      }
+    },
+    "Transform Prompt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transform Prompt"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "변환 지시문"
+          }
+        }
+      }
+    },
+    "Transform this data live with a JavaScriptCore Code Forge script (.codelab.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transform this data live with a JavaScriptCore Code Forge script (.codelab.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JavaScriptCore 코드 포지 스크립트로 데이터 실시간 변환 (.codelab.json)"
+          }
+        }
+      }
+    },
+    "Transformed in %@ms · %lld lines (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformed in %@ms · %lld lines (%@)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ms 만에 변환 완료 · %lld줄 (%@)"
           }
         }
       }
@@ -175685,6 +177292,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擷取此音訊片段的前 15 秒"
+          }
+        }
+      }
+    },
+    "Trim this video from %@s to %@s as MP4" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trim this video from %@s to %@s as MP4"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 영상의 %@초부터 %@초까지 MP4로 잘라줘"
+          }
+        }
+      }
+    },
+    "Trim Top Clip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trim Top Clip"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최고 구간 자르기"
           }
         }
       }
@@ -178691,6 +180330,22 @@
         }
       }
     },
+    "Unable to analyze video highlights and keyframes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to analyze video highlights and keyframes."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상 하이라이트와 키프레임을 분석할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to analyze video hook and pacing rhythm." : {
       "localizations" : {
         "en" : {
@@ -178761,6 +180416,22 @@
     "Unable to create or parse the Lottie vector animation." : {
 
     },
+    "Unable to detect and group faces across media." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to detect and group faces across media."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미디어에서 얼굴을 감지하고 그룹화할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to estimate the output size for the current settings." : {
       "localizations" : {
         "de" : {
@@ -178815,6 +180486,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法依目前設定估算輸出大小。"
+          }
+        }
+      }
+    },
+    "Unable to execute sandboxed JavaScript transform." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to execute sandboxed JavaScript transform."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "샌드박스 JavaScript 변환을 실행할 수 없습니다."
           }
         }
       }
@@ -178874,6 +180561,22 @@
     "Unable to generate or inspect the Apple Metal shader." : {
 
     },
+    "Unable to generate ShazamKit acoustic fingerprint." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to generate ShazamKit acoustic fingerprint."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShazamKit 음향 지문을 생성할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to map semantic document similarity." : {
       "localizations" : {
         "en" : {
@@ -178914,6 +180617,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오디오 음향 및 EQ 밸런스를 프로파일링할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Unable to profile tabular dataset with TabularData." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to profile tabular dataset with TabularData."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TabularData로 표 데이터를 프로파일링할 수 없습니다."
           }
         }
       }
@@ -182176,6 +183895,9 @@
         }
       }
     },
+    "video highlights" : {
+
+    },
     "video hook" : {
 
     },
@@ -182937,6 +184659,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vision 3D 리프트"
+          }
+        }
+      }
+    },
+    "Vision 27 · Inspecting %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 27 · Inspecting %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 27 · %@ 시각 분석 중"
           }
         }
       }
@@ -184929,6 +186667,16 @@
         }
       }
     },
+    "Warmth %lld%% · Air %lld%% · Crest %@dB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Warmth %1$lld%% · Air %2$lld%% · Crest %3$@dB"
+          }
+        }
+      }
+    },
     "warning" : {
 
     },
@@ -186550,6 +188298,9 @@
     "다이나믹 배경화면" : {
 
     },
+    "대표 키프레임" : {
+
+    },
     "대화형 팟캐스트" : {
 
     },
@@ -186563,6 +188314,9 @@
 
     },
     "데이터베이스" : {
+
+    },
+    "데이터스코프" : {
 
     },
     "독소 조항" : {
@@ -186835,6 +188589,9 @@
     "사진품질" : {
 
     },
+    "상관관계" : {
+
+    },
     "상품 촬영" : {
 
     },
@@ -186854,6 +188611,9 @@
 
     },
     "색역" : {
+
+    },
+    "샌드박스" : {
 
     },
     "서체 견본" : {
@@ -187000,6 +188760,12 @@
     "어조 변환" : {
 
     },
+    "어쿠스틱 ID" : {
+
+    },
+    "얼굴 분류" : {
+
+    },
     "업스케일" : {
 
     },
@@ -187102,6 +188868,9 @@
     "음향 이벤트" : {
 
     },
+    "음향 지문" : {
+
+    },
     "음향 프로파일" : {
 
     },
@@ -187129,10 +188898,16 @@
     "이북" : {
 
     },
+    "이상치" : {
+
+    },
     "이어서" : {
 
     },
     "이중자막" : {
+
+    },
+    "인물 그룹" : {
 
     },
     "인스타" : {
@@ -187184,6 +188959,9 @@
 
     },
     "자막번역" : {
+
+    },
+    "자바스크립트" : {
 
     },
     "자세 분석" : {
@@ -187255,6 +189033,9 @@
     "중복 사진" : {
 
     },
+    "중복 오디오" : {
+
+    },
     "지식 그래프" : {
 
     },
@@ -187304,6 +189085,9 @@
 
     },
     "코드 악보" : {
+
+    },
+    "코드 포지" : {
 
     },
     "코믹" : {
@@ -187375,6 +189159,9 @@
     "패치" : {
 
     },
+    "페이스 캐스트" : {
+
+    },
     "페이싱 분석" : {
 
     },
@@ -187427,6 +189214,9 @@
 
     },
     "필름" : {
+
+    },
+    "하이라이트 릴" : {
 
     },
     "한영자막" : {

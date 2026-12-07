@@ -379,7 +379,11 @@ struct StudioWorkspaceView: View {
             if model.isRunning {
                 executionActivityGlassCard
                     .id("studioExecutionCard")
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .glassEffectTransition(.materialize)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.985, anchor: .top)),
+                        removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .center))
+                    ))
             }
 
             let currentSuggestions = (!model.isRunning && model.errorMessage == nil) ? model.displayedSuggestions : []
@@ -401,7 +405,11 @@ struct StudioWorkspaceView: View {
             if let result = model.latestResult {
                 resultGlassCard(result)
                     .id("studioResultCard")
-                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                    .glassEffectTransition(.materialize)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.975, anchor: .top)),
+                        removal: .opacity.combined(with: .scale(scale: 0.985, anchor: .top))
+                    ))
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.82), value: model.shouldDisplaySuggestions)
@@ -819,10 +827,12 @@ struct StudioWorkspaceView: View {
                     }
                 }
 
-                StudioVegaLiquidProgressRail(
+                StudioSiriusLiquidProgressRail(
                     progress: model.executionProgress,
                     phase: model.executionPhase,
                     statusMessage: model.statusMessage,
+                    milestones: nodes.map(\.title),
+                    reasoningWhisper: model.liveReasoningWhisper,
                     primaryTint: phasePrimary,
                     secondaryTint: phaseSecondary,
                     isCompleted: isCompletedBeat
@@ -1946,10 +1956,16 @@ struct StudioWorkspaceView: View {
                             return nil
                         }()
                         let companionAudioURL = model.attachedURLs.first(where: { StudioWorkspaceModel.isPureAudioURL($0) })
+                        let companionAudioURLs = model.attachedURLs.filter {
+                            StudioWorkspaceModel.isPureAudioURL($0) || ContentViewModelSupport.isVideoInputURL($0)
+                        }
+                        let companionVideoURL = model.attachedURLs.first(where: { ContentViewModelSupport.isVideoInputURL($0) })
                         StudioSingleOutputHeroCard(
                             file: singleFile,
                             originalInputImageURL: singleOriginalImageURL,
                             companionAudioURL: companionAudioURL,
+                            companionAudioURLs: companionAudioURLs,
+                            companionVideoURL: companionVideoURL,
                             companionTextOutput: result.textOutput,
                             isCompact: isCompact,
                             inputTotalBytes: sizeSavingsPercent != nil ? result.inputTotalBytes : nil,
@@ -1959,6 +1975,16 @@ struct StudioWorkspaceView: View {
                             isSpeakingText: speechController.isSpeaking,
                             onPreview: { previewURL = singleFile.url },
                             onExport: { prepareExport(for: singleFile) },
+                            onExportGeneratedFile: { generatedURL, displayName in
+                                let size = (try? FileManager.default.attributesOfItem(atPath: generatedURL.path)[.size] as? NSNumber)?.int64Value
+                                let generated = StudioOutputFile(
+                                    url: generatedURL,
+                                    filename: displayName,
+                                    sizeBytes: size,
+                                    fileExtension: generatedURL.pathExtension.lowercased()
+                                )
+                                prepareExport(for: generated)
+                            },
                             onSaveToPhotos: { saveMediaToPhotoLibrary([singleFile.url]) },
                             onCopyImage: { copyImageToClipboard(singleFile.url) },
                             onCopyCGImage: { copyCGImageToClipboard($0) },
@@ -1978,8 +2004,13 @@ struct StudioWorkspaceView: View {
                                 }
                             },
                             onRunFollowUp: { followUpPrompt in
+                                let lowerOut = singleFile.filename.lowercased()
+                                let preservesOriginalInputs = lowerOut.hasSuffix(".privacyshield.json")
+                                    || lowerOut.hasSuffix(".highlights.json")
+                                    || lowerOut.hasSuffix(".facecast.json")
+                                    || lowerOut.hasSuffix(".audioid.json")
                                 withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                                    if !singleFile.filename.lowercased().hasSuffix(".privacyshield.json") {
+                                    if !preservesOriginalInputs {
                                         model.useOutputAsInput([singleFile.url])
                                     }
                                     model.runFollowUpPrompt(followUpPrompt)
@@ -2298,6 +2329,26 @@ struct StudioWorkspaceView: View {
                                                     }
                                                 } label: {
                                                     Label("Create Collage", systemImage: "rectangle.grid.2x2")
+                                                }
+                                                Button {
+                                                    let urls = result.outputFiles.map(\.url)
+                                                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                        model.useOutputAsInput(urls)
+                                                        model.runFollowUpPrompt(String(localized: "Group faces & people cast across photos (.facecast.json)"))
+                                                    }
+                                                } label: {
+                                                    Label("Group Faces & Cast", systemImage: "person.2.crop.square.stack")
+                                                }
+                                            }
+                                            if result.outputFiles.count >= 2 && result.outputFiles.allSatisfy({ ["mp3", "m4a", "wav", "flac", "aac", "ogg", "opus", "caf", "aiff"].contains($0.fileExtension.lowercased()) }) {
+                                                Button {
+                                                    let urls = result.outputFiles.map(\.url)
+                                                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                        model.useOutputAsInput(urls)
+                                                        model.runFollowUpPrompt(String(localized: "Fingerprint & cross-match audio tracks with ShazamKit (.audioid.json)"))
+                                                    }
+                                                } label: {
+                                                    Label("Audio ID Match", systemImage: "shazam.logo")
                                                 }
                                             }
                                             if result.outputFiles.count == 2 && result.outputFiles.allSatisfy({ ["mp4", "mov", "m4v", "mkv", "webm"].contains($0.fileExtension.lowercased()) }) {
@@ -3165,6 +3216,11 @@ private enum StudioOutputFileCategory: Equatable {
     case privacyShield
     case paceDirector
     case semanticAtlas
+    case codeForge
+    case dataScope
+    case faceCast
+    case videoHighlights
+    case audioID
     case calendar
     case contact
     case webpage
@@ -3347,6 +3403,21 @@ private enum StudioOutputFileCategory: Equatable {
             if lowerName.hasSuffix(".semanticatlas.json") {
                 return .semanticAtlas
             }
+            if lowerName.hasSuffix(".codelab.json") {
+                return .codeForge
+            }
+            if lowerName.hasSuffix(".datascope.json") {
+                return .dataScope
+            }
+            if lowerName.hasSuffix(".facecast.json") {
+                return .faceCast
+            }
+            if lowerName.hasSuffix(".highlights.json") {
+                return .videoHighlights
+            }
+            if lowerName.hasSuffix(".audioid.json") {
+                return .audioID
+            }
             return .textData
         case "ics":
             return .calendar
@@ -3437,6 +3508,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .privacyShield: return Color(red: 0.06, green: 0.73, blue: 0.51)
         case .paceDirector: return Color(red: 0.96, green: 0.25, blue: 0.37)
         case .semanticAtlas: return Color(red: 0.39, green: 0.40, blue: 0.95)
+        case .codeForge: return Color(red: 0.39, green: 0.40, blue: 0.95)
+        case .dataScope: return Color(red: 0.05, green: 0.65, blue: 0.91)
+        case .faceCast: return Color(red: 0.93, green: 0.28, blue: 0.60)
+        case .videoHighlights: return Color(red: 0.96, green: 0.25, blue: 0.37)
+        case .audioID: return Color(red: 0.02, green: 0.71, blue: 0.83)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3519,6 +3595,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .privacyShield: return .cyan
         case .paceDirector: return .purple
         case .semanticAtlas: return .cyan
+        case .codeForge: return .cyan
+        case .dataScope: return .purple
+        case .faceCast: return .purple
+        case .videoHighlights: return .orange
+        case .audioID: return .indigo
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3601,6 +3682,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .privacyShield: return "lock.shield.fill"
         case .paceDirector: return "film.stack.fill"
         case .semanticAtlas: return "point.3.connected.trianglepath.dotted"
+        case .codeForge: return "chevron.left.forwardslash.chevron.right"
+        case .dataScope: return "tablecells.badge.ellipsis"
+        case .faceCast: return "person.2.crop.square.stack.fill"
+        case .videoHighlights: return "sparkles.tv.fill"
+        case .audioID: return "shazam.logo.fill"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3617,6 +3703,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .privacyShield: "SHIELD"
         case .paceDirector: "PACING"
         case .semanticAtlas: "ATLAS"
+        case .codeForge: "CODE FORGE"
+        case .dataScope: "DATA SCOPE"
+        case .faceCast: "CAST"
+        case .videoHighlights: "HIGHLIGHTS"
+        case .audioID: "AUDIO ID"
         case .photoCoach: "COACH"
         case .vocalIQ: "VOCAL IQ"
         case .styleLab: "STYLE"
@@ -3813,6 +3904,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save Brief")
         case .semanticAtlas:
             return String(localized: "Save Atlas")
+        case .codeForge:
+            return String(localized: "Save Lab")
+        case .dataScope:
+            return String(localized: "Save Profile")
+        case .faceCast:
+            return String(localized: "Save Cast")
+        case .videoHighlights:
+            return String(localized: "Save Reel")
+        case .audioID:
+            return String(localized: "Save ID")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -4679,6 +4780,8 @@ private struct StudioSingleOutputHeroCard: View {
     let file: StudioOutputFile
     let originalInputImageURL: URL?
     var companionAudioURL: URL? = nil
+    var companionAudioURLs: [URL] = []
+    var companionVideoURL: URL? = nil
     var companionTextOutput: String? = nil
     let isCompact: Bool
     let inputTotalBytes: Int64?
@@ -4688,6 +4791,7 @@ private struct StudioSingleOutputHeroCard: View {
     let isSpeakingText: Bool
     let onPreview: () -> Void
     let onExport: () -> Void
+    var onExportGeneratedFile: ((URL, String) -> Void)? = nil
     let onSaveToPhotos: () -> Void
     let onCopyImage: () -> Void
     let onCopyCGImage: (CGImage) -> Void
@@ -5977,6 +6081,72 @@ private struct StudioSingleOutputHeroCard: View {
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
                 onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .codeForge:
+            StudioInteractiveCodeForgeStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .dataScope:
+            StudioInteractiveDataScopeStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .faceCast:
+            StudioInteractiveFaceCastStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onRunFollowUp: onRunFollowUp,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .videoHighlights:
+            StudioInteractiveHighlightsStage(
+                url: file.url,
+                companionVideoURL: companionVideoURL,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
+                onRunFollowUp: onRunFollowUp,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .audioID:
+            StudioInteractiveAudioIDStage(
+                url: file.url,
+                companionAudioURLs: companionAudioURLs,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }

@@ -138,6 +138,7 @@ final class StudioWorkspaceModel {
     var hasExecutedInSession: Bool = false
     var statusMessage: String?
     var livePlanSummary: String?
+    var liveReasoningWhisper: String?
     var livePlannedSteps: [String] = []
     var streamingTextOutput: String = ""
     var executionStartedAt: Date?
@@ -1012,6 +1013,7 @@ final class StudioWorkspaceModel {
         errorMessage = nil
         statusMessage = nil
         livePlanSummary = nil
+        liveReasoningWhisper = nil
         livePlannedSteps = []
         streamingTextOutput = ""
         resetExecutionProgressState()
@@ -1141,6 +1143,7 @@ final class StudioWorkspaceModel {
         aiFollowUpPrompts = []
         errorMessage = nil
         livePlanSummary = nil
+        liveReasoningWhisper = nil
         livePlannedSteps = []
         streamingTextOutput = ""
         suggestionRotationSeed &+= 1
@@ -1156,6 +1159,7 @@ final class StudioWorkspaceModel {
         isRunning = false
         statusMessage = nil
         livePlanSummary = nil
+        liveReasoningWhisper = nil
         livePlannedSteps = []
         streamingTextOutput = ""
         executionStartedAt = nil
@@ -1347,6 +1351,7 @@ final class StudioWorkspaceModel {
         liveExecutedSteps = []
         liveStepTrace = []
         livePlanSummary = nil
+        liveReasoningWhisper = nil
         livePlannedSteps = []
         streamingTextOutput = ""
         executionStartedAt = nil
@@ -1950,6 +1955,15 @@ final class StudioWorkspaceModel {
                     ),
                     category: .workflow,
                     priority: 88
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-sirius-codeforge",
+                        prompt: String(localized: "Open an offline JavaScriptCore Code Forge data sandbox (.codelab.json)"),
+                        siriHint: String(localized: "\"Run JavaScriptCore Code Forge in Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 94
                 )
             ]
             return selectDiverseSuggestions(from: fileFreePool, limit: 4)
@@ -2132,6 +2146,8 @@ final class StudioWorkspaceModel {
                 }
                 add("v1-vision-storyboard", String(localized: "Build an interactive Vision scene storyboard webpage (.html)"), String(localized: "\"Create interactive video storyboard in Studio\""), .creative, priority: (signals.videoHasOnScreenText || signals.isStaticScreenOrSlideVideo || signals.maxVideoDurationSeconds >= 12) ? 98 : 84)
                 add("v1-vega-pacedirector", String(localized: "Audit video 3s hook score, scene cuts & pacing rhythm (.pacedirector.json)"), String(localized: "\"Analyze video hook and pacing in Studio\""), .intelligence, priority: 98)
+                add("v1-sirius-highlights", String(localized: "Extract neural highlight reel & hero KeyFrame with MediaIntelligence (.highlights.json)"), String(localized: "\"Extract video highlights in Studio\""), .intelligence, priority: 100)
+                add("v1-sirius-facecast", String(localized: "Detect & group cast faces across video frames (.facecast.json)"), String(localized: "\"Group faces in video in Studio\""), .creative, priority: 92)
                 add("v1-vega-soundradar", String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"), String(localized: "\"Run sound event radar in Studio\""), .creative, priority: 93)
                 add("v1-vega-privacyshield", String(localized: "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)"), String(localized: "\"Run privacy shield audit in Studio\""), .privacy, priority: 89)
                 if !signals.isStaticScreenOrSlideVideo {
@@ -2331,6 +2347,7 @@ final class StudioWorkspaceModel {
                 }
                 add("i2-beforeafter", String(localized: "Create a side-by-side before & after comparison"), String(localized: "\"Create before and after comparison in Studio\""), .creative, priority: 96)
                 add("i2-vega-bestshot", String(localized: "Rank burst photos & check lens smudge with Vision 26 (.bestshot.json)"), String(localized: "\"Rank best shot burst photos in Studio\""), .intelligence, priority: 99)
+                add("i2-sirius-facecast", String(localized: "Group faces & people cast across photos (.facecast.json)"), String(localized: "\"Group faces across photos in Studio\""), .intelligence, priority: 98)
                 add("i2-lut-transfer", String(localized: "Transfer the film color grade from the second photo onto the first"), String(localized: "\"Transfer photo color grade with 3D LUT in Studio\""), .creative, priority: 95)
                 if signals.hasActualGPS || signals.hasTravelGeoPhotoBatch {
                     add("i2-geo-gpx", String(localized: "Map photo GPS coordinates into an interactive Apple Maps route (.gpx)"), String(localized: "\"Create GPS route map in Studio\""), .workflow, priority: 99)
@@ -2360,6 +2377,7 @@ final class StudioWorkspaceModel {
                 add("in-pdf", String(localized: "Combine all \(iCount) images into a single PDF"), String(localized: "\"Combine these photos into a PDF with MyConverter\""), .conversion, priority: 95)
                 add("in-best", String(localized: "Pick the best photos and remove similar duplicates"), String(localized: "\"Pick best photos in Studio\""), .intelligence, priority: signals.hasBurstPhotoBatch ? 99 : 94)
                 add("in-vega-bestshot", String(localized: "Rank all \(iCount) photos & check lens smudge with Vision 26 (.bestshot.json)"), String(localized: "\"Rank best shot burst photos in Studio\""), .intelligence, priority: 100)
+                add("in-sirius-facecast", String(localized: "Group faces & people cast across all \(iCount) photos (.facecast.json)"), String(localized: "\"Group faces across photos in Studio\""), .intelligence, priority: 100)
                 add("in-collage", String(localized: "Make a photo collage from all \(iCount) images"), String(localized: "\"Make a photo collage in Studio\""), .creative, priority: signals.hasMixedImageOrientations ? 95 : 90)
                 add("in-slideshow", String(localized: "Turn these \(iCount) photos into a slideshow video"), String(localized: "\"Create a photo slideshow video in Studio\""), .creative, priority: 84)
                 add("in-contactsheet", String(localized: "Create a printable 2×2 contact sheet PDF"), String(localized: "\"Create photo contact sheet PDF in Studio\""), .workflow, priority: 82)
@@ -2433,6 +2451,7 @@ final class StudioWorkspaceModel {
                 }
                 add("a1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxAudioDurationSeconds >= 20 ? 93 : 82)
                 add("a1-vega-soundradar", String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"), String(localized: "\"Run sound event radar in Studio\""), .intelligence, priority: 98)
+                add("a1-sirius-audioid", String(localized: "Generate ShazamKit acoustic fingerprint & detect loops (.audioid.json)"), String(localized: "\"Fingerprint audio with ShazamKit in Studio\""), .workflow, priority: 97)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
                 if !signals.isLikelyMusicOrInstrumental {
                     if signals.hasCenterPannedVocals {
@@ -2453,12 +2472,14 @@ final class StudioWorkspaceModel {
                 add("a1-flac", String(localized: "Convert audio to MP3 or lossless FLAC"), String(localized: "\"Convert audio with MyConverter\""), .conversion, priority: 76)
                 return selectDiverseSuggestions(from: pool)
             } else if aCount == 2 {
+                add("a2-sirius-audioid", String(localized: "Fingerprint & cross-match both tracks with ShazamKit (.audioid.json)"), String(localized: "\"Cross-match audio with ShazamKit in Studio\""), .intelligence, priority: 99)
                 add("a2-crossfade", String(localized: "Merge these 2 audio clips with a smooth crossfade"), String(localized: "\"Merge audio clips in Studio\""), .creative, priority: 95)
                 add("a2-transcribe", String(localized: "Transcribe and summarize both audio recordings"), String(localized: "\"Summarize audio files in Studio\""), .intelligence, priority: 92)
                 add("a2-normalize", String(localized: "Normalize loudness for both audio files"), String(localized: "\"Normalize audio loudness in Studio\""), .workflow, priority: 86)
                 add("a2-flac", String(localized: "Convert both audio files to lossless FLAC"), String(localized: "\"Convert audio to FLAC with MyConverter\""), .conversion, priority: 84)
                 return selectDiverseSuggestions(from: pool)
             } else {
+                add("an-sirius-audioid", String(localized: "Fingerprint & find duplicate segments across all \(aCount) tracks (.audioid.json)"), String(localized: "\"Cross-match audio with ShazamKit in Studio\""), .intelligence, priority: 100)
                 add("an-merge", String(localized: "Merge all \(aCount) audio files into one M4A"), String(localized: "\"Merge audio clips in Studio\""), .workflow, priority: 95)
                 add("an-normalize", String(localized: "Normalize loudness for all \(aCount) audio files"), String(localized: "\"Normalize audio loudness in Studio\""), .conversion, priority: 90)
                 add("an-transcribe", String(localized: "Transcribe and summarize all recordings"), String(localized: "\"Summarize audio recordings in Studio\""), .intelligence, priority: 92)
@@ -2605,6 +2626,8 @@ final class StudioWorkspaceModel {
                 return selectDiverseSuggestions(from: pool)
             }
             if hasStructuredDocs {
+                add("data-sirius-datascope", String(localized: "Profile distributions, correlations & outliers with TabularData (.datascope.json)"), String(localized: "\"Profile dataset with DataScope in Studio\""), .intelligence, priority: 100)
+                add("data-sirius-codeforge", String(localized: "Transform this data live with a JavaScriptCore Code Forge script (.codelab.json)"), String(localized: "\"Run JavaScriptCore Code Forge in Studio\""), .workflow, priority: 99)
                 add("data-xlsx", String(localized: "Convert this dataset into a styled Excel workbook (.xlsx)"), String(localized: "\"Build Excel XLSX workbook in Studio\""), .conversion, priority: signals.hasTabularDataset ? 100 : 96)
                 add("data-ipynb", String(localized: "Generate a Python 3 EDA Jupyter notebook (.ipynb) for this dataset"), String(localized: "\"Create Jupyter EDA notebook in Studio\""), .workflow, priority: signals.hasTabularDataset ? 97 : 90)
                 add("data-dashboard", String(localized: "Build an interactive Liquid Glass data dashboard webpage (.html)"), String(localized: "\"Create interactive data dashboard in Studio\""), .creative, priority: signals.hasTabularDataset ? 99 : 95)
@@ -9386,6 +9409,36 @@ final class StudioWorkspaceModel {
                     String(localized: "Save this as a clean PDF report")
                 ]
             }
+            if lowerFilename.hasSuffix(".codelab.json") {
+                return [
+                    String(localized: "Save this as a clean PDF report"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".datascope.json") {
+                return [
+                    String(localized: "Transform this data live with a JavaScriptCore Code Forge script (.codelab.json)"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
+            if lowerFilename.hasSuffix(".facecast.json") {
+                return [
+                    String(localized: "Rank burst photos & check lens smudge with Vision 26 (.bestshot.json)"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
+            if lowerFilename.hasSuffix(".highlights.json") {
+                return [
+                    String(localized: "Audit video 3s hook score, scene cuts & pacing rhythm (.pacedirector.json)"),
+                    String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)")
+                ]
+            }
+            if lowerFilename.hasSuffix(".audioid.json") {
+                return [
+                    String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"),
+                    String(localized: "Profile audio loudness & build an adaptive 5-band Vocal EQ (.vocaliq.json)")
+                ]
+            }
             if ext == "sql" {
                 return [
                     String(localized: "Bundle all generated files into a single ZIP archive"),
@@ -9680,6 +9733,7 @@ final class StudioWorkspaceModel {
         liveExecutedSteps = []
         liveStepTrace = []
         livePlanSummary = nil
+        liveReasoningWhisper = nil
         livePlannedSteps = []
         streamingTextOutput = ""
         let runID = UUID()
@@ -9771,6 +9825,12 @@ final class StudioWorkspaceModel {
                             }
                             let streamFraction = min(0.95, Double(partial.count) / 900.0)
                             self.updateSubProgress(streamFraction)
+                        }
+                    },
+                    onReasoningWhisper: { [weak self] whisper in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.activeRunID == runID else { return }
+                            self.liveReasoningWhisper = whisper
                         }
                     }
                 ) {
@@ -12929,6 +12989,76 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrInspectCodeForge(promptTopic):
+            let res = try await StudioSiriusAppleEngines.createOrInspectCodeForge(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Code Forge"),
+                systemImage: "chevron.left.forwardslash.chevron.right",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectDataScope(promptTopic):
+            let res = try await StudioSiriusAppleEngines.createOrInspectDataScope(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "DataScope"),
+                systemImage: "tablecells.badge.ellipsis",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectFaceCast(promptTopic):
+            let res = try await StudioSiriusAppleEngines.createOrInspectFaceCast(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Face Cast"),
+                systemImage: "person.2.crop.square.stack.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectVideoHighlights(promptTopic):
+            let res = try await StudioSiriusAppleEngines.createOrInspectVideoHighlights(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Highlight Reel"),
+                systemImage: "sparkles.tv.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectAudioID(promptTopic):
+            let res = try await StudioSiriusAppleEngines.createOrInspectAudioID(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Audio ID"),
+                systemImage: "shazam.logo.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -15138,6 +15268,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectPrivacyShield(promptTopic: String?)
     case createOrInspectPaceDirector(promptTopic: String?)
     case createOrInspectSemanticAtlas(promptTopic: String?)
+    case createOrInspectCodeForge(promptTopic: String?)
+    case createOrInspectDataScope(promptTopic: String?)
+    case createOrInspectFaceCast(promptTopic: String?)
+    case createOrInspectVideoHighlights(promptTopic: String?)
+    case createOrInspectAudioID(promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -15324,7 +15459,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createOrInspectSoundRadar,
              .createOrInspectPrivacyShield,
              .createOrInspectPaceDirector,
-             .createOrInspectSemanticAtlas:
+             .createOrInspectSemanticAtlas,
+             .createOrInspectCodeForge,
+             .createOrInspectDataScope,
+             .createOrInspectFaceCast,
+             .createOrInspectVideoHighlights,
+             .createOrInspectAudioID:
             return false
         default:
             return true
@@ -15524,6 +15664,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectPrivacyShield: String(localized: "Auditing EXIF GPS, PII & metadata forensics…")
         case .createOrInspectPaceDirector: String(localized: "Analyzing video 3s hook, cuts & pacing rhythm…")
         case .createOrInspectSemanticAtlas: String(localized: "Computing NLEmbedding semantic document similarity…")
+        case .createOrInspectCodeForge: String(localized: "Executing sandboxed JavaScriptCore transform…")
+        case .createOrInspectDataScope: String(localized: "Profiling DataFrame correlations & outliers with TabularData…")
+        case .createOrInspectFaceCast: String(localized: "Grouping faces with MediaIntelligence & Vision…")
+        case .createOrInspectVideoHighlights: String(localized: "Analyzing video highlights & KeyFrame with MediaIntelligence…")
+        case .createOrInspectAudioID: String(localized: "Fingerprinting audio tracks with ShazamKit & vDSP…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -15938,6 +16083,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "film.stack.fill"
         case .createOrInspectSemanticAtlas:
             "point.3.connected.trianglepath.dotted"
+        case .createOrInspectCodeForge:
+            "chevron.left.forwardslash.chevron.right"
+        case .createOrInspectDataScope:
+            "tablecells.badge.ellipsis"
+        case .createOrInspectFaceCast:
+            "person.2.crop.square.stack.fill"
+        case .createOrInspectVideoHighlights:
+            "sparkles.tv.fill"
+        case .createOrInspectAudioID:
+            "shazam.logo.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -16152,6 +16307,21 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("semantic atlas") || lower.contains("semanticatlas") || lower.contains("doc atlas") || lower.contains("similarity map") || lower.contains("semantic cluster") || lower.contains("의미 지도") || lower.contains("시맨틱 아틀라스") || lower.contains("문서 유사도") || lower.contains("문서 클러스터") || lower.contains(".semanticatlas.json") {
             return .createOrInspectSemanticAtlas(promptTopic: prompt)
+        }
+        if lower.contains("code forge") || lower.contains("codeforge") || lower.contains("codelab") || lower.contains("js sandbox") || lower.contains("javascriptcore") || lower.contains("data sandbox") || lower.contains("코드 포지") || lower.contains("코드 샌드박스") || lower.contains("자바스크립트 샌드박스") || lower.contains("스크립트 실행") || lower.contains(".codelab.json") {
+            return .createOrInspectCodeForge(promptTopic: prompt)
+        }
+        if lower.contains("datascope") || lower.contains("data scope") || lower.contains("tabulardata") || lower.contains("dataframe") || lower.contains("correlation matrix") || lower.contains("pearson") || lower.contains("outlier") || lower.contains("anomaly") || lower.contains("데이터스코프") || lower.contains("상관관계") || lower.contains("이상치") || lower.contains("데이터 프로파일") || lower.contains(".datascope.json") {
+            return .createOrInspectDataScope(promptTopic: prompt)
+        }
+        if lower.contains("face cast") || lower.contains("facecast") || lower.contains("group faces") || lower.contains("face cluster") || lower.contains("facegroup") || lower.contains("people cast") || lower.contains("people group") || lower.contains("페이스 캐스트") || lower.contains("얼굴 그룹") || lower.contains("인물 그룹") || lower.contains("인물 분류") || lower.contains("출연진") || lower.contains(".facecast.json") {
+            return .createOrInspectFaceCast(promptTopic: prompt)
+        }
+        if lower.contains("highlight reel") || lower.contains("video highlights") || lower.contains("neural highlight") || lower.contains("keyframe director") || lower.contains("hero keyframe") || lower.contains("하이라이트 릴") || lower.contains("영상 하이라이트") || lower.contains("대표 키프레임") || lower.contains("핵심 구간") || lower.contains(".highlights.json") {
+            return .createOrInspectVideoHighlights(promptTopic: prompt)
+        }
+        if lower.contains("shazam") || lower.contains("audio id") || lower.contains("audioid") || lower.contains("acoustic fingerprint") || lower.contains("audio fingerprint") || lower.contains("duplicate audio") || lower.contains("어쿠스틱 id") || lower.contains("음향 지문") || lower.contains("오디오 지문") || lower.contains("중복 오디오") || lower.contains("루프 감지") || lower.contains(".audioid.json") {
+            return .createOrInspectAudioID(promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")

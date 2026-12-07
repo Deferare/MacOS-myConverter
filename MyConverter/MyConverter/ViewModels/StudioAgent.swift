@@ -1,5 +1,7 @@
 import AppIntents
+import CoreGraphics
 import Foundation
+import ImageIO
 import NaturalLanguage
 import UniformTypeIdentifiers
 #if canImport(FoundationModels)
@@ -57,6 +59,7 @@ actor StudioAgentContext {
     private(set) var branchCollectedOutputs: [StudioOutputFile] = []
     private(set) var didSwitchFileBranch: Bool = false
     private(set) var customFFmpegFailureCount: Int = 0
+    private(set) var codeSandboxFailureCount: Int = 0
     private(set) var recoverableToolFailureCount: Int = 0
     private(set) var fullExtractedText: String = ""
     private let startedAt = Date()
@@ -197,6 +200,117 @@ actor StudioAgentContext {
             }
             throw error
         }
+    }
+
+    /// Executes a sandboxed offline ES6 JavaScript transform via Apple's `JavaScriptCore`
+    /// with Codex-style self-healing diagnostics (up to 2 automatic retries on JS error).
+    func executeSandboxedJSWithRecovery(
+        script: String,
+        outputFilename: String,
+        title: String
+    ) async throws -> String {
+        try Task.checkCancellation()
+        let stepLabel = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? String(localized: "Code Forge Sandbox")
+            : title
+        onStepStarted(String(localized: "Running JavaScriptCore sandbox…"), "chevron.left.forwardslash.chevron.right")
+        let stepStart = Date()
+
+        let fileInputs: [StudioCodeForgeFileInput] = currentFiles.compactMap(\.fileURL).prefix(6).enumerated().compactMap { idx, url in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+            let slice = data.count > 1_000_000 ? data.prefix(1_000_000) : data
+            guard let text = String(data: slice, encoding: .utf8) ?? String(data: slice, encoding: .isoLatin1) else {
+                return nil
+            }
+            let maxChars = 200_000
+            let truncated = text.count > maxChars
+            return StudioCodeForgeFileInput(
+                id: "f\(idx)",
+                filename: url.lastPathComponent,
+                fileExtension: url.pathExtension.lowercased(),
+                byteCount: data.count,
+                content: truncated ? String(text.prefix(maxChars)) : text,
+                wasTruncated: truncated
+            )
+        }
+
+        let runResult = await StudioSiriusAppleEngines.executeSandboxedJavaScript(
+            script: script,
+            files: fileInputs,
+            timeoutSeconds: 2.8
+        )
+
+        if !runResult.succeeded {
+            let reason = runResult.errorMessage ?? "JavaScript execution failed"
+            if codeSandboxFailureCount < 2 {
+                codeSandboxFailureCount += 1
+                return "JavaScriptCore attempt \(codeSandboxFailureCount)/2 failed: \(String(reason.prefix(240))). Fix `function transform(files)` syntax/logic (remember: offline ES6 only, use `Studio.parseCSV`/`Studio.toCSV`/`Studio.parseJSON`/`Studio.groupBy`/`Studio.stats`) and retry `runDataScript`."
+            }
+            throw StudioSiriusEngineError.codeForgeFailed(reason)
+        }
+
+        let cleanName = outputFilename.trimmingCharacters(in: .whitespacesAndNewlines)
+        let extFromName = URL(fileURLWithPath: cleanName).pathExtension.lowercased()
+        let finalExt = !extFromName.isEmpty ? extFromName : {
+            switch runResult.outputFormat {
+            case "json": return "json"
+            case "csv": return "csv"
+            case "markdown": return "md"
+            case "svg": return "svg"
+            default: return "txt"
+            }
+        }()
+        let finalName = cleanName.isEmpty
+            ? "transformed.\(finalExt)"
+            : (extFromName.isEmpty ? "\(cleanName).\(finalExt)" : cleanName)
+
+        let outURL = try StudioSiriusAppleEngines.writeCodeForgeTransformedArtifact(
+            outputText: runResult.outputText,
+            suggestedFilename: finalName,
+            suggestedExtension: finalExt
+        )
+        let size = (try? FileManager.default.attributesOfItem(atPath: outURL.path)[.size] as? NSNumber)?.int64Value
+        let outFile = StudioOutputFile(
+            url: outURL,
+            filename: finalName,
+            sizeBytes: size,
+            fileExtension: finalExt
+        )
+
+        let summary = String(
+            localized: "Transformed in \(String(format: "%.1f", runResult.elapsedMilliseconds))ms · \(runResult.outputLineCount) lines (\(finalName))"
+        )
+        let execResult = StudioExecutionResult(
+            summary: summary,
+            actionLabel: stepLabel,
+            systemImage: "chevron.left.forwardslash.chevron.right",
+            textOutput: nil,
+            outputFiles: [outFile],
+            completedAt: .now
+        )
+        let elapsed = max(0.05, Date().timeIntervalSince(stepStart))
+        let liveStep = StudioLiveStep(
+            label: stepLabel,
+            detail: summary,
+            systemImage: "chevron.left.forwardslash.chevron.right",
+            durationSeconds: elapsed,
+            outputCount: 1,
+            outputURLs: [outURL]
+        )
+        steps.append(execResult)
+        stepTrace.append(liveStep)
+        onStepCompleted(liveStep)
+
+        let utType = UTType(filenameExtension: finalExt) ?? .plainText
+        let nextIntent = IntentFile(fileURL: outURL, filename: finalName, type: utType)
+        let preserved = currentFiles.filter { !StudioWorkspaceModel.isTextDocumentFile($0) }
+        currentFiles = [nextIntent] + preserved
+
+        let preview = String(runResult.outputText.prefix(420))
+        let logSnippet = runResult.consoleLogs.isEmpty ? "" : "\nLogs: \(runResult.consoleLogs.prefix(4).joined(separator: " | "))"
+        return "Success: created \(finalName) (\(runResult.outputBytes) bytes, \(runResult.outputLineCount) lines) in \(String(format: "%.1f", runResult.elapsedMilliseconds))ms.\(logSnippet)\nPreview:\n\(preview)"
     }
 
     func executeAction(
@@ -556,7 +670,8 @@ enum StudioAgentRunner {
         onStepCompleted: @escaping @Sendable (StudioLiveStep) -> Void = { _ in },
         onPlanReady: @escaping @Sendable (String) -> Void = { _ in },
         onPlannedSteps: @escaping @Sendable ([String]) -> Void = { _ in },
-        onStreamingText: @escaping @Sendable (String) -> Void = { _ in }
+        onStreamingText: @escaping @Sendable (String) -> Void = { _ in },
+        onReasoningWhisper: @escaping @Sendable (String) -> Void = { _ in }
     ) async throws -> StudioExecutionResult? {
         #if canImport(FoundationModels)
         guard case .available = SystemLanguageModel.default.availability else {
@@ -694,7 +809,7 @@ enum StudioAgentRunner {
         1. ALWAYS call the provided tools to fulfill the request — never claim files were processed without calling a tool.
         2. Chain multiple tools in order whenever needed (each tool automatically feeds its output files forward to the next tool while preserving complementary file types).
         3. When multiple files are attached and the user targets specific files or different actions per file, use `manageWorkspaceFiles` to select, reorder, or restore files between steps.
-        4. Prefer dedicated native tools first. For custom media requests not covered by native tools (exact FPS, bitrate, resolution/scaling, sample rate, mono/stereo, custom video/audio filters, advanced formats), use `runCustomFFmpeg`. If any tool reports an error, diagnose it, adjust arguments or switch tools, and retry.
+        4. Prefer dedicated native tools first. For custom media requests not covered by native tools (exact FPS, bitrate, resolution/scaling, sample rate, mono/stereo, custom video/audio filters, advanced formats), use `runCustomFFmpeg`. For arbitrary data/text/CSV/JSON/log filtering, grouping, reshaping, math, regex transforms, or SVG generation not covered by dedicated tools, use `runDataScript` (offline JavaScriptCore sandbox). If any tool reports an error, diagnose it, adjust arguments or switch tools, and retry.
         5. For language tasks on files (summarize, translate, meeting notes, action items, Q&A, rewrite), extract content first (`processPDF(extractPDFText)`, `extractTextOrSpeech`, or `readAttachedTextFile`). If the extracted text was truncated (long document/transcript), call `analyzeFullDocument` to run on-device Map-Reduce across the full text; otherwise present the result via `deliverTextResult` in the user's language.
         6. After all tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
         """
@@ -753,11 +868,43 @@ enum StudioAgentRunner {
         )
 
         do {
-            let response = try await session.respond(
-                to: prompt,
-                options: GenerationOptions(samplingMode: .greedy)
-            )
+            let response: LanguageModelSession.Response<String>
+            if #available(iOS 27.0, macOS 27.0, *),
+               effImages,
+               SystemLanguageModel.default.capabilities.contains(.vision),
+               let visual = loadDownscaledVisionAttachment(from: workingFiles) {
+                onReasoningWhisper(String(localized: "Vision 27 · Inspecting \(visual.filename)"))
+                do {
+                    let multimodalPrompt = Prompt {
+                        prompt
+                        Attachment(visual.image).label(visual.filename)
+                    }
+                    response = try await session.respond(
+                        to: multimodalPrompt,
+                        options: GenerationOptions(samplingMode: .greedy)
+                    )
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    // Seamless fallback to text-only prompt if vision attachment exceeds context or is unsupported
+                    response = try await session.respond(
+                        to: prompt,
+                        options: GenerationOptions(samplingMode: .greedy)
+                    )
+                }
+            } else {
+                response = try await session.respond(
+                    to: prompt,
+                    options: GenerationOptions(samplingMode: .greedy)
+                )
+            }
             try Task.checkCancellation()
+
+            if #available(iOS 27.0, macOS 27.0, *) {
+                if let whisper = extractLatestReasoningWhisper(from: session.transcript) {
+                    onReasoningWhisper(whisper)
+                }
+            }
 
             if let built = await context.buildFinalResult(agentSummary: response.content) {
                 return built
@@ -1355,6 +1502,9 @@ enum StudioAgentRunner {
             if hasVideos || hasAudio || hasImages {
                 appendTool(StudioCustomFFmpegTool(context: context))
             }
+            if hasTextDocuments || lower.contains("javascript") || lower.contains("script") || lower.contains("filter") || lower.contains("pivot") || lower.contains("regex") || lower.contains("계산") || lower.contains("스크립트") || lower.contains("필터") || lower.contains("피벗") {
+                appendTool(StudioCodeSandboxTool(context: context))
+            }
             appendTool(StudioMediaConvertTool(context: context))
             appendTool(StudioMediaInspectTool(context: context))
             if hasImages { appendTool(StudioImageEditTool(context: context)) }
@@ -1362,9 +1512,52 @@ enum StudioAgentRunner {
             if hasAudio { appendTool(StudioAudioEditTool(context: context)) }
             if hasPDFs { appendTool(StudioPDFDocumentTool(context: context)) }
             if hasTextDocuments { appendTool(StudioTextFileReadTool(context: context)) }
+        } else if lower.contains("javascript") || lower.contains("script") || lower.contains("compute") || lower.contains("calculate") || lower.contains("코드 실행") || lower.contains("스크립트") || lower.contains("샌드박스") {
+            appendTool(StudioCodeSandboxTool(context: context))
         }
 
         return tools
+    }
+
+    /// Loads a compact downscaled `CGImage` from the first attached image file for
+    /// native `FoundationModels` 27 multimodal `Attachment` grounding.
+    private nonisolated static func loadDownscaledVisionAttachment(
+        from files: [IntentFile]
+    ) -> (image: CGImage, filename: String)? {
+        guard let target = files.first(where: { StudioWorkspaceModel.isImageFile($0) }),
+              let url = target.fileURL else {
+            return nil
+        }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 768,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        return (cgImage, target.filename)
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    private nonisolated static func extractLatestReasoningWhisper(from transcript: Transcript) -> String? {
+        for entry in transcript.reversed() {
+            if case .reasoning(let reasoning) = entry {
+                let text = reasoning.segments.compactMap { seg -> String? in
+                    if case .text(let t) = seg { return t.content }
+                    return nil
+                }.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty {
+                    let firstLine = text.components(separatedBy: .newlines).first ?? text
+                    return String(firstLine.prefix(120))
+                }
+            }
+        }
+        return nil
     }
 
     /// Selects a single targeted creation tool for Stage-2 context-overflow continuation
@@ -2376,7 +2569,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "lottieMotionStudio", "materialXPBRStudio", "cadDXFBlueprintLab", "graphqlSchemaStudio", "metalShaderStudio", "meshGradientStudio", "httpRequestStudio", "regexPatternLab", "cronScheduleLab", "protobufSchemaStudio", "parallaxCardStudio", "receiptSplitterStudio", "beatGridStudio", "sqlSchemaStudio", "wcagContrastLab", "soundscapeStudio", "appIconKitStudio", "timelineStudio", "clauseXRayStudio", "kineticPosterStudio", "photoCoachStudio", "vocalIQStudio", "styleLabStudio", "decisionMatrixStudio", "actionHubStudio", "bestShotStudio", "soundRadarStudio", "privacyShieldStudio", "paceDirectorStudio", "semanticAtlasStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "lottieMotionStudio", "materialXPBRStudio", "cadDXFBlueprintLab", "graphqlSchemaStudio", "metalShaderStudio", "meshGradientStudio", "httpRequestStudio", "regexPatternLab", "cronScheduleLab", "protobufSchemaStudio", "parallaxCardStudio", "receiptSplitterStudio", "beatGridStudio", "sqlSchemaStudio", "wcagContrastLab", "soundscapeStudio", "appIconKitStudio", "timelineStudio", "clauseXRayStudio", "kineticPosterStudio", "photoCoachStudio", "vocalIQStudio", "styleLabStudio", "decisionMatrixStudio", "actionHubStudio", "bestShotStudio", "soundRadarStudio", "privacyShieldStudio", "paceDirectorStudio", "semanticAtlasStudio", "codeForgeStudio", "dataScopeStudio", "faceCastStudio", "videoHighlightsStudio", "audioIDStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2569,6 +2762,16 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.createOrInspectPaceDirector(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "semanticAtlasStudio":
             return try await context.executeAction(.createOrInspectSemanticAtlas(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "codeForgeStudio":
+            return try await context.executeAction(.createOrInspectCodeForge(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "dataScopeStudio":
+            return try await context.executeAction(.createOrInspectDataScope(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "faceCastStudio":
+            return try await context.executeAction(.createOrInspectFaceCast(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "videoHighlightsStudio":
+            return try await context.executeAction(.createOrInspectVideoHighlights(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "audioIDStudio":
+            return try await context.executeAction(.createOrInspectAudioID(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":
@@ -3769,6 +3972,35 @@ private nonisolated struct StudioCustomFFmpegTool: Tool {
             disableVideo: arguments.disableVideo ?? false
         )
         return try await context.executeCustomFFmpegWithRecovery(request)
+    }
+}
+
+/// Codex-style offline `JavaScriptCore` sandbox tool allowing the on-device agent to run
+/// arbitrary deterministic data, text, CSV/TSV, JSON/JSONL, log, regex, math, or SVG transforms
+/// on attached files and feed the generated output file directly into downstream steps.
+private nonisolated struct StudioCodeSandboxTool: Tool {
+    let name = "runDataScript"
+    let description = "Offline sandboxed JavaScriptCore engine for arbitrary data/text transforms not covered by built-in tools: complex CSV/JSON filtering, grouping, pivots, deduplication, nested JSON flattening, log/regex extraction, calculations, or generating clean CSV/JSON/Markdown/SVG output files. Preloaded `Studio` helpers: parseCSV, toCSV, parseTSV, parseJSON, parseJSONL, toJSON, groupBy, sortBy, unique, countBy, stats, flatten, slugify."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Short step label describing this transform (e.g. 'Filter Paid Orders').")
+        var title: String
+
+        @Guide(description: "Output filename with extension (e.g. 'filtered.csv', 'summary.json', 'report.md', 'chart.svg').")
+        var outputFilename: String
+
+        @Guide(description: "Pure synchronous ES6 JavaScript defining `function transform(files) { ... }` reading `files[0].content`. Return a string, array, or object. No import/require/fetch/eval.")
+        var script: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        try await context.executeSandboxedJSWithRecovery(
+            script: arguments.script,
+            outputFilename: arguments.outputFilename,
+            title: arguments.title
+        )
     }
 }
 
