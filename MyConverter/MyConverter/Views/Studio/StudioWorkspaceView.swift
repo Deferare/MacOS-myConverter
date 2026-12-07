@@ -827,7 +827,7 @@ struct StudioWorkspaceView: View {
                     }
                 }
 
-                StudioPolarisLiquidProgressRail(
+                StudioAltairLiquidProgressRail(
                     progress: model.executionProgress,
                     phase: model.executionPhase,
                     statusMessage: model.statusMessage,
@@ -3226,6 +3226,10 @@ private enum StudioOutputFileCategory: Equatable {
     case relightStudio
     case exifLab
     case spatialStage
+    case mathLab
+    case smartChapters
+    case harmonyLab
+    case fileXRay
     case calendar
     case contact
     case webpage
@@ -3438,6 +3442,18 @@ private enum StudioOutputFileCategory: Equatable {
             if lowerName.hasSuffix(".spatialstage.json") {
                 return .spatialStage
             }
+            if lowerName.hasSuffix(".mathlab.json") {
+                return .mathLab
+            }
+            if lowerName.hasSuffix(".chapters.json") {
+                return .smartChapters
+            }
+            if lowerName.hasSuffix(".harmonylab.json") {
+                return .harmonyLab
+            }
+            if lowerName.hasSuffix(".filexray.json") {
+                return .fileXRay
+            }
             return .textData
         case "ics":
             return .calendar
@@ -3538,6 +3554,10 @@ private enum StudioOutputFileCategory: Equatable {
         case .relightStudio: return Color(red: 0.96, green: 0.62, blue: 0.04)
         case .exifLab: return Color(red: 0.06, green: 0.73, blue: 0.51)
         case .spatialStage: return Color(red: 0.55, green: 0.36, blue: 0.96)
+        case .mathLab: return Color(red: 0.39, green: 0.40, blue: 0.95)
+        case .smartChapters: return Color(red: 0.93, green: 0.28, blue: 0.60)
+        case .harmonyLab: return Color(red: 0.98, green: 0.45, blue: 0.09)
+        case .fileXRay: return Color(red: 0.05, green: 0.65, blue: 0.91)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3630,6 +3650,10 @@ private enum StudioOutputFileCategory: Equatable {
         case .relightStudio: return .pink
         case .exifLab: return .cyan
         case .spatialStage: return .cyan
+        case .mathLab: return .cyan
+        case .smartChapters: return .purple
+        case .harmonyLab: return .pink
+        case .fileXRay: return .indigo
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3722,6 +3746,10 @@ private enum StudioOutputFileCategory: Equatable {
         case .relightStudio: return "sun.max.fill"
         case .exifLab: return "camera.metering.matrix"
         case .spatialStage: return "dot.radiowaves.left.and.right"
+        case .mathLab: return "function"
+        case .smartChapters: return "list.bullet.rectangle.portrait.fill"
+        case .harmonyLab: return "paintpalette.fill"
+        case .fileXRay: return "waveform.path.ecg.rectangle.fill"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3748,6 +3776,10 @@ private enum StudioOutputFileCategory: Equatable {
         case .relightStudio: "RELIGHT"
         case .exifLab: "EXIF LAB"
         case .spatialStage: "3D STAGE"
+        case .mathLab: "MATH LAB"
+        case .smartChapters: "CHAPTERS"
+        case .harmonyLab: "HARMONY"
+        case .fileXRay: "X-RAY"
         case .photoCoach: "COACH"
         case .vocalIQ: "VOCAL IQ"
         case .styleLab: "STYLE"
@@ -3964,6 +3996,14 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save Audit")
         case .spatialStage:
             return String(localized: "Save Stage")
+        case .mathLab:
+            return String(localized: "Save Lab")
+        case .smartChapters:
+            return String(localized: "Save Chapters")
+        case .harmonyLab:
+            return String(localized: "Save Palette")
+        case .fileXRay:
+            return String(localized: "Save X-Ray")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -6264,6 +6304,32 @@ private struct StudioSingleOutputHeroCard: View {
                 onAccentChanged: { primary, secondary in
                     applyChameleonAccent(primary, secondary: secondary)
                 }
+            )
+        case .mathLab:
+            StudioChameleonMathLabStage(
+                url: file.url,
+                accentColor: activeAccentColor,
+                secondaryColor: category.secondaryAccentColor
+            )
+        case .smartChapters:
+            StudioChameleonSmartChaptersStage(
+                url: file.url,
+                companionAudioURL: companionAudioURLs.first ?? companionAudioURL ?? companionVideoURL,
+                accentColor: activeAccentColor,
+                secondaryColor: category.secondaryAccentColor
+            )
+        case .harmonyLab:
+            StudioChameleonHarmonyLabStage(
+                url: file.url,
+                accentColor: activeAccentColor,
+                secondaryColor: category.secondaryAccentColor
+            )
+        case .fileXRay:
+            StudioChameleonFileXRayStage(
+                url: file.url,
+                accentColor: activeAccentColor,
+                secondaryColor: category.secondaryAccentColor,
+                onRunFollowUpPrompt: onRunFollowUp
             )
         case .calendar:
             calendarHeroStage

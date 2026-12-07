@@ -13135,6 +13135,62 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrInspectMathLab(promptTopic):
+            let res = try await StudioAltairAppleEngines.createOrInspectMathLab(
+                urls: files.compactMap(\.fileURL),
+                userPrompt: promptTopic ?? ""
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Math Lab"),
+                systemImage: "function",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectSmartChapters(promptTopic):
+            let res = try await StudioAltairAppleEngines.createOrInspectSmartChapters(
+                urls: files.compactMap(\.fileURL),
+                userPrompt: promptTopic ?? ""
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Smart Chapters"),
+                systemImage: "list.bullet.rectangle.portrait.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectHarmonyLab(promptTopic):
+            let res = try await StudioAltairAppleEngines.createOrInspectHarmonyLab(
+                urls: files.compactMap(\.fileURL),
+                userPrompt: promptTopic ?? ""
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Color Harmony"),
+                systemImage: "paintpalette.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectFileXRay(promptTopic):
+            let res = try await StudioAltairAppleEngines.createOrInspectFileXRay(
+                urls: files.compactMap(\.fileURL),
+                userPrompt: promptTopic ?? ""
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "File X-Ray"),
+                systemImage: "waveform.path.ecg.rectangle.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -15354,6 +15410,10 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectRelightStudio(promptTopic: String?)
     case createOrInspectExifForensics(promptTopic: String?)
     case createOrInspectSpatialSoundstage(promptTopic: String?)
+    case createOrInspectMathLab(promptTopic: String?)
+    case createOrInspectSmartChapters(promptTopic: String?)
+    case createOrInspectHarmonyLab(promptTopic: String?)
+    case createOrInspectFileXRay(promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -15550,7 +15610,11 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createOrInspectSpeechDiarize,
              .createOrInspectRelightStudio,
              .createOrInspectExifForensics,
-             .createOrInspectSpatialSoundstage:
+             .createOrInspectSpatialSoundstage,
+             .createOrInspectMathLab,
+             .createOrInspectSmartChapters,
+             .createOrInspectHarmonyLab,
+             .createOrInspectFileXRay:
             return false
         default:
             return true
@@ -15760,6 +15824,10 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectRelightStudio: String(localized: "Sculpting 3D light stage with Vision & CoreImage…")
         case .createOrInspectExifForensics: String(localized: "Inspecting camera EXIF telemetry & privacy…")
         case .createOrInspectSpatialSoundstage: String(localized: "Building 3D HRTF spatial soundstage…")
+        case .createOrInspectMathLab: String(localized: "Solving equation & verifying live with JavaScriptCore…")
+        case .createOrInspectSmartChapters: String(localized: "Detecting acoustic chapter boundaries with vDSP…")
+        case .createOrInspectHarmonyLab: String(localized: "Extracting perceptual color harmonies & tokens…")
+        case .createOrInspectFileXRay: String(localized: "Running forensic file X-Ray & SHA-256 audit…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -16194,6 +16262,14 @@ nonisolated enum StudioResolvedAction: Sendable {
             "camera.metering.matrix"
         case .createOrInspectSpatialSoundstage:
             "dot.radiowaves.left.and.right"
+        case .createOrInspectMathLab:
+            "function"
+        case .createOrInspectSmartChapters:
+            "list.bullet.rectangle.portrait.fill"
+        case .createOrInspectHarmonyLab:
+            "paintpalette.fill"
+        case .createOrInspectFileXRay:
+            "waveform.path.ecg.rectangle.fill"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -16438,6 +16514,18 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("spatial soundstage") || lower.contains("spatialstage") || lower.contains("3d soundstage") || lower.contains("hrtf") || lower.contains("공간 음향") || lower.contains("사운드스테이지") || lower.contains("바이노럴 믹서") || lower.contains(".spatialstage.json") {
             return .createOrInspectSpatialSoundstage(promptTopic: prompt)
+        }
+        if lower.contains("math lab") || lower.contains("mathlab") || lower.contains("formula solver") || lower.contains("solve equation") || lower.contains("수식 풀이") || lower.contains("방정식 풀어") || lower.contains("수식 랩") || lower.contains("공식 분석") || lower.contains(".mathlab.json") {
+            return .createOrInspectMathLab(promptTopic: prompt)
+        }
+        if lower.contains("smart chapters") || lower.contains("podcast chapters") || lower.contains("youtube chapters") || lower.contains("show notes") || lower.contains("스마트 챕터") || lower.contains("챕터 나누") || lower.contains("타임스탬프 챕터") || lower.contains("쇼노트") || lower.contains(".chapters.json") {
+            return .createOrInspectSmartChapters(promptTopic: prompt)
+        }
+        if lower.contains("color harmony") || lower.contains("harmonylab") || lower.contains("harmony lab") || lower.contains("컬러 하모니") || lower.contains("배색 랩") || lower.contains("보색 팔레트") || lower.contains(".harmonylab.json") {
+            return .createOrInspectHarmonyLab(promptTopic: prompt)
+        }
+        if lower.contains("file x-ray") || lower.contains("file xray") || lower.contains("filexray") || lower.contains("forensic x-ray") || lower.contains("파일 엑스레이") || lower.contains("파일 정밀 분석") || lower.contains("파일 포렌식") || lower.contains(".filexray.json") {
+            return .createOrInspectFileXRay(promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")

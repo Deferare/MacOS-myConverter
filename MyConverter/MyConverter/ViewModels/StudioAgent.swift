@@ -821,11 +821,17 @@ enum StudioAgentRunner {
             Answer the user's question clearly, concisely, and helpfully in the same language as their prompt.
             """
             let chatSession = LanguageModelSession(instructions: chatInstructions)
+            let chatOptions: GenerationOptions = {
+                if #available(iOS 27.0, macOS 27.0, *) {
+                    return GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
+                }
+                return GenerationOptions(samplingMode: .greedy)
+            }()
             var streamed = ""
             do {
                 for try await snapshot in chatSession.streamResponse(
                     to: prompt,
-                    options: GenerationOptions(samplingMode: .greedy)
+                    options: chatOptions
                 ) {
                     try Task.checkCancellation()
                     streamed = snapshot.content
@@ -862,10 +868,36 @@ enum StudioAgentRunner {
             )
         }
 
-        let session = LanguageModelSession(
-            tools: tools,
-            instructions: instructions
-        )
+        // Enforce ToolCallingMode.required on the initial turn whenever files are attached or
+        // concrete creation/processing tools are selected (prevents hallucinated completions),
+        // then dynamically relax to .allowed for multi-step Codex chaining via OS 27 DynamicProfile.
+        let requireInitialToolCall = !tools.isEmpty && (!workingFiles.isEmpty || selectedDomains != [.textOutput])
+
+        let session: LanguageModelSession
+        if #available(iOS 27.0, macOS 27.0, *) {
+            let reasoningLevel = selectCodexReasoningLevel(
+                prompt: prompt,
+                fileCount: workingFiles.count,
+                domainCount: selectedDomains.count,
+                plannedStepCount: plan?.plannedSteps.count ?? 1
+            )
+            let codexProfile = StudioCodexDynamicProfile(
+                instructionsText: instructions,
+                tools: tools,
+                requireInitialToolCall: requireInitialToolCall,
+                maxToolCalls: 6,
+                reasoningLevel: reasoningLevel,
+                onReasoningWhisper: onReasoningWhisper
+            )
+            session = LanguageModelSession(profile: codexProfile)
+        } else {
+            session = LanguageModelSession(
+                tools: tools,
+                instructions: instructions
+            )
+        }
+
+        let agentOptions = GenerationOptions(samplingMode: .greedy)
 
         do {
             let response: LanguageModelSession.Response<String>
@@ -881,7 +913,7 @@ enum StudioAgentRunner {
                     }
                     response = try await session.respond(
                         to: multimodalPrompt,
-                        options: GenerationOptions(samplingMode: .greedy)
+                        options: agentOptions
                     )
                 } catch is CancellationError {
                     throw CancellationError()
@@ -889,13 +921,13 @@ enum StudioAgentRunner {
                     // Seamless fallback to text-only prompt if vision attachment exceeds context or is unsupported
                     response = try await session.respond(
                         to: prompt,
-                        options: GenerationOptions(samplingMode: .greedy)
+                        options: agentOptions
                     )
                 }
             } else {
                 response = try await session.respond(
                     to: prompt,
-                    options: GenerationOptions(samplingMode: .greedy)
+                    options: agentOptions
                 )
             }
             try Task.checkCancellation()
@@ -952,7 +984,21 @@ enum StudioAgentRunner {
                         Extracted content:
                         \(clipped)
                         """
-                        let contSession = LanguageModelSession(tools: [continuationTool], instructions: contInstructions)
+                        let contSession: LanguageModelSession
+                        if #available(iOS 27.0, macOS 27.0, *) {
+                            contSession = LanguageModelSession(
+                                profile: StudioCodexDynamicProfile(
+                                    instructionsText: contInstructions,
+                                    tools: [continuationTool],
+                                    requireInitialToolCall: true,
+                                    maxToolCalls: 2,
+                                    reasoningLevel: .light,
+                                    onReasoningWhisper: onReasoningWhisper
+                                )
+                            )
+                        } else {
+                            contSession = LanguageModelSession(tools: [continuationTool], instructions: contInstructions)
+                        }
                         if let contResp = try? await contSession.respond(
                             to: contQuery,
                             options: GenerationOptions(samplingMode: .greedy)
@@ -988,11 +1034,17 @@ enum StudioAgentRunner {
                         \(clipped)
                         """
                         let synthSession = LanguageModelSession(instructions: synthesisInstructions)
+                        let synthOptions: GenerationOptions = {
+                            if #available(iOS 27.0, macOS 27.0, *) {
+                                return GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
+                            }
+                            return GenerationOptions(samplingMode: .greedy)
+                        }()
                         var streamedSynth = ""
                         do {
                             for try await snapshot in synthSession.streamResponse(
                                 to: synthesisQuery,
-                                options: GenerationOptions(samplingMode: .greedy)
+                                options: synthOptions
                             ) {
                                 try Task.checkCancellation()
                                 streamedSynth = snapshot.content
@@ -1044,7 +1096,21 @@ enum StudioAgentRunner {
             You are MyConverter Studio AI. Files (\(workingFiles.count)): \(shortNames).
             Call the needed tool(s) to complete the request, then reply with one short sentence in the user's language.
             """
-            let retrySession = LanguageModelSession(tools: leanTools, instructions: compactInstructions)
+            let retrySession: LanguageModelSession
+            if #available(iOS 27.0, macOS 27.0, *) {
+                retrySession = LanguageModelSession(
+                    profile: StudioCodexDynamicProfile(
+                        instructionsText: compactInstructions,
+                        tools: leanTools,
+                        requireInitialToolCall: requireInitialToolCall,
+                        maxToolCalls: 4,
+                        reasoningLevel: .light,
+                        onReasoningWhisper: onReasoningWhisper
+                    )
+                )
+            } else {
+                retrySession = LanguageModelSession(tools: leanTools, instructions: compactInstructions)
+            }
             if let retryResponse = try? await retrySession.respond(
                 to: prompt,
                 options: GenerationOptions(samplingMode: .greedy)
@@ -1547,17 +1613,84 @@ enum StudioAgentRunner {
     private nonisolated static func extractLatestReasoningWhisper(from transcript: Transcript) -> String? {
         for entry in transcript.reversed() {
             if case .reasoning(let reasoning) = entry {
-                let text = reasoning.segments.compactMap { seg -> String? in
-                    if case .text(let t) = seg { return t.content }
-                    return nil
-                }.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty {
-                    let firstLine = text.components(separatedBy: .newlines).first ?? text
-                    return String(firstLine.prefix(120))
+                if let snippet = extractReasoningSnippet(from: reasoning) {
+                    return snippet
                 }
             }
         }
         return nil
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    fileprivate nonisolated static func extractReasoningSnippet(from reasoning: Transcript.Reasoning) -> String? {
+        let text = reasoning.segments.compactMap { seg -> String? in
+            if case .text(let t) = seg { return t.content }
+            return nil
+        }.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let firstLine = text.components(separatedBy: .newlines).first ?? text
+        return String(firstLine.prefix(120))
+    }
+
+    /// Selects an adaptive OS 27 `ContextOptions.ReasoningLevel` so simple single-step
+    /// conversions stay lightning-fast while multi-step Codex chains and deep analyses
+    /// receive deeper on-device reasoning.
+    @available(iOS 27.0, macOS 27.0, *)
+    private nonisolated static func selectCodexReasoningLevel(
+        prompt: String,
+        fileCount: Int,
+        domainCount: Int,
+        plannedStepCount: Int
+    ) -> ContextOptions.ReasoningLevel {
+        let lower = prompt.lowercased()
+        let deepKeywords = [
+            "분석", "비교", "감사", "수식", "증명", "풀어", "스크립트", "코드", "챕터",
+            "포렌식", "x-ray", "xray", "analyze", "compare", "audit", "solve", "derive",
+            "formula", "equation", "script", "chapter", "forensic", "pipeline"
+        ]
+        if plannedStepCount >= 3 || domainCount >= 3 || fileCount >= 4 || deepKeywords.contains(where: { lower.contains($0) }) {
+            return .deep
+        }
+        if plannedStepCount == 2 || domainCount == 2 || fileCount >= 2 {
+            return .moderate
+        }
+        return .light
+    }
+
+    /// Compacts older verbose tool outputs in an OS 27 `Transcript` history while keeping
+    /// instructions, user prompts, and the 2 most recent tool outputs verbatim so multi-step
+    /// Codex tool chains stay well inside the on-device context window.
+    @available(iOS 27.0, macOS 27.0, *)
+    fileprivate nonisolated static func compactTranscriptEntries(
+        _ entries: [Transcript.Entry],
+        maxOlderToolOutputChars: Int = 420
+    ) -> [Transcript.Entry] {
+        let toolOutputIndices = entries.indices.filter { idx in
+            if case .toolOutput = entries[idx] { return true }
+            return false
+        }
+        guard toolOutputIndices.count > 2 else { return entries }
+        let protectedIndices = Set(toolOutputIndices.suffix(2))
+
+        return entries.enumerated().map { idx, entry in
+            guard !protectedIndices.contains(idx),
+                  case .toolOutput(let output) = entry else {
+                return entry
+            }
+            let rawText = output.segments.compactMap { seg -> String? in
+                if case .text(let t) = seg { return t.content }
+                return nil
+            }.joined(separator: "\n")
+            guard rawText.count > maxOlderToolOutputChars else { return entry }
+            let trimmed = String(rawText.prefix(maxOlderToolOutputChars)) + " …[compacted]"
+            return .toolOutput(
+                Transcript.ToolOutput(
+                    id: output.id,
+                    toolName: output.toolName,
+                    segments: [.text(Transcript.TextSegment(content: trimmed))]
+                )
+            )
+        }
     }
 
     /// Selects a single targeted creation tool for Stage-2 context-overflow continuation
@@ -1640,6 +1773,84 @@ enum StudioAgentRunner {
     }
     #endif
 }
+
+// MARK: - OS 27 Codex DynamicProfile (ToolCallingMode + Adaptive Reasoning + Live Telemetry)
+
+#if canImport(FoundationModels)
+@available(iOS 27.0, macOS 27.0, *)
+private nonisolated struct StudioToolCallCountKey: SessionPropertyKey {
+    static let defaultValue: Int = 0
+}
+
+@available(iOS 27.0, macOS 27.0, *)
+private extension SessionPropertyValues {
+    nonisolated var studioToolCallCount: Int {
+        get { self[StudioToolCallCountKey.self] }
+        set { self[StudioToolCallCountKey.self] = newValue }
+    }
+}
+
+/// Declarative OS 27 `LanguageModelSession.DynamicProfile` powering MyConverter Studio's
+/// Codex-style autonomous loop:
+/// 1. Enforces `ToolCallingMode.required` on turn 0 whenever files/actions demand tool execution
+///    (eliminating hallucinated "done" replies without calling a tool).
+/// 2. Transitions to `ToolCallingMode.allowed` after the first tool completes so the agent can
+///    autonomously chain multi-step pipelines or finish with a crisp summary.
+/// 3. Transitions to `ToolCallingMode.disallowed` at `maxToolCalls` to guarantee clean termination.
+/// 4. Streams live `Transcript.Reasoning` and `Transcript.ToolCall` whispers into the Progress View,
+///    compacts older verbose tool outputs via `historyTransform`, and preserves partial transcripts.
+@available(iOS 27.0, macOS 27.0, *)
+private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfile {
+    let instructionsText: String
+    let tools: [any Tool]
+    let requireInitialToolCall: Bool
+    let maxToolCalls: Int
+    let reasoningLevel: ContextOptions.ReasoningLevel
+    let onReasoningWhisper: @Sendable (String) -> Void
+
+    private let toolCallCount = SessionProperty(\.studioToolCallCount)
+
+    private var activeToolCallingMode: GenerationOptions.ToolCallingMode {
+        let count = toolCallCount.wrappedValue
+        if count >= maxToolCalls {
+            return .disallowed
+        }
+        if count == 0 && requireInitialToolCall {
+            return .required
+        }
+        return .allowed
+    }
+
+    var body: some LanguageModelSession.DynamicProfile {
+        Profile {
+            Instructions(instructionsText)
+            tools
+        }
+        .samplingMode(.greedy)
+        .reasoningLevel(reasoningLevel)
+        .toolCallingMode(activeToolCallingMode)
+        .transcriptErrorHandlingPolicy(.preserveTranscript)
+        .historyTransform { entries in
+            StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: 420)
+        }
+        .onReasoning { reasoning in
+            if let snippet = StudioAgentRunner.extractReasoningSnippet(from: reasoning) {
+                onReasoningWhisper(snippet)
+            }
+        }
+        .onToolCall { toolCall in
+            let count = toolCallCount.wrappedValue
+            let modeLabel = count == 0 && requireInitialToolCall
+                ? "Tool Required"
+                : "Step \(count + 1)"
+            onReasoningWhisper("\(modeLabel) · \(toolCall.toolName)")
+        }
+        .onToolOutput { _, _ in
+            toolCallCount.wrappedValue += 1
+        }
+    }
+}
+#endif
 
 // MARK: - FoundationModels Cohesive Domain Tools
 
@@ -2569,7 +2780,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "lottieMotionStudio", "materialXPBRStudio", "cadDXFBlueprintLab", "graphqlSchemaStudio", "metalShaderStudio", "meshGradientStudio", "httpRequestStudio", "regexPatternLab", "cronScheduleLab", "protobufSchemaStudio", "parallaxCardStudio", "receiptSplitterStudio", "beatGridStudio", "sqlSchemaStudio", "wcagContrastLab", "soundscapeStudio", "appIconKitStudio", "timelineStudio", "clauseXRayStudio", "kineticPosterStudio", "photoCoachStudio", "vocalIQStudio", "styleLabStudio", "decisionMatrixStudio", "actionHubStudio", "bestShotStudio", "soundRadarStudio", "privacyShieldStudio", "paceDirectorStudio", "semanticAtlasStudio", "codeForgeStudio", "dataScopeStudio", "faceCastStudio", "videoHighlightsStudio", "audioIDStudio", "tableForgeStudio", "speechDiarizeStudio", "relightStudio", "exifForensicsStudio", "spatialSoundstageStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "lottieMotionStudio", "materialXPBRStudio", "cadDXFBlueprintLab", "graphqlSchemaStudio", "metalShaderStudio", "meshGradientStudio", "httpRequestStudio", "regexPatternLab", "cronScheduleLab", "protobufSchemaStudio", "parallaxCardStudio", "receiptSplitterStudio", "beatGridStudio", "sqlSchemaStudio", "wcagContrastLab", "soundscapeStudio", "appIconKitStudio", "timelineStudio", "clauseXRayStudio", "kineticPosterStudio", "photoCoachStudio", "vocalIQStudio", "styleLabStudio", "decisionMatrixStudio", "actionHubStudio", "bestShotStudio", "soundRadarStudio", "privacyShieldStudio", "paceDirectorStudio", "semanticAtlasStudio", "codeForgeStudio", "dataScopeStudio", "faceCastStudio", "videoHighlightsStudio", "audioIDStudio", "tableForgeStudio", "speechDiarizeStudio", "relightStudio", "exifForensicsStudio", "spatialSoundstageStudio", "mathLabStudio", "smartChaptersStudio", "harmonyLabStudio", "fileXRayStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2782,6 +2993,14 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.createOrInspectExifForensics(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "spatialSoundstageStudio":
             return try await context.executeAction(.createOrInspectSpatialSoundstage(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "mathLabStudio":
+            return try await context.executeAction(.createOrInspectMathLab(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "smartChaptersStudio":
+            return try await context.executeAction(.createOrInspectSmartChapters(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "harmonyLabStudio":
+            return try await context.executeAction(.createOrInspectHarmonyLab(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "fileXRayStudio":
+            return try await context.executeAction(.createOrInspectFileXRay(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":

@@ -11207,6 +11207,16 @@
         }
       }
     },
+    "%@ · %@ (%lld steps)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ (%3$lld steps)"
+          }
+        }
+      }
+    },
     "%@ · %lld actions · %lld decisions" : {
       "localizations" : {
         "en" : {
@@ -11381,6 +11391,16 @@
     },
     "%@ · Studio Output" : {
 
+    },
+    "%@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
     },
     "%@ @ %@ → %@" : {
       "localizations" : {
@@ -11766,6 +11786,16 @@
         }
       }
     },
+    "%@ X-Ray · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ X-Ray · %2$@"
+          }
+        }
+      }
+    },
     "%@: %@" : {
       "localizations" : {
         "en" : {
@@ -11853,6 +11883,16 @@
     },
     "%lld BPM" : {
 
+    },
+    "%lld chapters · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld chapters · %2$@"
+          }
+        }
+      }
     },
     "%lld chapters · ~%lldm" : {
       "extractionState" : "manual",
@@ -13473,6 +13513,16 @@
     "%lld sketch elements" : {
 
     },
+    "%lld smart chapters · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld smart chapters · %2$@"
+          }
+        }
+      }
+    },
     "%lld steps" : {
       "localizations" : {
         "de" : {
@@ -14015,6 +14065,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "%lld/%lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld · %3$@"
           }
         }
       }
@@ -16071,6 +16131,16 @@
     "accounting" : {
 
     },
+    "Acoustic segment from %@ to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Acoustic segment from %1$@ to %2$@."
+          }
+        }
+      }
+    },
     "Acoustic Sketch" : {
       "localizations" : {
         "de" : {
@@ -16136,6 +16206,9 @@
       }
     },
     "Acoustic Space" : {
+
+    },
+    "Acoustic vDSP boundary detection · %lld chapters" : {
 
     },
     "Action" : {
@@ -19581,6 +19654,9 @@
     "An image, screenshot, or video file to read text from." : {
 
     },
+    "Analogous" : {
+
+    },
     "analytics" : {
 
     },
@@ -20880,6 +20956,9 @@
 
     },
     "Analyzes shadows, midtones, highlights, and dynamic contrast on-device to synthesize a 17×17×17 3D .cube LUT compatible with Final Cut Pro, DaVinci Resolve, and Lightroom." : {
+
+    },
+    "Analyzing acoustic boundaries with Accelerate vDSP…" : {
 
     },
     "Analyzing audio loudness & frequency spectrum with Accelerate…" : {
@@ -29238,6 +29317,9 @@
         }
       }
     },
+    "Auto-generate timestamped chapters" : {
+
+    },
     "auto-level and enhance" : {
       "localizations" : {
         "de" : {
@@ -33643,6 +33725,9 @@
           }
         }
       }
+    },
+    "Broadcast M4A" : {
+
     },
     "Build .cbz archive from ${files}" : {
 
@@ -40217,6 +40302,9 @@
         }
       }
     },
+    "Chapter title" : {
+
+    },
     "chapters" : {
 
     },
@@ -41110,6 +41198,9 @@
       }
     },
     "Choreographs a live kinetic typography motion poster (.kinetic.json) with real-time SwiftUI animation styles and color palette extraction." : {
+
+    },
+    "Chromatic Harmony" : {
 
     },
     "chrono" : {
@@ -42430,6 +42521,9 @@
         }
       }
     },
+    "Clustering perceptual color palette with CoreGraphics…" : {
+
+    },
     "Clustering similar photos with Vision FeaturePrint…" : {
       "localizations" : {
         "de" : {
@@ -42899,6 +42993,12 @@
           }
         }
       }
+    },
+    "Color Harmony" : {
+
+    },
+    "Color Harmony Lab" : {
+
     },
     "Color Layers" : {
 
@@ -43969,6 +44069,12 @@
 
     },
     "command" : {
+
+    },
+    "Compact for instant sharing" : {
+
+    },
+    "Compact MP4" : {
 
     },
     "compare" : {
@@ -45435,6 +45541,9 @@
     "Compiling SwiftUI stitchable Apple Metal shader…" : {
 
     },
+    "Complementary" : {
+
+    },
     "Completed" : {
       "localizations" : {
         "de" : {
@@ -46497,6 +46606,9 @@
         }
       }
     },
+    "Compress PDF for email sharing" : {
+
+    },
     "Compress the video under 10 MB for sharing" : {
       "localizations" : {
         "de" : {
@@ -47193,6 +47305,9 @@
           }
         }
       }
+    },
+    "Compress video to compact MP4 for sharing" : {
+
     },
     "Compress Video to Target Size" : {
 
@@ -48270,6 +48385,9 @@
           }
         }
       }
+    },
+    "Computing WCAG contrast & harmonies with Apple Intelligence…" : {
+
     },
     "concatenate" : {
 
@@ -53380,6 +53498,9 @@
         }
       }
     },
+    "Convert to compact WebP & strip EXIF" : {
+
+    },
     "Convert to CSV" : {
       "localizations" : {
         "de" : {
@@ -53745,6 +53866,12 @@
           }
         }
       }
+    },
+    "Convert to WebP for web and strip EXIF metadata" : {
+
+    },
+    "Convert to WebP/JPEG for universal web" : {
+
     },
     "Convert Video" : {
       "localizations" : {
@@ -56449,6 +56576,15 @@
         }
       }
     },
+    "Copied CSS" : {
+
+    },
+    "Copied LaTeX" : {
+
+    },
+    "Copied Notes" : {
+
+    },
     "Copied Query" : {
 
     },
@@ -56515,6 +56651,12 @@
           }
         }
       }
+    },
+    "Copied SwiftUI" : {
+
+    },
+    "Copied Timestamps" : {
+
     },
     "Copies the video files currently queued in MyConverter's Video tab into the Audio tab so you can extract their audio tracks, optionally selecting an audio format and starting extraction immediately." : {
 
@@ -57154,6 +57296,9 @@
           }
         }
       }
+    },
+    "Copy CSS Tokens" : {
+
     },
     "Copy CSV to clipboard" : {
       "localizations" : {
@@ -57897,6 +58042,9 @@
         }
       }
     },
+    "Copy LaTeX" : {
+
+    },
     "Copy Link" : {
       "localizations" : {
         "de" : {
@@ -58345,6 +58493,9 @@
         }
       }
     },
+    "Copy Show Notes" : {
+
+    },
     "Copy Split" : {
       "localizations" : {
         "en" : {
@@ -58362,6 +58513,9 @@
       }
     },
     "Copy SRT" : {
+
+    },
+    "Copy Steps" : {
 
     },
     "Copy Studio Summary" : {
@@ -58560,6 +58714,9 @@
           }
         }
       }
+    },
+    "Copy SwiftUI" : {
+
     },
     "Copy Tasks" : {
       "localizations" : {
@@ -58876,6 +59033,9 @@
       }
     },
     "Copy WebVTT" : {
+
+    },
+    "Copy YouTube Chapters" : {
 
     },
     "copyright" : {
@@ -66895,6 +67055,12 @@
     "Create Slide Deck with Studio" : {
 
     },
+    "Create smart chapters and podcast show notes" : {
+
+    },
+    "Create smart timestamped chapters and show notes" : {
+
+    },
     "Create social carousel for ${topic}" : {
 
     },
@@ -71862,6 +72028,9 @@
         }
       }
     },
+    "Deriving steps & interactive model with Apple Intelligence…" : {
+
+    },
     "Describe how you want to convert your files." : {
       "localizations" : {
         "de" : {
@@ -73449,6 +73618,9 @@
           }
         }
       }
+    },
+    "Detecting acoustic chapter boundaries with vDSP…" : {
+
     },
     "Detecting and blurring faces with Vision…" : {
       "localizations" : {
@@ -78320,6 +78492,9 @@
         }
       }
     },
+    "Encrypted" : {
+
+    },
     "Encrypting PDF with password…" : {
       "localizations" : {
         "de" : {
@@ -79441,6 +79616,9 @@
 
     },
     "Evaluated %lld photo(s) with Apple Vision Aesthetics & Horizon analysis." : {
+
+    },
+    "Evaluated interactively via on-device JavaScriptCore." : {
 
     },
     "event" : {
@@ -84461,6 +84639,9 @@
         }
       }
     },
+    "Extract color harmony palette and SwiftUI tokens" : {
+
+    },
     "Extract contact details into an Apple Contacts (.vcf) card" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -84717,6 +84898,9 @@
 
     },
     "Extract expense ledger CSV from ${inputFiles}" : {
+
+    },
+    "Extract Expression" : {
 
     },
     "Extract Files" : {
@@ -85204,6 +85388,9 @@
           }
         }
       }
+    },
+    "Extract key insights with Apple Intelligence" : {
+
     },
     "Extract live editable spreadsheet table with Vision OCR (.tableforge.json)" : {
 
@@ -85699,6 +85886,9 @@
           }
         }
       }
+    },
+    "Extract palette & SwiftUI/CSS tokens" : {
+
     },
     "Extract PDF Pages" : {
       "localizations" : {
@@ -87133,6 +87323,9 @@
           }
         }
       }
+    },
+    "Extracted" : {
+
     },
     "Extracted %1$lld unique chords (key of %2$@, ~%3$lld BPM) into an interactive ChordPro (.cho) lead sheet." : {
       "localizations" : {
@@ -88587,6 +88780,9 @@
           }
         }
       }
+    },
+    "Extracting perceptual color harmonies & tokens…" : {
+
     },
     "Extracting receipts & invoices into expense ledger CSV…" : {
       "localizations" : {
@@ -90655,6 +90851,9 @@
         }
       }
     },
+    "File Forensic X-Ray" : {
+
+    },
     "File Name" : {
 
     },
@@ -90727,6 +90926,9 @@
 
     },
     "File Type" : {
+
+    },
+    "File X-Ray" : {
 
     },
     "files" : {
@@ -93670,6 +93872,9 @@
       }
     },
     "formula" : {
+
+    },
+    "Formula Prompt" : {
 
     },
     "Found %lld similar group(s) and kept %lld best unique photo(s)." : {
@@ -97361,6 +97566,9 @@
         }
       }
     },
+    "Generating optimization strategy with Apple Intelligence…" : {
+
+    },
     "Generating printable checklist PDF…" : {
       "localizations" : {
         "de" : {
@@ -98677,6 +98885,9 @@
     "H.264 (GPU / AVC)" : {
 
     },
+    "H.264 MP4 / AAC M4A recommended" : {
+
+    },
     "H.264(GPU) hardware encoding does not support this video's original resolution. Switch to H.265(GPU) or convert at 4K (3840×2160)?" : {
       "localizations" : {
         "de" : {
@@ -98821,6 +99032,12 @@
 
     },
     "hardcode" : {
+
+    },
+    "Hardware AVFoundation playback" : {
+
+    },
+    "Hardware H.264/HEVC web optimization" : {
 
     },
     "Hardware video encoding is not supported for these settings on this device. Try a different codec or lower resolution." : {
@@ -101741,6 +101958,9 @@
     "Inspect ${inputFile} with MyConverter" : {
 
     },
+    "Inspect and summarize this file" : {
+
+    },
     "Inspect batch summary for ${inputFiles}" : {
 
     },
@@ -101871,6 +102091,9 @@
           }
         }
       }
+    },
+    "Inspect contents with Apple Intelligence" : {
+
     },
     "Inspect EXIF & GPS metadata for ${photos}" : {
 
@@ -104129,6 +104352,9 @@
         }
       }
     },
+    "Interactive Formula Lab" : {
+
+    },
     "Interactive Kanban Board" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -104258,6 +104484,9 @@
           }
         }
       }
+    },
+    "Interactive Math Lab" : {
+
     },
     "Interactive overview of %lld records across %lld columns." : {
       "localizations" : {
@@ -106196,6 +106425,9 @@
 
     },
     "Language to translate into (e.g. Korean, English, Japanese, Spanish)." : {
+
+    },
+    "Large PDF — compress for email" : {
 
     },
     "latest" : {
@@ -108553,6 +108785,9 @@
       }
     },
     "Lossless Audio Archive" : {
+
+    },
+    "Lossless or high-bit-depth preferred" : {
 
     },
     "Lossless Remux" : {
@@ -111129,6 +111364,9 @@
 
     },
     "math" : {
+
+    },
+    "Math Lab" : {
 
     },
     "Mathematical Notes" : {
@@ -115799,6 +116037,9 @@
     "Name" : {
 
     },
+    "Native ImageIO & Metal decoding" : {
+
+    },
     "natural language" : {
 
     },
@@ -119293,6 +119534,9 @@
         }
       }
     },
+    "Normalize & export clean AAC M4A" : {
+
+    },
     "Normalize Audio" : {
       "localizations" : {
         "de" : {
@@ -119417,6 +119661,9 @@
           }
         }
       }
+    },
+    "Normalize loudness and convert to M4A" : {
+
     },
     "Normalize loudness for all %lld audio files" : {
       "localizations" : {
@@ -119935,6 +120182,9 @@
 
     },
     "Number of quantized color layers (3 to 7, default 5)." : {
+
+    },
+    "Numeric Verification" : {
 
     },
     "Obsidian" : {
@@ -120577,6 +120827,9 @@
 
     },
     "onscreen" : {
+
+    },
+    "Opaque" : {
 
     },
     "open" : {
@@ -121872,6 +122125,9 @@
     "Opened output folder: %@." : {
 
     },
+    "Opening & Introduction" : {
+
+    },
     "Opens a file picker to add media files." : {
       "localizations" : {
         "de" : {
@@ -122335,6 +122591,9 @@
           }
         }
       }
+    },
+    "Optimize for Web" : {
+
     },
     "Optimized Image Files" : {
 
@@ -123522,6 +123781,9 @@
     "pages" : {
 
     },
+    "Pages" : {
+
+    },
     "Pages (Images or PDF)" : {
       "localizations" : {
         "de" : {
@@ -123930,6 +124192,9 @@
           }
         }
       }
+    },
+    "Parsed equation tokens from the attached input." : {
+
     },
     "Parses source code symbols, imports, and dependencies on-device with Apple Intelligence into an interactive Liquid Glass architecture blueprint webpage (.html)." : {
 
@@ -124959,6 +125224,9 @@
     "PDF, text, Markdown, or document image to publish as an EPUB 3.3 eBook." : {
 
     },
+    "PDFKit & Quick Look native" : {
+
+    },
     "peak" : {
 
     },
@@ -125125,6 +125393,9 @@
           }
         }
       }
+    },
+    "Perceptually balanced palette extracted on device with WCAG contrast checks." : {
+
     },
     "Performs an on-device informational clause-by-clause review of contracts or terms (.xray.json) using PDFKit, Apple Vision OCR, and Foundation Models." : {
 
@@ -133108,6 +133379,9 @@
         }
       }
     },
+    "Reading equation with Vision OCR…" : {
+
+    },
     "reading time" : {
 
     },
@@ -133201,6 +133475,9 @@
           }
         }
       }
+    },
+    "Ready for direct web delivery" : {
+
     },
     "Ready in %@" : {
 
@@ -133434,6 +133711,9 @@
           }
         }
       }
+    },
+    "Recommended Actions" : {
+
     },
     "Reconstructed structured Markdown document (%lld table(s), %lld list(s))." : {
       "localizations" : {
@@ -133972,6 +134252,9 @@
           }
         }
       }
+    },
+    "Reduce file size for instant sharing" : {
+
     },
     "reels" : {
 
@@ -141602,6 +141885,9 @@
     "result" : {
 
     },
+    "Result" : {
+
+    },
     "retro" : {
 
     },
@@ -144087,6 +144373,9 @@
         }
       }
     },
+    "Running forensic file X-Ray & SHA-256 audit…" : {
+
+    },
     "Running JavaScriptCore sandbox…" : {
       "localizations" : {
         "en" : {
@@ -146008,6 +146297,9 @@
           }
         }
       }
+    },
+    "Save Chapters" : {
+
     },
     "Save Chords" : {
       "localizations" : {
@@ -148125,6 +148417,9 @@
           }
         }
       }
+    },
+    "Save Palette" : {
+
     },
     "Save Pass" : {
       "localizations" : {
@@ -150522,6 +150817,9 @@
         }
       }
     },
+    "Scanning magic bytes, codecs & SHA-256 digest…" : {
+
+    },
     "Scanning QR & barcodes with Vision…" : {
       "localizations" : {
         "de" : {
@@ -152538,6 +152836,9 @@
     "segment" : {
 
     },
+    "Segment podcast chapters & notes" : {
+
+    },
     "Select a Folder" : {
       "localizations" : {
         "de" : {
@@ -154435,6 +154736,9 @@
           }
         }
       }
+    },
+    "SHA-256 Copied" : {
+
     },
     "Shadows" : {
       "extractionState" : "manual",
@@ -156444,6 +156748,9 @@
     "size" : {
 
     },
+    "Size" : {
+
+    },
     "skeleton" : {
 
     },
@@ -157253,6 +157560,9 @@
       }
     },
     "Smart Auto-Rename Files with Studio" : {
+
+    },
+    "Smart Chapters" : {
 
     },
     "Smart Convert" : {
@@ -158301,6 +158611,9 @@
           }
         }
       }
+    },
+    "Solving equation & verifying live with JavaScriptCore…" : {
+
     },
     "Some audio files were skipped:" : {
       "extractionState" : "manual",
@@ -161942,6 +162255,9 @@
         }
       }
     },
+    "Step-by-Step Derivation (%lld)" : {
+
+    },
     "stereo" : {
 
     },
@@ -164141,6 +164457,9 @@
         }
       }
     },
+    "Summarize File" : {
+
+    },
     "Summarize File with Studio Voice" : {
 
     },
@@ -164463,6 +164782,12 @@
           }
         }
       }
+    },
+    "Summarize key takeaways from this PDF" : {
+
+    },
+    "Summarize PDF" : {
+
     },
     "Summarize the changes in this diff (+%lld / -%lld)" : {
       "localizations" : {
@@ -165619,6 +165944,9 @@
           }
         }
       }
+    },
+    "Symbolic derivation via Apple Intelligence" : {
+
     },
     "Sync Subtitles" : {
       "localizations" : {
@@ -166992,6 +167320,9 @@
 
     },
     "Synthesizing RealityKit MaterialX 3D PBR shader…" : {
+
+    },
+    "Synthesizing smart chapters with Apple Intelligence…" : {
 
     },
     "Synthesizing spaced-repetition cards & compiling Anki (.apkg)…" : {
@@ -174161,6 +174492,9 @@
     "Transcribes spoken audio or video and uses on-device Apple Intelligence to create YouTube/podcast-ready timestamped chapters and key takeaways." : {
 
     },
+    "Transcribing speech markers on device…" : {
+
+    },
     "Transcribing speech on-device…" : {
       "localizations" : {
         "de" : {
@@ -176000,6 +176334,9 @@
     "transparent" : {
 
     },
+    "Transparent" : {
+
+    },
     "Transparent PNG Files" : {
 
     },
@@ -176658,6 +176995,9 @@
           }
         }
       }
+    },
+    "Triadic" : {
+
     },
     "trim" : {
 
@@ -180454,6 +180794,9 @@
         }
       }
     },
+    "Unable to analyze color harmonies from the attached image." : {
+
+    },
     "Unable to analyze or parse the contract clause X-Ray." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -180739,6 +181082,9 @@
         }
       }
     },
+    "Unable to extract or solve the formula from the attached file." : {
+
+    },
     "Unable to extract or synthesize the interactive timeline." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -180779,6 +181125,9 @@
       }
     },
     "Unable to inspect camera telemetry and metadata for this file." : {
+
+    },
+    "Unable to inspect forensic metadata for the attached file." : {
 
     },
     "Unable to map semantic document similarity." : {
@@ -180898,6 +181247,9 @@
           }
         }
       }
+    },
+    "Unable to segment smart chapters from the attached audio or video." : {
+
     },
     "Unable to synthesize or inspect the MaterialX 3D PBR material." : {
 
@@ -181524,6 +181876,9 @@
           }
         }
       }
+    },
+    "Unlocked" : {
+
     },
     "Unlocked %@ and saved an unprotected PDF copy." : {
 
@@ -182619,6 +182974,9 @@
     "Uses the on-device Vision framework to isolate the foreground subject and remove the background from one or more photos, returning transparent PNG files." : {
 
     },
+    "UTI" : {
+
+    },
     "ux audit" : {
 
     },
@@ -183224,6 +183582,16 @@
         }
       }
     },
+    "Verified %@ container (%@) · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Verified %1$@ container (%2$@) · %3$@"
+          }
+        }
+      }
+    },
     "Verified AES-256-GCM tag and unlocked %lld file(s)." : {
       "localizations" : {
         "de" : {
@@ -183287,6 +183655,9 @@
           }
         }
       }
+    },
+    "Verified live with JavaScriptCore numeric engine" : {
+
     },
     "Verify & read embedded invisible provenance seal (by %@)" : {
       "localizations" : {
