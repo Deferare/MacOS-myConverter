@@ -70,7 +70,10 @@ struct StudioAltairLiquidProgressRail: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var scrubFraction: CGFloat? = nil
+    @State private var isHovered = false
+    @State private var hoveredMilestoneIndex: Int? = nil
     @State private var isPressed = false
+    @State private var shimmerPhase: CGFloat = -0.35
 
     private var clampedProgress: CGFloat {
         let p = progress.isFinite ? min(max(progress, 0.03), 1.0) : 0.08
@@ -82,36 +85,24 @@ struct StudioAltairLiquidProgressRail: View {
     }
 
     private var peekMilestoneIndex: Int? {
-        guard let frac = scrubFraction, !milestones.isEmpty else { return nil }
-        let idx = Int((Double(frac) * Double(milestones.count)).rounded(.down))
-        return min(max(idx, 0), milestones.count - 1)
+        guard !milestones.isEmpty else { return nil }
+        if let frac = scrubFraction {
+            let idx = Int((Double(frac) * Double(milestones.count)).rounded(.down))
+            return min(max(idx, 0), milestones.count - 1)
+        }
+        guard milestones.count >= 2 else { return nil }
+        return hoveredMilestoneIndex
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Floating Liquid Glass scrub-peek tooltip (only visible while dragging the rail)
-            if let idx = peekMilestoneIndex, idx < milestones.count {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(activeTint)
-                    Text("\(idx + 1)/\(milestones.count) · \(milestones[idx])")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.24 : 0.14)), in: Capsule())
-                .transition(.opacity.combined(with: .scale(scale: 0.92)))
-            }
-
-            // Refractive Liquid Glass capillary rail
+            // Refractive Liquid Glass capillary rail (fixed vertical footprint so hover never shifts layout)
             GeometryReader { geo in
                 let width = max(geo.size.width, 1)
                 let displayFraction = scrubFraction ?? clampedProgress
                 let fillWidth = max(14, width * displayFraction)
-                let railHeight: CGFloat = isPressed ? 11 : 8.5
+                let isInteracting = isPressed || isHovered
+                let railHeight: CGFloat = isPressed ? 11 : (isHovered ? 9.5 : 8.5)
 
                 ZStack(alignment: .leading) {
                     // Base frosted capillary track
@@ -121,17 +112,17 @@ struct StudioAltairLiquidProgressRail: View {
                         .overlay {
                             Capsule()
                                 .strokeBorder(
-                                    Color.white.opacity(colorScheme == .dark ? 0.14 : 0.45),
-                                    lineWidth: 0.6
+                                    Color.white.opacity(colorScheme == .dark ? 0.16 : 0.48),
+                                    lineWidth: 0.65
                                 )
                         }
 
-                    // Liquid gradient fill with top specular sheen
+                    // Liquid gradient fill with top specular sheen & living caustic shimmer
                     Capsule()
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    activeTint.opacity(0.82),
+                                    activeTint.opacity(0.84),
                                     (isCompleted ? Color.mint : secondaryTint).opacity(0.92),
                                     activeTint
                                 ],
@@ -140,11 +131,28 @@ struct StudioAltairLiquidProgressRail: View {
                             )
                         )
                         .frame(width: fillWidth, height: railHeight)
+                        .overlay {
+                            if !isCompleted && !reduceMotion {
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                .clear,
+                                                Color.white.opacity(colorScheme == .dark ? 0.42 : 0.60),
+                                                .clear
+                                            ],
+                                            startPoint: UnitPoint(x: shimmerPhase - 0.25, y: 0.5),
+                                            endPoint: UnitPoint(x: shimmerPhase + 0.25, y: 0.5)
+                                        )
+                                    )
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .overlay(alignment: .top) {
                             Capsule()
                                 .fill(
                                     LinearGradient(
-                                        colors: [Color.white.opacity(0.55), Color.white.opacity(0.0)],
+                                        colors: [Color.white.opacity(0.58), Color.white.opacity(0.0)],
                                         startPoint: .top,
                                         endPoint: .bottom
                                     )
@@ -152,7 +160,7 @@ struct StudioAltairLiquidProgressRail: View {
                                 .frame(height: railHeight * 0.48)
                                 .padding(.horizontal, 2)
                         }
-                        .shadow(color: activeTint.opacity(colorScheme == .dark ? 0.45 : 0.28), radius: isPressed ? 8 : 5, y: 1)
+                        .shadow(color: activeTint.opacity(colorScheme == .dark ? 0.46 : 0.28), radius: isInteracting ? 8 : 5, y: 1)
 
                     // Milestone frosted beads along the rail
                     if milestones.count >= 2 {
@@ -184,14 +192,42 @@ struct StudioAltairLiquidProgressRail: View {
                         }
                         .overlay {
                             Circle()
-                                .strokeBorder(Color.white.opacity(0.85), lineWidth: 1)
+                                .strokeBorder(Color.white.opacity(0.88), lineWidth: 1)
                         }
-                        .frame(width: isPressed ? 16 : 13, height: isPressed ? 16 : 13)
-                        .shadow(color: activeTint.opacity(0.42), radius: 5, y: 1)
+                        .frame(width: isPressed ? 16.5 : (isHovered ? 14.5 : 13), height: isPressed ? 16.5 : (isHovered ? 14.5 : 13))
+                        .shadow(color: activeTint.opacity(0.45), radius: isInteracting ? 6.5 : 5, y: 1)
                         .position(x: min(max(fillWidth - 4, 7), width - 7), y: 12)
                 }
                 .frame(height: 24)
                 .contentShape(Rectangle())
+                #if os(macOS)
+                .onContinuousHover(coordinateSpace: .local) { phase in
+                    switch phase {
+                    case .active(let pt):
+                        if !isHovered {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                                isHovered = true
+                            }
+                        }
+                        if milestones.count >= 2 {
+                            let frac = min(max(pt.x / width, 0), 1)
+                            let idx = min(max(Int((Double(frac) * Double(milestones.count)).rounded(.down)), 0), milestones.count - 1)
+                            if hoveredMilestoneIndex != idx {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.80)) {
+                                    hoveredMilestoneIndex = idx
+                                }
+                            }
+                        } else if hoveredMilestoneIndex != nil {
+                            hoveredMilestoneIndex = nil
+                        }
+                    case .ended:
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                            isHovered = false
+                            hoveredMilestoneIndex = nil
+                        }
+                    }
+                }
+                #endif
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
@@ -219,6 +255,33 @@ struct StudioAltairLiquidProgressRail: View {
                 .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82), value: clampedProgress)
             }
             .frame(height: 24)
+            .overlay(alignment: .topLeading) {
+                // Non-layout-shifting floating Liquid Glass milestone peek tooltip
+                if let idx = peekMilestoneIndex, idx < milestones.count {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkle")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(activeTint)
+                        Text("\(idx + 1)/\(milestones.count) · \(milestones[idx])")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3.5)
+                    .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.24 : 0.14)), in: Capsule())
+                    .offset(y: -26)
+                    .allowsHitTesting(false)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottomLeading)))
+                }
+            }
+            .zIndex(2)
+            .onAppear {
+                guard !reduceMotion && !isCompleted else { return }
+                withAnimation(.easeInOut(duration: 1.9).repeatForever(autoreverses: false)) {
+                    shimmerPhase = 1.35
+                }
+            }
 
             // Restrained live Codex OS 27 reasoning / tool-calling whisper pill
             if let whisper = reasoningWhisper?.trimmingCharacters(in: .whitespacesAndNewlines),

@@ -128035,6 +128035,9 @@
         }
       }
     },
+    "Preparing quick options…" : {
+
+    },
     "Prepended a styled %@ cover page to %@." : {
       "localizations" : {
         "en" : {
@@ -153371,6 +153374,9 @@
         }
       }
     },
+    "Selecting Apple native toolkit…" : {
+
+    },
     "selective color" : {
 
     },
@@ -161936,6 +161942,60 @@
 
     },
     "stems" : {
+
+    },
+    "Step %lld · Analyzing video frames" : {
+
+    },
+    "Step %lld · Applying media preset" : {
+
+    },
+    "Step %lld · Composing media" : {
+
+    },
+    "Step %lld · Crafting creative output" : {
+
+    },
+    "Step %lld · Editing audio" : {
+
+    },
+    "Step %lld · Editing PDF" : {
+
+    },
+    "Step %lld · Editing video" : {
+
+    },
+    "Step %lld · Grading color & RAW" : {
+
+    },
+    "Step %lld · Inspecting media" : {
+
+    },
+    "Step %lld · Mastering audio DSP" : {
+
+    },
+    "Step %lld · Organizing workspace files" : {
+
+    },
+    "Step %lld · Packaging files" : {
+
+    },
+    "Step %lld · Processing document" : {
+
+    },
+    "Step %lld · Processing images" : {
+
+    },
+    "Step %lld · Running Apple Vision" : {
+
+    },
+    "Step %lld · Running Studio tool" : {
+
+    },
+    "Step %lld · Speech & subtitles" : {
+
+    },
+    "Step %lld · Transcoding media" : {
 
     },
     "Step %lld of %lld · %@" : {

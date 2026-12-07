@@ -940,8 +940,10 @@ final class StudioWorkspaceModel {
         }
         if enriched.inputTotalBytes == nil, !inputFiles.isEmpty {
             let totalIn: Int64 = inputFiles.reduce(0) { sum, file in
-                guard let url = file.fileURL,
-                      let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) else {
+                guard let url = file.fileURL else { return sum }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                guard let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) else {
                     return sum
                 }
                 return sum + Int64(bytes)

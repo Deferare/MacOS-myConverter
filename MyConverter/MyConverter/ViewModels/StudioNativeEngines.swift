@@ -12923,7 +12923,7 @@ nonisolated extension StudioAdvancedEngines {
                     args += ["-vf", "\(baseGifVF),split[s0][s1];[s0]\(paletteOpts)[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5"]
                 } else if !combinedVF.isEmpty {
                     let normalizedVF: String
-                    if ["mp4", "mov", "m4v"].contains(targetExt) && combinedVF.contains("scale=") {
+                    if !itemIsStaticImage && targetExt != "gif" && targetExt != "apng" && combinedVF.contains("scale=") {
                         normalizedVF = combinedVF
                             .replacingOccurrences(of: ":-1", with: ":-2")
                             .replacingOccurrences(of: "scale=-1:", with: "scale=-2:")
@@ -13051,6 +13051,8 @@ nonisolated extension StudioAdvancedEngines {
                     args += ["-pix_fmt", "yuv420p"]
                 } else if wantsPreserveHDR10 {
                     args += ["-pix_fmt", "p010le", "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc"]
+                } else if sanitizeToken(request.videoProfile) == "main10" && resolvedVC == "hevc_videotoolbox" {
+                    args += ["-pix_fmt", "p010le"]
                 } else if (itemIsStaticImage && targetExt == "avif") || (sourceIsImage && ["h264_videotoolbox", "hevc_videotoolbox"].contains(resolvedVC ?? "")) {
                     args += ["-pix_fmt", "yuv420p"]
                 }
@@ -13072,7 +13074,19 @@ nonisolated extension StudioAdvancedEngines {
                     let audioKbps = Int(((mb * 8_192.0 * 0.94) / dur).rounded())
                     return max(32, min(320, audioKbps))
                 }()
-                let effectiveAudioBitrateKbps = request.audioBitrateKbps ?? computedTargetAudioBitrateKbps ?? autoScaledVideoAudioBitrateKbps
+                let qualityDerivedAudioBitrateKbps: Int? = {
+                    guard isAudioOnlyTarget,
+                          request.audioBitrateKbps == nil,
+                          computedTargetAudioBitrateKbps == nil,
+                          let q = request.quality, q >= 1, q <= 100 else {
+                        return nil
+                    }
+                    let isOpusOrOgg = targetExt == "opus" || targetExt == "ogg"
+                    let minKbps = isOpusOrOgg ? 48.0 : 64.0
+                    let maxKbps = isOpusOrOgg ? 256.0 : 320.0
+                    return Int((minKbps + (Double(q - 1) / 99.0) * (maxKbps - minKbps)).rounded())
+                }()
+                let effectiveAudioBitrateKbps = request.audioBitrateKbps ?? computedTargetAudioBitrateKbps ?? qualityDerivedAudioBitrateKbps ?? autoScaledVideoAudioBitrateKbps
                 let effectiveNeedsAudioReencode = needsAudioReencode || effectiveAudioBitrateKbps != nil
                 let canSafelyCopyAudioStream: Bool = {
                     guard !effectiveNeedsAudioReencode else { return false }
@@ -13170,7 +13184,7 @@ nonisolated extension StudioAdvancedEngines {
                 args += ["-metadata", "\(key)=\(value)"]
             }
 
-            if (["mp4", "mov", "m4v"].contains(targetExt) && !effectiveDisableVideo && !autoCoverArtAudioOnly) || targetExt == "m4a" {
+            if (["mp4", "mov", "m4v"].contains(targetExt) && !effectiveDisableVideo && !autoCoverArtAudioOnly) || targetExt == "m4a" || targetExt == "m4r" {
                 args += ["-movflags", "+faststart"]
             }
 

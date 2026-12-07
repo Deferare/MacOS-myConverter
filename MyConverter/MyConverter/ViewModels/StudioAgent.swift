@@ -1875,15 +1875,63 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         let swapHint = swappable.isEmpty
             ? ""
             : " (other domains: \(swappable))"
+        let liveFilesNote = (fileCount == 0 && effectiveFileCount > 0)
+            ? "\nWorkspace now holds \(effectiveFileCount) newly generated file(s) ready for chaining."
+            : ""
         let transcodeHint = liveSupportsTranscode
             ? "Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
             : "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` if you need to switch stages\(swapHint)."
         return """
-        \(coreSystemPrompt)
+        \(coreSystemPrompt)\(liveFilesNote)
 
         Active toolkits: \(activeNames).
         Call the mounted tool(s) now. \(transcodeHint) Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
         """
+    }
+
+    private func friendlyToolCallWhisper(toolName: String, stepNumber: Int) -> String {
+        switch toolName {
+        case "activateMediaToolkit":
+            return String(localized: "Selecting Apple native toolkit…")
+        case "transcodeMedia":
+            return String(localized: "Step \(stepNumber) · Transcoding media")
+        case "inspectOrCompareMedia":
+            return String(localized: "Step \(stepNumber) · Inspecting media")
+        case "manageWorkspaceFiles":
+            return String(localized: "Step \(stepNumber) · Organizing workspace files")
+        case "askUserClarification":
+            return String(localized: "Preparing quick options…")
+        case "editVideoTimeline", "styleAndMixVideo":
+            return String(localized: "Step \(stepNumber) · Editing video")
+        case "extractVideoVisuals":
+            return String(localized: "Step \(stepNumber) · Analyzing video frames")
+        case "transformImages", "styleImages":
+            return String(localized: "Step \(stepNumber) · Processing images")
+        case "proColorAndRAW":
+            return String(localized: "Step \(stepNumber) · Grading color & RAW")
+        case "visionMedia":
+            return String(localized: "Step \(stepNumber) · Running Apple Vision")
+        case "editAudio":
+            return String(localized: "Step \(stepNumber) · Editing audio")
+        case "proAudioDSP":
+            return String(localized: "Step \(stepNumber) · Mastering audio DSP")
+        case "composeImages":
+            return String(localized: "Step \(stepNumber) · Composing media")
+        case "editPDF":
+            return String(localized: "Step \(stepNumber) · Editing PDF")
+        case "processDocuments":
+            return String(localized: "Step \(stepNumber) · Processing document")
+        case "speechAndSubtitles":
+            return String(localized: "Step \(stepNumber) · Speech & subtitles")
+        case "creativeStudio":
+            return String(localized: "Step \(stepNumber) · Crafting creative output")
+        case "bundleFilesAsZIP", "renameFiles":
+            return String(localized: "Step \(stepNumber) · Packaging files")
+        case "convertMedia":
+            return String(localized: "Step \(stepNumber) · Applying media preset")
+        default:
+            return String(localized: "Step \(stepNumber) · Running Studio tool")
+        }
     }
 
     var body: some LanguageModelSession.DynamicProfile {
@@ -1922,7 +1970,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
             .onToolCall { toolCall in
                 let stepNum = toolCallCount.wrappedValue + 1
-                onReasoningWhisper("Step \(stepNum) · \(toolCall.toolName)")
+                onReasoningWhisper(friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum))
             }
             .onToolOutput { toolCall, _ in
                 if toolCall.toolName == "activateMediaToolkit" {
@@ -1956,11 +2004,8 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 }
             }
             .onToolCall { toolCall in
-                let count = toolCallCount.wrappedValue
-                let modeLabel = count == 0 && requireInitialToolCall
-                    ? "Tool Required"
-                    : "Step \(count + 1)"
-                onReasoningWhisper("\(modeLabel) · \(toolCall.toolName)")
+                let stepNum = toolCallCount.wrappedValue + 1
+                onReasoningWhisper(friendlyToolCallWhisper(toolName: toolCall.toolName, stepNumber: stepNum))
             }
             .onToolOutput { toolCall, _ in
                 if toolCall.toolName == "activateMediaToolkit" {
@@ -3845,7 +3890,7 @@ extension StudioAgentRunner {
         let outputExts = Array(Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
         let outHasVideo = result.outputFiles.contains { ["mp4", "mov", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "gif", "apng"].contains($0.fileExtension.lowercased()) }
         let outHasAudio = result.outputFiles.contains { ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "caf", "ac3", "mid", "midi"].contains($0.fileExtension.lowercased()) }
-        let outHasImage = result.outputFiles.contains { ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "tif", "bmp", "svg", "dng", "apng"].contains($0.fileExtension.lowercased()) }
+        let outHasImage = result.outputFiles.contains { ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2"].contains($0.fileExtension.lowercased()) }
         let outHasPDF = result.outputFiles.contains { $0.fileExtension.lowercased() == "pdf" }
         let outHasZIP = result.outputFiles.contains { $0.fileExtension.lowercased() == "zip" }
         let outHasText = hasText || result.outputFiles.contains { ["txt", "md", "srt", "vtt", "ass", "json", "csv", "yaml", "yml", "xml", "html", "docx", "xlsx", "pptx", "epub"].contains($0.fileExtension.lowercased()) }

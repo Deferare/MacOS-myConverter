@@ -1837,9 +1837,27 @@ struct StudioWorkspaceView: View {
                                             .padding(.horizontal, 14)
                                             .frame(height: 32)
                                             .background(
-                                                (copiedFeedback ? Color.green : activeTint),
+                                                LinearGradient(
+                                                    colors: copiedFeedback
+                                                        ? [Color.green, Color.mint]
+                                                        : [cardAccent, cardSecondaryAccent],
+                                                    startPoint: .topLeading,
+                                                    endPoint: .bottomTrailing
+                                                ),
                                                 in: Capsule()
                                             )
+                                            .overlay {
+                                                Capsule()
+                                                    .strokeBorder(
+                                                        LinearGradient(
+                                                            colors: [.white.opacity(0.42), .white.opacity(0.06)],
+                                                            startPoint: .top,
+                                                            endPoint: .bottom
+                                                        ),
+                                                        lineWidth: 0.75
+                                                    )
+                                            }
+                                            .shadow(color: (copiedFeedback ? Color.green : cardAccent).opacity(colorScheme == .dark ? 0.36 : 0.22), radius: 8, y: 3)
                                         }
                                         .buttonStyle(TactileGlassButtonStyle())
 
@@ -2268,7 +2286,26 @@ struct StudioWorkspaceView: View {
                                             .foregroundStyle(.white)
                                             .padding(.horizontal, 14)
                                             .frame(height: 32)
-                                            .background(cardAccent, in: Capsule())
+                                            .background(
+                                                LinearGradient(
+                                                    colors: [cardAccent, cardSecondaryAccent],
+                                                    startPoint: .topLeading,
+                                                    endPoint: .bottomTrailing
+                                                ),
+                                                in: Capsule()
+                                            )
+                                            .overlay {
+                                                Capsule()
+                                                    .strokeBorder(
+                                                        LinearGradient(
+                                                            colors: [.white.opacity(0.42), .white.opacity(0.06)],
+                                                            startPoint: .top,
+                                                            endPoint: .bottom
+                                                        ),
+                                                        lineWidth: 0.75
+                                                    )
+                                            }
+                                            .shadow(color: cardAccent.opacity(colorScheme == .dark ? 0.38 : 0.24), radius: 8, y: 3)
                                         }
                                         .buttonStyle(TactileGlassButtonStyle())
                                         .disabled(isBundlingZIP)
@@ -7001,14 +7038,21 @@ private struct StudioSingleOutputHeroCard: View {
                         }
                         return parts.joined(separator: " · ")
                     }()
-                    Text(scrubbedFrame.map { StudioInlineAudioPlayerController.formatClock($0.seconds) } ?? videoSpecLine)
-                        .font(.system(size: 10, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .glassEffect(.regular, in: Capsule())
-                        .padding(10)
-                        .allowsHitTesting(false)
+                    HStack(spacing: 5) {
+                        if scrubbedFrame != nil {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(activeAccentColor)
+                        }
+                        Text(scrubbedFrame.map { StudioInlineAudioPlayerController.formatClock($0.seconds) } ?? videoSpecLine)
+                            .font(.system(size: 10, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .glassEffect(.regular.tint(scrubbedFrame != nil ? activeAccentColor.opacity(colorScheme == .dark ? 0.22 : 0.14) : .clear), in: Capsule())
+                    .padding(10)
+                    .allowsHitTesting(false)
                 }
                 .overlay(alignment: .bottom) {
                     if videoFilmstrip.count >= 3 {
@@ -7191,12 +7235,27 @@ private struct StudioSingleOutputHeroCard: View {
                     .background(
                         LinearGradient(
                             colors: [activeAccentColor, activeSecondaryAccentColor],
-                            startPoint: .leading,
-                            endPoint: .trailing
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         ),
                         in: Capsule()
                     )
-                    .shadow(color: activeAccentColor.opacity(audioController.isPlaying ? 0.36 : 0.20), radius: 8, y: 2)
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.45), .white.opacity(0.06)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.75
+                            )
+                    }
+                    .shadow(
+                        color: activeAccentColor.opacity(audioController.isPlaying ? (0.30 + activeBarEnergy * 0.28) : 0.20),
+                        radius: audioController.isPlaying ? (8 + activeBarEnergy * 6) : 8,
+                        y: 2
+                    )
                 }
                 .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.04, pressedScale: 0.95))
                 .accessibilityLabel(Text(audioController.isPlaying ? "Pause audio" : "Play audio"))
