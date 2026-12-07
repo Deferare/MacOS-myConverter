@@ -5709,6 +5709,9 @@
         }
       }
     },
+    "\"Diarize speech in Studio\"" : {
+
+    },
     "\"Draft share email from file in Studio\"" : {
       "localizations" : {
         "de" : {
@@ -7313,6 +7316,9 @@
     "\"Extract table to CSV with Studio\"" : {
 
     },
+    "\"Extract table with Table Forge in Studio\"" : {
+
+    },
     "\"Extract text from this image with MyConverter\"" : {
 
     },
@@ -8851,6 +8857,9 @@
     "\"OCR and summarize PDF in Studio\"" : {
 
     },
+    "\"Open 3D Spatial Soundstage in Studio\"" : {
+
+    },
     "\"Open CBZ comic book in Studio\"" : {
       "localizations" : {
         "de" : {
@@ -8978,6 +8987,9 @@
           }
         }
       }
+    },
+    "\"Open Neural Relight Studio\"" : {
+
     },
     "\"Open writing style lab in Studio\"" : {
       "localizations" : {
@@ -9604,6 +9616,9 @@
           }
         }
       }
+    },
+    "\"Run EXIF Forensics Lab in Studio\"" : {
+
     },
     "\"Run JavaScriptCore Code Forge in Studio\"" : {
       "localizations" : {
@@ -13358,6 +13373,9 @@
     "%lld risks" : {
 
     },
+    "%lld rows" : {
+
+    },
     "%lld SDH" : {
 
     },
@@ -15298,6 +15316,9 @@
         }
       }
     },
+    "3d audio" : {
+
+    },
     "3d card" : {
 
     },
@@ -15460,6 +15481,9 @@
 
     },
     "3d print" : {
+
+    },
+    "3D Soundstage" : {
 
     },
     "3D Spatial Parallax · Interactive Liquid Glass card" : {
@@ -26830,6 +26854,9 @@
     "Audio File" : {
 
     },
+    "Audio Files" : {
+
+    },
     "Audio Format" : {
       "localizations" : {
         "de" : {
@@ -29001,6 +29028,9 @@
       }
     },
     "Audits HTTP Archive (.har) latency waterfalls and redacts sensitive cookies, Bearer tokens, auth headers, and API keys offline — or exports safe cURL replay scripts." : {
+
+    },
+    "Audits optical EXIF telemetry, HDR gain maps, SHA-256 fingerprint, and privacy leaks with one-tap metadata scrubbing (.exiflab.json)." : {
 
     },
     "Author" : {
@@ -33189,6 +33219,12 @@
         }
       }
     },
+    "bokeh" : {
+
+    },
+    "Bokeh" : {
+
+    },
     "Bokeh Blur Radius" : {
 
     },
@@ -33374,6 +33410,12 @@
           }
         }
       }
+    },
+    "Bounce M4A" : {
+
+    },
+    "Bouncing…" : {
+
     },
     "bplist" : {
 
@@ -33609,6 +33651,12 @@
 
     },
     "Build ${targetFormat} mind map for ${topic}" : {
+
+    },
+    "Build 3D Spatial Audio Soundstage" : {
+
+    },
+    "Build 3D spatial soundstage from ${mediaFiles}" : {
 
     },
     "Build a %lld-card Anki spaced-repetition deck (.apkg)" : {
@@ -35570,6 +35618,9 @@
           }
         }
       }
+    },
+    "Building 3D HRTF spatial soundstage…" : {
+
     },
     "Building 4×6 6-up ID photo sheet…" : {
       "localizations" : {
@@ -58699,6 +58750,9 @@
         }
       }
     },
+    "Copy Transcript" : {
+
+    },
     "Copy unified patch" : {
       "localizations" : {
         "de" : {
@@ -63764,6 +63818,9 @@
         }
       }
     },
+    "Create 3D Relight Studio for ${mediaFiles}" : {
+
+    },
     "Create 3D spatial card from ${inputFile}" : {
 
     },
@@ -66510,6 +66567,9 @@
 
     },
     "Create Mind Map with Studio" : {
+
+    },
+    "Create Neural Photo Relight Studio" : {
 
     },
     "Create or Transpose ChordPro Lead Sheet (.cho)" : {
@@ -74870,6 +74930,24 @@
     "dialogue" : {
 
     },
+    "diarize" : {
+
+    },
+    "Diarize speakers & build a clickable transcript lab (.diarize.json)" : {
+
+    },
+    "Diarize speakers & build an interactive clickable transcript (.diarize.json)" : {
+
+    },
+    "Diarize Speakers & Transcript" : {
+
+    },
+    "Diarize speakers in ${mediaFiles}" : {
+
+    },
+    "Diarizing speakers with Speech & vDSP…" : {
+
+    },
     "Die-Cut Sticker" : {
       "localizations" : {
         "de" : {
@@ -75403,6 +75481,9 @@
       }
     },
     "Document Name" : {
+
+    },
+    "Document or Image Files" : {
 
     },
     "Document or Media" : {
@@ -79703,6 +79784,9 @@
     "exif date rename" : {
 
     },
+    "EXIF Forensics" : {
+
+    },
     "EXIF GPS" : {
       "localizations" : {
         "en" : {
@@ -81172,6 +81256,9 @@
     "Export PNG" : {
 
     },
+    "Export Relit PNG" : {
+
+    },
     "Export safe cURL replay commands (.sh) from this HAR trace" : {
       "localizations" : {
         "de" : {
@@ -81235,6 +81322,9 @@
           }
         }
       }
+    },
+    "Export SRT" : {
+
     },
     "export synced LRC lyrics (.lrc)" : {
       "localizations" : {
@@ -85115,6 +85205,15 @@
         }
       }
     },
+    "Extract live editable spreadsheet table with Vision OCR (.tableforge.json)" : {
+
+    },
+    "Extract live editable table from ${mediaFiles}" : {
+
+    },
+    "Extract Live Table with Vision" : {
+
+    },
     "Extract MP3 audio from every attached video" : {
       "localizations" : {
         "de" : {
@@ -88412,6 +88511,9 @@
         }
       }
     },
+    "Extracting live editable table with Vision OCR…" : {
+
+    },
     "Extracting meeting decisions, owners & follow-ups…" : {
       "localizations" : {
         "en" : {
@@ -89170,6 +89272,9 @@
 
     },
     "Extracts structured action items, owners, decisions, and a follow-up email (.actionhub.json) using NaturalLanguage and Apple Intelligence." : {
+
+    },
+    "Extracts structured, editable spreadsheet tables from images, PDFs, or CSVs using Apple Vision (.tableforge.json)." : {
 
     },
     "Extracts ticket, boarding pass, coupon, or calendar event details and barcodes on-device using Vision and FoundationModels into a PassKit (.pkpass) bundle with SHA-1 manifest." : {
@@ -93220,6 +93325,9 @@
           }
         }
       }
+    },
+    "forensics" : {
+
     },
     "form" : {
 
@@ -98012,6 +98120,9 @@
     "git" : {
 
     },
+    "Global Light Stage" : {
+
+    },
     "glyphs" : {
 
     },
@@ -101633,6 +101744,12 @@
     "Inspect batch summary for ${inputFiles}" : {
 
     },
+    "Inspect Camera EXIF & Privacy Forensics" : {
+
+    },
+    "Inspect camera EXIF telemetry & scrub privacy metadata (.exiflab.json)" : {
+
+    },
     "Inspect camera EXIF, lens, exposure, and GPS details" : {
       "localizations" : {
         "de" : {
@@ -101756,6 +101873,9 @@
       }
     },
     "Inspect EXIF & GPS metadata for ${photos}" : {
+
+    },
+    "Inspect EXIF telemetry & privacy for ${mediaFiles}" : {
 
     },
     "Inspect file details and compute SHA-256 checksum for this .ahap pattern" : {
@@ -102973,6 +103093,9 @@
           }
         }
       }
+    },
+    "Inspecting camera EXIF telemetry & privacy…" : {
+
     },
     "Inspecting CoreText metrics & building interactive Type Specimen…" : {
       "localizations" : {
@@ -107065,6 +107188,9 @@
           }
         }
       }
+    },
+    "Listen 3D" : {
+
     },
     "Lists the video, image, or audio output formats supported by MyConverter (such as MP4, MOV, MKV, WebM, GIF, PNG, WebP, HEIC, AVIF, MP3, M4A, FLAC, WAV, Opus)." : {
 
@@ -115670,6 +115796,9 @@
     "myvault" : {
 
     },
+    "Name" : {
+
+    },
     "natural language" : {
 
     },
@@ -121334,6 +121463,9 @@
         }
       }
     },
+    "Open interactive 3D Relight & Depth Bokeh Studio (.relight.json)" : {
+
+    },
     "Open MyConverter" : {
 
     },
@@ -122458,6 +122590,9 @@
 
     },
     "Opus" : {
+
+    },
+    "Orbit" : {
 
     },
     "organize" : {
@@ -126441,6 +126576,9 @@
     "pkpass" : {
 
     },
+    "Place audio on an interactive 3D HRTF spatial soundstage (.spatialstage.json)" : {
+
+    },
     "Place subject onto a studio-lit gradient backdrop" : {
       "localizations" : {
         "de" : {
@@ -126504,6 +126642,9 @@
           }
         }
       }
+    },
+    "Places audio tracks onto an interactive AVAudioEnvironmentNode 3D HRTF soundstage with binaural M4A bounce (.spatialstage.json)." : {
+
     },
     "Plan" : {
 
@@ -129264,6 +129405,9 @@
           }
         }
       }
+    },
+    "Privacy Risk %lld%%" : {
+
     },
     "Privacy Scrub" : {
       "localizations" : {
@@ -135056,6 +135200,12 @@
     "relief" : {
 
     },
+    "relight" : {
+
+    },
+    "Relight Studio" : {
+
+    },
     "Remix into warm Lo-Fi Vinyl aesthetic with subtle crackle (.m4a)" : {
       "localizations" : {
         "de" : {
@@ -136746,6 +136896,9 @@
       }
     },
     "rename" : {
+
+    },
+    "Rename Speaker" : {
 
     },
     "Renamed %lld file(s) cleanly." : {
@@ -148387,6 +148540,9 @@
     "Save Regex" : {
 
     },
+    "Save Relight" : {
+
+    },
     "Save Ringtone" : {
       "localizations" : {
         "de" : {
@@ -148840,6 +148996,9 @@
         }
       }
     },
+    "Save Stage" : {
+
+    },
     "Save SVG" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -148904,6 +149063,9 @@
           }
         }
       }
+    },
+    "Save Table" : {
+
     },
     "Save Text" : {
       "localizations" : {
@@ -149232,6 +149394,9 @@
           }
         }
       }
+    },
+    "Save Transcript" : {
+
     },
     "Save USDZ" : {
       "extractionState" : "manual",
@@ -151073,6 +151238,9 @@
         }
       }
     },
+    "Scrub EXIF & Export" : {
+
+    },
     "Scrub GPS & EXIF metadata from all %lld photos" : {
       "localizations" : {
         "de" : {
@@ -151611,6 +151779,9 @@
         }
       }
     },
+    "Scrubbed" : {
+
+    },
     "Scrubbing hidden PDF metadata…" : {
       "localizations" : {
         "de" : {
@@ -152012,6 +152183,9 @@
           }
         }
       }
+    },
+    "Sculpting 3D light stage with Vision & CoreImage…" : {
+
     },
     "Sculpting watertight 3D-printable STL relief mesh…" : {
       "localizations" : {
@@ -153935,7 +154109,13 @@
         }
       }
     },
+    "Separates foreground subject with Vision and builds an interactive 3D CoreImage Relight & Depth Bokeh Studio (.relight.json)." : {
+
+    },
     "Separates foreground subjects using Apple Vision Instance Mask and composites them onto a radial studio-lit gradient backdrop with soft depth shadow." : {
+
+    },
+    "Separates speakers with Speech + vDSP acoustic clustering into a clickable transcript lab (.diarize.json)." : {
 
     },
     "Separates the foreground subject on-device with Apple Vision and builds an interactive 3D spatial depth parallax Liquid Glass card (.html)." : {
@@ -159208,6 +159388,9 @@
         }
       }
     },
+    "speakers" : {
+
+    },
     "Specimen HTML" : {
       "localizations" : {
         "de" : {
@@ -159282,6 +159465,9 @@
 
     },
     "speech" : {
+
+    },
+    "Speech Diarize" : {
 
     },
     "Speech Transcript" : {
@@ -167191,6 +167377,9 @@
       }
     },
     "Table Filter" : {
+
+    },
+    "Table Forge" : {
 
     },
     "table ocr" : {
@@ -180330,6 +180519,9 @@
         }
       }
     },
+    "Unable to analyze speech and speaker turns from the attached audio or video." : {
+
+    },
     "Unable to analyze video highlights and keyframes." : {
       "localizations" : {
         "en" : {
@@ -180381,6 +180573,9 @@
     "Unable to build or render the Excalidraw diagram." : {
 
     },
+    "Unable to build the Vision + CoreImage Relight Studio for this image." : {
+
+    },
     "Unable to classify acoustic sound events." : {
       "localizations" : {
         "en" : {
@@ -180412,6 +180607,9 @@
           }
         }
       }
+    },
+    "Unable to construct the 3D AVAudioEnvironmentNode spatial soundstage." : {
+
     },
     "Unable to create or parse the Lottie vector animation." : {
 
@@ -180558,6 +180756,9 @@
         }
       }
     },
+    "Unable to extract structured table data from the attached document or image." : {
+
+    },
     "Unable to generate or inspect the Apple Metal shader." : {
 
     },
@@ -180576,6 +180777,9 @@
           }
         }
       }
+    },
+    "Unable to inspect camera telemetry and metadata for this file." : {
+
     },
     "Unable to map semantic document similarity." : {
       "localizations" : {
@@ -184923,6 +185127,9 @@
     "Vision Subject Lift · %lld foreground mask" : {
 
     },
+    "Vision Subject Mask" : {
+
+    },
     "Vision Video Storyboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -187974,6 +188181,9 @@
     "yml" : {
 
     },
+    "You" : {
+
+    },
     "You can convert, compress, extract text, or summarize these files in MyConverter Studio." : {
 
     },
@@ -188181,6 +188391,9 @@
     "Zoom in to inspect detail" : {
 
     },
+    "Σ %@" : {
+
+    },
     "가독성" : {
 
     },
@@ -188239,6 +188452,9 @@
 
     },
     "공간 사진" : {
+
+    },
+    "공간 음향" : {
 
     },
     "공간음향" : {
@@ -188350,6 +188566,9 @@
 
     },
     "로파이" : {
+
+    },
+    "리라이트" : {
 
     },
     "리릭 비디오" : {
@@ -188571,6 +188790,9 @@
     "사운드스케이프" : {
 
     },
+    "사운드스테이지" : {
+
+    },
     "사진 구도" : {
 
     },
@@ -188770,6 +188992,9 @@
 
     },
     "엑셀" : {
+
+    },
+    "엑셀 표" : {
 
     },
     "여백" : {
@@ -189018,6 +189243,9 @@
     "조명 배경" : {
 
     },
+    "조명 스튜디오" : {
+
+    },
     "주의사항" : {
 
     },
@@ -189120,6 +189348,9 @@
     "테두리" : {
 
     },
+    "테이블 포지" : {
+
+    },
     "텍스트 레이어" : {
 
     },
@@ -189166,6 +189397,9 @@
 
     },
     "편집 리듬" : {
+
+    },
+    "포렌식 랩" : {
 
     },
     "포토 저널" : {
@@ -189231,7 +189465,13 @@
     "현상" : {
 
     },
+    "화자 분리" : {
+
+    },
     "화질 개선" : {
+
+    },
+    "회의 대본" : {
 
     },
     "회의록" : {

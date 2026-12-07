@@ -2147,6 +2147,7 @@ final class StudioWorkspaceModel {
                 add("v1-vision-storyboard", String(localized: "Build an interactive Vision scene storyboard webpage (.html)"), String(localized: "\"Create interactive video storyboard in Studio\""), .creative, priority: (signals.videoHasOnScreenText || signals.isStaticScreenOrSlideVideo || signals.maxVideoDurationSeconds >= 12) ? 98 : 84)
                 add("v1-vega-pacedirector", String(localized: "Audit video 3s hook score, scene cuts & pacing rhythm (.pacedirector.json)"), String(localized: "\"Analyze video hook and pacing in Studio\""), .intelligence, priority: 98)
                 add("v1-sirius-highlights", String(localized: "Extract neural highlight reel & hero KeyFrame with MediaIntelligence (.highlights.json)"), String(localized: "\"Extract video highlights in Studio\""), .intelligence, priority: 100)
+                add("v1-polaris-diarize", String(localized: "Diarize speakers & build an interactive clickable transcript (.diarize.json)"), String(localized: "\"Diarize speech in Studio\""), .intelligence, priority: 98)
                 add("v1-sirius-facecast", String(localized: "Detect & group cast faces across video frames (.facecast.json)"), String(localized: "\"Group faces in video in Studio\""), .creative, priority: 92)
                 add("v1-vega-soundradar", String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"), String(localized: "\"Run sound event radar in Studio\""), .creative, priority: 93)
                 add("v1-vega-privacyshield", String(localized: "Run a privacy & EXIF/PII forensics shield scan (.privacyshield.json)"), String(localized: "\"Run privacy shield audit in Studio\""), .privacy, priority: 89)
@@ -2318,6 +2319,9 @@ final class StudioWorkspaceModel {
                 add("i1-privacy", String(localized: "Make photo privacy-safe: mosaic faces, redact text, and scrub GPS"), String(localized: "\"Make photos privacy-safe with Studio\""), .privacy, priority: 89)
                 add("i1-separate-subjects", String(localized: "Separate each foreground subject into individual transparent PNGs"), String(localized: "\"Separate photo subjects with Vision in Studio\""), .intelligence, priority: signals.hasMultipleSubjectsInImage ? 98 : 86)
                 add("i1-depth-bokeh", String(localized: "Apply cinematic portrait bokeh depth blur with Vision"), String(localized: "\"Apply cinematic depth bokeh in Studio\""), .creative, priority: signals.hasFacesInImage ? 97 : 86)
+                add("i1-polaris-relight", String(localized: "Open interactive 3D Relight & Depth Bokeh Studio (.relight.json)"), String(localized: "\"Open Neural Relight Studio\""), .creative, priority: 100)
+                add("i1-polaris-exiflab", String(localized: "Inspect camera EXIF telemetry & scrub privacy metadata (.exiflab.json)"), String(localized: "\"Run EXIF Forensics Lab in Studio\""), .privacy, priority: 97)
+                add("i1-polaris-tableforge", String(localized: "Extract live editable spreadsheet table with Vision OCR (.tableforge.json)"), String(localized: "\"Extract table with Table Forge in Studio\""), .workflow, priority: (signals.hasDocumentInImage || signals.hasTableInImage) ? 100 : 88)
                 add("i1-studio-backdrop", String(localized: "Place subject onto a studio-lit gradient backdrop"), String(localized: "\"Apply studio lighting backdrop in Studio\""), .creative, priority: signals.hasFacesInImage ? 96 : 87)
                 add("i1-color-pop", String(localized: "Keep subject in vivid color with a monochrome background"), String(localized: "\"Apply selective color pop in Studio\""), .creative, priority: signals.hasFacesInImage ? 93 : 85)
                 add("i1-social-pack", String(localized: "Generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9)"), String(localized: "\"Create social media crop pack in Studio\""), .creative, priority: signals.hasFacesInImage ? 94 : 88)
@@ -2452,6 +2456,8 @@ final class StudioWorkspaceModel {
                 add("a1-sound-highlight", String(localized: "Detect sound events with SoundAnalysis and extract the peak highlight clip"), String(localized: "\"Extract sound event highlight clip in Studio\""), .workflow, priority: signals.maxAudioDurationSeconds >= 20 ? 93 : 82)
                 add("a1-vega-soundradar", String(localized: "Map 300+ sound events onto an acoustic radar timeline (.soundradar.json)"), String(localized: "\"Run sound event radar in Studio\""), .intelligence, priority: 98)
                 add("a1-sirius-audioid", String(localized: "Generate ShazamKit acoustic fingerprint & detect loops (.audioid.json)"), String(localized: "\"Fingerprint audio with ShazamKit in Studio\""), .workflow, priority: 97)
+                add("a1-polaris-diarize", String(localized: "Diarize speakers & build a clickable transcript lab (.diarize.json)"), String(localized: "\"Diarize speech in Studio\""), .intelligence, priority: 100)
+                add("a1-polaris-spatialstage", String(localized: "Place audio on an interactive 3D HRTF spatial soundstage (.spatialstage.json)"), String(localized: "\"Open 3D Spatial Soundstage in Studio\""), .creative, priority: 98)
                 add("a1-waveform", String(localized: "Render a waveform poster MP4 video"), String(localized: "\"Create waveform video in Studio\""), .creative, priority: 88)
                 if !signals.isLikelyMusicOrInstrumental {
                     if signals.hasCenterPannedVocals {
@@ -13059,6 +13065,76 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrInspectTableForge(promptTopic):
+            let res = try await StudioPolarisAppleEngines.createOrInspectTableForge(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Table Forge"),
+                systemImage: "tablecells.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectSpeechDiarize(promptTopic):
+            let res = try await StudioPolarisAppleEngines.createOrInspectSpeechDiarize(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Speech Diarize"),
+                systemImage: "person.wave.2.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectRelightStudio(promptTopic):
+            let res = try await StudioPolarisAppleEngines.createOrInspectRelightStudio(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Relight Studio"),
+                systemImage: "sun.max.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectExifForensics(promptTopic):
+            let res = try await StudioPolarisAppleEngines.createOrInspectExifForensics(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "EXIF Forensics"),
+                systemImage: "camera.metering.matrix",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectSpatialSoundstage(promptTopic):
+            let res = try await StudioPolarisAppleEngines.createOrInspectSpatialSoundstage(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "3D Soundstage"),
+                systemImage: "dot.radiowaves.left.and.right",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -15273,6 +15349,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectFaceCast(promptTopic: String?)
     case createOrInspectVideoHighlights(promptTopic: String?)
     case createOrInspectAudioID(promptTopic: String?)
+    case createOrInspectTableForge(promptTopic: String?)
+    case createOrInspectSpeechDiarize(promptTopic: String?)
+    case createOrInspectRelightStudio(promptTopic: String?)
+    case createOrInspectExifForensics(promptTopic: String?)
+    case createOrInspectSpatialSoundstage(promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -15464,7 +15545,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createOrInspectDataScope,
              .createOrInspectFaceCast,
              .createOrInspectVideoHighlights,
-             .createOrInspectAudioID:
+             .createOrInspectAudioID,
+             .createOrInspectTableForge,
+             .createOrInspectSpeechDiarize,
+             .createOrInspectRelightStudio,
+             .createOrInspectExifForensics,
+             .createOrInspectSpatialSoundstage:
             return false
         default:
             return true
@@ -15669,6 +15755,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectFaceCast: String(localized: "Grouping faces with MediaIntelligence & Vision…")
         case .createOrInspectVideoHighlights: String(localized: "Analyzing video highlights & KeyFrame with MediaIntelligence…")
         case .createOrInspectAudioID: String(localized: "Fingerprinting audio tracks with ShazamKit & vDSP…")
+        case .createOrInspectTableForge: String(localized: "Extracting live editable table with Vision OCR…")
+        case .createOrInspectSpeechDiarize: String(localized: "Diarizing speakers with Speech & vDSP…")
+        case .createOrInspectRelightStudio: String(localized: "Sculpting 3D light stage with Vision & CoreImage…")
+        case .createOrInspectExifForensics: String(localized: "Inspecting camera EXIF telemetry & privacy…")
+        case .createOrInspectSpatialSoundstage: String(localized: "Building 3D HRTF spatial soundstage…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -16093,6 +16184,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "sparkles.tv.fill"
         case .createOrInspectAudioID:
             "shazam.logo.fill"
+        case .createOrInspectTableForge:
+            "tablecells.fill"
+        case .createOrInspectSpeechDiarize:
+            "person.wave.2.fill"
+        case .createOrInspectRelightStudio:
+            "sun.max.fill"
+        case .createOrInspectExifForensics:
+            "camera.metering.matrix"
+        case .createOrInspectSpatialSoundstage:
+            "dot.radiowaves.left.and.right"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -16322,6 +16423,21 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("shazam") || lower.contains("audio id") || lower.contains("audioid") || lower.contains("acoustic fingerprint") || lower.contains("audio fingerprint") || lower.contains("duplicate audio") || lower.contains("어쿠스틱 id") || lower.contains("음향 지문") || lower.contains("오디오 지문") || lower.contains("중복 오디오") || lower.contains("루프 감지") || lower.contains(".audioid.json") {
             return .createOrInspectAudioID(promptTopic: prompt)
+        }
+        if lower.contains("table forge") || lower.contains("tableforge") || lower.contains("editable spreadsheet") || lower.contains("extract table") || lower.contains("표 추출") || lower.contains("엑셀 표") || lower.contains("라이브 표") || lower.contains("테이블 포지") || lower.contains(".tableforge.json") {
+            return .createOrInspectTableForge(promptTopic: prompt)
+        }
+        if lower.contains("diarize") || lower.contains("diarization") || lower.contains("speaker turns") || lower.contains("화자 분리") || lower.contains("화자별") || lower.contains("발화자") || lower.contains("회의 대본") || lower.contains(".diarize.json") {
+            return .createOrInspectSpeechDiarize(promptTopic: prompt)
+        }
+        if lower.contains("relight") || lower.contains("light stage") || lower.contains("리라이트") || lower.contains("조명 스튜디오") || lower.contains("광원 조절") || lower.contains("3d 조명") || lower.contains(".relight.json") {
+            return .createOrInspectRelightStudio(promptTopic: prompt)
+        }
+        if lower.contains("exif lab") || lower.contains("exiflab") || lower.contains("exif forensics") || lower.contains("camera telemetry") || lower.contains("카메라 텔레메트리") || lower.contains("포렌식 랩") || lower.contains("메타데이터 포렌식") || lower.contains(".exiflab.json") {
+            return .createOrInspectExifForensics(promptTopic: prompt)
+        }
+        if lower.contains("spatial soundstage") || lower.contains("spatialstage") || lower.contains("3d soundstage") || lower.contains("hrtf") || lower.contains("공간 음향") || lower.contains("사운드스테이지") || lower.contains("바이노럴 믹서") || lower.contains(".spatialstage.json") {
+            return .createOrInspectSpatialSoundstage(promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")

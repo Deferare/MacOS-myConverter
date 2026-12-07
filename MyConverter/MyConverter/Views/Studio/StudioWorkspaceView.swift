@@ -827,7 +827,7 @@ struct StudioWorkspaceView: View {
                     }
                 }
 
-                StudioSiriusLiquidProgressRail(
+                StudioPolarisLiquidProgressRail(
                     progress: model.executionProgress,
                     phase: model.executionPhase,
                     statusMessage: model.statusMessage,
@@ -3221,6 +3221,11 @@ private enum StudioOutputFileCategory: Equatable {
     case faceCast
     case videoHighlights
     case audioID
+    case tableForge
+    case speechDiarize
+    case relightStudio
+    case exifLab
+    case spatialStage
     case calendar
     case contact
     case webpage
@@ -3418,6 +3423,21 @@ private enum StudioOutputFileCategory: Equatable {
             if lowerName.hasSuffix(".audioid.json") {
                 return .audioID
             }
+            if lowerName.hasSuffix(".tableforge.json") {
+                return .tableForge
+            }
+            if lowerName.hasSuffix(".diarize.json") {
+                return .speechDiarize
+            }
+            if lowerName.hasSuffix(".relight.json") {
+                return .relightStudio
+            }
+            if lowerName.hasSuffix(".exiflab.json") {
+                return .exifLab
+            }
+            if lowerName.hasSuffix(".spatialstage.json") {
+                return .spatialStage
+            }
             return .textData
         case "ics":
             return .calendar
@@ -3513,6 +3533,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .faceCast: return Color(red: 0.93, green: 0.28, blue: 0.60)
         case .videoHighlights: return Color(red: 0.96, green: 0.25, blue: 0.37)
         case .audioID: return Color(red: 0.02, green: 0.71, blue: 0.83)
+        case .tableForge: return Color(red: 0.05, green: 0.65, blue: 0.91)
+        case .speechDiarize: return Color(red: 0.96, green: 0.25, blue: 0.37)
+        case .relightStudio: return Color(red: 0.96, green: 0.62, blue: 0.04)
+        case .exifLab: return Color(red: 0.06, green: 0.73, blue: 0.51)
+        case .spatialStage: return Color(red: 0.55, green: 0.36, blue: 0.96)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3600,6 +3625,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .faceCast: return .purple
         case .videoHighlights: return .orange
         case .audioID: return .indigo
+        case .tableForge: return .teal
+        case .speechDiarize: return .cyan
+        case .relightStudio: return .pink
+        case .exifLab: return .cyan
+        case .spatialStage: return .cyan
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3687,6 +3717,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .faceCast: return "person.2.crop.square.stack.fill"
         case .videoHighlights: return "sparkles.tv.fill"
         case .audioID: return "shazam.logo.fill"
+        case .tableForge: return "tablecells.fill"
+        case .speechDiarize: return "person.wave.2.fill"
+        case .relightStudio: return "sun.max.fill"
+        case .exifLab: return "camera.metering.matrix"
+        case .spatialStage: return "dot.radiowaves.left.and.right"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3708,6 +3743,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .faceCast: "CAST"
         case .videoHighlights: "HIGHLIGHTS"
         case .audioID: "AUDIO ID"
+        case .tableForge: "TABLE FORGE"
+        case .speechDiarize: "DIARIZE"
+        case .relightStudio: "RELIGHT"
+        case .exifLab: "EXIF LAB"
+        case .spatialStage: "3D STAGE"
         case .photoCoach: "COACH"
         case .vocalIQ: "VOCAL IQ"
         case .styleLab: "STYLE"
@@ -3914,6 +3954,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save Reel")
         case .audioID:
             return String(localized: "Save ID")
+        case .tableForge:
+            return String(localized: "Save Table")
+        case .speechDiarize:
+            return String(localized: "Save Transcript")
+        case .relightStudio:
+            return String(localized: "Save Relight")
+        case .exifLab:
+            return String(localized: "Save Audit")
+        case .spatialStage:
+            return String(localized: "Save Stage")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -6144,6 +6194,70 @@ private struct StudioSingleOutputHeroCard: View {
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
                 onCopyText: onCopyRawText,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .tableForge:
+            StudioInteractiveTableForgeStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .speechDiarize:
+            StudioInteractiveDiarizeStage(
+                url: file.url,
+                companionAudioURL: companionAudioURLs.first ?? companionVideoURL,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .relightStudio:
+            StudioInteractiveRelightStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .exifLab:
+            StudioInteractiveExifLabStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onExportGeneratedFile: { outURL, displayName in
+                    onExportGeneratedFile?(outURL, displayName)
+                },
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .spatialStage:
+            StudioInteractiveSpatialStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
                 onExportGeneratedFile: { outURL, displayName in
                     onExportGeneratedFile?(outURL, displayName)
                 },

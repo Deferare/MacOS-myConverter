@@ -9697,6 +9697,248 @@ extension FingerprintAudioShazamKitIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension FingerprintAudioShazamKitIntent: LongRunningIntent {}
 
+// MARK: - Studio Polaris Apple AI Intents
+
+struct ExtractTableForgeIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Extract Live Table with Vision"
+    static let description = IntentDescription(
+        "Extracts structured, editable spreadsheet tables from images, PDFs, or CSVs using Apple Vision (.tableforge.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["table", "spreadsheet", "ocr", "csv", "표 추출", "엑셀 표", "테이블 포지"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Document or Image Files", supportedContentTypes: [.image, .pdf, .commaSeparatedText, .plainText])
+    var mediaFiles: [IntentFile]?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract live editable table from \(\.$mediaFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Extracting live editable table with Vision OCR…")
+
+        let urls = (mediaFiles ?? []).compactMap(\.fileURL)
+        let res = try await StudioPolarisAppleEngines.createOrInspectTableForge(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Table Forge"),
+                detail: res.summaryText,
+                badges: ["Vision OCR", "CSV"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractTableForgeIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractTableForgeIntent: LongRunningIntent {}
+
+struct DiarizeSpeechTranscriptIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Diarize Speakers & Transcript"
+    static let description = IntentDescription(
+        "Separates speakers with Speech + vDSP acoustic clustering into a clickable transcript lab (.diarize.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["diarize", "speakers", "transcript", "srt", "화자 분리", "회의 대본"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video Files", supportedContentTypes: [.audio, .movie])
+    var mediaFiles: [IntentFile]?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Diarize speakers in \(\.$mediaFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Diarizing speakers with Speech & vDSP…")
+
+        let urls = (mediaFiles ?? []).compactMap(\.fileURL)
+        let res = try await StudioPolarisAppleEngines.createOrInspectSpeechDiarize(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Speech Diarize"),
+                detail: res.summaryText,
+                badges: ["Speech", "vDSP"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension DiarizeSpeechTranscriptIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension DiarizeSpeechTranscriptIntent: LongRunningIntent {}
+
+struct OpenRelightStudioIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Neural Photo Relight Studio"
+    static let description = IntentDescription(
+        "Separates foreground subject with Vision and builds an interactive 3D CoreImage Relight & Depth Bokeh Studio (.relight.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["relight", "bokeh", "lighting", "portrait", "리라이트", "조명 스튜디오"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photo File", supportedContentTypes: [.image])
+    var mediaFiles: [IntentFile]?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create 3D Relight Studio for \(\.$mediaFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Sculpting 3D light stage with Vision & CoreImage…")
+
+        let urls = (mediaFiles ?? []).compactMap(\.fileURL)
+        let res = try await StudioPolarisAppleEngines.createOrInspectRelightStudio(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Relight Studio"),
+                detail: res.summaryText,
+                badges: ["Vision", "CoreImage"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension OpenRelightStudioIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension OpenRelightStudioIntent: LongRunningIntent {}
+
+struct InspectExifForensicsIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Inspect Camera EXIF & Privacy Forensics"
+    static let description = IntentDescription(
+        "Audits optical EXIF telemetry, HDR gain maps, SHA-256 fingerprint, and privacy leaks with one-tap metadata scrubbing (.exiflab.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["exif", "forensics", "privacy", "gps", "메타데이터", "포렌식 랩"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Media File", supportedContentTypes: [.image, .movie, .audio, .item])
+    var mediaFiles: [IntentFile]?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Inspect EXIF telemetry & privacy for \(\.$mediaFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Inspecting camera EXIF telemetry & privacy…")
+
+        let urls = (mediaFiles ?? []).compactMap(\.fileURL)
+        let res = try await StudioPolarisAppleEngines.createOrInspectExifForensics(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "EXIF Forensics"),
+                detail: res.summaryText,
+                badges: ["ImageIO", "CryptoKit"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension InspectExifForensicsIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension InspectExifForensicsIntent: LongRunningIntent {}
+
+struct BuildSpatialSoundstageIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Build 3D Spatial Audio Soundstage"
+    static let description = IntentDescription(
+        "Places audio tracks onto an interactive AVAudioEnvironmentNode 3D HRTF soundstage with binaural M4A bounce (.spatialstage.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["spatial audio", "hrtf", "binaural", "3d audio", "공간 음향", "사운드스테이지"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio Files", supportedContentTypes: [.audio])
+    var mediaFiles: [IntentFile]?
+
+    @Parameter(title: "Notes")
+    var promptNote: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Build 3D spatial soundstage from \(\.$mediaFiles)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Building 3D HRTF spatial soundstage…")
+
+        let urls = (mediaFiles ?? []).compactMap(\.fileURL)
+        let res = try await StudioPolarisAppleEngines.createOrInspectSpatialSoundstage(urls, promptTopic: promptNote)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "3D Soundstage"),
+                detail: res.summaryText,
+                badges: ["AVAudio", "HRTF 3D"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension BuildSpatialSoundstageIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension BuildSpatialSoundstageIntent: LongRunningIntent {}
+
 
 
 
