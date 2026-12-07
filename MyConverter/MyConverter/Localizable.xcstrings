@@ -14537,6 +14537,9 @@
     "3×3 SwiftUI MeshGradient · %@ · SwiftUI & CSS ready" : {
 
     },
+    "3d" : {
+
+    },
     "3D Animation" : {
       "localizations" : {
         "de" : {
@@ -26372,6 +26375,9 @@
       }
     },
     "Audio Loudness & Spectrum" : {
+
+    },
+    "audio mastering" : {
 
     },
     "Audio Mix" : {
@@ -39959,6 +39965,9 @@
         }
       }
     },
+    "charts" : {
+
+    },
     "Check Format Compatibility" : {
 
     },
@@ -41372,6 +41381,7 @@
 
     },
     "Clean Script" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43825,6 +43835,7 @@
       }
     },
     "Compared %@ and %@ line-by-line." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44099,6 +44110,7 @@
       }
     },
     "Comparing text files line-by-line…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53976,16 +53988,6 @@
         }
       }
     },
-    "Converted %@ cleanly to %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Converted %1$@ cleanly to %2$@."
-          }
-        }
-      }
-    },
     "Converted %@ configuration to %@ ('%@')." : {
       "localizations" : {
         "de" : {
@@ -55372,6 +55374,7 @@
       }
     },
     "Converting structured data…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -70336,6 +70339,7 @@
       }
     },
     "Data Convert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -108759,6 +108763,9 @@
         }
       }
     },
+    "lottie" : {
+
+    },
     "Lottie %lld×%lld · %lld fps · %@ · %lld layers" : {
       "localizations" : {
         "en" : {
@@ -141112,6 +141119,9 @@
     "Request" : {
 
     },
+    "research" : {
+
+    },
     "Research Focus" : {
 
     },
@@ -141607,6 +141617,9 @@
 
     },
     "Result" : {
+
+    },
+    "resume" : {
 
     },
     "retro" : {
@@ -144500,7 +144513,7 @@
     "Runs any natural-language AI workflow directly on a file currently open or generated in MyConverter Studio (supports Onscreen Awareness)." : {
 
     },
-    "Runs any natural-language media, PDF, image, video, audio, or text workflow using MyConverter Studio's on-device AI autonomous agent (supports multi-step chaining, Vision AI, SpeechAnalyzer, PDF tools, custom FFmpeg pipelines, QR codes, ZIP archiving, and AI summaries/translations)." : {
+    "Runs any natural-language media, PDF, image, video, audio, 3D, design, developer, or document workflow using MyConverter Studio's 100% on-device OS 27 DynamicProfile AI agent (19 domains, 28 tools: Vision, CoreImage, AVFoundation, VideoToolbox, Accelerate vDSP, Speech, Translation, ShazamKit, TabularData, JavaScriptCore, PDFKit, and sandboxed FFmpeg)." : {
 
     },
     "Runs on-device Vision OCR on a scanned PDF and embeds an invisible searchable & selectable text layer on every page." : {
@@ -155138,17 +155151,8 @@
         }
       }
     },
-    "Shifted %lld subtitle cue(s) by %@%@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Shifted %1$lld subtitle cue(s) by %2$@%3$@."
-          }
-        }
-      }
-    },
     "Shifting subtitle timestamps…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -161966,6 +161970,9 @@
     "Stem Mode" : {
 
     },
+    "stem separation" : {
+
+    },
     "stems" : {
 
     },
@@ -161973,6 +161980,9 @@
 
     },
     "Step %lld · Applying media preset" : {
+
+    },
+    "Step %lld · Building PDF template" : {
 
     },
     "Step %lld · Composing media" : {
@@ -161988,6 +161998,9 @@
 
     },
     "Step %lld · Editing video" : {
+
+    },
+    "Step %lld · Generating chart or card" : {
 
     },
     "Step %lld · Grading color & RAW" : {
@@ -162014,10 +162027,22 @@
     "Step %lld · Running Apple Vision" : {
 
     },
+    "Step %lld · Running Design & Motion Lab" : {
+
+    },
+    "Step %lld · Running Dev & Data Lab" : {
+
+    },
+    "Step %lld · Running Media AI Lab" : {
+
+    },
     "Step %lld · Running Studio tool" : {
 
     },
     "Step %lld · Speech & subtitles" : {
+
+    },
+    "Step %lld · Synthesizing research & notes" : {
 
     },
     "Step %lld · Transcoding media" : {
@@ -163159,17 +163184,8 @@
         }
       }
     },
-    "Stripped timestamps from %@ and saved clean script (%@)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Stripped timestamps from %1$@ and saved clean script (%2$@)."
-          }
-        }
-      }
-    },
     "Stripping subtitle timestamps…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -165801,6 +165817,7 @@
 
     },
     "Sync Subtitles" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -168339,6 +168356,7 @@
       }
     },
     "Text Diff" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

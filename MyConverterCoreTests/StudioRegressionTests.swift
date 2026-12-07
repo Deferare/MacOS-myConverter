@@ -83,14 +83,14 @@ struct StudioRegressionTests {
 
     @Test
     func allStudioResolvedActionsAreExposedWithZeroLegacyDuplicates() throws {
-        let workspaceText = try Self.readText(Self.viewModelsDir.appending(path: "StudioWorkspaceModel.swift"))
+        let actionText = try Self.readText(Self.viewModelsDir.appending(path: "StudioResolvedAction.swift"))
         let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
         let agentText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgent.swift"))
         let registryText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
         let combinedAgentTools = toolsText + "\n" + agentText + "\n" + registryText
 
-        let enumStart = try #require(workspaceText.range(of: "nonisolated enum StudioResolvedAction: Sendable"))
-        let afterEnum = workspaceText[enumStart.lowerBound...]
+        let enumStart = try #require(actionText.range(of: "nonisolated enum StudioResolvedAction: Sendable"))
+        let afterEnum = actionText[enumStart.lowerBound...]
         let enumEnd = try #require(afterEnum.range(of: "nonisolated var requiresInputFiles: Bool"))
         let enumBody = String(afterEnum[..<enumEnd.lowerBound])
 
@@ -117,11 +117,52 @@ struct StudioRegressionTests {
     }
 
     @Test
-    func studioAgentToolsDefinesAll28FoundationModelsTools() throws {
+    func studioAgentToolsDefinesAll28ToolsWithLeanDescriptionsAndParity() throws {
         let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
-        let regex = try Regex(#"(?m)^nonisolated struct (Studio[A-Za-z0-9_]+Tool): Tool"#)
-        let toolStructs = toolsText.matches(of: regex).map { String($0.output[1].substring ?? "") }
+        let structRegex = try Regex(#"(?m)^nonisolated struct (Studio[A-Za-z0-9_]+Tool): Tool"#)
+        let toolStructs = toolsText.matches(of: structRegex).map { String($0.output[1].substring ?? "") }
         #expect(toolStructs.count == 28)
+
+        // Ensure every single-line tool description stays lean for 4K on-device context windows
+        let descRegex = try Regex(#"(?m)^\s*let description = "([^"]+)""#)
+        for match in toolsText.matches(of: descRegex) {
+            let desc = String(match.output[1].substring ?? "")
+            #expect(desc.count <= 620, "Tool description exceeded 620-char 4K budget (\(desc.count) chars): \(desc.prefix(60))")
+        }
+
+        // Verify every advertised .anyOf operation in @Guide is handled in call(arguments:) or StudioAgentContext
+        let registryText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
+        let blocks = toolsText.components(separatedBy: "\nnonisolated struct Studio")
+        let anyOfRegex = try Regex(#"\.anyOf\(\[([^\]]+)\]\)\)\s*\n\s*var operation: String"#)
+        let litRegex = try Regex(#""([A-Za-z0-9_]+)""#)
+        for block in blocks.dropFirst() {
+            guard let anyOfMatch = block.firstMatch(of: anyOfRegex) else { continue }
+            let listText = String(anyOfMatch.output[1].substring ?? "")
+            let advertised = listText.matches(of: litRegex).map { String($0.output[1].substring ?? "") }
+            guard let callRange = block.range(of: "func call(arguments: Arguments)") else { continue }
+            let callBody = String(block[callRange.lowerBound...])
+            let hasDefaultFallback = callBody.contains("default:")
+            for op in advertised {
+                let explicitlyHandled = callBody.contains("\"\(op)\"") || registryText.contains("\"\(op)\"")
+                #expect(
+                    explicitlyHandled || hasDefaultFallback,
+                    "Operation '\(op)' in @Guide(.anyOf) is neither explicitly matched nor covered by default:"
+                )
+            }
+        }
+    }
+
+    @Test
+    func dynamicProfileAdaptsSlotsAndHistoryFor4KAnd8KBudgets() throws {
+        let agentText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgent.swift"))
+        let profileText = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
+        let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
+
+        #expect(agentText.contains("let maxTier2Tools = hasExpandedOnDeviceBudget ? 7 : 4"))
+        #expect(agentText.contains("let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2"))
+        #expect(agentText.contains("compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 520 : 260"))
+        #expect(profileText.contains("let maxActiveDomains: Int"))
+        #expect(toolsText.contains("let maxActiveDomains: Int"))
     }
 
     @Test

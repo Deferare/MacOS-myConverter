@@ -513,6 +513,8 @@ actor StudioAgentContext {
                 return "No previous turn output files are available; keeping current files."
             }
             resolvedSelection = previousOutputFiles
+        case "restoreOriginalFiles":
+            resolvedSelection = initialFiles.isEmpty ? currentFiles : initialFiles
         default:
             resolvedSelection = initialFiles.isEmpty ? currentFiles : initialFiles
         }

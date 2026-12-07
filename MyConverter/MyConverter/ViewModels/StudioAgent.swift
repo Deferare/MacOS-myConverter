@@ -342,7 +342,8 @@ enum StudioAgentRunner {
             fileCount: workingFiles.count,
             promptLength: prompt.count
         )
-        let maxTier2Tools = hasExpandedOnDeviceBudget ? 6 : 4
+        let maxTier2Tools = hasExpandedOnDeviceBudget ? 7 : 4
+        let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2
         let codexProfile = StudioCodexDynamicProfile(
             model: StudioOnDeviceModelProvider.localLanguageModel,
             coreSystemPrompt: coreSystemPrompt,
@@ -354,8 +355,9 @@ enum StudioAgentRunner {
             requireInitialToolCall: requireInitialToolCall,
             maxToolCalls: 8,
             maxTier2Tools: maxTier2Tools,
+            maxActiveDomains: maxActiveDomains,
             reasoningLevel: reasoningLevel,
-            compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 480 : 320,
+            compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 520 : 260,
             onReasoningWhisper: onReasoningWhisper,
             onPlanReady: onPlanReady,
             onPlannedSteps: onPlannedSteps
@@ -566,6 +568,7 @@ enum StudioAgentRunner {
                 requireInitialToolCall: !workingFiles.isEmpty && StudioOnDeviceModelProvider.supportsToolCalling,
                 maxToolCalls: 4,
                 maxTier2Tools: workingFiles.count >= 2 ? 4 : 3,
+                maxActiveDomains: 2,
                 reasoningLevel: nil,
                 compactHistoryMaxChars: 180,
                 onReasoningWhisper: onReasoningWhisper,

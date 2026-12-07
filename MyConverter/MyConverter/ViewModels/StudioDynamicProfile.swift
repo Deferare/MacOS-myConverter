@@ -88,6 +88,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     let requireInitialToolCall: Bool
     let maxToolCalls: Int
     let maxTier2Tools: Int
+    let maxActiveDomains: Int
     let reasoningLevel: ContextOptions.ReasoningLevel?
     let compactHistoryMaxChars: Int
 
@@ -113,7 +114,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     private let lastToolkitSwapApplied = SessionProperty(\.studioLastToolkitSwapApplied)
     private let lastToolCallFailed = SessionProperty(\.studioLastToolCallFailed)
     private let plannedStepLabels = SessionProperty(\.studioPlannedStepLabels)
-    private let maxToolkitSwaps = 6
+    private var maxToolkitSwaps: Int { maxActiveDomains >= 3 ? 8 : 6 }
     private let maxWorkspaceSwitches = 4
 
     private var liveSupportsTranscode: Bool {
@@ -145,7 +146,8 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     private func makeLiveActivateToolkitTool() -> StudioActivateToolkitTool {
         StudioActivateToolkitTool(
             context: context,
-            allowedDomainNames: liveRelevantDomains.map(\.rawValue)
+            allowedDomainNames: liveRelevantDomains.map(\.rawValue),
+            maxActiveDomains: maxActiveDomains
         )
     }
 

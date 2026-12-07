@@ -23,12 +23,19 @@ nonisolated struct StudioActivateToolkitTool: Tool {
     let name = "activateMediaToolkit"
     let context: StudioAgentContext
     let allowedDomainNames: [String]
+    let maxActiveDomains: Int
     private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
     private let lastToolkitSwapApplied = SessionProperty(\.studioLastToolkitSwapApplied)
 
+    init(context: StudioAgentContext, allowedDomainNames: [String], maxActiveDomains: Int = 2) {
+        self.context = context
+        self.allowedDomainNames = allowedDomainNames
+        self.maxActiveDomains = max(1, min(maxActiveDomains, 3))
+    }
+
     var description: String {
         let domainsText = allowedDomainNames.joined(separator: ", ")
-        return "Dynamically mounts 1 or 2 specialized Studio toolkits for the next step (\(domainsText)). Set replaceExisting=true when switching to a new stage in a multi-domain pipeline."
+        return "Mount 1–\(maxActiveDomains) specialized Studio toolkits (\(domainsText)). Set replaceExisting=true when switching stages."
     }
 
     struct Arguments: ConvertibleFromGeneratedContent, Sendable {
@@ -43,7 +50,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
 
     @Generable
     struct FallbackSchemaArguments {
-        @Guide(description: "1 or 2 Studio toolkit domain names to mount.", .minimumCount(1), .maximumCount(2))
+        @Guide(description: "1 to 3 Studio toolkit domain names to mount.", .minimumCount(1), .maximumCount(3))
         var domains: [String]
 
         @Guide(description: "Set true to replace previously mounted domain(s) when moving to a new pipeline stage.")
@@ -60,15 +67,15 @@ nonisolated struct StudioActivateToolkitTool: Tool {
         let domainsArraySchema = DynamicGenerationSchema(
             arrayOf: domainChoiceSchema,
             minimumElements: 1,
-            maximumElements: 2
+            maximumElements: maxActiveDomains
         )
         let replaceSchema = DynamicGenerationSchema(type: Bool.self)
         let root = DynamicGenerationSchema(
             name: "ActivateMediaToolkitArguments",
-            description: "Arguments for dynamically mounting Studio toolkits.",
+            description: "Mount Studio toolkits.",
             properties: [
-                .init(name: "domains", description: "1 or 2 Studio toolkit domains to mount.", schema: domainsArraySchema),
-                .init(name: "replaceExisting", description: "Set true to replace previously mounted domain(s) when moving to a new pipeline stage.", schema: replaceSchema, isOptional: true)
+                .init(name: "domains", description: "1–\(maxActiveDomains) Studio toolkit domains to mount.", schema: domainsArraySchema),
+                .init(name: "replaceExisting", description: "True to replace mounted domain(s) on stage switch.", schema: replaceSchema, isOptional: true)
             ]
         )
         if let compiled = try? GenerationSchema(root: root, dependencies: [domainChoiceSchema]) {
@@ -86,7 +93,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
                 : allowedDomainNames.joined(separator: ", ")
             return "No valid domain specified. Choose from: \(validList)."
         }
-        let capped = Array(parsed.prefix(2))
+        let capped = Array(parsed.prefix(maxActiveDomains))
         let mountedNames = capped.flatMap { domain in
             StudioAgentRunner.buildDomainTools(for: domain, context: context).map(\.name)
         }
@@ -103,12 +110,12 @@ nonisolated struct StudioActivateToolkitTool: Tool {
             nextQueue.removeAll { $0 == domain }
             nextQueue.append(domain)
         }
-        if nextQueue.count > 2 {
-            nextQueue = Array(nextQueue.suffix(2))
+        if nextQueue.count > maxActiveDomains {
+            nextQueue = Array(nextQueue.suffix(maxActiveDomains))
         }
         activeDomainQueue.wrappedValue = nextQueue
         lastToolkitSwapApplied.wrappedValue = true
-        return "Activated toolkit domain(s): \(capped.map(\.rawValue).joined(separator: ", ")). Newly mounted tool(s) available now: \(mountedNames.joined(separator: ", ")). Active domain slots (\(nextQueue.count)/2): \(nextQueue.map(\.rawValue).joined(separator: ", ")). Call the mounted tool(s) next."
+        return "Activated toolkit domain(s): \(capped.map(\.rawValue).joined(separator: ", ")). Newly mounted tool(s) available now: \(mountedNames.joined(separator: ", ")). Active domain slots (\(nextQueue.count)/\(maxActiveDomains)): \(nextQueue.map(\.rawValue).joined(separator: ", ")). Call the mounted tool(s) next."
     }
 }
 
@@ -117,7 +124,7 @@ nonisolated struct StudioActivateToolkitTool: Tool {
 /// into one cohesive schema so complex requests complete in a single pass with minimal token cost.
 nonisolated struct StudioTranscodeMediaTool: Tool {
     let name = "transcodeMedia"
-    let description = "Unified FFmpeg, VideoToolbox, AudioToolbox & ImageIO converter for any video/audio/image/subtitle format (mp4, mov, m4v, mkv, webm, avi, flv, wmv, mxf, 3gp, ts, gif, apng, mp3, m4a, m4r, aac, wav, flac, opus, ogg, aiff, caf, ac3, png, jpg, webp, heic, heif, avif, tiff, bmp, srt, vtt, ass): codec/profile (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, aac_at, alac_at, copy), 10-bit HDR preservation or HDR-to-SDR tone-mapping, targetSizeMB (video & audio), quality/bitrate/FPS/sample-rate/channels, trim, -vf/-af/-filter_complex, -map stream selection, soft subtitle muxing, audio/subtitle sync delay, metadata tags/strip, and cover art. Leave unmentioned options nil for Auto."
+    let description = "FFmpeg/VideoToolbox/AudioToolbox/ImageIO transcoder for any video/audio/image/subtitle format: codecs/profiles (h264_videotoolbox, hevc_videotoolbox, prores_videotoolbox, libvpx-vp9, libsvtav1, aac_at, alac_at, copy), 10-bit HDR or SDR tone-map, targetSizeMB, quality/bitrate/FPS/sample-rate/channels, trim, -vf/-af/-filter_complex, -map, soft subtitles, sync delay, metadata, and cover art. Leave unmentioned fields nil."
     let context: StudioAgentContext
 
     @Generable
@@ -546,7 +553,7 @@ nonisolated struct StudioImageDesignTool: Tool {
 // 2. Pro Color, Camera RAW, LUT, ICC & Creative Metal Tool (`proColorAndRAW`)
 nonisolated struct StudioProColorAndRAWTool: Tool {
     let name = "proColorAndRAW"
-    let description = "Pro Apple CoreImage/Metal/ImageIO imaging: develop Camera RAW (DNG/CR3/NEF/ARW) with Display P3/EV/preset, extract or apply 3D .cube cinematic LUT, inspect or convert ICC color profile (Display P3/sRGB/CMYK), create macOS dynamic Light/Dark HEIC wallpaper, blend Vision-aligned computational long exposure (from video or burst photos), apply cinematic depth bokeh, fine-tune brightness/contrast/saturation, selective color pop, studio portrait backdrop, product studio packshot, extract dominant color palette PNG/HEX, vectorize bitmap to scalable SVG, or apply duotone/vintageFilm/tiltShift/pixelArt/comicArt/lineArt."
+    let description = "CoreImage/Metal/ImageIO pro color & RAW: developCameraRAW (DNG/CR3/NEF/ARW), extract/apply 3D .cube LUT, inspectOrConvertICC, dynamicWallpaperHEIC, computationalLongExposure, cinematicDepthBokeh, adjustColor, selectiveColorPop, studioPortraitBackdrop, productPackshot, extractColorPalette, vectorizeToSVG, or artistic filters (duotone/vintageFilm/tiltShift/pixelArt/comicArt/lineArt)."
     let context: StudioAgentContext
 
     @Generable
@@ -643,7 +650,7 @@ nonisolated struct StudioProColorAndRAWTool: Tool {
 // 3. Apple Vision AI Media Tool (`visionMedia`)
 nonisolated struct StudioVisionMediaTool: Tool {
     let name = "visionMedia"
-    let description = "Apple Vision AI media workflows: 1-click Privacy Shield (blur/mosaic faces + redact sensitive text + scrub EXIF/GPS), blur or mosaic faces only, redact sensitive text or custom keywords, pick sharpest best shots from multiple photos, find similar/duplicate photo clusters, evaluate photo aesthetics/horizon quality, separate multiple foreground subjects into individual transparent PNGs, scan QR/barcodes, generate QR code PNG (generateQRCode), generate Code128/PDF417/Aztec barcode PNG (generateBarcode), create printable Wi-Fi auto-join QR card (createWiFiQRCard: qrContent='SSID|PASSWORD|WPA'), perspective-deskew document scan, classify visual scenes, or extract text via Vision OCR."
+    let description = "Apple Vision AI: privacyShield (faces+PII+EXIF), blurFaces, redactSensitiveText, pickBestPhotos, findSimilarPhotos, analyzePhotoQuality, separateSubjects (transparent PNGs), scanBarcodes, generateQRCode, generateBarcode (code128/pdf417/aztec), createWiFiQRCard (qrContent='SSID|PASSWORD|WPA'), scanDocument, cleanDocumentScan, classifyImages, or extractTextOCR."
     let context: StudioAgentContext
 
     @Generable
@@ -720,7 +727,7 @@ nonisolated struct StudioVisionMediaTool: Tool {
 // 4. Image Composition Tool (`mediaCompose`)
 nonisolated struct StudioImageComposeTool: Tool {
     let name = "composeImages"
-    let description = "Combine attached images into a multi-page PDF document (1 per page), a multi-up grid contact-sheet PDF (2x2 or 3x3 photos per page), a grid photo collage, a before/after side-by-side comparison image (2 images), a long vertical stitched screenshot strip, a horizontal panorama/filmstrip (stitchHorizontally), an animated GIF sequence (createAnimatedGIF), or a 1080p MP4 slideshow video (automatically muxing attached audio if present)."
+    let description = "Compose multiple images: combineToPDF, contactSheetPDF (2x2/3x3), createCollage, sideBySideComparison, stitchVertically, stitchHorizontally, createAnimatedGIF, or createSlideshowVideo (1080p MP4, auto-muxes attached audio)."
     let context: StudioAgentContext
 
     @Generable
@@ -966,7 +973,7 @@ nonisolated struct StudioVideoFrameAndMixTool: Tool {
 // 6. Video Visuals Tool (`videoVisual`)
 nonisolated struct StudioVideoVisualTool: Tool {
     let name = "extractVideoVisuals"
-    let description = "Detect visual scene cuts or lecture slide transitions with Vision FeaturePrint and export timestamped chapter keyframes (detectScenes), build an interactive storyboard HTML (interactiveStoryboard), generate a smart hero thumbnail pack (smartThumbnailPack), extract the sharpest AI-scored best thumbnail, extract an AI highlight video clip (extractHighlightClip), design a cover thumbnail with bold title overlay (createTitleThumbnail), capture a frame at a specific timestamp, extract multiple evenly spaced frames, or build a storyboard contact-sheet grid."
+    let description = "Video visuals & Vision analysis: detectScenes (keyframes), interactiveStoryboard HTML, smartThumbnailPack, pickBestThumbnail, extractHighlightClip, createTitleThumbnail, captureFrameAtTimestamp, extractMultipleFrames, or createStoryboard."
     let context: StudioAgentContext
 
     @Generable
@@ -1027,7 +1034,7 @@ nonisolated struct StudioVideoVisualTool: Tool {
 // 7. Audio Editing Tool (`audioEdit`)
 nonisolated struct StudioAudioEditTool: Tool {
     let name = "editAudio"
-    let description = "Core AVFoundation/SoundAnalysis audio editing & analysis: extract or convert audio (MP3/M4A/FLAC/WAV/Opus), create iPhone ringtone (.m4r, max 30s), trim clip, adjust playback speed (0.5x-2.0x), loop 2-10x, split into 2-6 equal parts, normalize loudness, auto-trim silence, merge clips end-to-end or with DJ crossfade, adjust volume/fade-in/fade-out, enhance spoken voice clarity, analyze loudness/LUFS & 3-band FFT spectrum (analyzeAudioSpectrum), classify sound events with Apple SoundAnalysis (classifyAudioSounds) or extract sound highlight (extractSoundHighlight), render waveform PNG or 1080p waveform MP4 video, or apply podcast voice preset."
+    let description = "AVFoundation/SoundAnalysis audio: extractAudio, createRingtoneM4R (<=30s), trimAudio, changeAudioSpeed, loopAudio, splitEqualClips, normalizeLoudness, trimSilence, mergeAudio, crossfadeMergeAudio, adjustVolumeOrFade, enhanceVoice, analyzeAudioSpectrum, classifyAudioSounds, extractSoundHighlight, renderWaveformPNG, createWaveformVideo, or podcastPreset."
     let context: StudioAgentContext
 
     @Generable
@@ -1127,7 +1134,7 @@ nonisolated struct StudioAudioEditTool: Tool {
 // 8. Pro Audio DSP, Spatial Audio, Stems, MIDI & CoreHaptics Tool (`proAudioDSP`)
 nonisolated struct StudioProAudioDSPTool: Tool {
     let name = "proAudioDSP"
-    let description = "Pro Apple Accelerate vDSP / AVAudioEngine / CoreHaptics audio processing: LUFS streaming/broadcast mastering (masterAudio), STFT vocal & instrumental stem separation (separateStems: both/vocals/instrumental), HRTF binaural 3D spatial audio (spatial3DAudio), forensic frequency spectrogram PNG (spectrogram), 32-band FFT beat-synced visualizer video (beatVisualizerVideo), audio-to-MIDI transcription (audioToMIDI), MIDI-to-audio synthesis (midiToAudio), CoreHaptics .ahap pattern generation (generateHapticsAHAP), synced lyric video (syncedLyricVideo), or .lrc lyrics export (convertToLRC)."
+    let description = "Accelerate vDSP/AVAudioEngine/CoreHaptics DSP: masterAudio (LUFS), separateStems (both/vocals/instrumental), spatial3DAudio (HRTF), spectrogram PNG, beatVisualizerVideo, audioToMIDI, midiToAudio, generateHapticsAHAP, syncedLyricVideo, or convertToLRC."
     let context: StudioAgentContext
 
     @Generable
@@ -1199,13 +1206,16 @@ nonisolated struct StudioArchiveTool: Tool {
     }
 
     func call(arguments: Arguments) async throws -> String {
-        if arguments.operation == "extractZIP" {
+        switch arguments.operation {
+        case "extractZIP":
             return try await context.executeAction(.extractZIPArchive)
-        }
-        if arguments.operation == "inspectZIP" {
+        case "inspectZIP":
             return try await context.executeAction(.inspectZIPContents)
+        case "createZIP":
+            return try await context.executeAction(.createZIPArchive(archiveName: arguments.archiveName))
+        default:
+            return try await context.executeAction(.createZIPArchive(archiveName: arguments.archiveName))
         }
-        return try await context.executeAction(.createZIPArchive(archiveName: arguments.archiveName))
     }
 }
 
@@ -1296,7 +1306,7 @@ nonisolated struct StudioMediaConvertTool: Tool {
 /// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
 nonisolated struct StudioPDFToolsTool: Tool {
     let name = "editPDF"
-    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight comma-separated keywords across pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage: startPage=optional page, textOrPassword=corner bottomRight/bottomLeft/topRight/topLeft), add header/footer text (addHeaderFooter: textOrPassword='Header|Footer'), prepend a styled cover page (prependCoverPage: textOrPassword='Title|Subtitle|Theme'), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
+    let description = "PDFKit & Vision OCR: mergePDFs, compressPDF, renderToImages, extractText/ocrText, makeSearchablePDF, inspectStructure, highlightKeywords (comma-separated), signWithImage (textOrPassword=corner), addHeaderFooter ('Header|Footer'), prependCoverPage ('Title|Subtitle|Theme'), extractPages, modifyPages, rotatePages, addPageNumbers, watermark, stripMetadata, darkModePDF, twoUpHandout, or encrypt/decrypt."
     let context: StudioAgentContext
 
     @Generable
@@ -1408,7 +1418,7 @@ nonisolated struct StudioPDFToolsTool: Tool {
 /// Documents, Office (DOCX/XLSX/PPTX), Structured Configs, SQLite & Scan Tool
 nonisolated struct StudioDocumentAndTextTool: Tool {
     let name = "processDocuments"
-    let description = "Process text, code, Office & data files: read/search text (readText), synthesize/summarize long truncated extracted text on-device via Map-Reduce (analyzeLongText: textContent=instruction, targetFormatOrMode=optional md/txt/pdf/html to save), find & replace text (findAndReplace: queryOrTitle=find, textContent=replaceWith), merge text files (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), compute CSV/JSON stats (analyzeData: queryOrTitle=groupColumn, targetFormatOrMode=valueColumn), document word/entity metrics (textMetrics), analyze sentiment & tone (sentimentTone), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract tables to CSV (extractTableToCSV), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
+    let description = "Text, Office & data tools: readText, analyzeLongText (Map-Reduce long text; textContent=instruction, targetFormatOrMode=md/txt/pdf/html), findAndReplace (queryOrTitle=find, textContent=replace), mergeTextDocs, unifiedDiff, analyzeData, textMetrics, sentimentTone, saveTextFile, redactSensitiveDoc, toMarkdown, wordDOCX, excelXLSX, powerPointPPTX, convertStructuredConfig, extractTableToCSV, extractJSON, extractExpenseCSV, compareDocuments, auditRisksAndActions, publishEPUB, sqliteReport, vaultEncryptDecrypt, or cleanDocumentScan."
     let context: StudioAgentContext
 
     @Generable
@@ -1532,7 +1542,7 @@ nonisolated struct StudioDocumentAndTextTool: Tool {
 /// Apple Speech, Subtitles (SRT/VTT/ASS), On-Device Translation & TTS Tool
 nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
     let name = "speechAndSubtitles"
-    let description = "On-device Speech & Translation: transcribe audio/video speech to text (transcribeSpeech), generate SRT subtitles from speech (generateSubtitlesSRT), convert/shift/polish/strip subtitles (editSubtitles), translate text or create bilingual subtitles (translate), synthesize speech audio TTS (synthesizeSpeech), spoken audio briefing (spokenBriefing), two-host conversational AI podcast audio (twoHostPodcast), audiogram quote video (audiogramQuoteVideo), or generate chapters & brief (chaptersAndBrief)."
+    let description = "Speech & Translation: transcribeSpeech, generateSubtitlesSRT, editSubtitles (convert/shift/strip/polish), translate (optional bilingual SRT), synthesizeSpeech (TTS), spokenBriefing, twoHostPodcast, audiogramQuoteVideo, or chaptersAndBrief."
     let context: StudioAgentContext
 
     @Generable
@@ -1606,7 +1616,7 @@ nonisolated struct StudioSpeechAndSubtitlesTool: Tool {
 /// Creative, 3D Spatial (USDZ/STL), Vision Pose HUD, Color Swatch & Interactive HTML Tool
 nonisolated struct StudioCreativeAnd3DTool: Tool {
     let name = "creativeStudio"
-    let description = "Apple native creative, spatial & publishing engines: 3D USDZ model (spatial3DUSDZ), 3D-printable STL sculpture (sculpt3DSTL), Vision body-pose biomechanics HUD (bodyPoseHUD), depth cover poster (depthCoverPoster), gradient poster (gradientPoster), animated intro title MP4 video with optional BGM (introTitleVideo: titleOrHint=title, subtitleOrMode=subtitle, numericOption=durationSec), GPS route GPX map from geotagged photos (gpsRouteGPX), Adobe .ase color swatch (colorSwatchASE), invisible image seal (invisibleSeal), MusicXML score (musicXMLScore), or interactive HTML (interactiveBriefingHTML, interactiveDashboardHTML, studySheetHTML, travelJournalHTML, brandColorSystemHTML)."
+    let description = "Creative, 3D & HTML: spatial3DUSDZ, sculpt3DSTL, bodyPoseHUD, depthCoverPoster, gradientPoster, introTitleVideo (MP4), gpsRouteGPX, colorSwatchASE, invisibleSeal, musicXMLScore, interactiveBriefingHTML, interactiveDashboardHTML, studySheetHTML, travelJournalHTML, or brandColorSystemHTML."
     let context: StudioAgentContext
 
     @Generable
@@ -1692,7 +1702,7 @@ nonisolated struct StudioCreativeAnd3DTool: Tool {
 /// Interactive Apple Native Media AI Labs (`mediaAILab`) — ShazamKit, Speech Diarization, Vision Relight/Coach/FaceCast/Highlights, Spatial Soundstage, Beat Grid & CBZ
 nonisolated struct StudioMediaAILabTool: Tool {
     let name = "mediaAILab"
-    let description = "Interactive Apple native media AI labs: ShazamKit audio recognition (audioID), Speech speaker diarization (speechDiarize), Vision+CoreImage portrait relighting (relightStudio), Vision Photo Composition Coach (photoCoach), Face Cast person clustering (faceCast), Best-Shot Curator (bestShotCurator), EXIF camera forensics (exifForensics), Privacy Shield Lab (privacyShieldLab), 3D Parallax Card (parallaxCard / spatialParallaxHTML), Video Highlights (videoHighlights), Pace Director (paceDirector), Smart Chapters (smartChapters), Vocal IQ EQ mastering (vocalIQ), Sound Event Radar (soundRadar), AVAudioEnvironmentNode 3D Soundstage (spatialSoundstage), Accelerate vDSP Beat Grid (beatGrid), Ambient Soundscape (soundscape), Interactive Podcast Show Notes HTML (podcastShowNotesHTML), or Comic CBZ archive (comicCBZ)."
+    let description = "Media AI labs: audioID (ShazamKit), speechDiarize, relightStudio, photoCoach, faceCast, bestShotCurator, exifForensics, privacyShieldLab, parallaxCard/spatialParallaxHTML, videoHighlights, paceDirector, smartChapters, vocalIQ, soundRadar, spatialSoundstage, beatGrid, soundscape, podcastShowNotesHTML, or comicCBZ."
     let context: StudioAgentContext
 
     @Generable
@@ -1767,7 +1777,7 @@ nonisolated struct StudioMediaAILabTool: Tool {
 /// Design, Motion, Shader, CAD & Music Lead-Sheet Lab (`designAndMotionLab`)
 nonisolated struct StudioDesignAndMotionLabTool: Tool {
     let name = "designAndMotionLab"
-    let description = "Apple native design, motion, shader & CAD labs: Image Playground artwork (imagePlaygroundArt: concept in styleOrHint, style in formatOrStyle), UI Design WCAG Audit HTML (uiDesignAuditHTML), Design Tokens (designTokens: css/json/swift), WCAG Contrast Lab (contrastLab), Color Harmony Lab (colorHarmony), Mesh Gradient Studio (meshGradient), Kinetic Motion Poster (kineticPoster), Liquid Glass App Icon Kit (appIconKit), CoreText Font Specimen (fontSpecimen), Lottie Motion Studio (lottieAnimation), Metal Shader Studio (metalShader), MaterialX PBR (materialXPBR), CAD DXF Blueprint (dxfBlueprint), G-Code Toolpath Lab (gcodeLab), or ChordPro Lead Sheet (chordProSheet)."
+    let description = "Design, motion, shader & CAD: imagePlaygroundArt, uiDesignAuditHTML, designTokens (css/json/swift), contrastLab, colorHarmony, meshGradient, kineticPoster, appIconKit, fontSpecimen, lottieAnimation, metalShader, materialXPBR, dxfBlueprint, gcodeLab, or chordProSheet."
     let context: StudioAgentContext
 
     @Generable
@@ -1848,7 +1858,7 @@ nonisolated struct StudioDesignAndMotionLabTool: Tool {
 /// Developer, Diagram, Schema, Security & Data Sandbox Lab (`devAndDataLab`)
 nonisolated struct StudioDevAndDataLabTool: Tool {
     let name = "devAndDataLab"
-    let description = "Developer, diagram & data labs: JavaScriptCore Code Forge (codeForge), TabularData DataScope (dataScope), Vision Table Forge (tableForge), File X-Ray (fileXRay), Code Architecture Blueprint HTML (codeArchitectureHTML), Mermaid Diagram (mermaidDiagram), Excalidraw Sketch (excalidrawDiagram), Regex Pattern Lab (regexLab), Cron Schedule Lab (cronSchedule), SQL ER Schema (sqlSchema), HTTP Playground (httpCollection), GraphQL Schema (graphqlSchema), Protobuf Schema (protobufSchema), OpenAPI/Config Spec (configSpec), HAR Network Audit/Sanitize (harAudit), X.509 Certificate Lab (certificateLab), Jupyter Notebook .ipynb (jupyterNotebook), Plist/String Catalog Audit (plistOrCatalog), Email .eml Archive Studio (emailEML), or Math Lab (mathLab)."
+    let description = "Dev, diagram & data labs: codeForge (JS), dataScope (TabularData), tableForge, fileXRay, codeArchitectureHTML, mermaidDiagram, excalidrawDiagram, regexLab, cronSchedule, sqlSchema, httpCollection, graphqlSchema, protobufSchema, configSpec, harAudit, certificateLab (X.509), jupyterNotebook, plistOrCatalog, emailEML, or mathLab."
     let context: StudioAgentContext
 
     @Generable
@@ -1924,7 +1934,7 @@ nonisolated struct StudioDevAndDataLabTool: Tool {
 /// Knowledge, Multi-Document Research, Study & Workflow Lab (`knowledgeAndResearchLab`)
 nonisolated struct StudioKnowledgeLabTool: Tool {
     let name = "knowledgeAndResearchLab"
-    let description = "Research, study & workflow synthesis: Cited Multi-Document Research Matrix (researchMatrix), Interactive Knowledge Graph HTML (knowledgeGraphHTML), Semantic Atlas (semanticAtlas), Weighted Decision Matrix (decisionMatrix), Legal Clause Risk X-Ray (clauseXRay), Meeting Action Hub (actionHub), Interactive Kanban Board HTML (kanbanBoardHTML), Interactive Timeline (timelineLab), Writing Style Lab (writingStyleLab), Smart Receipt Splitter (receiptSplitter), AI Share/Reply Message Draft (draftShareMessage), Anki Flashcard Deck .apkg (ankiDeck), OPML Mind Map (mindMapOPML), Academic Bibliography/Citations (bibliography), LaTeX Paper Studio (latexPaper), RSS Feed Studio (rssFeed), or Extract Calendar Event from content (extractCalendarEvent)."
+    let description = "Research & study labs: researchMatrix, knowledgeGraphHTML, semanticAtlas, decisionMatrix, clauseXRay, actionHub, kanbanBoardHTML, timelineLab, writingStyleLab, receiptSplitter, draftShareMessage, ankiDeck (.apkg), mindMapOPML, bibliography, latexPaper, rssFeed, or extractCalendarEvent."
     let context: StudioAgentContext
 
     @Generable
@@ -2000,7 +2010,7 @@ nonisolated struct StudioKnowledgeLabTool: Tool {
 /// Charts, Apple Calendar/Contact/Wallet Passes & Visual Cards Tool (`templatesAndUtilities`)
 nonisolated struct StudioChartsAndCardsTool: Tool {
     let name = "chartsAndCards"
-    let description = "Generate charts, Apple passes/events/contacts & visual cards (works with 0 files): Bar Chart PNG (barChart), Pie Chart PNG (pieChart), Line Chart PNG (lineChart), Apple Calendar Event .ics (calendarICS), Apple Contact vCard .vcf (contactVCard), Apple Wallet Pass .pkpass (walletPassPKPass), Quote Card PNG (quoteCardPNG), Visual Business Card PNG (businessCardPNG), Multi-QR Link Card PNG (multiQRLinkCard), Social Carousel PNGs (socialCarouselPNGs), or Mind Map Diagram PNG (mindMapDiagram)."
+    let description = "Charts, passes & cards (0 files OK): barChart, pieChart, lineChart, calendarICS, contactVCard, walletPassPKPass, quoteCardPNG, businessCardPNG, multiQRLinkCard, socialCarouselPNGs, or mindMapDiagram."
     let context: StudioAgentContext
 
     @Generable
@@ -2095,7 +2105,7 @@ nonisolated struct StudioChartsAndCardsTool: Tool {
 /// Printable PDF Templates & Infographics Tool (`templatesAndUtilities`)
 nonisolated struct StudioPDFTemplatesTool: Tool {
     let name = "pdfTemplates"
-    let description = "Generate polished printable PDF documents & infographics (works with 0 files): 16:9 Presentation Slide Deck PDF (slidesPDF), Invoice PDF (invoicePDF), Checklist PDF (checklistPDF), Study Flashcards PDF (flashcardsPDF), Resume/Profile PDF (resumePDF), Award Certificate PDF (certificatePDF), Timeline Infographic PNG/PDF (timelineInfographic), Comparison Matrix (comparisonMatrix), Lined/Grid/Dot Notes Template PDF (notesTemplatePDF), or Weekly Planner PDF (weeklyPlannerPDF)."
+    let description = "Printable PDFs & infographics (0 files OK): slidesPDF, invoicePDF, checklistPDF, flashcardsPDF, resumePDF, certificatePDF, timelineInfographic, comparisonMatrix, notesTemplatePDF, or weeklyPlannerPDF."
     let context: StudioAgentContext
 
     @Generable
