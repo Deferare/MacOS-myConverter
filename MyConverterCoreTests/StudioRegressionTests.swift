@@ -172,11 +172,16 @@ struct StudioRegressionTests {
         #expect(profileText.contains(#"toolCall.toolName == "manageWorkspaceFiles""#))
         #expect(profileText.contains(".maximumResponseTokens("))
         #expect(profileText.contains("model.capabilities.contains(.toolCalling)"))
+        #expect(profileText.contains("if labels.last == failedLabel"))
         #expect(toolsText.contains("let maxActiveDomains: Int"))
+        #expect(toolsText.contains("markRecoverableToolFailure"))
         #expect(registryText.contains("isTranscodableMediaFilename"))
+        #expect(registryText.contains("func markRecoverableToolFailure"))
         #expect(workspaceText.contains("let outputClassified = StudioCapabilityRegistry.classifyExtensions(outputExtsRaw)"))
         #expect(workspaceText.contains("attachedExtensions: attachedExtsSnapshot"))
         #expect(workspaceText.contains("func selectResultFromHistory"))
+        #expect(workspaceText.contains("preserveHistory: true"))
+        #expect(workspaceText.contains("lastExecutedPrompt = sourcePrompt"))
     }
 
     @Test

@@ -565,6 +565,14 @@ actor StudioAgentContext {
         return value
     }
 
+    func markRecoverableToolFailure(_ diagnostic: String) -> String {
+        if recoverableToolFailureCount < 2 {
+            recoverableToolFailureCount += 1
+            lastToolStepWasRecoverableFailure = true
+        }
+        return diagnostic
+    }
+
     /// Executes the unified FFmpeg pipeline with self-healing error feedback:
     /// up to 2 failures return concise FFmpeg diagnostics to the on-device LLM so it can
     /// fix filter syntax, codec, or parameters and retry automatically.

@@ -343,10 +343,11 @@ struct StudioAltairLiquidProgressRail: View {
                 }
             }
 
-            // Restrained live Codex OS 27 reasoning / tool-calling whisper pill (tappable to expand details)
+            // Restrained live Codex OS 27 reasoning / tool-calling whisper pill (only shown when it adds info beyond statusMessage)
             if let whisper = reasoningWhisper?.trimmingCharacters(in: .whitespacesAndNewlines),
                !whisper.isEmpty,
-               !isCompleted {
+               !isCompleted,
+               !Self.isRedundantWhisper(whisper, statusMessage: statusMessage) {
                 Button {
                     onTapRail?()
                 } label: {
@@ -363,6 +364,18 @@ struct StudioAltairLiquidProgressRail: View {
                     .padding(.horizontal, 9.5)
                     .padding(.vertical, 4)
                     .glassEffect(.regular.tint(activeTint.opacity(colorScheme == .dark ? 0.14 : 0.08)).interactive(), in: Capsule())
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(colorScheme == .dark ? 0.24 : 0.56), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.6
+                            )
+                            .allowsHitTesting(false)
+                    }
                 }
                 .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.02, pressedScale: 0.96))
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -372,6 +385,14 @@ struct StudioAltairLiquidProgressRail: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(statusMessage ?? phase.displayTitle))
         .accessibilityValue(Text("\(Int((clampedProgress * 100).rounded()))%"))
+    }
+
+    private static func isRedundantWhisper(_ whisper: String, statusMessage: String?) -> Bool {
+        guard let rawStatus = statusMessage?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawStatus.isEmpty else { return false }
+        let cleanWhisper = whisper.trimmingCharacters(in: CharacterSet(charactersIn: ".… ")).lowercased()
+        let cleanStatus = rawStatus.trimmingCharacters(in: CharacterSet(charactersIn: ".… ")).lowercased()
+        return cleanWhisper == cleanStatus || cleanWhisper.contains(cleanStatus) || cleanStatus.contains(cleanWhisper)
     }
 
     private func triggerMilestoneWave() {

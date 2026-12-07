@@ -570,7 +570,7 @@ final class StudioWorkspaceModel {
         syncSpotlightStudioFiles()
     }
 
-    func clearFiles(refreshSuggestions: Bool = true) {
+    func clearFiles(refreshSuggestions: Bool = true, preserveHistory: Bool = false) {
         guard !isRunning else { return }
         signalProbeTask?.cancel()
         initialSuggestionTask?.cancel()
@@ -583,9 +583,11 @@ final class StudioWorkspaceModel {
             url.stopAccessingSecurityScopedResource()
         }
         activeSecurityScopedURLs.removeAll()
-        recentTurnMemory.removeAll()
         latestOutputFiles.removeAll()
-        resultHistory.removeAll()
+        if !preserveHistory {
+            recentTurnMemory.removeAll()
+            resultHistory.removeAll()
+        }
         aiInitialSuggestions.removeAll()
         aiLiveTypingSuggestions.removeAll()
         aiLiveTypingCache.removeAll()
@@ -763,7 +765,7 @@ final class StudioWorkspaceModel {
     /// Feeds one or more Studio output files right back into the workspace for chained transformations.
     func useOutputAsInput(_ urls: [URL]) {
         guard !isRunning, !urls.isEmpty else { return }
-        clearFiles(refreshSuggestions: false)
+        clearFiles(refreshSuggestions: false, preserveHistory: true)
         hasExecutedInSession = true
         addFiles(urls)
     }
@@ -771,6 +773,16 @@ final class StudioWorkspaceModel {
     func selectResultFromHistory(_ result: StudioExecutionResult) {
         followUpTask?.cancel()
         latestResult = result
+        if let sourcePrompt = result.sourcePrompt, !sourcePrompt.isEmpty {
+            lastExecutedPrompt = sourcePrompt
+        }
+        if !result.outputFiles.isEmpty {
+            latestOutputFiles = result.outputFiles.map { out in
+                let ext = out.url.pathExtension
+                let type = UTType(filenameExtension: ext) ?? .item
+                return IntentFile(fileURL: out.url, filename: out.filename, type: type)
+            }
+        }
         aiFollowUpPrompts = []
         aiLiveTypingCache.removeAll()
         aiLiveTypingSuggestions = []

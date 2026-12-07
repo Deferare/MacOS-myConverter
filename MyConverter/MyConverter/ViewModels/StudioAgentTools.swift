@@ -1471,7 +1471,7 @@ nonisolated struct StudioDocumentAndTextTool: Tool {
                 resolvedBody = await context.readFullExtractedText()
             }
             guard !resolvedBody.isEmpty else {
-                return "No text content available to save. Extract or read text first, or pass textContent."
+                return await context.markRecoverableToolFailure("No text content available to save. Extract or read text first, or pass textContent.")
             }
             let allowedExts: Set<String> = ["md", "txt", "pdf", "html", "srt", "vtt", "json", "csv"]
             let cleanExt = allowedExts.contains(fmt.lowercased()) ? fmt.lowercased() : "md"
@@ -1489,7 +1489,7 @@ nonisolated struct StudioDocumentAndTextTool: Tool {
         case "findAndReplace":
             let findText = arguments.queryOrTitle ?? ""
             guard !findText.isEmpty else {
-                return "Specify the text to find in queryOrTitle and replacement text in textContent."
+                return await context.markRecoverableToolFailure("Specify the text to find in queryOrTitle and replacement text in textContent.")
             }
             action = .replaceTextInDocument(find: findText, replaceWith: arguments.textContent ?? "", caseSensitive: arguments.monochrome ?? false)
         case "mergeTextDocs":

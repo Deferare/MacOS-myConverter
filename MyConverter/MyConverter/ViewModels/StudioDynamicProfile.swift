@@ -193,8 +193,11 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
         } else {
             dynamicMenu = tier1DomainMenu
         }
+        let recoveryNote = lastToolCallFailed.wrappedValue
+            ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
+            : ""
         return """
-        \(coreSystemPrompt)
+        \(coreSystemPrompt)\(recoveryNote)
 
         On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount any specialized workflow on the next step (set `replaceExisting: true` when switching stages):
         \(dynamicMenu)
@@ -417,6 +420,13 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             let wasRecoverableFailure = await context.consumeRecoverableFailureFlag()
             if wasRecoverableFailure {
                 lastToolCallFailed.wrappedValue = true
+                let failedLabel = friendlyToolStepName(toolName: toolCall.toolName)
+                var labels = plannedStepLabels.wrappedValue
+                if labels.last == failedLabel {
+                    labels.removeLast()
+                    plannedStepLabels.wrappedValue = labels
+                    onPlannedSteps(labels)
+                }
             } else {
                 lastToolCallFailed.wrappedValue = false
                 toolCallCount.wrappedValue += 1

@@ -449,20 +449,21 @@ struct StudioWorkspaceView: View {
             secondaryTint: Self.studioSecondaryTint,
             cornerRadius: isCompact ? 24 : 28,
             contentPadding: 0,
-            isDropTargeted: isDropTargeted
+            isDropTargeted: isDropTargeted,
+            tracksPointerCatchlight: true
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 if !model.attachedURLs.isEmpty {
                     mediaStageSection
                         .padding(.horizontal, isCompact ? 16 : 20)
-                        .padding(.vertical, isCompact ? 14 : 18)
+                        .padding(.vertical, isCompact ? 12 : 14)
 
                     LiquidGlassHairlineDivider()
                 }
 
                 commandComposerSection
                     .padding(.horizontal, isCompact ? 16 : 20)
-                    .padding(.vertical, isCompact ? 14 : 18)
+                    .padding(.vertical, isCompact ? 12 : 15)
             }
         }
         .overlay {
@@ -493,10 +494,12 @@ struct StudioWorkspaceView: View {
     }
 
     private var mediaStageSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(batchHeaderSummary)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: 10) {
+            if model.attachedURLs.count >= 2 {
+                Text(batchHeaderSummary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -542,63 +545,64 @@ struct StudioWorkspaceView: View {
     }
 
     private var commandComposerSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "sparkles")
-                    .font(isCompact ? .subheadline.weight(.semibold) : .body.weight(.semibold))
-                    .foregroundStyle(
-                        (isPromptFocused || !model.promptText.isEmpty || model.isRunning)
-                            ? activeTint
-                            : Color.secondary
-                    )
-                    .symbolEffect(.pulse, options: .repeating, isActive: model.isRunning && !reduceMotion)
-                    .frame(width: 24, height: 24)
-                    .animation(.easeInOut(duration: 0.22), value: isPromptFocused)
-
-                TextField(
-                    model.attachedURLs.isEmpty
-                        ? "Ask Studio anything, or drop files above…"
-                        : (model.attachedURLs.count == 1
-                            ? "What should I do with this?"
-                            : "What should I do with these?"),
-                    text: $model.promptText,
-                    axis: .vertical
+        HStack(alignment: .center, spacing: 11) {
+            Image(systemName: "sparkles")
+                .font(isCompact ? .subheadline.weight(.semibold) : .body.weight(.semibold))
+                .foregroundStyle(
+                    (isPromptFocused || !model.promptText.isEmpty || model.isRunning)
+                        ? activeTint
+                        : Color.secondary
                 )
-                .textFieldStyle(.plain)
-                .font(isCompact ? .body : .title3.weight(.regular))
-                .lineLimit(1...4)
-                .focused($isPromptFocused)
-                .onSubmit {
-                    triggerRunIfPossible()
-                }
-                .disabled(model.isRunning)
-                #if os(iOS)
-                .foregroundStyle(model.isRunning ? Color.secondary : Color.primary)
-                .opacity(model.isRunning ? 0.55 : 1.0)
-                .animation(.easeInOut(duration: 0.2), value: model.isRunning)
-                #endif
-                .padding(.vertical, 4)
+                .symbolEffect(.pulse, options: .repeating, isActive: (model.isRunning || model.isEnhancingPrompt) && !reduceMotion)
+                .frame(width: 24, height: 24)
+                .animation(.easeInOut(duration: 0.22), value: isPromptFocused)
 
-                if !model.isRunning
-                    && !model.promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && SmartPresetAssistant.availability == .available {
-                    Button {
-                        model.enhanceCurrentPrompt()
-                    } label: {
-                        Image(systemName: "wand.and.stars")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(activeTint)
-                            .symbolEffect(.pulse, options: .repeating, isActive: model.isEnhancingPrompt && !reduceMotion)
-                            .frame(width: 32, height: 32)
-                            .glassEffect(.regular.interactive(), in: Circle())
+            TextField(
+                model.attachedURLs.isEmpty
+                    ? "Ask Studio anything, or drop files above…"
+                    : (model.attachedURLs.count == 1
+                        ? "What should I do with this?"
+                        : "What should I do with these?"),
+                text: $model.promptText,
+                axis: .vertical
+            )
+            .textFieldStyle(.plain)
+            .font(isCompact ? .body : .title3.weight(.regular))
+            .lineLimit(1...4)
+            .focused($isPromptFocused)
+            .onSubmit {
+                triggerRunIfPossible()
+            }
+            .disabled(model.isRunning)
+            .opacity(model.isEnhancingPrompt ? 0.62 : (model.isRunning ? 0.58 : 1.0))
+            .animation(.easeInOut(duration: 0.20), value: model.isEnhancingPrompt)
+            .animation(.easeInOut(duration: 0.20), value: model.isRunning)
+            .padding(.vertical, 3)
+
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    if !model.isRunning
+                        && !model.promptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        && SmartPresetAssistant.availability == .available {
+                        Button {
+                            model.enhanceCurrentPrompt()
+                        } label: {
+                            Image(systemName: "wand.and.stars")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(activeTint)
+                                .symbolEffect(.pulse, options: .repeating, isActive: model.isEnhancingPrompt && !reduceMotion)
+                                .frame(width: 32, height: 32)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.05, pressedScale: 0.92))
+                        .disabled(model.isEnhancingPrompt)
+                        .help("Enhance prompt with Apple Intelligence")
+                        .accessibilityLabel(Text("Enhance prompt with Apple Intelligence"))
+                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
                     }
-                    .buttonStyle(TactileGlassButtonStyle())
-                    .disabled(model.isEnhancingPrompt)
-                    .help("Enhance prompt with Apple Intelligence")
-                    .accessibilityLabel(Text("Enhance prompt with Apple Intelligence"))
-                }
 
-                runActionButton
+                    runActionButton
+                }
             }
         }
     }
@@ -1275,6 +1279,20 @@ struct StudioWorkspaceView: View {
                         )
                     )
                     .frame(width: isCompact ? 38 : 40, height: isCompact ? 38 : 40)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity((model.canRun || model.isRunning) ? 0.46 : 0.20),
+                                        Color.white.opacity(0.05)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.8
+                            )
+                    }
                     .shadow(
                         color: (model.canRun || model.isRunning)
                             ? Self.studioPrimaryTint.opacity(colorScheme == .dark ? 0.42 : 0.28)
@@ -10606,18 +10624,18 @@ private struct StudioQuickFollowUpPill: View {
                 in: Capsule()
             )
             .overlay {
-                if isHovered {
-                    Capsule(style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [accentTint.opacity(0.55), Color.white.opacity(colorScheme == .dark ? 0.22 : 0.55)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.85
-                        )
-                        .allowsHitTesting(false)
-                }
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: isHovered
+                                ? [accentTint.opacity(0.55), Color.white.opacity(colorScheme == .dark ? 0.26 : 0.62)]
+                                : [Color.white.opacity(colorScheme == .dark ? 0.22 : 0.58), Color.clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: isHovered ? 0.85 : 0.6
+                    )
+                    .allowsHitTesting(false)
             }
         }
         .buttonStyle(TactileGlassButtonStyle(hoverScale: 1.03, pressedScale: 0.93))
