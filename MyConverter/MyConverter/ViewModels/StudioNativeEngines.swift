@@ -12755,6 +12755,7 @@ nonisolated extension StudioAdvancedEngines {
             to args: inout [String],
             useFilterComplex: Bool,
             sourceExt: String,
+            sourceVideoCodec: String? = nil,
             itemIsAnimatedWebP: Bool,
             itemIsStaticImage: Bool,
             autoSubtitleMuxCount: Int = 0,
@@ -12779,11 +12780,15 @@ nonisolated extension StudioAdvancedEngines {
                 for mapSpec in sanitizedMaps {
                     args += ["-map", mapSpec]
                 }
-            } else if useFilterComplex && !trimmedFC.isEmpty,
-                      let inferredPad = inferTrailingFilterComplexOutputPad(trimmedFC) {
-                args += ["-map", inferredPad]
-                if !itemDisableAudio {
-                    args += ["-map", "0:a?"]
+            } else if useFilterComplex && !trimmedFC.isEmpty {
+                let inferred = inferUnconsumedFilterComplexOutputPads(trimmedFC)
+                if !inferred.pads.isEmpty {
+                    for pad in inferred.pads {
+                        args += ["-map", pad]
+                    }
+                    if !itemDisableAudio && !inferred.graphOutputsAudio {
+                        args += ["-map", "0:a?"]
+                    }
                 }
             } else if singleInputAudioOffsetApplied {
                 args += ["-map", "0:v?", "-map", "1:a"]
@@ -12864,11 +12869,26 @@ nonisolated extension StudioAdvancedEngines {
 
             let canSafelyCopyVideoStream: Bool = {
                 guard !needsVideoReencode, !sourceIsImage else { return false }
+                let codecLower = sourceVideoCodec?.lowercased()
                 switch targetExt {
                 case "mkv":
                     return mkvCopyCompatibleSources.contains(cleanSourceExt)
-                case "mp4", "mov", "m4v", "ts":
-                    return mp4FamilyCopyCompatibleSources.contains(cleanSourceExt)
+                case "mov":
+                    guard mp4FamilyCopyCompatibleSources.contains(cleanSourceExt) else { return false }
+                    if let codecLower, !codecLower.isEmpty {
+                        return codecLower.contains("h264") || codecLower.contains("avc")
+                            || codecLower.contains("hevc") || codecLower.contains("h265") || codecLower.contains("hvc")
+                            || codecLower.contains("prores") || codecLower.contains("mpeg4")
+                    }
+                    return true
+                case "mp4", "m4v", "ts":
+                    guard mp4FamilyCopyCompatibleSources.contains(cleanSourceExt) else { return false }
+                    if let codecLower, !codecLower.isEmpty {
+                        return codecLower.contains("h264") || codecLower.contains("avc")
+                            || codecLower.contains("hevc") || codecLower.contains("h265") || codecLower.contains("hvc")
+                            || codecLower.contains("mpeg4")
+                    }
+                    return true
                 default:
                     return false
                 }
@@ -12887,7 +12907,10 @@ nonisolated extension StudioAdvancedEngines {
                     let gifFPS = request.frameRate.map { String(format: "%.3g", min(max($0, 1), 60)) } ?? "15"
                     let baseGifVF = combinedVF.isEmpty ? "fps=\(gifFPS),scale=720:-2:flags=lanczos" : combinedVF
                     gifFilterHandledFPS = combinedVF.isEmpty
-                    args += ["-vf", "\(baseGifVF),split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5"]
+                    let paletteOpts = wantsPreserveAlpha
+                        ? "palettegen=stats_mode=diff:reserve_transparent=on"
+                        : "palettegen=stats_mode=diff"
+                    args += ["-vf", "\(baseGifVF),split[s0][s1];[s0]\(paletteOpts)[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5"]
                 } else if !combinedVF.isEmpty {
                     let normalizedVF: String
                     if ["mp4", "mov", "m4v"].contains(targetExt) && combinedVF.contains("scale=") {
@@ -12922,8 +12945,10 @@ nonisolated extension StudioAdvancedEngines {
                     }
                     if wantsPreserveAlpha {
                         switch targetExt {
+                        case "gif": return "gif"
+                        case "apng": return "apng"
                         case "mov": return "prores_videotoolbox"
-                        case "webm": return "libvpx-vp9"
+                        case "webm", "mkv": return "libvpx-vp9"
                         default: return "hevc_videotoolbox"
                         }
                     }
@@ -13001,6 +13026,10 @@ nonisolated extension StudioAdvancedEngines {
                     args += ["-pix_fmt", pixFmt]
                 } else if wantsPreserveAlpha {
                     switch resolvedVC {
+                    case "gif":
+                        break
+                    case "apng":
+                        args += ["-pix_fmt", "rgba"]
                     case "prores_videotoolbox":
                         args += ["-pix_fmt", "yuva444p10le"]
                     case "hevc_videotoolbox":
@@ -13146,6 +13175,13 @@ nonisolated extension StudioAdvancedEngines {
 
             let subtitleCount = wantsSubtitleMux ? cappedFiles.dropFirst().filter { isSubtitleFile($0) }.count : 0
 
+            let primarySourceVideoCodec: String?
+            if let firstURL = materialized.first?.url {
+                primarySourceVideoCodec = await FileRowMetadataLoader.loadSourceMetadata(for: firstURL).videoCodec
+            } else {
+                primarySourceVideoCodec = nil
+            }
+
             let multiInputDuration: Double?
             if let dur = request.durationSeconds, dur > 0.1 {
                 multiInputDuration = dur
@@ -13174,6 +13210,7 @@ nonisolated extension StudioAdvancedEngines {
                     to: &args,
                     useFilterComplex: !trimmedFC.isEmpty,
                     sourceExt: primarySourceExt,
+                    sourceVideoCodec: primarySourceVideoCodec,
                     itemIsAnimatedWebP: isAnimatedWebPTarget,
                     itemIsStaticImage: isStaticImageTarget,
                     autoSubtitleMuxCount: subtitleCount,
@@ -13220,9 +13257,20 @@ nonisolated extension StudioAdvancedEngines {
             return [makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)")]
         }
 
-        // Native Apple ImageIO fast-path for HEIC / HEIF static image outputs
-        // (supports direct image conversion and optional FFmpeg -vf filter chaining)
-        if !useMultiInputMode && (targetExt == "heic" || targetExt == "heif") {
+        // Native Apple ImageIO fast-path for HEIC / HEIF / AVIF static image outputs
+        // (supports direct image conversion with EXIF orientation baking and optional FFmpeg -vf filter chaining)
+        let imageIODestinationType: CFString? = {
+            if targetExt == "heic" || targetExt == "heif" {
+                return UTType.heic.identifier as CFString
+            }
+            if targetExt == "avif",
+               let supported = CGImageDestinationCopyTypeIdentifiers() as? [String],
+               supported.contains("public.avif") {
+                return "public.avif" as CFString
+            }
+            return nil
+        }()
+        if !useMultiInputMode, let destTypeID = imageIODestinationType {
             let trimmedVF = request.videoFilter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let compressionQuality = CGFloat(max(0.1, min(1.0, Double(request.quality ?? 85) / 100.0)))
             var heicOutputs: [StudioOutputFile] = []
@@ -13246,7 +13294,7 @@ nonisolated extension StudioAdvancedEngines {
                 if StudioWorkspaceModel.isImageFile(file) && trimmedVF.isEmpty {
                     guard let imgSource = CGImageSourceCreateWithURL(src.url as CFURL, nil),
                           let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
-                        throw ConversionError.ffmpegFailed(-1, "Failed to decode image '\(file.filename)' for HEIC export.")
+                        throw ConversionError.ffmpegFailed(-1, "Failed to decode image '\(file.filename)' for \(targetExt.uppercased()) export.")
                     }
                     let rawProps = CGImageSourceCopyPropertiesAtIndex(imgSource, 0, nil) as? [CFString: Any]
                     if request.stripMetadata {
@@ -13266,7 +13314,7 @@ nonisolated extension StudioAdvancedEngines {
                     }
                 } else {
                     let tempPNG = outputDir.appending(
-                        path: "\(stem)_heic_stage_\(UUID().uuidString.prefix(6)).png",
+                        path: "\(stem)_imageio_stage_\(UUID().uuidString.prefix(6)).png",
                         directoryHint: .notDirectory
                     )
                     defer { try? OutputPathUtilities.removeFileIfExists(at: tempPNG) }
@@ -13287,13 +13335,13 @@ nonisolated extension StudioAdvancedEngines {
                         guard stageResult.terminationStatus == 0 else {
                             throw ConversionError.ffmpegFailed(
                                 stageResult.terminationStatus,
-                                "Failed to render frame for HEIC export."
+                                "Failed to render frame for \(targetExt.uppercased()) export."
                             )
                         }
                     }
                     guard let imgSource = CGImageSourceCreateWithURL(tempPNG as CFURL, nil),
                           let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
-                        throw ConversionError.ffmpegFailed(-1, "Failed to decode rendered frame for HEIC export.")
+                        throw ConversionError.ffmpegFailed(-1, "Failed to decode rendered frame for \(targetExt.uppercased()) export.")
                     }
                     cgImage = decoded
                     sourceProperties = nil
@@ -13301,11 +13349,11 @@ nonisolated extension StudioAdvancedEngines {
 
                 guard let destination = CGImageDestinationCreateWithURL(
                     destURL as CFURL,
-                    UTType.heic.identifier as CFString,
+                    destTypeID,
                     1,
                     nil
                 ) else {
-                    throw ConversionError.ffmpegFailed(-1, "ImageIO HEIC destination is unavailable on this device.")
+                    throw ConversionError.ffmpegFailed(-1, "ImageIO \(targetExt.uppercased()) destination is unavailable on this device.")
                 }
                 var destOptions: [CFString: Any] = [
                     kCGImageDestinationLossyCompressionQuality: compressionQuality
@@ -13318,7 +13366,7 @@ nonisolated extension StudioAdvancedEngines {
                 CGImageDestinationAddImage(destination, cgImage, destOptions as CFDictionary)
                 guard CGImageDestinationFinalize(destination) else {
                     try? OutputPathUtilities.removeFileIfExists(at: destURL)
-                    throw ConversionError.ffmpegFailed(-1, "ImageIO failed to finalize HEIC output.")
+                    throw ConversionError.ffmpegFailed(-1, "ImageIO failed to finalize \(targetExt.uppercased()) output.")
                 }
 
                 heicOutputs.append(makeOutputFile(url: destURL, filename: "\(stem)_studio.\(targetExt)"))
@@ -13358,9 +13406,14 @@ nonisolated extension StudioAdvancedEngines {
                 && !fileIsAnimatedWebP
                 && sanitizedMaps.isEmpty
 
+            let sourceMeta = await FileRowMetadataLoader.loadSourceMetadata(for: src.url)
             let expectedDur: Double?
             if let dur = request.durationSeconds, dur > 0.1 {
                 expectedDur = dur
+            } else if let rawDur = sourceMeta.durationSeconds, rawDur.isFinite, rawDur > 0.1 {
+                let startOffset = max(0, request.startSeconds ?? 0)
+                let rem = rawDur - startOffset
+                expectedDur = rem > 0.1 ? rem : rawDur
             } else if let rawDur = await probeMediaDurationSeconds(for: src.url) {
                 let startOffset = max(0, request.startSeconds ?? 0)
                 let rem = rawDur - startOffset
@@ -13392,6 +13445,7 @@ nonisolated extension StudioAdvancedEngines {
                     to: &args,
                     useFilterComplex: false,
                     sourceExt: fileExtLower,
+                    sourceVideoCodec: sourceMeta.videoCodec,
                     itemIsAnimatedWebP: fileIsAnimatedWebP,
                     itemIsStaticImage: fileIsStaticImage,
                     singleInputAudioOffsetApplied: applySingleInputAudioOffset,
@@ -13539,12 +13593,13 @@ nonisolated extension StudioAdvancedEngines {
 
                 // Pass 2: Apply detected crop expression with VideoToolbox encoding
                 let vc = outExt == "webm" ? "libvpx-vp9" : "h264_videotoolbox"
+                let ac = (outExt == fallbackExt || ["mp4", "mov", "m4v"].contains(fallbackExt)) ? "copy" : (outExt == "webm" ? "libopus" : "aac")
                 var encodeArgs = [
                     "-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1",
                     "-i", stagedInputURL.path(percentEncoded: false),
                     "-vf", bestCrop,
                     "-c:v", vc,
-                    "-c:a", "copy"
+                    "-c:a", ac
                 ]
                 if ["mp4", "mov"].contains(outExt) {
                     encodeArgs += ["-movflags", "+faststart"]
@@ -13728,16 +13783,70 @@ nonisolated extension StudioAdvancedEngines {
         return trimmed
     }
 
-    /// Detects a trailing named output pad (e.g. `[outv]`) in `-filter_complex` when no
-    /// explicit `-map` was provided, preventing FFmpeg "unconnected output" errors.
-    private static func inferTrailingFilterComplexOutputPad(_ graph: String) -> String? {
-        let trimmed = graph.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.hasSuffix("]"), let openIdx = trimmed.lastIndex(of: "[") else { return nil }
-        let pad = String(trimmed[openIdx...])
-        guard pad.count >= 3, pad.count <= 24 else { return nil }
-        let inner = pad.dropFirst().dropLast()
-        guard inner.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return nil }
-        return pad
+    /// Detects all unconsumed named output pads (e.g. `[outv]`, `[outa]`) in a `-filter_complex`
+    /// graph when no explicit `-map` was provided, preventing FFmpeg "unconnected output" errors
+    /// and avoiding duplicate audio mapping when the graph already produces an audio pad.
+    private static func inferUnconsumedFilterComplexOutputPads(_ graph: String) -> (pads: [String], graphOutputsAudio: Bool) {
+        let chains = graph
+            .split(separator: ";")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !chains.isEmpty else { return ([], false) }
+
+        func isValidNamedPad(_ pad: String) -> Bool {
+            guard pad.hasPrefix("["), pad.hasSuffix("]"), pad.count >= 3, pad.count <= 24 else { return false }
+            let inner = pad.dropFirst().dropLast()
+            guard !inner.contains(":") else { return false }
+            return inner.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
+        }
+
+        var consumedPads = Set<String>()
+        var trailingPads: [(pad: String, chainLower: String)] = []
+
+        for chain in chains {
+            // Collect leading input pads `[foo][bar]...`
+            var cursor = chain.startIndex
+            while cursor < chain.endIndex && chain[cursor] == "[" {
+                guard let closeIdx = chain[cursor...].firstIndex(of: "]") else { break }
+                let pad = String(chain[cursor...closeIdx])
+                if isValidNamedPad(pad) {
+                    consumedPads.insert(pad)
+                }
+                cursor = chain.index(after: closeIdx)
+            }
+            // Collect trailing output pads `...[outv][outa]`
+            var endCursor = chain.endIndex
+            var chainTrailing: [String] = []
+            while endCursor > chain.startIndex {
+                let prev = chain.index(before: endCursor)
+                guard chain[prev] == "]" else { break }
+                guard let openIdx = chain[..<endCursor].lastIndex(of: "[") else { break }
+                let pad = String(chain[openIdx..<endCursor])
+                guard isValidNamedPad(pad) else { break }
+                chainTrailing.insert(pad, at: 0)
+                endCursor = openIdx
+            }
+            let lowerChain = chain.lowercased()
+            for pad in chainTrailing {
+                trailingPads.append((pad, lowerChain))
+            }
+        }
+
+        var unconsumed: [String] = []
+        var seen = Set<String>()
+        var outputsAudio = false
+        let audioChainMarkers = ["amix", "acrossfade", "afade", "atrim", "loudnorm", "aformat", "apad", "volume=", "a=1", ":a]"]
+
+        for entry in trailingPads {
+            guard !consumedPads.contains(entry.pad), seen.insert(entry.pad).inserted else { continue }
+            unconsumed.append(entry.pad)
+            let padLower = entry.pad.lowercased()
+            if padLower.contains("aud") || padLower.hasSuffix("a]") || padLower.hasPrefix("[a")
+                || audioChainMarkers.contains(where: { entry.chainLower.contains($0) }) {
+                outputsAudio = true
+            }
+        }
+        return (unconsumed, outputsAudio)
     }
 
     private static func parseMetadataTags(_ raw: String?) -> [(String, String)] {
@@ -13895,7 +14004,7 @@ nonisolated extension StudioAdvancedEngines {
         let mapped: String
         switch token {
         case "copy", "aac", "aac_at", "libmp3lame", "mp3", "flac", "libopus", "opus",
-             "libvorbis", "alac", "ac3", "eac3", "pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_f32le":
+             "libvorbis", "alac", "alac_at", "ac3", "eac3", "pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_f32le":
             if token == "mp3" { mapped = "libmp3lame" }
             else if token == "opus" { mapped = "libopus" }
             else { mapped = token }
@@ -13911,7 +14020,7 @@ nonisolated extension StudioAdvancedEngines {
         case "aiff":
             return ["pcm_s16be", "pcm_s16le", "pcm_s24le", "copy"].contains(mapped) ? mapped : "pcm_s16be"
         case "caf":
-            return ["alac", "aac", "pcm_s16le", "pcm_s24le", "copy"].contains(mapped) ? mapped : "alac"
+            return ["alac", "alac_at", "aac", "aac_at", "pcm_s16le", "pcm_s24le", "copy"].contains(mapped) ? mapped : "alac"
         case "ac3":
             return ["ac3", "eac3", "copy"].contains(mapped) ? mapped : "ac3"
         case "flac":
@@ -13923,7 +14032,7 @@ nonisolated extension StudioAdvancedEngines {
         case "ogg":
             return ["libvorbis", "libopus", "copy"].contains(mapped) ? mapped : "libvorbis"
         case "m4a", "m4r":
-            return ["aac", "aac_at", "alac", "copy"].contains(mapped) ? mapped : "aac"
+            return ["aac", "aac_at", "alac", "alac_at", "copy"].contains(mapped) ? mapped : "aac"
         default:
             return mapped
         }

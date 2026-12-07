@@ -193,8 +193,8 @@ enum StudioCapabilityRegistry {
             domain: nil,
             supportedKinds: [.video, .audio, .image, .text],
             minFileCount: 1,
-            agentCatalogSummary: "Unified FFmpeg, VideoToolbox & ImageIO converter: any video/audio/image container (MP4, MOV, MKV, WebM, AVI, FLV, WMV, MXF, 3GP, TS, high-quality palette GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, AC3, PNG, JPG, WebP, HEIC, HEIF, AVIF), hardware codecs/profiles (H.264/HEVC VideoToolbox, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1, stream copy), targetSizeMB auto-bitrate (video & audio), quality/bitrate/FPS/sample-rate/channels/trim, -vf/-af/-filter_complex, -map tracks, subtitle extract/soft-mux, sync delay (-itsoffset), HDR-to-SDR tone-mapping, metadata tags/strip, and cover art.",
-            suggestionCapabilityLine: "Format & FFmpeg/VideoToolbox/ImageIO: convert or remux any video/audio/image container (MP4, MOV, MKV, WebM, AVI, TS, high-quality GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, PNG, JPEG, WebP, HEIC, AVIF), select codecs/profiles (H.264, HEVC, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1), compress video or audio under target MB, adjust quality/bitrate/FPS/sample-rate/channels, HDR-to-SDR tone-mapping, extract or soft-mux subtitles (.srt/.vtt/.ass), adjust sync delay, edit/strip metadata, and embed cover art."
+            agentCatalogSummary: "Unified FFmpeg, VideoToolbox, AudioToolbox & ImageIO converter: any video/audio/image container (MP4, MOV, MKV, WebM, AVI, FLV, WMV, MXF, 3GP, TS, high-quality/transparent palette GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, AC3, PNG, JPG, WebP, HEIC, HEIF, AVIF), hardware codecs/profiles (H.264/HEVC VideoToolbox, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9/GIF/APNG, VP9, AV1, AudioToolbox AAC/ALAC, stream copy), targetSizeMB auto-bitrate (video & audio), quality/bitrate/FPS/sample-rate/channels/trim, -vf/-af/-filter_complex, -map tracks, subtitle extract/soft-mux, sync delay (-itsoffset), HDR-to-SDR tone-mapping, metadata tags/strip, and cover art.",
+            suggestionCapabilityLine: "Format & FFmpeg/VideoToolbox/ImageIO: convert or remux any video/audio/image container (MP4, MOV, MKV, WebM, AVI, TS, high-quality/transparent GIF, animated WebP, APNG, MP3, M4A, M4R, WAV, FLAC, Opus, OGG, AIFF, CAF, PNG, JPEG, WebP, HEIC, AVIF), select codecs/profiles (H.264, HEVC, 10-bit HDR preserve, alpha-channel ProRes 4444/HEVC/VP9, VP9, AV1), compress video or audio under target MB, adjust quality/bitrate/FPS/sample-rate/channels, HDR-to-SDR tone-mapping, extract or soft-mux subtitles (.srt/.vtt/.ass), adjust sync delay, edit/strip metadata, and embed cover art."
         ),
         StudioToolDescriptor(
             id: "core-inspect",
@@ -451,6 +451,19 @@ actor StudioAgentContext {
 
     func readFullExtractedText() -> String {
         fullExtractedText
+    }
+
+    func currentWorkspaceState() -> (kinds: Set<StudioMediaKind>, fileCount: Int) {
+        var kinds = Set<StudioMediaKind>()
+        for file in currentFiles {
+            if StudioWorkspaceModel.isVideoFile(file) { kinds.insert(.video) }
+            if StudioWorkspaceModel.isImageFile(file) { kinds.insert(.image) }
+            if StudioWorkspaceModel.isAudioFile(file) { kinds.insert(.audio) }
+            if StudioWorkspaceModel.isPDFFile(file) { kinds.insert(.pdf) }
+            if StudioWorkspaceModel.isZIPFile(file) { kinds.insert(.zip) }
+            if StudioWorkspaceModel.isTextDocumentFile(file) { kinds.insert(.text) }
+        }
+        return (kinds, currentFiles.count)
     }
 
     func reportProgress(_ message: String) {
@@ -1049,7 +1062,6 @@ enum StudioAgentRunner {
         )
         onPhaseChanged(.executing)
 
-        let localModel = StudioOnDeviceModelProvider.primaryModel
         let contextWindowTokens = StudioOnDeviceModelProvider.contextSizeTokens
         let todayFormatter = DateFormatter()
         todayFormatter.locale = Locale(identifier: "en_US_POSIX")
@@ -1307,12 +1319,11 @@ enum StudioAgentRunner {
                 attachedKinds: attachedKinds,
                 fileCount: workingFiles.count
             )
-            let compactDomainList = (relevantRecoveryDomains.isEmpty ? StudioMediaDomain.allCases : relevantRecoveryDomains)
+            let resolvedRecoveryDomains = relevantRecoveryDomains.isEmpty ? StudioMediaDomain.allCases : relevantRecoveryDomains
+            let compactDomainList = resolvedRecoveryDomains
                 .map(\.rawValue)
                 .joined(separator: ", ")
-            let recoveryAllowedDomains = workingFiles.isEmpty
-                ? StudioCapabilityRegistry.relevantDomains(attachedKinds: [], fileCount: 0).map(\.rawValue)
-                : StudioMediaDomain.allCases.map(\.rawValue)
+            let recoveryAllowedDomains = resolvedRecoveryDomains.map(\.rawValue)
             var recoveryCoreTools: [any Tool] = []
             if !workingFiles.isEmpty && (attachedKinds.isEmpty
                 || attachedKinds.contains(.video)
@@ -1396,9 +1407,12 @@ enum StudioAgentRunner {
         attachedKinds: Set<StudioMediaKind>,
         hasPreviousOutputs: Bool
     ) -> [any Tool] {
-        let allowedDomainNames = fileCount == 0
-            ? StudioCapabilityRegistry.relevantDomains(attachedKinds: [], fileCount: 0).map(\.rawValue)
-            : StudioMediaDomain.allCases.map(\.rawValue)
+        let relevantDomains = StudioCapabilityRegistry.relevantDomains(
+            attachedKinds: attachedKinds,
+            fileCount: fileCount
+        )
+        let allowedDomainNames = (relevantDomains.isEmpty ? StudioMediaDomain.allCases : relevantDomains)
+            .map(\.rawValue)
 
         if fileCount == 0 {
             return [
@@ -1662,6 +1676,15 @@ private extension SessionPropertyValues {
 
     @SessionPropertyEntry
     nonisolated var studioClarificationAsked: Bool = false
+
+    /// Live media kinds & file count of `context.currentFiles`, refreshed after each tool step
+    /// so `DynamicProfile` and `activateMediaToolkit`'s dynamic schema adapt automatically
+    /// during multi-stage pipelines (e.g. PDF → images → imageEdit, video → audio → proAudioDSP).
+    @SessionPropertyEntry
+    nonisolated var studioLiveMediaKinds: Set<StudioMediaKind>? = nil
+
+    @SessionPropertyEntry
+    nonisolated var studioLiveFileCount: Int? = nil
 }
 
 /// Declarative macOS 27 `LanguageModelSession.DynamicProfile` orchestrating 3 distinct
@@ -1703,14 +1726,55 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     private let toolkitSwapCount = SessionProperty(\.studioToolkitSwapCount)
     private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
     private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
+    private let liveMediaKinds = SessionProperty(\.studioLiveMediaKinds)
+    private let liveFileCount = SessionProperty(\.studioLiveFileCount)
     private let maxToolkitSwaps = 6
 
+    private var effectiveKinds: Set<StudioMediaKind> {
+        liveMediaKinds.wrappedValue ?? attachedKinds
+    }
+
+    private var effectiveFileCount: Int {
+        liveFileCount.wrappedValue ?? fileCount
+    }
+
+    private var liveRelevantDomains: [StudioMediaDomain] {
+        let relevant = StudioCapabilityRegistry.relevantDomains(
+            attachedKinds: effectiveKinds,
+            fileCount: effectiveFileCount
+        )
+        return relevant.isEmpty ? StudioMediaDomain.allCases : relevant
+    }
+
+    private func makeLiveActivateToolkitTool() -> StudioActivateToolkitTool {
+        StudioActivateToolkitTool(
+            context: context,
+            allowedDomainNames: liveRelevantDomains.map(\.rawValue)
+        )
+    }
+
+    private var tier1ToolsLive: [any Tool] {
+        let liveActivate = makeLiveActivateToolkitTool()
+        return coreTools.map { tool in
+            tool.name == "activateMediaToolkit" ? liveActivate : tool
+        }
+    }
+
     private var tier1InstructionsText: String {
-        """
+        let dynamicMenu: String
+        if liveMediaKinds.wrappedValue != nil || liveFileCount.wrappedValue != nil {
+            dynamicMenu = StudioCapabilityRegistry.domainCatalogForAgent(
+                attachedKinds: effectiveKinds,
+                fileCount: effectiveFileCount
+            )
+        } else {
+            dynamicMenu = tier1DomainMenu
+        }
+        return """
         \(coreSystemPrompt)
 
         On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount any specialized workflow on the next step (set `replaceExisting: true` when switching stages):
-        \(tier1DomainMenu)
+        \(dynamicMenu)
         """
     }
 
@@ -1722,8 +1786,8 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     }
 
     /// Mounts newly activated native domain tools first (most recently activated prioritized),
-    /// then guarantees `activateMediaToolkit` and `transcodeMedia` stay available for multi-stage
-    /// chaining within the device's dynamic Tier-2 tool ceiling.
+    /// guarantees `activateMediaToolkit` stays available for stage switching, and strictly
+    /// enforces `maxTier2Tools` so on-device 4K/8K context budgets are never exceeded.
     private func buildExpandedTools(for orderedDomains: [StudioMediaDomain]) -> [any Tool] {
         var combined: [any Tool] = []
         var seen = Set<String>()
@@ -1732,18 +1796,33 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 combined.append(tool)
             }
         }
-        // 1. Newly mounted domain tools take top priority (most recent first)
-        for domain in orderedDomains.reversed() {
-            for tool in StudioAgentRunner.buildDomainTools(for: domain, context: context) {
+        // 1. Most recently activated domain's tools always take top priority
+        if let latestDomain = orderedDomains.last {
+            for tool in StudioAgentRunner.buildDomainTools(for: latestDomain, context: context) {
                 add(tool)
             }
         }
-        // 2. Always preserve activateMediaToolkit + transcodeMedia (when present), then fill remaining core slots up to maxTier2Tools
-        for essentialName in ["activateMediaToolkit", "transcodeMedia"] {
-            if let coreTool = coreTools.first(where: { $0.name == essentialName }) {
-                add(coreTool)
+        // 2. Always preserve live activateMediaToolkit so multi-stage pipelines can swap domains
+        add(makeLiveActivateToolkitTool())
+
+        // 3. Preserve transcodeMedia when files are attached and budget allows
+        if effectiveFileCount > 0,
+           combined.count < maxTier2Tools,
+           let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" }) {
+            add(transcodeTool)
+        }
+
+        // 4. Mount older domain's tools (if 2 domains are active) while within maxTier2Tools
+        if orderedDomains.count > 1 {
+            for olderDomain in orderedDomains.dropLast().reversed() {
+                for tool in StudioAgentRunner.buildDomainTools(for: olderDomain, context: context) {
+                    guard combined.count < maxTier2Tools else { break }
+                    add(tool)
+                }
             }
         }
+
+        // 5. Fill remaining slots up to maxTier2Tools with secondary core tools
         let secondaryCoreOrder = ["manageWorkspaceFiles", "inspectOrCompareMedia", "askUserClarification"]
         for preferredName in secondaryCoreOrder {
             guard combined.count < maxTier2Tools else { break }
@@ -1759,12 +1838,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     private func buildExpandedInstructions(for orderedDomains: [StudioMediaDomain]) -> String {
         let activeSet = Set(orderedDomains)
         let activeNames = orderedDomains.map(\.rawValue).joined(separator: ", ")
-        let relevantPool = StudioCapabilityRegistry.relevantDomains(
-            attachedKinds: attachedKinds,
-            fileCount: fileCount
-        )
-        let swappablePool = relevantPool.isEmpty ? StudioMediaDomain.allCases : relevantPool
-        let swappable = swappablePool
+        let swappable = liveRelevantDomains
             .filter { !activeSet.contains($0) }
             .map(\.rawValue)
             .joined(separator: ", ")
@@ -1802,7 +1876,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode(.allowed)
+            .toolCallingMode(toolCallCount.wrappedValue == 0 && requireInitialToolCall ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
@@ -1822,12 +1896,15 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                     toolkitSwapCount.wrappedValue += 1
                 } else {
                     toolCallCount.wrappedValue += 1
+                    let state = await context.currentWorkspaceState()
+                    liveMediaKinds.wrappedValue = state.kinds
+                    liveFileCount.wrappedValue = state.fileCount
                 }
             }
         } else {
             Profile {
                 Instructions(tier1InstructionsText)
-                coreTools
+                tier1ToolsLive
             }
             .model(model)
             .samplingMode(.greedy)
@@ -1855,6 +1932,9 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                     toolkitSwapCount.wrappedValue += 1
                 } else {
                     toolCallCount.wrappedValue += 1
+                    let state = await context.currentWorkspaceState()
+                    liveMediaKinds.wrappedValue = state.kinds
+                    liveFileCount.wrappedValue = state.fileCount
                 }
             }
         }
@@ -1937,7 +2017,17 @@ private nonisolated struct StudioActivateToolkitTool: Tool {
             return "No valid domain specified. Choose from: \(validList)."
         }
         let capped = Array(parsed.prefix(2))
-        var nextQueue = (arguments.replaceExisting ?? false) ? [] : activeDomainQueue.wrappedValue
+        let mountedNames = capped.flatMap { domain in
+            StudioAgentRunner.buildDomainTools(for: domain, context: context).map(\.name)
+        }
+        let currentQueue = activeDomainQueue.wrappedValue
+        if !(arguments.replaceExisting ?? false),
+           let lastRequested = capped.last,
+           currentQueue.last == lastRequested,
+           capped.allSatisfy({ currentQueue.contains($0) }) {
+            return "Toolkit domain(s) \(capped.map(\.rawValue).joined(separator: ", ")) are already mounted. Call \(mountedNames.joined(separator: ", ")) directly now."
+        }
+        var nextQueue = (arguments.replaceExisting ?? false) ? [] : currentQueue
         for domain in capped {
             nextQueue.removeAll { $0 == domain }
             nextQueue.append(domain)
@@ -1946,9 +2036,6 @@ private nonisolated struct StudioActivateToolkitTool: Tool {
             nextQueue = Array(nextQueue.suffix(2))
         }
         activeDomainQueue.wrappedValue = nextQueue
-        let mountedNames = capped.flatMap { domain in
-            StudioAgentRunner.buildDomainTools(for: domain, context: context).map(\.name)
-        }
         return "Activated toolkit domain(s): \(capped.map(\.rawValue).joined(separator: ", ")). Newly mounted tool(s) available now: \(mountedNames.joined(separator: ", ")). Active domain slots (\(nextQueue.count)/2): \(nextQueue.map(\.rawValue).joined(separator: ", ")). Call the mounted tool(s) next."
     }
 }
@@ -1972,7 +2059,7 @@ private nonisolated struct StudioTranscodeMediaTool: Tool {
         @Guide(description: "Optional video profile: ProRes (proxy, lt, 422, hq, 4444) or H.264/HEVC (baseline, main, high, main10).")
         var videoProfile: String?
 
-        @Guide(description: "Optional audio codec (aac, libmp3lame, flac, libopus, alac, ac3, pcm_s16le, copy).")
+        @Guide(description: "Optional audio codec (aac, aac_at, libmp3lame, flac, libopus, alac, alac_at, ac3, pcm_s16le, copy).")
         var audioCodec: String?
 
         @Guide(description: "Optional quality 1-100 (higher = better).")
