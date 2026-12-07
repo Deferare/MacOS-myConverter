@@ -289,8 +289,8 @@ enum StudioCapabilityRegistry {
             domain: .pdfTools,
             supportedKinds: [.pdf, .image],
             minFileCount: 1,
-            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), extract/split page ranges, reverse or remove pages, rotate pages, add text watermark, and password-encrypt or decrypt PDF.",
-            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, split/extract/rotate/remove pages, add watermark, or encrypt/decrypt with password."
+            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, and password-encrypt or decrypt PDF.",
+            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, split/extract/rotate/remove pages, add page numbers, add watermark, or encrypt/decrypt with password."
         ),
         StudioToolDescriptor(
             id: "domain-document-text",
@@ -576,8 +576,10 @@ actor StudioAgentContext {
 
     private func totalBytes(of files: [IntentFile]) -> Int64 {
         files.reduce(0) { sum, file in
-            guard let url = file.fileURL,
-                  let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) else {
+            guard let url = file.fileURL else { return sum }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) else {
                 return sum
             }
             return sum + Int64(bytes)
@@ -1683,6 +1685,12 @@ private extension SessionPropertyValues {
     @SessionPropertyEntry
     nonisolated var studioClarificationAsked: Bool = false
 
+    /// Set true immediately after `activateMediaToolkit` mounts or swaps a toolkit and cleared
+    /// once a mounted execution tool runs, so multi-stage pipelines enforce `.required` on the
+    /// next turn instead of letting the on-device model exit prematurely.
+    @SessionPropertyEntry
+    nonisolated var studioAwaitingMountedToolExecution: Bool = false
+
     /// Live media kinds & file count of `context.currentFiles`, refreshed after each tool step
     /// so `DynamicProfile` and `activateMediaToolkit`'s dynamic schema adapt automatically
     /// during multi-stage pipelines (e.g. PDF → images → imageEdit, video → audio → proAudioDSP).
@@ -1732,9 +1740,20 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     private let toolkitSwapCount = SessionProperty(\.studioToolkitSwapCount)
     private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
     private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
+    private let awaitingMountedToolExecution = SessionProperty(\.studioAwaitingMountedToolExecution)
     private let liveMediaKinds = SessionProperty(\.studioLiveMediaKinds)
     private let liveFileCount = SessionProperty(\.studioLiveFileCount)
     private let maxToolkitSwaps = 6
+
+    private var liveSupportsTranscode: Bool {
+        effectiveFileCount > 0 && (
+            effectiveKinds.isEmpty
+                || effectiveKinds.contains(.video)
+                || effectiveKinds.contains(.audio)
+                || effectiveKinds.contains(.image)
+                || effectiveKinds.contains(.text)
+        )
+    }
 
     private var effectiveKinds: Set<StudioMediaKind> {
         liveMediaKinds.wrappedValue ?? attachedKinds
@@ -1813,13 +1832,6 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
 
         // 3. Dynamically mount transcodeMedia whenever the live workspace contains transcodable media
         // (supports multi-stage pipelines starting from 0 files, PDFs, or ZIPs that later produce images/video/audio).
-        let liveSupportsTranscode = effectiveFileCount > 0 && (
-            effectiveKinds.isEmpty
-                || effectiveKinds.contains(.video)
-                || effectiveKinds.contains(.audio)
-                || effectiveKinds.contains(.image)
-                || effectiveKinds.contains(.text)
-        )
         if liveSupportsTranscode, combined.count < maxTier2Tools {
             let transcodeTool = coreTools.first(where: { $0.name == "transcodeMedia" })
                 ?? StudioTranscodeMediaTool(context: context)
@@ -1863,11 +1875,14 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         let swapHint = swappable.isEmpty
             ? ""
             : " (other domains: \(swappable))"
+        let transcodeHint = liveSupportsTranscode
+            ? "Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
+            : "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` if you need to switch stages\(swapHint)."
         return """
         \(coreSystemPrompt)
 
         Active toolkits: \(activeNames).
-        Call the mounted tool(s) now. Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint). Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
+        Call the mounted tool(s) now. \(transcodeHint) Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
         """
     }
 
@@ -1894,7 +1909,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode(toolCallCount.wrappedValue == 0 ? .required : .allowed)
+            .toolCallingMode((toolCallCount.wrappedValue == 0 || awaitingMountedToolExecution.wrappedValue) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
@@ -1912,8 +1927,10 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .onToolOutput { toolCall, _ in
                 if toolCall.toolName == "activateMediaToolkit" {
                     toolkitSwapCount.wrappedValue += 1
+                    awaitingMountedToolExecution.wrappedValue = true
                 } else {
                     toolCallCount.wrappedValue += 1
+                    awaitingMountedToolExecution.wrappedValue = false
                     let state = await context.currentWorkspaceState()
                     liveMediaKinds.wrappedValue = state.kinds
                     liveFileCount.wrappedValue = state.fileCount
@@ -1948,8 +1965,10 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .onToolOutput { toolCall, _ in
                 if toolCall.toolName == "activateMediaToolkit" {
                     toolkitSwapCount.wrappedValue += 1
+                    awaitingMountedToolExecution.wrappedValue = true
                 } else {
                     toolCallCount.wrappedValue += 1
+                    awaitingMountedToolExecution.wrappedValue = false
                     let state = await context.currentWorkspaceState()
                     liveMediaKinds.wrappedValue = state.kinds
                     liveFileCount.wrappedValue = state.fileCount
@@ -3221,14 +3240,14 @@ private nonisolated struct StudioMediaConvertTool: Tool {
 /// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
 private nonisolated struct StudioPDFToolsTool: Tool {
     let name = "editPDF"
-    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), add text watermark (watermark), or password-encrypt/decrypt PDF (encrypt/decrypt)."
+    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), or password-encrypt/decrypt PDF (encrypt/decrypt)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
             "mergePDFs", "compressPDF", "renderToImages", "extractText", "ocrText", "makeSearchablePDF",
-            "extractPages", "modifyPages", "rotatePages", "watermark", "encrypt", "decrypt"
+            "extractPages", "modifyPages", "rotatePages", "addPageNumbers", "watermark", "encrypt", "decrypt"
         ]))
         var operation: String
 
@@ -3277,6 +3296,8 @@ private nonisolated struct StudioPDFToolsTool: Tool {
             action = .modifyPDFPages(reverseOrder: arguments.splitOrReverse ?? false, removePageNumber: arguments.startPage)
         case "rotatePages":
             action = .rotatePDFPages(degrees: arguments.degrees ?? 90)
+        case "addPageNumbers":
+            action = .addPDFPageNumbers
         case "watermark":
             action = .watermarkPDF(text: arguments.textOrPassword ?? "CONFIDENTIAL")
         case "encrypt":
@@ -3915,7 +3936,7 @@ extension StudioAgentRunner {
         onPartial: (@Sendable ([String]) -> Void)? = nil
     ) async -> [String] {
         let model = StudioOnDeviceModelProvider.primaryModel
-        guard !filenames.isEmpty, case .available = model.availability else { return [] }
+        guard case .available = model.availability else { return [] }
         let appLanguage = activeAppLanguageDescriptor()
         let nativeDirective = nativeOutputLanguageDirective()
         let effectiveHasZIPs = hasZIPs || filenames.contains { $0.lowercased().hasSuffix(".zip") }
@@ -3931,8 +3952,11 @@ extension StudioAgentRunner {
             hasTextDocuments: hasTextDocuments,
             fileCount: filenames.count
         )
+        let scopeNote = filenames.isEmpty
+            ? "tailored for file-free creation (QR code, voice TTS, gradient poster, Markdown/PDF/Office docs) and media format/codec questions"
+            : "tailored to the attached file metadata"
         let instructions = """
-        You suggest 4 diverse, immediately executable natural-language commands for MyConverter Studio (an all-purpose FFmpeg & Apple native file studio) tailored to the attached file metadata.
+        You suggest 4 diverse, immediately executable natural-language commands for MyConverter Studio (an all-purpose FFmpeg & Apple native file studio) \(scopeNote).
         Rules:
         - ALWAYS write every suggestion strictly in \(appLanguage). Never copy English phrases from these instructions.
         - Keep each suggestion to one crisp, single-line natural sentence (under 46 characters for CJK/Korean, under 10 words for European languages), with NO icons, bullets, or numbering.

@@ -12906,8 +12906,17 @@ nonisolated extension StudioAdvancedEngines {
                 var gifFilterHandledFPS = false
                 if !useFilterComplex && targetExt == "gif" && !combinedVF.contains("palettegen") {
                     let gifFPS = request.frameRate.map { String(format: "%.3g", min(max($0, 1), 60)) } ?? "15"
-                    let baseGifVF = combinedVF.isEmpty ? "fps=\(gifFPS),scale=720:-2:flags=lanczos" : combinedVF
-                    gifFilterHandledFPS = combinedVF.isEmpty
+                    let baseGifVF: String
+                    if combinedVF.isEmpty {
+                        baseGifVF = "fps=\(gifFPS),scale=720:-2:flags=lanczos"
+                        gifFilterHandledFPS = true
+                    } else if request.frameRate != nil && !combinedVF.contains("fps=") {
+                        baseGifVF = "fps=\(gifFPS),\(combinedVF)"
+                        gifFilterHandledFPS = true
+                    } else {
+                        baseGifVF = combinedVF
+                        gifFilterHandledFPS = combinedVF.contains("fps=")
+                    }
                     let paletteOpts = wantsPreserveAlpha
                         ? "palettegen=stats_mode=diff:reserve_transparent=on"
                         : "palettegen=stats_mode=diff"
@@ -13029,7 +13038,7 @@ nonisolated extension StudioAdvancedEngines {
                     switch resolvedVC {
                     case "gif":
                         break
-                    case "apng":
+                    case "apng", "png":
                         args += ["-pix_fmt", "rgba"]
                     case "prores_videotoolbox":
                         args += ["-pix_fmt", "yuva444p10le"]
@@ -13113,12 +13122,19 @@ nonisolated extension StudioAdvancedEngines {
                         return nil
                     }
                 }()
-                if let resolvedAC = sanitizedAC ?? defaultAC {
+                let finalAudioCodec = sanitizedAC ?? defaultAC
+                if let resolvedAC = finalAudioCodec {
                     if !(resolvedAC == "copy" && effectiveNeedsAudioReencode) {
                         args += ["-c:a", resolvedAC]
                     }
                 }
-                if let aBitrate = effectiveAudioBitrateKbps, aBitrate >= 32, aBitrate <= 1024 {
+                let isLosslessAudioCodec: Bool = {
+                    guard let ac = finalAudioCodec else {
+                        return ["wav", "flac", "aiff"].contains(targetExt)
+                    }
+                    return ac == "copy" || ac == "flac" || ac == "alac" || ac == "alac_at" || ac.hasPrefix("pcm_")
+                }()
+                if !isLosslessAudioCodec, let aBitrate = effectiveAudioBitrateKbps, aBitrate >= 32, aBitrate <= 1024 {
                     args += ["-b:a", "\(aBitrate)k"]
                 }
                 if let sr = request.sampleRateHz, [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 96000].contains(sr) {
@@ -13231,9 +13247,14 @@ nonisolated extension StudioAdvancedEngines {
                 }
                 for (index, stagedURL) in stagedURLs.enumerated() {
                     if index >= 1 {
-                        if wantsSubtitleMux, let subDelay = request.subtitleDelaySeconds, abs(subDelay) >= 0.01 {
-                            args += ["-itsoffset", String(format: "%.3f", subDelay)]
-                        } else if !wantsSubtitleMux, index == 1, let audDelay = request.audioDelaySeconds, abs(audDelay) >= 0.01 {
+                        if wantsSubtitleMux {
+                            if let start = request.startSeconds, start > 0 {
+                                args += ["-ss", String(format: "%.3f", start)]
+                            }
+                            if let subDelay = request.subtitleDelaySeconds, abs(subDelay) >= 0.01 {
+                                args += ["-itsoffset", String(format: "%.3f", subDelay)]
+                            }
+                        } else if index == 1, let audDelay = request.audioDelaySeconds, abs(audDelay) >= 0.01 {
                             args += ["-itsoffset", String(format: "%.3f", audDelay)]
                         }
                     }
@@ -13358,8 +13379,15 @@ nonisolated extension StudioAdvancedEngines {
                             stageArgs += ["-ss", String(format: "%.3f", start)]
                         }
                         stageArgs += ["-i", stagedInputURL.path(percentEncoded: false)]
-                        if !trimmedVF.isEmpty {
-                            stageArgs += ["-vf", trimmedVF]
+                        let stageHDRChain = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+                        let stageVF: String = {
+                            if request.toneMapHDRToSDR && !trimmedVF.isEmpty {
+                                return "\(stageHDRChain),\(trimmedVF)"
+                            }
+                            return request.toneMapHDRToSDR ? stageHDRChain : trimmedVF
+                        }()
+                        if !stageVF.isEmpty {
+                            stageArgs += ["-vf", stageVF]
                         }
                         stageArgs += ["-frames:v", "1", tempPNG.path(percentEncoded: false)]
                         let stageResult = try await ffmpegContext.runtime.runCommand(
@@ -13398,6 +13426,7 @@ nonisolated extension StudioAdvancedEngines {
                         kCGImagePropertyGIFDictionary,
                         kCGImagePropertyPNGDictionary,
                         kCGImagePropertyWebPDictionary,
+                        kCGImagePropertyJFIFDictionary,
                         kCGImagePropertyPixelWidth,
                         kCGImagePropertyPixelHeight
                     ]

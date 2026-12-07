@@ -643,6 +643,44 @@ final class StudioWorkspaceModel {
         liveTypingQueryKey = ""
         guard !attachedURLs.isEmpty else {
             attachedFileSignals = StudioAttachmentSignals()
+            guard SmartPresetAssistant.availability == .available else { return }
+            let recentSnapshot = recentExecutedPrompts
+            initialSuggestionTask = Task { [weak self] in
+                let generated = await StudioAgentRunner.suggestInitialPrompts(
+                    filenames: [],
+                    hasVideos: false,
+                    hasImages: false,
+                    hasAudio: false,
+                    hasPDFs: false,
+                    hasZIPs: false,
+                    hasTextDocuments: false,
+                    richFileContext: nil,
+                    recentPrompts: recentSnapshot,
+                    onPartial: { [weak self] partialRaw in
+                        Task { @MainActor [weak self] in
+                            guard let self, self.attachedURLs.isEmpty else { return }
+                            let filteredPartial = self.sanitizeAISuggestions(partialRaw)
+                            guard !filteredPartial.isEmpty else { return }
+                            self.aiInitialSuggestions = filteredPartial.enumerated().map { idx, text in
+                                StudioSuggestionItem(
+                                    id: "ai-init-empty-\(idx)-\(text.hashValue)",
+                                    prompt: text,
+                                    siriHint: text
+                                )
+                            }
+                        }
+                    }
+                )
+                let filtered = self?.sanitizeAISuggestions(generated) ?? []
+                guard !Task.isCancelled, let self, self.attachedURLs.isEmpty, !filtered.isEmpty else { return }
+                self.aiInitialSuggestions = filtered.enumerated().map { idx, text in
+                    StudioSuggestionItem(
+                        id: "ai-init-empty-\(idx)-\(text.hashValue)",
+                        prompt: text,
+                        siriHint: text
+                    )
+                }
+            }
             return
         }
 
