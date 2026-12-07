@@ -305,14 +305,20 @@ final class StudioWorkspaceModel {
         if normalizedKey == liveTypingQueryKey && !aiLiveTypingSuggestions.isEmpty {
             return
         }
-        let count = attachedURLs.count
-        let hasVid = hasVideos
-        let hasImg = hasImages
-        let hasAud = hasAudio
-        let hasPDF = hasPDFs
-        let hasZIP = hasZIPs
-        let hasTxt = hasTextDocuments
-        let attachedExts = Array(Set(attachedURLs.map { $0.pathExtension.uppercased() }.filter { !$0.isEmpty })).sorted()
+        let outputExtsRaw = latestResult?.outputFiles.map(\.fileExtension) ?? []
+        let outputClassified = StudioCapabilityRegistry.classifyExtensions(outputExtsRaw)
+        let count = max(attachedURLs.count, outputExtsRaw.count)
+        let hasVid = hasVideos || outputClassified.hasVideos
+        let hasImg = hasImages || outputClassified.hasImages
+        let hasAud = hasAudio || outputClassified.hasAudio
+        let hasPDF = hasPDFs || outputClassified.hasPDFs
+        let hasZIP = hasZIPs || outputClassified.hasZIPs
+        let hasTxt = hasTextDocuments || outputClassified.hasTextDocuments
+        let attachedExts = Array(Set(
+            (attachedURLs.map(\.pathExtension) + outputExtsRaw)
+                .map { $0.uppercased() }
+                .filter { !$0.isEmpty }
+        )).sorted()
         let richMeta = attachedFileSignals.richContextSummary
         let recentSnapshot = recentExecutedPrompts
         let latestContext: String? = latestResult.map { res in
@@ -1000,10 +1006,12 @@ final class StudioWorkspaceModel {
         let completedResult = enriched
         if enriched.clarification == nil, SmartPresetAssistant.availability == .available {
             let expectedFollowUpLang = Self.resolvedTypingNLLanguage(for: prompt)
+            let attachedExtsSnapshot = attachedURLs.map(\.pathExtension).filter { !$0.isEmpty }
             followUpTask = Task { [weak self] in
                 let suggested = await StudioAgentRunner.suggestFollowUpPrompts(
                     originalPrompt: prompt,
-                    result: completedResult
+                    result: completedResult,
+                    attachedExtensions: attachedExtsSnapshot
                 )
                 let filtered = self?.sanitizeAISuggestions(suggested, expectedLanguage: expectedFollowUpLang) ?? []
                 guard !Task.isCancelled, let self, self.latestResult?.id == completedID, !filtered.isEmpty else {

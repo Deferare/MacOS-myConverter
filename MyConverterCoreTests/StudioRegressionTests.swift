@@ -157,12 +157,22 @@ struct StudioRegressionTests {
         let agentText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgent.swift"))
         let profileText = try Self.readText(Self.viewModelsDir.appending(path: "StudioDynamicProfile.swift"))
         let toolsText = try Self.readText(Self.viewModelsDir.appending(path: "StudioAgentTools.swift"))
+        let registryText = try Self.readText(Self.viewModelsDir.appending(path: "StudioCapabilityRegistry.swift"))
+        let workspaceText = try Self.readText(Self.viewModelsDir.appending(path: "StudioWorkspaceModel.swift"))
 
         #expect(agentText.contains("let maxTier2Tools = hasExpandedOnDeviceBudget ? 7 : 4"))
         #expect(agentText.contains("let maxActiveDomains = hasExpandedOnDeviceBudget ? 3 : 2"))
         #expect(agentText.contains("compactHistoryMaxChars: hasExpandedOnDeviceBudget ? 520 : 260"))
+        #expect(agentText.contains("streamFinalText(from: session"))
+        #expect(agentText.contains("attachedExtensions: [String] = []"))
         #expect(profileText.contains("let maxActiveDomains: Int"))
+        #expect(profileText.contains("studioLiveHasTranscodableMedia"))
+        #expect(profileText.contains(".maximumResponseTokens("))
+        #expect(profileText.contains("model.capabilities.contains(.toolCalling)"))
         #expect(toolsText.contains("let maxActiveDomains: Int"))
+        #expect(registryText.contains("isTranscodableMediaFilename"))
+        #expect(workspaceText.contains("let outputClassified = StudioCapabilityRegistry.classifyExtensions(outputExtsRaw)"))
+        #expect(workspaceText.contains("attachedExtensions: attachedExtsSnapshot"))
     }
 
     @Test

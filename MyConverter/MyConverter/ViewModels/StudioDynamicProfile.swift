@@ -51,6 +51,13 @@ extension SessionPropertyValues {
     @SessionPropertyEntry
     nonisolated var studioLiveFileCount: Int? = nil
 
+    /// Tracks whether any active workspace file is FFmpeg/VideoToolbox/ImageIO transcodable
+    /// (video, audio, image, or subtitle) so `transcodeMedia` is never wastefully mounted for
+    /// non-media `.text` files (`.md`, `.json`, `.docx`, `.csv`) yet dynamically mounts if a
+    /// prior step produces transcodable media.
+    @SessionPropertyEntry
+    nonisolated var studioLiveHasTranscodableMedia: Bool? = nil
+
     /// Tracks whether the most recent `activateMediaToolkit` call actually mounted/swapped a domain
     /// so invalid or duplicate toolkit calls never burn a swap slot or lock `.required`.
     @SessionPropertyEntry
@@ -85,6 +92,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     let context: StudioAgentContext
     let attachedKinds: Set<StudioMediaKind>
     let fileCount: Int
+    let hasTranscodableMedia: Bool
     let requireInitialToolCall: Bool
     let maxToolCalls: Int
     let maxTier2Tools: Int
@@ -111,6 +119,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
     private let awaitingMountedToolExecution = SessionProperty(\.studioAwaitingMountedToolExecution)
     private let liveMediaKinds = SessionProperty(\.studioLiveMediaKinds)
     private let liveFileCount = SessionProperty(\.studioLiveFileCount)
+    private let liveHasTranscodableMedia = SessionProperty(\.studioLiveHasTranscodableMedia)
     private let lastToolkitSwapApplied = SessionProperty(\.studioLastToolkitSwapApplied)
     private let lastToolCallFailed = SessionProperty(\.studioLastToolCallFailed)
     private let plannedStepLabels = SessionProperty(\.studioPlannedStepLabels)
@@ -119,11 +128,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
 
     private var liveSupportsTranscode: Bool {
         effectiveFileCount > 0 && (
-            effectiveKinds.isEmpty
-                || effectiveKinds.contains(.video)
-                || effectiveKinds.contains(.audio)
-                || effectiveKinds.contains(.image)
-                || effectiveKinds.contains(.text)
+            liveHasTranscodableMedia.wrappedValue ?? hasTranscodableMedia
         )
     }
 
@@ -382,10 +387,11 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             lastToolkitSwapApplied.wrappedValue = false
         } else if toolCall.toolName == "manageWorkspaceFiles" {
             workspaceSwitchCount.wrappedValue += 1
-            lastToolCallFailed.wrappedValue = false
+            lastToolCallFailed.wrappedValue = await context.consumeRecoverableFailureFlag()
             let state = await context.currentWorkspaceState()
             liveMediaKinds.wrappedValue = state.kinds
             liveFileCount.wrappedValue = state.fileCount
+            liveHasTranscodableMedia.wrappedValue = state.hasTranscodableMedia
         } else if toolCall.toolName == "askUserClarification" {
             awaitingMountedToolExecution.wrappedValue = false
             lastToolCallFailed.wrappedValue = false
@@ -401,6 +407,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             let state = await context.currentWorkspaceState()
             liveMediaKinds.wrappedValue = state.kinds
             liveFileCount.wrappedValue = state.fileCount
+            liveHasTranscodableMedia.wrappedValue = state.hasTranscodableMedia
         }
     }
 
@@ -415,6 +422,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveFinalizeReasoningLevel)
+            .maximumResponseTokens(clarificationAsked.wrappedValue ? 96 : (toolCallCount.wrappedValue > 0 ? 256 : nil))
             .toolCallingMode(.disallowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
@@ -422,6 +430,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             }
         } else if !activeDomainQueue.wrappedValue.isEmpty {
             let expandedTools = buildExpandedTools(for: activeDomainQueue.wrappedValue)
+            let supportsTools = model.capabilities.contains(.toolCalling)
             Profile {
                 Instructions(buildExpandedInstructions(for: activeDomainQueue.wrappedValue, mountedTools: expandedTools))
                 expandedTools
@@ -429,7 +438,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode((toolCallCount.wrappedValue == 0 || awaitingMountedToolExecution.wrappedValue || lastToolCallFailed.wrappedValue) ? .required : .allowed)
+            .toolCallingMode((supportsTools && (toolCallCount.wrappedValue == 0 || awaitingMountedToolExecution.wrappedValue || lastToolCallFailed.wrappedValue)) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
@@ -444,6 +453,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
                 await handleToolOutput(toolCall)
             }
         } else {
+            let supportsTools = model.capabilities.contains(.toolCalling)
             Profile {
                 Instructions(tier1InstructionsText)
                 tier1ToolsLive
@@ -451,7 +461,7 @@ nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfil
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode(((toolCallCount.wrappedValue == 0 && requireInitialToolCall) || lastToolCallFailed.wrappedValue) ? .required : .allowed)
+            .toolCallingMode((supportsTools && ((toolCallCount.wrappedValue == 0 && requireInitialToolCall) || lastToolCallFailed.wrappedValue)) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)

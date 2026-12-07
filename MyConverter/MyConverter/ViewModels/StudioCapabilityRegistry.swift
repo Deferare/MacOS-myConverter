@@ -342,6 +342,19 @@ enum StudioCapabilityRegistry {
         return lines.joined(separator: "\n")
     }
 
+    /// Returns true when a filename is an FFmpeg/VideoToolbox/AudioToolbox/ImageIO transcodable
+    /// media or subtitle format (video, audio, image, or `.srt`/`.vtt`/`.ass`/`.ssa`/`.sub`/`.lrc`).
+    /// Prevents mounting the heavy 29-parameter `transcodeMedia` schema for non-media `.text` files
+    /// like `.md`, `.json`, `.csv`, `.docx`, `.xlsx`, `.pptx`, or source code.
+    nonisolated static func isTranscodableMediaFilename(_ filename: String) -> Bool {
+        let ext = URL(filePath: filename).pathExtension.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !ext.isEmpty else { return false }
+        let subtitleExts: Set<String> = ["srt", "vtt", "ass", "ssa", "sub", "lrc"]
+        if subtitleExts.contains(ext) { return true }
+        let classified = classifyExtensions([ext])
+        return classified.hasVideos || classified.hasAudio || classified.hasImages
+    }
+
     /// Single source of truth for classifying output/attached file extensions into Studio media flags
     /// so initial suggestions, live autocomplete, and follow-up prompts stay 100% synchronized with tools.
     nonisolated static func classifyExtensions(_ extensions: [String]) -> (
@@ -438,17 +451,21 @@ actor StudioAgentContext {
         steps.count
     }
 
-    func currentWorkspaceState() -> (kinds: Set<StudioMediaKind>, fileCount: Int) {
+    func currentWorkspaceState() -> (kinds: Set<StudioMediaKind>, fileCount: Int, hasTranscodableMedia: Bool) {
         var kinds = Set<StudioMediaKind>()
+        var hasTranscodable = false
         for file in currentFiles {
-            if StudioWorkspaceModel.isVideoFile(file) { kinds.insert(.video) }
-            if StudioWorkspaceModel.isImageFile(file) { kinds.insert(.image) }
-            if StudioWorkspaceModel.isAudioFile(file) { kinds.insert(.audio) }
+            if StudioWorkspaceModel.isVideoFile(file) { kinds.insert(.video); hasTranscodable = true }
+            if StudioWorkspaceModel.isImageFile(file) { kinds.insert(.image); hasTranscodable = true }
+            if StudioWorkspaceModel.isAudioFile(file) { kinds.insert(.audio); hasTranscodable = true }
             if StudioWorkspaceModel.isPDFFile(file) { kinds.insert(.pdf) }
             if StudioWorkspaceModel.isZIPFile(file) { kinds.insert(.zip) }
             if StudioWorkspaceModel.isTextDocumentFile(file) { kinds.insert(.text) }
+            if !hasTranscodable && StudioCapabilityRegistry.isTranscodableMediaFilename(file.filename) {
+                hasTranscodable = true
+            }
         }
-        return (kinds, currentFiles.count)
+        return (kinds, currentFiles.count, hasTranscodable)
     }
 
     func reportProgress(_ message: String) {
@@ -492,6 +509,7 @@ actor StudioAgentContext {
                 }
             }
             guard !matched.isEmpty else {
+                lastToolStepWasRecoverableFailure = true
                 let available = pool.map(\.filename).joined(separator: ", ")
                 return "No files matched \(queries). Available files: \(available)"
             }
@@ -505,11 +523,13 @@ actor StudioAgentContext {
                 picks.append(pool[zero])
             }
             guard !picks.isEmpty else {
+                lastToolStepWasRecoverableFailure = true
                 return "Invalid 1-based file indices. Valid range is 1...\(pool.count)."
             }
             resolvedSelection = picks
         case "usePreviousOutputs":
             guard !previousOutputFiles.isEmpty else {
+                lastToolStepWasRecoverableFailure = true
                 return "No previous turn output files are available; keeping current files."
             }
             resolvedSelection = previousOutputFiles
@@ -518,6 +538,7 @@ actor StudioAgentContext {
         default:
             resolvedSelection = initialFiles.isEmpty ? currentFiles : initialFiles
         }
+        lastToolStepWasRecoverableFailure = false
 
         let branchSnapshot = !activeProducedOutputs.isEmpty
             ? activeProducedOutputs

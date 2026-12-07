@@ -224,6 +224,9 @@ enum StudioAgentRunner {
         if hasPDFs { attachedKinds.insert(.pdf) }
         if effZIPs { attachedKinds.insert(.zip) }
         if hasTextDocuments { attachedKinds.insert(.text) }
+        let hasTranscodableMedia = hasVideos || hasImages || hasAudio || workingFiles.contains {
+            StudioCapabilityRegistry.isTranscodableMediaFilename($0.filename)
+        }
 
         if !workingFiles.isEmpty {
             onPhaseChanged(.inspecting)
@@ -325,6 +328,7 @@ enum StudioAgentRunner {
             context: context,
             fileCount: workingFiles.count,
             attachedKinds: attachedKinds,
+            hasTranscodableMedia: hasTranscodableMedia,
             hasPreviousOutputs: !previousOutputFiles.isEmpty
         )
         coreTools = await trimToolsToFitContextBudget(
@@ -352,6 +356,7 @@ enum StudioAgentRunner {
             context: context,
             attachedKinds: attachedKinds,
             fileCount: workingFiles.count,
+            hasTranscodableMedia: hasTranscodableMedia,
             requireInitialToolCall: requireInitialToolCall,
             maxToolCalls: 8,
             maxTier2Tools: maxTier2Tools,
@@ -365,21 +370,26 @@ enum StudioAgentRunner {
         var session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
         let agentOptions = GenerationOptions(samplingMode: .greedy)
 
+        func streamFinalText(from activeSession: LanguageModelSession, promptInput: Prompt) async throws -> String {
+            var streamed = ""
+            for try await snapshot in activeSession.streamResponse(
+                to: promptInput,
+                options: agentOptions
+            ) {
+                try Task.checkCancellation()
+                streamed = snapshot.content
+                let trimmed = streamed.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty && !trimmed.hasPrefix("{") && !trimmed.hasPrefix("[") {
+                    onStreamingText(streamed)
+                }
+            }
+            return streamed
+        }
+
         do {
             let finalResponseText: String
             if workingFiles.isEmpty {
-                var streamed = ""
-                for try await snapshot in session.streamResponse(
-                    to: prompt,
-                    options: agentOptions
-                ) {
-                    try Task.checkCancellation()
-                    streamed = snapshot.content
-                    if !streamed.isEmpty {
-                        onStreamingText(streamed)
-                    }
-                }
-                finalResponseText = streamed
+                finalResponseText = try await streamFinalText(from: session, promptInput: Prompt(prompt))
             } else if !visualAttachments.isEmpty {
                 let names = visualAttachments.map(\.filename).joined(separator: ", ")
                 onReasoningWhisper(String(localized: "Vision · Inspecting \(names)"))
@@ -390,11 +400,7 @@ enum StudioAgentRunner {
                             Attachment(visual.image).label(visual.filename)
                         }
                     }
-                    let response = try await session.respond(
-                        to: multimodalPrompt,
-                        options: agentOptions
-                    )
-                    finalResponseText = response.content
+                    finalResponseText = try await streamFinalText(from: session, promptInput: multimodalPrompt)
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
@@ -404,18 +410,10 @@ enum StudioAgentRunner {
                     }
                     // Retry text-only on a fresh session so preserved failed multimodal transcript entries do not pollute context.
                     session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
-                    let response = try await session.respond(
-                        to: prompt,
-                        options: agentOptions
-                    )
-                    finalResponseText = response.content
+                    finalResponseText = try await streamFinalText(from: session, promptInput: Prompt(prompt))
                 }
             } else {
-                let response = try await session.respond(
-                    to: prompt,
-                    options: agentOptions
-                )
-                finalResponseText = response.content
+                finalResponseText = try await streamFinalText(from: session, promptInput: Prompt(prompt))
             }
             try Task.checkCancellation()
 
@@ -537,11 +535,7 @@ enum StudioAgentRunner {
                 .joined(separator: ", ")
             let recoveryAllowedDomains = resolvedRecoveryDomains.map(\.rawValue)
             var recoveryCoreTools: [any Tool] = []
-            if !workingFiles.isEmpty && (attachedKinds.isEmpty
-                || attachedKinds.contains(.video)
-                || attachedKinds.contains(.audio)
-                || attachedKinds.contains(.image)
-                || attachedKinds.contains(.text)) {
+            if !workingFiles.isEmpty && hasTranscodableMedia {
                 recoveryCoreTools.append(StudioTranscodeMediaTool(context: context))
             }
             recoveryCoreTools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: recoveryAllowedDomains))
@@ -565,6 +559,7 @@ enum StudioAgentRunner {
                 context: context,
                 attachedKinds: attachedKinds,
                 fileCount: workingFiles.count,
+                hasTranscodableMedia: hasTranscodableMedia,
                 requireInitialToolCall: !workingFiles.isEmpty && StudioOnDeviceModelProvider.supportsToolCalling,
                 maxToolCalls: 4,
                 maxTier2Tools: workingFiles.count >= 2 ? 4 : 3,
@@ -577,27 +572,7 @@ enum StudioAgentRunner {
             )
             let retrySession = StudioOnDeviceModelProvider.makeDynamicSession(profile: recoveryProfile)
             do {
-                let retryContent: String
-                if workingFiles.isEmpty {
-                    var streamedRetry = ""
-                    for try await snapshot in retrySession.streamResponse(
-                        to: prompt,
-                        options: GenerationOptions(samplingMode: .greedy)
-                    ) {
-                        try Task.checkCancellation()
-                        streamedRetry = snapshot.content
-                        if !streamedRetry.isEmpty {
-                            onStreamingText(streamedRetry)
-                        }
-                    }
-                    retryContent = streamedRetry
-                } else {
-                    let retryResponse = try await retrySession.respond(
-                        to: prompt,
-                        options: GenerationOptions(samplingMode: .greedy)
-                    )
-                    retryContent = retryResponse.content
-                }
+                let retryContent = try await streamFinalText(from: retrySession, promptInput: Prompt(prompt))
                 try Task.checkCancellation()
                 if let built = await context.buildFinalResult(agentSummary: retryContent) {
                     return built
@@ -645,6 +620,7 @@ enum StudioAgentRunner {
         context: StudioAgentContext,
         fileCount: Int,
         attachedKinds: Set<StudioMediaKind>,
+        hasTranscodableMedia: Bool,
         hasPreviousOutputs: Bool
     ) -> [any Tool] {
         let relevantDomains = StudioCapabilityRegistry.relevantDomains(
@@ -662,11 +638,7 @@ enum StudioAgentRunner {
         }
 
         var tools: [any Tool] = []
-        if attachedKinds.isEmpty
-            || attachedKinds.contains(.video)
-            || attachedKinds.contains(.audio)
-            || attachedKinds.contains(.image)
-            || attachedKinds.contains(.text) {
+        if hasTranscodableMedia {
             tools.append(StudioTranscodeMediaTool(context: context))
         }
         tools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames))
@@ -1262,7 +1234,8 @@ extension StudioAgentRunner {
     /// Generates 3 diverse, registry-synchronized follow-up prompts after a Studio run.
     nonisolated static func suggestFollowUpPrompts(
         originalPrompt: String,
-        result: StudioExecutionResult
+        result: StudioExecutionResult,
+        attachedExtensions: [String] = []
     ) async -> [String] {
         let model = StudioOnDeviceModelProvider.primaryModel
         guard case .available = model.availability else { return [] }
@@ -1271,7 +1244,9 @@ extension StudioAgentRunner {
         let nativeDirective = nativeOutputLanguageDirective(forCode: targetLangCode)
         let hasText = (result.textOutput?.isEmpty == false)
         let outputExts = Array(Set(result.outputFiles.map { $0.fileExtension.uppercased() }.filter { !$0.isEmpty })).sorted().joined(separator: ", ")
-        let classified = StudioCapabilityRegistry.classifyExtensions(result.outputFiles.map(\.fileExtension))
+        let effectiveExts = result.outputFiles.isEmpty ? attachedExtensions : result.outputFiles.map(\.fileExtension)
+        let classified = StudioCapabilityRegistry.classifyExtensions(effectiveExts)
+        let effectiveCount = result.outputFiles.isEmpty ? max(1, attachedExtensions.count) : result.outputFiles.count
         let caps = StudioCapabilityRegistry.capabilitiesSummary(
             hasVideos: classified.hasVideos,
             hasImages: classified.hasImages,
@@ -1279,7 +1254,7 @@ extension StudioAgentRunner {
             hasPDFs: classified.hasPDFs,
             hasZIPs: classified.hasZIPs,
             hasTextDocuments: hasText || classified.hasTextDocuments,
-            fileCount: max(1, result.outputFiles.count)
+            fileCount: effectiveCount
         )
         let instructions = """
         You suggest 3 genuinely diverse, immediately executable natural-language follow-up commands for MyConverter Studio.
@@ -1645,7 +1620,8 @@ extension StudioAgentRunner {
 
     nonisolated static func suggestFollowUpPrompts(
         originalPrompt: String,
-        result: StudioExecutionResult
+        result: StudioExecutionResult,
+        attachedExtensions: [String] = []
     ) async -> [String] {
         []
     }
