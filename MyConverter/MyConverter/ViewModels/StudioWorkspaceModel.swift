@@ -981,6 +981,9 @@ final class StudioWorkspaceModel {
         latestResult = enriched
         lastExecutedPrompt = prompt
         aiFollowUpPrompts = []
+        aiLiveTypingCache.removeAll()
+        aiLiveTypingSuggestions = []
+        liveTypingQueryKey = ""
         liveExecutedSteps = []
         liveStepTrace = []
         livePlanSummary = nil
@@ -2703,8 +2706,7 @@ final class StudioWorkspaceModel {
             )
 
         case .analyzeAudioSpectrum:
-            let targetFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
-            let resolved = targetFiles.isEmpty ? files : targetFiles
+            let resolved = preferredAudioOrVideoFiles(files)
             let report = try await StudioAdvancedEngines.analyzeAudioLoudnessAndSpectrum(resolved)
             return StudioExecutionResult(
                 summary: String(localized: "Analyzed LUFS loudness, True Peak, and 3-band vDSP FFT spectrum for \(resolved.count) file(s)."),
@@ -4788,8 +4790,7 @@ final class StudioWorkspaceModel {
             )
 
         case let .changeAudioSpeed(speedMultiplier):
-            let audioFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
-            let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
+            let targetFiles = preferredAudioOrVideoFiles(files)
             var saved: [StudioOutputFile] = []
             var applied = speedMultiplier
             for (index, audioFile) in targetFiles.enumerated() {
@@ -5053,8 +5054,7 @@ final class StudioWorkspaceModel {
             )
 
         case .normalizeAudioLoudness:
-            let audioFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
-            let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
+            let targetFiles = preferredAudioOrVideoFiles(files)
             var saved: [StudioOutputFile] = []
             var lastGainDB: Double = 0
             for (index, audioFile) in targetFiles.enumerated() {
@@ -5113,8 +5113,7 @@ final class StudioWorkspaceModel {
             )
 
         case .trimAudioSilence:
-            let audioFiles = files.filter { isAudioFile($0) || isVideoFile($0) }
-            let targetFiles = audioFiles.isEmpty ? [files[0]] : audioFiles
+            let targetFiles = preferredAudioOrVideoFiles(files)
             var saved: [StudioOutputFile] = []
             var lastRange: (Double, Double) = (0, 0)
             for (index, audioFile) in targetFiles.enumerated() {
@@ -6142,6 +6141,17 @@ final class StudioWorkspaceModel {
         }
         let ext = URL(filePath: file.filename).pathExtension.lowercased()
         return ["mp3", "m4a", "m4r", "wav", "flac", "aac", "ogg", "opus", "aiff", "aif", "caf", "ac3", "mid", "midi", "wma"].contains(ext)
+    }
+
+    /// Prefers pure audio files when present so chained pipelines (e.g. extract audio from video
+    /// followed by loudness normalization or silence trimming) do not redundantly re-process
+    /// the preserved original video track.
+    private nonisolated static func preferredAudioOrVideoFiles(_ files: [IntentFile]) -> [IntentFile] {
+        let pureAudio = files.filter { isAudioFile($0) }
+        if !pureAudio.isEmpty { return pureAudio }
+        let videoFiles = files.filter { isVideoFile($0) }
+        if !videoFiles.isEmpty { return videoFiles }
+        return files
     }
 
     nonisolated static func isPDFFile(_ file: IntentFile) -> Bool {

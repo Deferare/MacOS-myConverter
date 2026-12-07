@@ -258,8 +258,8 @@ enum StudioCapabilityRegistry {
             domain: .visionMedia,
             supportedKinds: [.image, .video, .pdf, .text],
             minFileCount: 0,
-            agentCatalogSummary: "visionMedia (`visionMedia`): Apple Vision AI — 1-click Privacy Shield (anonymize faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, sensitive text redaction, best-shot curation & similar/duplicate photo clustering, Vision aesthetics & quality report, separate individual foreground subjects to transparent PNGs, QR/barcode scan & QR generation (works even with 0 files), document perspective scan/deskew, image scene classification, and Vision OCR text extraction (images/videos/PDFs).",
-            suggestionCapabilityLine: "Apple Vision AI: 1-click Privacy Shield (blur faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, pick best shots or find similar/duplicate photos, evaluate photo aesthetics/quality, separate individual foreground subjects, scan or generate QR/barcodes, deskew/scan documents, or run Vision OCR."
+            agentCatalogSummary: "visionMedia (`visionMedia`): Apple Vision AI — 1-click Privacy Shield (anonymize faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, sensitive text redaction, best-shot curation & similar/duplicate photo clustering, Vision aesthetics & quality report, separate individual foreground subjects to transparent PNGs, QR/barcode scan, QR/barcode/Wi-Fi QR card generation (works even with 0 files), document perspective scan/deskew, image scene classification, and Vision OCR text extraction (images/videos/PDFs).",
+            suggestionCapabilityLine: "Apple Vision AI: 1-click Privacy Shield (blur faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, pick best shots or find similar/duplicate photos, evaluate photo aesthetics/quality, separate individual foreground subjects, scan or generate QR/barcodes/Wi-Fi QR cards, deskew/scan documents, or run Vision OCR."
         ),
         StudioToolDescriptor(
             id: "domain-audio-edit",
@@ -294,8 +294,8 @@ enum StudioCapabilityRegistry {
             domain: .pdfTools,
             supportedKinds: [.pdf, .image],
             minFileCount: 1,
-            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight keywords across PDF pages (highlightKeywords), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, strip PDF metadata, convert to Dark Mode PDF, create 2-up landscape handout, and password-encrypt or decrypt PDF.",
-            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, inspect PDF structure, highlight keywords, split/extract/rotate/remove pages, add page numbers or watermark, strip metadata, Dark Mode or 2-up handout PDF, or encrypt/decrypt with password."
+            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight keywords across PDF pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage), add header/footer text (addHeaderFooter), extract/split page ranges, reverse or remove pages, rotate pages, add page numbers, add text watermark, strip PDF metadata, convert to Dark Mode PDF, create 2-up landscape handout, and password-encrypt or decrypt PDF.",
+            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, inspect PDF structure, highlight keywords, stamp a signature image or header/footer, split/extract/rotate/remove pages, add page numbers or watermark, strip metadata, Dark Mode or 2-up handout PDF, or encrypt/decrypt with password."
         ),
         StudioToolDescriptor(
             id: "domain-document-text",
@@ -303,8 +303,8 @@ enum StudioCapabilityRegistry {
             domain: .documentAndText,
             supportedKinds: [.text, .pdf, .image, .video, .audio],
             minFileCount: 0,
-            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, find & replace text (findAndReplace), merge text documents (mergeTextDocs), analyze CSV/JSON statistics (analyzeData) or document word/entity metrics (textMetrics), save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), redact sensitive PII in text docs (redactSensitiveDoc), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
-            suggestionCapabilityLine: "Documents, Office & Data: read/search/find-replace/merge text, analyze CSV/JSON stats or document metrics, redact sensitive PII, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
+            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, find & replace text (findAndReplace), merge text documents (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), analyze CSV/JSON statistics (analyzeData), document word/entity metrics (textMetrics), or sentiment & tone (sentimentTone), save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), redact sensitive PII in text docs (redactSensitiveDoc), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
+            suggestionCapabilityLine: "Documents, Office & Data: read/search/find-replace/merge text, generate unified .diff patch, analyze CSV/JSON stats, document metrics, or sentiment/tone, redact sensitive PII, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
         ),
         StudioToolDescriptor(
             id: "domain-speech-subtitles",
@@ -427,10 +427,10 @@ enum StudioCapabilityRegistry {
         hasZIPs: Bool,
         hasTextDocuments: Bool
     ) {
-        let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "m2ts", "gif", "apng"]
-        let audioExts: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3", "mid", "midi"]
+        let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "m2ts", "mpg", "mpeg", "ogv", "gif", "apng"]
+        let audioExts: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3", "mid", "midi", "wma"]
         let imageExts: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw"]
-        let textExts: Set<String> = ["txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xml", "html", "htm", "rtf", "docx", "xlsx", "pptx", "epub", "gpx", "geojson", "kml", "cube", "ahap", "ics", "vcf", "sql", "sqlite", "sqlite3", "db"]
+        let textExts: Set<String> = ["txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xcstrings", "xml", "html", "htm", "css", "js", "jsx", "tsx", "swift", "py", "sh", "ini", "log", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "diff", "patch", "mmd", "mermaid", "tex", "bib", "opml", "har", "eml", "ipynb", "rtf", "docx", "xlsx", "pptx", "epub", "gpx", "geojson", "kml", "cube", "ahap", "ics", "vcf", "sql", "sqlite", "sqlite3", "db"]
 
         var hasVideos = false
         var hasImages = false
@@ -1517,15 +1517,32 @@ enum StudioAgentRunner {
             )
             let retrySession = StudioOnDeviceModelProvider.makeDynamicSession(profile: recoveryProfile)
             do {
-                let retryResponse = try await retrySession.respond(
-                    to: prompt,
-                    options: GenerationOptions(samplingMode: .greedy)
-                )
+                let retryContent: String
+                if workingFiles.isEmpty {
+                    var streamedRetry = ""
+                    for try await snapshot in retrySession.streamResponse(
+                        to: prompt,
+                        options: GenerationOptions(samplingMode: .greedy)
+                    ) {
+                        try Task.checkCancellation()
+                        streamedRetry = snapshot.content
+                        if !streamedRetry.isEmpty {
+                            onStreamingText(streamedRetry)
+                        }
+                    }
+                    retryContent = streamedRetry
+                } else {
+                    let retryResponse = try await retrySession.respond(
+                        to: prompt,
+                        options: GenerationOptions(samplingMode: .greedy)
+                    )
+                    retryContent = retryResponse.content
+                }
                 try Task.checkCancellation()
-                if let built = await context.buildFinalResult(agentSummary: retryResponse.content) {
+                if let built = await context.buildFinalResult(agentSummary: retryContent) {
                     return built
                 }
-                let retryText = retryResponse.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                let retryText = retryContent.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !retryText.isEmpty {
                     return StudioExecutionResult(
                         summary: String(localized: "Answered with Apple Intelligence."),
@@ -1650,10 +1667,14 @@ enum StudioAgentRunner {
     ) async -> [(image: CGImage, filename: String)] {
         if hasImages {
             let limit = max(1, min(maxImageAttachments, 2))
-            let imageFiles = files.filter { StudioWorkspaceModel.isImageFile($0) }.prefix(limit)
+            let imageFiles = files.filter {
+                StudioWorkspaceModel.isImageFile($0)
+                    && URL(filePath: $0.filename).pathExtension.lowercased() != "svg"
+            }.prefix(limit)
             let maxPixelSize = (limit == 1 || imageFiles.count >= 2) ? 512 : 768
             var loaded: [(image: CGImage, filename: String)] = []
             for target in imageFiles {
+                if Task.isCancelled { return loaded }
                 guard let url = target.fileURL else { continue }
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -2916,7 +2937,7 @@ private nonisolated struct StudioProColorAndRAWTool: Tool {
 // 3. Apple Vision AI Media Tool (`visionMedia`)
 private nonisolated struct StudioVisionMediaTool: Tool {
     let name = "visionMedia"
-    let description = "Apple Vision AI media workflows: 1-click Privacy Shield (blur/mosaic faces + redact sensitive text + scrub EXIF/GPS), blur or mosaic faces only, redact sensitive text or custom keywords, pick sharpest best shots from multiple photos, find similar/duplicate photo clusters, evaluate photo aesthetics/horizon quality, separate multiple foreground subjects into individual transparent PNGs, scan QR/barcodes, generate QR code PNG, perspective-deskew document scan, classify visual scenes, or extract text via Vision OCR."
+    let description = "Apple Vision AI media workflows: 1-click Privacy Shield (blur/mosaic faces + redact sensitive text + scrub EXIF/GPS), blur or mosaic faces only, redact sensitive text or custom keywords, pick sharpest best shots from multiple photos, find similar/duplicate photo clusters, evaluate photo aesthetics/horizon quality, separate multiple foreground subjects into individual transparent PNGs, scan QR/barcodes, generate QR code PNG (generateQRCode), generate Code128/PDF417/Aztec barcode PNG (generateBarcode), create printable Wi-Fi auto-join QR card (createWiFiQRCard: qrContent='SSID|PASSWORD|WPA'), perspective-deskew document scan, classify visual scenes, or extract text via Vision OCR."
     let context: StudioAgentContext
 
     @Generable
@@ -2924,18 +2945,18 @@ private nonisolated struct StudioVisionMediaTool: Tool {
         @Guide(description: "Apple Vision media operation.", .anyOf([
             "privacyShield", "blurFaces", "redactSensitiveText", "pickBestPhotos",
             "findSimilarPhotos", "analyzePhotoQuality", "separateSubjects",
-            "scanBarcodes", "generateQRCode", "scanDocument", "cleanDocumentScan",
-            "classifyImages", "extractTextOCR"
+            "scanBarcodes", "generateQRCode", "generateBarcode", "createWiFiQRCard",
+            "scanDocument", "cleanDocumentScan", "classifyImages", "extractTextOCR"
         ]))
         var operation: String
 
         @Guide(description: "For privacyShield or blurFaces: true for pixel mosaic, false for Gaussian blur. For cleanDocumentScan: true for crisp monochrome.")
         var toggleOption: Bool?
 
-        @Guide(description: "For redactSensitiveText: optional custom keywords to redact.")
+        @Guide(description: "For redactSensitiveText: optional custom keywords to redact. For generateBarcode: optional symbology in first item (code128, pdf417, aztec).")
         var keywords: [String]?
 
-        @Guide(description: "For generateQRCode: URL or text content to encode.")
+        @Guide(description: "For generateQRCode or generateBarcode: URL or text to encode. For createWiFiQRCard: 'SSID|password|WPA' (or just SSID for open Wi-Fi).")
         var qrContent: String?
 
         @Guide(description: "For pickBestPhotos: number of top photos to pick (default 3).")
@@ -2966,6 +2987,17 @@ private nonisolated struct StudioVisionMediaTool: Tool {
             action = .scanBarcodes
         case "generateQRCode":
             action = .generateQRCode(content: arguments.qrContent ?? "https://apple.com")
+        case "generateBarcode":
+            let symbology = arguments.keywords?.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "code128"
+            action = .generateBarcode(content: arguments.qrContent ?? "1234567890", symbology: symbology.isEmpty ? "code128" : symbology)
+        case "createWiFiQRCard":
+            let parts = (arguments.qrContent ?? "MyWiFi")
+                .split(separator: "|", omittingEmptySubsequences: false)
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let ssid = parts.first.flatMap { $0.isEmpty ? nil : $0 } ?? "MyWiFi"
+            let password = parts.count >= 2 && !parts[1].isEmpty ? parts[1] : nil
+            let security = parts.count >= 3 && !parts[2].isEmpty ? parts[2] : (password == nil ? "nopass" : "WPA")
+            action = .createWiFiQRCodeCard(ssid: ssid, password: password, security: security)
         case "scanDocument":
             action = .scanDocumentPerspective(enhanceContrast: arguments.toggleOption ?? true)
         case "cleanDocumentScan":
@@ -3558,14 +3590,14 @@ private nonisolated struct StudioMediaConvertTool: Tool {
 /// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
 private nonisolated struct StudioPDFToolsTool: Tool {
     let name = "editPDF"
-    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight comma-separated keywords across pages (highlightKeywords), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
+    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), inspect PDF structure/metadata/TOC (inspectStructure), highlight comma-separated keywords across pages (highlightKeywords), stamp a signature image onto a PDF page (signWithImage: startPage=optional page, textOrPassword=corner bottomRight/bottomLeft/topRight/topLeft), add header/footer text (addHeaderFooter: textOrPassword='Header|Footer'), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), stamp page numbers (addPageNumbers), add text watermark (watermark), strip hidden metadata (stripMetadata), convert to Dark Mode PDF (darkModePDF), create 2-up landscape handout (twoUpHandout), or password-encrypt/decrypt PDF (encrypt/decrypt)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
             "mergePDFs", "compressPDF", "renderToImages", "extractText", "ocrText", "makeSearchablePDF",
-            "inspectStructure", "highlightKeywords",
+            "inspectStructure", "highlightKeywords", "signWithImage", "addHeaderFooter",
             "extractPages", "modifyPages", "rotatePages", "addPageNumbers", "watermark",
             "stripMetadata", "darkModePDF", "twoUpHandout", "encrypt", "decrypt"
         ]))
@@ -3574,7 +3606,7 @@ private nonisolated struct StudioPDFToolsTool: Tool {
         @Guide(description: "For renderToImages: png, jpeg, or heic.")
         var imageFormat: String?
 
-        @Guide(description: "Start page number (1-based) for extract/render, or page number to remove for modifyPages.")
+        @Guide(description: "Start page number (1-based) for extract/render/signWithImage, or page number to remove for modifyPages.")
         var startPage: Int?
 
         @Guide(description: "End page number (1-based) for extract/render.")
@@ -3586,7 +3618,7 @@ private nonisolated struct StudioPDFToolsTool: Tool {
         @Guide(description: "For rotatePages: 90, 180, or 270.")
         var degrees: Int?
 
-        @Guide(description: "For watermark: watermark text. For encrypt/decrypt: PDF password. For highlightKeywords: comma-separated terms to highlight.")
+        @Guide(description: "For watermark: watermark text. For encrypt/decrypt: PDF password. For highlightKeywords: comma-separated terms. For signWithImage: corner (bottomRight/bottomLeft/topRight/topLeft). For addHeaderFooter: 'Header|Footer'.")
         var textOrPassword: String?
     }
 
@@ -3618,6 +3650,20 @@ private nonisolated struct StudioPDFToolsTool: Tool {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             action = .highlightPDFKeywords(keywords: terms)
+        case "signWithImage":
+            let corner = arguments.textOrPassword?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let validCorners: Set<String> = ["bottomRight", "bottomLeft", "topRight", "topLeft"]
+            action = .signPDFWithImage(
+                pageNumber: arguments.startPage,
+                corner: (corner.flatMap { validCorners.contains($0) ? $0 : nil }) ?? "bottomRight"
+            )
+        case "addHeaderFooter":
+            let raw = arguments.textOrPassword ?? ""
+            let parts = raw.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let header = parts.first.flatMap { $0.isEmpty ? nil : $0 }
+            let footer = parts.count > 1 ? (parts[1].isEmpty ? nil : parts[1]) : nil
+            action = .addPDFHeaderFooter(headerText: header, footerText: footer)
         case "extractPages":
             action = .extractPDFPages(startPage: arguments.startPage, endPage: arguments.endPage, splitIndividually: arguments.splitOrReverse ?? false)
         case "modifyPages":
@@ -3648,13 +3694,13 @@ private nonisolated struct StudioPDFToolsTool: Tool {
 /// Documents, Office (DOCX/XLSX/PPTX), Structured Configs, SQLite & Scan Tool
 private nonisolated struct StudioDocumentAndTextTool: Tool {
     let name = "processDocuments"
-    let description = "Process text, code, Office & data files: read/search text (readText), find & replace text (findAndReplace: queryOrTitle=find, textContent=replaceWith), merge text files (mergeTextDocs), compute CSV/JSON stats (analyzeData: queryOrTitle=groupColumn, targetFormatOrMode=valueColumn), document word/entity metrics (textMetrics), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
+    let description = "Process text, code, Office & data files: read/search text (readText), find & replace text (findAndReplace: queryOrTitle=find, textContent=replaceWith), merge text files (mergeTextDocs), generate unified .diff patch between 2 text/code files (unifiedDiff), compute CSV/JSON stats (analyzeData: queryOrTitle=groupColumn, targetFormatOrMode=valueColumn), document word/entity metrics (textMetrics), analyze sentiment & tone (sentimentTone), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), redact sensitive PII in text docs (redactSensitiveDoc), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Document operation.", .anyOf([
-            "readText", "findAndReplace", "mergeTextDocs", "analyzeData", "textMetrics",
+            "readText", "findAndReplace", "mergeTextDocs", "unifiedDiff", "analyzeData", "textMetrics", "sentimentTone",
             "saveTextFile", "redactSensitiveDoc", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
             "convertStructuredConfig", "extractJSON", "extractExpenseCSV",
             "compareDocuments", "auditRisksAndActions", "publishEPUB",
@@ -3712,10 +3758,14 @@ private nonisolated struct StudioDocumentAndTextTool: Tool {
             action = .replaceTextInDocument(find: findText, replaceWith: arguments.textContent ?? "", caseSensitive: arguments.monochrome ?? false)
         case "mergeTextDocs":
             action = .mergeTextDocuments
+        case "unifiedDiff":
+            action = .generateUnifiedDiffPatch(contextLines: max(1, min(arguments.countOrStartLine ?? 3, 12)))
         case "analyzeData":
             action = .analyzeStructuredData(groupByColumn: arguments.queryOrTitle, valueColumn: arguments.targetFormatOrMode)
         case "textMetrics":
             action = .analyzeDocumentTextMetrics
+        case "sentimentTone":
+            action = .analyzeDocumentSentiment
         case "toMarkdown":
             action = .convertDocumentToMarkdown
         case "wordDOCX":
@@ -3904,9 +3954,14 @@ private nonisolated struct StudioCreativeAnd3DTool: Tool {
 private actor StudioSessionPrewarmer {
     static let shared = StudioSessionPrewarmer()
     private var warmSession: LanguageModelSession?
+    private var lastPrewarmAt: Date?
 
     func prewarmIfNeeded() {
         guard case .available = StudioOnDeviceModelProvider.primaryModel.availability else { return }
+        let now = Date()
+        if let lastPrewarmAt, now.timeIntervalSince(lastPrewarmAt) < 60, warmSession != nil {
+            return
+        }
         if warmSession == nil {
             let corePrefix = StudioAgentRunner.sharedAgentSystemHeader
             if #available(iOS 27.0, macOS 27.0, *) {
@@ -3922,6 +3977,7 @@ private actor StudioSessionPrewarmer {
             }
         }
         warmSession?.prewarm()
+        lastPrewarmAt = now
     }
 }
 

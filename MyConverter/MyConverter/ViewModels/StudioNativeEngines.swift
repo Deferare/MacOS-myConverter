@@ -12912,10 +12912,24 @@ nonisolated extension StudioAdvancedEngines {
             } else {
                 var gifFilterHandledFPS = false
                 if !useFilterComplex && targetExt == "gif" && !combinedVF.contains("palettegen") {
-                    let gifFPS = request.frameRate.map { String(format: "%.3g", min(max($0, 1), 60)) } ?? "15"
+                    let defaultGifFPS: String = {
+                        if let targetMB = request.targetSizeMB {
+                            if targetMB <= 5.0 { return "10" }
+                            if targetMB <= 12.0 { return "12" }
+                        }
+                        return "15"
+                    }()
+                    let defaultGifWidth: Int = {
+                        if let targetMB = request.targetSizeMB {
+                            if targetMB <= 5.0 { return 480 }
+                            if targetMB <= 12.0 { return 600 }
+                        }
+                        return 720
+                    }()
+                    let gifFPS = request.frameRate.map { String(format: "%.3g", min(max($0, 1), 60)) } ?? defaultGifFPS
                     let baseGifVF: String
                     if combinedVF.isEmpty {
-                        baseGifVF = "fps=\(gifFPS),scale=720:-2:flags=lanczos"
+                        baseGifVF = "fps=\(gifFPS),scale=\(defaultGifWidth):-2:flags=lanczos"
                         gifFilterHandledFPS = true
                     } else if !combinedVF.contains("fps=") {
                         baseGifVF = "fps=\(gifFPS),\(combinedVF)"
@@ -12983,8 +12997,10 @@ nonisolated extension StudioAdvancedEngines {
                         return "copy"
                     }
                     switch targetExt {
-                    case "mp4", "mov", "m4v", "mkv", "ts":
+                    case "mp4", "mov", "m4v", "mkv", "ts", "3gp":
                         return "h264_videotoolbox"
+                    case "avi":
+                        return "mpeg4"
                     case "webm":
                         return "libvpx-vp9"
                     default:
@@ -13055,7 +13071,9 @@ nonisolated extension StudioAdvancedEngines {
                         args += ["-q:v", wantsPreserveHDR10 ? "72" : "68"]
                     }
                 }
-                if let vBitrate = effectiveVideoBitrateKbps, vBitrate >= 64, vBitrate <= 100_000 {
+                let supportsVideoBitrate = !["copy", "gif", "apng", "png", "prores_videotoolbox"].contains(resolvedVC ?? "")
+                    && targetExt != "gif" && targetExt != "apng" && !itemIsStaticImage
+                if supportsVideoBitrate, let vBitrate = effectiveVideoBitrateKbps, vBitrate >= 64, vBitrate <= 100_000 {
                     args += ["-b:v", "\(vBitrate)k"]
                 }
                 if let pixFmt = sanitizeToken(request.pixelFormat), !pixFmt.isEmpty {
@@ -14277,8 +14295,8 @@ nonisolated extension StudioAdvancedEngines {
     }
 
     private static func sanitizeVideoProfile(_ raw: String?, videoCodec: String?) -> String? {
-        guard let token = sanitizeToken(raw) else { return nil }
-        if videoCodec == "prores_videotoolbox" {
+        guard let token = sanitizeToken(raw), let codec = videoCodec else { return nil }
+        if codec == "prores_videotoolbox" || codec == "prores_ks" {
             switch token {
             case "proxy", "0": return "0"
             case "lt", "1": return "1"
@@ -14289,8 +14307,21 @@ nonisolated extension StudioAdvancedEngines {
             default: return nil
             }
         }
-        let allowedProfiles: Set<String> = ["baseline", "main", "high", "main10"]
-        return allowedProfiles.contains(token) ? token : nil
+        if codec == "hevc_videotoolbox" || codec == "libx265" {
+            switch token {
+            case "main", "high", "baseline": return "main"
+            case "main10": return "main10"
+            default: return nil
+            }
+        }
+        if codec == "h264_videotoolbox" || codec == "libx264" {
+            switch token {
+            case "baseline", "main", "high": return token
+            case "main10": return "high"
+            default: return nil
+            }
+        }
+        return nil
     }
 
     private static func sanitizeSubtitleCodec(_ raw: String?, targetExt: String) -> String? {
