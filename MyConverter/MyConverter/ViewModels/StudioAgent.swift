@@ -2376,7 +2376,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "lottieMotionStudio", "materialXPBRStudio", "cadDXFBlueprintLab", "graphqlSchemaStudio", "metalShaderStudio", "meshGradientStudio", "httpRequestStudio", "regexPatternLab", "cronScheduleLab", "protobufSchemaStudio", "parallaxCardStudio", "receiptSplitterStudio", "beatGridStudio", "sqlSchemaStudio", "wcagContrastLab", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "lottieMotionStudio", "materialXPBRStudio", "cadDXFBlueprintLab", "graphqlSchemaStudio", "metalShaderStudio", "meshGradientStudio", "httpRequestStudio", "regexPatternLab", "cronScheduleLab", "protobufSchemaStudio", "parallaxCardStudio", "receiptSplitterStudio", "beatGridStudio", "sqlSchemaStudio", "wcagContrastLab", "soundscapeStudio", "appIconKitStudio", "timelineStudio", "clauseXRayStudio", "kineticPosterStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2539,6 +2539,16 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.createOrInspectSQLSchema(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "wcagContrastLab":
             return try await context.executeAction(.createOrInspectContrastLab(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "soundscapeStudio":
+            return try await context.executeAction(.createOrInspectSoundscape(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "appIconKitStudio":
+            return try await context.executeAction(.createOrInspectAppIconKit(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "timelineStudio":
+            return try await context.executeAction(.createOrInspectTimeline(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "clauseXRayStudio":
+            return try await context.executeAction(.createOrInspectClauseXRay(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "kineticPosterStudio":
+            return try await context.executeAction(.createOrInspectKineticPoster(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":

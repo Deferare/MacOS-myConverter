@@ -1815,6 +1815,51 @@ final class StudioWorkspaceModel {
                     ),
                     category: .intelligence,
                     priority: 85
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-nova-soundscape",
+                        prompt: String(localized: "Synthesize an interactive 4-layer ambient focus soundscape (.soundscape.json)"),
+                        siriHint: String(localized: "\"Create ambient soundscape in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 94
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-nova-iconkit",
+                        prompt: String(localized: "Design a Liquid Glass App Icon & Brand Kit (.iconkit.json)"),
+                        siriHint: String(localized: "\"Design Liquid Glass app icon in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 92
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-nova-timeline",
+                        prompt: String(localized: "Build an interactive milestone timeline & Gantt scrubber (.timeline.json)"),
+                        siriHint: String(localized: "\"Create interactive timeline in Studio\"")
+                    ),
+                    category: .workflow,
+                    priority: 90
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-nova-xray",
+                        prompt: String(localized: "Run an on-device contract & fine-print clause risk X-Ray (.xray.json)"),
+                        siriHint: String(localized: "\"Run clause risk X-Ray in Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 88
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-nova-kinetic",
+                        prompt: String(localized: "Craft a live kinetic typography motion poster (.kinetic.json)"),
+                        siriHint: String(localized: "\"Create kinetic typography poster in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 86
                 )
             ]
             return selectDiverseSuggestions(from: fileFreePool, limit: 4)
@@ -2038,6 +2083,8 @@ final class StudioWorkspaceModel {
                     add("i1-receipt-intent", String(localized: "Auto-scan perspective, extract text, and summarize"), String(localized: "\"Scan and summarize document in Studio\""), .workflow, priority: 98)
                 }
                 add("i1-aether-parallax", String(localized: "Lift subject with Apple Vision into a 3D spatial parallax card (.parallax.json)"), String(localized: "\"Create 3D parallax card from photo in Studio\""), .creative, priority: 95)
+                add("i1-nova-soundscape", String(localized: "Turn this photo's mood into a live ambient soundscape (.soundscape.json)"), String(localized: "\"Create ambient soundscape from photo in Studio\""), .creative, priority: 93)
+                add("i1-nova-iconkit", String(localized: "Lift subject into a Liquid Glass App Icon Kit (.iconkit.json)"), String(localized: "\"Create Liquid Glass app icon kit in Studio\""), .creative, priority: 91)
                 add("i1-aether-contrast", String(localized: "Audit UI color contrast & colorblindness legibility (.a11y.json)"), String(localized: "\"Audit WCAG color contrast in Studio\""), .intelligence, priority: 86)
                 if signals.hasBarcodeInImage {
                     add("i1-barcode", String(localized: "Scan and decode the QR code or barcode"), String(localized: "\"Scan QR code in Studio\""), .intelligence, priority: 99)
@@ -9146,6 +9193,36 @@ final class StudioWorkspaceModel {
                     String(localized: "Bundle all generated files into a single ZIP archive")
                 ]
             }
+            if lowerFilename.hasSuffix(".soundscape.json") {
+                return [
+                    String(localized: "Craft a live kinetic typography motion poster (.kinetic.json)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".iconkit.json") {
+                return [
+                    String(localized: "Audit UI color contrast & colorblindness legibility (.a11y.json)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".timeline.json") {
+                return [
+                    String(localized: "Save this as a clean PDF report"),
+                    String(localized: "Draft a ready-to-send email summary of this file")
+                ]
+            }
+            if lowerFilename.hasSuffix(".xray.json") {
+                return [
+                    String(localized: "Draft a ready-to-send email summary of this file"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
+            if lowerFilename.hasSuffix(".kinetic.json") {
+                return [
+                    String(localized: "Synthesize an interactive 4-layer ambient focus soundscape (.soundscape.json)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
             if ext == "sql" {
                 return [
                     String(localized: "Bundle all generated files into a single ZIP archive"),
@@ -12479,6 +12556,76 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrInspectSoundscape(promptTopic):
+            let res = try await StudioNovaAppleEngines.createOrInspectSoundscape(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Ambient Soundscape"),
+                systemImage: "waveform.badge.magnifyingglass",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectAppIconKit(promptTopic):
+            let res = try await StudioNovaAppleEngines.createOrInspectAppIconKit(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Liquid Glass Icon Kit"),
+                systemImage: "app.badge.checkmark.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectTimeline(promptTopic):
+            let res = try await StudioNovaAppleEngines.createOrInspectTimeline(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Interactive Timeline"),
+                systemImage: "calendar.day.timeline.leading",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectClauseXRay(promptTopic):
+            let res = try await StudioNovaAppleEngines.createOrInspectClauseXRay(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Clause Risk X-Ray"),
+                systemImage: "doc.text.magnifyingglass",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectKineticPoster(promptTopic):
+            let res = try await StudioNovaAppleEngines.createOrInspectKineticPoster(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Kinetic Motion Poster"),
+                systemImage: "text.word.spacing",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -14673,6 +14820,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectBeatGrid(promptTopic: String?)
     case createOrInspectSQLSchema(promptTopic: String?)
     case createOrInspectContrastLab(promptTopic: String?)
+    case createOrInspectSoundscape(promptTopic: String?)
+    case createOrInspectAppIconKit(promptTopic: String?)
+    case createOrInspectTimeline(promptTopic: String?)
+    case createOrInspectClauseXRay(promptTopic: String?)
+    case createOrInspectKineticPoster(promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -14844,7 +14996,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createOrInspectReceiptLedger,
              .createOrInspectBeatGrid,
              .createOrInspectSQLSchema,
-             .createOrInspectContrastLab:
+             .createOrInspectContrastLab,
+             .createOrInspectSoundscape,
+             .createOrInspectAppIconKit,
+             .createOrInspectTimeline,
+             .createOrInspectClauseXRay,
+             .createOrInspectKineticPoster:
             return false
         default:
             return true
@@ -15029,6 +15186,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectBeatGrid: String(localized: "Analyzing audio tempo & synthesizing beat grid…")
         case .createOrInspectSQLSchema: String(localized: "Designing relational SQL tables & SwiftData models…")
         case .createOrInspectContrastLab: String(localized: "Computing WCAG 2.1 contrast & color vision audit…")
+        case .createOrInspectSoundscape: String(localized: "Synthesizing 4-layer procedural ambient soundscape…")
+        case .createOrInspectAppIconKit: String(localized: "Crafting adaptive Liquid Glass app icon & brand kit…")
+        case .createOrInspectTimeline: String(localized: "Extracting chronological milestones with NaturalLanguage…")
+        case .createOrInspectClauseXRay: String(localized: "Running on-device contract clause risk X-Ray…")
+        case .createOrInspectKineticPoster: String(localized: "Choreographing live kinetic typography motion poster…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -15413,6 +15575,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "cylinder.split.1x2.fill"
         case .createOrInspectContrastLab:
             "circle.lefthalf.filled"
+        case .createOrInspectSoundscape:
+            "waveform.badge.magnifyingglass"
+        case .createOrInspectAppIconKit:
+            "app.badge.checkmark.fill"
+        case .createOrInspectTimeline:
+            "calendar.day.timeline.leading"
+        case .createOrInspectClauseXRay:
+            "doc.text.magnifyingglass"
+        case .createOrInspectKineticPoster:
+            "text.word.spacing"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -15582,6 +15754,21 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("wcag") || lower.contains("contrast") || lower.contains("명암비") || lower.contains("색약") || lower.contains("접근성 검사") || lower.contains(".a11y.json") {
             return .createOrInspectContrastLab(promptTopic: prompt)
+        }
+        if lower.contains("soundscape") || lower.contains("사운드스케이프") || lower.contains("백색소음") || lower.contains("빗소리") || lower.contains("ambient mixer") || lower.contains(".soundscape.json") {
+            return .createOrInspectSoundscape(promptTopic: prompt)
+        }
+        if lower.contains("app icon") || lower.contains("icon kit") || lower.contains("앱 아이콘") || lower.contains("아이콘 키트") || lower.contains(".iconkit.json") {
+            return .createOrInspectAppIconKit(promptTopic: prompt)
+        }
+        if lower.contains("timeline") || lower.contains("타임라인") || lower.contains("연대기") || lower.contains("로드맵") || lower.contains("gantt") || lower.contains(".timeline.json") {
+            return .createOrInspectTimeline(promptTopic: prompt)
+        }
+        if lower.contains("clause") || lower.contains("x-ray") || lower.contains("xray") || lower.contains("독소 조항") || lower.contains("계약서 분석") || lower.contains("약관 분석") || lower.contains(".xray.json") {
+            return .createOrInspectClauseXRay(promptTopic: prompt)
+        }
+        if lower.contains("kinetic") || lower.contains("키네틱") || lower.contains("모션 포스터") || lower.contains("타이포그래피 포스터") || lower.contains(".kinetic.json") {
+            return .createOrInspectKineticPoster(promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")

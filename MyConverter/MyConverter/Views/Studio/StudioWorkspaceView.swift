@@ -822,15 +822,13 @@ struct StudioWorkspaceView: View {
                     }
                 }
 
-                StudioLiquidProgressRail(
+                StudioInteractiveLiquidProgressLens(
                     progress: model.executionProgress,
+                    phase: model.executionPhase,
                     primaryTint: phasePrimary,
                     secondaryTint: phaseSecondary,
                     isCompleted: isCompletedBeat
-                )
-                .frame(height: 8)
-                .contentShape(Rectangle())
-                .onTapGesture {
+                ) {
                     withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
                         isStepTraceExpanded.toggle()
                         if isStepTraceExpanded {
@@ -3131,6 +3129,11 @@ private enum StudioOutputFileCategory: Equatable {
     case beatGrid
     case sqlSchema
     case contrastLab
+    case soundscape
+    case appIconKit
+    case timeline
+    case clauseXRay
+    case kineticPoster
     case calendar
     case contact
     case webpage
@@ -3268,6 +3271,21 @@ private enum StudioOutputFileCategory: Equatable {
             if lowerName.hasSuffix(".a11y.json") {
                 return .contrastLab
             }
+            if lowerName.hasSuffix(".soundscape.json") {
+                return .soundscape
+            }
+            if lowerName.hasSuffix(".iconkit.json") {
+                return .appIconKit
+            }
+            if lowerName.hasSuffix(".timeline.json") {
+                return .timeline
+            }
+            if lowerName.hasSuffix(".xray.json") {
+                return .clauseXRay
+            }
+            if lowerName.hasSuffix(".kinetic.json") {
+                return .kineticPoster
+            }
             return .textData
         case "ics":
             return .calendar
@@ -3343,6 +3361,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .beatGrid: return Color(red: 0.94, green: 0.26, blue: 0.44)
         case .sqlSchema: return Color(red: 0.16, green: 0.56, blue: 0.96)
         case .contrastLab: return Color(red: 0.14, green: 0.66, blue: 0.52)
+        case .soundscape: return Color(red: 0.06, green: 0.65, blue: 0.91)
+        case .appIconKit: return Color(red: 0.24, green: 0.51, blue: 0.96)
+        case .timeline: return Color(red: 0.39, green: 0.40, blue: 0.95)
+        case .clauseXRay: return Color(red: 0.94, green: 0.36, blue: 0.32)
+        case .kineticPoster: return Color(red: 0.96, green: 0.25, blue: 0.44)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3410,6 +3433,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .beatGrid: return .purple
         case .sqlSchema: return .teal
         case .contrastLab: return .indigo
+        case .soundscape: return .indigo
+        case .appIconKit: return .purple
+        case .timeline: return .cyan
+        case .clauseXRay: return .orange
+        case .kineticPoster: return .purple
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3477,6 +3505,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .beatGrid: return "square.grid.4x3.fill"
         case .sqlSchema: return "cylinder.split.1x2.fill"
         case .contrastLab: return "circle.lefthalf.filled"
+        case .soundscape: return "waveform.badge.magnifyingglass"
+        case .appIconKit: return "app.badge.checkmark.fill"
+        case .timeline: return "calendar.day.timeline.leading"
+        case .clauseXRay: return "doc.text.magnifyingglass"
+        case .kineticPoster: return "text.word.spacing"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3629,6 +3662,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save SQL")
         case .contrastLab:
             return String(localized: "Save Audit")
+        case .soundscape:
+            return String(localized: "Save Mix")
+        case .appIconKit:
+            return String(localized: "Save Icon Kit")
+        case .timeline:
+            return String(localized: "Save Timeline")
+        case .clauseXRay:
+            return String(localized: "Save X-Ray")
+        case .kineticPoster:
+            return String(localized: "Save Poster")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -5637,6 +5680,56 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .contrastLab:
             StudioInteractiveContrastLabStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .soundscape:
+            StudioInteractiveSoundscapeStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .appIconKit:
+            StudioInteractiveAppIconKitStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .timeline:
+            StudioInteractiveTimelineStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .clauseXRay:
+            StudioInteractiveClauseXRayStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .kineticPoster:
+            StudioInteractiveKineticPosterStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,

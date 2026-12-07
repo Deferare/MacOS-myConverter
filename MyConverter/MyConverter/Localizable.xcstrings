@@ -3085,6 +3085,40 @@
         }
       }
     },
+    "\"Create ambient soundscape from photo in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create ambient soundscape from photo in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 이 사진으로 사운드스케이프 만들어줘\""
+          }
+        }
+      }
+    },
+    "\"Create ambient soundscape in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create ambient soundscape in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 앰비언트 사운드스케이프 만들어줘\""
+          }
+        }
+      }
+    },
     "\"Create animated GIF from images in Studio\"" : {
 
     },
@@ -4172,6 +4206,23 @@
         }
       }
     },
+    "\"Create interactive timeline in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create interactive timeline in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 인터랙티브 타임라인 만들어줘\""
+          }
+        }
+      }
+    },
     "\"Create interactive video storyboard in Studio\"" : {
 
     },
@@ -4310,6 +4361,23 @@
         }
       }
     },
+    "\"Create kinetic typography poster in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create kinetic typography poster in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 키네틱 모션 포스터 만들어줘\""
+          }
+        }
+      }
+    },
     "\"Create light-trails photo in Studio\"" : {
       "localizations" : {
         "de" : {
@@ -4376,6 +4444,23 @@
     },
     "\"Create line chart in Studio\"" : {
 
+    },
+    "\"Create Liquid Glass app icon kit in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create Liquid Glass app icon kit in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 이 이미지로 앱 아이콘 키트 만들어줘\""
+          }
+        }
+      }
     },
     "\"Create long-exposure photo in Studio\"" : {
       "localizations" : {
@@ -5293,6 +5378,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在工作室中解碼二進位 plist」"
+          }
+        }
+      }
+    },
+    "\"Design Liquid Glass app icon in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Design Liquid Glass app icon in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 리퀴드 글래스 앱 아이콘 디자인해줘\""
           }
         }
       }
@@ -9259,6 +9361,23 @@
     "\"Round image corners in Studio\"" : {
 
     },
+    "\"Run clause risk X-Ray in Studio\"" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Run clause risk X-Ray in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 계약서 조항 X-Ray 분석해줘\""
+          }
+        }
+      }
+    },
     "\"Sanitize HAR network trace in Studio\"" : {
       "localizations" : {
         "de" : {
@@ -10706,6 +10825,26 @@
         }
       }
     },
+    "%@ · %@ · 4-layer live synth" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · 4-layer live synth"
+          }
+        }
+      }
+    },
+    "%@ · %@ · Live 4-channel ambient mixer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · Live 4-channel ambient mixer"
+          }
+        }
+      }
+    },
     "%@ · %lld BPM · %@" : {
       "localizations" : {
         "en" : {
@@ -10726,12 +10865,32 @@
         }
       }
     },
+    "%@ · %lld chronological milestones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld chronological milestones"
+          }
+        }
+      }
+    },
     "%@ · %lld items · %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld items · %3$@"
+          }
+        }
+      }
+    },
+    "%@ · %lld milestones" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld milestones"
           }
         }
       }
@@ -13380,6 +13539,9 @@
     "%lld³" : {
 
     },
+    "%lldm" : {
+
+    },
     "%lldms" : {
 
     },
@@ -13966,6 +14128,9 @@
           }
         }
       }
+    },
+    "∞" : {
+
     },
     "♭" : {
 
@@ -18767,6 +18932,26 @@
     "Alpha" : {
 
     },
+    "ambient" : {
+
+    },
+    "Ambient Soundscape" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambient Soundscape"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앰비언트 사운드스케이프"
+          }
+        }
+      }
+    },
     "An audio or video file containing speech to transcribe." : {
 
     },
@@ -21757,6 +21942,12 @@
         }
       }
     },
+    "app icon" : {
+
+    },
+    "App Icon Kit · %@ · Light/Dark/Tinted/Glass" : {
+
+    },
     "App Icon Set" : {
       "localizations" : {
         "de" : {
@@ -21872,6 +22063,9 @@
           }
         }
       }
+    },
+    "App Name or Concept" : {
+
     },
     "App or website screenshot image to audit." : {
 
@@ -22254,6 +22448,9 @@
 
     },
     "Apple Metal Shader · %@() · SwiftUI Stitchable" : {
+
+    },
+    "Apple Vision Subject Cutout · 4 Appearances" : {
 
     },
     "Apple Wallet Pass" : {
@@ -24733,6 +24930,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在封裝 Apple 錢包票卡（.pkpass）…"
+          }
+        }
+      }
+    },
+    "Asset JSON" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asset JSON"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에셋 JSON"
           }
         }
       }
@@ -32358,6 +32572,9 @@
     "Brand HEX Colors" : {
 
     },
+    "brand kit" : {
+
+    },
     "brief" : {
 
     },
@@ -33714,6 +33931,23 @@
         }
       }
     },
+    "Build an interactive milestone timeline & Gantt scrubber (.timeline.json)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build an interactive milestone timeline & Gantt scrubber (.timeline.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 마일스톤 타임라인 & 간트 스크러버 생성 (.timeline.json)"
+          }
+        }
+      }
+    },
     "Build an interactive podcast show notes & transcript webpage (.html)" : {
       "localizations" : {
         "de" : {
@@ -33958,6 +34192,9 @@
           }
         }
       }
+    },
+    "Build interactive timeline from ${sourceFile}" : {
+
     },
     "Build or convert ${targetFormat} feed ${title}" : {
 
@@ -39874,6 +40111,26 @@
     "chords" : {
 
     },
+    "Choreographing live kinetic typography motion poster…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choreographing live kinetic typography motion poster…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 키네틱 타이포그래피 모션 포스터 연출 중…"
+          }
+        }
+      }
+    },
+    "Choreographs a live kinetic typography motion poster (.kinetic.json) with real-time SwiftUI animation styles and color palette extraction." : {
+
+    },
     "chrono" : {
 
     },
@@ -40342,6 +40599,49 @@
           }
         }
       }
+    },
+    "clause" : {
+
+    },
+    "Clause Risk X-Ray" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clause Risk X-Ray"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조항 리스크 X-Ray"
+          }
+        }
+      }
+    },
+    "Clause X-Ray · Safety %lld/100 · %lld clauses" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clause X-Ray · Safety %1$lld/100 · %2$lld clauses"
+          }
+        }
+      }
+    },
+    "Clause X-Ray · Safety %lld/100 · %lld clauses analyzed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clause X-Ray · Safety %1$lld/100 · %2$lld clauses analyzed"
+          }
+        }
+      }
+    },
+    "Clauses or Context" : {
+
     },
     "clean" : {
 
@@ -47548,6 +47848,9 @@
 
     },
     "contract" : {
+
+    },
+    "Contract PDF or Photo" : {
 
     },
     "contrast" : {
@@ -61918,6 +62221,23 @@
     "Craft" : {
 
     },
+    "Craft a live kinetic typography motion poster (.kinetic.json)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Craft a live kinetic typography motion poster (.kinetic.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 키네틱 타이포그래피 모션 포스터 제작 (.kinetic.json)"
+          }
+        }
+      }
+    },
     "Crafted interactive 3D AR spatial model '%@' (.usdz)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -61983,7 +62303,27 @@
         }
       }
     },
+    "Crafting adaptive Liquid Glass app icon & brand kit…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crafting adaptive Liquid Glass app icon & brand kit…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어댑티브 리퀴드 글래스 앱 아이콘 & 브랜드 키트 제작 중…"
+          }
+        }
+      }
+    },
     "Crafting bilingual & SoundAnalysis SDH captions…" : {
+
+    },
+    "Crafts an adaptive Light, Dark, Tinted, and Liquid Glass app icon & brand kit (.iconkit.json) using Apple Vision foreground cutout and CoreImage." : {
 
     },
     "Create ${awardTitle} certificate for ${recipientName}" : {
@@ -63680,6 +64020,23 @@
     "Create AI audio briefing from ${inputFile}" : {
 
     },
+    "Create Ambient Soundscape" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Ambient Soundscape"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앰비언트 사운드스케이프 만들기"
+          }
+        }
+      }
+    },
     "Create an interactive 3D spatial parallax glass card (.parallax.json)" : {
       "localizations" : {
         "en" : {
@@ -64641,6 +64998,23 @@
     "Create interactive study sheet from ${inputFiles}" : {
 
     },
+    "Create Interactive Timeline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Interactive Timeline"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 타임라인 만들기"
+          }
+        }
+      }
+    },
     "Create Interactive Video Storyboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64705,6 +65079,46 @@
           }
         }
       }
+    },
+    "Create Kinetic Typography Poster" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Kinetic Typography Poster"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키네틱 타이포그래피 포스터 만들기"
+          }
+        }
+      }
+    },
+    "Create kinetic typography poster from ${quotePrompt}" : {
+
+    },
+    "Create Liquid Glass App Icon Kit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Liquid Glass App Icon Kit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리퀴드 글래스 앱 아이콘 키트 만들기"
+          }
+        }
+      }
+    },
+    "Create Liquid Glass app icon kit from ${imageFile}" : {
+
     },
     "Create Long-Exposure or Chrono Photo" : {
       "localizations" : {
@@ -70143,6 +70557,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設計漸層排版海報或名言卡片 PNG"
+          }
+        }
+      }
+    },
+    "Design a Liquid Glass App Icon & Brand Kit (.iconkit.json)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Design a Liquid Glass App Icon & Brand Kit (.iconkit.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리퀴드 글래스 앱 아이콘 & 브랜드 키트 디자인 (.iconkit.json)"
           }
         }
       }
@@ -86009,6 +86440,23 @@
         }
       }
     },
+    "Extracting chronological milestones with NaturalLanguage…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting chronological milestones with NaturalLanguage…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NaturalLanguage로 핵심 타임라인 마일스톤 추출 중…"
+          }
+        }
+      }
+    },
     "Extracting color swatches into binary .ase…" : {
       "localizations" : {
         "de" : {
@@ -86933,6 +87381,9 @@
 
     },
     "Extracts audio tracks from video files or converts audio files to M4A, MP3, WAV, FLAC, or Opus using MyConverter." : {
+
+    },
+    "Extracts chronological milestones and dates from any PDF, photo, note, or topic into an interactive timeline scrubber (.timeline.json) using NaturalLanguage and Apple Intelligence." : {
 
     },
     "Extracts dates, merchants, categories, and totals from one or more receipt or invoice photos and PDFs into an import-ready expense ledger CSV." : {
@@ -90665,6 +91116,9 @@
     "flowchart" : {
 
     },
+    "focus" : {
+
+    },
     "folder" : {
 
     },
@@ -92018,6 +92472,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "色域"
+          }
+        }
+      }
+    },
+    "gantt" : {
+
+    },
+    "Gantt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gantt"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "간트"
           }
         }
       }
@@ -96319,6 +96793,9 @@
       }
     },
     "Headline" : {
+
+    },
+    "Headline or Quote" : {
 
     },
     "heic" : {
@@ -101611,6 +102088,23 @@
         }
       }
     },
+    "Interactive Timeline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interactive Timeline"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 타임라인"
+          }
+        }
+      }
+    },
     "Interpreting your prompt & attached files on-device" : {
       "localizations" : {
         "en" : {
@@ -103165,6 +103659,39 @@
     "Keywords" : {
 
     },
+    "kinetic" : {
+
+    },
+    "Kinetic Motion Poster" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kinetic Motion Poster"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키네틱 모션 포스터"
+          }
+        }
+      }
+    },
+    "Kinetic Motion Poster · 4 live animation styles · SwiftUI ready" : {
+
+    },
+    "Kinetic Poster · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Kinetic Poster · %1$@ · %2$@"
+          }
+        }
+      }
+    },
     "KNOW" : {
       "localizations" : {
         "de" : {
@@ -103686,6 +104213,23 @@
         }
       }
     },
+    "Lift subject into a Liquid Glass App Icon Kit (.iconkit.json)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lift subject into a Liquid Glass App Icon Kit (.iconkit.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피사체를 분리해 리퀴드 글래스 앱 아이콘 키트 제작 (.iconkit.json)"
+          }
+        }
+      }
+    },
     "Lift subject with Apple Vision into a 3D spatial parallax card (.parallax.json)" : {
       "localizations" : {
         "en" : {
@@ -104089,6 +104633,29 @@
     "linkedin" : {
 
     },
+    "liquid glass" : {
+
+    },
+    "Liquid Glass App Icon Kit · %@ · Light / Dark / Tinted / Clear" : {
+
+    },
+    "Liquid Glass Icon Kit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquid Glass Icon Kit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리퀴드 글래스 아이콘 키트"
+          }
+        }
+      }
+    },
     "list" : {
 
     },
@@ -104277,6 +104844,23 @@
     },
     "List Supported Formats" : {
 
+    },
+    "Listen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listen"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "듣기"
+          }
+        }
+      }
     },
     "Lists the video, image, or audio output formats supported by MyConverter (such as MP4, MOV, MKV, WebM, GIF, PNG, WebP, HEIC, AVIF, MP3, M4A, FLAC, WAV, Opus)." : {
 
@@ -104855,6 +105439,9 @@
 
     },
     "logo" : {
+
+    },
+    "Logo or Photo" : {
 
     },
     "Logo Overlay" : {
@@ -107539,6 +108126,9 @@
 
     },
     "markdown" : {
+
+    },
+    "Markdown" : {
 
     },
     "mask" : {
@@ -111374,6 +111964,9 @@
     "mood" : {
 
     },
+    "Mood or Scene Prompt" : {
+
+    },
     "More actions" : {
       "localizations" : {
         "de" : {
@@ -111617,6 +112210,9 @@
           }
         }
       }
+    },
+    "motion" : {
+
     },
     "Motion Style" : {
 
@@ -121688,6 +122284,9 @@
         }
       }
     },
+    "Performs an on-device informational clause-by-clause review of contracts or terms (.xray.json) using PDFKit, Apple Vision OCR, and Foundation Models." : {
+
+    },
     "Personal Media Tool" : {
       "localizations" : {
         "de" : {
@@ -123697,6 +124296,23 @@
     },
     "Playback speed multiplier for the generated GIF (0.5x to 3.0x)." : {
 
+    },
+    "Playing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재생 중"
+          }
+        }
+      }
     },
     "Please attach %@ to run this action." : {
 
@@ -128945,6 +129561,9 @@
     "quote video" : {
 
     },
+    "rain" : {
+
+    },
     "rank photos" : {
 
     },
@@ -130240,6 +130859,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用 Vision 遮蔽敏感文字…"
+          }
+        }
+      }
+    },
+    "Redline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redline"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수정 제안"
           }
         }
       }
@@ -138833,6 +139469,9 @@
     "roadmap" : {
 
     },
+    "Roadmap Topic" : {
+
+    },
     "Rotate all PDF pages %lld° clockwise" : {
       "localizations" : {
         "de" : {
@@ -139890,8 +140529,45 @@
         }
       }
     },
+    "Run an on-device contract & fine-print clause risk X-Ray (.xray.json)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run an on-device contract & fine-print clause risk X-Ray (.xray.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온디바이스 계약서·약관 독소 조항 리스크 X-Ray 분석 (.xray.json)"
+          }
+        }
+      }
+    },
+    "Run clause risk X-Ray on ${documentFile}" : {
+
+    },
     "Run Command in Open Studio" : {
 
+    },
+    "Run Contract Clause X-Ray" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Contract Clause X-Ray"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계약서 조항 X-Ray 실행"
+          }
+        }
+      }
     },
     "Run MyConverter Studio Task" : {
 
@@ -140289,6 +140965,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在離線執行 AVAudioEngine 等化器、殘響與真峰值限制器…"
+          }
+        }
+      }
+    },
+    "Running on-device contract clause risk X-Ray…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running on-device contract clause risk X-Ray…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온디바이스 계약서·약관 조항 리스크 X-Ray 분석 중…"
           }
         }
       }
@@ -143145,6 +143838,23 @@
         }
       }
     },
+    "Save Icon Kit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Icon Kit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아이콘 키트 저장"
+          }
+        }
+      }
+    },
     "Save Image" : {
       "localizations" : {
         "de" : {
@@ -143636,6 +144346,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 MIDI"
+          }
+        }
+      }
+    },
+    "Save Mix" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Mix"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "믹스 저장"
           }
         }
       }
@@ -144243,6 +144970,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 PNG"
+          }
+        }
+      }
+    },
+    "Save Poster" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Poster"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포스터 저장"
           }
         }
       }
@@ -145034,6 +145778,23 @@
         }
       }
     },
+    "Save Timeline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Timeline"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타임라인 저장"
+          }
+        }
+      }
+    },
     "Save to Photos" : {
       "localizations" : {
         "de" : {
@@ -145525,6 +146286,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 WebP"
+          }
+        }
+      }
+    },
+    "Save X-Ray" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save X-Ray"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X-Ray 저장"
           }
         }
       }
@@ -146340,6 +147118,9 @@
 
     },
     "scene detection" : {
+
+    },
+    "Scene Photo" : {
 
     },
     "schedule" : {
@@ -154383,6 +155164,9 @@
         }
       }
     },
+    "soundscape" : {
+
+    },
     "Source" : {
       "localizations" : {
         "de" : {
@@ -154445,6 +155229,9 @@
 
     },
     "Source Data or SQL File" : {
+
+    },
+    "Source Document or Image" : {
 
     },
     "Source Files" : {
@@ -161278,6 +162065,26 @@
         }
       }
     },
+    "Synthesize ambient soundscape from ${imageFile}" : {
+
+    },
+    "Synthesize an interactive 4-layer ambient focus soundscape (.soundscape.json)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthesize an interactive 4-layer ambient focus soundscape (.soundscape.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 4레이어 집중 사운드스케이프 합성 (.soundscape.json)"
+          }
+        }
+      }
+    },
     "Synthesize an interactive 16-step live beat grid & drum sequencer (.beatgrid.json)" : {
       "localizations" : {
         "en" : {
@@ -162002,6 +162809,9 @@
         }
       }
     },
+    "Synthesizes an interactive 4-layer procedural ambient focus soundscape (.soundscape.json) from a photo or mood prompt using CoreImage and AVAudioEngine." : {
+
+    },
     "Synthesizes an offline-renderable Mermaid flowchart, sequence, or state diagram (.mmd) from code, documents, or a natural-language topic via FoundationModels." : {
       "localizations" : {
         "de" : {
@@ -162138,6 +162948,23 @@
     },
     "Synthesizing 3×3 SwiftUI MeshGradient palette…" : {
 
+    },
+    "Synthesizing 4-layer procedural ambient soundscape…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthesizing 4-layer procedural ambient soundscape…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4레이어 프로시저럴 앰비언트 사운드스케이프 합성 중…"
+          }
+        }
+      }
     },
     "Synthesizing 60fps Lottie vector motion…" : {
 
@@ -163407,6 +164234,9 @@
 
     },
     "tempo" : {
+
+    },
+    "terms" : {
 
     },
     "tex" : {
@@ -166717,6 +167547,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切換單頁／雙頁跨頁"
+          }
+        }
+      }
+    },
+    "Toggle sleep timer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle sleep timer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수면 타이머 전환"
           }
         }
       }
@@ -174902,6 +175749,23 @@
         }
       }
     },
+    "Turn this photo's mood into a live ambient soundscape (.soundscape.json)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn this photo's mood into a live ambient soundscape (.soundscape.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사진의 분위기를 실시간 앰비언트 사운드스케이프로 합성 (.soundscape.json)"
+          }
+        }
+      }
+    },
     "Turn this recording into a two-host AI podcast discussion (.m4a)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -175598,6 +176462,23 @@
     "UI 디자인 감사" : {
 
     },
+    "Unable to analyze or parse the contract clause X-Ray." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to analyze or parse the contract clause X-Ray."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계약서 조항 X-Ray를 분석할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to analyze or synthesize the interactive beat grid." : {
       "localizations" : {
         "en" : {
@@ -175713,6 +176594,23 @@
         }
       }
     },
+    "Unable to extract or synthesize the interactive timeline." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to extract or synthesize the interactive timeline."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 타임라인을 추출하거나 생성할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to generate or inspect the Apple Metal shader." : {
 
     },
@@ -175805,6 +176703,23 @@
         }
       }
     },
+    "Unable to synthesize or parse the ambient soundscape." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to synthesize or parse the ambient soundscape."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앰비언트 사운드스케이프를 생성하거나 분석할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to synthesize or parse the Cron schedule." : {
 
     },
@@ -175813,6 +176728,40 @@
     },
     "Unable to synthesize or parse the HTTP request collection." : {
 
+    },
+    "Unable to synthesize or parse the kinetic typography poster." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to synthesize or parse the kinetic typography poster."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키네틱 타이포그래피 포스터를 생성하거나 분석할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Unable to synthesize or parse the Liquid Glass app icon kit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to synthesize or parse the Liquid Glass app icon kit."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리퀴드 글래스 앱 아이콘 키트를 생성하거나 분석할 수 없습니다."
+          }
+        }
+      }
     },
     "Unable to synthesize or parse the Mesh Gradient specification." : {
 
@@ -182858,6 +183807,9 @@
         }
       }
     },
+    "xray" : {
+
+    },
     "yaml" : {
 
     },
@@ -183107,6 +184059,9 @@
     "경비 CSV" : {
 
     },
+    "계약서" : {
+
+    },
     "계약서 검토" : {
 
     },
@@ -183191,6 +184146,9 @@
     "데이터베이스" : {
 
     },
+    "독소 조항" : {
+
+    },
     "두 명 팟캐스트" : {
 
     },
@@ -183204,6 +184162,9 @@
 
     },
     "레이텍" : {
+
+    },
+    "로드맵" : {
 
     },
     "로우" : {
@@ -183269,6 +184230,9 @@
     "명언 영상" : {
 
     },
+    "모션 포스터" : {
+
+    },
     "모자이크" : {
 
     },
@@ -183327,6 +184291,9 @@
 
     },
     "배속" : {
+
+    },
+    "백색소음" : {
 
     },
     "번역" : {
@@ -183398,10 +184365,16 @@
     "비트 비주얼라이저" : {
 
     },
+    "빗소리" : {
+
+    },
     "빛궤적" : {
 
     },
     "사운드 하이라이트" : {
+
+    },
+    "사운드스케이프" : {
 
     },
     "사진 선별" : {
@@ -183536,6 +184509,9 @@
     "씬 분석" : {
 
     },
+    "아이콘 키트" : {
+
+    },
     "악보" : {
 
     },
@@ -183557,6 +184533,12 @@
     "액션 보드" : {
 
     },
+    "앱 아이콘" : {
+
+    },
+    "약관" : {
+
+    },
     "어조" : {
 
     },
@@ -183573,6 +184555,9 @@
 
     },
     "여행 지도" : {
+
+    },
+    "연대기" : {
 
     },
     "연사 정리" : {
@@ -183848,10 +184833,19 @@
     "코믹" : {
 
     },
+    "키네틱" : {
+
+    },
     "키워드" : {
 
     },
     "키워드 표시" : {
+
+    },
+    "타이포그래피" : {
+
+    },
+    "타임라인" : {
 
     },
     "타임스탬프" : {

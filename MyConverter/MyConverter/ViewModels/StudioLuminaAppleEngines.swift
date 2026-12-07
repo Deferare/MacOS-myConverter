@@ -758,7 +758,7 @@ nonisolated enum StudioLuminaAppleEngines {
         let lower = (promptTopic ?? "").lowercased()
         var title = "Email Address Extractor"
         var pattern = #"([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})"#
-        var flags = "gm"
+        let flags = "gm"
         var summary = "Matches standard email addresses with capture group"
         var sampleText = "Send notes to team@example.com or studio@example.org before 18:00."
         var tokenPairs: [(String, String)] = [

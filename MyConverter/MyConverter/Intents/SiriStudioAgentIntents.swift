@@ -8729,6 +8729,249 @@ extension AuditWCAGContrastLabIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension AuditWCAGContrastLabIntent: LongRunningIntent {}
 
+// MARK: - Studio Nova App Intents (Soundscape, App Icon Kit, Timeline, Clause X-Ray, Kinetic Poster)
+
+struct CreateAmbientSoundscapeIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Ambient Soundscape"
+    static let description = IntentDescription(
+        "Synthesizes an interactive 4-layer procedural ambient focus soundscape (.soundscape.json) from a photo or mood prompt using CoreImage and AVAudioEngine.",
+        categoryName: "Studio AI",
+        searchKeywords: ["soundscape", "ambient", "focus", "rain", "사운드스케이프", "백색소음", "빗소리"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Scene Photo", supportedContentTypes: [.image])
+    var imageFile: IntentFile?
+
+    @Parameter(title: "Mood or Scene Prompt")
+    var moodPrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Synthesize ambient soundscape from \(\.$imageFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Synthesizing 4-layer procedural ambient soundscape…")
+
+        let urls = [imageFile?.fileURL].compactMap { $0 }
+        let res = try await StudioNovaAppleEngines.createOrInspectSoundscape(urls, promptTopic: moodPrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Ambient Soundscape"),
+                detail: res.summaryText,
+                badges: ["AVAudioEngine", "4-Layer"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateAmbientSoundscapeIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateAmbientSoundscapeIntent: LongRunningIntent {}
+
+struct CreateAppIconKitIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Liquid Glass App Icon Kit"
+    static let description = IntentDescription(
+        "Crafts an adaptive Light, Dark, Tinted, and Liquid Glass app icon & brand kit (.iconkit.json) using Apple Vision foreground cutout and CoreImage.",
+        categoryName: "Studio AI",
+        searchKeywords: ["app icon", "brand kit", "liquid glass", "앱 아이콘", "아이콘 키트"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Logo or Photo", supportedContentTypes: [.image])
+    var imageFile: IntentFile?
+
+    @Parameter(title: "App Name or Concept")
+    var appConcept: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create Liquid Glass app icon kit from \(\.$imageFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Crafting adaptive Liquid Glass app icon & brand kit…")
+
+        let urls = [imageFile?.fileURL].compactMap { $0 }
+        let res = try await StudioNovaAppleEngines.createOrInspectAppIconKit(urls, promptTopic: appConcept)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Liquid Glass Icon Kit"),
+                detail: res.summaryText,
+                badges: ["Vision", "Icon Kit"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateAppIconKitIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateAppIconKitIntent: LongRunningIntent {}
+
+struct CreateInteractiveTimelineIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Interactive Timeline"
+    static let description = IntentDescription(
+        "Extracts chronological milestones and dates from any PDF, photo, note, or topic into an interactive timeline scrubber (.timeline.json) using NaturalLanguage and Apple Intelligence.",
+        categoryName: "Studio AI",
+        searchKeywords: ["timeline", "roadmap", "gantt", "타임라인", "연대기", "로드맵"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Source Document or Image", supportedContentTypes: [.pdf, .plainText, .image])
+    var sourceFile: IntentFile?
+
+    @Parameter(title: "Roadmap Topic")
+    var topic: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Build interactive timeline from \(\.$sourceFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Extracting chronological milestones with NaturalLanguage…")
+
+        let urls = [sourceFile?.fileURL].compactMap { $0 }
+        let res = try await StudioNovaAppleEngines.createOrInspectTimeline(urls, promptTopic: topic)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Interactive Timeline"),
+                detail: res.summaryText,
+                badges: ["NaturalLanguage", "Gantt"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateInteractiveTimelineIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateInteractiveTimelineIntent: LongRunningIntent {}
+
+struct RunClauseXRayIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Run Contract Clause X-Ray"
+    static let description = IntentDescription(
+        "Performs an on-device informational clause-by-clause review of contracts or terms (.xray.json) using PDFKit, Apple Vision OCR, and Foundation Models.",
+        categoryName: "Studio AI",
+        searchKeywords: ["contract", "clause", "xray", "terms", "계약서", "약관", "독소 조항"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Contract PDF or Photo", supportedContentTypes: [.pdf, .plainText, .image])
+    var documentFile: IntentFile?
+
+    @Parameter(title: "Clauses or Context")
+    var clauseText: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Run clause risk X-Ray on \(\.$documentFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Running on-device contract clause risk X-Ray…")
+
+        let urls = [documentFile?.fileURL].compactMap { $0 }
+        let res = try await StudioNovaAppleEngines.createOrInspectClauseXRay(urls, promptTopic: clauseText)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Clause Risk X-Ray"),
+                detail: res.summaryText,
+                badges: ["On-Device AI", "X-Ray"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension RunClauseXRayIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension RunClauseXRayIntent: LongRunningIntent {}
+
+struct CreateKineticPosterIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create Kinetic Typography Poster"
+    static let description = IntentDescription(
+        "Choreographs a live kinetic typography motion poster (.kinetic.json) with real-time SwiftUI animation styles and color palette extraction.",
+        categoryName: "Studio AI",
+        searchKeywords: ["kinetic", "typography", "poster", "motion", "키네틱", "모션 포스터", "타이포그래피"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Reference Image", supportedContentTypes: [.image])
+    var imageFile: IntentFile?
+
+    @Parameter(title: "Headline or Quote")
+    var quotePrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create kinetic typography poster from \(\.$quotePrompt)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Choreographing live kinetic typography motion poster…")
+
+        let urls = [imageFile?.fileURL].compactMap { $0 }
+        let res = try await StudioNovaAppleEngines.createOrInspectKineticPoster(urls, promptTopic: quotePrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Kinetic Motion Poster"),
+                detail: res.summaryText,
+                badges: ["SwiftUI", "Kinetic"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension CreateKineticPosterIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension CreateKineticPosterIntent: LongRunningIntent {}
+
+
 
 
 
