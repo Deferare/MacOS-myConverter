@@ -803,43 +803,24 @@ struct StudioWorkspaceView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(isStepTraceExpanded ? "Collapse execution details" : "Expand execution details"))
 
-                    GlassEffectContainer(spacing: 6) {
-                        HStack(spacing: 6) {
-                            if !isCompletedBeat {
-                                Button {
-                                    model.cancelExecution()
-                                } label: {
-                                    Image(systemName: "stop.fill")
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle(phasePrimary)
-                                        .frame(width: 26, height: 26)
-                                        .glassEffect(.regular.interactive(), in: Circle())
-                                }
-                                .buttonStyle(TactileGlassButtonStyle())
-                                .help("Cancel")
-                                .accessibilityLabel(Text("Cancel"))
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                            isStepTraceExpanded.toggle()
+                            if isStepTraceExpanded {
+                                selectedStepIndex = nil
                             }
-
-                            Button {
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                                    isStepTraceExpanded.toggle()
-                                    if isStepTraceExpanded {
-                                        selectedStepIndex = nil
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: "chevron.down")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
-                                    .frame(width: 26, height: 26)
-                                    .glassEffect(.regular.interactive(), in: Circle())
-                            }
-                            .buttonStyle(TactileGlassButtonStyle())
-                            .help(isStepTraceExpanded ? "Hide details" : "Show details")
-                            .accessibilityLabel(Text(isStepTraceExpanded ? "Hide details" : "Show details"))
                         }
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
+                            .frame(width: 26, height: 26)
+                            .glassEffect(.regular.interactive(), in: Circle())
                     }
+                    .buttonStyle(TactileGlassButtonStyle())
+                    .help(isStepTraceExpanded ? "Hide details" : "Show details")
+                    .accessibilityLabel(Text(isStepTraceExpanded ? "Hide details" : "Show details"))
                 }
 
                 StudioAltairLiquidProgressRail(
@@ -858,14 +839,6 @@ struct StudioWorkspaceView: View {
                             selectedStepIndex = nil
                         }
                     }
-                }
-
-                if !isStepTraceExpanded && nodes.count < 2 {
-                    StudioInteractivePhaseRibbon(
-                        phase: model.executionPhase,
-                        primaryTint: phasePrimary,
-                        secondaryTint: phaseSecondary
-                    )
                 }
 
                 if !isStepTraceExpanded && nodes.count >= 2 {
