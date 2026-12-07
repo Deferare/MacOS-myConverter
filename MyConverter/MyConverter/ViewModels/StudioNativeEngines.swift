@@ -12741,16 +12741,26 @@ nonisolated extension StudioAdvancedEngines {
         let outputDir = try studioOutputDirectory()
         let parsedMetadata = parseMetadataTags(request.metadataTags)
         let cleanSubtitleLang = sanitizeLanguageCode(request.subtitleLanguage)
+        let imageSourceExtensions: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tiff", "tif", "bmp", "gif", "apng"]
+        let mp4FamilyCopyCompatibleSources: Set<String> = ["mp4", "mov", "m4v", "ts", "mkv"]
+        let mkvCopyCompatibleSources: Set<String> = ["mp4", "mov", "m4v", "ts", "mkv", "webm", "avi", "flv"]
 
         func appendCommonOutputArgs(
             to args: inout [String],
             useFilterComplex: Bool,
+            sourceExt: String,
+            itemIsAnimatedWebP: Bool,
+            itemIsStaticImage: Bool,
             autoSubtitleMuxCount: Int = 0,
             autoCoverArtAudioOnly: Bool = false,
             autoCoverArtVideo: Bool = false,
             singleInputAudioOffsetApplied: Bool = false,
             resolvedTargetDuration: Double? = nil
         ) {
+            let itemDisableAudio = effectiveDisableAudio || itemIsStaticImage || itemIsAnimatedWebP
+            let cleanSourceExt = sourceExt.lowercased()
+            let sourceIsImage = imageSourceExtensions.contains(cleanSourceExt)
+
             if let dur = request.durationSeconds, dur > 0.05 {
                 args += ["-t", String(format: "%.3f", dur)]
             }
@@ -12799,7 +12809,7 @@ nonisolated extension StudioAdvancedEngines {
                     return nil
                 }
                 let totalKbps = (mb * 8_192.0 * 0.92) / dur
-                let audioKbps = effectiveDisableAudio ? 0.0 : Double(request.audioBitrateKbps ?? 128)
+                let audioKbps = itemDisableAudio ? 0.0 : Double(request.audioBitrateKbps ?? 128)
                 let videoKbps = Int((totalKbps - audioKbps).rounded())
                 return max(128, min(80_000, videoKbps))
             }()
@@ -12815,13 +12825,26 @@ nonisolated extension StudioAdvancedEngines {
                 || request.toneMapHDRToSDR
                 || wantsPreserveHDR10
                 || wantsPreserveAlpha
+                || sourceIsImage
                 || targetExt == "gif"
-                || isAnimatedWebPTarget
+                || itemIsAnimatedWebP
             let needsAudioReencode = useFilterComplex
                 || !trimmedAF.isEmpty
                 || request.audioBitrateKbps != nil
                 || request.sampleRateHz != nil
                 || request.audioChannels != nil
+
+            let canSafelyCopyVideoStream: Bool = {
+                guard !needsVideoReencode, !sourceIsImage else { return false }
+                switch targetExt {
+                case "mkv":
+                    return mkvCopyCompatibleSources.contains(cleanSourceExt)
+                case "mp4", "mov", "m4v", "ts":
+                    return mp4FamilyCopyCompatibleSources.contains(cleanSourceExt)
+                default:
+                    return false
+                }
+            }()
 
             if autoCoverArtAudioOnly {
                 args += ["-c:v", "mjpeg", "-disposition:v:0", "attached_pic"]
@@ -12831,8 +12854,11 @@ nonisolated extension StudioAdvancedEngines {
             } else if effectiveDisableVideo {
                 args.append("-vn")
             } else {
+                var gifFilterHandledFPS = false
                 if !useFilterComplex && targetExt == "gif" && !combinedVF.contains("palettegen") {
-                    let baseGifVF = combinedVF.isEmpty ? "fps=15,scale=720:-2:flags=lanczos" : combinedVF
+                    let gifFPS = request.frameRate.map { String(format: "%.3g", min(max($0, 1), 60)) } ?? "15"
+                    let baseGifVF = combinedVF.isEmpty ? "fps=\(gifFPS),scale=720:-2:flags=lanczos" : combinedVF
+                    gifFilterHandledFPS = combinedVF.isEmpty
                     args += ["-vf", "\(baseGifVF),split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5"]
                 } else if !combinedVF.isEmpty {
                     let normalizedVF: String
@@ -12845,14 +12871,17 @@ nonisolated extension StudioAdvancedEngines {
                     }
                     args += ["-vf", normalizedVF]
                 }
-                if let fps = request.frameRate, fps >= 1, fps <= 120 {
+                if !gifFilterHandledFPS, let fps = request.frameRate, fps >= 1, fps <= 120 {
                     args += ["-r", String(format: "%.3g", fps)]
                 }
-                let rawResolvedVC = isAnimatedWebPTarget
+                let rawResolvedVC = itemIsAnimatedWebP
                     ? "libwebp_anim"
                     : sanitizeVideoCodec(request.videoCodec, targetExt: targetExt)
                 let defaultHardwareVC: String? = {
                     guard rawResolvedVC == nil else { return nil }
+                    if itemIsStaticImage {
+                        return targetExt == "webp" ? "libwebp" : nil
+                    }
                     if wantsPreserveAlpha {
                         switch targetExt {
                         case "mov": return "prores_videotoolbox"
@@ -12861,19 +12890,11 @@ nonisolated extension StudioAdvancedEngines {
                         }
                     }
                     if wantsPreserveHDR10 { return "hevc_videotoolbox" }
-                    let wantsLosslessMux = (autoCoverArtVideo || autoSubtitleMuxCount > 0) && !needsVideoReencode
+                    let wantsLosslessMux = (autoCoverArtVideo || autoSubtitleMuxCount > 0) && canSafelyCopyVideoStream
                     guard !wantsLosslessMux else { return nil }
-                    // Pure container change with no video filters/bitrate/quality/FPS overrides:
-                    // preserve original video stream losslessly instead of forcing H.264 re-encoding.
-                    if !needsVideoReencode {
-                        switch targetExt {
-                        case "mp4", "mov", "m4v", "mkv", "ts":
-                            return "copy"
-                        case "webm":
-                            return "libvpx-vp9"
-                        default:
-                            return nil
-                        }
+                    // Pure container change between compatible formats: preserve video stream losslessly.
+                    if canSafelyCopyVideoStream {
+                        return "copy"
                     }
                     switch targetExt {
                     case "mp4", "mov", "m4v", "mkv", "ts":
@@ -12888,7 +12909,7 @@ nonisolated extension StudioAdvancedEngines {
                 if autoCoverArtVideo {
                     if let resolvedVC, !(resolvedVC == "copy" && needsVideoReencode) {
                         args += ["-c:v:0", resolvedVC]
-                    } else if !needsVideoReencode {
+                    } else if canSafelyCopyVideoStream {
                         args += ["-c:v:0", "copy"]
                     }
                     args += ["-c:v:1", "mjpeg", "-disposition:v:1", "attached_pic"]
@@ -12896,7 +12917,7 @@ nonisolated extension StudioAdvancedEngines {
                     if !(resolvedVC == "copy" && needsVideoReencode) {
                         args += ["-c:v", resolvedVC]
                     }
-                } else if autoSubtitleMuxCount > 0 && !needsVideoReencode {
+                } else if autoSubtitleMuxCount > 0 && canSafelyCopyVideoStream {
                     args += ["-c:v", "copy"]
                 }
 
@@ -12916,15 +12937,22 @@ nonisolated extension StudioAdvancedEngines {
                     args += ["-alpha_quality", "0.75"]
                 }
 
-                if let q = request.quality, q >= 1, q <= 100 {
+                // Skip -q:v when an explicit or targetSizeMB-derived video bitrate is active so VideoToolbox honors -b:v.
+                if effectiveVideoBitrateKbps == nil, let q = request.quality, q >= 1, q <= 100 {
                     let vc = resolvedVC ?? ""
                     if vc == "libvpx-vp9" || vc == "libsvtav1" {
                         let crf = max(4, min(51, Int((Double(100 - q) * 0.51).rounded())))
                         args += ["-crf", "\(crf)"]
-                        if vc == "libvpx-vp9" && effectiveVideoBitrateKbps == nil {
+                        if vc == "libvpx-vp9" {
                             args += ["-b:v", "0"]
                         }
-                    } else {
+                    } else if vc == "libwebp" || vc == "libwebp_anim" || targetExt == "webp" {
+                        args += ["-quality", "\(q)"]
+                    } else if vc == "mjpeg" || targetExt == "jpg" || targetExt == "jpeg" {
+                        // FFmpeg mjpeg qscale is inverted (2 = highest quality, 31 = lowest).
+                        let mjpegQ = max(2, min(31, Int((31.0 - (Double(q) / 100.0) * 29.0).rounded())))
+                        args += ["-q:v", "\(mjpegQ)"]
+                    } else if vc != "copy" {
                         args += ["-q:v", "\(q)"]
                     }
                 }
@@ -12949,18 +12977,31 @@ nonisolated extension StudioAdvancedEngines {
                 }
             }
 
-            if effectiveDisableAudio {
+            if itemDisableAudio {
                 args.append("-an")
             } else {
                 if !useFilterComplex && !trimmedAF.isEmpty {
                     args += ["-af", trimmedAF]
                 }
-                if let resolvedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt) {
+                let sanitizedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt)
+                let defaultAC: String? = {
+                    guard sanitizedAC == nil else { return nil }
+                    if (autoSubtitleMuxCount > 0 || autoCoverArtAudioOnly || autoCoverArtVideo || singleInputAudioOffsetApplied) && !needsAudioReencode {
+                        return "copy"
+                    }
+                    switch targetExt {
+                    case "webm":
+                        return ["webm", "opus", "ogg"].contains(cleanSourceExt) && !needsAudioReencode ? "copy" : "libopus"
+                    case "m4a", "m4r":
+                        return ["m4a", "m4r", "aac"].contains(cleanSourceExt) && !needsAudioReencode ? "copy" : "aac"
+                    default:
+                        return nil
+                    }
+                }()
+                if let resolvedAC = sanitizedAC ?? defaultAC {
                     if !(resolvedAC == "copy" && needsAudioReencode) {
                         args += ["-c:a", resolvedAC]
                     }
-                } else if (autoSubtitleMuxCount > 0 || autoCoverArtAudioOnly || autoCoverArtVideo || singleInputAudioOffsetApplied) && !needsAudioReencode {
-                    args += ["-c:a", "copy"]
                 }
                 if let aBitrate = request.audioBitrateKbps, aBitrate >= 32, aBitrate <= 1024 {
                     args += ["-b:a", "\(aBitrate)k"]
@@ -13006,7 +13047,7 @@ nonisolated extension StudioAdvancedEngines {
                 args += ["-f", "ipod"]
             }
 
-            if targetExt == "gif" || isAnimatedWebPTarget {
+            if targetExt == "gif" || itemIsAnimatedWebP {
                 args += ["-loop", "0"]
             }
 
@@ -13014,7 +13055,7 @@ nonisolated extension StudioAdvancedEngines {
                 args += ["-plays", "0"]
             }
 
-            if isStaticImageTarget {
+            if itemIsStaticImage {
                 args += ["-frames:v", "1"]
             }
         }
@@ -13035,6 +13076,7 @@ nonisolated extension StudioAdvancedEngines {
             }
 
             let stem = safeStem(from: cappedFiles.first?.filename ?? "studio_mix", fallback: "studio_mix")
+            let primarySourceExt = URL(filePath: cappedFiles.first?.filename ?? "").pathExtension.lowercased()
             let destURL = outputDir.appending(
                 path: "\(stem)_ffmpeg_\(UUID().uuidString.prefix(6)).\(targetExt)",
                 directoryHint: .notDirectory
@@ -13069,6 +13111,9 @@ nonisolated extension StudioAdvancedEngines {
                 appendCommonOutputArgs(
                     to: &args,
                     useFilterComplex: !trimmedFC.isEmpty,
+                    sourceExt: primarySourceExt,
+                    itemIsAnimatedWebP: isAnimatedWebPTarget,
+                    itemIsStaticImage: isStaticImageTarget,
                     autoSubtitleMuxCount: subtitleCount,
                     autoCoverArtAudioOnly: wantsCoverArtAttach && isAudioOnlyTarget,
                     autoCoverArtVideo: wantsCoverArtAttach && !isAudioOnlyTarget,
@@ -13119,9 +13164,13 @@ nonisolated extension StudioAdvancedEngines {
 
         for (fileIdx, file) in targetFiles.enumerated() {
             try Task.checkCancellation()
-            let fallbackExt = URL(filePath: file.filename).pathExtension.isEmpty ? "mp4" : URL(filePath: file.filename).pathExtension
+            let fileExtLower = URL(filePath: file.filename).pathExtension.lowercased()
+            let fallbackExt = fileExtLower.isEmpty ? "mp4" : fileExtLower
             let src = try materialize(file, fallbackExtension: fallbackExt)
             defer { if src.ownsTemp { try? OutputPathUtilities.removeFileIfExists(at: src.url) } }
+
+            let fileIsAnimatedWebP = (targetExt == "webp" && StudioWorkspaceModel.isVideoFile(file))
+            let fileIsStaticImage = imageOnlyExtensions.contains(targetExt) && !fileIsAnimatedWebP
 
             let stem = safeStem(from: file.filename, fallback: "studio_out")
             let destURL = outputDir.appending(
@@ -13132,6 +13181,8 @@ nonisolated extension StudioAdvancedEngines {
             let applySingleInputAudioOffset = (request.audioDelaySeconds.map { abs($0) >= 0.01 } ?? false)
                 && !effectiveDisableVideo
                 && !effectiveDisableAudio
+                && !fileIsStaticImage
+                && !fileIsAnimatedWebP
                 && sanitizedMaps.isEmpty
 
             let expectedDur: Double?
@@ -13167,6 +13218,9 @@ nonisolated extension StudioAdvancedEngines {
                 appendCommonOutputArgs(
                     to: &args,
                     useFilterComplex: false,
+                    sourceExt: fileExtLower,
+                    itemIsAnimatedWebP: fileIsAnimatedWebP,
+                    itemIsStaticImage: fileIsStaticImage,
                     singleInputAudioOffsetApplied: applySingleInputAudioOffset,
                     resolvedTargetDuration: expectedDur
                 )

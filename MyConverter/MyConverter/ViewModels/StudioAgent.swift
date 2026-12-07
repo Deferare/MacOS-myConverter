@@ -68,6 +68,11 @@ enum StudioOnDeviceModelProvider {
         primaryModel.capabilities.contains(.vision)
     }
 
+    @available(iOS 27.0, macOS 27.0, *)
+    nonisolated static var supportsReasoning: Bool {
+        primaryModel.capabilities.contains(.reasoning)
+    }
+
     nonisolated static func verifyAvailability() throws {
         switch primaryModel.availability {
         case .available:
@@ -99,6 +104,13 @@ enum StudioOnDeviceModelProvider {
         instructions: String
     ) -> LanguageModelSession {
         LanguageModelSession(model: model, tools: tools, instructions: instructions)
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    nonisolated static func makeDynamicSession<P: LanguageModelSession.DynamicProfile>(
+        profile: sending P
+    ) -> LanguageModelSession {
+        LanguageModelSession(profile: profile)
     }
 }
 #endif
@@ -257,10 +269,10 @@ enum StudioCapabilityRegistry {
             id: "domain-document-text",
             toolName: "processDocuments",
             domain: .documentAndText,
-            supportedKinds: [.text, .pdf, .image],
+            supportedKinds: [.text, .pdf, .image, .video, .audio],
             minFileCount: 1,
-            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
-            suggestionCapabilityLine: "Documents, Office & Data: read/search text, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
+            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
+            suggestionCapabilityLine: "Documents, Office & Data: read/search text, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
         ),
         StudioToolDescriptor(
             id: "domain-speech-subtitles",
@@ -891,7 +903,7 @@ actor StudioAgentContext {
 
         let useDirectAgentAnswer: Bool = {
             guard let answer = cleanAgentSummary, !answer.isEmpty, !isRawJSONSummary else { return false }
-            guard finalFiles.isEmpty, lastStep.systemImage != "sparkles", answer.count >= 60 else { return false }
+            guard finalFiles.isEmpty, lastStep.systemImage != "sparkles", answer.count >= 20 else { return false }
             guard let rawText = lastStep.textOutput, !rawText.isEmpty else { return false }
             return true
         }()
@@ -1109,7 +1121,7 @@ enum StudioAgentRunner {
             attachedKinds: attachedKinds,
             fileCount: workingFiles.count
         )
-        let coreInstructions = """
+        let coreSystemPrompt = """
         You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio.
         Current date: \(currentDateLine)
         Workspace files (\(workingFiles.count)):
@@ -1118,12 +1130,16 @@ enum StudioAgentRunner {
         Rules:
         1. ALWAYS call tools to process, convert, inspect, analyze, or edit attached files — never claim a task was completed without calling a tool.
         2. For any video/audio/image format or codec conversion, VideoToolbox encoding (H.264/HEVC/10-bit HDR/ProRes), bitrate/quality/FPS/trim, -vf/-af/-filter_complex, -map tracks, subtitle extraction/muxing, sync delay, HDR-to-SDR, metadata, or cover art, call `transcodeMedia` directly (leave unmentioned options nil for Auto). Call `inspectOrCompareMedia(operation: "inspectStreams")` first when picking a specific stream index or language.
-        3. For specialized native workflows (AVFoundation/CoreImage/Metal/ImageIO/Vision/SoundAnalysis/Accelerate vDSP, PDFKit, documents/Office/JSON/CSV/SQLite, Speech/subtitles/Apple Translation/TTS, 3D USDZ/STL/interactive HTML, composition, ZIP/rename, presets), call `activateMediaToolkit(domains: [...])` first to mount the needed tool(s) on the next step (set `replaceExisting: true` when switching to a new stage in a multi-domain pipeline):
+        3. Chain multiple tools in order whenever needed — each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
+        4. Self-verify `Verified outputs:` after every step against the requested format, extension, resolution, codec, duration, and size. If anything mismatches, immediately run a corrective step before finishing.
+        5. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
+        6. After all tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
+        """
+        let tier1Instructions = """
+        \(coreSystemPrompt)
+
+        On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount any specialized workflow on the next step (set `replaceExisting: true` when switching stages):
         \(domainMenu)
-        4. Chain multiple tools in order whenever needed — each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
-        5. Self-verify `Verified outputs:` after every step against the requested format, extension, resolution, codec, duration, and size. If anything mismatches, immediately run a corrective step before finishing.
-        6. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
-        7. After all tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
         """
 
         var coreTools = buildCoreTools(
@@ -1134,7 +1150,7 @@ enum StudioAgentRunner {
         )
         coreTools = await trimToolsToFitContextBudget(
             tools: coreTools,
-            instructions: coreInstructions,
+            instructions: tier1Instructions,
             prompt: prompt,
             contextSize: contextWindowTokens
         )
@@ -1150,17 +1166,19 @@ enum StudioAgentRunner {
         )
         let codexProfile = StudioCodexDynamicProfile(
             model: StudioOnDeviceModelProvider.localLanguageModel,
-            baseInstructionsText: coreInstructions,
+            coreSystemPrompt: coreSystemPrompt,
+            tier1DomainMenu: domainMenu,
             coreTools: coreTools,
             context: context,
             profileBridge: profileBridge,
             requireInitialToolCall: requireInitialToolCall,
             maxToolCalls: 8,
             reasoningLevel: reasoningLevel,
+            compactHistoryMaxChars: 360,
             onReasoningWhisper: onReasoningWhisper,
             onPlanReady: onPlanReady
         )
-        let session = LanguageModelSession(profile: codexProfile)
+        let session = StudioOnDeviceModelProvider.makeDynamicSession(profile: codexProfile)
         let agentOptions = GenerationOptions(samplingMode: .greedy)
 
         do {
@@ -1286,62 +1304,38 @@ enum StudioAgentRunner {
                 return partial
             }
 
-            // Lean on-device recovery session if DynamicProfile or context budget fails
-            let activated = profileBridge.snapshot().domains
-            var leanTools: [any Tool] = [
+            // Compact DynamicProfile recovery session under context-window pressure (zero keyword routing)
+            let shortNames = workingFiles.prefix(6).map(\.filename).joined(separator: ", ")
+            let compactSystemPrompt = """
+            You are MyConverter Studio on-device AI. Files (\(workingFiles.count)): \(shortNames).
+            Call `transcodeMedia` for FFmpeg/VideoToolbox conversion, `inspectOrCompareMedia` to inspect, or `activateMediaToolkit(domains: [...])` to mount native Apple tools, then reply with one short sentence in the user's language.
+            """
+            let compactDomainList = StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", ")
+            let recoveryCoreTools: [any Tool] = [
                 StudioTranscodeMediaTool(context: context),
+                StudioActivateToolkitTool(context: context),
                 StudioMediaInspectTool(context: context)
             ]
-            for domain in activated {
-                leanTools.append(contentsOf: buildDomainTools(for: domain, context: context))
-            }
-            if leanTools.count > 4 {
-                leanTools = Array(leanTools.prefix(4))
-            }
-            let shortNames = workingFiles.prefix(4).map(\.filename).joined(separator: ", ")
-            let compactInstructions = """
-            You are MyConverter Studio on-device AI. Files (\(workingFiles.count)): \(shortNames).
-            Call the needed tool(s) to complete the request, then reply with one short sentence in the user's language.
-            """
-            leanTools = await trimToolsToFitContextBudget(
-                tools: leanTools,
-                instructions: compactInstructions,
-                prompt: prompt,
-                contextSize: contextWindowTokens
+            let recoveryProfile = StudioCodexDynamicProfile(
+                model: StudioOnDeviceModelProvider.localLanguageModel,
+                coreSystemPrompt: compactSystemPrompt,
+                tier1DomainMenu: "Domains: \(compactDomainList)",
+                coreTools: recoveryCoreTools,
+                context: context,
+                profileBridge: profileBridge,
+                requireInitialToolCall: !workingFiles.isEmpty,
+                maxToolCalls: 4,
+                reasoningLevel: nil,
+                compactHistoryMaxChars: 180,
+                onReasoningWhisper: onReasoningWhisper,
+                onPlanReady: onPlanReady
             )
-            let retrySession = StudioOnDeviceModelProvider.makeSession(
-                model: localModel,
-                tools: leanTools,
-                instructions: compactInstructions
-            )
+            let retrySession = StudioOnDeviceModelProvider.makeDynamicSession(profile: recoveryProfile)
             do {
-                let retryResponse: LanguageModelSession.Response<String>
-                if !visualAttachments.isEmpty {
-                    let multimodalPrompt = Prompt {
-                        prompt
-                        for visual in visualAttachments {
-                            Attachment(visual.image).label(visual.filename)
-                        }
-                    }
-                    do {
-                        retryResponse = try await retrySession.respond(
-                            to: multimodalPrompt,
-                            options: GenerationOptions(samplingMode: .greedy)
-                        )
-                    } catch is CancellationError {
-                        throw CancellationError()
-                    } catch {
-                        retryResponse = try await retrySession.respond(
-                            to: prompt,
-                            options: GenerationOptions(samplingMode: .greedy)
-                        )
-                    }
-                } else {
-                    retryResponse = try await retrySession.respond(
-                        to: prompt,
-                        options: GenerationOptions(samplingMode: .greedy)
-                    )
-                }
+                let retryResponse = try await retrySession.respond(
+                    to: prompt,
+                    options: GenerationOptions(samplingMode: .greedy)
+                )
                 try Task.checkCancellation()
                 if let built = await context.buildFinalResult(agentSummary: retryResponse.content) {
                     return built
@@ -1522,7 +1516,10 @@ enum StudioAgentRunner {
     private nonisolated static func selectCodexReasoningLevel(
         fileCount: Int,
         promptLength: Int
-    ) -> ContextOptions.ReasoningLevel {
+    ) -> ContextOptions.ReasoningLevel? {
+        guard StudioOnDeviceModelProvider.supportsReasoning else {
+            return nil
+        }
         if fileCount >= 4 || promptLength >= 160 {
             return .deep
         }
@@ -1662,13 +1659,23 @@ private extension SessionPropertyValues {
 @available(iOS 27.0, macOS 27.0, *)
 private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.DynamicProfile {
     let model: any LanguageModel
-    let baseInstructionsText: String
+    let coreSystemPrompt: String
+    let tier1DomainMenu: String
     let coreTools: [any Tool]
     let context: StudioAgentContext
     let profileBridge: StudioDynamicProfileBridge
     let requireInitialToolCall: Bool
     let maxToolCalls: Int
-    let reasoningLevel: ContextOptions.ReasoningLevel
+    let reasoningLevel: ContextOptions.ReasoningLevel?
+    let compactHistoryMaxChars: Int
+
+    private var effectiveReasoningLevel: ContextOptions.ReasoningLevel? {
+        model.capabilities.contains(.reasoning) ? reasoningLevel : nil
+    }
+
+    private var effectiveFinalizeReasoningLevel: ContextOptions.ReasoningLevel? {
+        model.capabilities.contains(.reasoning) ? .light : nil
+    }
     let onReasoningWhisper: @Sendable (String) -> Void
     let onPlanReady: @Sendable (String) -> Void
 
@@ -1676,8 +1683,24 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     private let activeDomains = SessionProperty(\.studioActiveDomains)
     private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
 
-    /// Mounts newly activated native domain tools first, then retains only high-value core
-    /// tools within a strict Tier-2 budget so the 4K on-device context window is never overflowed.
+    private var tier1InstructionsText: String {
+        """
+        \(coreSystemPrompt)
+
+        On-demand native toolkits — call `activateMediaToolkit(domains: [...])` to mount any specialized workflow on the next step (set `replaceExisting: true` when switching stages):
+        \(tier1DomainMenu)
+        """
+    }
+
+    private var finalizeInstructionsText: String {
+        """
+        \(coreSystemPrompt)
+        Tool execution is complete. Reply with one crisp final sentence in the same language as the user's prompt.
+        """
+    }
+
+    /// Mounts newly activated native domain tools first, then guarantees `activateMediaToolkit` and
+    /// `transcodeMedia` stay available for multi-stage chaining within a 6-tool Tier-2 ceiling.
     private func buildExpandedTools(for domains: Set<StudioMediaDomain>) -> [any Tool] {
         var combined: [any Tool] = []
         var seen = Set<String>()
@@ -1692,10 +1715,10 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 add(tool)
             }
         }
-        // 2. Keep essential core tools for chaining/swapping within a strict 5-tool Tier-2 ceiling
+        // 2. Always preserve activateMediaToolkit + transcodeMedia, then fill remaining core slots up to 6
         let corePriorityOrder = ["transcodeMedia", "activateMediaToolkit", "manageWorkspaceFiles", "inspectOrCompareMedia", "askUserClarification"]
         for preferredName in corePriorityOrder {
-            guard combined.count < 5 else { break }
+            guard combined.count < 6 else { break }
             if let coreTool = coreTools.first(where: { $0.name == preferredName }) {
                 add(coreTool)
             }
@@ -1703,28 +1726,34 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         return combined
     }
 
+    /// Uses compact domain names instead of repeating the full 14-domain Tier-1 menu,
+    /// reclaiming ~450-550 tokens inside the 4K on-device context window for Tier-2 tool schemas.
     private func buildExpandedInstructions(for domains: Set<StudioMediaDomain>) -> String {
         let activeNames = domains.map(\.rawValue).sorted().joined(separator: ", ")
+        let swappable = StudioMediaDomain.allCases
+            .filter { !domains.contains($0) }
+            .map(\.rawValue)
+            .joined(separator: ", ")
         return """
-        \(baseInstructionsText)
+        \(coreSystemPrompt)
 
         Active toolkits: \(activeNames).
-        Call the newly mounted tool(s) now to complete the user's request. Chain with `transcodeMedia` if format conversion is also needed, call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch to a different domain stage, verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
+        Call the mounted tool(s) now. Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages (other domains: \(swappable)). Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
         """
     }
 
     var body: some LanguageModelSession.DynamicProfile {
         if clarificationAsked.wrappedValue || toolCallCount.wrappedValue >= maxToolCalls {
             Profile {
-                Instructions(baseInstructionsText)
+                Instructions(finalizeInstructionsText)
             }
             .model(model)
             .samplingMode(.greedy)
-            .reasoningLevel(.light)
+            .reasoningLevel(effectiveFinalizeReasoningLevel)
             .toolCallingMode(.disallowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
-                StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: 360)
+                StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
             }
         } else if !activeDomains.wrappedValue.isEmpty {
             Profile {
@@ -1733,11 +1762,11 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
             .model(model)
             .samplingMode(.greedy)
-            .reasoningLevel(reasoningLevel)
+            .reasoningLevel(effectiveReasoningLevel)
             .toolCallingMode(.allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
-                StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: 360)
+                StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
             }
             .onReasoning { reasoning in
                 if let snippet = StudioAgentRunner.extractReasoningSnippet(from: reasoning) {
@@ -1757,16 +1786,16 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             }
         } else {
             Profile {
-                Instructions(baseInstructionsText)
+                Instructions(tier1InstructionsText)
                 coreTools
             }
             .model(model)
             .samplingMode(.greedy)
-            .reasoningLevel(reasoningLevel)
+            .reasoningLevel(effectiveReasoningLevel)
             .toolCallingMode(toolCallCount.wrappedValue == 0 && requireInitialToolCall ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
-                StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: 360)
+                StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
             }
             .onReasoning { reasoning in
                 if let snippet = StudioAgentRunner.extractReasoningSnippet(from: reasoning) {
@@ -3067,24 +3096,27 @@ private nonisolated struct StudioPDFToolsTool: Tool {
 /// Documents, Office (DOCX/XLSX/PPTX), Structured Configs, SQLite & Scan Tool
 private nonisolated struct StudioDocumentAndTextTool: Tool {
     let name = "processDocuments"
-    let description = "Process text, code, Office & data files: read/search text (readText), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
+    let description = "Process text, code, Office & data files: read/search text (readText), save synthesized summary/note/report as md/txt/pdf/html (saveTextFile), convert to Markdown (toMarkdown), create/convert DOCX (wordDOCX), XLSX (excelXLSX), PPTX (powerPointPPTX), convert JSON/YAML/TOML/CSV/XML/Plist (convertStructuredConfig), extract structured JSON (extractJSON) or expense CSV (extractExpenseCSV), AI document compare (compareDocuments) or risk/action audit (auditRisksAndActions), publish EPUB (publishEPUB), SQLite report (sqliteReport), encrypt/decrypt vault (vaultEncryptDecrypt), or clean document scan (cleanDocumentScan)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "Document operation.", .anyOf([
-            "readText", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
+            "readText", "saveTextFile", "toMarkdown", "wordDOCX", "excelXLSX", "powerPointPPTX",
             "convertStructuredConfig", "extractJSON", "extractExpenseCSV",
             "compareDocuments", "auditRisksAndActions", "publishEPUB",
             "sqliteReport", "vaultEncryptDecrypt", "cleanDocumentScan"
         ]))
         var operation: String
 
-        @Guide(description: "Target format (e.g. md, pdf, docx, xlsx, pptx, json, yaml, toml, csv, xml, plist, html) or vault mode (encrypt/decrypt).")
+        @Guide(description: "Target format (e.g. md, txt, pdf, html, docx, xlsx, pptx, json, yaml, toml, csv, xml, plist) or vault mode (encrypt/decrypt).")
         var targetFormatOrMode: String?
 
         @Guide(description: "Optional search query, title, table filter, or passphrase.")
         var queryOrTitle: String?
+
+        @Guide(description: "For saveTextFile: full text/Markdown content to save into the output file.")
+        var textContent: String?
 
         @Guide(description: "Optional slide count (for PPTX) or start line (for readText).")
         var countOrStartLine: Int?
@@ -3095,6 +3127,26 @@ private nonisolated struct StudioDocumentAndTextTool: Tool {
 
     func call(arguments: Arguments) async throws -> String {
         let fmt = arguments.targetFormatOrMode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "md"
+        if arguments.operation == "saveTextFile" {
+            let body = arguments.textContent?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let resolvedBody: String
+            if !body.isEmpty {
+                resolvedBody = body
+            } else {
+                resolvedBody = await context.readFullExtractedText()
+            }
+            guard !resolvedBody.isEmpty else {
+                return "No text content available to save. Extract or read text first, or pass textContent."
+            }
+            let allowedExts: Set<String> = ["md", "txt", "pdf", "html", "srt", "vtt", "json", "csv"]
+            let cleanExt = allowedExts.contains(fmt.lowercased()) ? fmt.lowercased() : "md"
+            return try await context.recordTextIntelligence(
+                title: arguments.queryOrTitle ?? "Studio Note",
+                content: resolvedBody,
+                saveAsFile: true,
+                fileExtension: cleanExt
+            )
+        }
         let action: StudioResolvedAction
         switch arguments.operation {
         case "readText":
@@ -3738,6 +3790,7 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
+        hasZIPs: Bool = false,
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
@@ -3766,6 +3819,7 @@ extension StudioAgentRunner {
             hasImages: hasImages,
             hasAudio: hasAudio,
             hasPDFs: hasPDFs,
+            hasZIPs: hasZIPs,
             hasTextDocuments: hasTextDocuments,
             fileCount: fileCount
         )
@@ -3784,7 +3838,7 @@ extension StudioAgentRunner {
         let query = """
         \(nativeDirective)
         Partial input: "\(effectiveInput)"
-        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(resultBlock)\(flowBlock)\(metadataBlock)
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(resultBlock)\(flowBlock)\(metadataBlock)
         """
         let lowerInput = trimmed.lowercased()
         let session = StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions)
@@ -3839,6 +3893,7 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
+        hasZIPs: Bool = false,
         hasTextDocuments: Bool,
         richFileContext: String? = nil
     ) async -> String? {
@@ -3853,6 +3908,7 @@ extension StudioAgentRunner {
             hasImages: hasImages,
             hasAudio: hasAudio,
             hasPDFs: hasPDFs,
+            hasZIPs: hasZIPs,
             hasTextDocuments: hasTextDocuments,
             fileCount: fileCount
         )
@@ -3868,7 +3924,7 @@ extension StudioAgentRunner {
         let query = """
         \(nativeDirective)
         User draft: "\(trimmed)"
-        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), text=\(hasTextDocuments)\(metadataBlock)
+        Attached files: count=\(fileCount), video=\(hasVideos), image=\(hasImages), audio=\(hasAudio), pdf=\(hasPDFs), zip=\(hasZIPs), text=\(hasTextDocuments)\(metadataBlock)
         """
         guard let response = try? await StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions).respond(
             to: query,
@@ -3912,6 +3968,7 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
+        hasZIPs: Bool = false,
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
         latestResultContext: String? = nil,
@@ -3929,6 +3986,7 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
+        hasZIPs: Bool = false,
         hasTextDocuments: Bool,
         richFileContext: String? = nil
     ) async -> String? {

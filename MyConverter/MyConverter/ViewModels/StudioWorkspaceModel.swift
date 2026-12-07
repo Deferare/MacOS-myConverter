@@ -327,6 +327,7 @@ final class StudioWorkspaceModel {
         let hasImg = hasImages
         let hasAud = hasAudio
         let hasPDF = hasPDFs
+        let hasZIP = hasZIPs
         let hasTxt = hasTextDocuments
         let richMeta = attachedFileSignals.richContextSummary
         let recentSnapshot = recentExecutedPrompts
@@ -348,6 +349,7 @@ final class StudioWorkspaceModel {
                 hasImages: hasImg,
                 hasAudio: hasAud,
                 hasPDFs: hasPDF,
+                hasZIPs: hasZIP,
                 hasTextDocuments: hasTxt,
                 richFileContext: richMeta.isEmpty ? nil : richMeta,
                 latestResultContext: latestContext,
@@ -429,7 +431,10 @@ final class StudioWorkspaceModel {
     isolated deinit {
         runningTask?.cancel()
         progressPulseTask?.cancel()
+        signalProbeTask?.cancel()
+        initialSuggestionTask?.cancel()
         liveSuggestionTask?.cancel()
+        followUpTask?.cancel()
         for url in activeSecurityScopedURLs.values {
             url.stopAccessingSecurityScopedResource()
         }
@@ -941,12 +946,13 @@ final class StudioWorkspaceModel {
         let completedID = enriched.id
         let completedResult = enriched
         if enriched.clarification == nil, SmartPresetAssistant.availability == .available {
+            let expectedFollowUpLang = Self.resolvedTypingNLLanguage(for: prompt)
             followUpTask = Task { [weak self] in
                 let suggested = await StudioAgentRunner.suggestFollowUpPrompts(
                     originalPrompt: prompt,
                     result: completedResult
                 )
-                let filtered = self?.sanitizeAISuggestions(suggested) ?? []
+                let filtered = self?.sanitizeAISuggestions(suggested, expectedLanguage: expectedFollowUpLang) ?? []
                 guard !Task.isCancelled, let self, self.latestResult?.id == completedID, !filtered.isEmpty else {
                     return
                 }
@@ -978,6 +984,7 @@ final class StudioWorkspaceModel {
         let hasImg = hasImages
         let hasAud = hasAudio
         let hasPDF = hasPDFs
+        let hasZIP = hasZIPs
         let hasTxt = hasTextDocuments
         let richMeta = attachedFileSignals.richContextSummary
         Task { [weak self] in
@@ -989,6 +996,7 @@ final class StudioWorkspaceModel {
                 hasImages: hasImg,
                 hasAudio: hasAud,
                 hasPDFs: hasPDF,
+                hasZIPs: hasZIP,
                 hasTextDocuments: hasTxt,
                 richFileContext: richMeta.isEmpty ? nil : richMeta
             ), let self, !self.isRunning {
