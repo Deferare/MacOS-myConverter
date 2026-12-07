@@ -2328,6 +2328,21 @@ struct StudioWorkspaceView: View {
                                             .buttonStyle(TactileGlassButtonStyle())
                                         }
 
+                                        Button {
+                                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                model.useOutputAsInput(result.outputFiles.map(\.url))
+                                            }
+                                        } label: {
+                                            Image(systemName: "arrow.uturn.up")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.primary)
+                                                .frame(width: 32, height: 32)
+                                                .glassEffect(.regular.interactive(), in: Circle())
+                                        }
+                                        .buttonStyle(TactileGlassButtonStyle())
+                                        .help("Continue in Studio")
+                                        .accessibilityLabel(Text("Continue in Studio"))
+
                                         ShareLink(items: result.outputFiles.map(\.url)) {
                                             Image(systemName: "square.and.arrow.up")
                                                 .font(.caption.weight(.semibold))
@@ -2373,10 +2388,10 @@ struct StudioWorkspaceView: View {
                                                     let urls = result.outputFiles.map(\.url)
                                                     withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
                                                         model.useOutputAsInput(urls)
-                                                        model.runFollowUpPrompt(String(localized: "Group faces & people cast across photos (.facecast.json)"))
+                                                        model.runFollowUpPrompt(String(localized: "Pick the sharpest best photos using Vision"))
                                                     }
                                                 } label: {
-                                                    Label("Group Faces & Cast", systemImage: "person.2.crop.square.stack")
+                                                    Label("Pick Best Photos", systemImage: "sparkles.rectangle.stack")
                                                 }
                                             }
                                             if result.outputFiles.count >= 2 && result.outputFiles.allSatisfy({ ["mp3", "m4a", "wav", "flac", "aac", "ogg", "opus", "caf", "aiff"].contains($0.fileExtension.lowercased()) }) {
@@ -2384,10 +2399,10 @@ struct StudioWorkspaceView: View {
                                                     let urls = result.outputFiles.map(\.url)
                                                     withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
                                                         model.useOutputAsInput(urls)
-                                                        model.runFollowUpPrompt(String(localized: "Fingerprint & cross-match audio tracks with ShazamKit (.audioid.json)"))
+                                                        model.runFollowUpPrompt(String(localized: "Crossfade merge these audio tracks smoothly"))
                                                     }
                                                 } label: {
-                                                    Label("Audio ID Match", systemImage: "shazam.logo")
+                                                    Label("Crossfade Merge", systemImage: "waveform.path")
                                                 }
                                             }
                                             if result.outputFiles.count == 2 && result.outputFiles.allSatisfy({ ["mp4", "mov", "m4v", "mkv", "webm"].contains($0.fileExtension.lowercased()) }) {
@@ -2400,13 +2415,15 @@ struct StudioWorkspaceView: View {
                                                 } label: {
                                                     Label("Split-Screen Compare", systemImage: "rectangle.split.2x1")
                                                 }
-                                            }
-                                            Button {
-                                                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-                                                    model.useOutputAsInput(result.outputFiles.map(\.url))
+                                                Button {
+                                                    let urls = result.outputFiles.map(\.url)
+                                                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                                                        model.useOutputAsInput(urls)
+                                                        model.runFollowUpPrompt(String(localized: "Compare SSIM and PSNR video quality between these 2 videos"))
+                                                    }
+                                                } label: {
+                                                    Label("Compare Quality (SSIM/PSNR)", systemImage: "checkmark.seal")
                                                 }
-                                            } label: {
-                                                Label("Continue in Studio", systemImage: "arrow.uturn.up")
                                             }
                                             #if os(macOS)
                                             Button {

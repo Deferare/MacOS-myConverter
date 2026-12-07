@@ -465,6 +465,7 @@ actor StudioAgentContext {
     private(set) var didSwitchFileBranch: Bool = false
     private(set) var customFFmpegFailureCount: Int = 0
     private(set) var recoverableToolFailureCount: Int = 0
+    private var lastToolStepWasRecoverableFailure: Bool = false
     private(set) var fullExtractedText: String = ""
     private(set) var pendingClarification: StudioClarificationRequest? = nil
     private let startedAt = Date()
@@ -582,14 +583,18 @@ actor StudioAgentContext {
             resolvedSelection = initialFiles.isEmpty ? currentFiles : initialFiles
         }
 
-        if let latestWithFiles = steps.last(where: { !$0.outputFiles.isEmpty }) {
+        let branchSnapshot = !activeProducedOutputs.isEmpty
+            ? activeProducedOutputs
+            : (steps.last(where: { !$0.outputFiles.isEmpty })?.outputFiles ?? [])
+        if !branchSnapshot.isEmpty {
             var seen = Set(branchCollectedOutputs.map { $0.url.standardizedFileURL })
-            for out in latestWithFiles.outputFiles {
+            for out in branchSnapshot {
                 if seen.insert(out.url.standardizedFileURL).inserted {
                     branchCollectedOutputs.append(out)
                 }
             }
             didSwitchFileBranch = true
+            activeProducedOutputs = []
         }
         currentFiles = resolvedSelection
 
@@ -597,17 +602,26 @@ actor StudioAgentContext {
         return "Active working files (\(currentFiles.count)): \(names)"
     }
 
+    func consumeRecoverableFailureFlag() -> Bool {
+        let value = lastToolStepWasRecoverableFailure
+        lastToolStepWasRecoverableFailure = false
+        return value
+    }
+
     /// Executes the unified FFmpeg pipeline with self-healing error feedback:
     /// up to 2 failures return concise FFmpeg diagnostics to the on-device LLM so it can
     /// fix filter syntax, codec, or parameters and retry automatically.
     func executeCustomFFmpegWithRecovery(_ request: StudioCustomFFmpegRequest) async throws -> String {
         do {
-            return try await executeAction(.runCustomFFmpeg(request: request), allowGeneralRecovery: false)
+            let output = try await executeAction(.runCustomFFmpeg(request: request), allowGeneralRecovery: false)
+            lastToolStepWasRecoverableFailure = false
+            return output
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as ConversionError {
             if case let .ffmpegFailed(_, detail) = error, customFFmpegFailureCount < 2 {
                 customFFmpegFailureCount += 1
+                lastToolStepWasRecoverableFailure = true
                 let clipped = detail
                     .split(whereSeparator: \.isNewline)
                     .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -621,6 +635,7 @@ actor StudioAgentContext {
         } catch let error as StudioAdvancedEngineError {
             if customFFmpegFailureCount < 2 {
                 customFFmpegFailureCount += 1
+                lastToolStepWasRecoverableFailure = true
                 let reason = String(error.localizedDescription.prefix(220))
                 return "Media transcode attempt \(customFFmpegFailureCount)/2 failed: \(reason). Call `inspectOrCompareMedia(operation: \"inspectStreams\")` to verify streams, adjust parameters, or activate a native Apple media toolkit."
             }
@@ -704,11 +719,13 @@ actor StudioAgentContext {
         } catch {
             if allowGeneralRecovery && recoverableToolFailureCount < 2 {
                 recoverableToolFailureCount += 1
+                lastToolStepWasRecoverableFailure = true
                 let detail = String(error.localizedDescription.prefix(220))
                 return "Tool step failed (\(recoverableToolFailureCount)/2): \(detail). Inspect the error, adjust parameters or switch to a more suitable tool (or `transcodeMedia` for custom FFmpeg transforms), and retry."
             }
             throw error
         }
+        lastToolStepWasRecoverableFailure = false
         let elapsed = max(0.05, Date().timeIntervalSince(stepStart))
         let liveDetail: String = {
             guard !result.outputFiles.isEmpty else { return result.summary }
@@ -1440,8 +1457,14 @@ enum StudioAgentRunner {
             if workingFiles.count >= 2 || !previousOutputFiles.isEmpty {
                 recoveryCoreTools.append(StudioWorkspaceFilesTool(context: context))
             }
+            let recoveryModel: any LanguageModel = {
+                if case .guardrailViolation = primaryError as? LanguageModelSession.GenerationError {
+                    return StudioOnDeviceModelProvider.permissiveContentModel
+                }
+                return StudioOnDeviceModelProvider.localLanguageModel
+            }()
             let recoveryProfile = StudioCodexDynamicProfile(
-                model: StudioOnDeviceModelProvider.localLanguageModel,
+                model: recoveryModel,
                 coreSystemPrompt: compactSystemPrompt,
                 tier1DomainMenu: "Domains: \(compactDomainList)",
                 coreTools: recoveryCoreTools,
@@ -1807,6 +1830,11 @@ private extension SessionPropertyValues {
     @SessionPropertyEntry
     nonisolated var studioLastToolkitSwapApplied: Bool = false
 
+    /// Set true when a tool step returns a recoverable diagnostic error so DynamicProfile
+    /// keeps `.required` active for self-healing retry without burning an execution slot.
+    @SessionPropertyEntry
+    nonisolated var studioLastToolCallFailed: Bool = false
+
     /// Live human-readable step labels emitted as the on-device agent mounts and executes tools.
     @SessionPropertyEntry
     nonisolated var studioPlannedStepLabels: [String] = []
@@ -1857,6 +1885,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     private let liveMediaKinds = SessionProperty(\.studioLiveMediaKinds)
     private let liveFileCount = SessionProperty(\.studioLiveFileCount)
     private let lastToolkitSwapApplied = SessionProperty(\.studioLastToolkitSwapApplied)
+    private let lastToolCallFailed = SessionProperty(\.studioLastToolCallFailed)
     private let plannedStepLabels = SessionProperty(\.studioPlannedStepLabels)
     private let maxToolkitSwaps = 6
     private let maxWorkspaceSwitches = 4
@@ -2021,8 +2050,11 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
         let transcodeHint = isTranscodeMounted
             ? "Chain with `transcodeMedia` for format conversion, or call `activateMediaToolkit(domains: [...], replaceExisting: true)` to switch stages\(swapHint)."
             : "Call `activateMediaToolkit(domains: [...], replaceExisting: true)` if you need to switch stages\(swapHint)."
+        let recoveryNote = lastToolCallFailed.wrappedValue
+            ? "\nThe previous tool step returned a recoverable diagnostic — adjust parameters or switch to a better-fitting tool and retry now."
+            : ""
         return """
-        \(coreSystemPrompt)\(liveFilesNote)
+        \(coreSystemPrompt)\(liveFilesNote)\(recoveryNote)
 
         Active toolkits: \(activeNames).
         Call the mounted tool(s) now. \(transcodeHint) Verify `Verified outputs:`, then reply with one crisp sentence in the user's language.
@@ -2101,18 +2133,26 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             if lastToolkitSwapApplied.wrappedValue {
                 toolkitSwapCount.wrappedValue += 1
                 awaitingMountedToolExecution.wrappedValue = !activeDomainQueue.wrappedValue.isEmpty
+                lastToolCallFailed.wrappedValue = false
             } else {
                 awaitingMountedToolExecution.wrappedValue = false
             }
             lastToolkitSwapApplied.wrappedValue = false
         } else if toolCall.toolName == "manageWorkspaceFiles" {
             workspaceSwitchCount.wrappedValue += 1
+            lastToolCallFailed.wrappedValue = false
             let state = await context.currentWorkspaceState()
             liveMediaKinds.wrappedValue = state.kinds
             liveFileCount.wrappedValue = state.fileCount
         } else {
-            toolCallCount.wrappedValue += 1
-            awaitingMountedToolExecution.wrappedValue = false
+            let wasRecoverableFailure = await context.consumeRecoverableFailureFlag()
+            if wasRecoverableFailure {
+                lastToolCallFailed.wrappedValue = true
+            } else {
+                lastToolCallFailed.wrappedValue = false
+                toolCallCount.wrappedValue += 1
+                awaitingMountedToolExecution.wrappedValue = false
+            }
             let state = await context.currentWorkspaceState()
             liveMediaKinds.wrappedValue = state.kinds
             liveFileCount.wrappedValue = state.fileCount
@@ -2144,7 +2184,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode((toolCallCount.wrappedValue == 0 || awaitingMountedToolExecution.wrappedValue) ? .required : .allowed)
+            .toolCallingMode((toolCallCount.wrappedValue == 0 || awaitingMountedToolExecution.wrappedValue || lastToolCallFailed.wrappedValue) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)
@@ -2166,7 +2206,7 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             .model(model)
             .samplingMode(.greedy)
             .reasoningLevel(effectiveReasoningLevel)
-            .toolCallingMode(toolCallCount.wrappedValue == 0 && requireInitialToolCall ? .required : .allowed)
+            .toolCallingMode(((toolCallCount.wrappedValue == 0 && requireInitialToolCall) || lastToolCallFailed.wrappedValue) ? .required : .allowed)
             .transcriptErrorHandlingPolicy(.preserveTranscript)
             .historyTransform { entries in
                 StudioAgentRunner.compactTranscriptEntries(entries, maxOlderToolOutputChars: compactHistoryMaxChars)

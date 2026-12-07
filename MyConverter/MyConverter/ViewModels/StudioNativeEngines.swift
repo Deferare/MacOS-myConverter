@@ -12776,7 +12776,7 @@ nonisolated extension StudioAdvancedEngines {
             if let dur = request.durationSeconds, dur > 0.05 {
                 let effectiveDur = targetExt == "m4r" ? min(dur, 30.0) : dur
                 args += ["-t", String(format: "%.3f", effectiveDur)]
-            } else if targetExt == "m4r", let srcDur = resolvedTargetDuration, srcDur > 30.0 {
+            } else if targetExt == "m4r" && (resolvedTargetDuration == nil || (resolvedTargetDuration ?? 0) > 30.0) {
                 args += ["-t", "30.000"]
             }
 
@@ -13165,7 +13165,9 @@ nonisolated extension StudioAdvancedEngines {
                         return nil
                     }
                 }()
-                let finalAudioCodec = sanitizedAC ?? defaultAC
+                let finalAudioCodec: String? = (sanitizedAC == "copy" && effectiveNeedsAudioReencode)
+                    ? defaultAC
+                    : (sanitizedAC ?? defaultAC)
                 if let resolvedAC = finalAudioCodec {
                     if !(resolvedAC == "copy" && effectiveNeedsAudioReencode) {
                         args += ["-c:a", resolvedAC]
@@ -13237,6 +13239,12 @@ nonisolated extension StudioAdvancedEngines {
             }
         }
 
+        if request.preserveAlpha && isStaticImageTarget && ["jpg", "jpeg", "bmp"].contains(targetExt) {
+            throw ConversionError.ffmpegFailed(
+                -1,
+                "Image format '.\(targetExt)' does not support alpha transparency. Use outputExtension 'png', 'webp', 'heic', or 'tiff' to preserve transparency."
+            )
+        }
         if request.preserveAlpha && !request.toneMapHDRToSDR && !isAudioOnlyTarget && !isStaticImageTarget && !isSubtitleExport && ["mp4", "m4v", "ts", "avi", "flv", "wmv", "3gp"].contains(targetExt) {
             throw ConversionError.ffmpegFailed(
                 -1,

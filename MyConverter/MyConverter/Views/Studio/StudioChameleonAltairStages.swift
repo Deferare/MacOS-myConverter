@@ -72,7 +72,9 @@ struct StudioAltairLiquidProgressRail: View {
     @State private var isHovered = false
     @State private var isPressed = false
     @State private var hoveredMilestoneIndex: Int? = nil
+    @State private var hoverFraction: CGFloat? = nil
     @State private var shimmerPhase: CGFloat = -0.35
+    @State private var meniscusBreath = false
     @State private var railWidth: CGFloat = 0
 
     private var clampedProgress: CGFloat {
@@ -124,9 +126,26 @@ struct StudioAltairLiquidProgressRail: View {
                             }
                         }
                         .overlay {
+                            if let frac = hoverFraction, !reduceMotion {
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                .clear,
+                                                Color.white.opacity(colorScheme == .dark ? 0.24 : 0.44),
+                                                .clear
+                                            ],
+                                            startPoint: UnitPoint(x: max(0, frac - 0.16), y: 0.5),
+                                            endPoint: UnitPoint(x: min(1, frac + 0.16), y: 0.5)
+                                        )
+                                    )
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .overlay {
                             Capsule()
                                 .strokeBorder(
-                                    Color.white.opacity(colorScheme == .dark ? 0.16 : 0.48),
+                                    Color.white.opacity(colorScheme == .dark ? 0.18 : 0.52),
                                     lineWidth: 0.65
                                 )
                         }
@@ -188,9 +207,10 @@ struct StudioAltairLiquidProgressRail: View {
                                         .frame(width: min(14, fillWidth * 0.42), height: railHeight)
 
                                     Circle()
-                                        .fill(Color.white.opacity(colorScheme == .dark ? 0.90 : 0.96))
-                                        .frame(width: max(4.5, railHeight * 0.56), height: max(4.5, railHeight * 0.56))
-                                        .shadow(color: activeTint.opacity(0.65), radius: isInteracting ? 4.5 : 3)
+                                        .fill(Color.white.opacity(colorScheme == .dark ? 0.92 : 0.98))
+                                        .frame(width: max(4.5, railHeight * 0.58), height: max(4.5, railHeight * 0.58))
+                                        .scaleEffect((!reduceMotion && meniscusBreath) ? 1.14 : 0.94)
+                                        .shadow(color: activeTint.opacity(0.70), radius: isInteracting ? 5.0 : 3.2)
                                         .padding(.trailing, 1.5)
                                 }
                                 .allowsHitTesting(false)
@@ -211,13 +231,14 @@ struct StudioAltairLiquidProgressRail: View {
                 .onContinuousHover(coordinateSpace: .local) { phase in
                     switch phase {
                     case .active(let pt):
+                        let frac = min(max(pt.x / width, 0), 1)
+                        hoverFraction = frac
                         if !isHovered {
                             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
                                 isHovered = true
                             }
                         }
                         if milestones.count >= 2 {
-                            let frac = min(max(pt.x / width, 0), 1)
                             let idx = min(max(Int((Double(frac) * Double(milestones.count)).rounded(.down)), 0), milestones.count - 1)
                             if hoveredMilestoneIndex != idx {
                                 withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.80)) {
@@ -230,6 +251,7 @@ struct StudioAltairLiquidProgressRail: View {
                     case .ended:
                         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
                             isHovered = false
+                            hoverFraction = nil
                             hoveredMilestoneIndex = nil
                         }
                     }
@@ -285,10 +307,14 @@ struct StudioAltairLiquidProgressRail: View {
                 withAnimation(.easeInOut(duration: 1.9).repeatForever(autoreverses: false)) {
                     shimmerPhase = 1.35
                 }
+                withAnimation(.easeInOut(duration: 1.15).repeatForever(autoreverses: true)) {
+                    meniscusBreath = true
+                }
             }
             .onChange(of: isCompleted) { _, done in
                 if done {
                     shimmerPhase = -0.35
+                    meniscusBreath = false
                 }
             }
 

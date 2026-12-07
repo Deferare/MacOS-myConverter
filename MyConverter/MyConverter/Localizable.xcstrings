@@ -26355,6 +26355,7 @@
       }
     },
     "Audio ID Match" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -43622,6 +43623,9 @@
     "Compare Media Files" : {
 
     },
+    "Compare Quality (SSIM/PSNR)" : {
+
+    },
     "Compare resolution, duration, codecs, and sizes" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -43686,6 +43690,9 @@
           }
         }
       }
+    },
+    "Compare SSIM and PSNR video quality between these 2 videos" : {
+
     },
     "Compare these documents and highlight differences" : {
       "extractionState" : "stale",
@@ -69322,6 +69329,12 @@
         }
       }
     },
+    "Crossfade Merge" : {
+
+    },
+    "Crossfade merge these audio tracks smoothly" : {
+
+    },
     "Crossfading and merging audio clips…" : {
       "localizations" : {
         "de" : {
@@ -91821,6 +91834,7 @@
 
     },
     "Fingerprint & cross-match audio tracks with ShazamKit (.audioid.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -98401,6 +98415,7 @@
 
     },
     "Group Faces & Cast" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -98450,6 +98465,7 @@
       }
     },
     "Group faces & people cast across photos (.facecast.json)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -125874,6 +125890,9 @@
     "Pick best ${outputFormat} thumbnail from ${inputFile}" : {
 
     },
+    "Pick Best Photos" : {
+
+    },
     "Pick Best Photos with Studio" : {
 
     },
@@ -126009,6 +126028,9 @@
           }
         }
       }
+    },
+    "Pick the sharpest best photos using Vision" : {
+
     },
     "Pick the sharpest thumbnail frame with Vision AI" : {
       "extractionState" : "stale",
