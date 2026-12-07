@@ -6168,9 +6168,11 @@ final class StudioWorkspaceModel {
         "txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "json", "csv", "tsv", "xml", "log",
         "yaml", "yml", "html", "htm", "css", "js", "jsx", "ts", "tsx", "swift", "py", "sh", "sql", "ini", "toml",
         "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "gpx", "geojson", "kml", "lrc",
-        "diff", "patch", "plist", "xcstrings", "mmd", "mermaid",
+        "diff", "patch", "plist", "xcstrings", "mmd", "mermaid", "excalidraw",
         "docx", "xlsx", "pptx", "epub", "rtf", "sqlite", "sqlite3", "db",
-        "cube", "ahap", "ics", "vcf", "tex", "bib", "opml", "har", "eml", "ipynb"
+        "cube", "ahap", "ics", "vcf", "tex", "bib", "opml", "har", "eml", "ipynb",
+        "http", "rest", "proto", "graphql", "gql", "dxf", "gcode", "mtlx", "metal", "lottie",
+        "pem", "cer", "crt", "der", "cho", "chordpro", "rss", "atom", "apkg", "pkpass"
     ]
 
     nonisolated static func isTextDocumentURL(_ url: URL) -> Bool {

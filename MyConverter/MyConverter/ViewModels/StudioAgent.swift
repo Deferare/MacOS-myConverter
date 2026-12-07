@@ -175,6 +175,11 @@ nonisolated enum StudioMediaDomain: String, CaseIterable, Hashable, Sendable {
     case creativeAnd3D
     case archiveAndRename
     case presetsAndBatch
+    case mediaAILab
+    case designAndMotionLab
+    case devAndDataLab
+    case knowledgeAndResearchLab
+    case templatesAndUtilities
 }
 
 nonisolated struct StudioToolDescriptor: Sendable {
@@ -341,6 +346,51 @@ enum StudioCapabilityRegistry {
             minFileCount: 1,
             agentCatalogSummary: "presetsAndBatch (`convertMedia`): Apply one-shot use-case presets (Discord, YouTube, Apple HEVC, Smooth GIF, WebP, Transparent PNG, Podcast Voice, Lossless Audio) or convert a mixed batch of video/image/audio together.",
             suggestionCapabilityLine: "Presets & Mixed Batch: apply one-click presets (Discord, YouTube, Apple HEVC, WebP, Podcast, Lossless Audio) or batch-convert mixed videos, images, and audio together."
+        ),
+        StudioToolDescriptor(
+            id: "domain-media-ai-lab",
+            toolName: "mediaAILab",
+            domain: .mediaAILab,
+            supportedKinds: [.video, .audio, .image],
+            minFileCount: 1,
+            agentCatalogSummary: "mediaAILab (`mediaAILab`): Interactive Apple native media AI labs — ShazamKit audio ID (audioID), Speech speaker diarization (speechDiarize), Vision+CoreImage Relight Studio (relightStudio), Photo Composition Coach (photoCoach), Face Cast clustering (faceCast), Best-Shot Curator (bestShotCurator), EXIF Forensics (exifForensics), Privacy Shield Lab (privacyShieldLab), 3D Parallax Card (parallaxCard / spatialParallaxHTML), Video Highlights (videoHighlights), Pace Director (paceDirector), Smart Chapters (smartChapters), Vocal IQ EQ mastering (vocalIQ), Sound Event Radar (soundRadar), 3D Spatial Soundstage (spatialSoundstage), Beat Grid (beatGrid), Ambient Soundscape (soundscape), Podcast Show Notes HTML (podcastShowNotesHTML), or Comic CBZ archive (comicCBZ).",
+            suggestionCapabilityLine: "Media AI Labs (ShazamKit/Vision/Speech/vDSP): identify music with ShazamKit, diarize speakers, relight portraits, coach photo composition, cluster faces, forensics EXIF, curate best shots, analyze video highlights/pacing/chapters, inspect Vocal IQ/Beat Grid/Sound Radar/3D Soundstage, create podcast show notes, or build/inspect Comic CBZ."
+        ),
+        StudioToolDescriptor(
+            id: "domain-design-motion-lab",
+            toolName: "designAndMotionLab",
+            domain: .designAndMotionLab,
+            supportedKinds: [.image, .text, .pdf],
+            minFileCount: 0,
+            agentCatalogSummary: "designAndMotionLab (`designAndMotionLab`): Visual design, motion & 3D/CAD labs — Image Playground artwork (imagePlaygroundArt), UI Design WCAG Audit HTML (uiDesignAuditHTML), Design Tokens (designTokens), WCAG Contrast Lab (contrastLab), Color Harmony Lab (colorHarmony), Mesh Gradient (meshGradient), Kinetic Poster (kineticPoster), Liquid Glass App Icon Kit (appIconKit), CoreText Font Specimen (fontSpecimen), Lottie Motion Studio (lottieAnimation), Metal Shader Studio (metalShader), MaterialX PBR (materialXPBR), CAD DXF Blueprint (dxfBlueprint), G-Code Toolpath Lab (gcodeLab), or ChordPro Lead Sheet (chordProSheet).",
+            suggestionCapabilityLine: "Design, Motion & Shader Labs: generate Image Playground art, audit UI contrast/WCAG, extract Design Tokens or Color Harmony, build Mesh Gradients, Kinetic Posters, Liquid Glass Icon Kits, Font Specimens, Lottie animations, Metal shaders, MaterialX PBR, DXF CAD blueprints, G-Code, or ChordPro sheets."
+        ),
+        StudioToolDescriptor(
+            id: "domain-dev-data-lab",
+            toolName: "devAndDataLab",
+            domain: .devAndDataLab,
+            supportedKinds: [.text, .pdf, .image, .zip],
+            minFileCount: 0,
+            agentCatalogSummary: "devAndDataLab (`devAndDataLab`): Developer, diagram & technical file labs — JavaScriptCore Code Forge (codeForge), TabularData DataScope (dataScope), Vision Table Forge (tableForge), File X-Ray (fileXRay), Code Architecture Blueprint HTML (codeArchitectureHTML), Mermaid Diagram (mermaidDiagram), Excalidraw Sketch (excalidrawDiagram), Regex Pattern Lab (regexLab), Cron Schedule Lab (cronSchedule), SQL ER Schema (sqlSchema), HTTP Playground (httpCollection), GraphQL Schema (graphqlSchema), Protobuf Schema (protobufSchema), OpenAPI/Config Spec (configSpec), HAR Network Audit/Sanitize (harAudit), X.509 Certificate Lab (certificateLab), Jupyter Notebook (.ipynb) (jupyterNotebook), Plist/String Catalog Audit (plistOrCatalog), Email .eml Studio (emailEML), or Math Lab (mathLab).",
+            suggestionCapabilityLine: "Developer & Data Labs: run sandboxed JS Code Forge, profile tables with TabularData/Table Forge, inspect File X-Ray, generate Mermaid/Excalidraw/SQL ER/Code Blueprints, test Regex/Cron/HTTP/GraphQL/Protobuf/OpenAPI, audit HAR/X.509/Plist/xcstrings, process Jupyter/.eml, or open Math Lab."
+        ),
+        StudioToolDescriptor(
+            id: "domain-knowledge-research-lab",
+            toolName: "knowledgeAndResearchLab",
+            domain: .knowledgeAndResearchLab,
+            supportedKinds: [.text, .pdf, .image, .audio, .video],
+            minFileCount: 0,
+            agentCatalogSummary: "knowledgeAndResearchLab (`knowledgeAndResearchLab`): Research, study & workflow synthesis — Multi-Document Cited Research Matrix (researchMatrix), Interactive Knowledge Graph HTML (knowledgeGraphHTML), Semantic Atlas (semanticAtlas), Weighted Decision Matrix (decisionMatrix), Legal Clause Risk X-Ray (clauseXRay), Meeting Action Hub (actionHub), Interactive Kanban Board HTML (kanbanBoardHTML), Interactive Timeline (timelineLab), Writing Style Lab (writingStyleLab), Smart Receipt Splitter (receiptSplitter), Draft Share/Reply Message (draftShareMessage), Anki Flashcard Deck .apkg (ankiDeck), OPML Mind Map (mindMapOPML), Citation/Bibliography (bibliography), LaTeX Paper Studio (latexPaper), RSS Feed Studio (rssFeed), or Extract Calendar Event from content (extractCalendarEvent).",
+            suggestionCapabilityLine: "Research, Study & Workflow Labs: synthesize multi-document Research Matrix, Knowledge Graph, Semantic Atlas, Decision Matrix, Clause Risk X-Ray, Meeting Action Hub, Kanban Board, Timeline, Writing Style Lab, Receipt Splitter, Share Message Draft, Anki .apkg deck, OPML Mind Map, Citations, LaTeX, RSS Feed, or Calendar Event extraction."
+        ),
+        StudioToolDescriptor(
+            id: "domain-templates-utilities",
+            toolName: "chartsAndCards / pdfTemplates",
+            domain: .templatesAndUtilities,
+            supportedKinds: [.text, .pdf, .image],
+            minFileCount: 0,
+            agentCatalogSummary: "templatesAndUtilities (`chartsAndCards`, `pdfTemplates`): High-res Charts (bar/pie/line PNG), Apple Calendar (.ics), Contact vCard (.vcf), Apple Wallet Pass (.pkpass), Quote Card, Visual Business Card, Multi-QR Link Card, Social Carousel PNGs, Mind Map diagram, plus printable PDF templates (Presentation Slides, Invoice, Checklist, Flashcards, Resume, Award Certificate, Timeline Infographic, Comparison Matrix, Notes Template, Weekly Planner — all work even with 0 files).",
+            suggestionCapabilityLine: "Charts, Cards & PDF Templates: create Bar/Pie/Line charts, Calendar .ics, Contact .vcf, Apple Wallet .pkpass, Quote/Business/Multi-QR cards, Social Carousels, Mind Maps, or printable PDFs (Slides, Invoice, Checklist, Flashcards, Resume, Certificate, Timeline, Comparison Matrix, Notes, Weekly Planner)."
         )
     ]
 
@@ -371,7 +421,19 @@ enum StudioCapabilityRegistry {
             guard effectiveCount >= desc.minFileCount else { return false }
             return attachedKinds.isEmpty || !desc.supportedKinds.isDisjoint(with: attachedKinds)
         }
-        return relevant.map { "- \($0.agentCatalogSummary)" }.joined(separator: "\n")
+        let maxSummaryChars: Int? = {
+            #if canImport(FoundationModels)
+            if StudioOnDeviceModelProvider.contextSizeTokens >= 8_192 { return nil }
+            #endif
+            return relevant.count >= 10 ? 220 : nil
+        }()
+        return relevant.map { desc in
+            let summary = desc.agentCatalogSummary
+            if let cap = maxSummaryChars, summary.count > cap {
+                return "- \(String(summary.prefix(cap)))…"
+            }
+            return "- \(summary)"
+        }.joined(separator: "\n")
     }
 
     /// Dynamically builds the exact supported-capabilities summary for recommendation,
@@ -410,7 +472,7 @@ enum StudioCapabilityRegistry {
             return line.count > maxLineChars ? String(line.prefix(maxLineChars)) + "…" : line
         }
         if effectiveCount == 0 {
-            lines.append("Note: No files are attached — suggest file-free creation (QR code, voice TTS, gradient poster, Markdown/PDF/Office docs) or media format/codec questions.")
+            lines.append("Note: No files are attached — suggest file-free creation (QR code, voice TTS, intro video, charts, slides/invoice/planner PDF, diagrams, dev labs, or docs) or media format/codec questions.")
         } else if effectiveCount < 2 {
             lines.append("Note: Only 1 file is attached — avoid suggesting multi-file merge, collage, side-by-side comparison, or 2-video SSIM comparison.")
         }
@@ -429,8 +491,8 @@ enum StudioCapabilityRegistry {
     ) {
         let videoExts: Set<String> = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "flv", "wmv", "mxf", "3gp", "ts", "m2ts", "mpg", "mpeg", "ogv", "gif", "apng"]
         let audioExts: Set<String> = ["mp3", "m4a", "m4r", "wav", "flac", "opus", "ogg", "aac", "aiff", "aif", "caf", "ac3", "mid", "midi", "wma"]
-        let imageExts: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw"]
-        let textExts: Set<String> = ["txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xcstrings", "xml", "html", "htm", "css", "js", "jsx", "tsx", "swift", "py", "sh", "ini", "log", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "diff", "patch", "mmd", "mermaid", "tex", "bib", "opml", "har", "eml", "ipynb", "rtf", "docx", "xlsx", "pptx", "epub", "gpx", "geojson", "kml", "cube", "ahap", "ics", "vcf", "sql", "sqlite", "sqlite3", "db"]
+        let imageExts: Set<String> = ["png", "jpg", "jpeg", "webp", "heic", "heif", "heics", "avif", "tiff", "tif", "bmp", "svg", "gif", "apng", "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw", "cbz", "otf", "ttf", "woff", "woff2"]
+        let textExts: Set<String> = ["txt", "md", "markdown", "srt", "vtt", "ass", "ssa", "lrc", "json", "csv", "tsv", "yaml", "yml", "toml", "plist", "xcstrings", "xml", "html", "htm", "css", "js", "jsx", "tsx", "swift", "py", "sh", "ini", "log", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "diff", "patch", "mmd", "mermaid", "excalidraw", "tex", "bib", "opml", "har", "eml", "ipynb", "rtf", "docx", "xlsx", "pptx", "epub", "gpx", "geojson", "kml", "cube", "ahap", "ics", "vcf", "sql", "sqlite", "sqlite3", "db", "http", "rest", "proto", "graphql", "gql", "dxf", "gcode", "mtlx", "metal", "lottie", "pem", "cer", "crt", "der", "cho", "chordpro", "rss", "atom", "apkg", "pkpass"]
 
         var hasVideos = false
         var hasImages = false
@@ -1690,6 +1752,16 @@ enum StudioAgentRunner {
             return [StudioArchiveTool(context: context), StudioBatchRenameTool(context: context)]
         case .presetsAndBatch:
             return [StudioMediaConvertTool(context: context)]
+        case .mediaAILab:
+            return [StudioMediaAILabTool(context: context)]
+        case .designAndMotionLab:
+            return [StudioDesignAndMotionLabTool(context: context)]
+        case .devAndDataLab:
+            return [StudioDevAndDataLabTool(context: context)]
+        case .knowledgeAndResearchLab:
+            return [StudioKnowledgeLabTool(context: context)]
+        case .templatesAndUtilities:
+            return [StudioChartsAndCardsTool(context: context), StudioPDFTemplatesTool(context: context)]
         }
     }
 
@@ -2215,6 +2287,18 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
             return String(localized: "Step \(stepNumber) · Packaging files")
         case "convertMedia":
             return String(localized: "Step \(stepNumber) · Applying media preset")
+        case "mediaAILab":
+            return String(localized: "Step \(stepNumber) · Running Media AI Lab")
+        case "designAndMotionLab":
+            return String(localized: "Step \(stepNumber) · Running Design & Motion Lab")
+        case "devAndDataLab":
+            return String(localized: "Step \(stepNumber) · Running Dev & Data Lab")
+        case "knowledgeAndResearchLab":
+            return String(localized: "Step \(stepNumber) · Synthesizing research & notes")
+        case "chartsAndCards":
+            return String(localized: "Step \(stepNumber) · Generating chart or card")
+        case "pdfTemplates":
+            return String(localized: "Step \(stepNumber) · Building PDF template")
         default:
             return String(localized: "Step \(stepNumber) · Running Studio tool")
         }
@@ -4018,6 +4102,506 @@ private nonisolated struct StudioCreativeAnd3DTool: Tool {
             action = .generateBrandColorSystemHTML
         default:
             action = .generateInteractiveBriefingHTML
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Interactive Apple Native Media AI Labs (`mediaAILab`) — ShazamKit, Speech Diarization, Vision Relight/Coach/FaceCast/Highlights, Spatial Soundstage, Beat Grid & CBZ
+private nonisolated struct StudioMediaAILabTool: Tool {
+    let name = "mediaAILab"
+    let description = "Interactive Apple native media AI labs: ShazamKit audio recognition (audioID), Speech speaker diarization (speechDiarize), Vision+CoreImage portrait relighting (relightStudio), Vision Photo Composition Coach (photoCoach), Face Cast person clustering (faceCast), Best-Shot Curator (bestShotCurator), EXIF camera forensics (exifForensics), Privacy Shield Lab (privacyShieldLab), 3D Parallax Card (parallaxCard / spatialParallaxHTML), Video Highlights (videoHighlights), Pace Director (paceDirector), Smart Chapters (smartChapters), Vocal IQ EQ mastering (vocalIQ), Sound Event Radar (soundRadar), AVAudioEnvironmentNode 3D Soundstage (spatialSoundstage), Accelerate vDSP Beat Grid (beatGrid), Ambient Soundscape (soundscape), Interactive Podcast Show Notes HTML (podcastShowNotesHTML), or Comic CBZ archive (comicCBZ)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Media AI lab operation.", .anyOf([
+            "photoCoach", "relightStudio", "bestShotCurator", "faceCast", "exifForensics",
+            "privacyShieldLab", "parallaxCard", "spatialParallaxHTML", "videoHighlights",
+            "paceDirector", "smartChapters", "audioID", "speechDiarize", "vocalIQ",
+            "soundRadar", "spatialSoundstage", "beatGrid", "soundscape",
+            "podcastShowNotesHTML", "comicCBZ"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional title or focus hint (for comicCBZ title or lab prompt focus).")
+        var titleOrHint: String?
+
+        @Guide(description: "For comicCBZ: true for right-to-left manga reading order.")
+        var isMangaRTL: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let topic = arguments.titleOrHint ?? context.originalPrompt
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "photoCoach":
+            action = .createOrInspectPhotoCoach(promptTopic: topic)
+        case "relightStudio":
+            action = .createOrInspectRelightStudio(promptTopic: topic)
+        case "bestShotCurator":
+            action = .createOrInspectBestShot(promptTopic: topic)
+        case "faceCast":
+            action = .createOrInspectFaceCast(promptTopic: topic)
+        case "exifForensics":
+            action = .createOrInspectExifForensics(promptTopic: topic)
+        case "privacyShieldLab":
+            action = .createOrInspectPrivacyShield(promptTopic: topic)
+        case "parallaxCard":
+            action = .createOrInspectParallaxCard(promptTopic: topic)
+        case "spatialParallaxHTML":
+            action = .generateSpatialParallaxCardHTML
+        case "videoHighlights":
+            action = .createOrInspectVideoHighlights(promptTopic: topic)
+        case "paceDirector":
+            action = .createOrInspectPaceDirector(promptTopic: topic)
+        case "smartChapters":
+            action = .createOrInspectSmartChapters(promptTopic: topic)
+        case "audioID":
+            action = .createOrInspectAudioID(promptTopic: topic)
+        case "speechDiarize":
+            action = .createOrInspectSpeechDiarize(promptTopic: topic)
+        case "vocalIQ":
+            action = .createOrInspectVocalIQ(promptTopic: topic)
+        case "soundRadar":
+            action = .createOrInspectSoundRadar(promptTopic: topic)
+        case "spatialSoundstage":
+            action = .createOrInspectSpatialSoundstage(promptTopic: topic)
+        case "beatGrid":
+            action = .createOrInspectBeatGrid(promptTopic: topic)
+        case "soundscape":
+            action = .createOrInspectSoundscape(promptTopic: topic)
+        case "podcastShowNotesHTML":
+            action = .generateInteractivePodcastShowNotesHTML
+        case "comicCBZ":
+            action = .createOrInspectComicCBZ(titleHint: arguments.titleOrHint, isMangaRTL: arguments.isMangaRTL ?? false)
+        default:
+            action = .createOrInspectPhotoCoach(promptTopic: topic)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Design, Motion, Shader, CAD & Music Lead-Sheet Lab (`designAndMotionLab`)
+private nonisolated struct StudioDesignAndMotionLabTool: Tool {
+    let name = "designAndMotionLab"
+    let description = "Apple native design, motion, shader & CAD labs: Image Playground artwork (imagePlaygroundArt: concept in styleOrHint, style in formatOrStyle), UI Design WCAG Audit HTML (uiDesignAuditHTML), Design Tokens (designTokens: css/json/swift), WCAG Contrast Lab (contrastLab), Color Harmony Lab (colorHarmony), Mesh Gradient Studio (meshGradient), Kinetic Motion Poster (kineticPoster), Liquid Glass App Icon Kit (appIconKit), CoreText Font Specimen (fontSpecimen), Lottie Motion Studio (lottieAnimation), Metal Shader Studio (metalShader), MaterialX PBR (materialXPBR), CAD DXF Blueprint (dxfBlueprint), G-Code Toolpath Lab (gcodeLab), or ChordPro Lead Sheet (chordProSheet)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Design/motion operation.", .anyOf([
+            "imagePlaygroundArt", "uiDesignAuditHTML", "designTokens", "contrastLab", "colorHarmony",
+            "meshGradient", "kineticPoster", "appIconKit", "fontSpecimen", "lottieAnimation",
+            "metalShader", "materialXPBR", "dxfBlueprint", "gcodeLab", "chordProSheet"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional concept, mood, finish, shader style, preset, or title hint.")
+        var styleOrHint: String?
+
+        @Guide(description: "Optional target format (css, json, swift, svg, pdf, html, cho) or Image Playground style (illustration, animation, sketch) or primary hex color.")
+        var formatOrStyle: String?
+
+        @Guide(description: "Optional numeric option (Lottie FPS 15-60, or ChordPro transpose semitones -12...12).")
+        var numericOption: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let topic = arguments.styleOrHint ?? context.originalPrompt
+        let fmt = arguments.formatOrStyle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "json"
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "imagePlaygroundArt":
+            action = .generateImagePlaygroundArt(
+                concept: arguments.styleOrHint ?? context.originalPrompt,
+                style: arguments.formatOrStyle ?? "illustration"
+            )
+        case "uiDesignAuditHTML":
+            action = .generateUIDesignAuditHTML
+        case "designTokens":
+            action = .extractOrGenerateDesignTokens(targetFormat: fmt, promptTopic: topic)
+        case "contrastLab":
+            action = .createOrInspectContrastLab(promptTopic: topic)
+        case "colorHarmony":
+            action = .createOrInspectHarmonyLab(promptTopic: topic)
+        case "meshGradient":
+            action = .createOrInspectMeshGradient(moodHint: arguments.styleOrHint, promptTopic: topic)
+        case "kineticPoster":
+            action = .createOrInspectKineticPoster(promptTopic: topic)
+        case "appIconKit":
+            action = .createOrInspectAppIconKit(promptTopic: topic)
+        case "fontSpecimen":
+            action = .generateFontSpecimenStudio
+        case "lottieAnimation":
+            let hex = arguments.formatOrStyle.flatMap { $0.hasPrefix("#") ? $0 : nil }
+            action = .createOrCustomizeLottieAnimation(
+                preset: arguments.styleOrHint,
+                fps: max(15, min(arguments.numericOption ?? 30, 60)),
+                primaryHex: hex,
+                promptTopic: topic
+            )
+        case "metalShader":
+            action = .generateOrInspectMetalShader(styleHint: arguments.styleOrHint, promptTopic: topic)
+        case "materialXPBR":
+            action = .synthesizeOrInspectMaterialX(finishHint: arguments.styleOrHint, promptTopic: topic)
+        case "dxfBlueprint":
+            action = .createOrInspectDXFBlueprint(targetFormat: fmt, promptTopic: topic)
+        case "gcodeLab":
+            action = .analyzeOrGenerateGCode(promptTopic: topic)
+        case "chordProSheet":
+            action = .generateOrConvertChordPro(
+                targetFormat: fmt,
+                transposeSemitones: max(-12, min(arguments.numericOption ?? 0, 12)),
+                titleHint: arguments.styleOrHint,
+                promptTopic: topic
+            )
+        default:
+            action = .createOrInspectContrastLab(promptTopic: topic)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Developer, Diagram, Schema, Security & Data Sandbox Lab (`devAndDataLab`)
+private nonisolated struct StudioDevAndDataLabTool: Tool {
+    let name = "devAndDataLab"
+    let description = "Developer, diagram & data labs: JavaScriptCore Code Forge (codeForge), TabularData DataScope (dataScope), Vision Table Forge (tableForge), File X-Ray (fileXRay), Code Architecture Blueprint HTML (codeArchitectureHTML), Mermaid Diagram (mermaidDiagram), Excalidraw Sketch (excalidrawDiagram), Regex Pattern Lab (regexLab), Cron Schedule Lab (cronSchedule), SQL ER Schema (sqlSchema), HTTP Playground (httpCollection), GraphQL Schema (graphqlSchema), Protobuf Schema (protobufSchema), OpenAPI/Config Spec (configSpec), HAR Network Audit/Sanitize (harAudit), X.509 Certificate Lab (certificateLab), Jupyter Notebook .ipynb (jupyterNotebook), Plist/String Catalog Audit (plistOrCatalog), Email .eml Archive Studio (emailEML), or Math Lab (mathLab)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Dev/data lab operation.", .anyOf([
+            "codeForge", "dataScope", "tableForge", "fileXRay", "codeArchitectureHTML",
+            "mermaidDiagram", "excalidrawDiagram", "regexLab", "cronSchedule", "sqlSchema",
+            "httpCollection", "graphqlSchema", "protobufSchema", "configSpec", "harAudit",
+            "certificateLab", "jupyterNotebook", "plistOrCatalog", "emailEML", "mathLab"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional target format (json, yaml, xml, html, md, py, svg, pem, der, openapi) or diagram type (flowchart, sequence, class, er, gantt).")
+        var formatOrType: String?
+
+        @Guide(description: "Optional mode (audit, sanitize, summary, extractAttachments, openapi) or prompt focus.")
+        var modeOrHint: String?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let topic = arguments.modeOrHint ?? context.originalPrompt
+        let fmt = arguments.formatOrType?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "json"
+        let mode = arguments.modeOrHint?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "audit"
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "codeForge":
+            action = .createOrInspectCodeForge(promptTopic: topic)
+        case "dataScope":
+            action = .createOrInspectDataScope(promptTopic: topic)
+        case "tableForge":
+            action = .createOrInspectTableForge(promptTopic: topic)
+        case "fileXRay":
+            action = .createOrInspectFileXRay(promptTopic: topic)
+        case "codeArchitectureHTML":
+            action = .generateCodeArchitectureBlueprintHTML
+        case "mermaidDiagram":
+            action = .createOrInspectMermaidDiagram(diagramType: arguments.formatOrType ?? "flowchart", promptTopic: topic)
+        case "excalidrawDiagram":
+            action = .createOrConvertExcalidrawDiagram(targetFormat: fmt, promptTopic: topic)
+        case "regexLab":
+            action = .createOrInspectRegexLab(promptTopic: topic)
+        case "cronSchedule":
+            action = .createOrInspectCronSchedule(promptTopic: topic)
+        case "sqlSchema":
+            action = .createOrInspectSQLSchema(promptTopic: topic)
+        case "httpCollection":
+            action = .createOrInspectHTTPCollection(promptTopic: topic)
+        case "graphqlSchema":
+            action = .generateOrInspectGraphQLSchema(promptTopic: topic)
+        case "protobufSchema":
+            action = .createOrInspectProtobufSchema(promptTopic: topic)
+        case "configSpec":
+            action = .createOrInspectConfigSpec(mode: mode, targetFormat: fmt, promptTopic: topic)
+        case "harAudit":
+            action = .auditOrSanitizeHARTrace(mode: mode)
+        case "certificateLab":
+            action = .inspectOrConvertCertificate(targetFormat: fmt)
+        case "jupyterNotebook":
+            action = .processOrCreateJupyterNotebook(targetFormat: fmt, promptTopic: topic)
+        case "plistOrCatalog":
+            action = .convertOrAuditPlistOrCatalog(targetFormat: fmt)
+        case "emailEML":
+            action = .processEmailEML(mode: mode)
+        case "mathLab":
+            action = .createOrInspectMathLab(promptTopic: topic)
+        default:
+            action = .createOrInspectFileXRay(promptTopic: topic)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Knowledge, Multi-Document Research, Study & Workflow Lab (`knowledgeAndResearchLab`)
+private nonisolated struct StudioKnowledgeLabTool: Tool {
+    let name = "knowledgeAndResearchLab"
+    let description = "Research, study & workflow synthesis: Cited Multi-Document Research Matrix (researchMatrix), Interactive Knowledge Graph HTML (knowledgeGraphHTML), Semantic Atlas (semanticAtlas), Weighted Decision Matrix (decisionMatrix), Legal Clause Risk X-Ray (clauseXRay), Meeting Action Hub (actionHub), Interactive Kanban Board HTML (kanbanBoardHTML), Interactive Timeline (timelineLab), Writing Style Lab (writingStyleLab), Smart Receipt Splitter (receiptSplitter), AI Share/Reply Message Draft (draftShareMessage), Anki Flashcard Deck .apkg (ankiDeck), OPML Mind Map (mindMapOPML), Academic Bibliography/Citations (bibliography), LaTeX Paper Studio (latexPaper), RSS Feed Studio (rssFeed), or Extract Calendar Event from content (extractCalendarEvent)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Knowledge/research operation.", .anyOf([
+            "researchMatrix", "knowledgeGraphHTML", "semanticAtlas", "decisionMatrix", "clauseXRay",
+            "actionHub", "kanbanBoardHTML", "timelineLab", "writingStyleLab", "receiptSplitter",
+            "draftShareMessage", "ankiDeck", "mindMapOPML", "bibliography", "latexPaper",
+            "rssFeed", "extractCalendarEvent"
+        ]))
+        var operation: String
+
+        @Guide(description: "Optional title, tone hint (professional/friendly/concise), or focus topic.")
+        var titleOrHint: String?
+
+        @Guide(description: "Optional target format (opml, md, bib, ris, tex, pdf, html, xml, rss) or citation style (APA, MLA, IEEE).")
+        var formatOrStyle: String?
+
+        @Guide(description: "Optional card count for ankiDeck (5-40, default 12).")
+        var count: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let topic = arguments.titleOrHint ?? context.originalPrompt
+        let fmt = arguments.formatOrStyle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "html"
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "researchMatrix":
+            action = .synthesizeMultiDocumentResearchMatrix
+        case "knowledgeGraphHTML":
+            action = .generateInteractiveKnowledgeGraphHTML
+        case "semanticAtlas":
+            action = .createOrInspectSemanticAtlas(promptTopic: topic)
+        case "decisionMatrix":
+            action = .createOrInspectDecisionMatrix(promptTopic: topic)
+        case "clauseXRay":
+            action = .createOrInspectClauseXRay(promptTopic: topic)
+        case "actionHub":
+            action = .createOrInspectActionHub(promptTopic: topic)
+        case "kanbanBoardHTML":
+            action = .generateInteractiveKanbanHTML
+        case "timelineLab":
+            action = .createOrInspectTimeline(promptTopic: topic)
+        case "writingStyleLab":
+            action = .createOrInspectStyleLab(promptTopic: topic)
+        case "receiptSplitter":
+            action = .createOrInspectReceiptLedger(promptTopic: topic)
+        case "draftShareMessage":
+            action = .draftShareMessage(toneHint: arguments.titleOrHint)
+        case "ankiDeck":
+            action = .generateAnkiFlashcardDeck(
+                deckTitle: arguments.titleOrHint,
+                cardCount: max(5, min(arguments.count ?? 12, 40)),
+                promptTopic: topic
+            )
+        case "mindMapOPML":
+            action = .createOrConvertMindMapOPML(targetFormat: fmt, titleHint: arguments.titleOrHint, promptTopic: topic)
+        case "bibliography":
+            action = .extractOrConvertBibliography(targetFormat: fmt, citationStyle: arguments.formatOrStyle ?? "APA", promptTopic: topic)
+        case "latexPaper":
+            action = .generateOrConvertLaTeX(targetFormat: fmt, titleHint: arguments.titleOrHint, promptTopic: topic)
+        case "rssFeed":
+            action = .buildOrParseRSSFeed(targetFormat: fmt, titleHint: arguments.titleOrHint, authorHint: nil, promptTopic: topic)
+        case "extractCalendarEvent":
+            action = .extractCalendarEventFromContent
+        default:
+            action = .synthesizeMultiDocumentResearchMatrix
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Charts, Apple Calendar/Contact/Wallet Passes & Visual Cards Tool (`templatesAndUtilities`)
+private nonisolated struct StudioChartsAndCardsTool: Tool {
+    let name = "chartsAndCards"
+    let description = "Generate charts, Apple passes/events/contacts & visual cards (works with 0 files): Bar Chart PNG (barChart), Pie Chart PNG (pieChart), Line Chart PNG (lineChart), Apple Calendar Event .ics (calendarICS), Apple Contact vCard .vcf (contactVCard), Apple Wallet Pass .pkpass (walletPassPKPass), Quote Card PNG (quoteCardPNG), Visual Business Card PNG (businessCardPNG), Multi-QR Link Card PNG (multiQRLinkCard), Social Carousel PNGs (socialCarouselPNGs), or Mind Map Diagram PNG (mindMapDiagram)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Chart/card/pass operation.", .anyOf([
+            "barChart", "pieChart", "lineChart", "calendarICS", "contactVCard", "walletPassPKPass",
+            "quoteCardPNG", "businessCardPNG", "multiQRLinkCard", "socialCarouselPNGs", "mindMapDiagram"
+        ]))
+        var operation: String
+
+        @Guide(description: "Primary title, full name, quote text, or central topic.")
+        var titleOrName: String?
+
+        @Guide(description: "Optional subtitle, author, organization, location, or Wallet pass style (eventTicket/boardingPass/coupon/generic).")
+        var subtitleOrOrg: String?
+
+        @Guide(description: "Optional labels, slide headlines, branch names, or calendar/contact fields (for calendarICS: [startISO, endISO, notes]; for contactVCard/businessCardPNG: [jobTitle, phone, email, website]).")
+        var labelsOrItems: [String]?
+
+        @Guide(description: "Optional secondary strings (URLs for multiQRLinkCard, or slide bodies for socialCarouselPNGs).")
+        var secondaryItems: [String]?
+
+        @Guide(description: "For barChart/pieChart/lineChart: numeric values matching labelsOrItems.")
+        var values: [Double]?
+
+        @Guide(description: "Optional visual theme (sunset, ocean, midnight, emerald, light) or aspect ratio (1:1, 4:5, 9:16, 16:9).")
+        var themeOrAspect: String?
+
+        @Guide(description: "For barChart: true for horizontal bars.")
+        var horizontal: Bool?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let title = arguments.titleOrName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            ? arguments.titleOrName!.trimmingCharacters(in: .whitespacesAndNewlines)
+            : "Studio"
+        let theme = arguments.themeOrAspect ?? "midnight"
+        let labels = arguments.labelsOrItems ?? []
+        let secondaries = arguments.secondaryItems ?? []
+        let vals = arguments.values ?? []
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "barChart":
+            action = .generateDataChart(title: title, labels: labels.isEmpty ? ["A", "B", "C"] : labels, values: vals.isEmpty ? [10, 20, 30] : vals, horizontal: arguments.horizontal ?? false)
+        case "pieChart":
+            action = .generatePieChart(title: title, labels: labels.isEmpty ? ["A", "B", "C"] : labels, values: vals.isEmpty ? [40, 35, 25] : vals)
+        case "lineChart":
+            action = .generateLineChart(title: title, labels: labels.isEmpty ? ["1", "2", "3"] : labels, values: vals.isEmpty ? [10, 25, 40] : vals)
+        case "calendarICS":
+            let startISO = labels.first ?? ISO8601DateFormatter().string(from: .now)
+            let endISO = labels.count > 1 ? labels[1] : nil
+            let notes = labels.count > 2 ? labels[2] : nil
+            action = .createCalendarICS(title: title, startISO: startISO, endISO: endISO, location: arguments.subtitleOrOrg, notes: notes)
+        case "contactVCard":
+            action = .createContactVCard(
+                fullName: title,
+                organization: arguments.subtitleOrOrg,
+                title: labels.first,
+                phone: labels.count > 1 ? labels[1] : nil,
+                email: labels.count > 2 ? labels[2] : nil,
+                website: labels.count > 3 ? labels[3] : nil,
+                notes: labels.count > 4 ? labels[4] : nil
+            )
+        case "walletPassPKPass":
+            action = .createWalletPassPKPass(styleHint: arguments.subtitleOrOrg, titleHint: arguments.titleOrName, promptContext: context.originalPrompt)
+        case "quoteCardPNG":
+            let aspect = ["1:1", "4:5", "9:16", "16:9"].contains(theme) ? theme : "1:1"
+            action = .createQuoteCardPNG(quote: title, author: arguments.subtitleOrOrg, aspectRatio: aspect, theme: aspect == theme ? "midnight" : theme)
+        case "businessCardPNG":
+            action = .createVisualBusinessCardPNG(
+                fullName: title,
+                title: labels.first,
+                organization: arguments.subtitleOrOrg,
+                phone: labels.count > 1 ? labels[1] : nil,
+                email: labels.count > 2 ? labels[2] : nil,
+                website: labels.count > 3 ? labels[3] : nil,
+                theme: theme
+            )
+        case "multiQRLinkCard":
+            action = .createMultiQRLinkCard(title: title, subtitle: arguments.subtitleOrOrg, labels: labels, urls: secondaries.isEmpty ? labels : secondaries, theme: theme)
+        case "socialCarouselPNGs":
+            action = .createSocialCarouselPNGs(slideHeadlines: labels.isEmpty ? [title] : labels, slideBodies: secondaries, theme: theme)
+        case "mindMapDiagram":
+            action = .createMindMapDiagram(centralTopic: title, branches: labels.isEmpty ? ["Idea 1", "Idea 2"] : labels, theme: theme)
+        default:
+            action = .generateDataChart(title: title, labels: labels.isEmpty ? ["A", "B"] : labels, values: vals.isEmpty ? [10, 20] : vals, horizontal: false)
+        }
+        return try await context.executeAction(action)
+    }
+}
+
+/// Printable PDF Templates & Infographics Tool (`templatesAndUtilities`)
+private nonisolated struct StudioPDFTemplatesTool: Tool {
+    let name = "pdfTemplates"
+    let description = "Generate polished printable PDF documents & infographics (works with 0 files): 16:9 Presentation Slide Deck PDF (slidesPDF), Invoice PDF (invoicePDF), Checklist PDF (checklistPDF), Study Flashcards PDF (flashcardsPDF), Resume/Profile PDF (resumePDF), Award Certificate PDF (certificatePDF), Timeline Infographic PNG/PDF (timelineInfographic), Comparison Matrix (comparisonMatrix), Lined/Grid/Dot Notes Template PDF (notesTemplatePDF), or Weekly Planner PDF (weeklyPlannerPDF)."
+    let context: StudioAgentContext
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "PDF template operation.", .anyOf([
+            "slidesPDF", "invoicePDF", "checklistPDF", "flashcardsPDF", "resumePDF",
+            "certificatePDF", "timelineInfographic", "comparisonMatrix", "notesTemplatePDF", "weeklyPlannerPDF"
+        ]))
+        var operation: String
+
+        @Guide(description: "Primary title, full name, recipient name, or week title.")
+        var title: String?
+
+        @Guide(description: "Optional subtitle, headline, award title, issuer, or currency code (KRW/USD).")
+        var subtitleOrMeta: String?
+
+        @Guide(description: "Primary string list: slide titles, invoice item names, checklist items, flashcard questions, resume section titles, timeline dates, or comparison option names.")
+        var primaryList: [String]?
+
+        @Guide(description: "Secondary string list: slide bullets, flashcard answers, resume section bodies, timeline events, or comparison criteria.")
+        var secondaryList: [String]?
+
+        @Guide(description: "Optional tertiary list: comparison matrix rows or extra metadata ([issuer, client, notes] for invoice; [contactLine, summary] for resume; [description, issuer, date] for certificate).")
+        var extraList: [String]?
+
+        @Guide(description: "For invoicePDF: numeric amounts matching primaryList.")
+        var amounts: [Double]?
+
+        @Guide(description: "Optional theme (midnight, ocean, sunset, emerald, light) or notes style (lined, grid, dot, cornell).")
+        var themeOrStyle: String?
+
+        @Guide(description: "For notesTemplatePDF: page count (1-20, default 4).")
+        var pageCount: Int?
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let cleanTitle = arguments.title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            ? arguments.title!.trimmingCharacters(in: .whitespacesAndNewlines)
+            : "Studio Document"
+        let primary = arguments.primaryList ?? []
+        let secondary = arguments.secondaryList ?? []
+        let extra = arguments.extraList ?? []
+        let theme = arguments.themeOrStyle ?? "midnight"
+        let action: StudioResolvedAction
+        switch arguments.operation {
+        case "slidesPDF":
+            action = .createPresentationSlidesPDF(deckTitle: cleanTitle, subtitle: arguments.subtitleOrMeta, slideTitles: primary.isEmpty ? ["Overview"] : primary, slideBullets: secondary, theme: theme)
+        case "invoicePDF":
+            action = .createInvoicePDF(
+                title: cleanTitle,
+                issuer: extra.first,
+                client: extra.count > 1 ? extra[1] : nil,
+                itemNames: primary.isEmpty ? ["Service"] : primary,
+                itemAmounts: arguments.amounts ?? primary.map { _ in 0.0 },
+                currency: arguments.subtitleOrMeta ?? "USD",
+                notes: extra.count > 2 ? extra[2] : nil
+            )
+        case "checklistPDF":
+            action = .createChecklistPDF(title: cleanTitle, items: primary.isEmpty ? ["Item 1"] : primary, subtitle: arguments.subtitleOrMeta)
+        case "flashcardsPDF":
+            action = .createFlashcardsPDF(title: cleanTitle, questions: primary.isEmpty ? ["Question 1"] : primary, answers: secondary.isEmpty ? ["Answer 1"] : secondary)
+        case "resumePDF":
+            action = .createResumeProfilePDF(
+                fullName: cleanTitle,
+                headline: arguments.subtitleOrMeta,
+                contactLine: extra.first,
+                summary: extra.count > 1 ? extra[1] : nil,
+                sectionTitles: primary.isEmpty ? ["Experience"] : primary,
+                sectionBodies: secondary
+            )
+        case "certificatePDF":
+            action = .createCertificateAwardPDF(
+                recipientName: cleanTitle,
+                awardTitle: arguments.subtitleOrMeta ?? "Certificate of Achievement",
+                descriptionText: extra.first,
+                issuer: extra.count > 1 ? extra[1] : nil,
+                dateText: extra.count > 2 ? extra[2] : nil
+            )
+        case "timelineInfographic":
+            action = .createTimelineInfographic(title: cleanTitle, dates: primary.isEmpty ? ["Phase 1"] : primary, events: secondary.isEmpty ? ["Milestone"] : secondary, theme: theme)
+        case "comparisonMatrix":
+            action = .createComparisonMatrix(title: cleanTitle, optionNames: primary.isEmpty ? ["Option A", "Option B"] : primary, criteria: secondary.isEmpty ? ["Quality"] : secondary, rows: extra, theme: theme)
+        case "notesTemplatePDF":
+            action = .createNotesTemplatePDF(title: arguments.title, style: arguments.themeOrStyle ?? "lined", pageCount: max(1, min(arguments.pageCount ?? 4, 20)))
+        case "weeklyPlannerPDF":
+            action = .createWeeklyPlannerPDF(weekTitle: arguments.title, theme: theme)
+        default:
+            action = .createChecklistPDF(title: cleanTitle, items: primary.isEmpty ? ["Item 1"] : primary, subtitle: arguments.subtitleOrMeta)
         }
         return try await context.executeAction(action)
     }
