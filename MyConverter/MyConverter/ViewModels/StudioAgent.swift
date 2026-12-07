@@ -247,8 +247,8 @@ enum StudioCapabilityRegistry {
             toolName: "visionMedia",
             domain: .visionMedia,
             supportedKinds: [.image, .video],
-            minFileCount: 1,
-            agentCatalogSummary: "visionMedia (`visionMedia`): Apple Vision AI — 1-click Privacy Shield (anonymize faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, sensitive text redaction, best-shot curation & similar/duplicate photo clustering, Vision aesthetics & quality report, separate individual foreground subjects to transparent PNGs, QR/barcode scan & QR generation, document perspective scan/deskew, image scene classification, and Vision OCR text extraction.",
+            minFileCount: 0,
+            agentCatalogSummary: "visionMedia (`visionMedia`): Apple Vision AI — 1-click Privacy Shield (anonymize faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, sensitive text redaction, best-shot curation & similar/duplicate photo clustering, Vision aesthetics & quality report, separate individual foreground subjects to transparent PNGs, QR/barcode scan & QR generation (works even with 0 files), document perspective scan/deskew, image scene classification, and Vision OCR text extraction.",
             suggestionCapabilityLine: "Apple Vision AI: 1-click Privacy Shield (blur faces + redact sensitive text + scrub EXIF/GPS), face blur/mosaic, pick best shots or find similar/duplicate photos, evaluate photo aesthetics/quality, separate individual foreground subjects, scan or generate QR/barcodes, deskew/scan documents, or run Vision OCR."
         ),
         StudioToolDescriptor(
@@ -284,16 +284,16 @@ enum StudioCapabilityRegistry {
             domain: .pdfTools,
             supportedKinds: [.pdf, .image],
             minFileCount: 1,
-            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, extract/split page ranges, reverse or remove pages, rotate pages, add text watermark, and password-encrypt or decrypt PDF.",
-            suggestionCapabilityLine: "PDF Tools (PDFKit): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, split/extract/rotate/remove pages, add watermark, or encrypt/decrypt with password."
+            agentCatalogSummary: "pdfTools (`editPDF`): PDFKit & Vision OCR suite — merge PDFs, compress PDF, render PDF pages to PNG/JPEG/HEIC, extract text or Vision OCR from scanned PDFs, embed searchable Vision OCR text layer into scanned PDFs (makeSearchablePDF), extract/split page ranges, reverse or remove pages, rotate pages, add text watermark, and password-encrypt or decrypt PDF.",
+            suggestionCapabilityLine: "PDF Tools (PDFKit & Vision OCR): merge or compress PDFs, render pages to PNG/JPEG/HEIC, extract text or OCR scanned pages, make scanned PDFs text-searchable, split/extract/rotate/remove pages, add watermark, or encrypt/decrypt with password."
         ),
         StudioToolDescriptor(
             id: "domain-document-text",
             toolName: "processDocuments",
             domain: .documentAndText,
             supportedKinds: [.text, .pdf, .image, .video, .audio],
-            minFileCount: 1,
-            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
+            minFileCount: 0,
+            agentCatalogSummary: "documentAndText (`processDocuments`): Read/search text or code, save AI-synthesized summary/note/report as .md/.txt/.pdf/.html (saveTextFile, works even with 0 files), convert documents to Markdown, create/convert Word (.docx), Excel (.xlsx), PowerPoint (.pptx), convert structured configs (JSON/YAML/TOML/CSV/XML/Plist), extract structured JSON or expense CSV ledger, AI document comparison & risk/action audit, publish eBook (.epub), SQLite report, encrypted vault, or clean scanned document image.",
             suggestionCapabilityLine: "Documents, Office & Data: read/search text, save summaries or reports as Markdown/TXT/PDF/HTML, convert to Markdown/DOCX/XLSX/PPTX/EPUB, transform JSON/YAML/TOML/CSV/XML/Plist, extract structured JSON or expense CSV, compare or audit documents, export SQLite reports, clean document scans, or encrypt/decrypt files."
         ),
         StudioToolDescriptor(
@@ -301,8 +301,8 @@ enum StudioCapabilityRegistry {
             toolName: "speechAndSubtitles",
             domain: .speechAndSubtitles,
             supportedKinds: [.video, .audio, .text],
-            minFileCount: 1,
-            agentCatalogSummary: "speechAndSubtitles (`speechAndSubtitles`): Apple Speech & Translation — on-device speech-to-text transcript, generate SRT subtitles from speech, convert/shift/polish/strip subtitles (SRT/VTT/ASS), translate documents or create bilingual subtitles, synthesize speech audio (TTS), spoken audio briefing, audiogram quote video, and media chapters/brief.",
+            minFileCount: 0,
+            agentCatalogSummary: "speechAndSubtitles (`speechAndSubtitles`): Apple Speech & Translation — on-device speech-to-text transcript, generate SRT subtitles from speech, convert/shift/polish/strip subtitles (SRT/VTT/ASS), translate documents or create bilingual subtitles, synthesize speech audio (TTS, works even with 0 files), spoken audio briefing, audiogram quote video, and media chapters/brief.",
             suggestionCapabilityLine: "Speech, Subtitles & Translation: transcribe audio/video to text or SRT subtitles, edit/shift/convert subtitles (SRT/VTT/ASS), translate text or create bilingual subtitles, synthesize voice audio (TTS), create spoken briefing/audiogram video, or generate media chapters."
         ),
         StudioToolDescriptor(
@@ -310,8 +310,8 @@ enum StudioCapabilityRegistry {
             toolName: "creativeStudio",
             domain: .creativeAnd3D,
             supportedKinds: [.image, .video, .audio, .text, .pdf],
-            minFileCount: 1,
-            agentCatalogSummary: "creativeAnd3D (`creativeStudio`): Apple native creative & spatial engines — Vision body-pose biomechanics HUD, depth cover poster, 3D USDZ / 3D-printable STL sculpture, Adobe .ase color swatch, invisible image watermark seal, MusicXML score, gradient poster, and interactive HTML outputs (briefing, data dashboard, study sheet, travel photo journal, brand color system).",
+            minFileCount: 0,
+            agentCatalogSummary: "creativeAnd3D (`creativeStudio`): Apple native creative & spatial engines — Vision body-pose biomechanics HUD, depth cover poster, 3D USDZ / 3D-printable STL sculpture, Adobe .ase color swatch, invisible image watermark seal, MusicXML score, gradient poster (works even with 0 files), and interactive HTML outputs (briefing, data dashboard, study sheet, travel photo journal, brand color system).",
             suggestionCapabilityLine: "Creative, 3D & Interactive HTML: generate 3D USDZ or STL relief, Vision body-pose HUD, depth cover/gradient poster, .ase color swatch, invisible image seal, MusicXML score, or interactive HTML briefing/dashboard/study sheet/photo journal."
         ),
         StudioToolDescriptor(
@@ -334,12 +334,13 @@ enum StudioCapabilityRegistry {
         )
     ]
 
-    /// Returns the ordered list of Tier-2 domains relevant to the currently attached files.
+    /// Returns the ordered list of Tier-2 domains relevant to the currently attached files
+    /// (supports `fileCount == 0` for file-free creation workflows like QR, TTS, posters, or docs).
     nonisolated static func relevantDomains(
         attachedKinds: Set<StudioMediaKind>,
         fileCount: Int = 1
     ) -> [StudioMediaDomain] {
-        let effectiveCount = max(1, fileCount)
+        let effectiveCount = max(0, fileCount)
         return descriptors.compactMap { desc -> StudioMediaDomain? in
             guard let domain = desc.domain else { return nil }
             guard effectiveCount >= desc.minFileCount else { return nil }
@@ -354,7 +355,7 @@ enum StudioCapabilityRegistry {
         attachedKinds: Set<StudioMediaKind>,
         fileCount: Int = 1
     ) -> String {
-        let effectiveCount = max(1, fileCount)
+        let effectiveCount = max(0, fileCount)
         let relevant = descriptors.filter { desc in
             guard desc.domain != nil else { return false }
             guard effectiveCount >= desc.minFileCount else { return false }
@@ -382,13 +383,15 @@ enum StudioCapabilityRegistry {
         if hasZIPs { kinds.insert(.zip) }
         if hasTextDocuments { kinds.insert(.text) }
 
-        let effectiveCount = max(1, fileCount)
+        let effectiveCount = max(0, fileCount)
         let matching = descriptors.filter { desc in
             guard effectiveCount >= desc.minFileCount else { return false }
             return kinds.isEmpty || !desc.supportedKinds.isDisjoint(with: kinds)
         }
         var lines = matching.map(\.suggestionCapabilityLine)
-        if effectiveCount < 2 {
+        if effectiveCount == 0 {
+            lines.append("Note: No files are attached — suggest file-free creation (QR code, voice TTS, gradient poster, Markdown/PDF/Office docs) or media format/codec questions.")
+        } else if effectiveCount < 2 {
             lines.append("Note: Only 1 file is attached — avoid suggesting multi-file merge, collage, side-by-side comparison, or 2-video SSIM comparison.")
         }
         return lines.joined(separator: "\n")
@@ -930,7 +933,7 @@ actor StudioAgentContext {
         let resolvedSummary: String
         if useDirectAgentAnswer {
             resolvedSummary = String(localized: "Analyzed with Apple Intelligence.")
-        } else if let cleanAgentSummary, !cleanAgentSummary.isEmpty, !isRawJSONSummary, cleanAgentSummary.count <= 240 {
+        } else if let cleanAgentSummary, !cleanAgentSummary.isEmpty, !isRawJSONSummary, cleanAgentSummary.count <= 360 {
             resolvedSummary = cleanAgentSummary
         } else if steps.count > 1 {
             resolvedSummary = steps.map(\.summary).joined(separator: " ")
@@ -1067,43 +1070,6 @@ enum StudioAgentRunner {
             memoryBlock = "\nRecent turns:\n" + lines.joined(separator: "\n") + "\n"
         }
 
-        // Fast on-device streaming path for file-free format/codec Q&A
-        if workingFiles.isEmpty {
-            let chatInstructions = """
-            You are Apple Intelligence in MyConverter Studio, an on-device media & format conversion assistant. Current date: \(currentDateLine).\(memoryBlock)
-            Answer the user's question about media formats, codecs, FFmpeg, Apple media frameworks, or MyConverter clearly and concisely in the same language as their prompt.
-            """
-            let chatSession = StudioOnDeviceModelProvider.makeSession(model: localModel, instructions: chatInstructions)
-            let chatOptions = GenerationOptions(samplingMode: .greedy, toolCallingMode: .disallowed)
-            var streamed = ""
-            do {
-                for try await snapshot in chatSession.streamResponse(
-                    to: prompt,
-                    options: chatOptions
-                ) {
-                    try Task.checkCancellation()
-                    streamed = snapshot.content
-                    onStreamingText(streamed)
-                }
-                let cleaned = streamed.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !cleaned.isEmpty {
-                    return StudioExecutionResult(
-                        summary: String(localized: "Answered with Apple Intelligence."),
-                        actionLabel: String(localized: "Apple Intelligence"),
-                        systemImage: "sparkles",
-                        textOutput: cleaned,
-                        outputFiles: [],
-                        completedAt: .now,
-                        executedSteps: [String(localized: "Apple Intelligence")]
-                    )
-                }
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                // Fall through to tool-calling session
-            }
-        }
-
         let planHint = previousOutputFiles.isEmpty
             ? ""
             : "\nPrevious outputs available (\(previousOutputFiles.count)): call `manageWorkspaceFiles(operation: \"usePreviousOutputs\")` if the user refers to the previous turn's output."
@@ -1112,20 +1078,34 @@ enum StudioAgentRunner {
             attachedKinds: attachedKinds,
             fileCount: workingFiles.count
         )
-        let coreSystemPrompt = """
-        You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio.
-        Current date: \(currentDateLine)
-        Workspace files (\(workingFiles.count)):
-        \(richFileContext)\(planHint)\(memoryBlock)
+        let coreSystemPrompt: String
+        if workingFiles.isEmpty {
+            coreSystemPrompt = """
+            You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio.
+            Current date: \(currentDateLine)
+            Workspace files: none attached.\(memoryBlock)
 
-        Rules:
-        1. ALWAYS call tools to process, convert, inspect, analyze, or edit attached files — never claim a task was completed without calling a tool.
-        2. For any video/audio/image format or codec conversion, VideoToolbox encoding (H.264/HEVC/10-bit HDR/ProRes), bitrate/quality/FPS/trim, -vf/-af/-filter_complex, -map tracks, subtitle extraction/muxing, sync delay, HDR-to-SDR, metadata, or cover art, call `transcodeMedia` directly (leave unmentioned options nil for Auto). Call `inspectOrCompareMedia(operation: "inspectStreams")` first when picking a specific stream index or language.
-        3. Chain multiple tools in order whenever needed — each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
-        4. Self-verify `Verified outputs:` after every step against the requested format, extension, resolution, codec, duration, and size. If anything mismatches, immediately run a corrective step before finishing.
-        5. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
-        6. After all tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
-        """
+            Rules:
+            1. For questions about media formats, codecs, FFmpeg, Apple media frameworks, or MyConverter, answer clearly and concisely in the user's language without calling tools.
+            2. When the user asks to CREATE or GENERATE something file-free (QR code, voice TTS audio, gradient poster, Markdown/PDF/HTML/Office note or document), call `activateMediaToolkit(domains: [...])` to mount the appropriate toolkit, execute the tool, verify `Verified outputs:`, and finish with one crisp sentence in the user's language.
+            3. Only when a critical parameter is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options.
+            """
+        } else {
+            coreSystemPrompt = """
+            You are the on-device Apple Intelligence all-purpose file studio agent in MyConverter Studio.
+            Current date: \(currentDateLine)
+            Workspace files (\(workingFiles.count)):
+            \(richFileContext)\(planHint)\(memoryBlock)
+
+            Rules:
+            1. ALWAYS call tools to process, convert, inspect, analyze, or edit attached files — never claim a task was completed without calling a tool.
+            2. For any video/audio/image format or codec conversion, VideoToolbox encoding (H.264/HEVC/10-bit HDR/ProRes), bitrate/quality/FPS/trim, -vf/-af/-filter_complex, -map tracks, subtitle extraction/muxing, sync delay, HDR-to-SDR, metadata, or cover art, call `transcodeMedia` directly (leave unmentioned options nil for Auto). Call `inspectOrCompareMedia(operation: "inspectStreams")` first when picking a specific stream index or language.
+            3. Chain multiple tools in order whenever needed — each step automatically passes its output files forward while preserving complementary media types. Use `manageWorkspaceFiles` when targeting specific files or branching per file.
+            4. Self-verify `Verified outputs:` after every step against the requested format, extension, resolution, codec, duration, and size. If anything mismatches, immediately run a corrective step before finishing.
+            5. Only when a critical parameter or target file is genuinely ambiguous, call `askUserClarification` with 1 short question and 2-4 clickable options in the user's language.
+            6. After all tool calls finish, reply with one crisp sentence in the same language as the user's prompt.
+            """
+        }
         let tier1Instructions = """
         \(coreSystemPrompt)
 
@@ -1176,8 +1156,21 @@ enum StudioAgentRunner {
         let agentOptions = GenerationOptions(samplingMode: .greedy)
 
         do {
-            let response: LanguageModelSession.Response<String>
-            if !visualAttachments.isEmpty {
+            let finalResponseText: String
+            if workingFiles.isEmpty {
+                var streamed = ""
+                for try await snapshot in session.streamResponse(
+                    to: prompt,
+                    options: agentOptions
+                ) {
+                    try Task.checkCancellation()
+                    streamed = snapshot.content
+                    if !streamed.isEmpty {
+                        onStreamingText(streamed)
+                    }
+                }
+                finalResponseText = streamed
+            } else if !visualAttachments.isEmpty {
                 let names = visualAttachments.map(\.filename).joined(separator: ", ")
                 onReasoningWhisper(String(localized: "Vision · Inspecting \(names)"))
                 do {
@@ -1187,23 +1180,26 @@ enum StudioAgentRunner {
                             Attachment(visual.image).label(visual.filename)
                         }
                     }
-                    response = try await session.respond(
+                    let response = try await session.respond(
                         to: multimodalPrompt,
                         options: agentOptions
                     )
+                    finalResponseText = response.content
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
-                    response = try await session.respond(
+                    let response = try await session.respond(
                         to: prompt,
                         options: agentOptions
                     )
+                    finalResponseText = response.content
                 }
             } else {
-                response = try await session.respond(
+                let response = try await session.respond(
                     to: prompt,
                     options: agentOptions
                 )
+                finalResponseText = response.content
             }
             try Task.checkCancellation()
 
@@ -1211,11 +1207,11 @@ enum StudioAgentRunner {
                 onReasoningWhisper(whisper)
             }
 
-            if let built = await context.buildFinalResult(agentSummary: response.content) {
+            if let built = await context.buildFinalResult(agentSummary: finalResponseText) {
                 return built
             }
 
-            let directText = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            let directText = finalResponseText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !directText.isEmpty {
                 return StudioExecutionResult(
                     summary: String(localized: "Answered with Apple Intelligence."),
@@ -1314,16 +1310,21 @@ enum StudioAgentRunner {
             let compactDomainList = (relevantRecoveryDomains.isEmpty ? StudioMediaDomain.allCases : relevantRecoveryDomains)
                 .map(\.rawValue)
                 .joined(separator: ", ")
+            let recoveryAllowedDomains = workingFiles.isEmpty
+                ? StudioCapabilityRegistry.relevantDomains(attachedKinds: [], fileCount: 0).map(\.rawValue)
+                : StudioMediaDomain.allCases.map(\.rawValue)
             var recoveryCoreTools: [any Tool] = []
-            if attachedKinds.isEmpty
+            if !workingFiles.isEmpty && (attachedKinds.isEmpty
                 || attachedKinds.contains(.video)
                 || attachedKinds.contains(.audio)
                 || attachedKinds.contains(.image)
-                || attachedKinds.contains(.text) {
+                || attachedKinds.contains(.text)) {
                 recoveryCoreTools.append(StudioTranscodeMediaTool(context: context))
             }
-            recoveryCoreTools.append(StudioActivateToolkitTool(context: context))
-            recoveryCoreTools.append(StudioMediaInspectTool(context: context))
+            recoveryCoreTools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: recoveryAllowedDomains))
+            if !workingFiles.isEmpty {
+                recoveryCoreTools.append(StudioMediaInspectTool(context: context))
+            }
             let recoveryProfile = StudioCodexDynamicProfile(
                 model: StudioOnDeviceModelProvider.localLanguageModel,
                 coreSystemPrompt: compactSystemPrompt,
@@ -1387,6 +1388,7 @@ enum StudioAgentRunner {
 
     #if canImport(FoundationModels)
     /// Builds Tier-1 lean core tools that stay comfortably inside the 4,096-token on-device window.
+    /// Supports both file-attached workflows and file-free creation (QR, TTS, posters, docs).
     @available(iOS 27.0, macOS 27.0, *)
     private nonisolated static func buildCoreTools(
         context: StudioAgentContext,
@@ -1394,7 +1396,17 @@ enum StudioAgentRunner {
         attachedKinds: Set<StudioMediaKind>,
         hasPreviousOutputs: Bool
     ) -> [any Tool] {
-        guard fileCount > 0 else { return [] }
+        let allowedDomainNames = fileCount == 0
+            ? StudioCapabilityRegistry.relevantDomains(attachedKinds: [], fileCount: 0).map(\.rawValue)
+            : StudioMediaDomain.allCases.map(\.rawValue)
+
+        if fileCount == 0 {
+            return [
+                StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames),
+                StudioClarificationTool(context: context)
+            ]
+        }
+
         var tools: [any Tool] = []
         if attachedKinds.isEmpty
             || attachedKinds.contains(.video)
@@ -1403,7 +1415,7 @@ enum StudioAgentRunner {
             || attachedKinds.contains(.text) {
             tools.append(StudioTranscodeMediaTool(context: context))
         }
-        tools.append(StudioActivateToolkitTool(context: context))
+        tools.append(StudioActivateToolkitTool(context: context, allowedDomainNames: allowedDomainNames))
         tools.append(StudioMediaInspectTool(context: context))
         if fileCount >= 2 || hasPreviousOutputs {
             tools.append(StudioWorkspaceFilesTool(context: context))
@@ -1634,38 +1646,22 @@ enum StudioAgentRunner {
 
 #if canImport(FoundationModels)
 @available(iOS 27.0, macOS 27.0, *)
-private nonisolated struct StudioToolCallCountKey: SessionPropertyKey {
-    static let defaultValue: Int = 0
-}
-
-@available(iOS 27.0, macOS 27.0, *)
-private nonisolated struct StudioActiveDomainQueueKey: SessionPropertyKey {
-    static let defaultValue: [StudioMediaDomain] = []
-}
-
-@available(iOS 27.0, macOS 27.0, *)
-private nonisolated struct StudioClarificationAskedKey: SessionPropertyKey {
-    static let defaultValue: Bool = false
-}
-
-@available(iOS 27.0, macOS 27.0, *)
 private extension SessionPropertyValues {
-    nonisolated var studioToolCallCount: Int {
-        get { self[StudioToolCallCountKey.self] }
-        set { self[StudioToolCallCountKey.self] = newValue }
-    }
+    @SessionPropertyEntry
+    nonisolated var studioToolCallCount: Int = 0
+
+    /// Tracks `activateMediaToolkit` swaps separately from media execution steps so
+    /// mounting a toolkit never prematurely triggers the Finalize profile.
+    @SessionPropertyEntry
+    nonisolated var studioToolkitSwapCount: Int = 0
 
     /// Strict 2-slot LRU queue of dynamically mounted `StudioMediaDomain`s updated
     /// natively by `StudioActivateToolkitTool` via `@SessionProperty`.
-    nonisolated var studioActiveDomainQueue: [StudioMediaDomain] {
-        get { self[StudioActiveDomainQueueKey.self] }
-        set { self[StudioActiveDomainQueueKey.self] = newValue }
-    }
+    @SessionPropertyEntry
+    nonisolated var studioActiveDomainQueue: [StudioMediaDomain] = []
 
-    nonisolated var studioClarificationAsked: Bool {
-        get { self[StudioClarificationAskedKey.self] }
-        set { self[StudioClarificationAskedKey.self] = newValue }
-    }
+    @SessionPropertyEntry
+    nonisolated var studioClarificationAsked: Bool = false
 }
 
 /// Declarative macOS 27 `LanguageModelSession.DynamicProfile` orchestrating 3 distinct
@@ -1704,8 +1700,10 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     let onPlanReady: @Sendable (String) -> Void
 
     private let toolCallCount = SessionProperty(\.studioToolCallCount)
+    private let toolkitSwapCount = SessionProperty(\.studioToolkitSwapCount)
     private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
     private let clarificationAsked = SessionProperty(\.studioClarificationAsked)
+    private let maxToolkitSwaps = 6
 
     private var tier1InstructionsText: String {
         """
@@ -1740,11 +1738,15 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 add(tool)
             }
         }
-        // 2. Always preserve activateMediaToolkit + transcodeMedia, then fill remaining core slots up to maxTier2Tools
-        let corePriorityOrder = ["activateMediaToolkit", "transcodeMedia", "manageWorkspaceFiles", "inspectOrCompareMedia", "askUserClarification"]
-        let ceiling = max(maxTier2Tools, combined.count + 1)
-        for preferredName in corePriorityOrder {
-            guard combined.count < ceiling else { break }
+        // 2. Always preserve activateMediaToolkit + transcodeMedia (when present), then fill remaining core slots up to maxTier2Tools
+        for essentialName in ["activateMediaToolkit", "transcodeMedia"] {
+            if let coreTool = coreTools.first(where: { $0.name == essentialName }) {
+                add(coreTool)
+            }
+        }
+        let secondaryCoreOrder = ["manageWorkspaceFiles", "inspectOrCompareMedia", "askUserClarification"]
+        for preferredName in secondaryCoreOrder {
+            guard combined.count < maxTier2Tools else { break }
             if let coreTool = coreTools.first(where: { $0.name == preferredName }) {
                 add(coreTool)
             }
@@ -1778,7 +1780,9 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
     }
 
     var body: some LanguageModelSession.DynamicProfile {
-        if clarificationAsked.wrappedValue || toolCallCount.wrappedValue >= maxToolCalls {
+        if clarificationAsked.wrappedValue
+            || toolCallCount.wrappedValue >= maxToolCalls
+            || toolkitSwapCount.wrappedValue >= maxToolkitSwaps {
             Profile {
                 Instructions(finalizeInstructionsText)
             }
@@ -1813,8 +1817,12 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                 let stepNum = toolCallCount.wrappedValue + 1
                 onReasoningWhisper("Step \(stepNum) · \(toolCall.toolName)")
             }
-            .onToolOutput { _, _ in
-                toolCallCount.wrappedValue += 1
+            .onToolOutput { toolCall, _ in
+                if toolCall.toolName == "activateMediaToolkit" {
+                    toolkitSwapCount.wrappedValue += 1
+                } else {
+                    toolCallCount.wrappedValue += 1
+                }
             }
         } else {
             Profile {
@@ -1842,8 +1850,12 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
                     : "Step \(count + 1)"
                 onReasoningWhisper("\(modeLabel) · \(toolCall.toolName)")
             }
-            .onToolOutput { _, _ in
-                toolCallCount.wrappedValue += 1
+            .onToolOutput { toolCall, _ in
+                if toolCall.toolName == "activateMediaToolkit" {
+                    toolkitSwapCount.wrappedValue += 1
+                } else {
+                    toolCallCount.wrappedValue += 1
+                }
             }
         }
     }
@@ -1856,37 +1868,73 @@ private nonisolated struct StudioCodexDynamicProfile: LanguageModelSession.Dynam
 
 /// Dynamic toolkit loader tool: lets the on-device model mount or swap specialized Apple native
 /// media, document, PDF, speech, and creative tools on demand without keyword hardcoding.
-/// Uses FoundationModels 27 native `@SessionProperty` directly so `DynamicProfile.body`
-/// re-evaluates cleanly without lock bridges.
+/// Uses FoundationModels 27 native `@SessionProperty` and `DynamicGenerationSchema` derived
+/// directly from `StudioCapabilityRegistry` / `StudioMediaDomain` (zero hardcoded domain arrays).
 @available(iOS 27.0, macOS 27.0, *)
 private nonisolated struct StudioActivateToolkitTool: Tool {
     let name = "activateMediaToolkit"
-    let description = "Dynamically mounts 1 or 2 specialized Studio toolkits for the next step (videoEdit, videoVisual, imageEdit, proColorAndRAW, visionMedia, audioEdit, proAudioDSP, mediaCompose, pdfTools, documentAndText, speechAndSubtitles, creativeAnd3D, archiveAndRename, presetsAndBatch). Set replaceExisting=true when switching to a new stage in a multi-domain pipeline."
     let context: StudioAgentContext
+    let allowedDomainNames: [String]
     private let activeDomainQueue = SessionProperty(\.studioActiveDomainQueue)
 
+    var description: String {
+        let domainsText = allowedDomainNames.joined(separator: ", ")
+        return "Dynamically mounts 1 or 2 specialized Studio toolkits for the next step (\(domainsText)). Set replaceExisting=true when switching to a new stage in a multi-domain pipeline."
+    }
+
+    struct Arguments: ConvertibleFromGeneratedContent, Sendable {
+        let domains: [String]
+        let replaceExisting: Bool?
+
+        init(_ content: GeneratedContent) throws {
+            self.domains = try content.value([String].self, forProperty: "domains")
+            self.replaceExisting = try? content.value(Bool?.self, forProperty: "replaceExisting")
+        }
+    }
+
     @Generable
-    struct Arguments {
-        @Guide(
-            description: "1 or 2 Studio toolkit domains to mount.",
-            .minimumCount(1),
-            .maximumCount(2),
-            .element(.anyOf([
-                "videoEdit", "videoVisual", "imageEdit", "proColorAndRAW", "visionMedia",
-                "audioEdit", "proAudioDSP", "mediaCompose", "pdfTools", "documentAndText",
-                "speechAndSubtitles", "creativeAnd3D", "archiveAndRename", "presetsAndBatch"
-            ]))
-        )
+    struct FallbackSchemaArguments {
+        @Guide(description: "1 or 2 Studio toolkit domain names to mount.", .minimumCount(1), .maximumCount(2))
         var domains: [String]
 
-        @Guide(description: "Set true to replace previously mounted domain(s) with these new domain(s) when moving to a new pipeline stage.")
+        @Guide(description: "Set true to replace previously mounted domain(s) when moving to a new pipeline stage.")
         var replaceExisting: Bool?
+    }
+
+    var parameters: GenerationSchema {
+        let choices = allowedDomainNames.isEmpty ? StudioMediaDomain.allCases.map(\.rawValue) : allowedDomainNames
+        let domainChoiceSchema = DynamicGenerationSchema(
+            name: "StudioMediaDomainName",
+            description: "Registered Studio toolkit domain name.",
+            anyOf: choices
+        )
+        let domainsArraySchema = DynamicGenerationSchema(
+            arrayOf: domainChoiceSchema,
+            minimumElements: 1,
+            maximumElements: 2
+        )
+        let replaceSchema = DynamicGenerationSchema(type: Bool.self)
+        let root = DynamicGenerationSchema(
+            name: "ActivateMediaToolkitArguments",
+            description: "Arguments for dynamically mounting Studio toolkits.",
+            properties: [
+                .init(name: "domains", description: "1 or 2 Studio toolkit domains to mount.", schema: domainsArraySchema),
+                .init(name: "replaceExisting", description: "Set true to replace previously mounted domain(s) when moving to a new pipeline stage.", schema: replaceSchema, isOptional: true)
+            ]
+        )
+        if let compiled = try? GenerationSchema(root: root, dependencies: [domainChoiceSchema]) {
+            return compiled
+        }
+        return FallbackSchemaArguments.generationSchema
     }
 
     func call(arguments: Arguments) async throws -> String {
         let parsed = arguments.domains.compactMap { StudioMediaDomain(rawValue: $0) }
         guard !parsed.isEmpty else {
-            return "No valid domain specified. Choose from: \(StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", "))."
+            let validList = allowedDomainNames.isEmpty
+                ? StudioMediaDomain.allCases.map(\.rawValue).joined(separator: ", ")
+                : allowedDomainNames.joined(separator: ", ")
+            return "No valid domain specified. Choose from: \(validList)."
         }
         let capped = Array(parsed.prefix(2))
         var nextQueue = (arguments.replaceExisting ?? false) ? [] : activeDomainQueue.wrappedValue
@@ -3065,16 +3113,16 @@ private nonisolated struct StudioMediaConvertTool: Tool {
     }
 }
 
-/// PDFKit All-Purpose PDF Editing, Rendering, OCR & Security Tool
+/// PDFKit All-Purpose PDF Editing, Rendering, Vision OCR & Security Tool
 private nonisolated struct StudioPDFToolsTool: Tool {
     let name = "editPDF"
-    let description = "PDFKit suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text (extractText), OCR scanned PDF (ocrText), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), add text watermark (watermark), or password-encrypt/decrypt PDF (encrypt/decrypt)."
+    let description = "PDFKit & Vision OCR suite: merge PDFs (mergePDFs), compress PDF (compressPDF), render pages to PNG/JPEG/HEIC (renderToImages), extract text or Vision OCR from scanned PDFs (extractText / ocrText), embed searchable Vision OCR text layer into a scanned PDF (makeSearchablePDF), extract or split page ranges (extractPages), reverse or remove a page (modifyPages), rotate pages 90/180/270 (rotatePages), add text watermark (watermark), or password-encrypt/decrypt PDF (encrypt/decrypt)."
     let context: StudioAgentContext
 
     @Generable
     struct Arguments {
         @Guide(description: "PDF operation.", .anyOf([
-            "mergePDFs", "compressPDF", "renderToImages", "extractText", "ocrText",
+            "mergePDFs", "compressPDF", "renderToImages", "extractText", "ocrText", "makeSearchablePDF",
             "extractPages", "modifyPages", "rotatePages", "watermark", "encrypt", "decrypt"
         ]))
         var operation: String
@@ -3114,10 +3162,10 @@ private nonisolated struct StudioPDFToolsTool: Tool {
             action = .compressPDF
         case "renderToImages":
             action = .renderPDFToImages(format: fmt, startPage: arguments.startPage, endPage: arguments.endPage)
-        case "extractText":
+        case "extractText", "ocrText":
             action = .extractPDFText(startPage: arguments.startPage, endPage: arguments.endPage)
-        case "ocrText":
-            action = .extractTextOCR(timestampSeconds: nil)
+        case "makeSearchablePDF":
+            action = .makeSearchablePDF
         case "extractPages":
             action = .extractPDFPages(startPage: arguments.startPage, endPage: arguments.endPage, splitIndividually: arguments.splitOrReverse ?? false)
         case "modifyPages":
@@ -3580,13 +3628,13 @@ private enum StudioAgentParsing {
 extension StudioAgentRunner {
     @Generable(description: "3 distinct, format-aware follow-up Studio commands spanning 3 different directions.")
     fileprivate struct GenerableCategorizedFollowUps {
-        @Guide(description: "Direction 1 — Convert to another format/codec (FFmpeg/VideoToolbox), preserve/tone-map HDR, extract audio, or compress smaller.")
+        @Guide(description: "Direction 1 — Convert format/codec (FFmpeg/VideoToolbox/ImageIO), compress smaller, extract audio/subtitles, or export to PDF/DOCX/Markdown/HTML.")
         var optimizeOrConvert: String
 
-        @Guide(description: "Direction 2 — Apple native media enhancement (CoreImage/RAW/LUT/ICC/Vision privacy or best-shot/vDSP mastering or stems/AVFoundation edit) or stream/EXIF inspection.")
+        @Guide(description: "Direction 2 — Apple native enhancement or analysis (CoreImage/RAW/LUT/ICC, Vision privacy/OCR/best-shot, vDSP mastering/stems, PDF edit, Speech/Translation, or stream/EXIF inspection).")
         var enhanceOrTransform: String
 
-        @Guide(description: "Direction 3 — Strip metadata/GPS, apply watermark, compose/package as ZIP, or smart-rename for sharing.")
+        @Guide(description: "Direction 3 — Strip metadata/GPS, watermark, encrypt, compose/package as ZIP, or smart-rename for sharing.")
         var shareOrPackage: String
     }
 
@@ -3755,6 +3803,7 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
+        hasZIPs: Bool = false,
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
         recentPrompts: [String] = [],
@@ -3764,7 +3813,7 @@ extension StudioAgentRunner {
         guard !filenames.isEmpty, case .available = model.availability else { return [] }
         let appLanguage = activeAppLanguageDescriptor()
         let nativeDirective = nativeOutputLanguageDirective()
-        let hasZIPs = filenames.contains { $0.lowercased().hasSuffix(".zip") }
+        let effectiveHasZIPs = hasZIPs || filenames.contains { $0.lowercased().hasSuffix(".zip") }
         let avoidBlock = recentPrompts.isEmpty
             ? ""
             : "\nAvoid repeating these recent prompts: " + recentPrompts.prefix(4).joined(separator: " | ")
@@ -3773,7 +3822,7 @@ extension StudioAgentRunner {
             hasImages: hasImages,
             hasAudio: hasAudio,
             hasPDFs: hasPDFs,
-            hasZIPs: hasZIPs,
+            hasZIPs: effectiveHasZIPs,
             hasTextDocuments: hasTextDocuments,
             fileCount: filenames.count
         )
@@ -3791,7 +3840,7 @@ extension StudioAgentRunner {
         let prompt = """
         \(nativeDirective)
         Attached file count: \(filenames.count)
-        Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), zips=\(hasZIPs), textDocs=\(hasTextDocuments)\(metadataBlock)
+        Types: videos=\(hasVideos), images=\(hasImages), audio=\(hasAudio), pdfs=\(hasPDFs), zips=\(effectiveHasZIPs), textDocs=\(hasTextDocuments)\(metadataBlock)
         """
 
         let session = StudioOnDeviceModelProvider.makeSession(model: model, instructions: instructions)
@@ -4008,6 +4057,7 @@ extension StudioAgentRunner {
         hasImages: Bool,
         hasAudio: Bool,
         hasPDFs: Bool,
+        hasZIPs: Bool = false,
         hasTextDocuments: Bool,
         richFileContext: String? = nil,
         recentPrompts: [String] = [],

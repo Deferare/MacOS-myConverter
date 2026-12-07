@@ -12779,6 +12779,12 @@ nonisolated extension StudioAdvancedEngines {
                 for mapSpec in sanitizedMaps {
                     args += ["-map", mapSpec]
                 }
+            } else if useFilterComplex && !trimmedFC.isEmpty,
+                      let inferredPad = inferTrailingFilterComplexOutputPad(trimmedFC) {
+                args += ["-map", inferredPad]
+                if !itemDisableAudio {
+                    args += ["-map", "0:a?"]
+                }
             } else if singleInputAudioOffsetApplied {
                 args += ["-map", "0:v?", "-map", "1:a"]
             } else if autoCoverArtAudioOnly {
@@ -12808,14 +12814,30 @@ nonisolated extension StudioAdvancedEngines {
 
             let wantsPreserveHDR10 = request.preserveHDR10Bit && !request.toneMapHDRToSDR
             let wantsPreserveAlpha = request.preserveAlpha && !request.toneMapHDRToSDR
-            let computedTargetVideoBitrateKbps: Int? = {
-                guard request.videoBitrateKbps == nil,
-                      let mb = request.targetSizeMB, mb >= 0.5, mb <= 10_000,
+            let targetSizeTotalKbps: Double? = {
+                guard let mb = request.targetSizeMB, mb >= 0.5, mb <= 10_000,
                       let dur = resolvedTargetDuration, dur > 0.2 else {
                     return nil
                 }
-                let totalKbps = (mb * 8_192.0 * 0.92) / dur
-                let audioKbps = itemDisableAudio ? 0.0 : Double(request.audioBitrateKbps ?? 128)
+                return (mb * 8_192.0 * 0.92) / dur
+            }()
+            let autoScaledVideoAudioBitrateKbps: Int? = {
+                guard !isAudioOnlyTarget,
+                      !itemDisableAudio,
+                      request.audioBitrateKbps == nil,
+                      let totalKbps = targetSizeTotalKbps else {
+                    return nil
+                }
+                return min(128, max(48, Int((totalKbps * 0.22).rounded())))
+            }()
+            let computedTargetVideoBitrateKbps: Int? = {
+                guard request.videoBitrateKbps == nil,
+                      let totalKbps = targetSizeTotalKbps else {
+                    return nil
+                }
+                let audioKbps = itemDisableAudio
+                    ? 0.0
+                    : Double(request.audioBitrateKbps ?? autoScaledVideoAudioBitrateKbps ?? 128)
                 let videoKbps = Int((totalKbps - audioKbps).rounded())
                 return max(128, min(80_000, videoKbps))
             }()
@@ -12886,7 +12908,9 @@ nonisolated extension StudioAdvancedEngines {
                 let defaultHardwareVC: String? = {
                     guard rawResolvedVC == nil else { return nil }
                     if itemIsStaticImage {
-                        return targetExt == "webp" ? "libwebp" : nil
+                        if targetExt == "webp" { return "libwebp" }
+                        if targetExt == "avif" { return "libsvtav1" }
+                        return nil
                     }
                     if let profileToken = sanitizeToken(request.videoProfile) {
                         if ["proxy", "lt", "standard", "422", "hq", "422hq", "4444", "4444xq"].contains(profileToken) {
@@ -12988,6 +13012,8 @@ nonisolated extension StudioAdvancedEngines {
                     args += ["-pix_fmt", "yuv420p"]
                 } else if wantsPreserveHDR10 {
                     args += ["-pix_fmt", "p010le", "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc"]
+                } else if itemIsStaticImage && targetExt == "avif" {
+                    args += ["-pix_fmt", "yuv420p"]
                 }
             }
 
@@ -13007,7 +13033,7 @@ nonisolated extension StudioAdvancedEngines {
                     let audioKbps = Int(((mb * 8_192.0 * 0.94) / dur).rounded())
                     return max(32, min(320, audioKbps))
                 }()
-                let effectiveAudioBitrateKbps = request.audioBitrateKbps ?? computedTargetAudioBitrateKbps
+                let effectiveAudioBitrateKbps = request.audioBitrateKbps ?? computedTargetAudioBitrateKbps ?? autoScaledVideoAudioBitrateKbps
                 let effectiveNeedsAudioReencode = needsAudioReencode || effectiveAudioBitrateKbps != nil
                 let sanitizedAC = sanitizeAudioCodec(request.audioCodec, targetExt: targetExt)
                 let defaultAC: String? = {
@@ -13083,7 +13109,17 @@ nonisolated extension StudioAdvancedEngines {
 
             if itemIsStaticImage {
                 args += ["-frames:v", "1"]
+                if targetExt == "avif" {
+                    args += ["-still-picture", "1"]
+                }
             }
+        }
+
+        if request.preserveAlpha && !request.toneMapHDRToSDR && !isAudioOnlyTarget && !isStaticImageTarget && !isSubtitleExport && ["mp4", "m4v", "ts", "avi", "flv", "wmv", "3gp"].contains(targetExt) {
+            throw ConversionError.ffmpegFailed(
+                -1,
+                "Container '.\(targetExt)' does not support video alpha transparency. Use outputExtension 'mov' (ProRes 4444 or HEVC with alpha), 'webm' (VP9 yuva420p), or 'webp' (animated WebP)."
+            )
         }
 
         // Multi-input / `-filter_complex` / soft-subtitle mux / cover-art execution path (up to 6 inputs -> 1 output)
@@ -13212,10 +13248,22 @@ nonisolated extension StudioAdvancedEngines {
                           let decoded = CGImageSourceCreateImageAtIndex(imgSource, 0, nil) else {
                         throw ConversionError.ffmpegFailed(-1, "Failed to decode image '\(file.filename)' for HEIC export.")
                     }
-                    cgImage = decoded
-                    sourceProperties = request.stripMetadata
-                        ? nil
-                        : (CGImageSourceCopyPropertiesAtIndex(imgSource, 0, nil) as? [CFString: Any])
+                    let rawProps = CGImageSourceCopyPropertiesAtIndex(imgSource, 0, nil) as? [CFString: Any]
+                    if request.stripMetadata {
+                        // Bake EXIF orientation into pixels before stripping metadata so portrait photos stay upright.
+                        let exifOrientation = (rawProps?[kCGImagePropertyOrientation] as? NSNumber)?.int32Value ?? 1
+                        if exifOrientation != 1 {
+                            let orientedCI = CIImage(cgImage: decoded).oriented(forExifOrientation: exifOrientation)
+                            let ciContext = CIContext()
+                            cgImage = ciContext.createCGImage(orientedCI, from: orientedCI.extent) ?? decoded
+                        } else {
+                            cgImage = decoded
+                        }
+                        sourceProperties = nil
+                    } else {
+                        cgImage = decoded
+                        sourceProperties = rawProps
+                    }
                 } else {
                     let tempPNG = outputDir.appending(
                         path: "\(stem)_heic_stage_\(UUID().uuidString.prefix(6)).png",
@@ -13678,6 +13726,18 @@ nonisolated extension StudioAdvancedEngines {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_:[]?-"))
         guard trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
         return trimmed
+    }
+
+    /// Detects a trailing named output pad (e.g. `[outv]`) in `-filter_complex` when no
+    /// explicit `-map` was provided, preventing FFmpeg "unconnected output" errors.
+    private static func inferTrailingFilterComplexOutputPad(_ graph: String) -> String? {
+        let trimmed = graph.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasSuffix("]"), let openIdx = trimmed.lastIndex(of: "[") else { return nil }
+        let pad = String(trimmed[openIdx...])
+        guard pad.count >= 3, pad.count <= 24 else { return nil }
+        let inner = pad.dropFirst().dropLast()
+        guard inner.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return nil }
+        return pad
     }
 
     private static func parseMetadataTags(_ raw: String?) -> [(String, String)] {

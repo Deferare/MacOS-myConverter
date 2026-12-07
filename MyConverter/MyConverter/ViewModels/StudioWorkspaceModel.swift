@@ -653,6 +653,7 @@ final class StudioWorkspaceModel {
         let hasImg = hasImages
         let hasAud = hasAudio
         let hasPDF = hasPDFs
+        let hasZIP = hasZIPs
         let hasTxt = hasTextDocuments
         let recentSnapshot = recentExecutedPrompts
 
@@ -672,6 +673,7 @@ final class StudioWorkspaceModel {
                     hasImages: hasImg,
                     hasAudio: hasAud,
                     hasPDFs: hasPDF,
+                    hasZIPs: hasZIP,
                     hasTextDocuments: hasTxt,
                     richFileContext: probed.richContextSummary,
                     recentPrompts: recentSnapshot,
@@ -1300,19 +1302,28 @@ final class StudioWorkspaceModel {
             )
 
         case let .extractTextOCR(timestampSeconds):
-            let ocrCandidates = files.filter { isImageFile($0) || isVideoFile($0) }
+            let ocrCandidates = files.filter { isImageFile($0) || isVideoFile($0) || isPDFFile($0) }
             let targetFiles = Array((ocrCandidates.isEmpty ? files : ocrCandidates).prefix(6))
             var sections: [String] = []
             for (index, file) in targetFiles.enumerated() {
                 try Task.checkCancellation()
-                let intent = ExtractTextFromMediaIntent()
-                intent.inputFile = file
-                intent.timestampSeconds = timestampSeconds
-                let result = try await intent.perform()
-                if file.filename == targetFiles.first?.filename {
-                    donate(intent)
+                let extracted: String
+                if isPDFFile(file) {
+                    extracted = (try await StudioAdvancedEngines.extractPDFText(
+                        file,
+                        startPage: nil,
+                        endPage: nil
+                    )).trimmingCharacters(in: .whitespacesAndNewlines)
+                } else {
+                    let intent = ExtractTextFromMediaIntent()
+                    intent.inputFile = file
+                    intent.timestampSeconds = timestampSeconds
+                    let result = try await intent.perform()
+                    if file.filename == targetFiles.first?.filename {
+                        donate(intent)
+                    }
+                    extracted = (result.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 }
-                let extracted = (result.value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 if !extracted.isEmpty {
                     sections.append(targetFiles.count > 1 ? "=== \(file.filename) ===\n\(extracted)" : extracted)
                 }
