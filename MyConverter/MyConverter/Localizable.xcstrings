@@ -171,6 +171,22 @@
     "\"Add video fade in and out in Studio\"" : {
 
     },
+    "\"Analyze audio BPM and beat grid in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Analyze audio BPM and beat grid in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 오디오 BPM과 비트 그리드 분석해줘\""
+          }
+        }
+      }
+    },
     "\"Analyze audio loudness and spectrum in Studio\"" : {
 
     },
@@ -740,6 +756,22 @@
     },
     "\"Audit UI design screenshot in Studio\"" : {
 
+    },
+    "\"Audit WCAG color contrast in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Audit WCAG color contrast in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 WCAG 명암비 검사해줘\""
+          }
+        }
+      }
     },
     "\"Audit X.509 certificate in Studio\"" : {
       "localizations" : {
@@ -2821,6 +2853,38 @@
         }
       }
     },
+    "\"Create 3D parallax card from photo in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create 3D parallax card from photo in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 사진으로 3D 패럴랙스 카드 만들어줘\""
+          }
+        }
+      }
+    },
+    "\"Create 3D parallax card in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create 3D parallax card in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 3D 패럴랙스 카드 만들어줘\""
+          }
+        }
+      }
+    },
     "\"Create 3D spatial photo card in Studio\"" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3901,6 +3965,22 @@
     },
     "\"Create Instagram carousel in Studio\"" : {
 
+    },
+    "\"Create interactive beat grid in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Create interactive beat grid in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 인터랙티브 비트 그리드 만들어줘\""
+          }
+        }
+      }
     },
     "\"Create interactive data dashboard in Studio\"" : {
 
@@ -5213,6 +5293,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在工作室中解碼二進位 plist」"
+          }
+        }
+      }
+    },
+    "\"Design SQL ER schema in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Design SQL ER schema in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 SQL ER 스키마 설계해줘\""
           }
         }
       }
@@ -6991,6 +7087,22 @@
         }
       }
     },
+    "\"Extract smart receipt splitter in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Extract smart receipt splitter in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 영수증 정산표 만들어줘\""
+          }
+        }
+      }
+    },
     "\"Extract sound event highlight clip in Studio\"" : {
 
     },
@@ -7425,6 +7537,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「在工作室產生智慧影片縮圖包」"
+          }
+        }
+      }
+    },
+    "\"Generate SQL ER schema in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Generate SQL ER schema in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 SQL ER 스키마 생성해줘\""
           }
         }
       }
@@ -9271,6 +9399,22 @@
     "\"Scan QR code in Studio\"" : {
 
     },
+    "\"Scan receipt bill splitter in Studio\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Scan receipt bill splitter in Studio\""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"스튜디오에서 영수증 더치페이 정산해줘\""
+          }
+        }
+      }
+    },
     "\"Scan receipt to expense CSV with Studio\"" : {
 
     },
@@ -10558,6 +10702,36 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %lld BPM · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld BPM · %3$@"
+          }
+        }
+      }
+    },
+    "%@ · %lld BPM · %@ · 16-step live synth" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld BPM · %3$@ · 16-step live synth"
+          }
+        }
+      }
+    },
+    "%@ · %lld items · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld items · %3$@"
           }
         }
       }
@@ -12886,6 +13060,19 @@
         }
       }
     },
+    "%lld tables" : {
+
+    },
+    "%lld tables · %lld relations" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld tables · %2$lld relations"
+          }
+        }
+      }
+    },
     "%lld tables · %lld rows" : {
       "localizations" : {
         "de" : {
@@ -13563,6 +13750,9 @@
         }
       }
     },
+    "→ %@" : {
+
+    },
     "↓ %lld%%" : {
 
     },
@@ -13749,10 +13939,16 @@
         }
       }
     },
+    "+%lld%%" : {
+
+    },
     "+0.5s" : {
 
     },
     "×" : {
+
+    },
+    "×%lld" : {
 
     },
     "= %lld" : {
@@ -14280,6 +14476,9 @@
     "2.5d video" : {
 
     },
+    "2×" : {
+
+    },
     "2x" : {
 
     },
@@ -14417,6 +14616,9 @@
           }
         }
       }
+    },
+    "3d card" : {
+
     },
     "3D Film Color LUT" : {
       "extractionState" : "manual",
@@ -14557,10 +14759,61 @@
     "3d model" : {
 
     },
+    "3D Parallax Card" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D Parallax Card"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 패럴랙스 카드"
+          }
+        }
+      }
+    },
     "3d photo" : {
 
     },
     "3d print" : {
+
+    },
+    "3D Spatial Parallax · Interactive Liquid Glass card" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D Spatial Parallax · Interactive Liquid Glass card"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 공간 패럴랙스 · 인터랙티브 리퀴드 글래스 카드"
+          }
+        }
+      }
+    },
+    "3D Spatial Parallax · Vision subject cutout ready" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D Spatial Parallax · Vision subject cutout ready"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 공간 패럴랙스 · Vision 피사체 분리 완료"
+          }
+        }
+      }
+    },
+    "3D Spatial Parallax Card · %@" : {
 
     },
     "3D Spatial Photo Card" : {
@@ -15073,6 +15326,9 @@
 
     },
     "Accent" : {
+
+    },
+    "accessibility" : {
 
     },
     "accounting" : {
@@ -18654,6 +18910,9 @@
         }
       }
     },
+    "Analyze Audio BPM & Beat Grid" : {
+
+    },
     "Analyze Audio Loudness & Spectrum" : {
 
     },
@@ -18787,6 +19046,25 @@
     },
     "Analyze body pose in ${inputFile} with ${style} HUD" : {
 
+    },
+    "Analyze BPM and create beat grid from ${mediaFile}" : {
+
+    },
+    "Analyze BPM with Accelerate vDSP into a live 16-step beat grid (.beatgrid.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyze BPM with Accelerate vDSP into a live 16-step beat grid (.beatgrid.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accelerate vDSP로 BPM을 분석해 16스텝 라이브 비트 그리드 생성 (.beatgrid.json)"
+          }
+        }
+      }
     },
     "Analyze CSV or JSON Data with Studio" : {
 
@@ -19760,6 +20038,22 @@
     },
     "Analyzing audio loudness & spectrum with Accelerate…" : {
 
+    },
+    "Analyzing audio tempo & synthesizing beat grid…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyzing audio tempo & synthesizing beat grid…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오 템포 분석 및 비트 그리드 생성 중…"
+          }
+        }
+      }
     },
     "Analyzing chords & building playable ChordPro sheet (.cho)…" : {
       "localizations" : {
@@ -26798,6 +27092,22 @@
     "Audit this G-Code toolpath for filament usage, temperatures, and print time" : {
 
     },
+    "Audit UI color contrast & colorblindness legibility (.a11y.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audit UI color contrast & colorblindness legibility (.a11y.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UI 색상 명암비 및 색약 가독성 진단 (.a11y.json)"
+          }
+        }
+      }
+    },
     "Audit UI design & WCAG color contrast into an interactive spec sheet (.html)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26930,6 +27240,12 @@
           }
         }
       }
+    },
+    "Audit WCAG Color Contrast & Accessibility" : {
+
+    },
+    "Audit WCAG color contrast for ${imageFile}" : {
+
     },
     "Audit X.509 certificate '%@', SANs & SHA-256 fingerprint" : {
       "localizations" : {
@@ -29970,6 +30286,25 @@
         }
       }
     },
+    "beat" : {
+
+    },
+    "Beat Grid Studio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beat Grid Studio"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비트 그리드 스튜디오"
+          }
+        }
+      }
+    },
     "Beat Spectrum Visualizer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32019,6 +32354,9 @@
           }
         }
       }
+    },
+    "Brand HEX Colors" : {
+
     },
     "brief" : {
 
@@ -41278,6 +41616,9 @@
     "color transfer" : {
 
     },
+    "colorblind" : {
+
+    },
     "colorsync" : {
 
     },
@@ -46461,6 +46802,22 @@
         }
       }
     },
+    "Computing WCAG 2.1 contrast & color vision audit…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computing WCAG 2.1 contrast & color vision audit…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAG 2.1 명암비 및 색각 진단 계산 중…"
+          }
+        }
+      }
+    },
     "concatenate" : {
 
     },
@@ -47191,6 +47548,9 @@
 
     },
     "contract" : {
+
+    },
+    "contrast" : {
 
     },
     "Control Active Conversion" : {
@@ -55699,6 +56059,22 @@
         }
       }
     },
+    "Copy Grid" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Grid"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "패턴 복사"
+          }
+        }
+      }
+    },
     "Copy HTML" : {
       "localizations" : {
         "de" : {
@@ -56317,6 +56693,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "複製所選圖片"
+          }
+        }
+      }
+    },
+    "Copy Split" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Split"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정산 복사"
           }
         }
       }
@@ -61735,6 +62127,12 @@
     "Create 3D spatial card from ${inputFile}" : {
 
     },
+    "Create 3D Spatial Parallax Card" : {
+
+    },
+    "Create 3D spatial parallax card from ${photoFile}" : {
+
+    },
     "Create 3D Spatial Photo Card" : {
 
     },
@@ -63281,6 +63679,22 @@
     },
     "Create AI audio briefing from ${inputFile}" : {
 
+    },
+    "Create an interactive 3D spatial parallax glass card (.parallax.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create an interactive 3D spatial parallax glass card (.parallax.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 3D 공간 패럴랙스 글래스 카드 만들기 (.parallax.json)"
+          }
+        }
+      }
     },
     "Create Apple Wallet Pass (.pkpass)" : {
       "localizations" : {
@@ -69343,6 +69757,9 @@
     "denoise" : {
 
     },
+    "depth" : {
+
+    },
     "depth card" : {
 
     },
@@ -69794,6 +70211,22 @@
         }
       }
     },
+    "Design a relational SQL ER schema & SwiftData @Model (.sql)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Design a relational SQL ER schema & SwiftData @Model (.sql)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관계형 SQL ER 스키마 및 SwiftData @Model 설계 (.sql)"
+          }
+        }
+      }
+    },
     "Design a visual project roadmap or timeline infographic PNG" : {
       "localizations" : {
         "de" : {
@@ -69853,6 +70286,12 @@
       }
     },
     "design spec" : {
+
+    },
+    "Design SQL ER Schema & SwiftData Model" : {
+
+    },
+    "Design SQL ER schema for ${requirements}" : {
 
     },
     "Design Tokens Studio" : {
@@ -70180,6 +70619,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在設計多 QR 碼連結卡片 PNG…"
+          }
+        }
+      }
+    },
+    "Designing relational SQL tables & SwiftData models…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Designing relational SQL tables & SwiftData models…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관계형 SQL 테이블 및 SwiftData 모델 설계 중…"
           }
         }
       }
@@ -74167,6 +74622,9 @@
         }
       }
     },
+    "drum" : {
+
+    },
     "DSP Preset" : {
 
     },
@@ -76764,6 +77222,9 @@
     "equation" : {
 
     },
+    "erd" : {
+
+    },
     "error" : {
 
     },
@@ -77406,6 +77867,9 @@
           }
         }
       }
+    },
+    "Expense Notes" : {
+
     },
     "Expired" : {
       "localizations" : {
@@ -83012,6 +83476,22 @@
         }
       }
     },
+    "Extract receipt line items into a smart bill splitter (.receipt.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract receipt line items into a smart bill splitter (.receipt.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영수증 항목을 추출해 스마트 더치페이 정산기 생성 (.receipt.json)"
+          }
+        }
+      }
+    },
     "Extract receipts and invoices into an expense ledger CSV" : {
       "localizations" : {
         "de" : {
@@ -83196,6 +83676,9 @@
 
     },
     "Extract Smart Calendar Event with Apple Intelligence" : {
+
+    },
+    "Extract smart receipt splitter from ${receiptFile}" : {
 
     },
     "Extract Sound Event Highlight" : {
@@ -85709,6 +86192,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在擷取 GPS 座標並繪製地圖路線（.gpx）…"
+          }
+        }
+      }
+    },
+    "Extracting line items with Apple Vision OCR…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extracting line items with Apple Vision OCR…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Vision OCR로 항목 추출 중…"
           }
         }
       }
@@ -89716,6 +90215,9 @@
       }
     },
     "fix" : {
+
+    },
+    "FK" : {
 
     },
     "flac" : {
@@ -94891,6 +95393,9 @@
         }
       }
     },
+    "Genre or BPM Prompt" : {
+
+    },
     "Geotagged Photos or Videos" : {
 
     },
@@ -97937,6 +98442,22 @@
     "In-App Control" : {
 
     },
+    "Infer a relational SQL ER schema & SwiftData @Model (.sql)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infer a relational SQL ER schema & SwiftData @Model (.sql)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터에서 관계형 SQL ER 스키마와 SwiftData @Model 추론 (.sql)"
+          }
+        }
+      }
+    },
     "info" : {
 
     },
@@ -99502,6 +100023,9 @@
         }
       }
     },
+    "Inspect Vision foreground mask" : {
+
+    },
     "Inspect ZIP" : {
       "localizations" : {
         "de" : {
@@ -100674,6 +101198,22 @@
         }
       }
     },
+    "Interactive 3D Spatial Glass Card" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interactive 3D Spatial Glass Card"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 3D 공간 글래스 카드"
+          }
+        }
+      }
+    },
     "interactive chart" : {
 
     },
@@ -101067,6 +101607,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "互動式學習指南"
+          }
+        }
+      }
+    },
+    "Interpreting your prompt & attached files on-device" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interpreting your prompt & attached files on-device"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온디바이스로 프롬프트와 첨부 파일을 이해하는 중"
           }
         }
       }
@@ -103126,6 +103682,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "授權條款：GNU LGPL v2+ (LAME)、BSD 2-Clause / 3-Clause (Xiph、WebM、VideoLAN、AOMedia) 與 WTFPL (zimg)。"
+          }
+        }
+      }
+    },
+    "Lift subject with Apple Vision into a 3D spatial parallax card (.parallax.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lift subject with Apple Vision into a 3D spatial parallax card (.parallax.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Vision으로 피사체를 분리해 3D 패럴랙스 카드 만들기 (.parallax.json)"
           }
         }
       }
@@ -118335,6 +118907,22 @@
         }
       }
     },
+    "Optical Depth Parallax Card" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optical Depth Parallax Card"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "광학 깊이 패럴랙스 카드"
+          }
+        }
+      }
+    },
     "optimize" : {
 
     },
@@ -121084,6 +121672,22 @@
         }
       }
     },
+    "Per person (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per person (%lld)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1인당 (%lld명)"
+          }
+        }
+      }
+    },
     "Personal Media Tool" : {
       "localizations" : {
         "de" : {
@@ -121394,6 +121998,9 @@
           }
         }
       }
+    },
+    "Photo File" : {
+
     },
     "photo fix" : {
 
@@ -122473,6 +123080,9 @@
           }
         }
       }
+    },
+    "PK" : {
+
     },
     "pkpass" : {
 
@@ -123947,6 +124557,22 @@
     },
     "Preparing %@…" : {
 
+    },
+    "Preparing adaptive Liquid Glass result stage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing adaptive Liquid Glass result stage"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어댑티브 리퀴드 글래스 결과 스테이지 준비 중"
+          }
+        }
+      }
     },
     "Prepended a styled %@ cover page to %@." : {
       "localizations" : {
@@ -128941,6 +129567,9 @@
 
     },
     "receipt csv" : {
+
+    },
+    "Receipt Image or PDF" : {
 
     },
     "Receipt photos, invoices, forms, screenshots, or PDFs to parse into JSON." : {
@@ -139245,6 +139874,22 @@
     "Run" : {
 
     },
+    "Run a WCAG 2.1 color contrast & colorblindness audit (.a11y.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run a WCAG 2.1 color contrast & colorblindness audit (.a11y.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAG 2.1 색상 명암비 및 색각 접근성 진단 (.a11y.json)"
+          }
+        }
+      }
+    },
     "Run Command in Open Studio" : {
 
     },
@@ -139564,6 +140209,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在執行自訂 FFmpeg 管線…"
+          }
+        }
+      }
+    },
+    "Running native hardware-accelerated processing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running native hardware-accelerated processing"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네이티브 하드웨어 가속 엔진으로 작업 수행 중"
           }
         }
       }
@@ -139963,6 +140624,9 @@
           }
         }
       }
+    },
+    "Samples colors from an image or brand HEX codes to compute WCAG 2.1 contrast ratios (AA/AAA) and colorblindness simulations (.a11y.json)." : {
+
     },
     "Samples multiple frames across a video and uses on-device Vision Image Aesthetics scoring to automatically select and export the sharpest, best-composed thumbnail." : {
 
@@ -140541,6 +141205,22 @@
         }
       }
     },
+    "Save 3D Card" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save 3D Card"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 카드 저장"
+          }
+        }
+      }
+    },
     "Save AHAP" : {
       "localizations" : {
         "de" : {
@@ -140974,6 +141654,22 @@
         }
       }
     },
+    "Save Audit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Audit"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진단 저장"
+          }
+        }
+      }
+    },
     "Save AVIF" : {
       "localizations" : {
         "de" : {
@@ -141028,6 +141724,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存 AVIF"
+          }
+        }
+      }
+    },
+    "Save Beat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Beat"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비트 저장"
           }
         }
       }
@@ -143605,6 +144317,22 @@
     "Save Proto" : {
 
     },
+    "Save Receipt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Receipt"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영수증 저장"
+          }
+        }
+      }
+    },
     "Save Regex" : {
 
     },
@@ -143986,6 +144714,22 @@
     },
     "Save Sketch" : {
 
+    },
+    "Save SQL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save SQL"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SQL 저장"
+          }
+        }
+      }
     },
     "Save SRT" : {
       "localizations" : {
@@ -145445,6 +146189,25 @@
         }
       }
     },
+    "Scan Receipt into Smart Bill Splitter" : {
+
+    },
+    "Scan receipt with Vision OCR into a smart bill splitter (.receipt.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan receipt with Vision OCR into a smart bill splitter (.receipt.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision OCR로 영수증 스캔해 스마트 더치페이 정산기 만들기 (.receipt.json)"
+          }
+        }
+      }
+    },
     "Scan Receipts to Expense CSV" : {
 
     },
@@ -145648,6 +146411,9 @@
           }
         }
       }
+    },
+    "Schema Requirements" : {
+
     },
     "score" : {
 
@@ -148140,6 +148906,22 @@
         }
       }
     },
+    "Selecting Apple frameworks & execution pipeline" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecting Apple frameworks & execution pipeline"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최적의 Apple 프레임워크와 실행 파이프라인 구성 중"
+          }
+        }
+      }
+    },
     "selective color" : {
 
     },
@@ -148957,6 +149739,22 @@
     "Separating foreground subjects with Vision…" : {
 
     },
+    "Separating Vision subject & 3D parallax depth…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separating Vision subject & 3D parallax depth…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 피사체 분리 및 3D 깊이 계산 중…"
+          }
+        }
+      }
+    },
     "Separating vocal & instrumental stems via Accelerate STFT…" : {
       "localizations" : {
         "de" : {
@@ -149080,6 +149878,9 @@
       }
     },
     "sequence" : {
+
+    },
+    "sequencer" : {
 
     },
     "Set ${mediaKind} output folder to ${folder} in MyConverter" : {
@@ -152262,6 +153063,22 @@
     "Smart Crop Images" : {
 
     },
+    "Smart Receipt Splitter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smart Receipt Splitter"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스마트 영수증 정산기"
+          }
+        }
+      }
+    },
     "smart rename" : {
 
     },
@@ -153627,6 +154444,9 @@
     "Source Code File(s)" : {
 
     },
+    "Source Data or SQL File" : {
+
+    },
     "Source Files" : {
 
     },
@@ -153757,6 +154577,9 @@
           }
         }
       }
+    },
+    "spatial" : {
+
     },
     "Spatial 3D Audio" : {
       "localizations" : {
@@ -154526,6 +155349,9 @@
           }
         }
       }
+    },
+    "split bill" : {
+
     },
     "Split PDF" : {
       "localizations" : {
@@ -155517,6 +156343,41 @@
     },
     "sprint board" : {
 
+    },
+    "sql" : {
+
+    },
+    "SQL" : {
+
+    },
+    "SQL ER Schema · %lld tables · SwiftData ready" : {
+
+    },
+    "SQL ER Schema Studio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SQL ER Schema Studio"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SQL ER 스키마 스튜디오"
+          }
+        }
+      }
+    },
+    "SQL Schema · %lld tables · %lld relations" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SQL Schema · %1$lld tables · %2$lld relations"
+          }
+        }
+      }
     },
     "sqlite" : {
 
@@ -156942,7 +157803,6 @@
 
     },
     "Stop" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -159897,6 +160757,12 @@
     "Swift" : {
 
     },
+    "swiftdata" : {
+
+    },
+    "SwiftData" : {
+
+    },
     "SwiftUI" : {
 
     },
@@ -160408,6 +161274,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "合成器"
+          }
+        }
+      }
+    },
+    "Synthesize an interactive 16-step live beat grid & drum sequencer (.beatgrid.json)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synthesize an interactive 16-step live beat grid & drum sequencer (.beatgrid.json)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이브 16스텝 비트 그리드 및 드럼 시퀀서 생성 (.beatgrid.json)"
           }
         }
       }
@@ -161185,6 +162067,9 @@
       }
     },
     "Synthesizes an OPML 2.0 hierarchical mind map compatible with MindNode & XMind from documents or a topic, or converts .opml to Markdown or Mermaid." : {
+
+    },
+    "Synthesizes or infers relational SQL DDL tables with primary/foreign keys and SwiftData @Model generation (.sql)." : {
 
     },
     "Synthesizing & packaging dynamic Light/Dark HEIC wallpaper…" : {
@@ -162521,6 +163406,9 @@
     "Tell Studio what you would like to do." : {
 
     },
+    "tempo" : {
+
+    },
     "tex" : {
 
     },
@@ -163104,6 +163992,9 @@
     "The queued media file to open in MyConverter." : {
 
     },
+    "The quick brown fox jumps over the lazy dog · 다람쥐 헌 쳇바퀴에 타고파" : {
+
+    },
     "The real-world conversion preset to apply to the files." : {
 
     },
@@ -163390,6 +164281,9 @@
 
     },
     "Theme" : {
+
+    },
+    "Theme or Title" : {
 
     },
     "There are no files loaded in MyConverter to convert." : {
@@ -165508,6 +166402,9 @@
           }
         }
       }
+    },
+    "Toggle parallax depth intensity" : {
+
     },
     "Toggle preview backdrop" : {
       "extractionState" : "manual",
@@ -174695,8 +175592,43 @@
         }
       }
     },
+    "UI Screenshot or Brand Image" : {
+
+    },
     "UI 디자인 감사" : {
 
+    },
+    "Unable to analyze or synthesize the interactive beat grid." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to analyze or synthesize the interactive beat grid."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인터랙티브 비트 그리드를 분석하거나 생성할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Unable to analyze or synthesize the WCAG color contrast audit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to analyze or synthesize the WCAG color contrast audit."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAG 색상 명암비 진단을 분석하거나 생성할 수 없습니다."
+          }
+        }
+      }
     },
     "Unable to build or render the Excalidraw diagram." : {
 
@@ -174764,6 +175696,22 @@
     },
     "Unable to extract or generate W3C Design Tokens." : {
 
+    },
+    "Unable to extract or parse the smart receipt ledger." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to extract or parse the smart receipt ledger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스마트 영수증 내역을 추출하거나 분석할 수 없습니다."
+          }
+        }
+      }
     },
     "Unable to generate or inspect the Apple Metal shader." : {
 
@@ -174841,6 +175789,22 @@
     "Unable to synthesize or inspect the MaterialX 3D PBR material." : {
 
     },
+    "Unable to synthesize or parse the 3D spatial parallax card." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to synthesize or parse the 3D spatial parallax card."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D 공간 패럴랙스 카드를 생성하거나 분석할 수 없습니다."
+          }
+        }
+      }
+    },
     "Unable to synthesize or parse the Cron schedule." : {
 
     },
@@ -174855,6 +175819,22 @@
     },
     "Unable to synthesize or parse the Protocol Buffers schema." : {
 
+    },
+    "Unable to synthesize or parse the SQL database schema." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to synthesize or parse the SQL database schema."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SQL 데이터베이스 스키마를 생성하거나 분석할 수 없습니다."
+          }
+        }
+      }
     },
     "Unable to synthesize or verify the regular expression lab." : {
 
@@ -176441,10 +177421,19 @@
     "Uses Apple Vision face detection and attention saliency with Metal CoreImage to generate a 4-aspect social crop pack (1:1, 4:5, 9:16, 16:9) from a single photo." : {
 
     },
+    "Uses Apple Vision subject segmentation and CoreImage depth bokeh to turn any photo or prompt into an interactive 3D Liquid Glass parallax card (.parallax.json)." : {
+
+    },
+    "Uses AVFoundation and Accelerate vDSP onset analysis to detect tempo (BPM) and synthesize an interactive 16-step beat grid (.beatgrid.json)." : {
+
+    },
     "Uses on-device AI to suggest the most useful MyConverter Studio workflows for the provided files." : {
 
     },
     "Uses on-device AI with live queue inspection tools to answer questions about your loaded files, codecs, HDR/alpha traits, estimated output sizes, and recommended settings." : {
+
+    },
+    "Uses on-device Apple Vision OCR and Foundation Models to extract receipt line items, tax, and per-person split calculations into a .receipt.json ledger." : {
 
     },
     "Uses the on-device Vision framework to isolate the foreground subject and remove the background from one or more photos, returning transparent PNG files." : {
@@ -178676,6 +179665,22 @@
     "vision" : {
 
     },
+    "Vision 3D Lift" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 3D Lift"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision 3D 리프트"
+          }
+        }
+      }
+    },
     "vision feature print" : {
 
     },
@@ -178916,6 +179921,9 @@
           }
         }
       }
+    },
+    "Vision Subject Lift · %lld foreground mask" : {
+
     },
     "Vision Video Storyboard" : {
       "extractionState" : "manual",
@@ -180779,8 +181787,44 @@
     "wcag" : {
 
     },
+    "WCAG 2.1 Contrast Lab · %lld/%lld AA pass · Vision Simulator" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "WCAG 2.1 Contrast Lab · %1$lld/%2$lld AA pass · Vision Simulator"
+          }
+        }
+      }
+    },
+    "WCAG Audit · %lld/%lld pairs pass AA" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "WCAG Audit · %1$lld/%2$lld pairs pass AA"
+          }
+        }
+      }
+    },
     "wcag contrast" : {
 
+    },
+    "WCAG Contrast Lab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAG Contrast Lab"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WCAG 명암비 연구소"
+          }
+        }
+      }
     },
     "web" : {
 
@@ -182135,6 +183179,9 @@
     "대화형 팟캐스트" : {
 
     },
+    "더치페이" : {
+
+    },
     "데이터 대시보드" : {
 
     },
@@ -182145,6 +183192,9 @@
 
     },
     "두 명 팟캐스트" : {
+
+    },
+    "드럼 패턴" : {
 
     },
     "디프" : {
@@ -182211,6 +183261,9 @@
 
     },
     "메타데이터 삭제" : {
+
+    },
+    "명암비" : {
 
     },
     "명언 영상" : {
@@ -182339,6 +183392,9 @@
     "비율별 크롭" : {
 
     },
+    "비트" : {
+
+    },
     "비트 비주얼라이저" : {
 
     },
@@ -182373,6 +183429,9 @@
 
     },
     "색감보정" : {
+
+    },
+    "색약" : {
 
     },
     "색역" : {
@@ -182466,6 +183525,9 @@
 
     },
     "시차 카드" : {
+
+    },
+    "시퀀서" : {
 
     },
     "썸네일" : {
@@ -182699,10 +183761,16 @@
     "점프컷" : {
 
     },
+    "접근성" : {
+
+    },
     "접근성 감사" : {
 
     },
     "정리" : {
+
+    },
+    "정산" : {
 
     },
     "제품 사진" : {
@@ -182829,6 +183897,9 @@
 
     },
     "팟캐스트 클립" : {
+
+    },
+    "패럴랙스" : {
 
     },
     "패치" : {

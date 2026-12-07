@@ -1779,6 +1779,42 @@ final class StudioWorkspaceModel {
                     ),
                     category: .conversion,
                     priority: 76
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-aether-parallax",
+                        prompt: String(localized: "Create an interactive 3D spatial parallax glass card (.parallax.json)"),
+                        siriHint: String(localized: "\"Create 3D parallax card in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 91
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-aether-beatgrid",
+                        prompt: String(localized: "Synthesize an interactive 16-step live beat grid & drum sequencer (.beatgrid.json)"),
+                        siriHint: String(localized: "\"Create interactive beat grid in Studio\"")
+                    ),
+                    category: .creative,
+                    priority: 89
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-aether-sql",
+                        prompt: String(localized: "Design a relational SQL ER schema & SwiftData @Model (.sql)"),
+                        siriHint: String(localized: "\"Design SQL ER schema in Studio\"")
+                    ),
+                    category: .workflow,
+                    priority: 87
+                ),
+                StudioCategorizedSuggestion(
+                    item: StudioSuggestionItem(
+                        id: "ff-aether-contrast",
+                        prompt: String(localized: "Run a WCAG 2.1 color contrast & colorblindness audit (.a11y.json)"),
+                        siriHint: String(localized: "\"Audit WCAG color contrast in Studio\"")
+                    ),
+                    category: .intelligence,
+                    priority: 85
                 )
             ]
             return selectDiverseSuggestions(from: fileFreePool, limit: 4)
@@ -1998,8 +2034,11 @@ final class StudioWorkspaceModel {
                 } else if signals.detectedFilenameIntent == "eventPoster" {
                     add("i1-ics-intent", String(localized: "Extract event details into an Apple Calendar (.ics) invite"), String(localized: "\"Extract calendar event with Studio\""), .workflow, priority: 100)
                 } else if signals.detectedFilenameIntent == "receipt" {
-                    add("i1-receipt-intent", String(localized: "Auto-scan perspective, extract text, and summarize"), String(localized: "\"Scan and summarize document in Studio\""), .workflow, priority: 100)
+                    add("i1-receipt-splitter", String(localized: "Scan receipt with Vision OCR into a smart bill splitter (.receipt.json)"), String(localized: "\"Scan receipt bill splitter in Studio\""), .intelligence, priority: 100)
+                    add("i1-receipt-intent", String(localized: "Auto-scan perspective, extract text, and summarize"), String(localized: "\"Scan and summarize document in Studio\""), .workflow, priority: 98)
                 }
+                add("i1-aether-parallax", String(localized: "Lift subject with Apple Vision into a 3D spatial parallax card (.parallax.json)"), String(localized: "\"Create 3D parallax card from photo in Studio\""), .creative, priority: 95)
+                add("i1-aether-contrast", String(localized: "Audit UI color contrast & colorblindness legibility (.a11y.json)"), String(localized: "\"Audit WCAG color contrast in Studio\""), .intelligence, priority: 86)
                 if signals.hasBarcodeInImage {
                     add("i1-barcode", String(localized: "Scan and decode the QR code or barcode"), String(localized: "\"Scan QR code in Studio\""), .intelligence, priority: 99)
                 }
@@ -2201,6 +2240,7 @@ final class StudioWorkspaceModel {
                     add("a1-spatial-8d", String(localized: "Transform into immersive 3D Spatial 8D binaural audio (.m4a)"), String(localized: "\"Render 3D spatial 8D audio in Studio\""), .creative, priority: 98)
                     add("a1-haptics-ahap", String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap) from this beat"), String(localized: "\"Generate haptic pattern in Studio\""), .creative, priority: signals.isHapticFriendlyAudio ? 100 : 94)
                     add("a1-master-lufs", String(localized: "Master this track to -14 LUFS with studio EQ & true-peak limiter (.m4a)"), String(localized: "\"Master audio track in Studio\""), .conversion, priority: 98)
+                    add("a1-aether-beatgrid", String(localized: "Analyze BPM with Accelerate vDSP into a live 16-step beat grid (.beatgrid.json)"), String(localized: "\"Analyze audio BPM and beat grid in Studio\""), .creative, priority: 97)
                     add("a1-lofi-vinyl", String(localized: "Remix into warm Lo-Fi Vinyl aesthetic with subtle crackle (.m4a)"), String(localized: "\"Transform audio to Lo-Fi Vinyl in Studio\""), .creative, priority: 93)
                     add("a1-lyric-video", String(localized: "Transcribe & render a Liquid Glass synced lyric video (.mp4)"), String(localized: "\"Create synced lyric video in Studio\""), .workflow, priority: signals.hasCenterPannedVocals ? 96 : 86)
                     if signals.estimatedAudioBPM > 0 {
@@ -2300,6 +2340,7 @@ final class StudioWorkspaceModel {
                 if signals.hasContactDetailsInDocument {
                     add("p1-contact-vcard", String(localized: "Extract contact details into an Apple Contacts (.vcf) card"), String(localized: "\"Create contact card in Studio\""), .workflow, priority: 97)
                 }
+                add("p1-aether-receipt", String(localized: "Extract receipt line items into a smart bill splitter (.receipt.json)"), String(localized: "\"Extract smart receipt splitter in Studio\""), .intelligence, priority: (signals.detectedFilenameIntent == "receipt" || topicSet.contains("finance")) ? 100 : 84)
                 if topicSet.contains("invoice") || topicSet.contains("receipt") || topicSet.contains("finance") {
                     add("p1-topic-markdown", String(localized: "Convert this document into clean structured Markdown"), String(localized: "\"Convert document to structured Markdown in Studio\""), .workflow, priority: 97)
                 }
@@ -2423,6 +2464,7 @@ final class StudioWorkspaceModel {
                 add("data-convert", String(localized: "Convert cleanly between CSV and formatted JSON"), String(localized: "\"Convert CSV or JSON in Studio\""), .conversion, priority: 92)
                 add("data-summary", String(localized: "Analyze and summarize key insights from this data"), String(localized: "\"Analyze data file in Studio\""), .intelligence, priority: 94)
                 add("data-redact", String(localized: "Redact emails, phone numbers, and personal info safely"), String(localized: "\"Redact sensitive info in Studio\""), .privacy, priority: 86)
+                add("data-aether-sql", String(localized: "Infer a relational SQL ER schema & SwiftData @Model (.sql)"), String(localized: "\"Generate SQL ER schema in Studio\""), .workflow, priority: 94)
                 add("data-pie", String(localized: "Render a donut/pie chart PNG of the top categories"), String(localized: "\"Create pie chart in Studio\""), .workflow, priority: 80)
                 return selectDiverseSuggestions(from: pool)
             }
@@ -9079,11 +9121,42 @@ final class StudioWorkspaceModel {
                     String(localized: "Bundle all generated files into a single ZIP archive")
                 ]
             }
+            let lowerFilename = first.filename.lowercased()
+            if lowerFilename.hasSuffix(".parallax.json") {
+                return [
+                    String(localized: "Audit UI color contrast & colorblindness legibility (.a11y.json)"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".receipt.json") {
+                return [
+                    String(localized: "Draft a ready-to-send email summary of this file"),
+                    String(localized: "Save this as a clean PDF report")
+                ]
+            }
+            if lowerFilename.hasSuffix(".beatgrid.json") {
+                return [
+                    String(localized: "Generate a CoreHaptics tactile vibration pattern (.ahap) from this beat"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if lowerFilename.hasSuffix(".a11y.json") {
+                return [
+                    String(localized: "Save this as a clean PDF report"),
+                    String(localized: "Bundle all generated files into a single ZIP archive")
+                ]
+            }
+            if ext == "sql" {
+                return [
+                    String(localized: "Bundle all generated files into a single ZIP archive"),
+                    String(localized: "Compute SHA-256 checksum for this file")
+                ]
+            }
             if ["csv", "tsv", "json"].contains(ext) {
                 return [
+                    String(localized: "Infer a relational SQL ER schema & SwiftData @Model (.sql)"),
                     String(localized: "Analyze this data and visualize top values as a bar chart PNG"),
-                    String(localized: "Convert cleanly between CSV and formatted JSON"),
-                    String(localized: "Redact emails, phone numbers, and personal info safely")
+                    String(localized: "Convert cleanly between CSV and formatted JSON")
                 ]
             }
             if ["srt", "vtt"].contains(ext) {
@@ -12336,6 +12409,76 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrInspectParallaxCard(promptTopic):
+            let res = try await StudioAetherAppleEngines.createOrInspectParallaxCard(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "3D Parallax Card"),
+                systemImage: "square.stack.3d.forward.dottedline.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectReceiptLedger(promptTopic):
+            let res = try await StudioAetherAppleEngines.createOrInspectReceiptLedger(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Smart Receipt Splitter"),
+                systemImage: "receipt.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectBeatGrid(promptTopic):
+            let res = try await StudioAetherAppleEngines.createOrInspectBeatGrid(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Beat Grid Studio"),
+                systemImage: "square.grid.4x3.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectSQLSchema(promptTopic):
+            let res = try await StudioAetherAppleEngines.createOrInspectSQLSchema(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "SQL ER Schema Studio"),
+                systemImage: "cylinder.split.1x2.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectContrastLab(promptTopic):
+            let res = try await StudioAetherAppleEngines.createOrInspectContrastLab(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "WCAG Contrast Lab"),
+                systemImage: "circle.lefthalf.filled",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -14525,6 +14668,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectRegexLab(promptTopic: String?)
     case createOrInspectCronSchedule(promptTopic: String?)
     case createOrInspectProtobufSchema(promptTopic: String?)
+    case createOrInspectParallaxCard(promptTopic: String?)
+    case createOrInspectReceiptLedger(promptTopic: String?)
+    case createOrInspectBeatGrid(promptTopic: String?)
+    case createOrInspectSQLSchema(promptTopic: String?)
+    case createOrInspectContrastLab(promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -14691,7 +14839,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createOrInspectHTTPCollection,
              .createOrInspectRegexLab,
              .createOrInspectCronSchedule,
-             .createOrInspectProtobufSchema:
+             .createOrInspectProtobufSchema,
+             .createOrInspectParallaxCard,
+             .createOrInspectReceiptLedger,
+             .createOrInspectBeatGrid,
+             .createOrInspectSQLSchema,
+             .createOrInspectContrastLab:
             return false
         default:
             return true
@@ -14871,6 +15024,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectRegexLab: String(localized: "Compiling & verifying on-device Regex pattern…")
         case .createOrInspectCronSchedule: String(localized: "Calculating Cron schedule & next run timeline…")
         case .createOrInspectProtobufSchema: String(localized: "Synthesizing proto3 Protocol Buffers schema…")
+        case .createOrInspectParallaxCard: String(localized: "Separating Vision subject & 3D parallax depth…")
+        case .createOrInspectReceiptLedger: String(localized: "Extracting line items with Apple Vision OCR…")
+        case .createOrInspectBeatGrid: String(localized: "Analyzing audio tempo & synthesizing beat grid…")
+        case .createOrInspectSQLSchema: String(localized: "Designing relational SQL tables & SwiftData models…")
+        case .createOrInspectContrastLab: String(localized: "Computing WCAG 2.1 contrast & color vision audit…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -15245,6 +15403,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "clock.arrow.2.circlepath"
         case .createOrInspectProtobufSchema:
             "shippingbox.fill"
+        case .createOrInspectParallaxCard:
+            "square.stack.3d.forward.dottedline.fill"
+        case .createOrInspectReceiptLedger:
+            "receipt.fill"
+        case .createOrInspectBeatGrid:
+            "square.grid.4x3.fill"
+        case .createOrInspectSQLSchema:
+            "cylinder.split.1x2.fill"
+        case .createOrInspectContrastLab:
+            "circle.lefthalf.filled"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -15399,6 +15567,21 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains(".proto") || lower.contains("protobuf") || lower.contains("protocol buffer") || lower.contains("프로토버프") || lower.contains("grpc") {
             return .createOrInspectProtobufSchema(promptTopic: prompt)
+        }
+        if lower.contains("parallax") || lower.contains(".parallax.json") || lower.contains("패럴랙스") || lower.contains("입체 카드") || lower.contains("3d 카드") {
+            return .createOrInspectParallaxCard(promptTopic: prompt)
+        }
+        if lower.contains("receipt") || lower.contains("영수증") || lower.contains("더치페이") || lower.contains("정산") || lower.contains("split bill") || lower.contains(".receipt.json") {
+            return .createOrInspectReceiptLedger(promptTopic: prompt)
+        }
+        if lower.contains("beat grid") || lower.contains("drum pad") || lower.contains("시퀀서") || lower.contains("비트 만들어") || lower.contains("드럼 패턴") || lower.contains(".beatgrid.json") || lower.contains("bpm 분석") {
+            return .createOrInspectBeatGrid(promptTopic: prompt)
+        }
+        if lower.contains("sql schema") || lower.contains("er diagram") || lower.contains("erd") || lower.contains("데이터베이스 설계") || lower.contains("sql 스키마") || lower.contains("테이블 설계") || lower.contains(".sql") {
+            return .createOrInspectSQLSchema(promptTopic: prompt)
+        }
+        if lower.contains("wcag") || lower.contains("contrast") || lower.contains("명암비") || lower.contains("색약") || lower.contains("접근성 검사") || lower.contains(".a11y.json") {
+            return .createOrInspectContrastLab(promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")

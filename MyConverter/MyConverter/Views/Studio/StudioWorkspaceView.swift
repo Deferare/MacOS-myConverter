@@ -783,24 +783,43 @@ struct StudioWorkspaceView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(isStepTraceExpanded ? "Collapse execution details" : "Expand execution details"))
 
-                    Button {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
-                            isStepTraceExpanded.toggle()
-                            if isStepTraceExpanded {
-                                selectedStepIndex = nil
+                    GlassEffectContainer(spacing: 6) {
+                        HStack(spacing: 6) {
+                            if !isCompletedBeat {
+                                Button {
+                                    model.cancelExecution()
+                                } label: {
+                                    Image(systemName: "stop.fill")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(phasePrimary)
+                                        .frame(width: 26, height: 26)
+                                        .glassEffect(.regular.interactive(), in: Circle())
+                                }
+                                .buttonStyle(TactileGlassButtonStyle())
+                                .help("Cancel")
+                                .accessibilityLabel(Text("Cancel"))
                             }
+
+                            Button {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                                    isStepTraceExpanded.toggle()
+                                    if isStepTraceExpanded {
+                                        selectedStepIndex = nil
+                                    }
+                                }
+                            } label: {
+                                Image(systemName: "chevron.down")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
+                                    .frame(width: 26, height: 26)
+                                    .glassEffect(.regular.interactive(), in: Circle())
+                            }
+                            .buttonStyle(TactileGlassButtonStyle())
+                            .help(isStepTraceExpanded ? "Hide details" : "Show details")
+                            .accessibilityLabel(Text(isStepTraceExpanded ? "Hide details" : "Show details"))
                         }
-                    } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(isStepTraceExpanded ? 0 : -90))
-                            .frame(width: 26, height: 26)
-                            .glassEffect(.regular.interactive(), in: Circle())
                     }
-                    .buttonStyle(TactileGlassButtonStyle())
-                    .help(isStepTraceExpanded ? "Hide details" : "Show details")
-                    .accessibilityLabel(Text(isStepTraceExpanded ? "Hide details" : "Show details"))
                 }
 
                 StudioLiquidProgressRail(
@@ -821,7 +840,7 @@ struct StudioWorkspaceView: View {
                 }
 
                 if !isStepTraceExpanded && nodes.count < 2 {
-                    StudioExecutionPhaseRibbon(
+                    StudioInteractivePhaseRibbon(
                         phase: model.executionPhase,
                         primaryTint: phasePrimary,
                         secondaryTint: phaseSecondary
@@ -3107,6 +3126,11 @@ private enum StudioOutputFileCategory: Equatable {
     case regexLab
     case cronSchedule
     case protobuf
+    case parallaxCard
+    case receiptLedger
+    case beatGrid
+    case sqlSchema
+    case contrastLab
     case calendar
     case contact
     case webpage
@@ -3213,6 +3237,8 @@ private enum StudioOutputFileCategory: Equatable {
             return .httpRequest
         case "proto":
             return .protobuf
+        case "sql":
+            return .sqlSchema
         case "json":
             let lowerName = url.lastPathComponent.lowercased()
             if lowerName.hasSuffix(".tokens.json") {
@@ -3230,6 +3256,18 @@ private enum StudioOutputFileCategory: Equatable {
             if lowerName.hasSuffix(".cron.json") {
                 return .cronSchedule
             }
+            if lowerName.hasSuffix(".parallax.json") {
+                return .parallaxCard
+            }
+            if lowerName.hasSuffix(".receipt.json") {
+                return .receiptLedger
+            }
+            if lowerName.hasSuffix(".beatgrid.json") {
+                return .beatGrid
+            }
+            if lowerName.hasSuffix(".a11y.json") {
+                return .contrastLab
+            }
             return .textData
         case "ics":
             return .calendar
@@ -3238,7 +3276,7 @@ private enum StudioOutputFileCategory: Equatable {
         case "html", "htm":
             return .webpage
         case "txt", "md", "markdown", "csv", "tsv", "xml", "rtf",
-             "swift", "py", "js", "jsx", "tsx", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "css", "sql", "sh":
+             "swift", "py", "js", "jsx", "tsx", "go", "rs", "java", "kt", "c", "cpp", "h", "hpp", "cs", "rb", "css", "sh":
             return .textData
         case "zip":
             return .archive
@@ -3300,6 +3338,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .regexLab: return Color(red: 0.56, green: 0.34, blue: 0.98)
         case .cronSchedule: return Color(red: 0.14, green: 0.68, blue: 0.88)
         case .protobuf: return Color(red: 0.14, green: 0.56, blue: 0.98)
+        case .parallaxCard: return Color(red: 0.22, green: 0.68, blue: 0.98)
+        case .receiptLedger: return Color(red: 0.08, green: 0.72, blue: 0.56)
+        case .beatGrid: return Color(red: 0.94, green: 0.26, blue: 0.44)
+        case .sqlSchema: return Color(red: 0.16, green: 0.56, blue: 0.96)
+        case .contrastLab: return Color(red: 0.14, green: 0.66, blue: 0.52)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3362,6 +3405,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .regexLab: return .cyan
         case .cronSchedule: return .indigo
         case .protobuf: return .teal
+        case .parallaxCard: return .indigo
+        case .receiptLedger: return .cyan
+        case .beatGrid: return .purple
+        case .sqlSchema: return .teal
+        case .contrastLab: return .indigo
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3424,6 +3472,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .regexLab: return "text.magnifyingglass"
         case .cronSchedule: return "clock.arrow.2.circlepath"
         case .protobuf: return "shippingbox.fill"
+        case .parallaxCard: return "square.stack.3d.forward.dottedline.fill"
+        case .receiptLedger: return "receipt.fill"
+        case .beatGrid: return "square.grid.4x3.fill"
+        case .sqlSchema: return "cylinder.split.1x2.fill"
+        case .contrastLab: return "circle.lefthalf.filled"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3566,6 +3619,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save Cron")
         case .protobuf:
             return String(localized: "Save Proto")
+        case .parallaxCard:
+            return String(localized: "Save 3D Card")
+        case .receiptLedger:
+            return String(localized: "Save Receipt")
+        case .beatGrid:
+            return String(localized: "Save Beat")
+        case .sqlSchema:
+            return String(localized: "Save SQL")
+        case .contrastLab:
+            return String(localized: "Save Audit")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -5524,6 +5587,56 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .protobuf:
             StudioInteractiveProtobufStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .parallaxCard:
+            StudioInteractiveParallaxStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .receiptLedger:
+            StudioInteractiveReceiptLedgerStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .beatGrid:
+            StudioInteractiveBeatGridStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .sqlSchema:
+            StudioInteractiveSQLSchemaStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .contrastLab:
+            StudioInteractiveContrastLabStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,

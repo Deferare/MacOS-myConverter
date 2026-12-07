@@ -8486,6 +8486,250 @@ extension SculptImageTo3DSTLIntent: CancellableIntent {}
 @available(iOS 27.0, macOS 27.0, *)
 extension SculptImageTo3DSTLIntent: LongRunningIntent {}
 
+// MARK: - Studio Aether Siri App Intents
+
+struct Create3DParallaxCardIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Create 3D Spatial Parallax Card"
+    static let description = IntentDescription(
+        "Uses Apple Vision subject segmentation and CoreImage depth bokeh to turn any photo or prompt into an interactive 3D Liquid Glass parallax card (.parallax.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["parallax", "3d card", "vision", "depth", "spatial", "패럴랙스", "입체 카드", "3d 카드"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Photo File", supportedContentTypes: [.image])
+    var photoFile: IntentFile?
+
+    @Parameter(title: "Theme or Title")
+    var topic: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Create 3D spatial parallax card from \(\.$photoFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Separating Vision subject & 3D parallax depth…")
+
+        let urls = [photoFile?.fileURL].compactMap { $0 }
+        let res = try await StudioAetherAppleEngines.createOrInspectParallaxCard(urls, promptTopic: topic)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "3D Parallax Card"),
+                detail: res.summaryText,
+                badges: ["VISION 3D", "PARALLAX"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension Create3DParallaxCardIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension Create3DParallaxCardIntent: LongRunningIntent {}
+
+struct ExtractSmartReceiptSplitterIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Scan Receipt into Smart Bill Splitter"
+    static let description = IntentDescription(
+        "Uses on-device Apple Vision OCR and Foundation Models to extract receipt line items, tax, and per-person split calculations into a .receipt.json ledger.",
+        categoryName: "Studio AI",
+        searchKeywords: ["receipt", "split bill", "ocr", "expense", "영수증", "더치페이", "정산"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Receipt Image or PDF", supportedContentTypes: [.image, .pdf, .plainText])
+    var receiptFile: IntentFile?
+
+    @Parameter(title: "Expense Notes")
+    var notes: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Extract smart receipt splitter from \(\.$receiptFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Extracting line items with Apple Vision OCR…")
+
+        let urls = [receiptFile?.fileURL].compactMap { $0 }
+        let res = try await StudioAetherAppleEngines.createOrInspectReceiptLedger(urls, promptTopic: notes)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Smart Receipt Splitter"),
+                detail: res.summaryText,
+                badges: ["VISION OCR", "SPLIT"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension ExtractSmartReceiptSplitterIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension ExtractSmartReceiptSplitterIntent: LongRunningIntent {}
+
+struct AnalyzeAudioBeatGridIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Analyze Audio BPM & Beat Grid"
+    static let description = IntentDescription(
+        "Uses AVFoundation and Accelerate vDSP onset analysis to detect tempo (BPM) and synthesize an interactive 16-step beat grid (.beatgrid.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["bpm", "beat", "drum", "sequencer", "tempo", "비트", "시퀀서", "드럼 패턴"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Audio or Video File", supportedContentTypes: [.audio, .movie])
+    var mediaFile: IntentFile?
+
+    @Parameter(title: "Genre or BPM Prompt")
+    var stylePrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Analyze BPM and create beat grid from \(\.$mediaFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Analyzing audio tempo & synthesizing beat grid…")
+
+        let urls = [mediaFile?.fileURL].compactMap { $0 }
+        let res = try await StudioAetherAppleEngines.createOrInspectBeatGrid(urls, promptTopic: stylePrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "Beat Grid Studio"),
+                detail: res.summaryText,
+                badges: ["vDSP BPM", "16-STEP"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AnalyzeAudioBeatGridIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AnalyzeAudioBeatGridIntent: LongRunningIntent {}
+
+struct DesignSQLSchemaIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Design SQL ER Schema & SwiftData Model"
+    static let description = IntentDescription(
+        "Synthesizes or infers relational SQL DDL tables with primary/foreign keys and SwiftData @Model generation (.sql).",
+        categoryName: "Studio AI",
+        searchKeywords: ["sql", "schema", "erd", "database", "swiftdata", "데이터베이스", "스키마"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "Source Data or SQL File", supportedContentTypes: [.commaSeparatedText, .json, .plainText])
+    var sourceFile: IntentFile?
+
+    @Parameter(title: "Schema Requirements")
+    var requirements: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Design SQL ER schema for \(\.$requirements)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Designing relational SQL tables & SwiftData models…")
+
+        let urls = [sourceFile?.fileURL].compactMap { $0 }
+        let res = try await StudioAetherAppleEngines.createOrInspectSQLSchema(urls, promptTopic: requirements)
+        let ut = UTType(filenameExtension: "sql") ?? .plainText
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: ut)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "SQL ER Schema Studio"),
+                detail: res.summaryText,
+                badges: ["SQL DDL", "SWIFTDATA"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension DesignSQLSchemaIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension DesignSQLSchemaIntent: LongRunningIntent {}
+
+struct AuditWCAGContrastLabIntent: AppIntent, ProgressReportingIntent {
+    static let title: LocalizedStringResource = "Audit WCAG Color Contrast & Accessibility"
+    static let description = IntentDescription(
+        "Samples colors from an image or brand HEX codes to compute WCAG 2.1 contrast ratios (AA/AAA) and colorblindness simulations (.a11y.json).",
+        categoryName: "Studio AI",
+        searchKeywords: ["wcag", "contrast", "accessibility", "colorblind", "명암비", "색약", "접근성"]
+    )
+    static let openAppWhenRun: Bool = false
+
+    @Parameter(title: "UI Screenshot or Brand Image", supportedContentTypes: [.image])
+    var imageFile: IntentFile?
+
+    @Parameter(title: "Brand HEX Colors")
+    var colorPrompt: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Audit WCAG color contrast for \(\.$imageFile)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> & ProvidesDialog & ShowsSnippetIntent {
+        progress.totalUnitCount = 100
+        progress.completedUnitCount = 25
+        progress.localizedDescription = String(localized: "Computing WCAG 2.1 contrast & color vision audit…")
+
+        let urls = [imageFile?.fileURL].compactMap { $0 }
+        let res = try await StudioAetherAppleEngines.createOrInspectContrastLab(urls, promptTopic: colorPrompt)
+        let outFile = IntentFile(fileURL: res.output.url, filename: res.output.filename, type: .json)
+        progress.completedUnitCount = 100
+        return .result(
+            value: outFile,
+            dialog: IntentDialog(stringLiteral: res.summaryText),
+            snippetIntent: StudioResultSnippetIntent(
+                headline: String(localized: "WCAG Contrast Lab"),
+                detail: res.summaryText,
+                badges: ["WCAG 2.1", "A11Y"],
+                outputFileCount: 1
+            )
+        )
+    }
+}
+
+@available(iOS 26.4, macOS 26.4, *)
+extension AuditWCAGContrastLabIntent: CancellableIntent {}
+@available(iOS 27.0, macOS 27.0, *)
+extension AuditWCAGContrastLabIntent: LongRunningIntent {}
+
+
 
 
 
