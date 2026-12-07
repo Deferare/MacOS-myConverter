@@ -12189,6 +12189,82 @@ final class StudioWorkspaceModel {
                 completedAt: .now
             )
 
+        case let .createOrCustomizeLottieAnimation(preset, fps, primaryHex, promptTopic):
+            let res = try await StudioZenithAppleEngines.createOrCustomizeLottieAnimation(
+                files.compactMap(\.fileURL),
+                preset: preset,
+                fps: fps,
+                primaryHex: primaryHex,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Lottie Motion Studio"),
+                systemImage: "sparkles.rectangle.stack.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .synthesizeOrInspectMaterialX(finishHint, promptTopic):
+            let res = try await StudioZenithAppleEngines.synthesizeOrInspectMaterialX(
+                files.compactMap(\.fileURL),
+                finishHint: finishHint,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "MaterialX PBR Studio"),
+                systemImage: "circle.hexagongrid.circle.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .createOrInspectDXFBlueprint(targetFormat, promptTopic):
+            let res = try await StudioZenithAppleEngines.createOrInspectDXFBlueprint(
+                files.compactMap(\.fileURL),
+                targetFormat: targetFormat,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "CAD Blueprint Lab"),
+                systemImage: "ruler.fill",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateOrInspectGraphQLSchema(promptTopic):
+            let res = try await StudioZenithAppleEngines.generateOrInspectGraphQLSchema(
+                files.compactMap(\.fileURL),
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "GraphQL Schema Studio"),
+                systemImage: "point.3.filled.connected.trianglepath.dotted",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
+        case let .generateOrInspectMetalShader(styleHint, promptTopic):
+            let res = try await StudioZenithAppleEngines.generateOrInspectMetalShader(
+                files.compactMap(\.fileURL),
+                styleHint: styleHint,
+                promptTopic: promptTopic
+            )
+            return StudioExecutionResult(
+                summary: res.summaryText,
+                actionLabel: String(localized: "Metal Shader Studio"),
+                systemImage: "wand.and.rays",
+                textOutput: res.companionText,
+                outputFiles: [res.output],
+                completedAt: .now
+            )
+
         case .smartAutoRenameFiles:
             let renamed = try await StudioAdvancedEngines.smartAutoRenameFiles(files)
             return StudioExecutionResult(
@@ -14368,6 +14444,11 @@ nonisolated enum StudioResolvedAction: Sendable {
     case createOrInspectConfigSpec(mode: String, targetFormat: String, promptTopic: String?)
     case analyzeOrGenerateGCode(promptTopic: String?)
     case extractOrGenerateDesignTokens(targetFormat: String, promptTopic: String?)
+    case createOrCustomizeLottieAnimation(preset: String?, fps: Int, primaryHex: String?, promptTopic: String?)
+    case synthesizeOrInspectMaterialX(finishHint: String?, promptTopic: String?)
+    case createOrInspectDXFBlueprint(targetFormat: String, promptTopic: String?)
+    case generateOrInspectGraphQLSchema(promptTopic: String?)
+    case generateOrInspectMetalShader(styleHint: String?, promptTopic: String?)
     case smartAutoRenameFiles
     case addPDFPageNumbers
     case generateDataChart(title: String, labels: [String], values: [Double], horizontal: Bool)
@@ -14524,7 +14605,12 @@ nonisolated enum StudioResolvedAction: Sendable {
              .createOrConvertExcalidrawDiagram,
              .createOrInspectConfigSpec,
              .analyzeOrGenerateGCode,
-             .extractOrGenerateDesignTokens:
+             .extractOrGenerateDesignTokens,
+             .createOrCustomizeLottieAnimation,
+             .synthesizeOrInspectMaterialX,
+             .createOrInspectDXFBlueprint,
+             .generateOrInspectGraphQLSchema,
+             .generateOrInspectMetalShader:
             return false
         default:
             return true
@@ -14694,6 +14780,11 @@ nonisolated enum StudioResolvedAction: Sendable {
         case .createOrInspectConfigSpec: String(localized: "Analyzing OpenAPI 3.1 & zero-trust config spec…")
         case .analyzeOrGenerateGCode: String(localized: "Simulating 3D printer G-Code layer toolpaths…")
         case .extractOrGenerateDesignTokens: String(localized: "Extracting W3C Design Tokens & WCAG contrast…")
+        case .createOrCustomizeLottieAnimation: String(localized: "Synthesizing 60fps Lottie vector motion…")
+        case .synthesizeOrInspectMaterialX: String(localized: "Synthesizing RealityKit MaterialX 3D PBR shader…")
+        case .createOrInspectDXFBlueprint: String(localized: "Drafting precision 2D CAD DXF blueprint…")
+        case .generateOrInspectGraphQLSchema: String(localized: "Compiling GraphQL SDL schema & queries…")
+        case .generateOrInspectMetalShader: String(localized: "Compiling SwiftUI stitchable Apple Metal shader…")
         case .smartAutoRenameFiles: String(localized: "Analyzing content & dates for smart file rename…")
         case .addPDFPageNumbers: String(localized: "Adding page numbers to PDF…")
         case .generateDataChart: String(localized: "Rendering data chart PNG…")
@@ -15048,6 +15139,16 @@ nonisolated enum StudioResolvedAction: Sendable {
             "cube.transparent.fill"
         case .extractOrGenerateDesignTokens:
             "paintpalette.fill"
+        case .createOrCustomizeLottieAnimation:
+            "sparkles.rectangle.stack.fill"
+        case .synthesizeOrInspectMaterialX:
+            "circle.hexagongrid.circle.fill"
+        case .createOrInspectDXFBlueprint:
+            "ruler.fill"
+        case .generateOrInspectGraphQLSchema:
+            "point.3.filled.connected.trianglepath.dotted"
+        case .generateOrInspectMetalShader:
+            "wand.and.rays"
         case .smartAutoRenameFiles:
             "text.badge.star"
         case .extractAnimatedImageFrames:
@@ -15172,6 +15273,21 @@ enum StudioNaturalLanguageRouter {
         }
         if lower.contains("design token") || lower.contains("tokens.json") || lower.contains("디자인 토큰") || lower.contains("w3c 토큰") {
             return .extractOrGenerateDesignTokens(targetFormat: "tokens", promptTopic: prompt)
+        }
+        if lower.contains("lottie") || lower.contains("로티") || lower.contains("로딩 애니메이션") {
+            return .createOrCustomizeLottieAnimation(preset: nil, fps: 60, primaryHex: nil, promptTopic: prompt)
+        }
+        if lower.contains("materialx") || lower.contains(".mtlx") || lower.contains("pbr material") || lower.contains("pbr 머티리얼") || lower.contains("3d 재질") {
+            return .synthesizeOrInspectMaterialX(finishHint: nil, promptTopic: prompt)
+        }
+        if lower.contains(".dxf") || lower.contains("cad blueprint") || lower.contains("평면도 dxf") || lower.contains("캐드 도면") {
+            return .createOrInspectDXFBlueprint(targetFormat: "dxf", promptTopic: prompt)
+        }
+        if lower.contains("graphql") || lower.contains(".gql") || lower.contains("그래프큐엘") {
+            return .generateOrInspectGraphQLSchema(promptTopic: prompt)
+        }
+        if lower.contains("metal shader") || lower.contains(".metal") || lower.contains("메탈 셰이더") || lower.contains("셰이더 만들어") || lower.contains("glsl shader") {
+            return .generateOrInspectMetalShader(styleHint: nil, promptTopic: prompt)
         }
         if lower.contains("image playground") || lower.contains("이미지 플레이그라운드")
             || lower.contains("일러스트 그려") || lower.contains("그림 그려")
@@ -16057,6 +16173,31 @@ enum StudioNaturalLanguageRouter {
         if fileCount > 0 && (lower.contains("design token") || lower.contains("tokens.json") || lower.contains("디자인 토큰") || (lower.contains("swiftui") && lower.contains("theme")) || lower.contains("w3c 토큰")) {
             let fmt = lower.contains("swift") ? "swift" : (lower.contains("css") ? "css" : "tokens")
             return .extractOrGenerateDesignTokens(targetFormat: fmt, promptTopic: prompt)
+        }
+
+        // Lottie Vector Motion Studio (.lottie.json)
+        if fileCount > 0 && (lower.contains("lottie") || lower.contains("로티") || lower.contains("벡터 애니메이션")) {
+            return .createOrCustomizeLottieAnimation(preset: nil, fps: 60, primaryHex: nil, promptTopic: prompt)
+        }
+
+        // MaterialX 3D PBR Material Studio (.mtlx)
+        if fileCount > 0 && (lower.contains("materialx") || lower.contains(".mtlx") || lower.contains("pbr") || lower.contains("머티리얼") || lower.contains("3d 재질")) {
+            return .synthesizeOrInspectMaterialX(finishHint: nil, promptTopic: prompt)
+        }
+
+        // CAD 2D Blueprint & Floor Plan Lab (.dxf)
+        if fileCount > 0 && (lower.contains(".dxf") || lower.contains("cad") || lower.contains("평면도") || lower.contains("캐드 도면")) {
+            return .createOrInspectDXFBlueprint(targetFormat: "dxf", promptTopic: prompt)
+        }
+
+        // GraphQL Schema & Query Studio (.graphql / .gql)
+        if fileCount > 0 && (lower.contains("graphql") || lower.contains(".gql") || lower.contains("그래프큐엘")) {
+            return .generateOrInspectGraphQLSchema(promptTopic: prompt)
+        }
+
+        // Apple Metal Shader Studio (.metal / .glsl)
+        if fileCount > 0 && (lower.contains("metal shader") || lower.contains(".metal") || lower.contains("메탈 셰이더") || lower.contains("셰이더") || lower.contains("glsl")) {
+            return .generateOrInspectMetalShader(styleHint: nil, promptTopic: prompt)
         }
 
         // Vision / NaturalLanguage + FoundationModels -> Interactive Concept Knowledge Graph (.html)

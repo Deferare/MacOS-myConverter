@@ -2376,7 +2376,7 @@ private nonisolated struct StudioTextFileReadTool: Tool {
     @Generable
     struct Arguments {
         @Guide(description: "Operation on the attached text/data file(s).", .anyOf([
-            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
+            "readText", "translateDocument", "createBilingualSubtitles", "tagContent", "compareDocuments", "auditDocument", "draftShareMessage", "extractCalendarEvent", "interactiveStudySheet", "interactiveBriefing", "knowledgeGraph", "audioBriefing", "twoHostPodcast", "codeArchitecture", "publishEPUB", "kanbanBoard", "fontSpecimen", "researchMatrix", "sqliteExplorer", "convertToLRC", "createSyncedLyricVideo", "createWalletPass", "generateMusicXML", "generateAnkiDeck", "generateUnifiedDiff", "plistOrCatalogStudio", "excelXLSXStudio", "wordDOCXStudio", "studioAESVault", "x509CertificateLab", "jupyterNotebookLab", "emailEMLStudio", "publishComicCBZ", "mermaidDiagramStudio", "transcodeConfig", "presentationPPTXStudio", "chordProLeadSheet", "mindMapOPMLStudio", "bibliographyCitationStudio", "harNetworkTraceLab", "iccColorProfileLab", "latexPaperStudio", "rssFeedStudio", "subtitleSDHOrBilingualStudio", "excalidrawSketchStudio", "openAPIOrConfigSanitizeStudio", "gcodeToolpathLab", "designTokensStudio", "lottieMotionStudio", "materialXPBRStudio", "cadDXFBlueprintLab", "graphqlSchemaStudio", "metalShaderStudio", "interactiveDataDashboard", "expenseLedgerCSV", "analyzeData", "analyzeTextMetrics", "analyzeSentiment", "redactSensitiveData", "replaceText", "shiftSubtitleTiming", "compareTextFiles", "stripSubtitleTimestamps", "mergeTextFiles", "convertToJSON", "convertToCSV"
         ]))
         var operation: String?
 
@@ -2509,6 +2509,16 @@ private nonisolated struct StudioTextFileReadTool: Tool {
             return try await context.executeAction(.analyzeOrGenerateGCode(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "designTokensStudio":
             return try await context.executeAction(.extractOrGenerateDesignTokens(targetFormat: arguments.replaceOrValueColumn ?? "tokens", promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "lottieMotionStudio":
+            return try await context.executeAction(.createOrCustomizeLottieAnimation(preset: arguments.replaceOrValueColumn, fps: 60, primaryHex: arguments.searchQuery, promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "materialXPBRStudio":
+            return try await context.executeAction(.synthesizeOrInspectMaterialX(finishHint: arguments.replaceOrValueColumn, promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "cadDXFBlueprintLab":
+            return try await context.executeAction(.createOrInspectDXFBlueprint(targetFormat: arguments.replaceOrValueColumn ?? "dxf", promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "graphqlSchemaStudio":
+            return try await context.executeAction(.generateOrInspectGraphQLSchema(promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
+        case "metalShaderStudio":
+            return try await context.executeAction(.generateOrInspectMetalShader(styleHint: arguments.replaceOrValueColumn, promptTopic: arguments.purpose.isEmpty ? arguments.searchQuery : arguments.purpose))
         case "interactiveDataDashboard":
             return try await context.executeAction(.generateInteractiveDataDashboardHTML)
         case "expenseLedgerCSV":

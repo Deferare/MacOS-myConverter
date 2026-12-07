@@ -51,6 +51,7 @@ struct StudioWorkspaceView: View {
     @State private var chameleonResultAccent: Color? = nil
     @State private var chameleonResultSecondary: Color? = nil
     @State private var resultCardPointerLocation: UnitPoint? = nil
+    @State private var executionCardPointerLocation: UnitPoint? = nil
     @Namespace private var multiOutputModeNamespace
     @State private var speechController = StudioSpeechReadAloudController()
     @State private var multiRowAudioController = StudioInlineAudioPlayerController()
@@ -959,31 +960,43 @@ struct StudioWorkspaceView: View {
             StudioChameleonAuraOverlay(
                 primaryTint: phasePrimary,
                 secondaryTint: phaseSecondary,
-                cornerRadius: cardCornerRadius
+                cornerRadius: cardCornerRadius,
+                pointerLocation: executionCardPointerLocation
             )
         }
+        #if os(macOS)
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onContinuousHover(coordinateSpace: .local) { phase in
+                        switch phase {
+                        case .active(let pt):
+                            let w = max(1, geo.size.width)
+                            let h = max(1, geo.size.height)
+                            executionCardPointerLocation = UnitPoint(x: pt.x / w, y: pt.y / h)
+                        case .ended:
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) {
+                                executionCardPointerLocation = nil
+                            }
+                        }
+                    }
+            }
+        }
+        #endif
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: model.executionPhase)
     }
 
     private var studioLiveStatusIcon: some View {
-        let isCompletedBeat = model.executionPhase == .completed
-        let phaseTint = executionPhasePrimaryTint
-        return ZStack {
-            Circle()
-                .fill(phaseTint.opacity(colorScheme == .dark ? 0.20 : 0.12))
-                .frame(width: 32, height: 32)
-                .glassEffect(.regular.tint(phaseTint.opacity(colorScheme == .dark ? 0.22 : 0.14)), in: Circle())
-
-            Image(systemName: model.activeStepSymbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(phaseTint)
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.pulse, options: .repeating, isActive: !isCompletedBeat && !reduceMotion)
-        }
-        .frame(width: 32, height: 32)
+        StudioLiquidStatusOrb(
+            symbolName: model.activeStepSymbol,
+            primaryTint: executionPhasePrimaryTint,
+            secondaryTint: executionPhaseSecondaryTint,
+            isCompleted: model.executionPhase == .completed
+        )
     }
 
     private func executionStepPill(_ node: StudioExecutionStepNode, isSelected: Bool) -> some View {
+        let phaseTint = executionPhasePrimaryTint
         let iconName: String = switch node.state {
         case .completed: "checkmark.circle.fill"
         case .active: node.symbolName
@@ -991,7 +1004,7 @@ struct StudioWorkspaceView: View {
         }
         let iconColor: Color = switch node.state {
         case .completed: .green
-        case .active: activeTint
+        case .active: phaseTint
         case .upcoming: .secondary.opacity(0.55)
         }
 
@@ -3056,6 +3069,11 @@ private enum StudioOutputFileCategory: Equatable {
     case configSpec
     case gcode
     case designTokens
+    case lottie
+    case materialX
+    case cadDXF
+    case graphql
+    case metalShader
     case calendar
     case contact
     case webpage
@@ -3150,9 +3168,21 @@ private enum StudioOutputFileCategory: Equatable {
             return .configSpec
         case "gcode", "gco", "nc":
             return .gcode
+        case "mtlx":
+            return .materialX
+        case "dxf":
+            return .cadDXF
+        case "graphql", "gql":
+            return .graphql
+        case "metal", "glsl", "wgsl":
+            return .metalShader
         case "json":
-            if url.lastPathComponent.lowercased().hasSuffix(".tokens.json") {
+            let lowerName = url.lastPathComponent.lowercased()
+            if lowerName.hasSuffix(".tokens.json") {
                 return .designTokens
+            }
+            if lowerName.hasSuffix(".lottie.json") {
+                return .lottie
             }
             return .textData
         case "ics":
@@ -3214,6 +3244,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .configSpec: return Color(red: 0.08, green: 0.64, blue: 0.94)
         case .gcode: return Color(red: 0.08, green: 0.78, blue: 0.94)
         case .designTokens: return Color(red: 0.88, green: 0.30, blue: 0.62)
+        case .lottie: return Color(red: 0.22, green: 0.74, blue: 0.98)
+        case .materialX: return Color(red: 0.56, green: 0.62, blue: 0.74)
+        case .cadDXF: return Color(red: 0.16, green: 0.62, blue: 1.0)
+        case .graphql: return Color(red: 0.88, green: 0.24, blue: 0.58)
+        case .metalShader: return Color(red: 0.44, green: 0.36, blue: 0.98)
         case .calendar: return Color(red: 0.94, green: 0.32, blue: 0.26)
         case .contact: return Color(red: 0.18, green: 0.68, blue: 0.54)
         case .webpage: return Color(red: 0.22, green: 0.50, blue: 0.95)
@@ -3266,6 +3301,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .configSpec: return .mint
         case .gcode: return .blue
         case .designTokens: return .indigo
+        case .lottie: return .pink
+        case .materialX: return .cyan
+        case .cadDXF: return .teal
+        case .graphql: return .indigo
+        case .metalShader: return .cyan
         case .calendar: return .orange
         case .contact: return .teal
         case .webpage: return .indigo
@@ -3318,6 +3358,11 @@ private enum StudioOutputFileCategory: Equatable {
         case .configSpec: return "slider.horizontal.below.square.filled.and.square"
         case .gcode: return "cube.transparent.fill"
         case .designTokens: return "paintpalette.fill"
+        case .lottie: return "sparkles.rectangle.stack.fill"
+        case .materialX: return "circle.hexagongrid.circle.fill"
+        case .cadDXF: return "ruler.fill"
+        case .graphql: return "point.3.filled.connected.trianglepath.dotted"
+        case .metalShader: return "wand.and.rays"
         case .calendar: return "calendar"
         case .contact: return "person.crop.circle.fill"
         case .webpage: return "safari.fill"
@@ -3440,6 +3485,16 @@ private enum StudioOutputFileCategory: Equatable {
             return String(localized: "Save G-Code")
         case .designTokens:
             return String(localized: "Save Tokens")
+        case .lottie:
+            return String(localized: "Save Lottie")
+        case .materialX:
+            return String(localized: "Save MTLX")
+        case .cadDXF:
+            return String(localized: "Save DXF")
+        case .graphql:
+            return String(localized: "Save GraphQL")
+        case .metalShader:
+            return String(localized: "Save Shader")
         case .archive:
             return String(localized: "Save ZIP")
         case .textData:
@@ -5298,6 +5353,56 @@ private struct StudioSingleOutputHeroCard: View {
             )
         case .designTokens:
             StudioInteractiveDesignTokensStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .lottie:
+            StudioInteractiveLottieStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .materialX:
+            StudioInteractiveMaterialXStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .cadDXF:
+            StudioInteractiveCADBlueprintStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .graphql:
+            StudioInteractiveGraphQLStage(
+                url: file.url,
+                isCompact: isCompact,
+                accentColor: activeAccentColor,
+                onCopyText: onCopyRawText,
+                onAccentChanged: { primary, secondary in
+                    applyChameleonAccent(primary, secondary: secondary)
+                }
+            )
+        case .metalShader:
+            StudioInteractiveShaderStage(
                 url: file.url,
                 isCompact: isCompact,
                 accentColor: activeAccentColor,
@@ -8197,6 +8302,71 @@ private struct StudioSingleOutputHeroCard: View {
                             Label(String(localized: "SwiftUI Code"), systemImage: "swift")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .lottie:
+                        Button {
+                            onCopyFileText()
+                        } label: {
+                            Label(copiedFeedback ? String(localized: "Copied") : String(localized: "Copy JSON"), systemImage: copiedFeedback ? "checkmark" : "curlybraces")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .materialX:
+                        Button {
+                            onCopyFileText()
+                        } label: {
+                            Label(copiedFeedback ? String(localized: "Copied") : String(localized: "Copy MTLX"), systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .cadDXF:
+                        Button {
+                            onCopyFileText()
+                        } label: {
+                            Label(copiedFeedback ? String(localized: "Copied") : String(localized: "Copy DXF"), systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .graphql:
+                        Button {
+                            onCopyFileText()
+                        } label: {
+                            Label(copiedFeedback ? String(localized: "Copied") : String(localized: "Copy SDL"), systemImage: copiedFeedback ? "checkmark" : "curlybraces")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
+                                .padding(.horizontal, 12)
+                                .frame(height: 32)
+                                .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .buttonStyle(TactileGlassButtonStyle())
+
+                    case .metalShader:
+                        Button {
+                            onCopyFileText()
+                        } label: {
+                            Label(copiedFeedback ? String(localized: "Copied") : String(localized: "Copy Metal"), systemImage: copiedFeedback ? "checkmark" : "wand.and.rays")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(copiedFeedback ? Color.green : Color.primary)
                                 .padding(.horizontal, 12)
                                 .frame(height: 32)
                                 .glassEffect(.regular.interactive(), in: Capsule())

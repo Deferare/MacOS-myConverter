@@ -10591,6 +10591,16 @@
     "%@ · Converted" : {
 
     },
+    "%@ · IOR %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · IOR %2$@"
+          }
+        }
+      }
+    },
     "%@ · PBKDF2 %lldk · %@" : {
       "localizations" : {
         "en" : {
@@ -10980,6 +10990,9 @@
           }
         }
       }
+    },
+    "%@()" : {
+
     },
     "%@%@" : {
       "localizations" : {
@@ -12114,6 +12127,9 @@
           }
         }
       }
+    },
+    "%lld members" : {
+
     },
     "%lld missing" : {
       "localizations" : {
@@ -21907,6 +21923,12 @@
       }
     },
     "Apple Intelligence is unavailable on this device to summarize this file." : {
+
+    },
+    "Apple Metal Shader · %@() · SwiftUI [[ stitchable ]]" : {
+
+    },
+    "Apple Metal Shader · %@() · SwiftUI Stitchable" : {
 
     },
     "Apple Wallet Pass" : {
@@ -36381,6 +36403,9 @@
     "Business Card Image" : {
 
     },
+    "CAD Blueprint Lab" : {
+
+    },
     "calendar" : {
 
     },
@@ -43458,6 +43483,9 @@
         }
       }
     },
+    "Compiling GraphQL SDL schema & queries…" : {
+
+    },
     "Compiling scientific LaTeX document (.tex)…" : {
       "localizations" : {
         "de" : {
@@ -43585,6 +43613,9 @@
           }
         }
       }
+    },
+    "Compiling SwiftUI stitchable Apple Metal shader…" : {
+
     },
     "Completed" : {
       "localizations" : {
@@ -54543,6 +54574,9 @@
         }
       }
     },
+    "Copied Query" : {
+
+    },
     "Copied Subject" : {
       "localizations" : {
         "de" : {
@@ -55494,6 +55528,9 @@
         }
       }
     },
+    "Copy DXF" : {
+
+    },
     "Copy email address" : {
 
     },
@@ -55979,6 +56016,12 @@
         }
       }
     },
+    "Copy Metal" : {
+
+    },
+    "Copy MTLX" : {
+
+    },
     "Copy note sequence" : {
       "localizations" : {
         "de" : {
@@ -56170,6 +56213,12 @@
           }
         }
       }
+    },
+    "Copy Query" : {
+
+    },
+    "Copy SDL" : {
+
     },
     "Copy selected image" : {
       "localizations" : {
@@ -73392,6 +73441,9 @@
 
     },
     "Drafted ready-to-send message: %@" : {
+
+    },
+    "Drafting precision 2D CAD DXF blueprint…" : {
 
     },
     "Drafting ready-to-send message with Apple Intelligence…" : {
@@ -95281,6 +95333,15 @@
         }
       }
     },
+    "GraphQL Schema Studio" : {
+
+    },
+    "GraphQL SDL · %lld types" : {
+
+    },
+    "GraphQL SDL · %lld types · Ready for Apollo / Relay" : {
+
+    },
     "Grid" : {
       "localizations" : {
         "de" : {
@@ -105150,6 +105211,29 @@
         }
       }
     },
+    "Lottie %lld×%lld · %lld fps · %@ · %lld layers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Lottie %1$lld×%2$lld · %3$lld fps · %4$@ · %5$lld layers"
+          }
+        }
+      }
+    },
+    "Lottie 512×512 · %lld fps · 2.0s loop · %lld vector layers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Lottie 512×512 · %1$lld fps · 2.0s loop · %2$lld vector layers"
+          }
+        }
+      }
+    },
+    "Lottie Motion Studio" : {
+
+    },
     "loudness" : {
 
     },
@@ -107202,6 +107286,9 @@
       }
     },
     "Material" : {
+
+    },
+    "MaterialX PBR Studio" : {
 
     },
     "math" : {
@@ -109515,6 +109602,12 @@
     "metadata" : {
 
     },
+    "Metal" : {
+
+    },
+    "Metal Shader Studio" : {
+
+    },
     "Mid" : {
       "localizations" : {
         "de" : {
@@ -110991,6 +111084,9 @@
 
     },
     "MP4 · H.265(GPU) · High Quality" : {
+
+    },
+    "MTLX" : {
 
     },
     "Multi-QR Link Card" : {
@@ -122826,6 +122922,9 @@
           }
         }
       }
+    },
+    "Playback speed" : {
+
     },
     "Playback Speed" : {
       "localizations" : {
@@ -138741,6 +138840,9 @@
         }
       }
     },
+    "Roughness" : {
+
+    },
     "Rounded Corners" : {
       "localizations" : {
         "de" : {
@@ -141552,6 +141654,9 @@
         }
       }
     },
+    "Save DXF" : {
+
+    },
     "Save Email" : {
       "localizations" : {
         "de" : {
@@ -141993,6 +142098,9 @@
         }
       }
     },
+    "Save GraphQL" : {
+
+    },
     "Save HAR" : {
       "localizations" : {
         "de" : {
@@ -142416,6 +142524,9 @@
           }
         }
       }
+    },
+    "Save Lottie" : {
+
     },
     "Save LRC" : {
       "localizations" : {
@@ -142899,6 +143010,9 @@
           }
         }
       }
+    },
+    "Save MTLX" : {
+
     },
     "Save Notebook" : {
       "localizations" : {
@@ -143711,6 +143825,9 @@
           }
         }
       }
+    },
+    "Save Shader" : {
+
     },
     "Save Sketch" : {
 
@@ -159689,6 +159806,12 @@
         }
       }
     },
+    "Switch 3D shader primitive" : {
+
+    },
+    "Switch canvas backdrop" : {
+
+    },
     "Switch map style" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -160967,6 +161090,9 @@
         }
       }
     },
+    "Synthesizing 60fps Lottie vector motion…" : {
+
+    },
     "Synthesizing final result across %lld sections…" : {
 
     },
@@ -161161,6 +161287,9 @@
           }
         }
       }
+    },
+    "Synthesizing RealityKit MaterialX 3D PBR shader…" : {
+
     },
     "Synthesizing spaced-repetition cards & compiling Anki (.apkg)…" : {
       "localizations" : {
@@ -174402,6 +174531,9 @@
     "Unable to build or render the Excalidraw diagram." : {
 
     },
+    "Unable to create or parse the Lottie vector animation." : {
+
+    },
     "Unable to estimate the output size for the current settings." : {
       "localizations" : {
         "de" : {
@@ -174463,7 +174595,13 @@
     "Unable to extract or generate W3C Design Tokens." : {
 
     },
+    "Unable to generate or inspect the Apple Metal shader." : {
+
+    },
     "Unable to parse or generate the 3D printer G-Code toolpath." : {
+
+    },
+    "Unable to parse or generate the CAD DXF blueprint." : {
 
     },
     "Unable to parse, sanitize, or convert the YAML/TOML/OpenAPI specification." : {
@@ -174529,6 +174667,12 @@
           }
         }
       }
+    },
+    "Unable to synthesize or inspect the MaterialX 3D PBR material." : {
+
+    },
+    "Unable to synthesize or parse the GraphQL schema." : {
+
     },
     "Understanding" : {
       "localizations" : {

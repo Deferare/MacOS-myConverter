@@ -1210,6 +1210,15 @@ struct StudioLiquidProgressRail: View {
                         }
                     }
                     .frame(width: fillWidth, height: h)
+                    .overlay(alignment: .trailing) {
+                        if !isCompleted && clampedProgress > 0.05 && clampedProgress < 0.99 {
+                            Circle()
+                                .fill(Color.white.opacity(colorScheme == .dark ? 0.90 : 0.96))
+                                .frame(width: max(4, h - 2), height: max(4, h - 2))
+                                .shadow(color: secondaryTint.opacity(0.85), radius: 5)
+                                .padding(.trailing, 1)
+                        }
+                    }
                     .shadow(
                         color: primaryTint.opacity(colorScheme == .dark ? 0.55 : 0.35),
                         radius: 6,
